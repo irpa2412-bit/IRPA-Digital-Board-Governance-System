@@ -204,7 +204,7 @@ function memberModules(p,e,selectedAuthority){
   m.push(...departmental);
   // IT is a departmental extension, not a replacement for the common member gateway.
   if(IT_ROLES.includes(selected))m.push(...IT_OPERATIONS_MODULES);
-  if(RESEARCH_AUTHORITY_ROLES.includes(selected))return[...new Set(m)].filter(Boolean);
+  if(RESEARCH_AUTHORITY_ROLES.includes(selected))return[...new Set([...m,"Authorization & Approvals"])].filter(Boolean);
   // Preserve legacy Finance/HR role recognition where an older record lacks department metadata.
   if(isFinancePortalMember(authorityProfile,authorityEmployee))m.push("Finance Portfolio","Employee Payments","Reports","Audit Trail");
   if(roles.some(r=>HR_ROLES.includes(r)))m.push("Members & Personnel","Employee Payments","Reports");
