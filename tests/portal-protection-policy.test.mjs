@@ -5,40 +5,14 @@ import fs from "node:fs";
 
 const protectionCheckerSource = fs.readFileSync(new URL("../scripts/portal-protection-check.mjs", import.meta.url), "utf8");
 
-test("meeting fixture isolation guard is classified only as Meeting Portal source, not cross-portal protection maintenance", () => {
+test("meeting fixture isolation guard remains non-protection source but is registered as a shared integration dependency", () => {
   const guard = "scripts/meeting-portal-fixture-isolation-guard.sh";
   assert.equal(isProtectionFile(guard), false);
   assert.ok(registry.portals["Meeting Portal"].paths.includes(guard));
-  assert.equal(registry.shared.some(entry => entry.path === guard), false);
-  const meetingRecord = {
-    status: "complete",
-    declaration: {
-      affectedPortals: ["Meeting Portal"], files: [guard],
-      reason: "Meeting Portal fixture isolation guard maintenance",
-      expectedEffect: "Keep browser fixtures isolated to local test records",
-      prohibitedChanges: ["No other portal scope or production data"]
-    },
-    baseline: { commit: valid.baseline.commit, rollbackCommit: valid.baseline.commit },
-    validation: {
-      baselineSmoke: "PASS", fullRegression: "PASS",
-      portalSmoke: { "Meeting Portal": "PASS" },
-      evidence: [
-        `Baseline smoke PASS for ${valid.baseline.commit} https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/1/job/11`,
-        `Full regression PASS for ${valid.baseline.commit} https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/1/job/12`,
-        `Meeting Portal portal smoke PASS for ${valid.baseline.commit} https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/1/job/13`
-      ],
-      behaviourDifferences: []
-    }
-  };
-  const result = evaluatePolicy({
-    changedFiles: [guard], registry, record: meetingRecord,
-    windowState: { ...windowState, scope: [guard] },
-    latestActivityAt: "2026-11-19T19:59:00Z", now
-  });
-  assert.equal(result.ok, true, result.reason);
-  assert.deepEqual(result.affected, ["Meeting Portal"]);
+  const shared = registry.shared.find(entry => entry.path === guard);
+  assert.ok(shared, "cross-portal guard integration must be registered as shared");
+  assert.deepEqual([...shared.portals].sort(), Object.keys(registry.portals).sort());
 });
-
 test("PR base fetch preserves ancestry for the three-dot changed-file comparison", () => {
   assert.ok(protectionCheckerSource.includes('execFileSync("git", ["fetch", "origin", base], { stdio: "inherit" });'));
   assert.equal(protectionCheckerSource.includes('execFileSync("git", ["fetch", "origin", base, "--depth=1"]'), false);
