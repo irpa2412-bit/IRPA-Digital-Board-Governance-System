@@ -12,7 +12,12 @@ test("relationship support is mounted in the shared authenticated shell for all 
  assert.match(app,/<OrganisationalRelationshipSupport user=\{user\} profile=\{profile\} employee=\{employee\} isAdmin=\{sessionAdministrator\}/);
  assert.match(support,/OrganisationalWorkingRelationships/);
 });
-test("authorisation reviewer and approver choices include active member and employee records",()=>{\n assert.match(auth,/getDocs\(collection\(db,"members"\)\)/);\n assert.match(auth,/sourceCollection:"members"/);\n assert.match(auth,/sourceCollection:"employees"/);\n});\ntest("authorisation requests can reference only a relationship visible to the authenticated requester",()=>{
+test("authorisation reviewer and approver choices include active member and employee records",()=>{
+ assert.match(auth,/getDocs\(collection\(db,"members"\)\)/);
+ assert.match(auth,/sourceCollection:"members"/);
+ assert.match(auth,/sourceCollection:"employees"/);
+});
+test("authorisation requests can reference only a relationship visible to the authenticated requester",()=>{
  assert.match(auth,/where\("supervisorUid","==",auth\.currentUser\.uid\)/);
  assert.match(auth,/where\("subordinateUid","==",auth\.currentUser\.uid\)/);
  assert.match(auth,/Working Relationship/);
