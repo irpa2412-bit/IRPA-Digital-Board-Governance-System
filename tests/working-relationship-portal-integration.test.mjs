@@ -21,6 +21,7 @@ test("authorisation requests can reference only a relationship visible to the au
  assert.match(auth,/where\("supervisorUid","==",auth\.currentUser\.uid\)/);
  assert.match(auth,/where\("subordinateUid","==",auth\.currentUser\.uid\)/);
  assert.match(auth,/Working Relationship/);
+ assert.match(auth,/workingRelationshipId:""/);
  assert.match(links,/workingRelationshipId/);
  assert.match(rules,/function validAuthorizationRelationshipLink\(\)/);
  assert.match(rules,/validAuthorizationRelationshipLink\(\)/);
