@@ -41,3 +41,5 @@ test("detailed identity report is encrypted before artifact upload",()=>{
  assert.match(workflow,/test ! -e reports\/verified-member-account-audit\.json/);
  assert.match(workflow,/retention-days: 1/);
 });
+
+test("workflow GitHub expressions are not shell-escaped",()=>{assert.equal(workflow.includes("\\${{"),false);});
