@@ -32,8 +32,8 @@ jobs:
           set -euo pipefail
           test "$GITHUB_REF" = "refs/heads/main"
           test "$GITHUB_ACTOR" = "irpa2412-bit"
-          test "\${{ github.triggering_actor }}" = "irpa2412-bit"
-          test "\${{ inputs.owner_confirmation }}" = "I_AUTHORIZE_LOOK_ONLY_IDENTITY_AUDIT"
+          test "${{ github.triggering_actor }}" = "irpa2412-bit"
+          test "${{ inputs.owner_confirmation }}" = "I_AUTHORIZE_LOOK_ONLY_IDENTITY_AUDIT"
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -55,7 +55,7 @@ jobs:
           node -e 'const c=JSON.parse(require("fs").readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,"utf8"));if(c.type!=="external_account" || !String(c.service_account_impersonation_url||"").includes("irpa-member-recovery@irpa-digital-board-governance.iam.gserviceaccount.com"))process.exit(1);console.log("DEDICATED_SERVICE_ACCOUNT_ADC=PASS")'
       - name: Validate owner encryption public key
         env:
-          IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY: \${{ vars.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY }}
+          IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY: ${{ vars.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY }}
         run: node scripts/encrypt-member-account-report.cjs --check
       - name: Install Firebase Admin SDK
         run: npm install --prefix functions --no-save --no-package-lock --ignore-scripts firebase-admin@13.5.0
@@ -65,11 +65,11 @@ jobs:
         env:
           IRPA_AUDIT_MODE: LOOK_ONLY
           GOOGLE_CLOUD_PROJECT: irpa-digital-board-governance
-          GITHUB_STEP_SUMMARY: \${{ github.step_summary }}
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: node scripts/verified-member-account-audit.cjs
       - name: Encrypt detailed report and destroy plaintext
         env:
-          IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY: \${{ vars.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY }}
+          IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY: ${{ vars.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY }}
         run: node scripts/encrypt-member-account-report.cjs reports/verified-member-account-audit.json reports/verified-member-account-audit.enc.json
       - name: Assert plaintext report is absent
         shell: bash
