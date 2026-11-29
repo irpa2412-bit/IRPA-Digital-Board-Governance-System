@@ -69,4 +69,10 @@ test("all seven protected portals register and authorize every shared relationsh
  }
 });
 
-test("activated member registrations and research-authority director roles are supported by the authorization integration",()=>{\n assert.match(auth,/registrationStatus/);\n assert.match(auth,/isEligibleIdentity/);\n assert.match(app,/UNRESOLVED_ROLE_TITLES=\[[^;]*"Research Director"/);\n assert.match(app,/RESEARCH_AUTHORITY_ROLES=\[[^;]*"Director Research"/);\n assert.doesNotMatch(read("../src/firebase/authorizationWorkflow.js"),/"Research Director"/);\n});\n
+test("activated member registrations and canonical research-authority director roles are supported by the authorization integration",()=>{
+ assert.match(auth,/registrationStatus/);
+ assert.match(auth,/isEligibleIdentity/);
+ assert.match(app,/UNRESOLVED_ROLE_TITLES=\[[^;]*"Research Director"/);
+ assert.match(app,/RESEARCH_AUTHORITY_ROLES=\[[^;]*"Director Research"/);
+ assert.doesNotMatch(read("../src/firebase/authorizationWorkflow.js"),/"Research Director"/);
+});
