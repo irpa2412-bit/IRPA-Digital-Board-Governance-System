@@ -1,10 +1,10 @@
 name: Member account compatibility audit contract
-
 on:
   pull_request:
     paths:
       - ".github/workflows/member-account-compatibility-dry-run.yml"
-      - "scripts/member-account-compatibility-audit.cjs"
+      - "scripts/verified-member-account-audit.cjs"
+      - "scripts/encrypt-member-account-report.cjs"
       - "tests/member-account-compatibility-audit.test.cjs"
       - ".github/workflows/member-account-compatibility-audit-test.yml"
   push:
@@ -12,13 +12,12 @@ on:
       - main
     paths:
       - ".github/workflows/member-account-compatibility-dry-run.yml"
-      - "scripts/member-account-compatibility-audit.cjs"
+      - "scripts/verified-member-account-audit.cjs"
+      - "scripts/encrypt-member-account-report.cjs"
       - "tests/member-account-compatibility-audit.test.cjs"
       - ".github/workflows/member-account-compatibility-audit-test.yml"
-
 permissions:
   contents: read
-
 jobs:
   audit-contract:
     name: Audit safety and runtime contract
@@ -29,6 +28,6 @@ jobs:
         with:
           node-version: 20
       - name: Syntax-check read-only audit script
-        run: node --check scripts/member-account-compatibility-audit.cjs
+        run: node --check scripts/verified-member-account-audit.cjs
       - name: Run audit regression tests
         run: node --test tests/member-account-compatibility-audit.test.cjs
