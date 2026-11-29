@@ -42,4 +42,4 @@ test("detailed identity report is encrypted before artifact upload",()=>{
  assert.match(workflow,/retention-days: 1/);
 });
 
-test("workflow GitHub expressions are not shell-escaped",()=>{assert.doesNotMatch(workflow,/\\\\?\\\$\\{\\{/);});
+test("workflow GitHub expressions are not shell-escaped",()=>{assert.equal(workflow.includes("\\${{"),false);});
