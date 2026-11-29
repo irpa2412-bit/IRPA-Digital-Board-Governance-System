@@ -1,0 +1,86 @@
+name: IRPA verified member and employee recovery audit (LOOK ONLY)
+on:
+  workflow_dispatch:
+    inputs:
+      owner_confirmation:
+        description: Confirm this read-only identity audit. No account changes will occur.
+        required: true
+        type: choice
+        options:
+          - NO
+          - I_AUTHORIZE_LOOK_ONLY_IDENTITY_AUDIT
+        default: NO
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: irpa-verified-member-identity-audit
+  cancel-in-progress: false
+jobs:
+  look-only-audit:
+    if: github.actor == 'irpa2412-bit' && github.triggering_actor == 'irpa2412-bit' && inputs.owner_confirmation == 'I_AUTHORIZE_LOOK_ONLY_IDENTITY_AUDIT'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+      - name: Verify owner, branch and read-only mode
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$GITHUB_ACTOR" = "irpa2412-bit"
+          test "\${{ github.triggering_actor }}" = "irpa2412-bit"
+          test "\${{ inputs.owner_confirmation }}" = "I_AUTHORIZE_LOOK_ONLY_IDENTITY_AUDIT"
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Authenticate only as dedicated recovery service account through GitHub OIDC
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/217055978789/locations/global/workloadIdentityPools/github-actions-irpa/providers/github-irpa
+          service_account: irpa-member-recovery@irpa-digital-board-governance.iam.gserviceaccount.com
+          create_credentials_file: true
+          export_environment_variables: true
+          cleanup_credentials: true
+      - name: Confirm ADC is the dedicated service account
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GOOGLE_APPLICATION_CREDENTIALS"
+          test -s "$GOOGLE_APPLICATION_CREDENTIALS"
+          node -e 'const c=JSON.parse(require("fs").readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,"utf8"));if(c.type!=="external_account" || !String(c.service_account_impersonation_url||"").includes("irpa-member-recovery@irpa-digital-board-governance.iam.gserviceaccount.com"))process.exit(1);console.log("DEDICATED_SERVICE_ACCOUNT_ADC=PASS")'
+      - name: Validate owner encryption public key
+        env:
+          IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY: \${{ vars.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY }}
+        run: node scripts/encrypt-member-account-report.cjs --check
+      - name: Install Firebase Admin SDK
+        run: npm install --prefix functions --no-save --no-package-lock --ignore-scripts firebase-admin@13.5.0
+      - name: Syntax-check audit
+        run: node --check scripts/verified-member-account-audit.cjs
+      - name: Run read-only audit with dedicated service account ADC only
+        env:
+          IRPA_AUDIT_MODE: LOOK_ONLY
+          GOOGLE_CLOUD_PROJECT: irpa-digital-board-governance
+          GITHUB_STEP_SUMMARY: \${{ github.step_summary }}
+        run: node scripts/verified-member-account-audit.cjs
+      - name: Encrypt detailed report and destroy plaintext
+        env:
+          IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY: \${{ vars.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY }}
+        run: node scripts/encrypt-member-account-report.cjs reports/verified-member-account-audit.json reports/verified-member-account-audit.enc.json
+      - name: Assert plaintext report is absent
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e reports/verified-member-account-audit.json
+          test -s reports/verified-member-account-audit.enc.json
+      - name: Upload encrypted owner report only
+        uses: actions/upload-artifact@v4
+        with:
+          name: irpa-verified-member-account-audit-owner-encrypted
+          path: reports/verified-member-account-audit.enc.json
+          retention-days: 1
+          if-no-files-found: error
