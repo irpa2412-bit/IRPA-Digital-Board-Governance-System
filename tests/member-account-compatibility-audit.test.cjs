@@ -43,3 +43,5 @@ test("detailed identity report is encrypted before artifact upload",()=>{
 });
 
 test("workflow GitHub expressions are not shell-escaped",()=>{assert.equal(workflow.includes("\\${{"),false);});
+
+test("account classifications are deduplicated by Firebase UID and fail closed across linked records",()=>{assert.match(script,/const grouped=new Map\(\)/);assert.match(script,/linked\.every\(x=>x\.classification==="VERIFIED"\)/);assert.match(script,/linkedRecordCount:linked\.length/);});
