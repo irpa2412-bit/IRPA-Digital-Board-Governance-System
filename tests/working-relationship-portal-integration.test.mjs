@@ -14,6 +14,8 @@ test("relationship support is mounted in the shared authenticated shell for all 
 });
 test("authorisation reviewer and approver choices include active member and employee records",()=>{
  assert.match(auth,/getDocs\(collection\(db,"members"\)\)/);
+ assert.match(auth,/const memberPeople=members\.docs\.map/);
+ assert.match(auth,/const employeePeople=e\.filter\(isEligibleIdentity\)/);
  assert.match(auth,/sourceCollection:"members"/);
  assert.match(auth,/sourceCollection:"employees"/);
 });
@@ -69,10 +71,15 @@ test("all seven protected portals register and authorize every shared relationsh
  }
 });
 
-test("activated member registrations and canonical research-authority director roles are supported by the authorization integration",()=>{
- assert.match(auth,/registrationStatus/);
- assert.match(auth,/isEligibleIdentity/);
+test("activated registrations from both identity registers are eligible for reviewer and approver selection",()=>{
+ assert.match(auth,/const isEligibleIdentity=x=>\[x\.status,x\.employmentStatus,x\.registrationStatus\]\.some\(v=>\["active","activated"\]\.includes\(String\(v\|\|""\)\.trim\(\)\.toLowerCase\(\)\)\)/);
+ assert.match(auth,/sourceCollection:"members"/);
+ assert.match(auth,/sourceCollection:"employees"/);
+ assert.match(auth,/recordOrigin\|\|"PRODUCTION"/);
+});
+test("ambiguous Research Director title remains unresolved and cannot grant research-authority navigation",()=>{
  assert.match(app,/UNRESOLVED_ROLE_TITLES=\[[^;]*"Research Director"/);
  assert.match(app,/RESEARCH_AUTHORITY_ROLES=\[[^;]*"Director Research"/);
+ assert.doesNotMatch(app,/RESEARCH_AUTHORITY_ROLES=\[[^;]*"Research Director"/);
  assert.doesNotMatch(read("../src/firebase/authorizationWorkflow.js"),/"Research Director"/);
-});
+});;
