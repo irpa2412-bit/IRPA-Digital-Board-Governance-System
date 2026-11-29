@@ -14,6 +14,8 @@ test("relationship support is mounted in the shared authenticated shell for all 
 });
 test("authorisation reviewer and approver choices include active member and employee records",()=>{
  assert.match(auth,/getDocs\(collection\(db,"members"\)\)/);
+ assert.match(auth,/const memberPeople=members\.docs\.map/);
+ assert.match(auth,/const employeePeople=e\.filter\(isEligibleIdentity\)/);
  assert.match(auth,/sourceCollection:"members"/);
  assert.match(auth,/sourceCollection:"employees"/);
 });
@@ -79,4 +81,4 @@ test("Research Director receives research-authority portal navigation without be
  assert.match(app,/UNRESOLVED_ROLE_TITLES=\[[^;]*"Research Director"/);
  assert.match(app,/RESEARCH_AUTHORITY_ROLES=\[[^;]*"Research Director"/);
  assert.doesNotMatch(read("../src/firebase/authorizationWorkflow.js"),/"Research Director"/);
-});;
+});
