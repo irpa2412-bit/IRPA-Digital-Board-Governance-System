@@ -59,14 +59,20 @@ jobs:
         run: node scripts/encrypt-member-account-report.cjs --check
       - name: Install Firebase Admin SDK
         run: npm install --prefix functions --no-save --no-package-lock --ignore-scripts firebase-admin@13.5.0
-      - name: Syntax-check audit
-        run: node --check scripts/verified-member-account-audit.cjs
+      - name: Syntax-check audit and Mode 1 summary
+        run: |
+          node --check scripts/verified-member-account-audit.cjs
+          node --check scripts/member-account-mode1-summary.cjs
       - name: Run read-only audit with dedicated service account ADC only
         env:
           IRPA_AUDIT_MODE: LOOK_ONLY
           GOOGLE_CLOUD_PROJECT: irpa-digital-board-governance
           GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: node scripts/verified-member-account-audit.cjs
+      - name: Write one-line-per-Auth-account Mode 1 summary
+        env:
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: node scripts/member-account-mode1-summary.cjs
       - name: Encrypt detailed report and destroy plaintext
         env:
           IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY: ${{ vars.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY }}
