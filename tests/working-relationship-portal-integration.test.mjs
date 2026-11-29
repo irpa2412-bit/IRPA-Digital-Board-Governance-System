@@ -77,8 +77,9 @@ test("activated registrations from both identity registers are eligible for revi
  assert.match(auth,/sourceCollection:"employees"/);
  assert.match(auth,/recordOrigin\|\|"PRODUCTION"/);
 });
-test("Research Director receives research-authority portal navigation without becoming an authorization workflow role grant",()=>{
+test("ambiguous Research Director title remains unresolved and cannot grant research-authority navigation",()=>{
  assert.match(app,/UNRESOLVED_ROLE_TITLES=\[[^;]*"Research Director"/);
- assert.match(app,/RESEARCH_AUTHORITY_ROLES=\[[^;]*"Research Director"/);
+ assert.match(app,/RESEARCH_AUTHORITY_ROLES=\[[^;]*"Director Research"/);
+ assert.doesNotMatch(app,/RESEARCH_AUTHORITY_ROLES=\[[^;]*"Research Director"/);
  assert.doesNotMatch(read("../src/firebase/authorizationWorkflow.js"),/"Research Director"/);
-});
+});;
