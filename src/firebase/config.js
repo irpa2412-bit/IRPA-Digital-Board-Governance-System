@@ -10,6 +10,6 @@ export const applicantDb=initializeFirestore(applicantApp,{localCache:persistent
 export const auth=getAuth(app);
 export const db=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
 export const googleProvider=new GoogleAuthProvider();
-googleProvider.setCustomParameters({prompt:"select_account",login_hint:"irpa2412@gmail.com"});
+googleProvider.setCustomParameters({prompt:"select_account"});
 export default app;
 if(useFirebaseEmulators){const localHosts=new Set(["localhost","127.0.0.1"]);if(typeof window==="undefined"||!localHosts.has(window.location.hostname))throw new Error("Firebase emulator mode is restricted to localhost test fixtures.");connectAuthEmulator(auth,"http://127.0.0.1:9099",{disableWarnings:true});connectAuthEmulator(applicantAuth,"http://127.0.0.1:9099",{disableWarnings:true});connectFirestoreEmulator(db,"127.0.0.1",8080);connectFirestoreEmulator(applicantDb,"127.0.0.1",8080);}
