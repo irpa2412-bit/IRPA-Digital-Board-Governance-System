@@ -829,6 +829,7 @@ useEffect(()=>{
       setProfile(null);
       return;
     }
+    let failedStep="profile";
     try{
       const invitationContext = window.sessionStorage.getItem("irpaInvitationId") || new URLSearchParams(window.location.search).get("memberInvite");
       if (invitationContext) {
@@ -851,6 +852,7 @@ useEffect(()=>{
       // up to 3 seconds for the Administrator profile before starting the server resolver,
       // which could make the 7-second login watchdog fire before IT/Employee authorization
       // had even been evaluated.
+      failedStep="profile";
       const adminDirectPromise=Promise.race([
         getAdminProfile(u.uid),
         new Promise((_,reject)=>window.setTimeout(()=>reject(new Error("Administrator authorization lookup timed out.")),3000))
@@ -862,6 +864,7 @@ useEffect(()=>{
       const tokenRoles=Array.isArray(tokenResult?.claims?.irpaRoles)?tokenResult.claims.irpaRoles:[];
       // Resolve server identity and registered Member/Employee records concurrently.
       // A slow callable must not block the complete client authorization path.
+      failedStep="role";
       const loginContextPromise=IRPA_GATEWAY_CONNECTED?Promise.race([
         resolveAuthenticatedLoginContext(),
         new Promise((_,reject)=>window.setTimeout(()=>reject(new Error("Server login context timed out.")),4500))
@@ -869,6 +872,7 @@ useEffect(()=>{
         console.warn("Server login context unavailable; using registered identity fallback.",error);
         return null;
       }):Promise.resolve(null);
+      failedStep="registry record";
       const registerContextPromise=Promise.all([
         Promise.race([getCurrentMemberProfile().catch(()=>null),new Promise((_,reject)=>window.setTimeout(()=>reject(new Error("Firebase member authorization lookup timed out.")),5000))]),
         Promise.race([getCurrentEmployeeProfile().catch(()=>null),new Promise((_,reject)=>window.setTimeout(()=>reject(new Error("Firebase employee authorization lookup timed out.")),5000))]),
@@ -1043,8 +1047,9 @@ useEffect(()=>{
         setInductionComplete(false);
       }
     }catch(x){
-      console.error(x);
-      setError(x.message||"Unable to verify IRPA authorization.");
+      console.error("IRPA workspace startup failed at "+failedStep+":",x);
+      const errorCode=String(x?.code||x?.name||"unknown");
+      setError("Step: "+failedStep+" | Code: "+errorCode+" | "+(x?.message||"Unable to verify IRPA authorization."));
       setProfile(null);
     }
   });
