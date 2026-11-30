@@ -1,0 +1,99 @@
+name: Diagnose IRPA startup crash with source maps
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - ".github/workflows/startup-crash-diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  startup-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Chromium and source-map tooling
+        run: |
+          npm install --no-save playwright source-map
+          npx playwright install --with-deps chromium
+      - name: Build unminified app with source maps
+        env:
+          VITE_DIAGNOSTIC_UNMINIFIED: "true"
+          VITE_BUILD_STAMP: ${{ github.sha }}
+        run: |
+          npm run build
+          test -n "$(find dist/assets -maxdepth 1 -name '*.js.map' -print -quit)"
+          echo "Unminified source-mapped build completed."
+      - name: Run headless Chromium and map every console error
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 > /tmp/irpa-vite-preview.log 2>&1 &
+          echo $! > /tmp/irpa-vite-preview.pid
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --silent --fail http://127.0.0.1:4173/ >/dev/null
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import { chromium } from 'playwright';
+          import { SourceMapConsumer } from 'source-map';
+
+          const maps = new Map();
+          for (const file of fs.readdirSync('dist/assets').filter(name => name.endsWith('.js.map'))) {
+            const mapPath = path.resolve('dist/assets', file);
+            const map = JSON.parse(fs.readFileSync(mapPath, 'utf8'));
+            const jsName = file.slice(0, -4);
+            maps.set('/assets/' + jsName, map);
+          }
+          const browser = await chromium.launch({ headless: true });
+          const page = await browser.newPage();
+          const errors = [];
+          page.on('console', message => {
+            if (message.type() === 'error') errors.push({kind:'console',text:message.text(),location:message.location()});
+          });
+          page.on('pageerror', error => errors.push({kind:'pageerror',text:error.stack || error.message,location:null}));
+          page.on('requestfailed', request => errors.push({kind:'requestfailed',text:request.url()+' '+(request.failure()?.errorText || ''),location:null}));
+          await page.goto('http://127.0.0.1:4173/', {waitUntil:'networkidle',timeout:60000});
+          await page.waitForTimeout(8000);
+          for (const item of errors) {
+            const loc = item.location;
+            let mapped = null;
+            if (loc?.url) {
+              const key = new URL(loc.url).pathname;
+              const raw = maps.get(key);
+              if (raw && loc.lineNumber) {
+                const consumer = await new SourceMapConsumer(raw);
+                mapped = consumer.originalPositionFor({line:loc.lineNumber,column:Math.max(0,(loc.columnNumber||1)-1)});
+                consumer.destroy?.();
+              }
+            }
+            console.log(JSON.stringify({kind:item.kind,message:item.text,generated:loc||null,source:mapped}));
+          }
+          console.log('BROWSER_DIAGNOSTIC_SUMMARY '+JSON.stringify({consoleErrors:errors.filter(x=>x.kind==='console').length,pageErrors:errors.filter(x=>x.kind==='pageerror').length,requestFailures:errors.filter(x=>x.kind==='requestfailed').length,roleScenarios:'NOT RUN: authenticated test identities/credentials are not configured by this workflow'}));
+          await browser.close();
+          if (errors.some(x=>x.kind==='console'||x.kind==='pageerror')) process.exitCode=1;
+          NODE
+      - name: Stop preview server
+        if: always()
+        run: |
+          if [ -f /tmp/irpa-vite-preview.pid ]; then kill "$(cat /tmp/irpa-vite-preview.pid)" || true; fi
