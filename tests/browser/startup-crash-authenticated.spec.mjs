@@ -40,6 +40,12 @@ for (const fixture of fixtures) {
     await page.route("**/*", route => {
       const url = new URL(route.request().url());
       if (["localhost","127.0.0.1"].includes(url.hostname)) return route.continue();
+      if (url.hostname==="cdnjs.cloudflare.com" && url.pathname.includes("font-awesome")) {
+        return route.fulfill({status:200,contentType:"text/css",body:""});
+      }
+      if (url.pathname==="/api/auth/password-attempt-state" || url.pathname==="/api/auth/password-attempt-clear") {
+        return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,allowed:true})});
+      }
       external.push(url.href);
       return route.abort();
     });
