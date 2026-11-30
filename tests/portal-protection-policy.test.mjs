@@ -5,40 +5,14 @@ import fs from "node:fs";
 
 const protectionCheckerSource = fs.readFileSync(new URL("../scripts/portal-protection-check.mjs", import.meta.url), "utf8");
 
-test("meeting fixture isolation guard is classified only as Meeting Portal source, not cross-portal protection maintenance", () => {
+test("meeting fixture isolation guard remains non-protection source but is registered as a shared integration dependency", () => {
   const guard = "scripts/meeting-portal-fixture-isolation-guard.sh";
   assert.equal(isProtectionFile(guard), false);
   assert.ok(registry.portals["Meeting Portal"].paths.includes(guard));
-  assert.equal(registry.shared.some(entry => entry.path === guard), false);
-  const meetingRecord = {
-    status: "complete",
-    declaration: {
-      affectedPortals: ["Meeting Portal"], files: [guard],
-      reason: "Meeting Portal fixture isolation guard maintenance",
-      expectedEffect: "Keep browser fixtures isolated to local test records",
-      prohibitedChanges: ["No other portal scope or production data"]
-    },
-    baseline: { commit: valid.baseline.commit, rollbackCommit: valid.baseline.commit },
-    validation: {
-      baselineSmoke: "PASS", fullRegression: "PASS",
-      portalSmoke: { "Meeting Portal": "PASS" },
-      evidence: [
-        `Baseline smoke PASS for ${valid.baseline.commit} https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/1/job/11`,
-        `Full regression PASS for ${valid.baseline.commit} https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/1/job/12`,
-        `Meeting Portal portal smoke PASS for ${valid.baseline.commit} https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/1/job/13`
-      ],
-      behaviourDifferences: []
-    }
-  };
-  const result = evaluatePolicy({
-    changedFiles: [guard], registry, record: meetingRecord,
-    windowState: { ...windowState, scope: [guard] },
-    latestActivityAt: "2026-11-19T19:59:00Z", now
-  });
-  assert.equal(result.ok, true, result.reason);
-  assert.deepEqual(result.affected, ["Meeting Portal"]);
+  const shared = registry.shared.find(entry => entry.path === guard);
+  assert.ok(shared, "cross-portal guard integration must be registered as shared");
+  assert.deepEqual([...shared.portals].sort(), Object.keys(registry.portals).sort());
 });
-
 test("PR base fetch preserves ancestry for the three-dot changed-file comparison", () => {
   assert.ok(protectionCheckerSource.includes('execFileSync("git", ["fetch", "origin", base], { stdio: "inherit" });'));
   assert.equal(protectionCheckerSource.includes('execFileSync("git", ["fetch", "origin", base, "--depth=1"]'), false);
@@ -123,6 +97,18 @@ test("shared file is classified once and requires each owning portal's independe
   assert.deepEqual(result.sharedFiles, [sharedPath]);
   assert.equal(result.ownerResults.length, 2);
   assert.ok(result.ownerResults.every(owner => owner.lockTests.length > 0));
+});
+
+test("registered shared paths default to all portal owners when owner metadata is absent", () => {
+  const fallbackRegistry = {
+    ...registry,
+    shared: registry.shared.map(entry => entry.path === sharedPath ? { ...entry, portals: [] } : entry)
+  };
+  const result = evaluatePolicy({ changedFiles: [sharedPath], registry: fallbackRegistry, now });
+  assert.equal(result.ok, true, result.reason);
+  assert.equal(result.needsOwnerPolicies, true);
+  assert.deepEqual(result.affected, Object.keys(registry.portals).sort());
+  assert.deepEqual(result.sharedFiles, [sharedPath]);
 });
 
 test("shared-file change fails when one owner's window or baseline evidence is missing", () => {
@@ -375,3 +361,10 @@ test("root-only owner lock tests do not install unnecessary Gateway dependencies
 });
 
 // Regression coverage keeps Meeting Portal fixture guard classification portal-scoped.
+
+test("merged PR baseline evidence is revalidated when GitHub omits historical pull_requests metadata", () => {
+  assert.ok(protectionCheckerSource.includes("record.baseline.evidencePullRequest"));
+  assert.ok(protectionCheckerSource.includes("pull.merged === true"));
+  assert.ok(protectionCheckerSource.includes("pull.base?.sha === record.baseline.commit"));
+  assert.ok(protectionCheckerSource.includes("commits.some(commit => commit.sha === run.head_sha)"));
+});

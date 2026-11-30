@@ -6,31 +6,49 @@
   "lastActivityAt": "2026-11-27T19:17:59.933Z",
   "inactivityCloseHours": 72,
   "emergency": false,
+  fix/meeting-portal-universal-access-20261127
   "reason": "Owner-authorised Meeting Portal universal-access and meeting-scoped authority repair, separate from shared application-shell PR #995.",
+
+  "reason": "Owner-authorised coordinated shared-file protection cycle for src/App.jsx and the shared OrganisationalRelationshipSupport component. Independently verify this portal's navigation and security invariants; preserve all portal-specific controls. The Meeting Portal fixture isolation guard and its regression test are updated only to recognize the complete, independently protected cross-portal relationship-support integration; Meeting Portal business logic remains unchanged.",
+main
   "scope": [
+    ".github/workflows/meeting-portal-fixture-browser.yml",
+    "docs/portal-protection/records/meeting-portal.json",
+    "docs/portal-protection/windows/meeting-portal.json",
     "drive-gateway/src/index.js",
     "drive-gateway/src/meetingServices.mjs",
+    "drive-gateway/tests/meeting-services-router.test.mjs",
     "drive-gateway/tests/meeting-translation-cloudflare.test.mjs",
     "firestore.rules",
     "firestore.staging.rules",
     "functions/meetingAttendanceRegister.js",
     "functions/meetingRecords.js",
     "scripts/check-meeting-media-governance.mjs",
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "scripts/portal-protection-smoke.mjs",
     "src/App.jsx",
+    "src/FieldEntryDataGate.jsx",
     "src/firebase/data.js",
+    "src/firebase/meetingGatewayApi.js",
     "src/firebase/meetingPolicy.js",
     "src/meeting/IRPADGBSMeetingRoomMedia.jsx",
     "src/meeting/MeetingAccessControl.jsx",
     "src/pages/MeetingRoom.jsx",
     "src/pages/Meetings.jsx",
     "src/pages/OperationalGatewaysParticipants.jsx",
+    "src/pages/Resolutions.jsx",
+    "src/pages/Voting.jsx",
+    "tests/fixtures/mocks.js",
     "tests/meeting-category-firestore-rules.test.cjs",
     "tests/meeting-category-policy.test.mjs",
+    "tests/meeting-isolation-guard.test.mjs",
+    "tests/meeting-portal-browser.test.mjs",
     "tests/meeting-room-authorization-boundary.test.mjs",
     "tests/meeting-working-documents-security.test.mjs",
     "tests/org-structure-access-preservation.test.cjs",
     "tests/policies-strategic-plan-portal.test.mjs",
     "tests/staging-admin-access-preservation.test.cjs",
+ fix/meeting-portal-universal-access-20261127
     "scripts/meeting-portal-fixture-isolation-guard.sh",
     "scripts/portal-protection-smoke.mjs",
     "docs/portal-protection/records/meeting-portal.json",
@@ -41,6 +59,14 @@
     "src/pages/Resolutions.jsx",
     "src/pages/Voting.jsx",
     "tests/meeting-isolation-guard.test.mjs"
+
+    "src/components/OrganisationalRelationshipSupport.jsx",
+    "src/pages/OrganisationalWorkingRelationships.jsx",
+    "src/governance/organisationalRelationships.js",
+    "src/pages/AuthorizationWorkflow.jsx",
+    "src/firebase/authorizationWorkflow.js",
+    "src/firebase/workflowLinks.js"
+ main
   ],
   "activityLog": [
     {

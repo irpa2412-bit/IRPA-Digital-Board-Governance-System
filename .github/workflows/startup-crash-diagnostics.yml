@@ -1,0 +1,124 @@
+name: Diagnose IRPA startup crash with source maps
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "scripts/seed-startup-crash-fixtures.cjs"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - "playwright.authenticated-governance.config.mjs"
+      - "firebase.emulator.test.json"
+      - ".github/workflows/startup-crash-diagnostics.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  startup-diagnostics:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GCLOUD_PROJECT: demo-irpa-dgbs
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Setup Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Firebase Admin SDK for emulator fixtures
+        run: npm --prefix functions install --omit=dev
+      - name: Install Chromium and source-map tooling
+        run: |
+          npm install --no-save --package-lock=false @playwright/test source-map
+          npx playwright install --with-deps chromium
+      - name: Check App.jsx for use-before-definition
+        run: >-
+          npx --yes eslint@9 --no-config-lookup --no-ignore
+          --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
+          --rule 'no-use-before-define: [error, { variables: true, functions: false }]'
+          src/App.jsx
+      - name: Build unminified app with source maps
+        env:
+          VITE_DIAGNOSTIC_UNMINIFIED: "true"
+          VITE_BUILD_STAMP: ${{ github.sha }}
+        run: |
+          npm run build
+          test -n "$(find dist/assets -maxdepth 1 -name '*.js.map' -print -quit)"
+          echo "Unminified source-mapped build completed."
+      - name: Run unauthenticated headless Chromium diagnostics
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 > /tmp/irpa-vite-preview.log 2>&1 &
+          echo $! > /tmp/irpa-vite-preview.pid
+          for attempt in $(seq 1 40); do
+            if curl --silent --fail http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --silent --fail http://127.0.0.1:4173/ >/dev/null
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import { chromium } from 'playwright';
+          import { SourceMapConsumer } from 'source-map';
+          const maps = new Map();
+          for (const file of fs.readdirSync('dist/assets').filter(name => name.endsWith('.js.map'))) {
+            maps.set('/assets/' + file.slice(0, -4), JSON.parse(fs.readFileSync(path.resolve('dist/assets', file), 'utf8')));
+          }
+          const browser = await chromium.launch({headless:true});
+          const page = await browser.newPage();
+          const errors = [];
+          page.on('console', message => { if (message.type()==='error') errors.push({kind:'console',message:message.text(),location:message.location()}); });
+          page.on('pageerror', error => errors.push({kind:'pageerror',message:error.stack||error.message}));
+          page.on('requestfailed', request => errors.push({kind:'requestfailed',message:request.url()+' '+(request.failure()?.errorText||'')}));
+          await page.goto('http://127.0.0.1:4173/',{waitUntil:'networkidle',timeout:60000});
+          await page.waitForTimeout(3000);
+          for (const error of errors) {
+            const loc=error.location;
+            let source=null;
+            if(loc?.url&&loc.lineNumber){
+              const raw=maps.get(new URL(loc.url).pathname);
+              if(raw){const consumer=await new SourceMapConsumer(raw);source=consumer.originalPositionFor({line:loc.lineNumber,column:Math.max(0,(loc.columnNumber||1)-1)});consumer.destroy?.();}
+            }
+            console.log('SOURCE_MAPPED_BROWSER_ERROR '+JSON.stringify({...error,source}));
+          }
+          console.log('UNAUTHENTICATED_BROWSER_SUMMARY '+JSON.stringify({consoleErrors:errors.filter(e=>e.kind==='console').length,pageErrors:errors.filter(e=>e.kind==='pageerror').length,requestFailures:errors.filter(e=>e.kind==='requestfailed').length}));
+          await browser.close();
+          if(errors.some(e=>e.kind==='console'||e.kind==='pageerror'))process.exitCode=1;
+          NODE
+      - name: Stop unauthenticated preview
+        if: always()
+        run: |
+          if [ -f /tmp/irpa-vite-preview.pid ]; then kill "$(cat /tmp/irpa-vite-preview.pid)" || true; fi
+      - name: Run authenticated role scenarios against isolated Firebase emulators
+        env:
+          VITE_DIAGNOSTIC_UNMINIFIED: "true"
+        run: >-
+          npx firebase emulators:exec --config firebase.emulator.test.json
+          --only auth,firestore --project demo-irpa-dgbs
+          "node scripts/seed-startup-crash-fixtures.cjs &&
+          npx playwright test --config=playwright.authenticated-governance.config.mjs
+          tests/browser/startup-crash-authenticated.spec.mjs --workers=1 --retries=0"
+      - name: Upload authenticated browser evidence on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: startup-crash-authenticated-browser-evidence
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore

@@ -1,0 +1,59 @@
+name: IRPA Firebase account enablement (preserve access)
+on:
+  workflow_dispatch:
+    inputs:
+      owner_confirmation:
+        description: Owner authorization to enable all current Firebase Auth accounts without changing claims or links.
+        required: true
+        type: choice
+        options:
+          - NO
+          - I_AUTHORIZE_ENABLE_ALL_31_PRESERVE_ROLES
+        default: NO
+permissions:
+  contents: read
+  id-token: write
+concurrency:
+  group: irpa-firebase-account-enable-preserve
+  cancel-in-progress: false
+jobs:
+  enable-accounts:
+    if: github.actor == 'irpa2412-bit' && github.triggering_actor == 'irpa2412-bit' && inputs.owner_confirmation == 'I_AUTHORIZE_ENABLE_ALL_31_PRESERVE_ROLES'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+      - name: Verify owner and production target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$GITHUB_ACTOR" = "irpa2412-bit"
+          test "${{ github.triggering_actor }}" = "irpa2412-bit"
+          test "${{ inputs.owner_confirmation }}" = "I_AUTHORIZE_ENABLE_ALL_31_PRESERVE_ROLES"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Authenticate with dedicated recovery service account using GitHub OIDC
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/217055978789/locations/global/workloadIdentityPools/github-actions-irpa/providers/github-irpa
+          service_account: irpa-member-recovery@irpa-digital-board-governance.iam.gserviceaccount.com
+          create_credentials_file: true
+          export_environment_variables: true
+          cleanup_credentials: true
+      - name: Verify dedicated service account identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const c=JSON.parse(require("fs").readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,"utf8"));if(c.type!=="external_account"||!String(c.service_account_impersonation_url||"").includes("irpa-member-recovery@irpa-digital-board-governance.iam.gserviceaccount.com"))process.exit(1);console.log("DEDICATED_SERVICE_ACCOUNT=PASS")'
+      - name: Install Firebase Admin SDK
+        run: npm install --prefix functions --no-save --no-package-lock --ignore-scripts firebase-admin@13.5.0
+      - name: Enable all 31 Auth accounts and verify preserved roles
+        env:
+          GOOGLE_CLOUD_PROJECT: irpa-digital-board-governance
+          IRPA_EXPECTED_AUTH_ACCOUNT_COUNT: "31"
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: node scripts/enable-all-firebase-auth-accounts.cjs

@@ -1,164 +1,47 @@
 "use strict";
-
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-
-const auditSource = fs.readFileSync(
-  path.resolve(process.cwd(), "scripts/member-account-compatibility-audit.cjs"),
-  "utf8"
-);
-
-test("auditor status helper is declared and called consistently", () => {
-  assert.match(auditSource, /const activeAuditor\s*=/);
-  assert.match(auditSource, /activeAuditor\(auditor\.data\)/);
-  assert.doesNotMatch(auditSource, /\bauditorActive\s*\(/);
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const script=fs.readFileSync(path.resolve("scripts/verified-member-account-audit.cjs"),"utf8");
+const workflow=fs.readFileSync(path.resolve(".github/workflows/member-account-compatibility-dry-run.yml"),"utf8");
+test("audit is strictly LOOK_ONLY and has no account write operations",()=>{
+ assert.match(script,/IRPA_AUDIT_MODE!=="LOOK_ONLY"/);
+ assert.match(script,/mutationPerformed:false/);
+ assert.doesNotMatch(script,/\b(?:createUser|updateUser|deleteUser|setDoc|updateDoc|deleteDoc|writeBatch|runTransaction)\s*\(/);
+ assert.doesNotMatch(script,/\.collection\([^)]*\)\.(?:set|update|delete)\s*\(/);
+});
+test("verification requires two particulars and an agreeing UID trail",()=>{
+ assert.match(script,/found\.length>=2&&uidOK/);
+ assert.match(script,/Email is never a matching particular/);
+ assert.match(script,/national ID/);
+ assert.match(script,/membership\/employee number/);
+ assert.match(script,/institutional role/);
+ assert.match(script,/date joined/);
+});
+test("sign-in event history and Auth metadata are both reported",()=>{
+ assert.match(script,/identitytoolkit\.googleapis\.com/);
+ assert.match(script,/lastSignInTime/);
+ assert.match(script,/signInHistory/);
+});
+test("audit uses application default credentials and validates dedicated WIF identity",()=>{
+ assert.match(script,/applicationDefault\(\)/);
+ assert.match(script,/GOOGLE_APPLICATION_CREDENTIALS/);
+ assert.match(script,/irpa-member-recovery@irpa-digital-board-governance\.iam\.gserviceaccount\.com/);
+ assert.doesNotMatch(script,/FIREBASE_SERVICE_ACCOUNT/);
+});
+test("workflow has owner gate, LOOK ONLY mode, OIDC and no static service-account secret",()=>{
+ assert.match(workflow,/github\.actor == 'irpa2412-bit'/);
+ assert.match(workflow,/I_AUTHORIZE_LOOK_ONLY_IDENTITY_AUDIT/);
+ assert.match(workflow,/id-token:\s*write/);
+ assert.match(workflow,/google-github-actions\/auth@v2/);
+ assert.match(workflow,/create_credentials_file:\s*true/);
+ assert.match(workflow,/IRPA_AUDIT_MODE:\s*LOOK_ONLY/);
+ assert.doesNotMatch(workflow,/FIREBASE_SERVICE_ACCOUNT|secrets\./);
+});
+test("detailed identity report is encrypted before artifact upload",()=>{
+ assert.match(workflow,/encrypt-member-account-report\.cjs/);
+ assert.match(workflow,/test ! -e reports\/verified-member-account-audit\.json/);
+ assert.match(workflow,/retention-days: 1/);
 });
 
-test("account summaries are initialized before being populated", () => {
-  assert.match(auditSource, /const memberUsers=new Map\(\),blocked=new Set\(\),loginDenied=new Set\(\),accountSummaries=\[\]/);
-  assert.match(auditSource, /accountSummaries\.push\(/);
-});
+test("workflow GitHub expressions are not shell-escaped",()=>{assert.equal(workflow.includes("\\${{"),false);});
 
-test("member role detection uses only fields recognized by Firestore rules", () => {
-  assert.match(auditSource, /const roleValues=\[d\.role,[^\n]*d\.roles[^\n]*d\.assignedRoles[^\n]*d\.selectedRoles[^\n]*\]\.filter\(str\)/);
-  assert.doesNotMatch(auditSource, /d\.roleAssignments/);
-});
-
-test("legacy member magic-link blocker is limited to incomplete activation", () => {
-  assert.match(auditSource, /u&&invitation&&!activeMember\(d\)/);
-  assert.match(auditSource, /accountActivated===true&&norm\(d\.registrationStatus\)==="activated"&&Boolean\(d\.activatedAt\)/);
-});
-
-test("reason-code counts count distinct accounts rather than duplicate findings", () => {
-  assert.match(auditSource, /const categorySets=new Map\(\),reasonAccountSets=new Map\(\)/);
-  assert.match(auditSource, /reasonAccountSets\.set\(f\.reasonCode,r\)/);
-  assert.match(auditSource, /reasonCodeCounts=Object\.fromEntries\(\[\.\.\.reasonAccountSets\]\.map\(\(\[k,v\]\)=>\[k,v\.size\]\)\)/);
-});
-
-test("console and step summary expose only aggregate category/reason-code counts", () => {
-  assert.match(auditSource, /const safe=\{categoryCounts,reasonCodeCounts\}/);
-  assert.match(auditSource, /ACCOUNT_COMPATIBILITY_DRY_RUN_COUNTS=/);
-  const summaryStart = auditSource.indexOf(" const safe={");
-  const summaryEnd = auditSource.indexOf("})().catch", summaryStart);
-  assert.ok(summaryStart >= 0 && summaryEnd > summaryStart);
-  const outputSection = auditSource.slice(summaryStart, summaryEnd);
-  assert.doesNotMatch(outputSection, /accountRef|recordRef|accountSummaries|email|uid|displayName|name:/i);
-});
-
-test("audit script contains no Firebase Auth or Firestore write operations", () => {
-  assert.doesNotMatch(auditSource, /(?:db|auth)\.collection\([^)]*\)\.(?:set|update|delete)\s*\(/);
-  assert.doesNotMatch(auditSource, /\b(?:createUser|updateUser|deleteUser)\s*\(/);
-  assert.doesNotMatch(auditSource, /\b(?:setDoc|updateDoc|deleteDoc|writeBatch|runTransaction)\s*\(/);
-});
-
-
-test("mocked Auth and Firestore audit completes without a ReferenceError or remote writes", () => {
-  const { execFileSync } = require("node:child_process");
-  const os = require("node:os");
-  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "irpa-member-audit-"));
-  const functionsDir = path.join(tempRoot, "functions");
-  fs.mkdirSync(functionsDir, { recursive: true });
-  fs.writeFileSync(path.join(functionsDir, "package.json"), '{"private":true}\n');
-
-  const mockPath = path.join(tempRoot, "mock-firebase-admin.cjs");
-  const mockCode = String.raw`"use strict";
-const Module = require("node:module");
-const originalLoad = Module._load;
-const fixtureUser = {
-  uid: "fixture-member-uid",
-  email: "fixture-member@example.test",
-  disabled: false,
-  customClaims: {}
-};
-const fixtureDocs = {
-  members: [{
-    id: "fixture-member-uid",
-    data: {
-      uid: "fixture-member-uid",
-      email: "fixture-member@example.test",
-      role: "Member",
-      status: "Active",
-      registrationStatus: "Activated",
-      accountActivated: true,
-      activatedAt: "2026-11-27T00:00:00.000Z",
-      invitationId: "fixture-invitation"
-    }
-  }],
-  invitations: [{
-    id: "fixture-invitation",
-    data: {
-      email: "fixture-member@example.test",
-      status: "Activated",
-      acceptedUid: "fixture-member-uid"
-    }
-  }],
-  adminProfiles: [],
-  employees: [],
-  auditorProfiles: [],
-  signatureProfiles: [{
-    id: "fixture-member-uid",
-    data: {
-      uid: "fixture-member-uid",
-      email: "fixture-member@example.test",
-      status: "Active"
-    }
-  }],
-  signerIdentities: []
-};
-Module._load = function(request, parent, isMain) {
-  if (request === "firebase-admin/app") {
-    return { initializeApp() {}, cert(value) { return value; } };
-  }
-  if (request === "firebase-admin/auth") {
-    return { getAuth() { return { async listUsers() { return { users: [fixtureUser] }; } }; } };
-  }
-  if (request === "firebase-admin/firestore") {
-    return {
-      getFirestore() {
-        return {
-          collection(name) {
-            return {
-              async get() {
-                const entries = fixtureDocs[name] || [];
-                return {
-                  docs: entries.map(entry => ({
-                    id: entry.id,
-                    data() { return entry.data; }
-                  }))
-                };
-              }
-            };
-          }
-        };
-      }
-    };
-  }
-  return originalLoad.call(this, request, parent, isMain);
-};
-`;
-  fs.writeFileSync(mockPath, mockCode);
-  const summaryPath = path.join(tempRoot, "step-summary.md");
-  const scriptPath = path.resolve(process.cwd(), "scripts/member-account-compatibility-audit.cjs");
-  try {
-    const stdout = execFileSync(process.execPath, ["--require", mockPath, scriptPath], {
-      cwd: tempRoot,
-      encoding: "utf8",
-      env: {
-        ...process.env,
-        FIREBASE_SERVICE_ACCOUNT: JSON.stringify({ project_id: "irpa-digital-board-governance" }),
-        GITHUB_STEP_SUMMARY: summaryPath
-      }
-    });
-    assert.match(stdout, /AUDIT_COMPLETE/);
-    assert.match(stdout, /ACCOUNT_COMPATIBILITY_DRY_RUN_COUNTS=/);
-    assert.doesNotMatch(stdout, /ReferenceError|fixture-member|fixture@example/);
-    const summary = fs.readFileSync(summaryPath, "utf8");
-    assert.match(summary, /Accounts by category/);
-    assert.match(summary, /Findings by reason code/);
-    assert.doesNotMatch(summary, /fixture-member|fixture@example|uid|email/i);
-  } finally {
-    fs.rmSync(tempRoot, { recursive: true, force: true });
-  }
-});
+test("account classifications are deduplicated by Firebase UID and fail closed across linked records",()=>{assert.match(script,/const grouped=new Map\(\)/);assert.match(script,/linked\.every\(x=>x\.classification==="VERIFIED"\)/);assert.match(script,/linkedRecordCount:linked\.length/);});
