@@ -9,7 +9,6 @@ const fixtures = [
   {label:"staff",email:"irpa-startup-staff@example.test",password:"StartupFixture-Staff-2026!"},
   {label:"no-role account",email:"irpa-startup-no-role@example.test",password:"StartupFixture-NoRole-2026!"}
 ];
-
 const sourceMaps = new Map();
 for (const file of fs.readdirSync("dist/assets").filter(name => name.endsWith(".js.map"))) {
   sourceMaps.set("/assets/"+file.slice(0,-4), JSON.parse(fs.readFileSync(path.resolve("dist/assets",file),"utf8")));
@@ -17,8 +16,7 @@ for (const file of fs.readdirSync("dist/assets").filter(name => name.endsWith(".
 async function mapLocation(url,line,column) {
   if (!url || !line) return null;
   try {
-    const key = new URL(url).pathname;
-    const raw = sourceMaps.get(key);
+    const raw = sourceMaps.get(new URL(url).pathname);
     if (!raw) return null;
     const consumer = await new SourceMapConsumer(raw);
     const original = consumer.originalPositionFor({line,column:Math.max(0,(column||1)-1)});
@@ -31,7 +29,6 @@ async function mappedStack(stack) {
   if (!match) return null;
   return {generated:{url:match[1],line:Number(match[2]),column:Number(match[3])},source:await mapLocation(match[1],Number(match[2]),Number(match[3]))};
 }
-
 for (const fixture of fixtures) {
   test(`authenticated startup is clean for ${fixture.label}`, async ({page}) => {
     const errors = [];
@@ -50,8 +47,6 @@ for (const fixture of fixtures) {
     await page.locator('.auth-card input[type="email"]').fill(fixture.email);
     await page.locator('.auth-card input[type="password"]').fill(fixture.password);
     await page.getByRole("button",{name:"Sign In Securely"}).click();
-    await expect(page.locator(".app-shell"),"authenticated user must reach the workspace shell without a startup crash").toBeVisible({timeout:25000});
-    await expect(page.getByText("The workspace encountered a startup error.",{exact:false})).toHaveCount(0);
     await page.waitForTimeout(1500);
     for (const error of errors) {
       let source = null;
@@ -59,8 +54,12 @@ for (const fixture of fixtures) {
       else source = await mappedStack(error.message);
       console.log("STARTUP_ROLE_DIAGNOSTIC "+JSON.stringify({scenario:fixture.label,...error,source}));
     }
+    const state = await page.locator("body").innerText();
+    console.log("STARTUP_ROLE_STATE "+JSON.stringify({scenario:fixture.label,url:page.url(),body:state.slice(0,2500),externalRequestsBlocked:external.length}));
     console.log("STARTUP_ROLE_SUMMARY "+JSON.stringify({scenario:fixture.label,consoleErrors:errors.filter(e=>e.kind==="console").length,pageErrors:errors.filter(e=>e.kind==="pageerror").length,externalRequestsBlocked:external.length}));
+    await expect(page.locator(".app-shell"),"authenticated user must reach the workspace shell without a startup crash").toBeVisible({timeout:5000});
+    await expect(page.getByText("The workspace encountered a startup error.",{exact:false})).toHaveCount(0);
     expect(external,"authenticated fixture must not reach production or other external services").toEqual([]);
-    expect(errors, "browser console and uncaught errors must be empty").toEqual([]);
+    expect(errors,"browser console and uncaught errors must be empty").toEqual([]);
   });
 }
