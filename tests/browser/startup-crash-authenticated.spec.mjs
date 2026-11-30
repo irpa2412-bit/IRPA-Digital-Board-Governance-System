@@ -1,0 +1,66 @@
+import { test, expect } from "@playwright/test";
+import fs from "node:fs";
+import path from "node:path";
+import { SourceMapConsumer } from "source-map";
+
+const fixtures = [
+  {label:"board member",email:"irpa-startup-board@example.test",password:"StartupFixture-Board-2026!"},
+  {label:"director",email:"irpa-startup-director@example.test",password:"StartupFixture-Director-2026!"},
+  {label:"staff",email:"irpa-startup-staff@example.test",password:"StartupFixture-Staff-2026!"},
+  {label:"no-role account",email:"irpa-startup-no-role@example.test",password:"StartupFixture-NoRole-2026!"}
+];
+
+const sourceMaps = new Map();
+for (const file of fs.readdirSync("dist/assets").filter(name => name.endsWith(".js.map"))) {
+  sourceMaps.set("/assets/"+file.slice(0,-4), JSON.parse(fs.readFileSync(path.resolve("dist/assets",file),"utf8")));
+}
+async function mapLocation(url,line,column) {
+  if (!url || !line) return null;
+  try {
+    const key = new URL(url).pathname;
+    const raw = sourceMaps.get(key);
+    if (!raw) return null;
+    const consumer = await new SourceMapConsumer(raw);
+    const original = consumer.originalPositionFor({line,column:Math.max(0,(column||1)-1)});
+    consumer.destroy?.();
+    return original;
+  } catch { return null; }
+}
+async function mappedStack(stack) {
+  const match = String(stack||"").match(/(https?:\/\/[^\s)]+\.js):(\d+):(\d+)/);
+  if (!match) return null;
+  return {generated:{url:match[1],line:Number(match[2]),column:Number(match[3])},source:await mapLocation(match[1],Number(match[2]),Number(match[3]))};
+}
+
+for (const fixture of fixtures) {
+  test(`authenticated startup is clean for ${fixture.label}`, async ({page}) => {
+    const errors = [];
+    const external = [];
+    page.on("pageerror", error => errors.push({kind:"pageerror",message:error.stack||error.message}));
+    page.on("console", message => {
+      if (message.type()==="error") errors.push({kind:"console",message:message.text(),location:message.location()});
+    });
+    await page.route("**/*", route => {
+      const url = new URL(route.request().url());
+      if (["localhost","127.0.0.1"].includes(url.hostname)) return route.continue();
+      external.push(url.href);
+      return route.abort();
+    });
+    await page.goto("/");
+    await page.locator('.auth-card input[type="email"]').fill(fixture.email);
+    await page.locator('.auth-card input[type="password"]').fill(fixture.password);
+    await page.getByRole("button",{name:"Sign In Securely"}).click();
+    await expect(page.locator(".app-shell"),"authenticated user must reach the workspace shell without a startup crash").toBeVisible({timeout:25000});
+    await expect(page.getByText("The workspace encountered a startup error.",{exact:false})).toHaveCount(0);
+    await page.waitForTimeout(1500);
+    for (const error of errors) {
+      let source = null;
+      if (error.location?.url) source = await mapLocation(error.location.url,error.location.lineNumber,error.location.columnNumber);
+      else source = await mappedStack(error.message);
+      console.log("STARTUP_ROLE_DIAGNOSTIC "+JSON.stringify({scenario:fixture.label,...error,source}));
+    }
+    console.log("STARTUP_ROLE_SUMMARY "+JSON.stringify({scenario:fixture.label,consoleErrors:errors.filter(e=>e.kind==="console").length,pageErrors:errors.filter(e=>e.kind==="pageerror").length,externalRequestsBlocked:external.length}));
+    expect(external,"authenticated fixture must not reach production or other external services").toEqual([]);
+    expect(errors, "browser console and uncaught errors must be empty").toEqual([]);
+  });
+}
