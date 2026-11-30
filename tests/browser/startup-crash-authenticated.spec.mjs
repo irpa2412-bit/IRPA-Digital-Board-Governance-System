@@ -50,8 +50,8 @@ for (const fixture of fixtures) {
     await page.waitForTimeout(1500);
     for (const error of errors) {
       let source = null;
-      if (error.location?.url) source = await mapLocation(error.location.url,error.location.lineNumber,error.location.columnNumber);
-      else source = await mappedStack(error.message);
+      source = await mappedStack(error.message);
+      if (!source && error.location?.url) source = await mapLocation(error.location.url,error.location.lineNumber,error.location.columnNumber);
       console.log("STARTUP_ROLE_DIAGNOSTIC "+JSON.stringify({scenario:fixture.label,...error,source}));
     }
     const state = await page.locator("body").innerText();
