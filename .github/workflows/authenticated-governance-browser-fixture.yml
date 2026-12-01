@@ -61,6 +61,8 @@ jobs:
         run: >-
           npx --yes eslint@9 --no-config-lookup --no-ignore
           --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
+          --global window:readonly --global fetch:readonly --global console:readonly
+          --global crypto:readonly --global URL:readonly
           --rule 'no-shadow: error' --rule 'no-undef: error'
           "src/**/*.{js,jsx,mjs,cjs}"
       - name: Install isolated Playwright test runner without resolving application dependencies

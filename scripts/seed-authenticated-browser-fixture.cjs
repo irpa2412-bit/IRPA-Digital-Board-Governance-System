@@ -72,6 +72,30 @@ async function main() {
   };
 
   await createMemberFixture({
+    email: "irpa-startup-board@example.test",
+    displayName: "IRPA Startup Board Member Fixture",
+    roles: ["Board Member"],
+    boardPosition: "Board Member"
+  });
+  await createMemberFixture({
+    email: "irpa-startup-director@example.test",
+    displayName: "IRPA Startup Director Fixture",
+    roles: ["Executive Director"],
+    employeeRoles: ["Executive Director"]
+  });
+  await createMemberFixture({
+    email: "irpa-startup-staff@example.test",
+    displayName: "IRPA Startup Staff Fixture",
+    roles: ["Programme Officer"],
+    employeeRoles: ["Programme Officer"]
+  });
+  await createMemberFixture({
+    email: "irpa-startup-no-role@example.test",
+    displayName: "IRPA Startup No-Role Fixture",
+    roles: []
+  });
+
+  await createMemberFixture({
     email: "irpa-browser-fixture-two-role@example.test",
     displayName: "IRPA Two-Role Authority Fixture",
     roles: ["Board Secretary"],
