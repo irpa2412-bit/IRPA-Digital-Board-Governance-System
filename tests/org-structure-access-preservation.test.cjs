@@ -101,6 +101,8 @@ test("Administrator job title alone does not grant administrator authority", asy
 test("administrator-only identities see no portals; active administrator-members receive ordinary Meeting Portal access", () => {
   assert.ok(appSource.includes('const sessionAdministrator=Boolean(admin||profile?.authorizationType==="administrator")'));
   assert.ok(appSource.includes('meetingProfileAccess?["Dashboard","Role Descriptions",...MEETING_PORTAL_MODULES]:["Dashboard"]'));
+  assert.ok(appSource.includes('const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;'));
+  assert.ok(!appSource.includes('authorityCategories.length>0&&!selectedAuthority&&!meetingProfileAccess'));
   assert.ok(appSource.includes('registeredPortalModules=meetingProfileAccess&&!sessionAdministrator&&Boolean(selectedAuthority)'));
   assert.ok(!appSource.includes('modules=sessionAdministrator?[...ALL_MODULES'));
   assert.ok(appSource.includes('selected==="Administrator"?["Dashboard","Role Descriptions"]'));
