@@ -34,9 +34,8 @@ async function fixture({tamperFieldHash=false,tamperAllFieldHashes=false,stampCo
   ctx.firestore={listOwned:async(collection,uid,{admin=false,limit=50,cursor=""}={})=>{
     const collections=collection==="*"?["envelopes","signatureEnvelopes"]:[collection];
     const offset=Math.max(0,Number(cursor)||0);
-    const rows=collections.flatMap(name=>meta.list(name).map(row=>({...row,id:row.id,__collection:name})))
-      .filter(row=>admin||[row.createdBy,row.createdByUid,row.ownerUid,row.senderUid].includes(uid))
-      .filter(row=>row.status!=="Completed");
+    const grouped=await Promise.all(collections.map(async name=>(await meta.list(name)).map(row=>({...row,id:row.id,__collection:name}))));
+    const rows=grouped.flat().filter(row=>admin||[row.createdBy,row.createdByUid,row.ownerUid,row.senderUid].includes(uid)).filter(row=>row.status!=="Completed");
     const page=rows.slice(offset,offset+limit);
     return {items:page,nextCursor:offset+limit<rows.length?String(offset+limit):null};
   }};
@@ -286,7 +285,7 @@ test("owner queue still exposes an envelope when its signing audit chain is inva
   const envelope=await f.ctx.meta.get("envelopes","ENV-REC-1");
   await f.ctx.meta.update("envelopes","ENV-REC-1",{events:envelope.events.map((event,index)=>index===0?{...event,type:"tampered.event"}:event)});
   const queue=await getRecoveryQueue(f.ctx,f.user);
-  assert.equal(queue.total,1);
+  assert.equal(queue.items.length,1);
   const result=await assessRecoveryEvidence(f.ctx,f.user,"ENV-REC-1");
   assert.equal(result.auditChain.status,"FAILED");
   assert.equal(result.stampSlots.every(row=>row.status==="UNVERIFIABLE"),true);
@@ -688,9 +687,10 @@ test("recovery queue reads Firestore signatureEnvelopes and filters non-admin ow
   };
   f.ctx.firestore={
     list:async collection=>collection==="signatureEnvelopes"?[candidate,other]:[],
+    listOwned:async(collection,uid,options)=>({items:collection==="*"?[{...candidate,__collection:"signatureEnvelopes"},{...other,__collection:"signatureEnvelopes"}]:[],nextCursor:null}),
     get:async(collection,id)=>collection==="signatureEnvelopes"&&id===envelopeId?candidate:collection==="documents"&&id===document.id?document:null
   };
-  const queue=await getRecoveryQueue(f.ctx,{uid:f.user.uid},{recordAccess:false});
+  const queue=await getRecoveryQueue(f.ctx,{uid:f.user.uid});
   assert.deepEqual(queue.items.map(item=>item.envelopeId),[envelopeId]);
   const evidence=await assessRecoveryEvidence(f.ctx,{uid:f.user.uid},envelopeId,{recordAccess:false});
   assert.equal(evidence.envelopeId,envelopeId);
