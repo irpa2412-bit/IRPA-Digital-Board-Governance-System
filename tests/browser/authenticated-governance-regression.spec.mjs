@@ -1,13 +1,5 @@
 import { test, expect } from "@playwright/test";
 
-async function chooseAdministratorAuthority(page) {
-  const gate = page.locator(".authority-capacity-gate");
-  await expect(gate).toBeVisible({ timeout: 45000 });
-  await gate.getByRole("radio", { name: /Administrator/ }).click();
-  await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
-  await expect(gate).toHaveCount(0);
-}
-
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
 const fixturePassword = "FixtureOnly-Password-2026!";
@@ -229,8 +221,7 @@ for (const viewport of [
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
     await page.getByRole("button", { name: "Sign In Securely" }).click();
-    await chooseAdministratorAuthority(page);
-    // A valid emulator administrator must explicitly select Administrator before entering the requested portal;
+    // A sole-authority emulator administrator should retain the existing direct Administrator pathway;
     // this workflow performs no data-entry writes except confirming Trial for Documents.
     await expect(page.locator(".topbar h2")).toContainText(/Grant Intelligence.*Funding Opportunities/, { timeout: 45000 });
 
@@ -467,7 +458,6 @@ for (const viewport of [
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
     await page.getByRole("button", { name: "Sign In Securely" }).click();
-    await chooseAdministratorAuthority(page);
     await expect(page.locator(".topbar h2")).toContainText(/Grant Intelligence.*Funding Opportunities/, { timeout: 45000 });
 
     for (const module of APP_PORTALS) {
@@ -508,7 +498,6 @@ test("primary administrator custom claim signs in and reaches every registered p
   await page.locator('.auth-card input[type="email"]').fill(primaryAdminFixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(primaryAdminFixturePassword);
   await page.getByRole("button", { name: "Sign In Securely" }).click();
-    await chooseAdministratorAuthority(page);
   await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 45000 });
   await expect(page.locator(".auth-card")).toBeHidden();
 
