@@ -18,6 +18,15 @@ function fail(message) { throw new Error(message); }
 function norm(value) { return String(value ?? "").normalize("NFKC").trim().toLowerCase(); }
 function first(obj, keys) { for (const key of keys) if (obj && obj[key] != null && String(obj[key]).trim()) return obj[key]; return null; }
 function mask(uid) { const s = String(uid || ""); return s.length < 8 ? "***" : s.slice(0, 3) + "…" + s.slice(-3); }
+function collectHistoricalUids(value, out = new Set()) {
+  if (Array.isArray(value)) { for (const item of value) collectHistoricalUids(item, out); return out; }
+  if (!value || typeof value !== "object") return out;
+  for (const [key, child] of Object.entries(value)) {
+    if (/(uid|userId|signerId|actorId|ownerId|memberId|employeeId)/i.test(key) && typeof child === "string" && child) out.add(child);
+    if (child && typeof child === "object") collectHistoricalUids(child, out);
+  }
+  return out;
+}
 function hasUid(value, uid, pathName = "") {
   const found = [];
   if (Array.isArray(value)) { value.forEach((v, i) => found.push(...hasUid(v, uid, pathName + "[" + i + "]"))); return found; }
@@ -130,8 +139,7 @@ async function prepare() {
   const currentUids = new Set(authPage.users.map(u => u.uid));
   const historical = new Map();
   for (const [collection, rows] of collections) for (const row of rows) {
-    const oldUids = new Set();
-    for (const [key, value] of Object.entries(row.data)) if (/(uid|userId|signerId|actorId|ownerId|memberId|employeeId)/i.test(key) && typeof value === "string" && value && !currentUids.has(value)) oldUids.add(value);
+    const oldUids = [...collectHistoricalUids(row.data)].filter(uid => !currentUids.has(uid));
     for (const oldUid of oldUids) { const list = historical.get(oldUid) || []; list.push({ collection, id: row.id, data: row.data }); historical.set(oldUid, list); }
   }
   function candidatesFor(oldUid, sourceData) {
@@ -160,8 +168,10 @@ async function prepare() {
   const visibility = targetDocs.map(r => {
     const result = canRead(identity, { ...r.data, id: r.id });
     const hidden = Boolean(r.data.ownerProfileHiddenAt);
-    return { id: r.id, allowed: result.allowed && !hidden, reason: hidden ? "ownerProfileHiddenAt is set" : result.reason,
-      activeProfile: identity.activeAdmin || identity.activeMember || identity.activeEmployee };
+    const activeProfile = identity.activeAdmin || identity.activeMember || identity.activeEmployee;
+    return { id: r.id, allowed: activeProfile && result.allowed, canReadAllowed: result.allowed, hidden,
+      reason: !activeProfile ? "Gateway resolveIdentity rejects: no active member/employee/admin profile" : result.reason,
+      profileVisible: !hidden, activeProfile };
   });
   const matched = [], unmatched = [];
   function inspect(collection, field, rows) {
@@ -189,10 +199,11 @@ async function prepare() {
     matched: matched.map(({ before, ...x }) => x), unmatched, currentDocumentCount: targetDocs.length, visibility };
   fs.writeFileSync(PLAN, JSON.stringify(plan, null, 2) + "\n", { mode: 0o600 });
   const lines = ["## Link-contents preflight", "", "- Target account: " + TARGET_EMAIL, "- Current-UID documents: " + targetDocs.length,
-    "- Gateway canRead allowed: " + visibility.filter(x => x.allowed).length, "- Gateway canRead denied/hidden: " + visibility.filter(x => !x.allowed).length,
+    "- Gateway canRead allowed: " + visibility.filter(x => x.canReadAllowed).length, "- Gateway canRead denied: " + visibility.filter(x => !x.canReadAllowed).length,
+    "- Owner-profile hidden flag set: " + visibility.filter(x => x.hidden).length,
     "- Verified accounts: " + verified.length, "- Matched records prepared: " + matched.length, "- Unmatched records: " + unmatched.length,
     "- Encrypted backup: created; workflow artifact upload must succeed before apply.", "", "### Existing-UID document visibility"];
-  for (const row of visibility) lines.push("- " + row.id + ": " + (row.allowed ? "ALLOW" : "DENY") + " — " + row.reason + (row.activeProfile ? "" : " (identity has no active member/employee/admin profile)"));
+  for (const row of visibility) lines.push("- " + row.id + ": Gateway canRead " + (row.canReadAllowed ? "ALLOW" : "DENY") + " — " + row.reason + (row.hidden ? "; excluded from listing because ownerProfileHiddenAt is set" : ""));
   for (const row of unmatched) lines.push("- UNMATCHED " + row.collection + "/" + row.id + " | old UID " + row.oldUid + " | best " + row.best + " | matched " + (row.matched.join(", ") || "none") + " | did not match " + ([...row.notMatched, ...row.missing].join(", ") || row.reason));
   writeSummary(lines);
   console.log("LINK_CONTENTS_PREPARED matched=" + matched.length + " unmatched=" + unmatched.length + " currentUidDocuments=" + targetDocs.length);
