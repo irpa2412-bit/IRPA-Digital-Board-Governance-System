@@ -26,7 +26,7 @@ async function main() {
   });
   const primaryAdmin = await auth.createUser({ email: primaryAdminEmail, password: primaryAdminPassword, emailVerified: true, displayName: "IRPA Primary Administrator Claim Fixture" });
   await auth.setCustomUserClaims(primaryAdmin.uid, { admin: true });
-  const createMemberFixture = async ({ email: fixtureEmail, displayName, roles, boardPosition, administrator = false }) => {
+  const createMemberFixture = async ({ email: fixtureEmail, displayName, roles, employeeRoles = [], boardPosition, administrator = false }) => {
     const fixturePassword = "FixtureOnly-Authority-2026!";
     const fixtureUser = await auth.createUser({ email: fixtureEmail, password: fixturePassword, emailVerified: true, displayName });
     const member = {
@@ -43,6 +43,20 @@ async function main() {
     }
     if (boardPosition) member.boardPosition = boardPosition;
     await db.collection("members").doc(fixtureUser.uid).set(member);
+    if (Array.isArray(employeeRoles) && employeeRoles.length) {
+      await db.collection("employees").doc(fixtureUser.uid).set({
+        uid: fixtureUser.uid,
+        email: fixtureEmail,
+        name: displayName,
+        status: "Active",
+        employmentStatus: "Active",
+        registrationStatus: "Activated",
+        role: employeeRoles[0],
+        roles: employeeRoles,
+        department: "Executive Office",
+        fixtureOnly: true
+      });
+    }
     if (administrator) {
       await db.collection("adminProfiles").doc(fixtureUser.uid).set({
         uid: fixtureUser.uid,
@@ -60,7 +74,8 @@ async function main() {
   await createMemberFixture({
     email: "irpa-browser-fixture-two-role@example.test",
     displayName: "IRPA Two-Role Authority Fixture",
-    roles: ["Board Secretary", "Executive Director"],
+    roles: ["Board Secretary"],
+    employeeRoles: ["Executive Director"],
     boardPosition: "Board Secretary"
   });
   await createMemberFixture({
