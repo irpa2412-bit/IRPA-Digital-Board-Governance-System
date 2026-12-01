@@ -469,9 +469,7 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
         const limit=url.searchParams.get("limit");
         const cursor=url.searchParams.get("cursor")||"";
         const diagnostic=url.searchParams.get("diagnostic")==="1";
-        const result=diagnostic
-          ? await getRecoveryQueue(ctx,user,{limit,cursor})
-          : await getRecoveryQueue(ctx,user,{limit,cursor});
+        const result=await getRecoveryQueue(ctx,user,{limit,cursor});
         return json(result,200,corsHeaders(request));
       }
       const evidence=matchRecoveryEvidenceRoute(request.method,pathname);
