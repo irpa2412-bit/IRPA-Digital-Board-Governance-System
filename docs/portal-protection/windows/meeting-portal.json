@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "portal": "Meeting Portal",
   "status": "open",
-  "openedAt": "2026-11-27T17:41:34.000Z",
-  "lastActivityAt": "2026-11-27T19:17:59.933Z",
+  "openedAt": "2026-12-01T07:41:00.902Z",
+  "lastActivityAt": "2026-12-01T07:41:00.902Z",
   "inactivityCloseHours": 72,
   "emergency": false,
   "reason": "Owner-authorised coordinated shared-file protection cycle for src/App.jsx and the shared OrganisationalRelationshipSupport component. Independently verify this portal's navigation and security invariants; preserve all portal-specific controls. The Meeting Portal fixture isolation guard and its regression test are updated only to recognize the complete, independently protected cross-portal relationship-support integration; Meeting Portal business logic remains unchanged.",
@@ -147,6 +147,11 @@
       "at": "2026-11-27T19:17:59.933Z",
       "action": "owner-authorised shared protection-cycle diagnostic visibility extension",
       "description": "Added the shared portal smoke reporter to the exact scope so failures expose complete assertion output; all seven owner lock tests remain mandatory."
+    },
+    {
+      "at": "2026-12-01T07:41:00.902Z",
+      "action": "owner-authorized-renewal",
+      "description": "Owner-authorized 72-hour repair-window renewal for PR #1037: restore explicit role selection in the shared application shell. Existing scope and portal-specific controls remain unchanged; no security rules, roles, revocations, signatures or audit records are modified."
     }
   ],
   "baseline": {
@@ -155,6 +160,6 @@
   },
   "durationHours": 72,
   "warningHours": 12,
-  "expiresAt": "2026-12-03T04:26:46.000Z",
+  "expiresAt": "2026-12-04T07:41:00.902Z",
   "emergencyExpiresAt": null
 }
