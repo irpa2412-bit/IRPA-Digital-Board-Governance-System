@@ -30,14 +30,26 @@ async function fixture({tamperFieldHash=false,tamperAllFieldHashes=false,stampCo
     signers:[{id:"S1",status:"Signed",identityType:"email-link",emailHash:await sha256Hex("signer@example.test"),roleAssignments:[{role:"Signer",capacity:"",occupation:""}],order:1,signedAt:"2026-11-22T10:00:00.000Z",signatureValue,fieldValues,name:"Test Signer",email:"signer@example.test",signatureType:"drawn"}],
     events,completionFailure:{stage:"WRITE_ARCHIVE_COPIES",errorType:"Error",failedAt:"2026-11-22T10:00:01.000Z"}
   });
-  return {ctx:{meta,storage,env:{DRIVE_MOCK:"true",IRPA_ENVIRONMENT:"test"},now:()=>new Date("2026-11-22T12:00:00.000Z"),config:{appUrl:"https://irpa.example.test",emailLinkTtlDays:7,ttlDays:14},sendInvitation:async message=>{sent.push(message);}},sent,user:{uid:"owner-1"},other:{uid:"intruder"},events};
+  const ctx={meta,storage,env:{DRIVE_MOCK:"true",IRPA_ENVIRONMENT:"test"},now:()=>new Date("2026-11-22T12:00:00.000Z"),config:{appUrl:"https://irpa.example.test",emailLinkTtlDays:7,ttlDays:14},sendInvitation:async message=>{sent.push(message);}};
+  ctx.firestore={listOwned:async(collection,uid,{admin=false,limit=50,cursor=""}={})=>{
+    const collections=collection==="*"?["envelopes","signatureEnvelopes"]:[collection];
+    const offset=Math.max(0,Number(cursor)||0);
+    const rows=collections.flatMap(name=>meta.list(name).map(row=>({...row,id:row.id,__collection:name})))
+      .filter(row=>admin||[row.createdBy,row.createdByUid,row.ownerUid,row.senderUid].includes(uid))
+      .filter(row=>row.status!=="Completed");
+    const page=rows.slice(offset,offset+limit);
+    return {items:page,nextCursor:offset+limit<rows.length?String(offset+limit):null};
+  }};
+  return {ctx,sent,user:{uid:"owner-1"},other:{uid:"intruder"},events};
 }
 test("recovery queue is owner-scoped and paginated",async()=>{
   const f=await fixture();
-  assert.equal((await getRecoveryQueue(f.ctx,f.user)).total,1);
+  const ownerQueue=await getRecoveryQueue(f.ctx,f.user);
+  assert.equal(ownerQueue.items.length,1);
+  assert.equal(ownerQueue.items[0].envelopeId,"ENV-REC-1");
   assert.equal((await f.ctx.meta.get("envelopes","ENV-REC-1")).events.at(-1).type,"signer.signed");
-  assert.equal((await f.ctx.meta.list("recoveryAccessEvents")).at(-1).type,"recovery.queue.viewed");
-  assert.equal((await getRecoveryQueue(f.ctx,f.other)).total,0);
+  assert.equal((await f.ctx.meta.list("recoveryAccessEvents")).length,0);
+  assert.equal((await getRecoveryQueue(f.ctx,f.other)).items.length,0);
   await assert.rejects(()=>assessRecoveryEvidence(f.ctx,f.other,"ENV-REC-1"),{status:403});
 });
 test("recovery queue uses owner-scoped Firestore reads and rechecks ownership",async()=>{
@@ -51,23 +63,20 @@ test("recovery queue uses owner-scoped Firestore reads and rechecks ownership",a
     list:async()=>{throw new Error("unscoped Firestore collection listing must not be used");},
     listOwned:async(collection,uid,options)=>{
       calls.push({collection,uid,options});
-      return collection==="envelopes"?[owned,other]:[];
+      return {items:collection==="*"?[owned,other]:[],nextCursor:null};
     }
   };
-  const queue=await getRecoveryQueue(f.ctx,f.user,{recordAccess:false});
+  const queue=await getRecoveryQueue(f.ctx,f.user);
   assert.deepEqual(queue.items.map(item=>item.envelopeId),["FIRESTORE-OWNED"]);
-  assert.deepEqual(calls,[
-    {collection:"envelopes",uid:f.user.uid,options:{admin:false}},
-    {collection:"signatureEnvelopes",uid:f.user.uid,options:{admin:false}}
-  ]);
+  assert.deepEqual(calls,[{collection:"*",uid:f.user.uid,options:{admin:false,limit:25,cursor:""}}]);
 });
 test("owner queue includes all non-completed envelopes across owner field aliases",async()=>{
  const f=await fixture();const base=await f.ctx.meta.get("envelopes","ENV-REC-1");
  await f.ctx.meta.create("envelopes","ENV-CREATED-BY-UID",{...base,id:"ENV-CREATED-BY-UID",createdBy:undefined,createdByUid:"owner-1",status:"Sent"});
  await f.ctx.meta.create("envelopes","ENV-OWNER-UID",{...base,id:"ENV-OWNER-UID",createdBy:undefined,ownerUid:"owner-1",status:"Signing"});
  await f.ctx.meta.create("envelopes","ENV-COMPLETED",{...base,id:"ENV-COMPLETED",status:"Completed"});
- const queue=await getRecoveryQueue(f.ctx,f.user,{limit:50,offset:0});
- assert.equal(queue.total,3);
+ const queue=await getRecoveryQueue(f.ctx,f.user,{limit:50});
+ assert.equal(queue.items.length,3);
  assert.ok(queue.items.some(item=>item.envelopeId==="ENV-CREATED-BY-UID"));
  assert.ok(queue.items.some(item=>item.envelopeId==="ENV-OWNER-UID"));
  assert.equal(queue.items.some(item=>item.envelopeId==="ENV-COMPLETED"),false);
@@ -77,7 +86,7 @@ test("owner queue includes all non-completed envelopes across owner field aliase
 test("administrator queue includes non-completed envelopes across owners",async()=>{
  const f=await fixture();const base=await f.ctx.meta.get("envelopes","ENV-REC-1");
  await f.ctx.meta.create("envelopes","ENV-OTHER-OWNER",{...base,id:"ENV-OTHER-OWNER",createdBy:"owner-2",status:"Sent"});
- assert.equal((await getRecoveryQueue(f.ctx,{uid:"admin-1",isAdmin:true})).total,2);
+ assert.equal((await getRecoveryQueue(f.ctx,{uid:"admin-1",isAdmin:true})).items.length,2);
 });
 test("field-level stamp is verified only when signer event and chained field hash agree",async()=>{
   const f=await fixture();
@@ -110,7 +119,7 @@ test("queue, evidence assessment and preview leave envelope, signer, field and s
   assert.deepEqual(after,before);
   const accessEvents=await f.ctx.meta.list("recoveryAccessEvents");
   assert.deepEqual(accessEvents.map(event=>event.type).sort(),[
-    "recovery.evidence.assessed","recovery.evidence.assessed","recovery.preview.generated","recovery.queue.viewed"
+    "recovery.evidence.assessed","recovery.preview.generated"
   ]);
 });
 
