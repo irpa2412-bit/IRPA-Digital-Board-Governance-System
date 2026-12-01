@@ -81,7 +81,8 @@ async function main() {
   await createMemberFixture({
     email: "irpa-browser-fixture-multi-role@example.test",
     displayName: "IRPA Multi-Role Administrator Fixture",
-    roles: ["Board Secretary", "Executive Director"],
+    roles: ["Board Secretary"],
+    employeeRoles: ["Executive Director"],
     boardPosition: "Board Secretary",
     administrator: true
   });
