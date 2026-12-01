@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       operation_mode:
-        description: Select the operation. all-accounts links qualifying orphaned content across all 31 Firebase Auth accounts.
+        description: Select the operation. link-contents targets the exact owner-approved molleld@irpa.or.tz account; all-accounts evaluates all 31 Firebase Auth accounts.
         required: true
         type: choice
         options:
