@@ -230,7 +230,7 @@ for (const viewport of [
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
     await page.getByRole("button", { name: "Sign In Securely" }).click();
     await chooseAdministratorAuthority(page);
-    // A valid emulator administrator should enter the requested portal directly;
+    // A valid emulator administrator must explicitly select Administrator before entering the requested portal;
     // this workflow performs no data-entry writes except confirming Trial for Documents.
     await expect(page.locator(".topbar h2")).toContainText(/Grant Intelligence.*Funding Opportunities/, { timeout: 45000 });
 
