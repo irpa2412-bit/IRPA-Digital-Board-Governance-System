@@ -22,31 +22,16 @@ async function validChain(events){
 function signedEvent(envelope,signerId){
   return (envelope.events||[]).filter(event=>event.type==="signer.signed"&&event.signerId===signerId).at(-1)||null;
 }
-export async function getRecoveryQueue(ctx,user,{limit=25,offset=0,recordAccess=true}={}){
+export async function getRecoveryQueue(ctx,user,{limit=25,cursor=null}={}) {
   if(!user?.uid)throw new HttpError(401,"Authentication required.");
-  const safeLimit=Math.max(1,Math.min(50,limit==null?25:(Number.isInteger(Number(limit))?Number(limit):25)));
-  const safeOffset=Math.max(0,Math.min(10000,Number.isInteger(Number(offset))?Number(offset):0));
-  const [legacyRows,signatureRows,firestoreLegacyRows,firestoreSignatureRows]=await Promise.all([
-    ctx.meta.list("envelopes"),ctx.meta.list("signatureEnvelopes"),
-    ctx.firestore?.listOwned
-      ?ctx.firestore.listOwned("envelopes",user.uid,{admin:user.isAdmin===true})
-      :(ctx.firestore?.list?ctx.firestore.list("envelopes"):Promise.resolve([])),
-    ctx.firestore?.listOwned
-      ?ctx.firestore.listOwned("signatureEnvelopes",user.uid,{admin:user.isAdmin===true})
-      :(ctx.firestore?.list?ctx.firestore.list("signatureEnvelopes"):Promise.resolve([]))
-  ]);
-  const byId=new Map();
-  for(const row of legacyRows||[])byId.set("envelopes/"+row.id,{...row,__collection:"envelopes",__source:"durable-object"});
-  for(const row of signatureRows||[])byId.set("signatureEnvelopes/"+row.id,{...row,__collection:"signatureEnvelopes",__source:"durable-object"});
-  for(const row of firestoreLegacyRows||[])byId.set("envelopes/"+row.id,{...row,__collection:"envelopes",__source:"firestore"});
-  for(const row of firestoreSignatureRows||[])byId.set("signatureEnvelopes/"+row.id,{...row,__collection:"signatureEnvelopes",__source:"firestore"});
-  const eligible=[...byId.values()].filter(row=>row.status!=="Completed"&&isOwner(row,user))
-    .sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
-  const page=eligible.slice(safeOffset,safeOffset+safeLimit);if(recordAccess)for(const envelope of page)await appendRecoveryAccessEvent(ctx,user,envelope.id,"recovery.queue.viewed", {collection:envelope.__collection});return {ok:true,total:eligible.length,limit:safeLimit,offset:safeOffset,items:page.map(e=>({
-    collection:e.__collection,envelopeId:e.id,documentId:e.documentId,title:e.title||"",status:e.status,
-    failedAt:e.completionFailure?.failedAt||null,stage:e.completionFailure?.stage||"NOT_RECORDED",
-    signerCount:Array.isArray(e.signers)?e.signers.length:0
-  }))};
+  const safeLimit=Math.max(1,Math.min(50,Number.isInteger(Number(limit))?Number(limit):25));
+  const safeCursor=typeof cursor==="string"&&cursor.length<=2048?cursor:"";
+  const listing=await ctx.firestore?.listOwned?.("*",user.uid,{admin:user.isAdmin===true,limit:safeLimit,cursor:safeCursor});
+  if(!listing||!Array.isArray(listing.items))throw new HttpError(503,"The bounded recovery index is unavailable. Retry after the Gateway index is restored.");
+  const eligible=listing.items.filter(row=>row&&row.status!=="Completed"&&isOwner(row,user));
+  return {ok:true,limit:safeLimit,cursor:safeCursor||null,nextCursor:listing.nextCursor||null,hasMore:Boolean(listing.nextCursor),
+    items:eligible.map(e=>({collection:e.__collection||"envelopes",envelopeId:e.id,documentId:e.documentId,title:e.title||"",status:e.status,
+      failedAt:e.completionFailure?.failedAt||null,stage:e.completionFailure?.stage||"NOT_RECORDED",signerCount:Array.isArray(e.signers)?e.signers.length:0}))};
 }
 const isRecoveryNotFound=error=>Number(error?.status||error?.statusCode||error?.response?.status)===404||error?.code==="NOT_FOUND"||/not found|does not exist/i.test(String(error?.message||""));
 async function getRecoveryEnvelope(ctx,id){
@@ -460,6 +445,7 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
     if(!emergencyPath&&request.method!=="GET")return json({ok:false,error:"Recovery evidence endpoints are read-only GET operations."},405,corsHeaders(request));
     const requestId=crypto.randomUUID();
     let claims;
+    let ctx=null;
     try { claims=await authenticateFirebaseRequest(request,env); }
     catch(error) {
       const code=["TOKEN_INVALID","PROFILE_LOOKUP_FAILED","NOT_ACTIVATED"].includes(error?.code)?error.code:"TOKEN_INVALID";
@@ -472,7 +458,7 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
     const isAdmin=claims.admin===true||String(claims.email||"").trim().toLowerCase()==="irpa2412@gmail.com"||profile?.fields?.active?.booleanValue===true;
     const user={uid,isAdmin};
     try {
-      const ctx=await buildContext(env,claims,user);
+      ctx=await buildContext(env,claims,user);
       if(emergencyPath){
         const result=await buildEmergencyRetrieval(ctx,user,decodeURIComponent(emergencyPath[1]));
         if(!result.ok){const denied=result.status===403;const code=denied?"NOT_OWNER":"EMERGENCY_RETRIEVAL_FAILED:"+String(result.failureCode||"UNKNOWN");const explanation=EMERGENCY_FAILURE_EXPLANATIONS[result.failureCode||"UNKNOWN"];return json({ok:false,code,requestId,stages:result.stages,error:denied?"This envelope belongs to another owner.":explanation[0]+" / "+explanation[1]},result.status||500,corsHeaders(request));}
@@ -481,11 +467,9 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
       if(pathname==="/api/recovery/envelopes") {
         const url=new URL(request.url);
         const limit=url.searchParams.get("limit");
-        const offset=url.searchParams.get("offset");
+        const cursor=url.searchParams.get("cursor")||"";
         const diagnostic=url.searchParams.get("diagnostic")==="1";
-        const result=diagnostic
-          ? await getRecoveryQueue(ctx,user,{limit,offset,recordAccess:false})
-          : await getRecoveryQueue(ctx,user,{limit,offset});
+        const result=await getRecoveryQueue(ctx,user,{limit,cursor});
         return json(result,200,corsHeaders(request));
       }
       const evidence=matchRecoveryEvidenceRoute(request.method,pathname);
@@ -534,9 +518,13 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
       return json({ok:false,error:"Not found."},404,corsHeaders(request));
     } catch(error) {
       const status=Number(error?.status)||500;
-      const message=String(error?.message||"EMERGENCY_RETRIEVAL_REQUEST_FAILED");
+      const redact=value=>String(value||"").replace(/Bearer\s+[^\s,;]+/gi,"Bearer [REDACTED]").replace(/eyJ[A-Za-z0-9_-]{20,}/g,"[REDACTED TOKEN]").replace(/AIza[0-9A-Za-z_-]{20,}/g,"[REDACTED KEY]").replace(/-----BEGIN[\s\S]*?-----END[\s\S]*?-----/g,"[REDACTED KEY]").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[REDACTED EMAIL]").slice(0,500);
+      const message=redact(error?.message||"Recovery request failed unexpectedly.");
+      const stack=redact(error?.stack||"").split("\n").slice(0,4).join("\n");
       const code=status===403?"NOT_OWNER":status===404?"ENVELOPE_NOT_FOUND":status===409?(pathname.endsWith("/completed-copy.pdf")?"COMPLETED_COPY_NOT_AVAILABLE":"RECOVERY_NOT_ELIGIBLE"):String(error?.code||"RECOVERY_REQUEST_FAILED");
-      return json({ok:false,code,requestId,stages:[{stageCode:"REQUEST",status:"fail",error:message}]},status,corsHeaders(request));
+      if(pathname==="/api/recovery/envelopes")ctx?.logger?.error?.("RECOVERY_QUEUE_FAILED",{requestId,name:String(error?.name||"Error").slice(0,80),message,stack});
+      const userMessage=pathname==="/api/recovery/envelopes"?"Recovery queue failed: "+message:"Recovery request failed: "+message;
+      return json({ok:false,code,requestId,error:userMessage,diagnostic:{name:String(error?.name||"Error").slice(0,80),message,stack},stages:[{stageCode:"REQUEST",status:"fail",error:message}]},status,corsHeaders(request));
     }
   };
 }

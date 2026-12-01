@@ -228,24 +228,26 @@ const signatureRecoveryRouter = createSignatureRecoveryRouter({
         if (!allowedCollections.has(collection)) throw new Error("Recovery Firestore collection is not permitted.");
         return listFirestoreCollectionDocuments(env, collection, adminToken);
       },
-      async listOwned(collection, ownerUid, {admin=false}={}) {
-        if (!["envelopes","signatureEnvelopes"].includes(collection)) {
-          throw new Error("Owner-scoped recovery listing is not permitted for this collection.");
-        }
-        const uid = String(ownerUid || "").trim();
-        if (!uid) throw new Error("An authenticated recovery owner is required.");
-        if (admin) return listFirestoreCollectionDocuments(env, collection, adminToken);
-        const fields = ["createdBy","createdByUid","ownerUid","senderUid"];
-        const matches = await Promise.all(fields.map(field =>
-          getFirestoreDocumentsByField(env, collection, field, uid, adminToken, 100)
-        ));
-        const byPath = new Map();
-        for (const document of matches.flat()) {
-          const path = String(document?.name || "");
-          const id = path.split("/").pop();
-          if (id) byPath.set(id, { ...(firestoreDocumentToPlain(document) || {}), id });
-        }
-        return [...byPath.values()];
+      async listOwned(collection,ownerUid,{admin=false,limit=50,cursor=""}={}) {
+        const collections=collection==="*"?["envelopes","signatureEnvelopes"]:[collection];
+        if(collections.some(name=>!["envelopes","signatureEnvelopes"].includes(name)))throw new Error("Owner-scoped recovery listing is not permitted for this collection.");
+        const uid=String(ownerUid||"").trim();if(!uid)throw new Error("An authenticated recovery owner is required.");
+        const safeLimit=Math.max(1,Math.min(50,Number(limit)||50));
+        const perCollection=Math.max(1,Math.floor(safeLimit/collections.length));
+        let state={offset:0,pages:{}};
+        if(cursor){try{state=JSON.parse(atob(String(cursor).replace(/-/g,"+").replace(/_/g,"/")));}catch{throw new Error("Invalid recovery queue cursor.");}}
+        const results=await Promise.all(collections.map(async name=>{
+          if(admin){const page=await listFirestoreCollectionPage(env,name,adminToken,perCollection,String(state.pages?.[name]||""));return {name,...page};}
+          const offset=Math.max(0,Math.min(100000,Number(state.offset)||0));
+          const docs=await getFirestoreDocumentsByOwner(env,name,uid,adminToken,perCollection,offset);
+          const items=docs.map(document=>{const id=String(document.name||"").split("/").pop();return id?{...(firestoreDocumentToPlain(document)||{}),id}:null;}).filter(Boolean);
+          return {name,items,nextPageToken:items.length===perCollection?String(offset+perCollection):null};
+        }));
+        const items=results.flatMap(result=>result.items.map(item=>({...item,__collection:result.name})));
+        const pages={...state.pages};for(const result of results)if(result.nextPageToken)pages[result.name]=result.nextPageToken;else delete pages[result.name];
+        const hasMore=results.some(result=>Boolean(result.nextPageToken));
+        const nextCursor=hasMore?btoa(JSON.stringify(admin?{pages}:{offset:(Number(state.offset)||0)+perCollection})).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,""):null;
+        return {items:items.slice(0,safeLimit),nextCursor};
       }
     };
     return ctx;
@@ -3764,28 +3766,29 @@ function firestoreDocumentToPlain(document) {
   return Object.fromEntries(Object.entries(document.fields).map(([k,v])=>[k,convert(v)]));
 }
  
-async function getFirestoreDocumentsByField(env, collectionName, fieldName, value, firebaseToken, limit = 100) {
-  if (value === null || value === undefined || String(value) === "") return [];
-  const response = await fetch(
+async function getFirestoreDocumentsByOwner(env,collectionName,ownerUid,firebaseToken,limit=25,offset=0) {
+  const fields=["createdBy","createdByUid","ownerUid","senderUid"];
+  const safeLimit=Math.max(1,Math.min(50,Number(limit)||25));
+  const safeOffset=Math.max(0,Math.min(100000,Number(offset)||0));
+  const filters=fields.map(fieldPath=>({fieldFilter:{field:{fieldPath},op:"EQUAL",value:{stringValue:String(ownerUid)}}}));
+  const response=await fetch(
     `https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`,
-    {
-      method: "POST",
-      headers: { Authorization: `Bearer ${firebaseToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ structuredQuery: {
-        from: [{ collectionId: collectionName }],
-        where: { fieldFilter: { field: { fieldPath: fieldName }, op: "EQUAL", value: { stringValue: String(value) } } },
-        limit: Math.min(100, Math.max(1, Number(limit) || 100))
-      }})
-    }
+    {method:"POST",headers:{Authorization:`Bearer ${firebaseToken}`,"Content-Type":"application/json"},
+     body:JSON.stringify({structuredQuery:{from:[{collectionId:collectionName}],where:{compositeFilter:{op:"OR",filters}},orderBy:[{field:{fieldPath:"__name__"},direction:"ASCENDING"}],offset:safeOffset,limit:safeLimit}})}
   );
-  if (!response.ok) {
-    const error = new Error("Unable to query the Firestore register.");
-    error.status = response.status;
-    error.code = "firestore-query-" + response.status;
-    throw error;
-  }
-  const rows = await response.json();
-  return rows.filter(row => row.document).map(row => row.document);
+  if(!response.ok){const error=new Error("Unable to query the owner-scoped Firestore recovery index.");error.status=response.status;error.code="FIRESTORE_RECOVERY_OWNER_QUERY_FAILED";throw error;}
+  const rows=await response.json();
+  return rows.filter(row=>row.document).map(row=>row.document);
+}
+async function listFirestoreCollectionPage(env,collectionName,firebaseToken,pageSize=25,pageToken="") {
+  const url=new URL(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents/${encodeURIComponent(collectionName)}`);
+  url.searchParams.set("pageSize",String(Math.max(1,Math.min(25,Number(pageSize)||25))));
+  if(pageToken)url.searchParams.set("pageToken",pageToken);
+  const response=await fetch(url.toString(),{headers:{Authorization:`Bearer ${firebaseToken}`}});
+  if(!response.ok){const error=new Error("Unable to retrieve the bounded administrator recovery page.");error.status=response.status;error.code="FIRESTORE_RECOVERY_ADMIN_PAGE_FAILED";throw error;}
+  const payload=await response.json();
+  const items=(payload.documents||[]).map(document=>{const id=String(document.name||"").split("/").pop();return id?{...(firestoreDocumentToPlain(document)||{}),id}:null;}).filter(Boolean);
+  return {items,nextPageToken:payload.nextPageToken||null};
 }
 
 async function getFirestoreDocumentsByEmail(env, collectionName, email, firebaseToken) {
