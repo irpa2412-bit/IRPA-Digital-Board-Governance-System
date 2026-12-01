@@ -88,6 +88,29 @@ test("administrator queue includes non-completed envelopes across owners",async(
  await f.ctx.meta.create("envelopes","ENV-OTHER-OWNER",{...base,id:"ENV-OTHER-OWNER",createdBy:"owner-2",status:"Sent"});
  assert.equal((await getRecoveryQueue(f.ctx,{uid:"admin-1",isAdmin:true})).items.length,2);
 });
+test("large recovery queues return a bounded 50-record cursor page without scanning the Durable Object index",async()=>{
+  const f=await fixture();
+  for(let index=0;index<2500;index++){
+    const id="ENV-BULK-"+String(index).padStart(4,"0");
+    await f.ctx.meta.create("envelopes",id,{id,createdBy:f.user.uid,status:"CompletionFailed",updatedAt:new Date(1700000000000+index).toISOString()});
+  }
+  let requested;
+  f.ctx.meta.list=async()=>{throw new Error("Durable Object full-index listing is forbidden for the recovery queue");};
+  f.ctx.firestore.listOwned=async(collection,uid,options)=>{
+    requested={collection,uid,options};
+    const offset=Number(options.cursor||0);
+    return {items:Array.from({length:2500-offset>50?50:2500-offset},(_,index)=>({id:"ENV-BULK-"+String(offset+index).padStart(4,"0"),createdBy:uid,status:"CompletionFailed"})),
+      nextCursor:offset+50<2500?String(offset+50):null};
+  };
+  const started=performance.now();
+  const page=await getRecoveryQueue(f.ctx,f.user,{limit:50});
+  const elapsed=performance.now()-started;
+  assert.equal(page.items.length,50);
+  assert.equal(page.nextCursor,"50");
+  assert.deepEqual(requested,{collection:"*",uid:f.user.uid,options:{admin:false,limit:50,cursor:""}});
+  assert.ok(elapsed<1000,"bounded page should complete within one second in the test runtime");
+});
+
 test("field-level stamp is verified only when signer event and chained field hash agree",async()=>{
   const f=await fixture();
   const result=await assessRecoveryEvidence(f.ctx,f.user,"ENV-REC-1");
