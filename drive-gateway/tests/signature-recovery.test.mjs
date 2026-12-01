@@ -141,7 +141,7 @@ test("queue, evidence assessment and preview leave envelope, signer, field and s
   assert.deepEqual(after,before);
   const accessEvents=await f.ctx.meta.list("recoveryAccessEvents");
   assert.deepEqual(accessEvents.map(event=>event.type).sort(),[
-    "recovery.evidence.assessed","recovery.preview.generated"
+    "recovery.evidence.assessed","recovery.evidence.assessed","recovery.preview.generated"
   ]);
 });
 
