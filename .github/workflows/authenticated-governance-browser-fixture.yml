@@ -15,6 +15,7 @@ on:
       - "src/styles/app.css"
       - "tests/browser/**"
       - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "scripts/seed-startup-crash-fixtures.cjs"
       - "playwright.authenticated-governance.config.mjs"
       - ".github/workflows/authenticated-governance-browser-fixture.yml"
       - "firebase.json"
