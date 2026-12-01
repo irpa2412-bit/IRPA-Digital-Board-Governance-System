@@ -43,6 +43,7 @@ test("confirmed authority selection activates the selected role's navigation wit
   assert.ok(app.includes('const authorityProfile=selectedAuthority?{roles:[selectedAuthority],role:selectedAuthority}:null;'));
   assert.ok(app.includes('memberModules(profile,employee,selectedAuthority)'));
   assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&storedAuthority==="Administrator";'));
+  assert.ok(app.includes('profile?.administratorAvailable===true||admin?.active===true'));
   assert.ok(app.includes('<Meetings onNavigate={navigateWithWorkflowContext} admin={sessionAdministrator?admin:null}/>'));
   assert.ok(app.includes('const canRecover=sessionAdministrator||!recoverySnapshot.authority||recoverySnapshot.authority===selectedAuthority;'));
 });
