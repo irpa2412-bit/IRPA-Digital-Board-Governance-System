@@ -460,6 +460,7 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
     if(!emergencyPath&&request.method!=="GET")return json({ok:false,error:"Recovery evidence endpoints are read-only GET operations."},405,corsHeaders(request));
     const requestId=crypto.randomUUID();
     let claims;
+    let ctx=null;
     try { claims=await authenticateFirebaseRequest(request,env); }
     catch(error) {
       const code=["TOKEN_INVALID","PROFILE_LOOKUP_FAILED","NOT_ACTIVATED"].includes(error?.code)?error.code:"TOKEN_INVALID";
@@ -472,7 +473,7 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
     const isAdmin=claims.admin===true||String(claims.email||"").trim().toLowerCase()==="irpa2412@gmail.com"||profile?.fields?.active?.booleanValue===true;
     const user={uid,isAdmin};
     try {
-      const ctx=await buildContext(env,claims,user);
+      ctx=await buildContext(env,claims,user);
       if(emergencyPath){
         const result=await buildEmergencyRetrieval(ctx,user,decodeURIComponent(emergencyPath[1]));
         if(!result.ok){const denied=result.status===403;const code=denied?"NOT_OWNER":"EMERGENCY_RETRIEVAL_FAILED:"+String(result.failureCode||"UNKNOWN");const explanation=EMERGENCY_FAILURE_EXPLANATIONS[result.failureCode||"UNKNOWN"];return json({ok:false,code,requestId,stages:result.stages,error:denied?"This envelope belongs to another owner.":explanation[0]+" / "+explanation[1]},result.status||500,corsHeaders(request));}
@@ -534,9 +535,13 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
       return json({ok:false,error:"Not found."},404,corsHeaders(request));
     } catch(error) {
       const status=Number(error?.status)||500;
-      const message=String(error?.message||"EMERGENCY_RETRIEVAL_REQUEST_FAILED");
+      const redact=value=>String(value||"").replace(/Bearer\\s+[^\\s,;]+/gi,"Bearer [REDACTED]").replace(/eyJ[A-Za-z0-9_-]{20,}/g,"[REDACTED TOKEN]").replace(/AIza[0-9A-Za-z_-]{20,}/g,"[REDACTED KEY]").replace(/-----BEGIN[\\s\\S]*?-----END[\\s\\S]*?-----/g,"[REDACTED KEY]").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi,"[REDACTED EMAIL]").slice(0,500);
+      const message=redact(error?.message||"Recovery request failed unexpectedly.");
+      const stack=redact(error?.stack||"").split("\\n").slice(0,4).join("\\n");
       const code=status===403?"NOT_OWNER":status===404?"ENVELOPE_NOT_FOUND":status===409?(pathname.endsWith("/completed-copy.pdf")?"COMPLETED_COPY_NOT_AVAILABLE":"RECOVERY_NOT_ELIGIBLE"):String(error?.code||"RECOVERY_REQUEST_FAILED");
-      return json({ok:false,code,requestId,stages:[{stageCode:"REQUEST",status:"fail",error:message}]},status,corsHeaders(request));
+      if(pathname==="/api/recovery/envelopes")ctx?.logger?.error?.("RECOVERY_QUEUE_FAILED",{requestId,name:String(error?.name||"Error").slice(0,80),message,stack});
+      const userMessage=pathname==="/api/recovery/envelopes"?"Recovery queue failed: "+message:"Recovery request failed: "+message;
+      return json({ok:false,ok:false,code,requestId,error:userMessage,diagnostic:{name:String(error?.name||"Error").slice(0,80),message,stack},stages:[{stageCode:"REQUEST",status:"fail",error:message}]},status,corsHeaders(request));
     }
   };
 }
