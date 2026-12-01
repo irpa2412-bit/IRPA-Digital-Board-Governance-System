@@ -84,7 +84,7 @@ test("Policies and Strategic Plans remains authority-scoped while every IRPA mem
  assert.ok(app.includes('meetingProfileAccess?["Dashboard","Role Descriptions",...MEETING_PORTAL_MODULES]:["Dashboard"]'));
  assert.ok(app.includes("const meetingProfileAccess=Boolean(profile?.uid||employee?.uid);"));
  assert.ok(app.includes("const portalAccessFrozen=!sessionAdministrator&&!selectedAuthority&&!meetingInviteSession&&!meetingProfileAccess;"));
- assert.ok(app.includes("const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>=2&&!selectedAuthority;"));
+ assert.ok(app.includes("const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;"));
  assert.ok(app.includes("meetingProfileAccess?ALL_MODULES:ALL_MODULES.filter(module=>!MEETING_PORTAL_MODULES.includes(module))"));
  assert.ok(!app.includes("meetingProfileAccess=!sessionAdministrator&&(profile?.meetingIdentityAvailable===true||profile?.status===\"Active\""));
  assert.ok(app.includes('registeredPortalModules=meetingProfileAccess&&!sessionAdministrator&&Boolean(selectedAuthority)'));
