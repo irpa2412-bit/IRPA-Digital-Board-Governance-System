@@ -232,11 +232,17 @@ async function prepare() {
 }
 async function apply() {
   if (process.env.IRPA_LINK_CONTENTS_CONFIRMATION !== "I_AUTHORIZE_LINK_VERIFIED_CONTENT_OWNERS") fail("LINK_CONTENTS_CONFIRMATION_REQUIRED");
-  const { db } = await initialize();
+  const { auth, db } = await initialize();
   if (!fs.existsSync(BACKUP) || !fs.existsSync(PLAN)) fail("Encrypted backup or prepared plan is missing.");
   const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
+  if (plan.schemaVersion !== 2 || plan.targetEmail !== TARGET_EMAIL ||
+      !Array.isArray(plan.approvedTargetUids) || plan.approvedTargetUids.length !== 1 ||
+      plan.approvedTargetUids[0] !== plan.targetUid) fail("Prepared plan is not scoped to the single approved target.");
+  const targetMatches = (await auth.getUserByEmail(TARGET_EMAIL));
+  if (!targetMatches || targetMatches.uid !== plan.targetUid) fail("Exact approved target email no longer resolves to the prepared UID.");
   let updated = 0, conflicts = 0;
   for (const row of plan.matched) {
+    if (row.newUid !== plan.targetUid) fail("Plan contains a replacement UID outside the single approved target.");
     if (!ALLOWED.has(row.collection + "." + row.field)) fail("Disallowed owner field in plan.");
     const ref = db.collection(row.collection).doc(row.id);
     await db.runTransaction(async tx => {
