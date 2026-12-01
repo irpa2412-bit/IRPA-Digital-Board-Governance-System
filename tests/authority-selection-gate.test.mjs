@@ -7,7 +7,7 @@ const styles = await readFile(new URL("../src/styles/app.css", import.meta.url),
 
 test("every multi-role non-admin identity must make an explicit authority choice", () => {
   assert.ok(app.includes('const[storedAuthority,setStoredAuthority]=useState("");'));
-  assert.ok(app.includes('const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>=2&&!selectedAuthority;'));
+  assert.ok(app.includes('const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;'));
   assert.ok(app.includes('(authorityCategories.length===1?authorityCategories[0]:"")'));
   assert.ok(!app.includes('authorityCategories.length>0&&!selectedAuthority&&!meetingProfileAccess'));
   assert.ok(app.includes('if(authoritySelectionRequired)return <AuthorityCapacityGate'));
@@ -17,8 +17,9 @@ test("every multi-role non-admin identity must make an explicit authority choice
 
 test("two-role account with a member profile cannot bypass the authority gate", () => {
   const shouldShowGate = ({ roles, administratorIdentityAvailable = false, meetingInviteSession = false, selectedAuthority = "", meetingProfileAccess = false }) => {
-    const sessionAdministrator = administratorIdentityAvailable && (roles.length < 2 || selectedAuthority === "Administrator");
-    return !meetingInviteSession && !sessionAdministrator && roles.length >= 2 && !selectedAuthority;
+    const effectiveAuthority = selectedAuthority || (roles.length === 1 ? roles[0] : "");
+    const sessionAdministrator = administratorIdentityAvailable && (roles.length < 2 || effectiveAuthority === "Administrator");
+    return !meetingInviteSession && !sessionAdministrator && roles.length > 0 && !effectiveAuthority;
   };
   assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], administratorIdentityAvailable: true, meetingProfileAccess: true }), true);
   assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], administratorIdentityAvailable: false }), true);
@@ -29,8 +30,9 @@ test("two-role account with a member profile cannot bypass the authority gate", 
 
 test("one-role account navigates without a gate; no-role account is not shown a false role gate", () => {
   const shouldShowGate = ({ roles, administratorIdentityAvailable = false, meetingInviteSession = false, selectedAuthority = "" }) => {
-    const sessionAdministrator = administratorIdentityAvailable && (roles.length < 2 || selectedAuthority === "Administrator");
-    return !meetingInviteSession && !sessionAdministrator && roles.length >= 2 && !selectedAuthority;
+    const effectiveAuthority = selectedAuthority || (roles.length === 1 ? roles[0] : "");
+    const sessionAdministrator = administratorIdentityAvailable && (roles.length < 2 || effectiveAuthority === "Administrator");
+    return !meetingInviteSession && !sessionAdministrator && roles.length > 0 && !effectiveAuthority;
   };
   assert.equal(shouldShowGate({ roles: ["Executive Director"] }), false);
   assert.equal(shouldShowGate({ roles: ["Administrator"], administratorIdentityAvailable: true }), false);
