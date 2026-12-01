@@ -485,6 +485,7 @@ const sharedShellAuthorityGateRepairFiles = new Set([
   "package.json",
   "playwright.authenticated-governance.config.mjs",
   "scripts/seed-authenticated-browser-fixture.cjs",
+  "scripts/seed-startup-crash-fixtures.cjs",
   "scripts/meeting-portal-fixture-isolation-guard.sh",
   "src/App.jsx",
   "tests/authority-selection-gate.test.mjs",
