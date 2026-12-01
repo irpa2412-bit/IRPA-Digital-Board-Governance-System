@@ -24,7 +24,7 @@ test("screen-generated evidence URL uses the queue envelopeId and matches the ro
   assert.match(panel, /encodeURIComponent\(envelopeId\)/);
   assert.match(panel, /diagnose-finalisation/);
   assert.match(panel, /\/preview\.pdf/);
-  assert.match(queue, /\/api\/recovery\/envelopes\?limit=50&offset=/);
+  assert.match(queue, /\/api\/recovery\/envelopes\?limit=50&cursor=/);
   const item = { envelopeId: "ENV-0000000000000000", documentId: "IRPA-ENV-2026-00000000", title: "synthetic test" };
   const path = "/api/recovery/envelopes/" + encodeURIComponent(item.envelopeId) + "/evidence";
   assert.equal(matchRecoveryEvidenceRoute("GET", path)?.[1], item.envelopeId);
