@@ -1,5 +1,15 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { chromium } from "playwright";
+
+const isolationGuard = fs.readFileSync(new URL("../scripts/meeting-portal-fixture-isolation-guard.sh", import.meta.url), "utf8");
+const protectionRecord = JSON.parse(fs.readFileSync(new URL("../docs/portal-protection/records/meeting-portal.json", import.meta.url), "utf8"));
+const repairWindow = JSON.parse(fs.readFileSync(new URL("../docs/portal-protection/windows/meeting-portal.json", import.meta.url), "utf8"));
+for (const filePath of ["drive-gateway/tests/meeting-services-router.test.mjs", "src/pages/Resolutions.jsx"]) {
+  assert.ok(isolationGuard.includes(`"${filePath}"`), `isolated allowlist must include ${filePath}`);
+  assert.ok(protectionRecord.declaration.files.includes(filePath), `Change Record must declare ${filePath}`);
+  assert.ok(repairWindow.scope.includes(filePath), `repair window must include ${filePath}`);
+}
 
 const url = "http://127.0.0.1:4179/tests/fixtures/meeting-portal-fixture.html";
 const widths = [360, 412, 768, 1280];
