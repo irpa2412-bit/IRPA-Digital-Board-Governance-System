@@ -1,10 +1,10 @@
 const admin = require("../functions/node_modules/firebase-admin");
 
 const fixtures = [
-  {key:"board-member",email:"irpa-startup-board@example.test",password:"StartupFixture-Board-2026!",name:"Startup Fixture Board Member",collection:"members",record:{role:"Board Member",status:"active",registrationStatus:"activated",memberNumber:"IRPA-MEM-9001"}},
-  {key:"director",email:"irpa-startup-director@example.test",password:"StartupFixture-Director-2026!",name:"Startup Fixture Executive Director",collection:"employees",record:{role:"Executive Director",status:"active",employmentStatus:"active",employeeNumber:"IRPA-EMP-9001"}},
-  {key:"staff",email:"irpa-startup-staff@example.test",password:"StartupFixture-Staff-2026!",name:"Startup Fixture Programme Officer",collection:"employees",record:{role:"Programme Officer",status:"active",employmentStatus:"active",employeeNumber:"IRPA-EMP-9002"}},
-  {key:"no-role",email:"irpa-startup-no-role@example.test",password:"StartupFixture-NoRole-2026!",name:"Startup Fixture No Role"}
+  {key:"board-member",email:"irpa-startup-board@example.test",password:"FixtureOnly-Authority-2026!",name:"Startup Fixture Board Member",collection:"members",record:{role:"Board Member",status:"active",registrationStatus:"activated",memberNumber:"IRPA-MEM-9001"}},
+  {key:"director",email:"irpa-startup-director@example.test",password:"FixtureOnly-Authority-2026!",name:"Startup Fixture Executive Director",collection:"employees",record:{role:"Executive Director",status:"active",employmentStatus:"active",employeeNumber:"IRPA-EMP-9001"}},
+  {key:"staff",email:"irpa-startup-staff@example.test",password:"FixtureOnly-Authority-2026!",name:"Startup Fixture Programme Officer",collection:"employees",record:{role:"Programme Officer",status:"active",employmentStatus:"active",employeeNumber:"IRPA-EMP-9002"}},
+  {key:"no-role",email:"irpa-startup-no-role@example.test",password:"FixtureOnly-Authority-2026!",name:"Startup Fixture No Role"}
 ];
 
 async function main() {
