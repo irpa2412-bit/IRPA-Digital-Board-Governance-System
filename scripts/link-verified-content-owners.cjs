@@ -256,8 +256,231 @@ async function apply() {
     "- Fields changed: documents.ownerUid; documentTranslationRequests.documentOwnerUid only."]);
   console.log("LINK_CONTENTS_APPLIED updated=" + updated + " conflicts=" + conflicts);
 }
+
+const ALL_CONFIRMATION = "I_AUTHORIZE_LINK_CONTENTS_ALL_31_ACCOUNTS";
+function maskEmail(email) {
+  const s = String(email || "");
+  const i = s.lastIndexOf("@");
+  if (i < 1) return "(email unavailable)";
+  const local = s.slice(0, i);
+  return (local.length < 2 ? local[0] + "***" : local[0] + "***" + local.slice(-1)) + "@" + s.slice(i + 1);
+}
+function allAccountParticulars(data) {
+  return {
+    name: first(data, ["ownerName", "documentOwnerName", "memberName", "employeeName", "fullName", "name"]),
+    phone: first(data, ["ownerPhone", "documentOwnerPhone", "phone", "phoneNumber", "mobile", "mobileNumber"]),
+    nationalId: first(data, ["ownerNationalId", "documentOwnerNationalId", "nationalId", "nationalID", "national_id", "identificationNumber"]),
+    institutionalNo: first(data, ["ownerMemberNumber", "memberNumber", "membershipNumber", "membershipNo", "employeeNumber", "staffNumber", "personnelNumber"])
+  };
+}
+function allAccountCandidate(user, memberRows, employeeRows, invitationRows) {
+  const directMembers = memberRows.filter(r => r.id === user.uid || String(r.data.uid || "") === user.uid);
+  const directEmployees = employeeRows.filter(r => r.id === user.uid || String(r.data.uid || "") === user.uid);
+  const accepted = invitationRows.filter(r => String(r.data.acceptedUid || "") === user.uid);
+  const linkedMembers = [...directMembers];
+  const linkedEmployees = [...directEmployees];
+  for (const inv of accepted) {
+    const d = inv.data;
+    const memberId = d.memberId || (norm(d.institutionalRecordType).includes("member") ? d.institutionalRecordId : null) || d.boardMemberId;
+    const employeeId = d.employeeId || (norm(d.institutionalRecordType).includes("employee") ? d.institutionalRecordId : null);
+    if (memberId) { const r = memberRows.find(x => x.id === String(memberId)); if (r && !linkedMembers.some(x => x.id === r.id)) linkedMembers.push(r); }
+    if (employeeId) { const r = employeeRows.find(x => x.id === String(employeeId)); if (r && !linkedEmployees.some(x => x.id === r.id)) linkedEmployees.push(r); }
+  }
+  const profiles = [...linkedMembers, ...linkedEmployees].map(x => x.data);
+  const claims = user.customClaims || {};
+  const pick = (keys) => first(claims, keys) || profiles.map(p => first(p, keys)).find(Boolean) || null;
+  const linkedRecordIds = [...linkedMembers, ...linkedEmployees].map(x => x.id);
+  return {
+    uid: user.uid, email: user.email || "",
+    name: user.displayName || profiles.map(p => first(p, ["fullName", "name"])).find(Boolean) || null,
+    phone: user.phoneNumber || profiles.map(p => first(p, ["phone", "phoneNumber", "mobile", "mobileNumber"])).find(Boolean) || null,
+    nationalId: pick(["nationalId", "nationalID", "national_id", "identificationNumber"]),
+    institutionalNo: pick(["memberNumber", "membershipNumber", "membershipNo", "employeeNumber", "staffNumber", "personnelNumber"]),
+    role: pick(["role", "institutionalRole", "position", "designation"]),
+    linkedRecordIds,
+    disabled: !!user.disabled
+  };
+}
+function compareAllParticulars(recordData, account) {
+  const source = allAccountParticulars(recordData), matched = [], differs = [], missing = [];
+  for (const [key, label] of [["name", "full name"], ["phone", "phone number"], ["nationalId", "national ID"], ["institutionalNo", "membership/employee number"]]) {
+    const a = source[key], b = account[key];
+    if (!a || !b) missing.push(label);
+    else if (norm(a) === norm(b)) matched.push(label);
+    else differs.push(label);
+  }
+  return { matched, differs, missing };
+}
+function uidTrailFor(oldUid, account, historical) {
+  const rows = historical.get(oldUid) || [];
+  for (const row of rows) {
+    if (!["invitations", "members", "employees", "boardMembers"].includes(row.collection)) continue;
+    const paths = hasUid(row.data, account.uid);
+    const accepted = row.collection === "invitations" && String(row.data.acceptedUid || "") === account.uid;
+    const registry = ["members", "employees", "boardMembers"].includes(row.collection) &&
+      (String(row.data.uid || "") === account.uid || row.id === account.uid);
+    if (paths.length || accepted || registry) return { clear: true, collection: row.collection, recordId: row.id, matchedUidPaths: paths };
+  }
+  return { clear: false };
+}
+async function prepareAllAccounts() {
+  if (process.env.IRPA_LINK_CONTENTS_CONFIRMATION !== ALL_CONFIRMATION) fail("ALL_ACCOUNTS_CONFIRMATION_REQUIRED");
+  if (process.env.IRPA_LINK_CONTENTS_MODE !== "all-accounts") fail("ALL_ACCOUNTS_MODE_REQUIRED");
+  const expected = Number(process.env.IRPA_EXPECTED_AUTH_ACCOUNT_COUNT || "31");
+  if (expected !== 31) fail("EXPECTED_ACCOUNT_COUNT_MUST_BE_31");
+  const { auth, db } = await initialize();
+  let authUsers = [], pageToken;
+  do {
+    const page = await auth.listUsers(1000, pageToken);
+    authUsers.push(...page.users);
+    pageToken = page.pageToken;
+  } while (pageToken);
+  const byUid = new Map(authUsers.map(u => [u.uid, u]));
+  if (authUsers.length !== 31 || byUid.size !== 31) fail("AUTH_ACCOUNT_COUNT_MISMATCH: expected 31, found " + authUsers.length + " rows / " + byUid.size + " unique UIDs");
+  const names = ["members", "employees", "invitations", "boardMembers", "documents", "documentTranslationRequests"];
+  const collections = new Map();
+  for (const name of names) collections.set(name, await allDocs(db, name));
+  const memberRows = collections.get("members") || [];
+  const employeeRows = collections.get("employees") || [];
+  const invitationRows = collections.get("invitations") || [];
+  const accounts = authUsers.map(u => allAccountCandidate(u, memberRows, employeeRows, invitationRows));
+  const currentUids = new Set(authUsers.map(u => u.uid));
+  const historical = new Map();
+  for (const name of names) for (const row of (collections.get(name) || [])) {
+    const oldUids = [...collectHistoricalUids(row.data)].filter(uid => !currentUids.has(uid));
+    for (const oldUid of oldUids) {
+      const list = historical.get(oldUid) || [];
+      list.push({ collection: name, id: row.id, data: row.data });
+      historical.set(oldUid, list);
+    }
+  }
+  const documents = collections.get("documents") || [];
+  const translations = collections.get("documentTranslationRequests") || [];
+  const contentRows = [];
+  for (const row of documents) contentRows.push({ collection: "documents", field: "ownerUid", row });
+  for (const row of translations) contentRows.push({ collection: "documentTranslationRequests", field: "documentOwnerUid", row });
+  const orphanRows = contentRows.filter(x => !x.row.data[x.field] || !currentUids.has(String(x.row.data[x.field])));
+  const eligibleByOldUid = new Map();
+  const rowCandidateEvidence = new Map();
+  for (const item of orphanRows) {
+    const oldUid = String(item.row.data[item.field] || "");
+    if (!oldUid) continue;
+    const eligible = [];
+    const scored = [];
+    for (const account of accounts) {
+      const evidence = compareAllParticulars(item.row.data, account);
+      const trail = uidTrailFor(oldUid, account, historical);
+      const qualifies = trail.clear || evidence.matched.length >= 2;
+      scored.push({ account, evidence, trail, qualifies });
+      if (qualifies) eligible.push(account.uid);
+    }
+    rowCandidateEvidence.set(item.collection + "/" + item.row.id, scored);
+    const union = eligibleByOldUid.get(oldUid) || new Set();
+    for (const uid of eligible) union.add(uid);
+    eligibleByOldUid.set(oldUid, union);
+  }
+  const matched = [], unmatched = [];
+  for (const item of orphanRows) {
+    const oldUid = String(item.row.data[item.field] || "");
+    const scored = rowCandidateEvidence.get(item.collection + "/" + item.row.id) || [];
+    const eligible = scored.filter(x => x.qualifies);
+    const union = oldUid ? [...(eligibleByOldUid.get(oldUid) || new Set())] : [];
+    const soleUid = union.length === 1 ? union[0] : null;
+    const winner = soleUid ? eligible.find(x => x.account.uid === soleUid) : null;
+    if (winner && oldUid && winner.account.uid && union.length === 1) {
+      matched.push({ collection: item.collection, id: item.row.id, field: item.field, oldUid, newUid: winner.account.uid,
+        evidence: winner.evidence, clearUidTrail: winner.trail.clear, uidTrail: winner.trail, before: item.row.data });
+    } else {
+      const ranked = scored.slice().sort((a, b) => b.evidence.matched.length - a.evidence.matched.length);
+      const best = ranked[0];
+      let reason = !oldUid ? "no old UID on record" : union.length > 1 ? "multiple accounts compete for this old UID; none linked" :
+        eligible.length === 0 ? "no clear UID trail and fewer than two independent particulars" :
+        "candidate not uniquely eligible for every record carrying this old UID";
+      unmatched.push({ collection: item.collection, id: item.row.id, oldUid: oldUid ? mask(oldUid) : "(none)",
+        best: best ? maskEmail(best.account.email) : "none",
+        matched: best ? best.evidence.matched : [], notMatched: best ? best.evidence.differs : [],
+        missing: best ? best.evidence.missing : [], reason });
+    }
+  }
+  const backupRecords = matched.map(x => ({ collection: x.collection, id: x.id, fullRecord: x.before,
+    field: x.field, previousValue: x.oldUid, replacementValue: x.newUid }));
+  fs.mkdirSync("reports", { recursive: true });
+  const encrypted = encryptBackup(backupRecords, process.env.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY);
+  if (!encrypted || encrypted.length < 100) fail("ENCRYPTED_BACKUP_CREATION_FAILED");
+  fs.writeFileSync(BACKUP, encrypted, { mode: 0o600 });
+  const plan = { schemaVersion: 3, mode: "all-accounts", generatedAt: new Date().toISOString(),
+    expectedAuthAccountCount: 31, approvedTargetUids: accounts.map(x => x.uid), accounts: accounts.map(x => ({
+      uid: x.uid, email: x.email, disabled: x.disabled, linkedRecordIds: x.linkedRecordIds
+    })), matched: matched.map(({ before, ...x }) => x), unmatched };
+  fs.writeFileSync(PLAN, JSON.stringify(plan, null, 2) + "\n", { mode: 0o600 });
+  const linkedByUid = new Map(accounts.map(a => [a.uid, 0]));
+  for (const row of documents) if (currentUids.has(String(row.data.ownerUid || ""))) linkedByUid.set(row.data.ownerUid, (linkedByUid.get(row.data.ownerUid) || 0) + 1);
+  for (const row of translations) if (currentUids.has(String(row.data.documentOwnerUid || ""))) linkedByUid.set(row.data.documentOwnerUid, (linkedByUid.get(row.data.documentOwnerUid) || 0) + 1);
+  for (const row of matched) linkedByUid.set(row.newUid, (linkedByUid.get(row.newUid) || 0) + 1);
+  const leftByUid = new Map(accounts.map(a => [a.uid, 0]));
+  for (const row of unmatched) {
+    const scored = rowCandidateEvidence.get(row.collection + "/" + row.id) || [];
+    const eligible = scored.filter(x => x.qualifies);
+    const candidateUid = eligible.length === 1 ? eligible[0].account.uid : null;
+    if (candidateUid) leftByUid.set(candidateUid, (leftByUid.get(candidateUid) || 0) + 1);
+  }
+  const summary = ["## All-accounts content ownership preflight", "", "- Firebase Auth accounts: 31/31 unique UIDs read inside this workflow.",
+    "- Enabled accounts: " + accounts.filter(x => !x.disabled).length + "; disabled accounts included in target enumeration: " + accounts.filter(x => x.disabled).length,
+    "- Matched records prepared: " + matched.length, "- Unlinked records: " + unmatched.length,
+    "- Encrypted backup: created; artifact upload must succeed before the apply step can run.",
+    "- Writable fields: documents.ownerUid; documentTranslationRequests.documentOwnerUid only.",
+    "", "### Per-account results (masked)"];
+  for (const a of accounts) {
+    const total = linkedByUid.get(a.uid) || 0, left = leftByUid.get(a.uid) || 0;
+    const reason = a.linkedRecordIds.length ? "member/employee profile record linked by UID" : "no member/employee profile linked by UID; ownership candidates require independent evidence";
+    summary.push("- " + maskEmail(a.email) + " | content linked: " + total + " | content left unlinked: " + left + " | " + reason);
+  }
+  summary.push("", "### Member/employee profile UID linkage");
+  for (const a of accounts) {
+    const m = memberRows.filter(r => r.id === a.uid || String(r.data.uid || "") === a.uid);
+    const e = employeeRows.filter(r => r.id === a.uid || String(r.data.uid || "") === a.uid);
+    if (!m.length && !e.length) summary.push("- NOT LINKED: " + maskEmail(a.email) + " — no member or employee record has this UID or document ID.");
+  }
+  summary.push("", "### Every unlinked content record");
+  for (const row of unmatched) summary.push("- " + row.collection + "/" + row.id + " | old UID " + row.oldUid + " | best candidate " + row.best +
+    " | matched: " + (row.matched.join(", ") || "none") + " | did not match: " + ([...row.notMatched, ...row.missing].join(", ") || "none") + " | " + row.reason);
+  writeSummary(summary);
+  console.log("ALL_ACCOUNTS_LINK_CONTENTS_PREPARED accounts=31 matched=" + matched.length + " unlinked=" + unmatched.length);
+}
+async function applyAllAccounts() {
+  if (process.env.IRPA_LINK_CONTENTS_CONFIRMATION !== ALL_CONFIRMATION) fail("ALL_ACCOUNTS_CONFIRMATION_REQUIRED");
+  if (process.env.IRPA_LINK_CONTENTS_MODE !== "all-accounts") fail("ALL_ACCOUNTS_MODE_REQUIRED");
+  if (!fs.existsSync(BACKUP) || fs.statSync(BACKUP).size < 100 || !fs.existsSync(PLAN)) fail("Encrypted backup or prepared plan is missing; no writes permitted.");
+  const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
+  if (plan.schemaVersion !== 3 || plan.mode !== "all-accounts" || plan.expectedAuthAccountCount !== 31 ||
+      !Array.isArray(plan.approvedTargetUids) || plan.approvedTargetUids.length !== 31) fail("Prepared all-account plan is invalid.");
+  const { auth, db } = await initialize();
+  let users = [], token;
+  do { const page = await auth.listUsers(1000, token); users.push(...page.users); token = page.pageToken; } while (token);
+  const current = new Set(users.map(u => u.uid));
+  if (users.length !== 31 || current.size !== 31 || plan.approvedTargetUids.some(uid => !current.has(uid))) fail("Firebase Auth account set changed after backup; no writes permitted.");
+  let updated = 0, conflicts = 0;
+  for (const row of plan.matched) {
+    if (!ALLOWED.has(row.collection + "." + row.field) || !plan.approvedTargetUids.includes(row.newUid) ||
+        !row.oldUid || current.has(row.oldUid)) fail("Plan contains a disallowed field or UID.");
+    const ref = db.collection(row.collection).doc(row.id);
+    await db.runTransaction(async tx => {
+      const snap = await tx.get(ref);
+      if (!snap.exists || snap.get(row.field) !== row.oldUid) { conflicts++; return; }
+      tx.update(ref, { [row.field]: row.newUid });
+      updated++;
+    });
+  }
+  writeSummary(["", "### All-accounts apply result", "- Owner-field updates committed: " + updated,
+    "- Concurrent-change/missing-record skips: " + conflicts,
+    "- Fields changed: documents.ownerUid; documentTranslationRequests.documentOwnerUid only."]);
+  console.log("ALL_ACCOUNTS_LINK_CONTENTS_APPLIED updated=" + updated + " conflicts=" + conflicts);
+}
+
 (async () => {
-  if (process.argv[2] === "prepare") await prepare();
+  if (process.env.IRPA_LINK_CONTENTS_MODE === "all-accounts" && process.argv[2] === "prepare") await prepareAllAccounts();
+  else if (process.env.IRPA_LINK_CONTENTS_MODE === "all-accounts" && process.argv[2] === "apply") await applyAllAccounts();
+  else if (process.argv[2] === "prepare") await prepare();
   else if (process.argv[2] === "apply") await apply();
   else fail("Usage: node scripts/link-verified-content-owners.cjs prepare|apply");
 })().catch(error => { console.error("LINK_CONTENTS_FAILED: " + (error?.message || String(error))); process.exitCode = 1; });
