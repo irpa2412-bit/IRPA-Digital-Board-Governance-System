@@ -1,6 +1,10 @@
 import { test, expect } from "@playwright/test";
 
 const fixtures = {
+  two: {
+    email: "irpa-browser-fixture-two-role@example.test",
+    password: "FixtureOnly-Authority-2026!"
+  },
   multi: {
     email: "irpa-browser-fixture-multi-role@example.test",
     password: "FixtureOnly-Authority-2026!"
@@ -31,7 +35,21 @@ async function openMeetingPortalFromMobileNavigation(page) {
   await expect(page.locator(".topbar h2")).toContainText(/Meeting Portal|Meetings/, { timeout: 30000 });
 }
 
-test("two-role administrator identity must choose one authority and can navigate on a phone viewport", async ({ page }) => {
+test("exact two-role account must choose one authority and can navigate on a phone viewport", async ({ page }) => {
+  await signIn(page, fixtures.two);
+  const gate = page.locator(".authority-capacity-gate");
+  await expect(gate).toBeVisible({ timeout: 45000 });
+  await expect(gate.locator(".authority-capacity-option")).toHaveCount(2);
+  await expect(gate.getByRole("radio", { name: /Board Secretary/ })).toBeVisible();
+  await expect(gate.getByRole("radio", { name: /Executive Director/ })).toBeVisible();
+  await gate.getByRole("radio", { name: /Board Secretary/ }).click();
+  await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
+  await expect(gate).toHaveCount(0);
+  await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 30000 });
+  await openMeetingPortalFromMobileNavigation(page);
+});
+
+test("multi-role administrator identity must explicitly choose an authority and can navigate on a phone viewport", async ({ page }) => {
   await signIn(page, fixtures.multi);
   const gate = page.locator(".authority-capacity-gate");
   await expect(gate).toBeVisible({ timeout: 45000 });
