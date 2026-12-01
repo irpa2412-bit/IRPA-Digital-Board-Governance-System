@@ -480,6 +480,8 @@ const authorityGateWindowPaths = [
 ];
 const sharedShellAuthorityGateRepairFiles = new Set([
   ...authorityGateWindowPaths,
+  ".github/workflows/authenticated-governance-browser-fixture.yml",
+  "tests/browser/authenticated-governance-regression.spec.mjs",
   "package.json",
   "playwright.authenticated-governance.config.mjs",
   "scripts/seed-authenticated-browser-fixture.cjs",

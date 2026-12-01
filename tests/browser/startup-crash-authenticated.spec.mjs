@@ -4,10 +4,10 @@ import path from "node:path";
 import { SourceMapConsumer } from "source-map";
 
 const fixtures = [
-  {label:"board member",email:"irpa-startup-board@example.test",password:"StartupFixture-Board-2026!"},
-  {label:"director",email:"irpa-startup-director@example.test",password:"StartupFixture-Director-2026!"},
-  {label:"staff",email:"irpa-startup-staff@example.test",password:"StartupFixture-Staff-2026!"},
-  {label:"no-role account",email:"irpa-startup-no-role@example.test",password:"StartupFixture-NoRole-2026!"}
+  {label:"board member",email:"irpa-startup-board@example.test",password:"FixtureOnly-Authority-2026!"},
+  {label:"director",email:"irpa-startup-director@example.test",password:"FixtureOnly-Authority-2026!"},
+  {label:"staff",email:"irpa-startup-staff@example.test",password:"FixtureOnly-Authority-2026!"},
+  {label:"no-role account",email:"irpa-startup-no-role@example.test",password:"FixtureOnly-Authority-2026!"}
 ];
 const sourceMaps = new Map();
 for (const file of fs.readdirSync("dist/assets").filter(name => name.endsWith(".js.map"))) {
