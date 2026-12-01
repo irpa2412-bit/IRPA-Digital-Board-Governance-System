@@ -482,11 +482,11 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
       if(pathname==="/api/recovery/envelopes") {
         const url=new URL(request.url);
         const limit=url.searchParams.get("limit");
-        const offset=url.searchParams.get("offset");
+        const cursor=url.searchParams.get("cursor")||"";
         const diagnostic=url.searchParams.get("diagnostic")==="1";
         const result=diagnostic
-          ? await getRecoveryQueue(ctx,user,{limit,offset,recordAccess:false})
-          : await getRecoveryQueue(ctx,user,{limit,offset});
+          ? await getRecoveryQueue(ctx,user,{limit,cursor})
+          : await getRecoveryQueue(ctx,user,{limit,cursor});
         return json(result,200,corsHeaders(request));
       }
       const evidence=matchRecoveryEvidenceRoute(request.method,pathname);
