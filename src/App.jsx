@@ -808,9 +808,8 @@ useEffect(()=>{
     setInductionComplete(false);
     setInvitationSessionState(undefined);
     setError("");
-    // Every new Firebase authentication-state session starts with no operating
-    // role declaration. A previous browser/session choice must never authorize
-    // the next login or allow the user to enter Shell without re-declaring.
+    // Never restore a prior browser/session authority choice on a new Firebase
+    // authentication session. Multi-role identities must make a fresh choice.
     if(u){
       try{
         window.sessionStorage.removeItem("irpaActiveAccessAuthority");
