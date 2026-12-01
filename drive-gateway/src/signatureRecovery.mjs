@@ -541,7 +541,7 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
       const code=status===403?"NOT_OWNER":status===404?"ENVELOPE_NOT_FOUND":status===409?(pathname.endsWith("/completed-copy.pdf")?"COMPLETED_COPY_NOT_AVAILABLE":"RECOVERY_NOT_ELIGIBLE"):String(error?.code||"RECOVERY_REQUEST_FAILED");
       if(pathname==="/api/recovery/envelopes")ctx?.logger?.error?.("RECOVERY_QUEUE_FAILED",{requestId,name:String(error?.name||"Error").slice(0,80),message,stack});
       const userMessage=pathname==="/api/recovery/envelopes"?"Recovery queue failed: "+message:"Recovery request failed: "+message;
-      return json({ok:false,ok:false,code,requestId,error:userMessage,diagnostic:{name:String(error?.name||"Error").slice(0,80),message,stack},stages:[{stageCode:"REQUEST",status:"fail",error:message}]},status,corsHeaders(request));
+      return json({ok:false,code,requestId,error:userMessage,diagnostic:{name:String(error?.name||"Error").slice(0,80),message,stack},stages:[{stageCode:"REQUEST",status:"fail",error:message}]},status,corsHeaders(request));
     }
   };
 }
