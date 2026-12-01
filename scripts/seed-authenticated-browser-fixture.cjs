@@ -81,7 +81,7 @@ async function main() {
     roles: []
   });
 
-  process.stdout.write("Seeded isolated Firebase Emulator multi-role, one-role and no-role browser fixtures.\n");
+  process.stdout.write("Seeded isolated Firebase Emulator two-role, multi-role administrator, one-role and no-role browser fixtures.\n");
   await db.terminate();
   await admin.app().delete();
 }
