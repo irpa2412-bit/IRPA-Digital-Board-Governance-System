@@ -3,12 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       operation_mode:
-        description: Select the operation. link-contents is restricted to the exact owner-approved email molleld@irpa.or.tz. Other VERIFIED accounts are not included.
+        description: Select the operation. all-accounts links qualifying orphaned content across all 31 Firebase Auth accounts.
         required: true
         type: choice
         options:
           - enable-accounts
           - link-contents
+          - all-accounts
         default: enable-accounts
       owner_confirmation:
         description: Mode-specific owner confirmation. Leave NO unless intentionally authorizing the selected operation.
@@ -18,6 +19,7 @@ on:
           - NO
           - I_AUTHORIZE_ENABLE_ALL_31_PRESERVE_ROLES
           - I_AUTHORIZE_LINK_VERIFIED_CONTENT_OWNERS
+          - I_AUTHORIZE_LINK_CONTENTS_ALL_31_ACCOUNTS
         default: NO
 permissions:
   contents: read
@@ -67,6 +69,64 @@ jobs:
           GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
         run: node scripts/enable-all-firebase-auth-accounts.cjs
 
+  all-accounts:
+    if: github.actor == 'irpa2412-bit' && github.triggering_actor == 'irpa2412-bit' && inputs.operation_mode == 'all-accounts' && inputs.owner_confirmation == 'I_AUTHORIZE_LINK_CONTENTS_ALL_31_ACCOUNTS'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+      - name: Verify owner, mode and production target
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/main"
+          test "$GITHUB_ACTOR" = "irpa2412-bit"
+          test "${{ github.triggering_actor }}" = "irpa2412-bit"
+          test "${{ inputs.operation_mode }}" = "all-accounts"
+          test "${{ inputs.owner_confirmation }}" = "I_AUTHORIZE_LINK_CONTENTS_ALL_31_ACCOUNTS"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Authenticate with dedicated recovery service account using GitHub OIDC
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/217055978789/locations/global/workloadIdentityPools/github-actions-irpa/providers/github-irpa
+          service_account: irpa-member-recovery@irpa-digital-board-governance.iam.gserviceaccount.com
+          create_credentials_file: true
+          export_environment_variables: true
+          cleanup_credentials: true
+      - name: Verify dedicated service account identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          node -e 'const c=JSON.parse(require("fs").readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,"utf8"));if(c.type!=="external_account"||!String(c.service_account_impersonation_url||"").includes("irpa-member-recovery@irpa-digital-board-governance.iam.gserviceaccount.com"))process.exit(1);console.log("DEDICATED_SERVICE_ACCOUNT=PASS")'
+      - name: Install Firebase Admin SDK
+        run: npm install --prefix functions --no-save --no-package-lock --ignore-scripts firebase-admin@13.5.0
+      - name: Build all-account ownership plan and encrypted pre-change backup
+        env:
+          GOOGLE_CLOUD_PROJECT: irpa-digital-board-governance
+          IRPA_EXPECTED_AUTH_ACCOUNT_COUNT: "31"
+          IRPA_LINK_CONTENTS_MODE: all-accounts
+          IRPA_LINK_CONTENTS_CONFIRMATION: ${{ inputs.owner_confirmation }}
+          IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY: ${{ secrets.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY || vars.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY }}
+          GITHUB_STEP_SUMMARY: ${{ github.step_summary }}
+        run: node scripts/link-verified-content-owners.cjs prepare
+      - name: Upload encrypted pre-change backup (required before any write)
+        uses: actions/upload-artifact@v4
+        with:
+          name: irpa-link-contents-all-accounts-encrypted-backup
+          path: reports/link-contents-backup.enc
+          if-no-files-found: error
+          retention-days: 90
+      - name: Apply only approved owner-field updates
+        env:
+          GOOGLE_CLOUD_PROJECT: irpa-digital-board-governance
+          IRPA_LINK_CONTENTS_MODE: all-accounts
+          IRPA_LINK_CONTENTS_CONFIRMATION: ${{ inputs.owner_confirmation }}
+          IRPA_EXPECTED_AUTH_ACCOUNT_COUNT: "31"
+        run: node scripts/link-verified-content-owners.cjs apply
   link-contents:
     if: github.actor == 'irpa2412-bit' && github.triggering_actor == 'irpa2412-bit' && inputs.operation_mode == 'link-contents' && inputs.owner_confirmation == 'I_AUTHORIZE_LINK_VERIFIED_CONTENT_OWNERS'
     runs-on: ubuntu-latest
