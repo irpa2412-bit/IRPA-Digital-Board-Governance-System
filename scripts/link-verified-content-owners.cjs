@@ -119,6 +119,7 @@ async function initialize() {
 async function prepare() {
   if (process.env.IRPA_LINK_CONTENTS_CONFIRMATION !== "I_AUTHORIZE_LINK_VERIFIED_CONTENT_OWNERS") fail("LINK_CONTENTS_CONFIRMATION_REQUIRED");
   const { auth, db } = await initialize();
+  const { canRead: gatewayCanRead, resolveIdentity } = await import("../drive-gateway/src/documentPolicy.mjs");
   const reportPath = "reports/verified-member-account-audit.json";
   if (!fs.existsSync(reportPath)) fail("Verified identity audit report is missing; run LOOK_ONLY audit first.");
   const audit = JSON.parse(fs.readFileSync(reportPath, "utf8"));
@@ -164,14 +165,14 @@ async function prepare() {
   const member = (collections.get("members") || []).find(r => r.id === target.uid || r.data.uid === target.uid)?.data || null;
   const employee = (collections.get("employees") || []).find(r => r.id === target.uid || r.data.uid === target.uid)?.data || null;
   const admin = (collections.get("adminProfiles") || []).find(r => r.id === target.uid)?.data || null;
-  const identity = identityFromProfiles(target.uid, target.email, member, employee, admin);
+  let identity = null, identityError = "";
+  try { identity = resolveIdentity({ uid: target.uid, email: target.email, member, employee, admin }); }
+  catch (error) { identityError = error?.message || "Gateway identity resolution failed."; }
   const visibility = targetDocs.map(r => {
-    const result = canRead(identity, { ...r.data, id: r.id });
+    const result = identity ? gatewayCanRead(identity, { ...r.data, id: r.id }) : { allowed: false, reason: identityError };
     const hidden = Boolean(r.data.ownerProfileHiddenAt);
-    const activeProfile = identity.activeAdmin || identity.activeMember || identity.activeEmployee;
-    return { id: r.id, allowed: activeProfile && result.allowed, canReadAllowed: result.allowed, hidden,
-      reason: !activeProfile ? "Gateway resolveIdentity rejects: no active member/employee/admin profile" : result.reason,
-      profileVisible: !hidden, activeProfile };
+    return { id: r.id, allowed: result.allowed && !hidden, canReadAllowed: result.allowed, hidden,
+      reason: result.reason, profileVisible: !hidden, identityResolved: Boolean(identity) };
   });
   const matched = [], unmatched = [];
   function inspect(collection, field, rows) {
