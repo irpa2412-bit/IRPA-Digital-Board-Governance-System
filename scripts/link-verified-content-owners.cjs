@@ -421,8 +421,9 @@ async function prepareAllAccounts() {
   for (const row of unmatched) {
     const scored = rowCandidateEvidence.get(row.collection + "/" + row.id) || [];
     const eligible = scored.filter(x => x.qualifies);
-    const candidateUid = eligible.length === 1 ? eligible[0].account.uid : null;
-    if (candidateUid) leftByUid.set(candidateUid, (leftByUid.get(candidateUid) || 0) + 1);
+    for (const candidate of eligible) {
+      leftByUid.set(candidate.account.uid, (leftByUid.get(candidate.account.uid) || 0) + 1);
+    }
   }
   const summary = ["## All-accounts content ownership preflight", "", "- Firebase Auth accounts: 31/31 unique UIDs read inside this workflow.",
     "- Enabled accounts: " + accounts.filter(x => !x.disabled).length + "; disabled accounts included in target enumeration: " + accounts.filter(x => x.disabled).length,
