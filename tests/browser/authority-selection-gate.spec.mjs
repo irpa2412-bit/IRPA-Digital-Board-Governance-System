@@ -37,9 +37,9 @@ test("two-role administrator identity must choose one authority and can navigate
   await expect(gate).toBeVisible({ timeout: 45000 });
   await expect(gate.getByRole("heading", { name: "Select Your Access Authority" })).toBeVisible();
   await expect(gate.locator(".authority-capacity-option")).toHaveCount(3);
-  await expect(gate.getByRole("button", { name: /Board Secretary/ })).toBeVisible();
-  await expect(gate.getByRole("button", { name: /Executive Director/ })).toBeVisible();
-  await expect(gate.getByRole("button", { name: /Administrator/ })).toBeVisible();
+  await expect(gate.getByRole("radio", { name: /Board Secretary/ })).toBeVisible();
+  await expect(gate.getByRole("radio", { name: /Executive Director/ })).toBeVisible();
+  await expect(gate.getByRole("radio", { name: /Administrator/ })).toBeVisible();
 
   const layout = await gate.evaluate(element => {
     const card = element.querySelector(".authority-capacity-card");
