@@ -392,7 +392,7 @@ async function prepareAllAccounts() {
         evidence: winner.evidence, clearUidTrail: winner.trail.clear, uidTrail: winner.trail, before: item.row.data });
     } else {
       const ranked = scored.slice().sort((a, b) => b.evidence.matched.length - a.evidence.matched.length);
-      const best = ranked[0];
+      const best = ranked[0] && ranked[0].evidence.matched.length ? ranked[0] : null;
       let reason = !oldUid ? "no old UID on record" : union.length > 1 ? "multiple accounts compete for this old UID; none linked" :
         eligible.length === 0 ? "no clear UID trail and fewer than two independent particulars" :
         "candidate not uniquely eligible for every record carrying this old UID";
