@@ -22,7 +22,7 @@ async function loadWorkerHealth(){
  const gateway=gatewayUrl();
  if(!gateway)return{commit:"unavailable",version:"unavailable",httpStatus:0};
  try{
-  const response=await fetch(gateway+"/health",{method:"GET",headers:{Accept:"application/json","Cache-Control":"no-cache"},cache:"no-store"});
+  const response=await fetch(gateway+"/health",{method:"GET",headers:{Accept:"application/json"},cache:"no-store"});
   const body=await response.json().catch(()=>({}));
   return{commit:body.commit||body.version||"unavailable",version:body.version||body.commit||"unavailable",httpStatus:response.status};
  }catch{return{commit:"unavailable",version:"unavailable",httpStatus:0};}
@@ -33,13 +33,13 @@ export default function SignatureRecoveryOwnerEnvelopes(){
  const load=useCallback(async(reset=true)=>{
   if(!auth.currentUser){if(reset){setRows([]);setTotal(0);setSelected(null);setError("Sign in to view your recovery assessment queue. (AUTH_REQUIRED)");}return}
   setBusy(true);setError("");
-  if(reset){setRows([]);setTotal(0);setOffset(0);setSelected(null);}
+  if(reset){setOffset(0);setSelected(null);}
   const healthRequest=loadWorkerHealth();
   try{
    const page=await loadRecoveryPage(reset?0:offset,reset?"Refresh recovery queue":"Load more recovery queue");
    const items=Array.isArray(page.items)?page.items:[];
    setRows(current=>reset?items:[...current,...items]);setTotal(Number(page.total)||0);setOffset((reset?0:offset)+items.length);
-  }catch(err){setError(err?.message||"Unable to load recovery assessments.");}
+  }catch(err){setError("The Document Recovery service could not load the queue. Your documents and signing records have not been changed. "+(err?.message||"Please retry the recovery queue request."));}
   finally{setWorkerHealth(await healthRequest);setLastRefreshed(new Date().toLocaleString());setBusy(false);}
  },[offset]);
  useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,()=>{void load(true)});return()=>unsubscribe()},[]);
