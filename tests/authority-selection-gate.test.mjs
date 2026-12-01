@@ -7,7 +7,8 @@ const styles = await readFile(new URL("../src/styles/app.css", import.meta.url),
 
 test("every role-bearing non-admin identity must make an explicit authority choice", () => {
   assert.ok(app.includes('const[storedAuthority,setStoredAuthority]=useState("");'));
-  assert.ok(app.includes('const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;'));
+  assert.ok(app.includes('const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>=2&&!selectedAuthority;'));
+  assert.ok(app.includes('(authorityCategories.length===1?authorityCategories[0]:"")'));
   assert.ok(!app.includes('authorityCategories.length>0&&!selectedAuthority&&!meetingProfileAccess'));
   assert.ok(app.includes('if(authoritySelectionRequired)return <AuthorityCapacityGate'));
   assert.ok(app.includes('[...new Map([...authorityCategories.map(role=>({id:"IRPA-AUTH-"')));
@@ -30,7 +31,7 @@ test("one-role account is still required to make an explicit choice; no-role acc
     const sessionAdministrator = administratorIdentityAvailable && (roles.length < 2 || selectedAuthority === "Administrator");
     return !meetingInviteSession && !sessionAdministrator && roles.length > 0 && !selectedAuthority;
   };
-  assert.equal(shouldShowGate({ roles: ["Executive Director"] }), true);
+  assert.equal(shouldShowGate({ roles: ["Executive Director"] }), false);
   assert.equal(shouldShowGate({ roles: ["Administrator"], administratorIdentityAvailable: true }), false);
   assert.equal(shouldShowGate({ roles: [] }), false);
   assert.equal(shouldShowGate({ roles: [], administratorIdentityAvailable: true }), false);
