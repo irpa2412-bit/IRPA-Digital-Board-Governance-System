@@ -224,28 +224,62 @@ const signatureRecoveryRouter = createSignatureRecoveryRouter({
         const raw = await getFirestoreDocument(env, collection + "/" + id, adminToken);
         return raw ? { ...(firestoreDocumentToPlain(raw) || {}), id } : null;
       },
-      async list(collection) {
-        if (!allowedCollections.has(collection)) throw new Error("Recovery Firestore collection is not permitted.");
-        return listFirestoreCollectionDocuments(env, collection, adminToken);
-      },
-      async listOwned(collection, ownerUid, {admin=false}={}) {
+      async listOwnedPage(collection, ownerUid, {admin=false,limit=25,cursors={}}={}) {
         if (!["envelopes","signatureEnvelopes"].includes(collection)) {
           throw new Error("Owner-scoped recovery listing is not permitted for this collection.");
         }
         const uid = String(ownerUid || "").trim();
         if (!uid) throw new Error("An authenticated recovery owner is required.");
-        if (admin) return listFirestoreCollectionDocuments(env, collection, adminToken);
-        const fields = ["createdBy","createdByUid","ownerUid","senderUid"];
-        const matches = await Promise.all(fields.map(field =>
-          getFirestoreDocumentsByField(env, collection, field, uid, adminToken, 100)
-        ));
-        const byPath = new Map();
-        for (const document of matches.flat()) {
-          const path = String(document?.name || "");
-          const id = path.split("/").pop();
-          if (id) byPath.set(id, { ...(firestoreDocumentToPlain(document) || {}), id });
+        const safeLimit = Math.max(1, Math.min(50, Number.isInteger(Number(limit)) ? Number(limit) : 25));
+        const queryPage = async (fieldName, cursor) => {
+          const structuredQuery = {
+            from: [{collectionId:collection}],
+            ...(fieldName ? {where:{fieldFilter:{field:{fieldPath:fieldName},op:"EQUAL",value:{stringValue:uid}}}} : {}),
+            orderBy:[{field:{fieldPath:"__name__"},direction:"ASCENDING"}],
+            limit:safeLimit,
+            ...(cursor ? {startAt:{values:[{referenceValue:cursor}],before:false}} : {})
+          };
+          const response = await fetch(
+            `https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`,
+            {method:"POST",headers:{Authorization:`Bearer ${adminToken}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery})}
+          );
+          if (!response.ok) {
+            const error = new Error("Unable to retrieve a bounded owner-scoped recovery page.");
+            error.status = response.status;
+            error.code = "FIRESTORE_RECOVERY_QUERY_FAILED";
+            throw error;
+          }
+          const rows = await response.json();
+          const documents = (Array.isArray(rows) ? rows : []).filter(row=>row.document).map(row=>row.document);
+          const lastName = documents.length ? String(documents[documents.length-1].name || "") : "";
+          return {
+            documents,
+            nextCursor:documents.length===safeLimit && lastName ? lastName : null
+          };
+        };
+        if (admin) {
+          const page = await queryPage(null,cursors.admin || null);
+          const items = page.documents.map(document=>{
+            const id=String(document.name||"").split("/").pop();
+            return id?{...(firestoreDocumentToPlain(document)||{}),id}:null;
+          }).filter(Boolean);
+          return {items,cursors:{admin:page.nextCursor},hasMore:Boolean(page.nextCursor),limit:safeLimit};
         }
-        return [...byPath.values()];
+        const fields=["createdBy","createdByUid","ownerUid","senderUid"];
+        const pages=await Promise.all(fields.map(field=>queryPage(field,cursors[field]||null)));
+        const byPath=new Map();
+        for(const page of pages)for(const document of page.documents){
+          const name=String(document?.name||"");
+          const id=name.split("/").pop();
+          if(id)byPath.set(name,{...(firestoreDocumentToPlain(document)||{}),id});
+        }
+        const nextCursors=Object.fromEntries(fields.map((field,index)=>[field,pages[index].nextCursor]));
+        const items=[...byPath.values()].sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+        return {items,cursors:nextCursors,hasMore:Object.values(nextCursors).some(Boolean),limit:safeLimit};
+      },
+      async listOwned(collection,ownerUid,options={}) {
+        const page=await this.listOwnedPage(collection,ownerUid,{...options,limit:50});
+        return page.items;
       }
     };
     return ctx;

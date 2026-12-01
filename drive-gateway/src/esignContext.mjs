@@ -18,10 +18,109 @@ export class EsignRecordDurableObject {
       if (!key) return Response.json({ ok:false, error:"Missing record key." }, {status:400});
 
       if (key === "__index__") {
-        const keys = (await this.state.storage.get("keys")) || {};
-        if (body.op === "add") { keys[body.recordKey] = true; await this.state.storage.put("keys",keys); return Response.json({ok:true}); }
-        if (body.op === "remove") { delete keys[body.recordKey]; await this.state.storage.put("keys",keys); return Response.json({ok:true}); }
-        if (body.op === "list") return Response.json({ok:true,keys:Object.keys(keys)});
+        const legacyIndexKey = "keys";
+        const newIndexPrefix = "recovery-index:";
+        const cutoverKey = "recovery-index-cutover";
+        const backfillKey = "recovery-index-backfill";
+        const verificationKey = "recovery-index-verification";
+        const boundedLimit = (value, maximum = 50) => Math.max(1, Math.min(maximum, Number.isInteger(Number(value)) ? Number(value) : maximum));
+        const indexKey = recordKey => newIndexPrefix + String(recordKey || "");
+        if (body.op === "add") {
+          const recordKey = String(body.recordKey || "");
+          if (!recordKey || recordKey.includes("\\0")) return Response.json({ok:false,error:"Invalid index record key."},{status:400});
+          const keys = (await this.state.storage.get(legacyIndexKey)) || {};
+          keys[recordKey] = true;
+          await this.state.storage.put(legacyIndexKey, keys);
+          await this.state.storage.put(indexKey(recordKey), {recordKey});
+          return Response.json({ok:true});
+        }
+        if (body.op === "remove") {
+          const recordKey = String(body.recordKey || "");
+          if (!recordKey || recordKey.includes("\\0")) return Response.json({ok:false,error:"Invalid index record key."},{status:400});
+          const keys = (await this.state.storage.get(legacyIndexKey)) || {};
+          delete keys[recordKey];
+          await this.state.storage.put(legacyIndexKey, keys);
+          await this.state.storage.delete(indexKey(recordKey));
+          return Response.json({ok:true});
+        }
+        if (body.op === "list") {
+          const keys = (await this.state.storage.get(legacyIndexKey)) || {};
+          return Response.json({ok:true,keys:Object.keys(keys)});
+        }
+        if (body.op === "stats") {
+          const keys = (await this.state.storage.get(legacyIndexKey)) || {};
+          const serialized = JSON.stringify(keys);
+          return Response.json({ok:true,legacyKeyCount:Object.keys(keys).length,legacyValueBytes:new TextEncoder().encode(serialized).byteLength});
+        }
+        if (body.op === "backfill-batch") {
+          const keys = (await this.state.storage.get(legacyIndexKey)) || {};
+          const checkpoint = (await this.state.storage.get(backfillKey)) || {lastKey:"",complete:false};
+          if (checkpoint.complete) return Response.json({ok:true,...checkpoint,processed:0});
+          const ordered = Object.keys(keys).filter(recordKey => recordKey > String(checkpoint.lastKey || "")).sort();
+          const batch = ordered.slice(0, boundedLimit(body.limit, 100));
+          for (const recordKey of batch) await this.state.storage.put(indexKey(recordKey), {recordKey});
+          const lastKey = batch.length ? batch[batch.length - 1] : String(checkpoint.lastKey || "");
+          const complete = ordered.length <= batch.length;
+          const next = {lastKey,complete,processedTotal:Number(checkpoint.processedTotal || 0) + batch.length};
+          await this.state.storage.put(backfillKey, next);
+          return Response.json({ok:true,...next,processed:batch.length});
+        }
+        if (body.op === "verify-batch") {
+          const keys = (await this.state.storage.get(legacyIndexKey)) || {};
+          const checkpoint = (await this.state.storage.get(verificationKey)) || {lastKey:"",complete:false,missingCount:0};
+          if (checkpoint.complete) return Response.json({ok:true,...checkpoint,checked:0});
+          const ordered = Object.keys(keys).filter(recordKey => recordKey > String(checkpoint.lastKey || "")).sort();
+          const batch = ordered.slice(0, boundedLimit(body.limit, 100));
+          let missingCount = Number(checkpoint.missingCount || 0);
+          for (const recordKey of batch) {
+            const entry = await this.state.storage.get(indexKey(recordKey));
+            if (!entry || entry.recordKey !== recordKey) missingCount += 1;
+          }
+          const lastKey = batch.length ? batch[batch.length - 1] : String(checkpoint.lastKey || "");
+          const complete = ordered.length <= batch.length;
+          const next = {lastKey,complete,missingCount,checkedTotal:Number(checkpoint.checkedTotal || 0) + batch.length};
+          await this.state.storage.put(verificationKey, next);
+          return Response.json({ok:true,...next,checked:batch.length});
+        }
+        if (body.op === "cutover") {
+          const verification = await this.state.storage.get(verificationKey);
+          if (!verification?.complete || Number(verification.missingCount || 0) !== 0) {
+            return Response.json({ok:false,error:"Index verification is incomplete or has missing entries."},{status:409});
+          }
+          const marker = {enabled:true,verifiedCount:Number(verification.checkedTotal || 0),verifiedAt:new Date().toISOString()};
+          await this.state.storage.put(cutoverKey, marker);
+          return Response.json({ok:true,cutover:marker});
+        }
+        if (body.op === "clear-cutover") {
+          await this.state.storage.delete(cutoverKey);
+          return Response.json({ok:true,cutover:false});
+        }
+        if (body.op === "status") {
+          const keys = (await this.state.storage.get(legacyIndexKey)) || {};
+          const serialized = JSON.stringify(keys);
+          return Response.json({
+            ok:true,
+            legacyKeyCount:Object.keys(keys).length,
+            legacyValueBytes:new TextEncoder().encode(serialized).byteLength,
+            backfill:(await this.state.storage.get(backfillKey)) || null,
+            verification:(await this.state.storage.get(verificationKey)) || null,
+            cutover:(await this.state.storage.get(cutoverKey)) || null
+          });
+        }
+        if (body.op === "page") {
+          const marker = await this.state.storage.get(cutoverKey);
+          if (!marker?.enabled) return Response.json({ok:false,error:"Paginated index is not active."},{status:409});
+          const collection = String(body.collection || "");
+          if (!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(collection)) return Response.json({ok:false,error:"Invalid index collection."},{status:400});
+          const prefix = newIndexPrefix + collection + "/";
+          const startAfter = String(body.startAfter || "");
+          if (startAfter && !startAfter.startsWith(prefix)) return Response.json({ok:false,error:"Invalid index cursor."},{status:400});
+          const limit = boundedLimit(body.limit, 50);
+          const page = await this.state.storage.list({prefix,limit,...(startAfter?{startAfter}:{})});
+          const entries = [...page.keys()];
+          const recordKeys = entries.map(storageKey => storageKey.slice(newIndexPrefix.length));
+          return Response.json({ok:true,recordKeys,nextCursor:entries.length===limit?entries[entries.length-1]:null,limit});
+        }
       }
 
       if (body.operation === "auth-get") {
