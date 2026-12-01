@@ -120,24 +120,45 @@ async function prepare() {
   if (process.env.IRPA_LINK_CONTENTS_CONFIRMATION !== "I_AUTHORIZE_LINK_VERIFIED_CONTENT_OWNERS") fail("LINK_CONTENTS_CONFIRMATION_REQUIRED");
   const { auth, db } = await initialize();
   const { canRead: gatewayCanRead, resolveIdentity } = await import("../drive-gateway/src/documentPolicy.mjs");
-  const reportPath = "reports/verified-member-account-audit.json";
-  if (!fs.existsSync(reportPath)) fail("Verified identity audit report is missing; run LOOK_ONLY audit first.");
-  const audit = JSON.parse(fs.readFileSync(reportPath, "utf8"));
-  const verified = audit.verifiedAccounts || [];
-  if (verified.length !== 6) fail("Expected exactly six VERIFIED accounts; found " + verified.length + ". No changes prepared.");
-  const authPage = await auth.listUsers(1000);
-  const target = authPage.users.find(u => norm(u.email) === norm(TARGET_EMAIL));
-  if (!target) fail("Target Firebase Auth account not found.");
-  const verifiedByUid = new Map();
-  for (const account of verified) {
-    const uid = account.uidTrail?.authUid;
-    if (!uid || account.classification !== "VERIFIED") fail("Malformed VERIFIED account audit row.");
-    verifiedByUid.set(uid, { uid, email: account.email, name: account.name, role: account.role, evidence: accountEvidence(account) });
-  }
-  if (!verifiedByUid.has(target.uid)) fail("Target account is not among the six VERIFIED accounts.");
+  // This operation is deliberately scoped to one exact Auth email. The six-account
+  // audit is informational only and is not an eligibility gate or candidate pool.
+  let authUsers = [], pageToken;
+  do {
+    const page = await auth.listUsers(1000, pageToken);
+    authUsers.push(...page.users);
+    pageToken = page.pageToken;
+  } while (pageToken);
+  const targetMatches = authUsers.filter(u => norm(u.email) === norm(TARGET_EMAIL));
+  if (targetMatches.length !== 1) fail("Expected exactly one Firebase Auth account for the exact target email; found " + targetMatches.length + ".");
+  const target = targetMatches[0];
   const collections = new Map();
   for (const ref of await db.listCollections()) collections.set(ref.id, await allDocs(db, ref.id));
-  const currentUids = new Set(authPage.users.map(u => u.uid));
+  const memberRows = collections.get("members") || [];
+  const employeeRows = collections.get("employees") || [];
+  const member = memberRows.find(r => r.id === target.uid || r.data.uid === target.uid) || null;
+  const employee = employeeRows.find(r => r.id === target.uid || r.data.uid === target.uid) || null;
+  const claims = target.customClaims || {};
+  const targetAccount = {
+    uid: target.uid,
+    email: TARGET_EMAIL,
+    name: target.displayName || first(member?.data, ["fullName","name"]) || first(employee?.data, ["fullName","name"]),
+    role: first(claims, ["role","institutionalRole"]) || first(member?.data, ["role","position","designation"]) || first(employee?.data, ["role","position","designation"]),
+    institutionalIdentifiers: {
+      phone: target.phoneNumber || first(member?.data, ["phone","phoneNumber","mobile"]) || first(employee?.data, ["phone","phoneNumber","mobile"]),
+      nationalId: first(claims, ["nationalId","nationalID"]) || first(member?.data, ["nationalId","nationalID","national_id"]) || first(employee?.data, ["nationalId","nationalID","national_id"]),
+      memberNumber: first(member?.data, ["memberNumber","membershipNumber","membershipNo"]),
+      employeeNumber: first(employee?.data, ["employeeNumber","staffNumber","personnelNumber"])
+    },
+    linkedRecords: [
+      ...(member ? [{recordId:member.id,name:first(member.data,["fullName","name"]),role:first(member.data,["role","position","designation"])}] : []),
+      ...(employee ? [{recordId:employee.id,name:first(employee.data,["fullName","name"]),role:first(employee.data,["role","position","designation"])}] : [])
+    ]
+  };
+  const verifiedByUid = new Map([[target.uid, {
+    uid: target.uid, email: TARGET_EMAIL, name: targetAccount.name, role: targetAccount.role,
+    evidence: accountEvidence(targetAccount)
+  }]]);
+  const currentUids = new Set(authUsers.map(u => u.uid));
   const historical = new Map();
   for (const [collection, rows] of collections) for (const row of rows) {
     const oldUids = [...collectHistoricalUids(row.data)].filter(uid => !currentUids.has(uid));
@@ -162,11 +183,11 @@ async function prepare() {
   }
   const documents = collections.get("documents") || [], translations = collections.get("documentTranslationRequests") || [];
   const targetDocs = documents.filter(r => r.data.ownerUid === target.uid);
-  const member = (collections.get("members") || []).find(r => r.id === target.uid || r.data.uid === target.uid)?.data || null;
-  const employee = (collections.get("employees") || []).find(r => r.id === target.uid || r.data.uid === target.uid)?.data || null;
+  const memberProfile = member?.data || null;
+  const employeeProfile = employee?.data || null;
   const admin = (collections.get("adminProfiles") || []).find(r => r.id === target.uid)?.data || null;
   let identity = null, identityError = "";
-  try { identity = resolveIdentity({ uid: target.uid, email: target.email, member, employee, admin }); }
+  try { identity = resolveIdentity({ uid: target.uid, email: target.email, member: memberProfile, employee: employeeProfile, admin }); }
   catch (error) { identityError = error?.message || "Gateway identity resolution failed."; }
   const visibility = targetDocs.map(r => {
     const result = identity ? gatewayCanRead(identity, { ...r.data, id: r.id }) : { allowed: false, reason: identityError };
@@ -196,13 +217,13 @@ async function prepare() {
   const backupRecords = matched.map(x => ({ collection: x.collection, id: x.id, fullRecord: x.before, field: x.field, previousValue: x.oldUid, replacementValue: x.newUid }));
   fs.mkdirSync("reports", { recursive: true });
   fs.writeFileSync(BACKUP, encryptBackup(backupRecords, process.env.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY), { mode: 0o600 });
-  const plan = { schemaVersion: 1, generatedAt: new Date().toISOString(), targetUid: target.uid, verifiedUids: [...verifiedByUid.keys()],
+  const plan = { schemaVersion: 2, generatedAt: new Date().toISOString(), targetEmail: TARGET_EMAIL, targetUid: target.uid, approvedTargetUids: [target.uid],
     matched: matched.map(({ before, ...x }) => x), unmatched, currentDocumentCount: targetDocs.length, visibility };
   fs.writeFileSync(PLAN, JSON.stringify(plan, null, 2) + "\n", { mode: 0o600 });
   const lines = ["## Link-contents preflight", "", "- Target account: " + TARGET_EMAIL, "- Current-UID documents: " + targetDocs.length,
     "- Gateway canRead allowed: " + visibility.filter(x => x.canReadAllowed).length, "- Gateway canRead denied: " + visibility.filter(x => !x.canReadAllowed).length,
     "- Owner-profile hidden flag set: " + visibility.filter(x => x.hidden).length,
-    "- Verified accounts: " + verified.length, "- Matched records prepared: " + matched.length, "- Unmatched records: " + unmatched.length,
+    "- Approved target accounts: 1 (exact email " + TARGET_EMAIL + ")", "- Matched records prepared: " + matched.length, "- Unmatched records: " + unmatched.length,
     "- Encrypted backup: created; workflow artifact upload must succeed before apply.", "", "### Existing-UID document visibility"];
   for (const row of visibility) lines.push("- " + row.id + ": Gateway canRead " + (row.canReadAllowed ? "ALLOW" : "DENY") + " — " + row.reason + (row.hidden ? "; excluded from listing because ownerProfileHiddenAt is set" : ""));
   for (const row of unmatched) lines.push("- UNMATCHED " + row.collection + "/" + row.id + " | old UID " + row.oldUid + " | best " + row.best + " | matched " + (row.matched.join(", ") || "none") + " | did not match " + ([...row.notMatched, ...row.missing].join(", ") || row.reason));
@@ -211,11 +232,17 @@ async function prepare() {
 }
 async function apply() {
   if (process.env.IRPA_LINK_CONTENTS_CONFIRMATION !== "I_AUTHORIZE_LINK_VERIFIED_CONTENT_OWNERS") fail("LINK_CONTENTS_CONFIRMATION_REQUIRED");
-  const { db } = await initialize();
+  const { auth, db } = await initialize();
   if (!fs.existsSync(BACKUP) || !fs.existsSync(PLAN)) fail("Encrypted backup or prepared plan is missing.");
   const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
+  if (plan.schemaVersion !== 2 || plan.targetEmail !== TARGET_EMAIL ||
+      !Array.isArray(plan.approvedTargetUids) || plan.approvedTargetUids.length !== 1 ||
+      plan.approvedTargetUids[0] !== plan.targetUid) fail("Prepared plan is not scoped to the single approved target.");
+  const targetMatches = (await auth.getUserByEmail(TARGET_EMAIL));
+  if (!targetMatches || targetMatches.uid !== plan.targetUid) fail("Exact approved target email no longer resolves to the prepared UID.");
   let updated = 0, conflicts = 0;
   for (const row of plan.matched) {
+    if (row.newUid !== plan.targetUid) fail("Plan contains a replacement UID outside the single approved target.");
     if (!ALLOWED.has(row.collection + "." + row.field)) fail("Disallowed owner field in plan.");
     const ref = db.collection(row.collection).doc(row.id);
     await db.runTransaction(async tx => {

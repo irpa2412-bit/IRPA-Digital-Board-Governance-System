@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       operation_mode:
-        description: Select the operation. No production operation runs unless its separate confirmation phrase is supplied.
+        description: Select the operation. link-contents is restricted to the exact owner-approved email molleld@irpa.or.tz. Other VERIFIED accounts are not included.
         required: true
         type: choice
         options:
@@ -102,7 +102,7 @@ jobs:
           node -e 'const c=JSON.parse(require("fs").readFileSync(process.env.GOOGLE_APPLICATION_CREDENTIALS,"utf8"));if(c.type!=="external_account"||!String(c.service_account_impersonation_url||"").includes("irpa-member-recovery@irpa-digital-board-governance.iam.gserviceaccount.com"))process.exit(1);console.log("DEDICATED_SERVICE_ACCOUNT=PASS")'
       - name: Install Firebase Admin SDK
         run: npm install --prefix functions --no-save --no-package-lock --ignore-scripts firebase-admin@13.5.0
-      - name: Build read-only verified identity and content-owner plan
+      - name: Build read-only audit and single-owner content plan
         env:
           GOOGLE_CLOUD_PROJECT: irpa-digital-board-governance
           IRPA_AUDIT_MODE: LOOK_ONLY
@@ -119,7 +119,7 @@ jobs:
           path: reports/link-contents-backup.enc
           if-no-files-found: error
           retention-days: 90
-      - name: Apply only approved owner-field updates
+      - name: Apply only exact-target owner-field updates
         env:
           GOOGLE_CLOUD_PROJECT: irpa-digital-board-governance
           IRPA_LINK_CONTENTS_CONFIRMATION: ${{ inputs.owner_confirmation }}
