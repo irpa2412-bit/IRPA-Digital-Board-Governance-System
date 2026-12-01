@@ -10,6 +10,8 @@ test("every role-bearing non-admin identity must make an explicit authority choi
   assert.ok(app.includes('const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;'));
   assert.ok(!app.includes('authorityCategories.length>0&&!selectedAuthority&&!meetingProfileAccess'));
   assert.ok(app.includes('if(authoritySelectionRequired)return <AuthorityCapacityGate'));
+  assert.ok(app.includes('[...new Map([...authorityCategories.map(role=>({id:"IRPA-AUTH-"')));
+  assert.ok(app.includes('...(Array.isArray(profile?.authorities)?profile.authorities:[])])'));
 });
 
 test("two-role account with a member profile cannot bypass the authority gate", () => {
