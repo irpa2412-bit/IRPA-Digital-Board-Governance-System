@@ -22,31 +22,16 @@ async function validChain(events){
 function signedEvent(envelope,signerId){
   return (envelope.events||[]).filter(event=>event.type==="signer.signed"&&event.signerId===signerId).at(-1)||null;
 }
-export async function getRecoveryQueue(ctx,user,{limit=25,offset=0,recordAccess=true}={}){
+export async function getRecoveryQueue(ctx,user,{limit=25,cursor=null}={}) {
   if(!user?.uid)throw new HttpError(401,"Authentication required.");
-  const safeLimit=Math.max(1,Math.min(50,limit==null?25:(Number.isInteger(Number(limit))?Number(limit):25)));
-  const safeOffset=Math.max(0,Math.min(10000,Number.isInteger(Number(offset))?Number(offset):0));
-  const [legacyRows,signatureRows,firestoreLegacyRows,firestoreSignatureRows]=await Promise.all([
-    ctx.meta.list("envelopes"),ctx.meta.list("signatureEnvelopes"),
-    ctx.firestore?.listOwned
-      ?ctx.firestore.listOwned("envelopes",user.uid,{admin:user.isAdmin===true})
-      :(ctx.firestore?.list?ctx.firestore.list("envelopes"):Promise.resolve([])),
-    ctx.firestore?.listOwned
-      ?ctx.firestore.listOwned("signatureEnvelopes",user.uid,{admin:user.isAdmin===true})
-      :(ctx.firestore?.list?ctx.firestore.list("signatureEnvelopes"):Promise.resolve([]))
-  ]);
-  const byId=new Map();
-  for(const row of legacyRows||[])byId.set("envelopes/"+row.id,{...row,__collection:"envelopes",__source:"durable-object"});
-  for(const row of signatureRows||[])byId.set("signatureEnvelopes/"+row.id,{...row,__collection:"signatureEnvelopes",__source:"durable-object"});
-  for(const row of firestoreLegacyRows||[])byId.set("envelopes/"+row.id,{...row,__collection:"envelopes",__source:"firestore"});
-  for(const row of firestoreSignatureRows||[])byId.set("signatureEnvelopes/"+row.id,{...row,__collection:"signatureEnvelopes",__source:"firestore"});
-  const eligible=[...byId.values()].filter(row=>row.status!=="Completed"&&isOwner(row,user))
-    .sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
-  const page=eligible.slice(safeOffset,safeOffset+safeLimit);if(recordAccess)for(const envelope of page)await appendRecoveryAccessEvent(ctx,user,envelope.id,"recovery.queue.viewed", {collection:envelope.__collection});return {ok:true,total:eligible.length,limit:safeLimit,offset:safeOffset,items:page.map(e=>({
-    collection:e.__collection,envelopeId:e.id,documentId:e.documentId,title:e.title||"",status:e.status,
-    failedAt:e.completionFailure?.failedAt||null,stage:e.completionFailure?.stage||"NOT_RECORDED",
-    signerCount:Array.isArray(e.signers)?e.signers.length:0
-  }))};
+  const safeLimit=Math.max(1,Math.min(50,Number.isInteger(Number(limit))?Number(limit):25));
+  const safeCursor=typeof cursor==="string"&&cursor.length<=2048?cursor:"";
+  const listing=await ctx.firestore?.listOwned?.("*",user.uid,{admin:user.isAdmin===true,limit:safeLimit,cursor:safeCursor});
+  if(!listing||!Array.isArray(listing.items))throw new HttpError(503,"The bounded recovery index is unavailable. Retry after the Gateway index is restored.");
+  const eligible=listing.items.filter(row=>row&&row.status!=="Completed"&&isOwner(row,user));
+  return {ok:true,limit:safeLimit,cursor:safeCursor||null,nextCursor:listing.nextCursor||null,hasMore:Boolean(listing.nextCursor),
+    items:eligible.map(e=>({collection:e.__collection||"envelopes",envelopeId:e.id,documentId:e.documentId,title:e.title||"",status:e.status,
+      failedAt:e.completionFailure?.failedAt||null,stage:e.completionFailure?.stage||"NOT_RECORDED",signerCount:Array.isArray(e.signers)?e.signers.length:0}))};
 }
 const isRecoveryNotFound=error=>Number(error?.status||error?.statusCode||error?.response?.status)===404||error?.code==="NOT_FOUND"||/not found|does not exist/i.test(String(error?.message||""));
 async function getRecoveryEnvelope(ctx,id){
