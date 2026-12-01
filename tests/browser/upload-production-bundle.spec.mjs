@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";

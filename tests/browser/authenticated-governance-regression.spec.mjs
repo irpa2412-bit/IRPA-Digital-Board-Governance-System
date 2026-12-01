@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 
+
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
 const fixturePassword = "FixtureOnly-Password-2026!";
 
@@ -220,7 +221,7 @@ for (const viewport of [
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
     await page.getByRole("button", { name: "Sign In Securely" }).click();
-    // A valid emulator administrator should enter the requested portal directly;
+    // A sole-authority emulator administrator should retain the existing direct Administrator pathway;
     // this workflow performs no data-entry writes except confirming Trial for Documents.
     await expect(page.locator(".topbar h2")).toContainText(/Grant Intelligence.*Funding Opportunities/, { timeout: 45000 });
 

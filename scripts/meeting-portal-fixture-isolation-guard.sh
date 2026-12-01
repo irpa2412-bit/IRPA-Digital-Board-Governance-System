@@ -465,8 +465,66 @@ const crossPortalRelationshipSupportIntegration =
   changed.includes("firestore.rules") &&
   changed.includes("tests/working-relationship-portal-integration.test.mjs") &&
   changed.every(path => allowed.has(path) || relationshipSupportPaths.has(path));
+// The authority-selection repair changes only the shared authenticated shell,
+// its isolated browser fixtures/tests, and the seven independently owner-renewed
+// shared-shell protection windows. Keep this exception exact and validate that
+// each window's scope/prohibitions/history is unchanged except the renewal append.
+const authorityGateWindowPaths = [
+  "docs/portal-protection/windows/board-members-portal.json",
+  "docs/portal-protection/windows/communication-and-media-portal.json",
+  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/windows/invitation-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/members-and-employees-portal.json",
+  "docs/portal-protection/windows/signature-portal.json"
+];
+const sharedShellAuthorityGateRepairFiles = new Set([
+  ...authorityGateWindowPaths,
+  ".github/workflows/authenticated-governance-browser-fixture.yml",
+  "tests/browser/authenticated-governance-regression.spec.mjs",
+  "package.json",
+  "playwright.authenticated-governance.config.mjs",
+  "scripts/seed-authenticated-browser-fixture.cjs",
+  "scripts/seed-startup-crash-fixtures.cjs",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+  "src/App.jsx",
+  "tests/authority-selection-gate.test.mjs",
+  "tests/browser/authenticated-governance-regression.spec.mjs",
+  "tests/browser/authority-selection-gate.spec.mjs",
+  "tests/browser/startup-crash-authenticated.spec.mjs",
+  "tests/browser/signature-recovery-pwa.spec.mjs",
+  "tests/browser/upload-production-bundle.spec.mjs",
+  "tests/org-structure-access-preservation.test.cjs",
+  "tests/policies-strategic-plan-portal.test.mjs"
+]);
+const sharedShellAuthorityGateRepair =
+  changed.includes("src/App.jsx") &&
+  changed.includes("tests/authority-selection-gate.test.mjs") &&
+  changed.includes("tests/browser/authority-selection-gate.spec.mjs") &&
+  changed.includes("scripts/seed-authenticated-browser-fixture.cjs") &&
+  changed.every(path => sharedShellAuthorityGateRepairFiles.has(path)) &&
+  authorityGateWindowPaths.every(path => changed.includes(path) && (() => {
+    const baseline = JSON.parse(execFileSync("git", ["show", `${base}:${path}`], { encoding: "utf8" }));
+    const current = JSON.parse(execFileSync("git", ["show", `HEAD:${path}`], { encoding: "utf8" }));
+    const expectedAt = "2026-12-01T07:41:00.902Z";
+    const last = current.activityLog?.at(-1);
+    if (current.status !== "open" || current.openedAt !== expectedAt ||
+        current.lastActivityAt !== expectedAt ||
+        (current.expiresAt !== undefined && current.expiresAt !== "2026-12-04T07:41:00.902Z") ||
+        last?.at !== expectedAt || last?.action !== "owner-authorized-renewal" ||
+        !String(last?.description || "").includes("PR #1037")) return false;
+    const stripRenewal = value => {
+      const copy = structuredClone(value);
+      delete copy.openedAt;
+      delete copy.expiresAt;
+      delete copy.lastActivityAt;
+      if (copy.activityLog?.at(-1)?.action === "owner-authorized-renewal") copy.activityLog.pop();
+      return copy;
+    };
+    return JSON.stringify(stripRenewal(baseline)) === JSON.stringify(stripRenewal(current));
+  })());
 const unexpected = changed.filter(path =>
-  !allowed.has(path) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
+  !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
   !(communicationMediaArchiveIntegration && communicationMediaArchivePaths.has(path)) &&
   !(path === "drive-gateway/tests/esign-storage-multipart.test.mjs" && signatureGatewayIntegration) &&
@@ -577,7 +635,7 @@ if (!isMainPush && eventName !== "workflow_dispatch" &&
     !changed.includes("src/pages/Meetings.jsx") &&
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     !testOnlySignatureNavigation && !testOnlyRegisterScope && !invitationRemovalIntegration && !invitationMailResendIntegration &&
-    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration) {
+    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration) {
   throw new Error("Meeting/participant source change or an explicitly paired isolated regression/guard test is missing.");
 }
 console.log(JSON.stringify({ result: "PASS", changedFiles: changed, unrelatedPortalSourceChanges: 0 }));

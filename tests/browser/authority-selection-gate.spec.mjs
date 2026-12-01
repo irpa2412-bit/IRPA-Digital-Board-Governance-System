@@ -1,0 +1,105 @@
+import { test, expect } from "@playwright/test";
+
+const fixtures = {
+  two: {
+    email: "irpa-browser-fixture-two-role@example.test",
+    password: "FixtureOnly-Authority-2026!"
+  },
+  multi: {
+    email: "irpa-browser-fixture-multi-role@example.test",
+    password: "FixtureOnly-Authority-2026!"
+  },
+  single: {
+    email: "irpa-browser-fixture-one-role@example.test",
+    password: "FixtureOnly-Authority-2026!"
+  },
+  none: {
+    email: "irpa-browser-fixture-no-role@example.test",
+    password: "FixtureOnly-Authority-2026!"
+  }
+};
+
+async function signIn(page, fixture) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator('.auth-card input[type="email"]').fill(fixture.email);
+  await page.locator('.auth-card input[type="password"]').fill(fixture.password);
+  await page.getByRole("button", { name: "Sign In Securely" }).click();
+}
+
+async function openMeetingPortalFromMobileNavigation(page) {
+  await page.locator(".mobile-global-nav").getByRole("button", { name: "Portals" }).click();
+  const dialog = page.getByRole("dialog", { name: "Mobile navigation" });
+  await expect(dialog.locator(".mobile-nav-sheet-header strong")).toHaveText("Portals");
+  await dialog.getByRole("button", { name: /Meeting Portal/ }).click();
+  await expect(page.locator(".topbar h2")).toContainText(/Meeting Portal|Meetings/, { timeout: 30000 });
+}
+
+test("exact two-role account must choose one authority and can navigate on a phone viewport", async ({ page }) => {
+  await signIn(page, fixtures.two);
+  const gate = page.locator(".authority-capacity-gate");
+  await expect(gate).toBeVisible({ timeout: 45000 });
+  await expect(gate.locator(".authority-capacity-option")).toHaveCount(2);
+  await expect(gate.getByRole("radio", { name: /Board Secretary/ })).toBeVisible();
+  await expect(gate.getByRole("radio", { name: /Executive Director/ })).toBeVisible();
+  await gate.getByRole("radio", { name: /Board Secretary/ }).click();
+  await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
+  await expect(gate).toHaveCount(0);
+  await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 30000 });
+  await openMeetingPortalFromMobileNavigation(page);
+});
+
+test("multi-role administrator identity must explicitly choose an authority and can navigate on a phone viewport", async ({ page }) => {
+  await signIn(page, fixtures.multi);
+  const gate = page.locator(".authority-capacity-gate");
+  await expect(gate).toBeVisible({ timeout: 45000 });
+  await expect(gate.getByRole("heading", { name: "Select Your Access Authority" })).toBeVisible();
+  await expect(gate.locator(".authority-capacity-option")).toHaveCount(3);
+  await expect(gate.getByRole("radio", { name: /Board Secretary/ })).toBeVisible();
+  await expect(gate.getByRole("radio", { name: /Executive Director/ })).toBeVisible();
+  await expect(gate.getByRole("radio", { name: /Administrator/ })).toBeVisible();
+  await expect(gate.locator('[role="radio"][aria-checked="true"]')).toHaveCount(0);
+
+  const layout = await gate.evaluate(element => {
+    const card = element.querySelector(".authority-capacity-card");
+    const options = element.querySelector(".authority-capacity-options");
+    const confirm = element.querySelector(".authority-capacity-confirm");
+    return {
+      viewportWidth: window.innerWidth,
+      gateWidth: element.getBoundingClientRect().width,
+      cardWidth: card.getBoundingClientRect().width,
+      columns: getComputedStyle(options).gridTemplateColumns,
+      confirmHeight: confirm.getBoundingClientRect().height
+    };
+  });
+  expect(layout.viewportWidth).toBe(390);
+  expect(layout.gateWidth).toBeLessThanOrEqual(390);
+  expect(layout.cardWidth).toBeLessThanOrEqual(390);
+  expect(layout.columns.trim().split(/\s+/)).toHaveLength(1);
+  expect(layout.confirmHeight).toBeGreaterThanOrEqual(48);
+
+  await gate.getByRole("radio", { name: /Board Secretary/ }).click();
+  await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
+  await expect(gate).toHaveCount(0);
+  await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 30000 });
+  await openMeetingPortalFromMobileNavigation(page);
+});
+
+test("one-role account must explicitly choose its sole registered authority on a phone viewport", async ({ page }) => {
+  await signIn(page, fixtures.single);
+  const gate = page.locator(".authority-capacity-gate");
+  await expect(gate).toBeVisible({ timeout: 45000 });
+  await expect(gate.locator(".authority-capacity-option")).toHaveCount(1);
+  await gate.getByRole("radio", { name: /Executive Director/ }).click();
+  await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
+  await expect(gate).toHaveCount(0);
+  await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 30000 });
+  await openMeetingPortalFromMobileNavigation(page);
+});
+
+test("no-role member receives Meeting Portal navigation without a fabricated authority gate on a phone viewport", async ({ page }) => {
+  await signIn(page, fixtures.none);
+  await expect(page.locator(".authority-capacity-gate")).toHaveCount(0);
+  await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 45000 });
+  await openMeetingPortalFromMobileNavigation(page);
+});

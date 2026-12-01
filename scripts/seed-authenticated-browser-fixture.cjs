@@ -26,7 +26,102 @@ async function main() {
   });
   const primaryAdmin = await auth.createUser({ email: primaryAdminEmail, password: primaryAdminPassword, emailVerified: true, displayName: "IRPA Primary Administrator Claim Fixture" });
   await auth.setCustomUserClaims(primaryAdmin.uid, { admin: true });
-  process.stdout.write("Seeded isolated Firebase Emulator admin-profile and primary-admin-claim fixtures.\n");
+  const createMemberFixture = async ({ email: fixtureEmail, displayName, roles, employeeRoles = [], boardPosition, administrator = false }) => {
+    const fixturePassword = "FixtureOnly-Authority-2026!";
+    const fixtureUser = await auth.createUser({ email: fixtureEmail, password: fixturePassword, emailVerified: true, displayName });
+    const member = {
+      uid: fixtureUser.uid,
+      email: fixtureEmail,
+      name: displayName,
+      status: "Active",
+      registrationStatus: "Activated",
+      fixtureOnly: true
+    };
+    if (Array.isArray(roles) && roles.length) {
+      member.roles = roles;
+      member.role = roles[0];
+    }
+    if (boardPosition) member.boardPosition = boardPosition;
+    await db.collection("members").doc(fixtureUser.uid).set(member);
+    if (Array.isArray(employeeRoles) && employeeRoles.length) {
+      await db.collection("employees").doc(fixtureUser.uid).set({
+        uid: fixtureUser.uid,
+        email: fixtureEmail,
+        name: displayName,
+        status: "Active",
+        employmentStatus: "Active",
+        registrationStatus: "Activated",
+        role: employeeRoles[0],
+        roles: employeeRoles,
+        department: "Executive Office",
+        fixtureOnly: true
+      });
+    }
+    if (administrator) {
+      await db.collection("adminProfiles").doc(fixtureUser.uid).set({
+        uid: fixtureUser.uid,
+        email: fixtureEmail,
+        name: displayName,
+        role: "Administrator",
+        active: true,
+        status: "active",
+        fixtureOnly: true
+      });
+    }
+    return { email: fixtureEmail, password: fixturePassword, uid: fixtureUser.uid };
+  };
+
+  await createMemberFixture({
+    email: "irpa-startup-board@example.test",
+    displayName: "IRPA Startup Board Member Fixture",
+    roles: ["Board Member"],
+    boardPosition: "Board Member"
+  });
+  await createMemberFixture({
+    email: "irpa-startup-director@example.test",
+    displayName: "IRPA Startup Director Fixture",
+    roles: ["Executive Director"],
+    employeeRoles: ["Executive Director"]
+  });
+  await createMemberFixture({
+    email: "irpa-startup-staff@example.test",
+    displayName: "IRPA Startup Staff Fixture",
+    roles: ["Programme Officer"],
+    employeeRoles: ["Programme Officer"]
+  });
+  await createMemberFixture({
+    email: "irpa-startup-no-role@example.test",
+    displayName: "IRPA Startup No-Role Fixture",
+    roles: []
+  });
+
+  await createMemberFixture({
+    email: "irpa-browser-fixture-two-role@example.test",
+    displayName: "IRPA Two-Role Authority Fixture",
+    roles: ["Board Secretary"],
+    employeeRoles: ["Executive Director"],
+    boardPosition: "Board Secretary"
+  });
+  await createMemberFixture({
+    email: "irpa-browser-fixture-multi-role@example.test",
+    displayName: "IRPA Multi-Role Administrator Fixture",
+    roles: ["Board Secretary"],
+    employeeRoles: ["Executive Director"],
+    boardPosition: "Board Secretary",
+    administrator: true
+  });
+  await createMemberFixture({
+    email: "irpa-browser-fixture-one-role@example.test",
+    displayName: "IRPA One-Role Authority Fixture",
+    roles: ["Executive Director"]
+  });
+  await createMemberFixture({
+    email: "irpa-browser-fixture-no-role@example.test",
+    displayName: "IRPA No-Role Meeting Access Fixture",
+    roles: []
+  });
+
+  process.stdout.write("Seeded isolated Firebase Emulator two-role, multi-role administrator, one-role and no-role browser fixtures.\n");
   await db.terminate();
   await admin.app().delete();
 }

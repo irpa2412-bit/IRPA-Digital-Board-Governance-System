@@ -15,6 +15,7 @@ on:
       - "src/styles/app.css"
       - "tests/browser/**"
       - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "scripts/seed-startup-crash-fixtures.cjs"
       - "playwright.authenticated-governance.config.mjs"
       - ".github/workflows/authenticated-governance-browser-fixture.yml"
       - "firebase.json"
@@ -61,6 +62,8 @@ jobs:
         run: >-
           npx --yes eslint@9 --no-config-lookup --no-ignore
           --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
+          --global window:readonly --global fetch:readonly --global console:readonly
+          --global crypto:readonly --global URL:readonly
           --rule 'no-shadow: error' --rule 'no-undef: error'
           "src/**/*.{js,jsx,mjs,cjs}"
       - name: Install isolated Playwright test runner without resolving application dependencies
