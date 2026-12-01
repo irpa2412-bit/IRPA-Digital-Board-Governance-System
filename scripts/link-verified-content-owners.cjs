@@ -85,15 +85,6 @@ function canRead(identity, doc) {
   if ((Array.isArray(doc.authorizedRoles) ? doc.authorizedRoles : []).some(r => identity.roles.includes(r))) return { allowed: true, reason: "Role authorization" };
   return { allowed: false, reason: (classification || "Controlled") + " document is not authorized for this user." };
 }
-function identityFromProfiles(uid, email, member, employee, admin) {
-  const activeMember = [member?.status, member?.registrationStatus].some(x => ["active", "activated"].includes(norm(x)));
-  const activeEmployee = [employee?.status, employee?.employmentStatus, employee?.registrationStatus].some(x => ["active", "activated"].includes(norm(x)));
-  const activeAdmin = admin?.active === true;
-  const roles = [...(member?.roles || []), ...(member?.assignedRoles || []), ...(member?.selectedRoles || []), member?.role,
-    ...(employee?.roles || []), ...(employee?.assignedRoles || []), ...(employee?.selectedRoles || []), employee?.role].filter(Boolean).map(String);
-  return { uid, email, activeMember, activeEmployee, activeAdmin, actorType: activeAdmin ? "ADMINISTRATOR" : activeEmployee ? "EMPLOYEE" : "MEMBER",
-    roles: [...new Set(roles)], department: String(employee?.department || member?.department || ""), unit: String(employee?.unit || member?.unit || "") };
-}
 async function allDocs(db, collection) {
   const snap = await db.collection(collection).get();
   return snap.docs.map(d => ({ id: d.id, data: d.data() || {} }));
@@ -125,19 +116,42 @@ async function prepare() {
   const audit = JSON.parse(fs.readFileSync(reportPath, "utf8"));
   const verified = audit.verifiedAccounts || [];
   if (verified.length !== 6) fail("Expected exactly six VERIFIED accounts; found " + verified.length + ". No changes prepared.");
-  const authPage = await auth.listUsers(1000);
-  const target = authPage.users.find(u => norm(u.email) === norm(TARGET_EMAIL));
-  if (!target) fail("Target Firebase Auth account not found.");
-  const verifiedByUid = new Map();
+  const authUsers = [];
+  let pageToken;
+  do {
+    const page = await auth.listUsers(1000, pageToken);
+    authUsers.push(...page.users);
+    pageToken = page.pageToken;
+  } while (pageToken);
+  const exactTargetMatches = authUsers.filter(u => norm(u.email) === norm(TARGET_EMAIL));
+  if (exactTargetMatches.length !== 1) fail("Expected exactly one Firebase Auth account for " + TARGET_EMAIL + "; found " + exactTargetMatches.length + ".");
+  const target = exactTargetMatches[0];
+  const eligibleByUid = new Map();
   for (const account of verified) {
     const uid = account.uidTrail?.authUid;
     if (!uid || account.classification !== "VERIFIED") fail("Malformed VERIFIED account audit row.");
-    verifiedByUid.set(uid, { uid, email: account.email, name: account.name, role: account.role, evidence: accountEvidence(account) });
+    eligibleByUid.set(uid, { uid, email: account.email, name: account.name, role: account.role, evidence: accountEvidence(account), eligibility: "VERIFIED" });
   }
-  if (!verifiedByUid.has(target.uid)) fail("Target account is not among the six VERIFIED accounts.");
+  const auditAccounts = [...verified, ...(audit.notVerifiedAccounts || [])];
+  const targetAuditRows = auditAccounts.filter(account =>
+    account.uidTrail?.authUid === target.uid && norm(account.email) === norm(TARGET_EMAIL)
+  );
+  if (targetAuditRows.length > 1) fail("More than one audit identity row refers to the exact target UID and email.");
+  const targetAudit = targetAuditRows[0] || null;
+  const targetEvidence = targetAudit ? accountEvidence(targetAudit) : {
+    name: target.displayName || null, email: TARGET_EMAIL, role: null,
+    phone: target.phoneNumber || null, nationalId: null, institutionalNo: null, recordIds: []
+  };
+  const existingTarget = eligibleByUid.get(target.uid);
+  if (existingTarget && norm(existingTarget.email) !== norm(TARGET_EMAIL)) fail("Target UID conflicts with a different VERIFIED account email.");
+  eligibleByUid.set(target.uid, {
+    uid: target.uid, email: TARGET_EMAIL, name: target.displayName || targetEvidence.name,
+    role: targetEvidence.role, evidence: targetEvidence,
+    eligibility: "OWNER_APPROVED_EXACT_EMAIL"
+  });
   const collections = new Map();
   for (const ref of await db.listCollections()) collections.set(ref.id, await allDocs(db, ref.id));
-  const currentUids = new Set(authPage.users.map(u => u.uid));
+  const currentUids = new Set(authUsers.map(u => u.uid));
   const historical = new Map();
   for (const [collection, rows] of collections) for (const row of rows) {
     const oldUids = [...collectHistoricalUids(row.data)].filter(uid => !currentUids.has(uid));
@@ -145,7 +159,7 @@ async function prepare() {
   }
   function candidatesFor(oldUid, sourceData) {
     const trails = historical.get(oldUid) || [], candidates = [];
-    for (const account of verifiedByUid.values()) {
+    for (const account of eligibleByUid.values()) {
       let clearUidTrail = false;
       for (const trail of trails) {
         const uidPaths = hasUid(trail.data, account.uid);
@@ -196,13 +210,15 @@ async function prepare() {
   const backupRecords = matched.map(x => ({ collection: x.collection, id: x.id, fullRecord: x.before, field: x.field, previousValue: x.oldUid, replacementValue: x.newUid }));
   fs.mkdirSync("reports", { recursive: true });
   fs.writeFileSync(BACKUP, encryptBackup(backupRecords, process.env.IRPA_MEMBER_AUDIT_REPORT_PUBLIC_KEY), { mode: 0o600 });
-  const plan = { schemaVersion: 1, generatedAt: new Date().toISOString(), targetUid: target.uid, verifiedUids: [...verifiedByUid.keys()],
+  const plan = { schemaVersion: 1, generatedAt: new Date().toISOString(), targetEmail: TARGET_EMAIL, targetUid: target.uid,
+    verifiedUids: verified.map(a => a.uidTrail.authUid), eligibleUids: [...eligibleByUid.keys()],
+    targetEligibility: "OWNER_APPROVED_EXACT_EMAIL",
     matched: matched.map(({ before, ...x }) => x), unmatched, currentDocumentCount: targetDocs.length, visibility };
   fs.writeFileSync(PLAN, JSON.stringify(plan, null, 2) + "\n", { mode: 0o600 });
   const lines = ["## Link-contents preflight", "", "- Target account: " + TARGET_EMAIL, "- Current-UID documents: " + targetDocs.length,
     "- Gateway canRead allowed: " + visibility.filter(x => x.canReadAllowed).length, "- Gateway canRead denied: " + visibility.filter(x => !x.canReadAllowed).length,
     "- Owner-profile hidden flag set: " + visibility.filter(x => x.hidden).length,
-    "- Verified accounts: " + verified.length, "- Matched records prepared: " + matched.length, "- Unmatched records: " + unmatched.length,
+    "- Verified accounts: " + verified.length, "- Additional owner-approved exact-email target: " + TARGET_EMAIL, "- Matched records prepared: " + matched.length, "- Unmatched records: " + unmatched.length,
     "- Encrypted backup: created; workflow artifact upload must succeed before apply.", "", "### Existing-UID document visibility"];
   for (const row of visibility) lines.push("- " + row.id + ": Gateway canRead " + (row.canReadAllowed ? "ALLOW" : "DENY") + " — " + row.reason + (row.hidden ? "; excluded from listing because ownerProfileHiddenAt is set" : ""));
   for (const row of unmatched) lines.push("- UNMATCHED " + row.collection + "/" + row.id + " | old UID " + row.oldUid + " | best " + row.best + " | matched " + (row.matched.join(", ") || "none") + " | did not match " + ([...row.notMatched, ...row.missing].join(", ") || row.reason));
@@ -214,6 +230,10 @@ async function apply() {
   const { db } = await initialize();
   if (!fs.existsSync(BACKUP) || !fs.existsSync(PLAN)) fail("Encrypted backup or prepared plan is missing.");
   const plan = JSON.parse(fs.readFileSync(PLAN, "utf8"));
+  if (plan.targetEmail !== TARGET_EMAIL || plan.targetEligibility !== "OWNER_APPROVED_EXACT_EMAIL" ||
+      !plan.targetUid || !plan.eligibleUids.includes(plan.targetUid) || plan.verifiedUids.length !== 6) {
+    fail("Prepared plan does not contain exactly six VERIFIED accounts plus the exact owner-approved target.");
+  }
   let updated = 0, conflicts = 0;
   for (const row of plan.matched) {
     if (!ALLOWED.has(row.collection + "." + row.field)) fail("Disallowed owner field in plan.");
