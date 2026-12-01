@@ -1,5 +1,14 @@
 import { test, expect } from "@playwright/test";
 
+async function chooseAdministratorAuthority(page) {
+  const gate = page.locator(".authority-capacity-gate");
+  await expect(gate).toBeVisible({ timeout: 45000 });
+  await gate.getByRole("radio", { name: /Administrator/ }).click();
+  await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
+  await expect(gate).toHaveCount(0);
+}
+
+
 test.use({ serviceWorkers: "allow" });
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
@@ -37,6 +46,7 @@ test("Signature Recovery refresh makes two fresh authenticated requests on a mob
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
   await page.getByRole("button", { name: "Sign In Securely" }).click();
+    await chooseAdministratorAuthority(page);
   await expect(page.getByRole("heading", { name: /Signature Recovery Assessment/ })).toBeVisible({ timeout: 45000 });
   await expect(page.getByText("Read-only refresh fixture")).toBeVisible({ timeout: 20000 });
   const pwaState = await page.evaluate(async () => {
