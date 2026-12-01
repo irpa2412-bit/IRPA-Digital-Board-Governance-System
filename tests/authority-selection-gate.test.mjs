@@ -15,25 +15,32 @@ test("every role-bearing non-admin identity must make an explicit authority choi
 });
 
 test("two-role account with a member profile cannot bypass the authority gate", () => {
-  const shouldShowGate = ({ roles, meetingProfileAccess, sessionAdministrator = false, meetingInviteSession = false, selectedAuthority = "" }) =>
-    !meetingInviteSession && !sessionAdministrator && roles.length > 0 && !selectedAuthority;
-  assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], meetingProfileAccess: true }), true);
-  assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], meetingProfileAccess: false }), true);
+  const shouldShowGate = ({ roles, administratorIdentityAvailable = false, meetingInviteSession = false, selectedAuthority = "" }) => {
+    const sessionAdministrator = administratorIdentityAvailable && (roles.length < 2 || selectedAuthority === "Administrator");
+    return !meetingInviteSession && !sessionAdministrator && roles.length > 0 && !selectedAuthority;
+  };
+  assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], administratorIdentityAvailable: true }), true);
+  assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], administratorIdentityAvailable: false }), true);
+  assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], administratorIdentityAvailable: true, selectedAuthority: "Administrator" }), false);
+  assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], administratorIdentityAvailable: true, selectedAuthority: "Board Secretary" }), false);
 });
 
 test("one-role account is still required to make an explicit choice; no-role account is not shown a false role gate", () => {
-  const shouldShowGate = ({ roles, sessionAdministrator = false, meetingInviteSession = false, selectedAuthority = "" }) =>
-    !meetingInviteSession && !sessionAdministrator && roles.length > 0 && !selectedAuthority;
+  const shouldShowGate = ({ roles, administratorIdentityAvailable = false, meetingInviteSession = false, selectedAuthority = "" }) => {
+    const sessionAdministrator = administratorIdentityAvailable && (roles.length < 2 || selectedAuthority === "Administrator");
+    return !meetingInviteSession && !sessionAdministrator && roles.length > 0 && !selectedAuthority;
+  };
   assert.equal(shouldShowGate({ roles: ["Executive Director"] }), true);
+  assert.equal(shouldShowGate({ roles: ["Administrator"], administratorIdentityAvailable: true }), false);
   assert.equal(shouldShowGate({ roles: [] }), false);
-  assert.equal(shouldShowGate({ roles: [], sessionAdministrator: true }), false);
+  assert.equal(shouldShowGate({ roles: [], administratorIdentityAvailable: true }), false);
 });
 
 test("confirmed authority selection activates the selected role's navigation without changing authorization rules", () => {
   assert.ok(app.includes('setStoredAuthority(role);setActiveAuthorityLoginRequired(false);'));
   assert.ok(app.includes('const authorityProfile=selectedAuthority?{roles:[selectedAuthority],role:selectedAuthority}:null;'));
   assert.ok(app.includes('memberModules(profile,employee,selectedAuthority)'));
-  assert.ok(app.includes('const sessionAdministrator=Boolean(admin||profile?.authorizationType==="administrator")'));
+  assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator");'));
 });
 
 test("authority selection gate is mobile-usable at phone widths", () => {
