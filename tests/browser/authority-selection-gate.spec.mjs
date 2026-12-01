@@ -84,10 +84,16 @@ test("multi-role administrator identity must explicitly choose an authority and 
   await openMeetingPortalFromMobileNavigation(page);
 });
 
-test("one-role account bypasses the choice gate and can navigate on a phone viewport", async ({ page }) => {
+test("one-role account must make an explicit choice and can navigate on a phone viewport", async ({ page }) => {
   await signIn(page, fixtures.single);
-  await expect(page.locator(".authority-capacity-gate")).toHaveCount(0);
-  await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 45000 });
+  const gate = page.locator(".authority-capacity-gate");
+  await expect(gate).toBeVisible({ timeout: 45000 });
+  await expect(gate.locator(".authority-capacity-option")).toHaveCount(1);
+  await expect(gate.getByRole("radio", { name: /Executive Director/ })).toBeVisible();
+  await gate.getByRole("radio", { name: /Executive Director/ }).click();
+  await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
+  await expect(gate).toHaveCount(0);
+  await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 30000 });
   await openMeetingPortalFromMobileNavigation(page);
 });
 
