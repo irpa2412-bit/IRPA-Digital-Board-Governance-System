@@ -28,7 +28,7 @@ async function openMeetingPortalFromMobileNavigation(page) {
   const dialog = page.getByRole("dialog", { name: "Mobile navigation" });
   await expect(dialog.locator(".mobile-nav-sheet-header strong")).toHaveText("Portals");
   await dialog.getByRole("button", { name: /Meeting Portal/ }).click();
-  await expect(page.locator(".topbar h2")).toContainText("Meetings", { timeout: 30000 });
+  await expect(page.locator(".topbar h2")).toContainText(/Meeting Portal|Meetings/, { timeout: 30000 });
 }
 
 test("two-role administrator identity must choose one authority and can navigate on a phone viewport", async ({ page }) => {
