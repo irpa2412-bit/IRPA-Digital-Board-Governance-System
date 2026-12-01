@@ -488,6 +488,7 @@ const sharedShellAuthorityGateRepairFiles = new Set([
   "tests/authority-selection-gate.test.mjs",
   "tests/browser/authenticated-governance-regression.spec.mjs",
   "tests/browser/authority-selection-gate.spec.mjs",
+  "tests/browser/startup-crash-authenticated.spec.mjs",
   "tests/browser/signature-recovery-pwa.spec.mjs",
   "tests/browser/upload-production-bundle.spec.mjs",
   "tests/org-structure-access-preservation.test.cjs",
