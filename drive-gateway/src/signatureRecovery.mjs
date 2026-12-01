@@ -518,9 +518,9 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
       return json({ok:false,error:"Not found."},404,corsHeaders(request));
     } catch(error) {
       const status=Number(error?.status)||500;
-      const redact=value=>String(value||"").replace(/Bearer\\s+[^\\s,;]+/gi,"Bearer [REDACTED]").replace(/eyJ[A-Za-z0-9_-]{20,}/g,"[REDACTED TOKEN]").replace(/AIza[0-9A-Za-z_-]{20,}/g,"[REDACTED KEY]").replace(/-----BEGIN[\\s\\S]*?-----END[\\s\\S]*?-----/g,"[REDACTED KEY]").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi,"[REDACTED EMAIL]").slice(0,500);
+      const redact=value=>String(value||"").replace(/Bearer\s+[^\s,;]+/gi,"Bearer [REDACTED]").replace(/eyJ[A-Za-z0-9_-]{20,}/g,"[REDACTED TOKEN]").replace(/AIza[0-9A-Za-z_-]{20,}/g,"[REDACTED KEY]").replace(/-----BEGIN[\s\S]*?-----END[\s\S]*?-----/g,"[REDACTED KEY]").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi,"[REDACTED EMAIL]").slice(0,500);
       const message=redact(error?.message||"Recovery request failed unexpectedly.");
-      const stack=redact(error?.stack||"").split("\\n").slice(0,4).join("\\n");
+      const stack=redact(error?.stack||"").split("\n").slice(0,4).join("\n");
       const code=status===403?"NOT_OWNER":status===404?"ENVELOPE_NOT_FOUND":status===409?(pathname.endsWith("/completed-copy.pdf")?"COMPLETED_COPY_NOT_AVAILABLE":"RECOVERY_NOT_ELIGIBLE"):String(error?.code||"RECOVERY_REQUEST_FAILED");
       if(pathname==="/api/recovery/envelopes")ctx?.logger?.error?.("RECOVERY_QUEUE_FAILED",{requestId,name:String(error?.name||"Error").slice(0,80),message,stack});
       const userMessage=pathname==="/api/recovery/envelopes"?"Recovery queue failed: "+message:"Recovery request failed: "+message;
