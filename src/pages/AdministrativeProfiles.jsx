@@ -69,6 +69,11 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        sourceRegister:type==="BOARD_MEMBER"?"members":"employees",updatedAt:serverTimestamp()
      };
      if(!snap.exists())await setDoc(refDoc,{...base,createdAt:serverTimestamp(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});
+     else{
+       const storedUid=clean(snap.data()?.subjectUid);
+       if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
+       if(storedUid!==subjectUid)await setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true});
+     }
      const latest=await getDoc(refDoc);
      const value={id,...latest.data()};
      setSelectedProfile(value);
