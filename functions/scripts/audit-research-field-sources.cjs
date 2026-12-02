@@ -116,6 +116,6 @@ async function auditCollection(name) {
   };
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");
 })().catch(error => {
-  process.stderr.write("Metadata-only research field-source audit failed: " + (error?.message || String(error)) + "\n");
+  process.stderr.write("Metadata-only research field-source audit failed (Firestore read error code: " + String(error?.code || "unknown") + ").\\n");
   process.exitCode = 1;
 });
