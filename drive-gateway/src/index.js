@@ -2323,6 +2323,7 @@ async function download(request, env) {
 
   let personnelAuthorized=false;
   let personnelFolderId="";
+  let personnelSubjectUid="";
   if(data.personnelProfileId&&data.personnelDocumentId){
     const adminToken=await getFirestoreAdminAccessToken(env);
     const profileRaw=await getFirestoreDocument(env,"administrativeProfiles/"+cleanId(data.personnelProfileId),adminToken);
@@ -2330,6 +2331,7 @@ async function download(request, env) {
     const profile=firestoreDocumentToPlain(profileRaw)||{};
     const personnelDoc=firestoreDocumentToPlain(documentRaw)||{};
     personnelFolderId=String(profile.archiveFolderId||"");
+    personnelSubjectUid=String(profile.subjectUid||"");
     const authz=profileRaw?await authorizePersonnelArchiveManager(env,claims,profile.recordType,profile.subjectRecordId,profile.subjectUid,profile.subjectEmail):{allowed:false};
     personnelAuthorized=Boolean(authz.allowed&&profile.id!==claims.user_id&&profile.archiveFolderId&&personnelDoc.profileId===data.personnelProfileId&&personnelDoc.fileId===fileId&&personnelDoc.subjectUid===profile.subjectUid&&personnelDoc.recordType===profile.recordType);
     if(!personnelAuthorized)return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
@@ -2359,7 +2361,7 @@ async function download(request, env) {
     return json({ ok: false, error: "The requested file is not an IRPA governance document." }, 403, corsHeaders(request));
   }
   const purpose = String(description.purpose || "");
-  if(purpose==="IRPA Personnel Archive"&&(!personnelAuthorized||!personnelFolderId||!Array.isArray(metadata.parents)||!metadata.parents.includes(personnelFolderId)||!data.personnelProfileId)){
+  if(purpose==="IRPA Personnel Archive"&&(!personnelAuthorized||!personnelFolderId||!personnelSubjectUid||String(description.ownerUid||"")!==personnelSubjectUid||!Array.isArray(metadata.parents)||!metadata.parents.includes(personnelFolderId)||!data.personnelProfileId)){
     return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
   }
 
