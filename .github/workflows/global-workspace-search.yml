@@ -1,4 +1,4 @@
-name: Global Workspace Search Validation
+name: Global Workspace Search and GIS Validation
 
 on:
   pull_request:
@@ -6,7 +6,14 @@ on:
     paths:
       - "src/App.jsx"
       - "src/styles/global-workspace-search.css"
+      - "src/pages/GISMappingPortal.jsx"
+      - "firestore.rules"
+      - "firestore.indexes.json"
       - "tests/global-workspace-search.test.mjs"
+      - "tests/gis-mapping-portal.test.mjs"
+      - "tests/gis-field-entry-firestore-rules.test.cjs"
+      - "docs/gis/**"
+      - "docs/releases/PRODUCTION_FIRESTORE_RULES_CHECKLIST.md"
       - "package.json"
       - ".github/workflows/global-workspace-search.yml"
 
@@ -18,9 +25,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  search-regression-and-build:
+  search-gis-regression-and-build:
+    name: Search, GIS, emulator rules and build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,9 +37,27 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Run global workspace search regression tests
         run: npm run test:global-workspace-search
+      - name: Run GIS portal and WGS84 regression tests
+        run: npm run test:gis-portal
+      - name: Run GIS Firestore Security Rules against the Firebase Emulator
+        env:
+          GCLOUD_PROJECT: demo-irpa-dgbs
+        run: npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node --test tests/gis-field-entry-firestore-rules.test.cjs"
+      - name: Install Playwright Chromium for browser smoke tests
+        run: |
+          npm install --no-save --no-package-lock playwright@1.55.0
+          npx playwright install --with-deps chromium
       - name: Build the application
         run: npm run build
+      - name: Verify production bundle output
+        run: |
+          test -s dist/index.html
+          test -d dist/assets
