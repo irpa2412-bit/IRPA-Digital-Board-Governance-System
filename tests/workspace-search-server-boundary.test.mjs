@@ -17,7 +17,8 @@ test("server derives principal from verified auth and uses UID-keyed active regi
   assert.match(server, /doc\(uid\)/);
   assert.doesNotMatch(server, /where\("email"|firebaseAuthEmail/);
   assert.match(server, /inactiveStatuses/);
-  assert.match(server, /status-missing/);
+  assert.match(server, /statuses.length > 0/);
+  assert.match(server, /safeInternalRoute/);
 });
 
 test("selected authority and signed cursor are bound to principal and query", () => {
