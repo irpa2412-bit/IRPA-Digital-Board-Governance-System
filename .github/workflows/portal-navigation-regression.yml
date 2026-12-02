@@ -11,6 +11,9 @@ on:
       - "tests/portal-workspace-navigation.test.mjs"
       - "tests/communication-media-policy.test.mjs"
       - "src/pages/CommunicationMediaPortal.jsx"
+      - "src/pages/GISMappingPortal.jsx"
+      - "tests/gis-mapping-portal.test.mjs"
+      - "tests/gis-field-entry-firestore-rules.test.cjs"
       - "functions/communicationMedia.js"
       - "firestore.rules"
       - "package.json"
@@ -47,4 +50,4 @@ jobs:
       - name: Install locked application dependencies
         run: npm ci
       - name: Run isolated navigation regression tests
-        run: npm run test:portal-navigation && npm run test:policies-strategic-plan-portal && npm run test:communication-media
+        run: npm run test:portal-navigation && npm run test:policies-strategic-plan-portal && npm run test:communication-media && npm run test:gis-mapping
