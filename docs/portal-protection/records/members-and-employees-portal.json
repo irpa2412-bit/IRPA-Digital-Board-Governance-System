@@ -82,7 +82,9 @@
       "src/pages/AuthorizationWorkflow.jsx",
       "src/firebase/authorizationWorkflow.js",
       "src/firebase/workflowLinks.js",
-      "src/pages/Employees.jsx"
+      "src/pages/Employees.jsx",
+      "docs/portal-protection/windows/members-and-employees-portal.json",
+      "docs/portal-protection/records/members-and-employees-portal.json"
     ],
     "expectedEffect": "The employee register can identify GIS personnel and assign the three GIS specialist units to support the separately authorized GIS Mapping Portal. Existing employee records, appointment status, role duties, permissions, workflows, HR archives and institutional authority remain unchanged.",
     "prohibitedChanges": [
