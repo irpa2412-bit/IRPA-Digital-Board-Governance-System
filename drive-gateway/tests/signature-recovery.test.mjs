@@ -120,7 +120,7 @@ test("recovery queue returns bounded 50-record cursor pages without reading Dura
 test("recovery queue rejects a cursor bound to another owner",async()=>{
   const f=await fixture();
   const state={v:1,uid:f.user.uid,admin:false,collections:{}};
-  const foreignCursor=btoa(JSON.stringify(state)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+  const foreignCursor=btoa(JSON.stringify(state)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
   const otherUser={uid:"intruder",isAdmin:false};
   await assert.rejects(()=>getRecoveryQueue(f.ctx,otherUser,{cursor:foreignCursor}),{status:400});
 });
