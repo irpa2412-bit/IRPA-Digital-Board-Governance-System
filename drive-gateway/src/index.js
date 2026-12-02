@@ -2322,12 +2322,14 @@ async function download(request, env) {
   if (!fileId) return json({ ok: false, error: "Google Drive file ID is required." }, 400, corsHeaders(request));
 
   let personnelAuthorized=false;
+  let personnelFolderId="";
   if(data.personnelProfileId&&data.personnelDocumentId){
     const adminToken=await getFirestoreAdminAccessToken(env);
     const profileRaw=await getFirestoreDocument(env,"administrativeProfiles/"+cleanId(data.personnelProfileId),adminToken);
     const documentRaw=await getFirestoreDocument(env,"administrativeProfileDocuments/"+cleanId(data.personnelDocumentId),adminToken);
     const profile=firestoreDocumentToPlain(profileRaw)||{};
     const personnelDoc=firestoreDocumentToPlain(documentRaw)||{};
+    personnelFolderId=String(profile.archiveFolderId||"");
     const authz=profileRaw?await authorizePersonnelArchiveManager(env,claims,profile.recordType,profile.subjectRecordId,profile.subjectUid,profile.subjectEmail):{allowed:false};
     personnelAuthorized=Boolean(authz.allowed&&profile.id!==claims.user_id&&profile.archiveFolderId&&personnelDoc.profileId===data.personnelProfileId&&personnelDoc.fileId===fileId&&personnelDoc.subjectUid===profile.subjectUid&&personnelDoc.recordType===profile.recordType);
     if(!personnelAuthorized)return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
@@ -2357,7 +2359,7 @@ async function download(request, env) {
     return json({ ok: false, error: "The requested file is not an IRPA governance document." }, 403, corsHeaders(request));
   }
   const purpose = String(description.purpose || "");
-  if(purpose==="IRPA Personnel Archive"&&(!personnelAuthorized||!Array.isArray(metadata.parents)||!data.personnelProfileId)){
+  if(purpose==="IRPA Personnel Archive"&&(!personnelAuthorized||!personnelFolderId||!Array.isArray(metadata.parents)||!metadata.parents.includes(personnelFolderId)||!data.personnelProfileId)){
     return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
   }
 
