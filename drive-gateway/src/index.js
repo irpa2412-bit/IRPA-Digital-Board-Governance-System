@@ -1329,7 +1329,7 @@ async function reconcileRegisteredIdentityUidsRoute(request, env) {
       const recordId = String(document.name || "").split("/").pop();
       const data = firestoreDocumentToPlain(document) || {};
       const existingUid = String(data.employeeUid || "").trim();
-      const line = { collection: "staffPaymentRequests", recordId, employeeName: String(data.employeeName || ""), employeeEmail: String(data.employeeEmail || "").trim().toLowerCase(), employeeNumber: String(data.employeeNumber || "").trim(), existingUid, uid: null, status: "unresolved", reason: "" };
+      const line = { collection: "staffPaymentRequests", recordId, employeeName: String(data.employeeName || ""), employeeEmail: String(data.employeeEmail || data.email || "").trim().toLowerCase(), employeeNumber: String(data.employeeNumber || data.employmentNumber || "").trim(), existingUid, uid: null, status: "unresolved", reason: "" };
       try {
         const decision = classifyStaffPaymentIdentity({
           employeeUid: existingUid,
