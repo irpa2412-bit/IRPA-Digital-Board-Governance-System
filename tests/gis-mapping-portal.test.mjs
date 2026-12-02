@@ -30,3 +30,34 @@ test("GIS field register is read-only and does not expose record update or delet
  assert.ok(!page.includes("updateDoc("));
  assert.ok(!page.includes("deleteDoc("));
 });
+
+test("GIS coordinates explicitly use WGS 84 EPSG:4326",()=>{
+ assert.match(page,/GIS_COORDINATE_REFERENCE_SYSTEM[\s\S]*?code:\s*4326/);
+ assert.match(page,/validateWgs84Coordinates\(latitude,longitude\)/);
+});
+
+test("GIS field records can be filtered by project and recorded date range",()=>{
+ assert.match(page,/dateFrom,setDateFrom/);
+ assert.match(page,/dateTo,setDateTo/);
+ assert.match(page,/recorded>=dateFrom/);
+ assert.match(page,/recorded<=dateTo/);
+});
+
+test("multi-marker preparation accepts only verified production WGS84 coordinates and explains every exclusion",()=>{
+ assert.match(page,/export function partitionGisMapEntries/);
+ assert.match(page,/origin!=="PRODUCTION"/);
+ assert.match(page,/trialData===true\|\|entry\.isTrial===true/);
+ assert.match(page,/Missing latitude or longitude/);
+ assert.match(page,/Latitude or longitude is not numeric/);
+ assert.match(page,/outside WGS 84 EPSG:4326 bounds/);
+ assert.match(page,/Multi-marker source readiness/);
+ assert.match(page,/Not plotted \(/);
+ assert.match(page,/mapReadiness\.notPlotted\.map/);
+});
+
+test("GIS records without dates remain visible as not plotted when date filters are active",()=>{
+ assert.match(page,/const projectEntries=useMemo/);
+ assert.match(page,/missingDates=/);
+ assert.match(page,/Missing recorded date; cannot evaluate the selected date filter/);
+ assert.match(page,/notPlotted:\[\.\.\.readiness\.notPlotted,\.\.\.missingDates\]/);
+});

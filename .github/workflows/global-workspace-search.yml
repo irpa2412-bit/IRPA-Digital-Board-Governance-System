@@ -1,14 +1,47 @@
-name: Global Workspace Search Validation
+name: Global Workspace Search and GIS Validation
 
 on:
+  push:
+    branches: [repair/global-search-gis-acceptance-20261202]
+  workflow_dispatch:
+    inputs:
+      validation_scope:
+        description: "Confirm that this run validates the selected repair branch only; it does not deploy."
+        required: true
+        type: string
+        default: "PR validation only"
   pull_request:
     branches: [main]
     paths:
       - "src/App.jsx"
+      - "src/firebase/workspaceSearch.js"
+      - "src/components/SystemResetControl.jsx"
+      - "tests/system-reset-control.test.mjs"
+      - "tests/research-field-audit-privacy.test.mjs"
+      - "functions/bootstrap.js"
+      - "functions/workspaceSearch.js"
+      - "functions/workspaceSearch.emulator.test.cjs"
+      - "tests/workspace-search-server-boundary.test.mjs"
       - "src/styles/global-workspace-search.css"
+      - "src/pages/GISMappingPortal.jsx"
+      - "firestore.rules"
+      - "firestore.indexes.json"
       - "tests/global-workspace-search.test.mjs"
+      - "tests/gis-mapping-portal.test.mjs"
+      - "tests/gis-field-entry-firestore-rules.test.cjs"
+      - "tests/browser/search-gis-workspace-smoke.playwright.mjs"
+      - "functions/scripts/audit-research-field-sources.cjs"
+      - ".github/workflows/research-field-source-audit.yml"
+      - ".github/workflows/firestore-production-preview.yml"
+      - "docs/search/**"
+      - "docs/gis/**"
+      - "docs/releases/**"
       - "package.json"
       - ".github/workflows/global-workspace-search.yml"
+      - ".github/workflows/firebase-deploy.yml"
+      - ".github/workflows/cloudflare-pages-deploy.yml"
+      - "tests/firebase-hosting-build-stamp.test.mjs"
+      - ".github/workflows/staging-gateway-e2e.yml"
 
 permissions:
   contents: read
@@ -18,20 +51,77 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  search-regression-and-build:
+  search-gis-regression-and-build:
+    name: Search, GIS, emulator rules and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Cloud Functions test dependencies
+        run: npm install --prefix functions --no-save --no-package-lock firebase-admin@^13.5.0 firebase-functions@^6.4.0
+      - name: Run global workspace search regression tests
+        run: npm run test:global-workspace-search
+      - name: Run GIS portal and WGS84 regression tests
+        run: npm run test:gis-portal
+      - name: Verify reset-control collection labels
+        run: node --test tests/system-reset-control.test.mjs
+      - name: Verify production field audit privacy boundaries
+        run: node --test tests/research-field-audit-privacy.test.mjs
+      - name: Verify server-side search security boundary
+        run: node --test tests/workspace-search-server-boundary.test.mjs
+      - name: Verify production footer stamp parity gates
+        run: node --test tests/firebase-hosting-build-stamp.test.mjs
+      - name: Install Playwright Chromium for browser smoke tests
+        run: |
+          npm install --no-save --no-package-lock playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Run GIS Firestore Security Rules and Playwright against Firebase Emulator
+        env:
+          GCLOUD_PROJECT: demo-irpa-dgbs
+        run: npx firebase emulators:exec --only firestore,auth --project demo-irpa-dgbs "node --test tests/gis-field-entry-firestore-rules.test.cjs && node functions/workspaceSearch.emulator.test.cjs && node tests/browser/search-gis-workspace-smoke.playwright.mjs"
+      - name: Build the application
+        run: npm run build
+      - name: Verify production bundle output
+        run: |
+          test -s dist/index.html
+          test -d dist/assets
+
+  dependency-audit:
+    name: Critical and high dependency vulnerability gate
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
-      - name: Run global workspace search regression tests
-        run: npm run test:global-workspace-search
-      - name: Build the application
-        run: npm run build
+        run: npm ci --no-fund --no-audit
+      - name: Capture npm audit report
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm audit --json > npm-audit.json || audit_status=$?
+          node -e 'const r=require("./npm-audit.json"); if(!r.metadata?.vulnerabilities) throw new Error("npm audit did not return a valid vulnerability report"); const v=r.metadata.vulnerabilities; console.log(JSON.stringify({counts:{critical:v.critical||0,high:v.high||0,moderate:v.moderate||0,low:v.low||0},packages:Object.entries(r.vulnerabilities||{}).map(([name,item])=>({name,severity:item.severity,range:item.range,fixAvailable:item.fixAvailable,via:item.via?.map(x=>typeof x==="string"?x:x.title)}))},null,2)); if((v.critical||0)+(v.high||0)>0) process.exit(1);'
+      - name: Upload dependency audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: irpa-npm-audit-report
+          path: npm-audit.json
+          if-no-files-found: warn
