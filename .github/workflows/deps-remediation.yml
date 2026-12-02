@@ -53,6 +53,8 @@ jobs:
           run_check "npm ci" npm ci --no-audit --no-fund
           run_check "Install Cloud Functions test dependencies" npm install --prefix functions --no-save --no-package-lock
           run_check "full repository test suite" npm run test:all
+          run_check "Install Cloud Functions test dependencies" npm install --prefix functions --no-save --no-package-lock
+          run_check "full repository test suite" npm run test:all
           run_check "global search regression" npm run test:global-workspace-search
           run_check "no-billing dependency policy" npm run check:no-billing-deps
           run_check "no-billing regression" npm run test:no-billing-deps
