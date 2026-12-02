@@ -231,12 +231,12 @@ const signatureRecoveryRouter = createSignatureRecoveryRouter({
         const uid = String(ownerUid || "").trim();
         if (!uid) throw new Error("An authenticated recovery owner is required.");
         const safeLimit = Math.max(1, Math.min(50, Number.isInteger(Number(limit)) ? Number(limit) : 25));
-        const queryPage = async (fieldName, cursor) => {
+        const queryPage = async (fieldName, cursor, pageLimit=safeLimit) => {
           const structuredQuery = {
             from: [{collectionId:collection}],
             ...(fieldName ? {where:{fieldFilter:{field:{fieldPath:fieldName},op:"EQUAL",value:{stringValue:uid}}}} : {}),
             orderBy:[{field:{fieldPath:"__name__"},direction:"ASCENDING"}],
-            limit:safeLimit,
+            limit:pageLimit,
             ...(cursor ? {startAt:{values:[{referenceValue:cursor}],before:false}} : {})
           };
           const response = await fetch(
@@ -254,7 +254,7 @@ const signatureRecoveryRouter = createSignatureRecoveryRouter({
           const lastName = documents.length ? String(documents[documents.length-1].name || "") : "";
           return {
             documents,
-            nextCursor:documents.length===safeLimit && lastName ? lastName : null
+            nextCursor:documents.length===pageLimit && lastName ? lastName : null
           };
         };
         if (admin) {
@@ -266,7 +266,8 @@ const signatureRecoveryRouter = createSignatureRecoveryRouter({
           return {items,cursors:{admin:page.nextCursor},hasMore:Boolean(page.nextCursor),limit:safeLimit};
         }
         const fields=["createdBy","createdByUid","ownerUid","senderUid"];
-        const pages=await Promise.all(fields.map(field=>queryPage(field,cursors[field]||null)));
+        const perFieldLimit=Math.max(1,Math.floor(safeLimit/fields.length));
+        const pages=await Promise.all(fields.map(field=>queryPage(field,cursors[field]||null,perFieldLimit)));
         const byPath=new Map();
         for(const page of pages)for(const document of page.documents){
           const name=String(document?.name||"");
