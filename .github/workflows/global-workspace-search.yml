@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "src/App.jsx"
+      - "src/components/SystemResetControl.jsx"
       - "src/styles/global-workspace-search.css"
       - "src/pages/GISMappingPortal.jsx"
       - "firestore.rules"
@@ -18,6 +19,7 @@ on:
       - "tests/browser/search-gis-workspace-smoke.playwright.mjs"
       - "functions/scripts/audit-research-field-sources.cjs"
       - ".github/workflows/research-field-source-audit.yml"
+      - ".github/workflows/firestore-production-preview.yml"
       - "docs/search/**"
       - "docs/gis/**"
       - "docs/releases/PRODUCTION_FIRESTORE_RULES_CHECKLIST.md"
