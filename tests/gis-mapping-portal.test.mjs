@@ -35,3 +35,10 @@ test("GIS coordinates explicitly use WGS 84 EPSG:4326",()=>{
  assert.match(page,/GIS_COORDINATE_REFERENCE_SYSTEM[\s\S]*?code:\s*4326/);
  assert.match(page,/validateWgs84Coordinates\(latitude,longitude\)/);
 });
+
+test("GIS field records can be filtered by project and recorded date range",()=>{
+ assert.match(page,/dateFrom,setDateFrom/);
+ assert.match(page,/dateTo,setDateTo/);
+ assert.match(page,/recorded>=dateFrom/);
+ assert.match(page,/recorded<=dateTo/);
+});
