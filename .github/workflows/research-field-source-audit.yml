@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_research_field_source_audit:
-        description: "Type exactly AUDIT FIELD SOURCES to run a metadata-only read of researchSubmissions and researchObservations"
+        description: "Type exactly AUDIT FIELD SOURCES to run a metadata-only read of researchSubmissions, researchObservations and gisFieldEntries"
         required: true
         type: string
 
@@ -52,7 +52,7 @@ jobs:
           {
             echo "## Production research field-source audit"
             echo "Project: irpa-digital-board-governance"
-            echo "Collections: researchSubmissions and researchObservations"
+            echo "Collections: researchSubmissions, researchObservations and gisFieldEntries"
             echo "Output contains field names and aggregate counts only; no document IDs, names, emails, phone numbers, values or free text."
             echo '___JSON_START___'
             cat research-field-source-audit.json 2>/dev/null || echo "No report was generated."
