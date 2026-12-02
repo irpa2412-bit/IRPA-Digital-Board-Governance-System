@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const script = readFileSync(new URL("../functions/scripts/audit-research-field-sources.cjs", import.meta.url), "utf8");
+const workflow = readFileSync(new URL("../.github/workflows/research-field-source-audit.yml", import.meta.url), "utf8");
+
+test("production field-source audit performs Firestore reads only", () => {
+  assert.match(script, /\.get\(\)/);
+  assert.doesNotMatch(script, /\.set\(|\.create\(|\.update\(|\.delete\(|\.add\(|\.commit\(/);
+  assert.doesNotMatch(script, /batch\(\)|runTransaction\(/);
+});
+
+test("audit output is aggregate metadata and field names, not record content", () => {
+  assert.match(script, /recordCount/);
+  assert.match(script, /topLevelFieldNames/);
+  assert.match(script, /valuesFieldNames/);
+  assert.match(script, /gpsMetadataCount/);
+  assert.match(script, /consentFieldPresenceCounts/);
+  assert.match(script, /restrictionFieldPresenceCounts/);
+  assert.match(script, /safeFieldName/);
+  assert.doesNotMatch(script, /process\.stdout\.write\([^\n]*(snapshot\.id|data\.name|data\.email|data\.phone|data\.notes)/i);
+  assert.match(script, /Firestore read error code/);
+});
+
+test("production audit workflow uses a dedicated read-only identity and does not deploy", () => {
+  assert.match(workflow, /FIREBASE_READONLY_AUDIT_SERVICE_ACCOUNT/);
+  assert.match(workflow, /environment: production-readonly/);
+  assert.doesNotMatch(workflow, /firebase-tools deploy|gcloud firestore .*create|gcloud firestore .*delete/i);
+  assert.match(workflow, /set -euo pipefail/);
+});
