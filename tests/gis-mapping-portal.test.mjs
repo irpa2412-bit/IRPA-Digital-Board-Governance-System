@@ -30,3 +30,9 @@ test("GIS field register is read-only and does not expose record update or delet
  assert.ok(!page.includes("updateDoc("));
  assert.ok(!page.includes("deleteDoc("));
 });
+
+
+test("GIS coordinates explicitly use WGS 84 EPSG:4326",()=>{
+ assert.match(page,/GIS_COORDINATE_REFERENCE_SYSTEM[\s\S]*?code:\s*4326/);
+ assert.match(page,/validateWgs84Coordinates\(latitude,longitude\)/);
+});
