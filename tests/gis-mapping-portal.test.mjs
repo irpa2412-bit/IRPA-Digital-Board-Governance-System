@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const page=readFileSync(new URL("../src/pages/GISMappingPortal.jsx",import.meta.url),"utf8");
+test("GIS portal captures device GPS and accepts manual coordinates",()=>{
+ assert.ok(page.includes("navigator.geolocation.getCurrentPosition"));
+ assert.ok(page.includes('name="latitude"'));
+ assert.ok(page.includes('name="longitude"'));
+ assert.ok(page.includes("accuracyMeters"));
+ assert.ok(page.includes("recordedAt"));
+});
+test("Google Maps location and directions are derived from recorded GPS entries",()=>{
+ assert.ok(page.includes("https://www.google.com/maps?q="));
+ assert.ok(page.includes("https://www.google.com/maps/dir/?api=1"));
+ assert.ok(page.includes("Open location in Google Maps"));
+});
+test("GIS data records preserve provenance and use the shared actual-data verification gate",()=>{
+ assert.ok(page.includes('collection(db,"gisFieldEntries")'));
+ assert.ok(page.includes("function isTrialDataMode()"));
+ assert.ok(page.includes("irpaActualDataAccessVerified"));
+ assert.ok(page.includes('recordOrigin:trial?"TRIAL":"PRODUCTION"'));
+});
+test("GIS field register is read-only and does not expose record update or delete controls",()=>{
+ assert.ok(page.includes("GPS Field Register"));
+ assert.ok(page.includes("setSelected(entry)"));
+ assert.ok(!page.includes("updateDoc("));
+ assert.ok(!page.includes("deleteDoc("));
+});
