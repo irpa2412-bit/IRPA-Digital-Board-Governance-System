@@ -62,7 +62,7 @@ service cloud.firestore {
     return
       (portal=="Finance Portfolio" && anyInstitutionalRole(["Executive Director","Director Finance & Administration","Finance Manager","Finance Officer","Accountant"])) ||
       (portal=="Procurement" && anyInstitutionalRole(["Executive Director","Director Finance & Administration","Finance Manager","Procurement Officer","Procurement Manager","Procurement Team Member"])) ||
-      (portal=="Human Resources" && anyInstitutionalRole(["Executive Director","Director Human Resources","HR Manager","HR Officer"])) ||
+      (portal=="Human Resources" && anyInstitutionalRole(["Executive Director","Director of Finance and Administration","Director Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"])) ||
       (portal=="Livestock" && anyInstitutionalRole(["Executive Director","Director Livestock","Livestock Director","Livestock Officer"])) ||
       (portal=="Environment & Rangeland" && anyInstitutionalRole(["Executive Director","Director Environment","Environment Director","Environment Officer","Rangeland Officer"])) ||
       (portal=="Outreach & Community Development" && anyInstitutionalRole(["Executive Director","Director Outreach","Outreach Director","Outreach Officer","Director Community Development","Community Development Director","Community Development Officer"])) ||
