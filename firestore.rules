@@ -931,6 +931,36 @@ service cloud.firestore {
     allow create:if request.resource.data.get("profileId","") is string&&administrativeProfileDocumentManager(request.resource.data.get("profileId",""))&&request.resource.data.get("actorUid","")==request.auth.uid&&request.resource.data.get("action","") is string;
     allow update,delete:if false;
   }
+  function gisUnitMember(){
+    return admin()||
+      anyInstitutionalRole(["GIS Officer","GIS Specialist","GIS Technician","Director Research","Research Manager","Research Officer","Director Environment","Environment Officer","Rangeland Officer","Director Field Operations","Field Assistant","Monitoring & Evaluation Officer","Project Officer","Executive Director"])||
+      (activeMember()&&(get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get("department","") in ["GIS Unit","Geographic Information Systems"]||get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get("unit","") in ["GIS & Remote Sensing Unit","GPS Field Data Unit","Spatial Data Management Unit"]))||
+      (activeEmployee()&&(get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("department","") in ["GIS Unit","Geographic Information Systems"]||get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("unit","") in ["GIS & Remote Sensing Unit","GPS Field Data Unit","Spatial Data Management Unit"]));
+  }
+  match /gisFieldEntries/{entryId}{
+    allow read:if gisUnitMember();
+    allow create:if signedIn()&&gisUnitMember()&&actualCreateAllowed()&&
+      request.resource.data.keys().hasOnly(["project","activity","locationName","latitude","longitude","accuracyMeters","recordedAt","fieldTeam","notes","createdByUid","createdByEmail","createdByName","createdByRole","recordOrigin","trialData","isTrial","status","createdAt","updatedAt"])&&
+      request.resource.data.get("createdByUid","")==request.auth.uid&&
+      request.resource.data.get("createdByEmail","") is string&&
+      request.resource.data.get("createdByName","") is string&&
+      request.resource.data.get("createdByRole","") is string&&
+      request.resource.data.get("project","") is string&&request.resource.data.get("project","").size()>0&&
+      request.resource.data.get("activity","") is string&&request.resource.data.get("activity","").size()>0&&
+      request.resource.data.get("locationName","") is string&&request.resource.data.get("locationName","").size()>0&&
+      request.resource.data.get("latitude",null) is number&&request.resource.data.get("latitude",null)>=-90&&request.resource.data.get("latitude",null)<=90&&
+      request.resource.data.get("longitude",null) is number&&request.resource.data.get("longitude",null)>=-180&&request.resource.data.get("longitude",null)<=180&&
+      (request.resource.data.get("accuracyMeters",null)==null||(request.resource.data.get("accuracyMeters",null) is number&&request.resource.data.get("accuracyMeters",null)>=0))&&
+      request.resource.data.get("recordedAt",null) is string&&
+      request.resource.data.get("fieldTeam","") is string&&request.resource.data.get("notes","") is string&&
+      request.resource.data.get("status","")=="RECORDED"&&
+      request.resource.data.get("createdAt",null) is timestamp&&request.resource.data.get("updatedAt",null) is timestamp&&
+      request.resource.data.get("recordOrigin","") in ["TRIAL","PRODUCTION"]&&
+      ((request.resource.data.get("recordOrigin","")=="TRIAL"&&request.resource.data.get("trialData",false)==true&&request.resource.data.get("isTrial",false)==true)||
+       (request.resource.data.get("recordOrigin","")=="PRODUCTION"&&request.resource.data.get("trialData",true)==false&&request.resource.data.get("isTrial",true)==false));
+    allow update:if false;
+    allow delete:if false;
+  }
   match /{document=**}{allow read,write:if false;}
  }
 }
