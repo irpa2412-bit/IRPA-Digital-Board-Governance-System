@@ -63,7 +63,7 @@ import {
   updateSignerContact as updateGatewaySignerContact
 } from "./signing.mjs";
 import { evaluateActualDataAccessPolicy, ACTUAL_DATA_ATTESTATION } from "./actualDataAccessPolicy.mjs";
-import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, summarizeIdentityReconciliation } from "./registeredIdentityReconciliation.mjs";
+import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, classifyStaffPaymentIdentity, summarizeIdentityReconciliation } from "./registeredIdentityReconciliation.mjs";
 import { diagnoseControlledDocument } from "./controlledDocumentDiagnostics.mjs";
 import { createLoginContextRoute } from "./loginContext.mjs";
 import { createBootstrapPrimaryAdministratorRoute } from "./adminIdentity.mjs";
@@ -1318,26 +1318,73 @@ async function reconcileRegisteredIdentityUidsRoute(request, env) {
         results.push(line);
       }
     }
+    step = "Read staff payroll and payment register";
+    const paymentDocs = await getFirestoreCollectionDocuments(env, "staffPaymentRequests", firestoreToken);
+    const employeeRecords = docsByCollection[1].map(document => {
+      const id = String(document.name || "").split("/").pop();
+      return { id, ...(firestoreDocumentToPlain(document) || {}) };
+    });
+    const paymentResults = [];
+    for (const document of paymentDocs) {
+      const recordId = String(document.name || "").split("/").pop();
+      const data = firestoreDocumentToPlain(document) || {};
+      const existingUid = String(data.employeeUid || "").trim();
+      const line = { collection: "staffPaymentRequests", recordId, employeeName: String(data.employeeName || ""), employeeEmail: String(data.employeeEmail || "").trim().toLowerCase(), employeeNumber: String(data.employeeNumber || "").trim(), existingUid, uid: null, status: "unresolved", reason: "" };
+      try {
+        const decision = classifyStaffPaymentIdentity({
+          employeeUid: existingUid,
+          employeeEmail: line.employeeEmail,
+          employeeNumber: line.employeeNumber,
+          employees: employeeRecords
+        });
+        line.status = decision.status;
+        line.reason = decision.reason;
+        line.uid = decision.uid || existingUid || null;
+        if (decision.status === "assigned" && dryRun) {
+          line.reason += " Dry run only: no UID or audit writes were performed.";
+        } else if (decision.status === "assigned") {
+          step = "Write employee UID for staff payment " + recordId;
+          const employee = decision.employee || {};
+          const currentInvolved = Array.isArray(data.involvedUids) ? data.involvedUids.map(value => String(value || "").trim()).filter(Boolean) : [];
+          const involvedUids = [...new Set([...currentInvolved, decision.uid])];
+          await updateFirestoreDocument(env, "staffPaymentRequests/" + cleanId(recordId), firestoreToken, {
+            employeeUid: { stringValue: decision.uid },
+            employeeEmail: { stringValue: String(employee.email || line.employeeEmail).trim().toLowerCase() },
+            employeeNumber: { stringValue: String(employee.employeeNumber || employee.employmentNumber || line.employeeNumber).trim() },
+            involvedUids: { arrayValue: { values: involvedUids.map(value => ({ stringValue: value })) } },
+            employeeUidReconciledAt: { timestampValue: new Date().toISOString() },
+            employeeUidReconciledByUid: { stringValue: claims.user_id },
+            employeeUidReconciliationMethod: { stringValue: "EXACT_REGISTER_EMAIL_OR_EMPLOYMENT_NUMBER_MATCH" }
+          }, ["employeeUid", "employeeEmail", "employeeNumber", "involvedUids", "employeeUidReconciledAt", "employeeUidReconciledByUid", "employeeUidReconciliationMethod"]);
+        }
+      } catch (error) {
+        line.status = "error";
+        line.reason = "Step " + step + " failed: " + String(error?.message || error);
+      }
+      paymentResults.push(line);
+    }
     const summary = summarizeIdentityReconciliation(results);
+    const paymentSummary = summarizeIdentityReconciliation(paymentResults);
     if (dryRun) {
-      return json({ ok: true, dryRun: true, results, summary, authUsers: authUsers.length, auditWritten: false, safety: { accountCreationPerformed: false, existingUidsOverwritten: false, exactEmailMatchOnly: true, writesPerformed: false } }, 200, corsHeaders(request));
+      return json({ ok: true, dryRun: true, results, paymentResults, summary, paymentSummary, authUsers: authUsers.length, auditWritten: false, safety: { accountCreationPerformed: false, existingUidsOverwritten: false, exactEmailMatchOnly: true, exactEmployeeRegisterMatchOnly: true, writesPerformed: false } }, 200, corsHeaders(request));
     }
     step = "Write reconciliation audit";
     const auditId = "identity-reconcile-" + Date.now() + "-" + crypto.randomUUID().slice(0, 8);
     await updateFirestoreDocument(env, "audit/" + auditId, firestoreToken, {
       action: { stringValue: "REGISTERED_IDENTITY_UID_RECONCILIATION" },
       category: { stringValue: "SYSTEM_ADMINISTRATION" },
-      description: { stringValue: "Administrator-controlled exact-email UID reconciliation. Existing UIDs are never overwritten and no Firebase accounts are created." },
+      description: { stringValue: "Administrator-controlled exact-email register UID reconciliation for Members, Employees and staff payment records. Existing UIDs are never overwritten and no Firebase accounts are created." },
       performedByUid: { stringValue: claims.user_id },
       performedByEmail: { stringValue: email || String(profile?.fields?.email?.stringValue || "") },
       authUsersScanned: { integerValue: String(authUsers.length) },
       summary: { mapValue: { fields: Object.fromEntries(Object.entries(summary).map(([key, value]) => [key, { integerValue: String(value) }])) } },
+      paymentSummary: { mapValue: { fields: Object.fromEntries(Object.entries(paymentSummary).map(([key, value]) => [key, { integerValue: String(value) }])) } },
       results: { arrayValue: { values: results.map(item => ({ mapValue: { fields: Object.fromEntries(Object.entries(item).map(([key, value]) => [key, value == null ? { nullValue: null } : { stringValue: String(value) }])) } })) } },
       accountCreationPerformed: { booleanValue: false },
       existingUidsOverwritten: { booleanValue: false },
       createdAt: { timestampValue: new Date().toISOString() }
-    }, ["action", "category", "description", "performedByUid", "performedByEmail", "authUsersScanned", "summary", "results", "accountCreationPerformed", "existingUidsOverwritten", "createdAt"]);
-    return json({ ok: true, results, summary, authUsers: authUsers.length, auditId, safety: { accountCreationPerformed: false, existingUidsOverwritten: false, exactEmailMatchOnly: true } }, 200, corsHeaders(request));
+    }, ["action", "category", "description", "performedByUid", "performedByEmail", "authUsersScanned", "summary", "paymentSummary", "results", "accountCreationPerformed", "existingUidsOverwritten", "createdAt"]);
+    return json({ ok: true, results, paymentResults, summary, paymentSummary, authUsers: authUsers.length, auditId, safety: { accountCreationPerformed: false, existingUidsOverwritten: false, exactEmailMatchOnly: true, exactEmployeeRegisterMatchOnly: true } }, 200, corsHeaders(request));
   } catch (error) {
     console.error("Registered identity UID reconciliation failed", { step, error: String(error?.message || error) });
     return json({ ok: false, step, error: String(error?.message || "Registered identity reconciliation failed.") }, Number(error?.status || 0) || 500, corsHeaders(request));
