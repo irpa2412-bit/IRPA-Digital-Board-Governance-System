@@ -2169,13 +2169,13 @@ async function provisionAdministrativePersonnelArchive(request,env){
   const rootId=await findOrCreateFolder(env,accessToken,getDriveRootFolderName(env));
   const archiveRoot=await findOrCreateFolder(env,accessToken,"HR Google Drive Archive",rootId,{irpaPersonnelArchiveRoot:true,purpose:"IRPA Administrative Personnel Archives",archiveAccess:"Restricted"});
   const categoryName=recordType==="EMPLOYEE"?"Employees":"Board Members";
-  const categoryId=await findOrCreateFolder(env,accessToken,categoryName,archiveRoot,{irpaPersonnelArchiveCategory:true,recordType,archiveAccess:"Restricted",custodian:recordType==="EMPLOYEE"?"HR Records Custodian":"Board Secretary"});
+  const categoryId=await findOrCreateFolder(env,accessToken,categoryName,archiveRoot,{irpaPersonnelArchiveCategory:true,recordType,archiveAccess:"Restricted",custodian:recordType==="EMPLOYEE"?"Director of Finance and Administration (interim HR custodian)":"Board Secretary"});
   const registrationNumber=cleanName(data.registrationNumber||recordId);
   const folderName="IRPA-"+(recordType==="EMPLOYEE"?"EMP-":"BOARD-")+cleanName(registrationNumber)+"-"+recordId;
   const folderId=await findOrCreateFolder(env,accessToken,folderName,categoryId,{
     irpaPersonnelArchive:true,purpose:"IRPA Administrative Personnel Archive",recordType,recordId,
     subjectUid,subjectEmail,displayName:cleanName(data.displayName||registrationNumber),
-    custodian:recordType==="EMPLOYEE"?"HR Records Custodian":"Board Secretary",
+    custodian:recordType==="EMPLOYEE"?"Director of Finance and Administration (interim HR custodian)":"Board Secretary",
     archiveAccess:"Restricted",profileOwnerSharing:false
   });
   const folder=await driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(folderId)+"?fields=id,name,mimeType,description,trashed,parents");
