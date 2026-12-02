@@ -43,6 +43,8 @@ jobs:
           java-version: "21"
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
+      - name: Fail CI on critical or high npm dependency advisories
+        run: npm audit --audit-level=high
       - name: Run global workspace search regression tests
         run: npm run test:global-workspace-search
       - name: Run GIS portal and WGS84 regression tests
