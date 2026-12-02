@@ -37,25 +37,62 @@ function rolesFrom(record, fields) {
   }))];
 }
 
-async function resolveActiveAuthorities(store, uid) {
-  const [adminSnap, memberSnap, employeeSnap] = await Promise.all([
+async function resolveActiveAuthorities(store, uid, token = {}) {
+  const email = String(token.email || "").trim().toLowerCase();
+  const [adminSnap, memberDirect, employeeDirect] = await Promise.all([
     store.collection("adminProfiles").doc(uid).get(),
     store.collection("members").doc(uid).get(),
     store.collection("employees").doc(uid).get()
   ]);
+  const admin = adminSnap.exists ? { id: adminSnap.id, ...adminSnap.data() } : null;
+  const memberRecords = memberDirect.exists ? [{ id: memberDirect.id, ...memberDirect.data() }] : [];
+  const employeeRecords = employeeDirect.exists ? [{ id: employeeDirect.id, ...employeeDirect.data() }] : [];
+
+  // Match the established login-context resolver: UID records are authoritative;
+  // linked-email lookups are bounded fallbacks only when a direct UID record is absent.
+  if (email && !memberDirect.exists) {
+    const matches = await Promise.all([
+      store.collection("members").where("email", "==", email).limit(10).get(),
+      store.collection("members").where("firebaseAuthEmail", "==", email).limit(10).get()
+    ]);
+    matches.forEach(snapshot => snapshot.forEach(item => memberRecords.push({ id: item.id, ...item.data() })));
+  }
+  if (email && !employeeDirect.exists) {
+    const matches = await Promise.all([
+      store.collection("employees").where("email", "==", email).limit(10).get(),
+      store.collection("employees").where("firebaseAuthEmail", "==", email).limit(10).get()
+    ]);
+    matches.forEach(snapshot => snapshot.forEach(item => employeeRecords.push({ id: item.id, ...item.data() })));
+  }
+
+  const activeRecord = record => {
+    if (!record) return false;
+    const status = String(record.status || record.employmentStatus || record.registrationStatus || "Active").trim().toLowerCase();
+    return !["inactive", "disabled", "suspended", "expired", "revoked"].includes(status);
+  };
+  const uniqueById = records => [...new Map(records.filter(Boolean).map(record => [String(record.id || record.uid || record.employeeNumber || record.email), record])).values()];
+  const members = uniqueById(memberRecords).filter(activeRecord);
+  const employees = uniqueById(employeeRecords).filter(activeRecord);
   const authorities = new Map();
-  if (adminSnap.exists && adminSnap.data()?.active === true) addAuthority(authorities, "Administrator", adminSnap.data());
-  if (memberSnap.exists && activeMember(memberSnap.data())) {
-    const record = memberSnap.data();
+  const configuredRoles = [...new Set((Array.isArray(token.irpaRoles) ? token.irpaRoles : [])
+    .flatMap(value => String(value || "").split(",").map(role => role.trim()).filter(Boolean)))];
+  if (token.admin === true && !configuredRoles.includes("Administrator")) configuredRoles.unshift("Administrator");
+
+  configuredRoles.forEach(role => {
+    const id = "IRPA-AUTH-" + slug(role);
+    authorities.set(id, { authorityId: id, role });
+  });
+  if (admin?.active === true) addAuthority(authorities, "Administrator", admin);
+
+  members.forEach(record => {
     const roles = rolesFrom(record, ["roles", "role", "boardPosition"]);
-    (roles.length ? roles : ["Board Member"]).forEach(role => addAuthority(authorities, role, record));
-  }
-  if (employeeSnap.exists && activeEmployee(employeeSnap.data())) {
-    const record = employeeSnap.data();
+    (roles.length ? roles : [record.boardPosition || "Board Member"]).forEach(role => addAuthority(authorities, role, record));
+  });
+  employees.forEach(record => {
     const roles = rolesFrom(record, ["roles", "role", "assignedRoles", "selectedRoles", "roleAssignments"]);
-    (roles.length ? roles : [record.jobTitle || record.position || record.designation || record.title || "Employee"])
-      .forEach(role => addAuthority(authorities, role, record));
-  }
+    const fallback = record.jobTitle || record.position || record.designation || record.title || record.department || "Employee";
+    (roles.length ? roles : [fallback]).forEach(role => addAuthority(authorities, role, record));
+  });
   return [...authorities.values()];
 }
 
@@ -79,11 +116,11 @@ function decodeCursor(cursor, expected) {
   }
 }
 
-async function searchWorkspaceIndex({ store = db, uid, authorityId, query, cursor = null, pageSize = PAGE_SIZE }) {
+async function searchWorkspaceIndex({ store = db, uid, token = {}, authorityId, query, cursor = null, pageSize = PAGE_SIZE }) {
   const q = normalized(query);
   const tokens = [...new Set(q.split(/\s+/).filter(token => token.length >= 2))].slice(0, 10);
   if (!tokens.length) return { groups: {}, results: [], nextCursor: null, hasMore: false };
-  const authorities = await resolveActiveAuthorities(store, uid);
+  const authorities = await resolveActiveAuthorities(store, uid, token);
   if (!authorities.some(item => item.authorityId === authorityId)) {
     throw new HttpsError("permission-denied", "The selected access authority is not active for this registered identity.");
   }
@@ -137,6 +174,7 @@ exports.searchWorkspace = onCall({ region: "us-central1", timeoutSeconds: 20, ma
   if (!authorityId || !query) throw new HttpsError("invalid-argument", "A search query and active access authority are required.");
   return searchWorkspaceIndex({
     uid,
+    token: request.auth?.token || {},
     authorityId,
     query,
     cursor: request.data?.cursor || null,
