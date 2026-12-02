@@ -70,7 +70,7 @@
     "affectedPortals": [
       "Members and Employees Portal"
     ],
-    "reason": "Owner-directed GIS Unit addition to the employee register. Add GIS Officer, GIS Specialist and GIS Technician role labels and GIS & Remote Sensing, GPS Field Data and Spatial Data Management sub-units under the existing Programmes department. This is administrative classification only; it grants no workflow, financial, signature or approval authority. GIS runtime permissions remain separately enforced by the GIS portal and Firestore rules.",
+    "reason": "Owner-directed continuation of the Members and Employees Portal repair window: bind employee payment requests and Finance payroll traces to the exact registered Firebase Authentication UID. Preserve the existing GIS register classification and all portal-specific controls.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -84,9 +84,10 @@
       "src/firebase/workflowLinks.js",
       "src/pages/Employees.jsx",
       "docs/portal-protection/windows/members-and-employees-portal.json",
-      "docs/portal-protection/records/members-and-employees-portal.json"
+      "docs/portal-protection/records/members-and-employees-portal.json",
+      "src/pages/EmployeePayments.jsx"
     ],
-    "expectedEffect": "The employee register can identify GIS personnel and assign the three GIS specialist units to support the separately authorized GIS Mapping Portal. Existing employee records, appointment status, role duties, permissions, workflows, HR archives and institutional authority remain unchanged.",
+    "expectedEffect": "Employee payment requests can be submitted only when the Members/Employees register UID matches the authenticated Firebase account. Finance cannot post payroll/staff payments without the originating registered employee UID; traces preserve the same UID. Existing member and employee register records and their activation UID-linking workflow remain unchanged.",
     "prohibitedChanges": [
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",

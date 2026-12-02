@@ -26,7 +26,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    const isBoard=r.boardMember===true||r.role==="Board Member"||Boolean(r.boardPosition);
    if(selectedType==="BOARD_MEMBER"&&!isBoard)return false;
    if(selectedType==="EMPLOYEE"&&isBoard)return false;
-   const subjectUid=clean(r.uid||r.id);
+   const subjectUid=clean(r.uid);
    const subjectEmail=clean(r.email).toLowerCase();
    return subjectUid!==uid&&subjectEmail!==clean(auth.currentUser?.email).toLowerCase()&&(!search||[r.name,r.email,r.employeeNumber,r.memberNumber,r.role,r.boardPosition].join(" ").toLowerCase().includes(search.toLowerCase()));
  }).sort((a,b)=>clean(a.name).localeCompare(clean(b.name))),[sourceRecords,selectedType,uid,search]);
@@ -50,12 +50,13 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    try{
      const type=selectedType;
      const id=type+"-"+safeId(record.id);
-     const subjectUid=clean(record.uid||record.id);
+     const subjectUid=clean(record.uid);
+     if(!subjectUid)throw new Error("This register entry has no verified Firebase Authentication UID. Complete UID reconciliation before creating its administrative profile or archive.");
      if(subjectUid===uid||clean(record.email).toLowerCase()===clean(auth.currentUser?.email).toLowerCase())throw new Error("Profile owners cannot access their own administrative profile or archive.");
      const refDoc=doc(db,"administrativeProfiles",id);
      const snap=await getDoc(refDoc);
      const base={
-       recordType:type,subjectRecordId:record.id,subjectUid,subjectEmail:clean(record.email).toLowerCase(),
+       recordType:type,subjectRecordId:record.id,subjectUid,uid:subjectUid,subjectEmail:clean(record.email).toLowerCase(),
        particulars:clean(record.name),physicalAddress:clean(record.address||record.physicalAddress),
        postalAddress:clean(record.postalAddress),emailAddress:clean(record.email).toLowerCase(),phone:clean(record.phone),
        registrationNumber:clean(type==="EMPLOYEE"?record.employeeNumber:record.memberNumber),
@@ -68,6 +69,11 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        sourceRegister:type==="BOARD_MEMBER"?"members":"employees",updatedAt:serverTimestamp()
      };
      if(!snap.exists())await setDoc(refDoc,{...base,createdAt:serverTimestamp(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});
+     else{
+       const storedUid=clean(snap.data()?.subjectUid);
+       if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
+       if(storedUid!==subjectUid)await setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true});
+     }
      const latest=await getDoc(refDoc);
      const value={id,...latest.data()};
      setSelectedProfile(value);
@@ -130,7 +136,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
   <div className="page-header"><div><span className="eyebrow">RESTRICTED INSTITUTIONAL RECORDS</span><h1>Administrative Profiles &amp; Archives</h1><p>Separate administrative records. Existing member and employee workspaces are not modified by this module.</p></div></div>
   <div className="panel"><div className="panel-header"><div><h2>Administrative record directory</h2><span>Profile owners are excluded from their own administrative records and archives.</span></div></div>
    <div className="form-grid"><div className="form-field"><label>Record category</label><select value={selectedType} onChange={e=>{setSelectedType(e.target.value);setSelectedRecord("");setSelectedProfile(null);setDocuments([])}}><option value="EMPLOYEE" disabled={!canEmployee}>Employee HR records</option><option value="BOARD_MEMBER" disabled={!canBoard}>Board Member records</option></select></div><div className="form-field"><label>Search register</label><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name, number, designation or email"/></div><div className="form-field"><label>Individual</label><select value={selectedRecord} onChange={e=>{setSelectedRecord(e.target.value);const r=availableRecords.find(x=>x.id===e.target.value);if(r)chooseRecord(r)}}><option value="">Select a person</option>{availableRecords.map(r=><option key={r.id} value={r.id}>{clean(r.name)||"Unnamed"} · {clean(selectedType==="EMPLOYEE"?r.employeeNumber:r.memberNumber)||r.id} · {clean(r.role||r.boardPosition)}</option>)}</select></div></div>
-   {selectedProfile&&<div className="auth-message" style={{marginTop:12}}><strong>{selectedProfile.recordType==="BOARD_MEMBER"?"BOARD MEMBER ARCHIVE":"EMPLOYEE HR ARCHIVE"}</strong><span style={{display:"block"}}>Records custodian: {selectedProfile.custodian}. Archive status: {selectedProfile.archiveStatus||"Not yet provisioned"}.</span></div>}
+   {selectedProfile&&<div className="auth-message" style={{marginTop:12}}><strong>{selectedProfile.recordType==="BOARD_MEMBER"?"BOARD MEMBER ARCHIVE":"EMPLOYEE HR ARCHIVE"}</strong><span style={{display:"block"}}>Registered Firebase UID: <strong>{selectedProfile.subjectUid||"UID NOT VERIFIED"}</strong></span><span style={{display:"block"}}>Records custodian: {selectedProfile.custodian}. Archive status: {selectedProfile.archiveStatus||"Not yet provisioned"}.</span></div>}
   </div>
   {selectedProfile&&<><div className="panel"><h2>Administrative particulars</h2><p className="panel-description">These fields belong to the administrative record layer only.</p>
    <form onSubmit={saveProfile}><div className="form-grid">

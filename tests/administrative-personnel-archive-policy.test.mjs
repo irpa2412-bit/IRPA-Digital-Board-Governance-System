@@ -27,7 +27,7 @@ test("employee and Board Member archive folders are restricted and assigned to t
  const worker=await read("../drive-gateway/src/index.js");
  assert.match(worker,/\/api\/personnel-archive\/provision/);
  assert.match(worker,/HR Google Drive Archive/);
- assert.match(worker,/custodian:recordType==="EMPLOYEE"\?"Director of Finance and Administration \(interim HR custodian\)":"Board Secretary"/);
+ assert.match(worker,/const custodian=recordType==="EMPLOYEE"\?"Director of Finance and Administration \(interim HR custodian\)":"Board Secretary"/);
  assert.match(worker,/profileOwnerSharing:false/);
  assert.match(worker,/purpose\s*===\s*"IRPA Personnel Archive"/);
  assert.match(worker,/Profile owners cannot administer their own administrative profile or archive/);
@@ -52,4 +52,50 @@ test("Finance and Administration Directorate holds interim employee HR custody, 
  assert.match(page,/Director of Finance and Administration \(interim HR custodian\)/);
  assert.match(worker,/director of finance and administration/);
  assert.match(worker,/Board Secretary/);
+});
+
+
+test("administrative profiles and personnel archives require the registered Firebase UID, never a Firestore document ID",async()=>{
+ const page=await read("../src/pages/AdministrativeProfiles.jsx");
+ const worker=await read("../drive-gateway/src/index.js");
+ assert.match(page,/const subjectUid=clean\(record\.uid\)/);
+ assert.doesNotMatch(page,/clean\(record\.uid\|\|record\.id\)/);
+ assert.match(page,/no verified Firebase Authentication UID/);
+ assert.match(page,/Registered Firebase UID:/);
+ assert.match(worker,/const targetUid=String\(target\.uid\|\|""\)\.trim\(\)/);
+ assert.match(worker,/register does not yet contain a verified Firebase Authentication UID/);
+ assert.match(worker,/register document IDs are not identity UIDs/);
+});
+
+test("employee payroll and payment trace preserve the employee register UID",async()=>{
+ const payments=await read("../src/pages/EmployeePayments.jsx");
+ const finance=await read("../src/pages/FinancePortfolio.jsx");
+ assert.match(payments,/employeeUid:registeredUid/);
+ assert.match(payments,/registeredUid!==authenticatedUid/);
+ assert.match(finance,/employeeUid:r\.employeeUid\|\|null/);
+ assert.match(finance,/employeeEmail:r\.employeeEmail\|\|null/);
+ assert.match(finance,/Payroll and staff payments cannot be posted until the originating employee register UID is verified/);
+});
+
+
+test("legacy administrative profile UID reconciliation is exact and refuses a conflicting UID",async()=>{
+ const page=await read("../src/pages/AdministrativeProfiles.jsx");
+ assert.match(page,/storedUid!==subjectUid&&storedUid!==clean\(record\.id\)/);
+ assert.match(page,/uidReconciliationSource:type===\"BOARD_MEMBER\"\?\"members\":\"employees\"/);
+ assert.match(page,/Automatic correction is blocked pending identity-conflict review/);
+});
+
+
+
+test("invitation activation binds the same authenticated UID to the authoritative Member and Employee registers",async()=>{
+ const workflow=await read("../src/firebase/invitationWorkflow.js");
+ assert.match(workflow,/updateRecord\(COLLECTIONS\.members, member\.id, \{uid/);
+ assert.match(workflow,/updateRecord\(COLLECTIONS\.employees, employee\.id, \{\s*uid/);
+});
+
+
+test("administrator register workspace automatically reconciles existing UIDs for Members and Employees",async()=>{
+ const employees=await read("../src/pages/Employees.jsx");
+ assert.match(employees,/if\(await isCurrentAdministrator\(\)\)await syncUids\(\)/);
+ assert.match(employees,/Automatic registered UID reconciliation failed/);
 });

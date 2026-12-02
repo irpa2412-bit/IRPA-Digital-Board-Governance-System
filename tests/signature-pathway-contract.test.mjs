@@ -258,3 +258,60 @@ test("Signature Pathway diagnostics batch one document per Worker request with b
     nonFileRecords: 1
   });
 });
+
+
+test("staff payroll UID reconciliation uses an exact unique employee register match and preserves conflicts",async()=>{
+ const {classifyStaffPaymentIdentity}=await import("../drive-gateway/src/registeredIdentityReconciliation.mjs");
+ const employees=[{id:"employee-doc-1",uid:"firebase-uid-1",email:"staff@example.org",employeeNumber:"IRPA-EMP-001"}];
+ const assigned=classifyStaffPaymentIdentity({employeeEmail:" STAFF@EXAMPLE.ORG ",employeeNumber:"IRPA-EMP-001",employees});
+ assert.equal(assigned.status,"assigned");
+ assert.equal(assigned.uid,"firebase-uid-1");
+ const already=classifyStaffPaymentIdentity({employeeUid:"firebase-uid-1",employeeEmail:"staff@example.org",employeeNumber:"IRPA-EMP-001",employees});
+ assert.equal(already.status,"already-assigned");
+ const uidOnly=classifyStaffPaymentIdentity({employeeUid:"firebase-uid-1",employees});
+ assert.equal(uidOnly.status,"already-assigned");
+ assert.equal(uidOnly.uid,"firebase-uid-1");
+ const conflict=classifyStaffPaymentIdentity({employeeUid:"different-uid",employeeEmail:"staff@example.org",employeeNumber:"IRPA-EMP-001",employees});
+ assert.equal(conflict.status,"conflicting");
+ assert.equal(conflict.uid,undefined);
+ const duplicate=classifyStaffPaymentIdentity({employeeEmail:"staff@example.org",employees:[...employees,{id:"employee-doc-2",uid:"firebase-uid-2",email:"staff@example.org",employeeNumber:"IRPA-EMP-002"}]});
+ assert.equal(duplicate.status,"conflicting");
+ const missing=classifyStaffPaymentIdentity({employeeEmail:"staff@example.org",employeeNumber:"IRPA-EMP-001",employees:[{email:"staff@example.org",employeeNumber:"IRPA-EMP-001"}]});
+ assert.equal(missing.status,"unresolved");
+});
+
+test("administrator UID reconciliation also backfills staff payment records and reports their outcomes",async()=>{
+ const [worker,policy,data,employees]=await Promise.all([
+  read("../drive-gateway/src/index.js"),
+  read("../drive-gateway/src/registeredIdentityReconciliation.mjs"),
+  read("../src/firebase/data.js"),
+  read("../src/pages/Employees.jsx")
+ ]);
+ assert.match(worker,/getFirestoreCollectionDocuments\(env,\s*\"staffPaymentRequests\"/);
+ assert.match(worker,/classifyStaffPaymentIdentity/);
+ assert.match(worker,/registeredRecords, recordId, collectionName/);
+ assert.match(worker,/employeeUidReconciliationMethod/);
+ assert.match(worker,/Read reconciled Employee register for payroll links/);
+ assert.match(worker,/exactEmployeeRegisterMatchOnly:\s*true/);
+ assert.match(policy,/export function classifyStaffPaymentIdentity/);
+ assert.match(data,/paymentResults: result\.paymentResults/);
+ assert.match(employees,/payroll\/payment records linked/);
+ assert.match(worker,/No Firebase accounts are created/);
+});
+
+
+test("Member and Employee register UID linking rejects duplicate emails unless independent particulars confirm the same person",async()=>{
+ const {classifyRegisteredIdentityRecord}=await import("../drive-gateway/src/registeredIdentityReconciliation.mjs");
+ const authUsers=[{uid:"firebase-uid-1",email:"shared@example.org"}];
+ const shared=[
+  {id:"member-1",collection:"members",email:"shared@example.org",name:"Asha Mollel",phone:"+255 700 111 222"},
+  {id:"employee-1",collection:"employees",email:"shared@example.org",name:"Asha Mollel",phone:"+255 700 111 222"}
+ ];
+ const samePerson=classifyRegisteredIdentityRecord({email:"shared@example.org",authUsers,registeredRecords:shared,recordId:"member-1",collectionName:"members",recordName:"Asha Mollel",recordPhone:"+255 700 111 222"});
+ assert.equal(samePerson.status,"assigned");
+ assert.equal(samePerson.uid,"firebase-uid-1");
+ const differentPerson=classifyRegisteredIdentityRecord({email:"shared@example.org",authUsers,registeredRecords:shared.map((record,index)=>index?{...record,phone:"+255 700 999 999"}:record),recordId:"member-1",collectionName:"members",recordName:"Asha Mollel",recordPhone:"+255 700 111 222"});
+ assert.equal(differentPerson.status,"conflicting");
+ const duplicateInMembers=classifyRegisteredIdentityRecord({email:"shared@example.org",authUsers,registeredRecords:[shared[0],{...shared[0],id:"member-duplicate"}],recordId:"member-1",collectionName:"members",recordName:"Asha Mollel",recordPhone:"+255 700 111 222"});
+ assert.equal(duplicateInMembers.status,"conflicting");
+});
