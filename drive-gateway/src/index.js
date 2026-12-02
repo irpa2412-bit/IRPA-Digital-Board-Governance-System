@@ -1287,6 +1287,11 @@ async function reconcileRegisteredIdentityUidsRoute(request, env) {
     const collections = ["members", "employees"];
     const docsByCollection = await Promise.all(collections.map(name => getFirestoreCollectionDocuments(env, name, firestoreToken)));
     const authUsersForPolicy = authUsers.map(user => ({ uid: String(user.localId || user.uid || ""), email: String(user.email || "") }));
+    const registeredRecords = docsByCollection.flatMap((documents, index) => documents.map(document => {
+      const id = String(document.name || "").split("/").pop();
+      const data = firestoreDocumentToPlain(document) || {};
+      return { id, collection: collections[index], email: String(data.email || "").trim().toLowerCase(), name: String(data.name || data.fullName || ""), phone: String(data.phone || data.mobile || data.telephone || ""), uid: String(data.uid || "").trim() };
+    }));
     const results = [];
     for (let i = 0; i < collections.length; i++) {
       const collectionName = collections[i];
@@ -1295,7 +1300,7 @@ async function reconcileRegisteredIdentityUidsRoute(request, env) {
         const data = firestoreDocumentToPlain(document) || {};
         const line = { collection: collectionName, recordId, name: String(data.name || ""), email: String(data.email || "").trim().toLowerCase(), existingUid: String(data.uid || "").trim(), uid: null, status: "unresolved", reason: "" };
         try {
-          const decision = classifyRegisteredIdentityRecord({ email: line.email, existingUid: line.existingUid, authUsers: authUsersForPolicy });
+          const decision = classifyRegisteredIdentityRecord({ email: line.email, existingUid: line.existingUid, authUsers: authUsersForPolicy, registeredRecords, recordId, collectionName, recordName: String(data.name || data.fullName || ""), recordPhone: String(data.phone || data.mobile || data.telephone || "") });
           line.status = decision.status;
           line.reason = decision.reason;
           line.uid = decision.uid || line.existingUid || null;
