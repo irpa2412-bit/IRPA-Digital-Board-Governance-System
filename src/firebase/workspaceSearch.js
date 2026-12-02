@@ -1,5 +1,5 @@
 import { getFunctions, httpsCallable } from "firebase/functions";
-import { app } from "./config";
+import app from "./config";
 
 const functions = getFunctions(app, "us-central1");
 const searchWorkspaceCallable = httpsCallable(functions, "searchWorkspace");
