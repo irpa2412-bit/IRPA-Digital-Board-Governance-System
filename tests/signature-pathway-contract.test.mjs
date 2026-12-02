@@ -258,3 +258,38 @@ test("Signature Pathway diagnostics batch one document per Worker request with b
     nonFileRecords: 1
   });
 });
+
+
+test("staff payroll UID reconciliation uses an exact unique employee register match and preserves conflicts",async()=>{
+ const {classifyStaffPaymentIdentity}=await import("../drive-gateway/src/registeredIdentityReconciliation.mjs");
+ const employees=[{id:"employee-doc-1",uid:"firebase-uid-1",email:"staff@example.org",employeeNumber:"IRPA-EMP-001"}];
+ const assigned=classifyStaffPaymentIdentity({employeeEmail:" STAFF@EXAMPLE.ORG ",employeeNumber:"IRPA-EMP-001",employees});
+ assert.equal(assigned.status,"assigned");
+ assert.equal(assigned.uid,"firebase-uid-1");
+ const already=classifyStaffPaymentIdentity({employeeUid:"firebase-uid-1",employeeEmail:"staff@example.org",employeeNumber:"IRPA-EMP-001",employees});
+ assert.equal(already.status,"already-assigned");
+ const conflict=classifyStaffPaymentIdentity({employeeUid:"different-uid",employeeEmail:"staff@example.org",employeeNumber:"IRPA-EMP-001",employees});
+ assert.equal(conflict.status,"conflicting");
+ assert.equal(conflict.uid,undefined);
+ const duplicate=classifyStaffPaymentIdentity({employeeEmail:"staff@example.org",employees:[...employees,{id:"employee-doc-2",uid:"firebase-uid-2",email:"staff@example.org",employeeNumber:"IRPA-EMP-002"}]});
+ assert.equal(duplicate.status,"conflicting");
+ const missing=classifyStaffPaymentIdentity({employeeEmail:"staff@example.org",employeeNumber:"IRPA-EMP-001",employees:[{email:"staff@example.org",employeeNumber:"IRPA-EMP-001"}]});
+ assert.equal(missing.status,"unresolved");
+});
+
+test("administrator UID reconciliation also backfills staff payment records and reports their outcomes",async()=>{
+ const [worker,policy,data,employees]=await Promise.all([
+  read("../drive-gateway/src/index.js"),
+  read("../drive-gateway/src/registeredIdentityReconciliation.mjs"),
+  read("../src/firebase/data.js"),
+  read("../src/pages/Employees.jsx")
+ ]);
+ assert.match(worker,/getFirestoreCollectionDocuments\(env,\"staffPaymentRequests\"/);
+ assert.match(worker,/classifyStaffPaymentIdentity/);
+ assert.match(worker,/employeeUidReconciliationMethod/);
+ assert.match(worker,/exactEmployeeRegisterMatchOnly:true/);
+ assert.match(policy,/export function classifyStaffPaymentIdentity/);
+ assert.match(data,/paymentResults: result\.paymentResults/);
+ assert.match(employees,/payroll\/payment records linked/);
+ assert.match(worker,/No Firebase accounts are created/);
+});
