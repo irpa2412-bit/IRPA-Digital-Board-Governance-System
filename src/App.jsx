@@ -207,7 +207,8 @@ function memberModules(p,e,selectedAuthority){
   if(RESEARCH_AUTHORITY_ROLES.includes(selected))return[...new Set([...m,"Authorization & Approvals"])].filter(Boolean);
   // Preserve legacy Finance/HR role recognition where an older record lacks department metadata.
   if(isFinancePortalMember(authorityProfile,authorityEmployee))m.push("Finance Portfolio","Employee Payments","Reports","Audit Trail");
-  if(roles.some(r=>HR_ROLES.includes(r)))m.push("Members & Personnel","Employee Payments","Reports");\n  if(roles.some(r=>["Executive Director","Director Human Resources","HR Manager","HR Officer","Board Secretary","Secretary to the Board"].includes(r)))m.push("Administrative Profiles & Archives");
+  if(roles.some(r=>HR_ROLES.includes(r)))m.push("Members & Personnel","Employee Payments","Reports");
+  if(roles.some(r=>["Executive Director","Director Human Resources","HR Manager","HR Officer","Board Secretary","Secretary to the Board"].includes(r)))m.push("Administrative Profiles & Archives");
   if(roles.includes("Executive Director"))m.push(...EXECUTIVE_DIRECTOR_MODULES,"Reports");if(COMMUNICATIONS_ROLES.includes(selected))m.push("Communication & Media");
   return[...new Set(m)].filter(Boolean);
 }
