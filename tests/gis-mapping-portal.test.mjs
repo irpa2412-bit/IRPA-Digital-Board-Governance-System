@@ -18,6 +18,10 @@ test("GIS data records preserve provenance and use the shared actual-data verifi
  assert.ok(page.includes('collection(db,"gisFieldEntries")'));
  assert.ok(page.includes("function isTrialDataMode()"));
  assert.ok(page.includes("irpaActualDataAccessVerified"));
+ assert.ok(page.includes("irpaPortalDataEntryVerifications"));
+ assert.ok(page.includes('verification.portal==="GIS Mapping"'));
+ assert.ok(page.includes('target==="GIS Mapping"'));
+ assert.ok(page.includes('return !(portalVerified&&environment==="ACTUAL"&&actualAccessVerified)'));
  assert.ok(page.includes('recordOrigin:trial?"TRIAL":"PRODUCTION"'));
 });
 test("GIS field register is read-only and does not expose record update or delete controls",()=>{
