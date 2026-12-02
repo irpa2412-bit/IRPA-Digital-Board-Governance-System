@@ -62,6 +62,14 @@
         "scripts/portal-protection-smoke.mjs"
       ],
       "reason": "Expose complete failing portal smoke diagnostics without bypassing or weakening any portal lock tests."
+    },
+    {
+      "at": "2026-12-02T05:22:00Z",
+      "action": "owner-authorized GIS employee registry scope amendment",
+      "files": [
+        "src/pages/Employees.jsx"
+      ],
+      "reason": "Record the owner-directed addition of GIS positions and specialist units under the existing Programmes department; no permissions or appointment status are implied."
     }
   ],
   "activeAmendment": {
@@ -70,7 +78,7 @@
     "affectedPortals": [
       "Members and Employees Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged.",
+    "reason": "Owner-directed GIS Unit addition to the employee register. Add GIS Officer, GIS Specialist and GIS Technician role labels and GIS & Remote Sensing, GPS Field Data and Spatial Data Management sub-units under the existing Programmes department. This is administrative classification only; it grants no workflow, financial, signature or approval authority. GIS runtime permissions remain separately enforced by the GIS portal and Firestore rules.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -81,9 +89,10 @@
       "src/governance/organisationalRelationships.js",
       "src/pages/AuthorizationWorkflow.jsx",
       "src/firebase/authorizationWorkflow.js",
-      "src/firebase/workflowLinks.js"
+      "src/firebase/workflowLinks.js",
+      "src/pages/Employees.jsx"
     ],
-    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate.",
+    "expectedEffect": "The employee register can identify GIS personnel and assign the three GIS specialist units to support the separately authorized GIS Mapping Portal. Existing employee records, appointment status, role duties, permissions, workflows, HR archives and institutional authority remain unchanged.",
     "prohibitedChanges": [
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
