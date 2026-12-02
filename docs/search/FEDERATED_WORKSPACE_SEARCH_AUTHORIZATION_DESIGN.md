@@ -75,3 +75,13 @@ Use a server-issued opaque cursor bound to UID, active authority, normalized que
 6. Verify every result route re-authorizes the source record; then remove the old client-side module-only suggestion path or clearly label it as navigation-only.
 
 This design does not authorize broadening existing source permissions. It is not a claim that federated search has been implemented or deployed.
+
+## Implementation progress on PR #1065
+
+The first server-side callable is now present in `functions/workspaceSearch.js` and exported through `functions/bootstrap.js` as `searchWorkspace`. The browser adapter in `src/firebase/workspaceSearch.js` calls only that callable and performs no Firestore collection reads.
+
+The callable derives the principal UID from the verified Firebase callable context, resolves active authorities from the UID-keyed `adminProfiles`, `members` and `employees` registers, validates the selected authority, queries only the matching principal/authority search-projection subcollection, rechecks every projection, and returns grouped safe fields with a 25-result page and authority/query-bound cursor. Firestore client access to the search projection collection remains denied by the existing default-deny rule; emulator rules tests now assert that direct client reads and writes fail.
+
+The Firestore Emulator test fixture covers Executive Director, Board Secretary, Board Member, GIS Officer, GIS Specialist, GIS Technician, ordinary employee and an unauthorised identity. It tests cross-principal title/snippet/route isolation, active-authority switching, cursor scope and pagination.
+
+**Not yet implemented:** collection-specific ACL adapters, the trusted projection indexer, result-route reauthorization, the full multi-collection index population, and the user-interface wiring. Until these are completed and independently tested, no protected source collection is indexed and the existing search UI remains navigation-only. The callable will return no record results unless a trusted, reviewed server-side indexer has populated eligible projections.
