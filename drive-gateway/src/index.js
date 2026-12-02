@@ -2143,8 +2143,10 @@ async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,s
   const allowedRole=type==="EMPLOYEE"
     ? roles.some(r=>["director human resources","hr manager","hr officer"].includes(r))||executive
     : roles.some(r=>["board secretary","secretary to the board"].includes(r))||executive;
-  const targetUid=String(subjectUid||target.uid||recordId||"").trim();
-  const targetEmail=String(subjectEmail||target.email||"").trim().toLowerCase();
+  const targetUid=String(target.uid||recordId||"").trim();
+  const targetEmail=String(target.email||"").trim().toLowerCase();
+  if(subjectUid&&String(subjectUid).trim()!==targetUid)return{allowed:false,reason:"The requested subject UID does not match the authoritative institutional register."};
+  if(subjectEmail&&targetEmail&&String(subjectEmail).trim().toLowerCase()!==targetEmail)return{allowed:false,reason:"The requested subject email does not match the authoritative institutional register."};
   if(uid===targetUid||uid===String(recordId||"").trim()||(email&&email===targetEmail))return{allowed:false,reason:"Profile owners cannot administer their own administrative profile or archive."};
   if(!isAdmin&&(!active||!allowedRole))return{allowed:false,reason:type==="EMPLOYEE"?"HR records custodian authorization is required.":"Board Secretary authorization is required."};
   if(type==="BOARD_MEMBER"&&!(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"The selected record is not a Board Member register entry."};
