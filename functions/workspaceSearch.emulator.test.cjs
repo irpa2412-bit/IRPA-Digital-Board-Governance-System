@@ -44,7 +44,7 @@ async function seedProfiles() {
     await db.collection(profile.collection).doc(profile.uid).set(data);
     await addProjection(profile.uid, profile.role, "allowed", "Allowed " + profile.role + " result", "Approved " + profile.role + " snippet", "/documents/allowed");
   }
-  await addProjection("ed-uid", "Executive Director", "secret", "GIS Technician secret title", "Restricted confidential snippet", "/finance/payroll/secret");
+  await addProjection("gis-technician-uid", "Executive Director", "secret", "GIS Technician secret title", "Restricted confidential snippet", "/finance/payroll/secret");
   await db.collection("employees").doc("switch-uid").set({
     status: "Active", roles: ["GIS Officer", "GIS Technician"]
   });
@@ -79,10 +79,10 @@ async function cleanup() {
       assert.ok(!rendered.includes("/finance/payroll/secret"));
     }
 
-    const unauthorised = await assert.rejects(
-      searchWorkspaceIndex({ store: db, uid: "no-authority-uid", authorityId: authorityId("Employee"), query: "GIS field" })
+    await assert.rejects(
+      searchWorkspaceIndex({ store: db, uid: "no-authority-uid", authorityId: authorityId("Employee"), query: "GIS field" }),
+      error => error.code === "permission-denied"
     );
-    assert.equal(unauthorised.code, "permission-denied");
 
     const officerAuthorities = await resolveActiveAuthorities(db, "switch-uid");
     const technician = officerAuthorities.find(item => item.role === "GIS Technician");
