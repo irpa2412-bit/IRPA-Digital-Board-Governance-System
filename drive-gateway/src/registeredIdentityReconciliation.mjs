@@ -4,9 +4,19 @@ export function authorizeIdentityReconciliation({ authenticated, adminAllowed })
   return { allowed: true, status: 200 };
 }
 
-export function classifyRegisteredIdentityRecord({ email, existingUid, authUsers = [] }) {
+export function classifyRegisteredIdentityRecord({ email, existingUid, authUsers = [], registeredRecords = [], recordId = "", collectionName = "", recordName = "", recordPhone = "" }) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
   const uid = String(existingUid || "").trim();
+  const currentRecord = registeredRecords.find(record => String(record?.collection || "") === String(collectionName) && String(record?.id || "") === String(recordId)) || { collection: collectionName, id: recordId, email: normalizedEmail, name: recordName, phone: recordPhone };
+  const otherEmailRecords = registeredRecords.filter(record => String(record?.email || "").trim().toLowerCase() === normalizedEmail && !(String(record?.collection || "") === String(collectionName) && String(record?.id || "") === String(recordId)));
+  const currentName = String(currentRecord?.name || currentRecord?.fullName || recordName || "").trim().toLowerCase().replace(/\\s+/g, " ");
+  const currentPhone = String(currentRecord?.phone || currentRecord?.mobile || recordPhone || "").replace(/\\D/g, "");
+  const ambiguousRegisterIdentity = otherEmailRecords.some(record => {
+    const otherName = String(record?.name || record?.fullName || "").trim().toLowerCase().replace(/\\s+/g, " ");
+    const otherPhone = String(record?.phone || record?.mobile || "").replace(/\\D/g, "");
+    return String(record?.collection || "") === String(collectionName) || !currentName || !currentPhone || currentName !== otherName || currentPhone !== otherPhone;
+  });
+  if (normalizedEmail && ambiguousRegisterIdentity) return { status: "conflicting", reason: "The same email appears on distinct register identities without matching name and phone across the Member and Employee registers; no UID assigned." };
   if (uid) {
     const byUid = authUsers.find(user => String(user?.uid || "") === uid);
     if (!byUid) return { status: "conflicting", reason: "Existing UID was not found in Firebase Authentication; UID preserved." };
