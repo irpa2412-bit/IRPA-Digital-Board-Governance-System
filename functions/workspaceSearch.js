@@ -3,8 +3,10 @@
 const crypto = require("node:crypto");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore, FieldPath } = require("firebase-admin/firestore");
+const { defineSecret } = require("firebase-functions/params");
 
 const db = getFirestore();
+const workspaceSearchCursorSecret = defineSecret("WORKSPACE_SEARCH_CURSOR_SECRET");
 const PAGE_SIZE = 25;
 const RESULT_TYPES = new Set([
   "portal", "staff_profile", "document", "archive_category", "governance",
@@ -99,13 +101,24 @@ async function resolveActiveAuthorities(store, uid, token = {}) {
 function queryHash(query) {
   return crypto.createHash("sha256").update(normalized(query)).digest("hex");
 }
-function encodeCursor({ uid, authorityId, query, lastId }) {
-  return Buffer.from(JSON.stringify({ uid, authorityId, queryHash: queryHash(query), lastId })).toString("base64url");
+function encodeCursor({ uid, authorityId, query, lastId, secret }) {
+  if (!secret) throw new HttpsError("failed-precondition", "Server search cursor signing is not configured.");
+  const payload = Buffer.from(JSON.stringify({ uid, authorityId, queryHash: queryHash(query), lastId })).toString("base64url");
+  const signature = crypto.createHmac("sha256", secret).update(payload).digest("base64url");
+  return payload + "." + signature;
 }
-function decodeCursor(cursor, expected) {
+function decodeCursor(cursor, expected, secret) {
   if (!cursor) return null;
+  if (!secret) throw new HttpsError("failed-precondition", "Server search cursor signing is not configured.");
   try {
-    const value = JSON.parse(Buffer.from(String(cursor), "base64url").toString("utf8"));
+    const [payload, signature] = String(cursor).split(".");
+    if (!payload || !signature) throw new Error("Malformed cursor");
+    const expectedSignature = crypto.createHmac("sha256", secret).update(payload).digest();
+    const actualSignature = Buffer.from(signature, "base64url");
+    if (actualSignature.length !== expectedSignature.length || !crypto.timingSafeEqual(actualSignature, expectedSignature)) {
+      throw new Error("Invalid cursor signature");
+    }
+    const value = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
     if (value.uid !== expected.uid || value.authorityId !== expected.authorityId ||
         value.queryHash !== queryHash(expected.query) || typeof value.lastId !== "string" || !value.lastId) {
       throw new Error("Cursor scope mismatch");
@@ -116,7 +129,7 @@ function decodeCursor(cursor, expected) {
   }
 }
 
-async function searchWorkspaceIndex({ store = db, uid, token = {}, authorityId, query, cursor = null, pageSize = PAGE_SIZE }) {
+async function searchWorkspaceIndex({ store = db, uid, token = {}, authorityId, query, cursor = null, pageSize = PAGE_SIZE, cursorSecret = process.env.WORKSPACE_SEARCH_CURSOR_SECRET }) {
   const q = normalized(query);
   const tokens = [...new Set(q.split(/\s+/).filter(token => token.length >= 2))].slice(0, 10);
   if (!tokens.length) return { groups: {}, results: [], nextCursor: null, hasMore: false };
@@ -127,7 +140,7 @@ async function searchWorkspaceIndex({ store = db, uid, token = {}, authorityId, 
 
   const collection = store.collection("workspaceSearchIndex").doc(uid)
     .collection("authorities").doc(authorityId).collection("entries");
-  const lastId = decodeCursor(cursor, { uid, authorityId, query: q });
+  const lastId = decodeCursor(cursor, { uid, authorityId, query: q }, cursorSecret);
   let request = collection.where("searchTokens", "array-contains-any", tokens)
     .orderBy(FieldPath.documentId()).limit(Math.min(Math.max(Number(pageSize) || PAGE_SIZE, 1), PAGE_SIZE) + 1);
   if (lastId) {
@@ -157,7 +170,7 @@ async function searchWorkspaceIndex({ store = db, uid, token = {}, authorityId, 
   }
   const hasMore = snapshot.docs.length > docs.length;
   const nextCursor = hasMore && docs.length
-    ? encodeCursor({ uid, authorityId, query: q, lastId: docs[docs.length - 1].id })
+    ? encodeCursor({ uid, authorityId, query: q, lastId: docs[docs.length - 1].id, secret: cursorSecret })
     : null;
   const groups = results.reduce((all, result) => {
     (all[result.type] ||= []).push(result);
@@ -166,7 +179,7 @@ async function searchWorkspaceIndex({ store = db, uid, token = {}, authorityId, 
   return { groups, results, nextCursor, hasMore };
 }
 
-exports.searchWorkspace = onCall({ region: "us-central1", timeoutSeconds: 20, maxInstances: 20 }, async request => {
+exports.searchWorkspace = onCall({ region: "us-central1", timeoutSeconds: 20, maxInstances: 20, secrets: [workspaceSearchCursorSecret] }, async request => {
   const uid = String(request.auth?.uid || "").trim();
   if (!uid) throw new HttpsError("unauthenticated", "Sign in to IRPA-DBGS before searching.");
   const authorityId = String(request.data?.activeAuthorityId || "").trim();
@@ -178,7 +191,8 @@ exports.searchWorkspace = onCall({ region: "us-central1", timeoutSeconds: 20, ma
     authorityId,
     query,
     cursor: request.data?.cursor || null,
-    pageSize: request.data?.pageSize || PAGE_SIZE
+    pageSize: request.data?.pageSize || PAGE_SIZE,
+    cursorSecret: workspaceSearchCursorSecret.value()
   });
 });
 
