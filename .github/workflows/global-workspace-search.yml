@@ -8,6 +8,7 @@ on:
     paths:
       - "src/App.jsx"
       - "src/components/SystemResetControl.jsx"
+      - "tests/system-reset-control.test.mjs"
       - "src/styles/global-workspace-search.css"
       - "src/pages/GISMappingPortal.jsx"
       - "firestore.rules"
@@ -58,6 +59,8 @@ jobs:
         run: npm run test:global-workspace-search
       - name: Run GIS portal and WGS84 regression tests
         run: npm run test:gis-portal
+      - name: Verify reset-control collection labels
+        run: node --test tests/system-reset-control.test.mjs
       - name: Install Playwright Chromium for browser smoke tests
         run: |
           npm install --no-save --no-package-lock playwright@1.55.0
