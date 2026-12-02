@@ -9,6 +9,32 @@ const localDateTime=value=>{const date=new Date(value);return new Date(date.getT
 function isTrialDataMode(){try{const storage=window.sessionStorage;const environment=String(storage.getItem("irpaDataEnvironment")||"").toUpperCase();const target=storage.getItem("irpaDataEnvironmentTarget");const records=JSON.parse(storage.getItem("irpaPortalDataEntryVerifications")||"{}");const verification=records&&records["GIS Mapping"];const portalVerified=Boolean(verification&&verification.portal==="GIS Mapping"&&verification.environment===environment&&target==="GIS Mapping");const actualAccessVerified=storage.getItem("irpaActualDataAccessVerified")==="true";return !(portalVerified&&environment==="ACTUAL"&&actualAccessVerified)}catch{return true}}
 export const GIS_COORDINATE_REFERENCE_SYSTEM=Object.freeze({name:"WGS 84",authority:"EPSG",code:4326,axisOrder:"latitude,longitude",coordinateFormat:"decimal degrees"});
 export function validateWgs84Coordinates(latitude,longitude){if(!Number.isFinite(latitude)||latitude< -90||latitude>90)throw new Error("WGS 84 latitude must be between -90 and 90 degrees.");if(!Number.isFinite(longitude)||longitude< -180||longitude>180)throw new Error("WGS 84 longitude must be between -180 and 180 degrees.");return true;}
+export function partitionGisMapEntries(entries=[]){
+ const eligible=[],notPlotted=[];
+ for(const entry of Array.isArray(entries)?entries:[]){
+  const label=[entry.project,entry.locationName].filter(Boolean).join(" · ")||"Unnamed GIS record";
+  const origin=String(entry.recordOrigin||"").trim().toUpperCase();
+  if(origin!=="PRODUCTION"||entry.trialData===true||entry.isTrial===true){
+   notPlotted.push({label,recordedAt:entry.recordedAt||"",reason:"Production provenance is not verified; trial or unclassified records are excluded."});
+   continue;
+  }
+  if(entry.latitude===null||entry.latitude===undefined||entry.latitude===""||entry.longitude===null||entry.longitude===undefined||entry.longitude===""){
+   notPlotted.push({label,recordedAt:entry.recordedAt||"",reason:"Missing latitude or longitude."});
+   continue;
+  }
+  const latitude=Number(entry.latitude),longitude=Number(entry.longitude);
+  if(!Number.isFinite(latitude)||!Number.isFinite(longitude)){
+   notPlotted.push({label,recordedAt:entry.recordedAt||"",reason:"Latitude or longitude is not numeric."});
+   continue;
+  }
+  if(latitude< -90||latitude>90||longitude< -180||longitude>180){
+   notPlotted.push({label,recordedAt:entry.recordedAt||"",reason:"Coordinates fall outside WGS 84 EPSG:4326 bounds."});
+   continue;
+  }
+  eligible.push({project:String(entry.project||""),activity:String(entry.activity||""),locationName:String(entry.locationName||""),recordedAt:String(entry.recordedAt||""),latitude,longitude});
+ }
+ return {eligible,notPlotted};
+}
 const styles={panel:{background:"var(--surface,#fff)",border:"1px solid var(--border-color,#d6dee8)",borderRadius:14,padding:16,minWidth:0},input:{width:"100%",boxSizing:"border-box",padding:"10px 12px",borderRadius:9,border:"1px solid var(--border-color,#cbd5e1)",background:"var(--input-bg,#fff)",color:"var(--text-primary,#172033)",font:"inherit"},label:{display:"grid",gap:6,fontSize:13,fontWeight:650},button:{padding:"10px 13px",borderRadius:9,border:"1px solid var(--border-color,#cbd5e1)",background:"var(--surface-elevated,#f8fafc)",color:"var(--text-primary,#172033)",font:"inherit",fontWeight:650,cursor:"pointer"}};
 function Field({label,children}){return <label style={styles.label}><span>{label}</span>{children}</label>}
 function googleMapUrl(entry){return "https://www.google.com/maps?q="+encodeURIComponent(entry.latitude+","+entry.longitude)+"&z=15&output=embed"}
@@ -67,7 +93,7 @@ export default function GISMappingPortal({profile,employee,admin=false,selectedA
  const selectedMap=selected?googleMapUrl(selected):"";
  const projects=useMemo(()=>[...new Set(entries.map(x=>clean(x.project)).filter(Boolean))].sort(),[entries]);
  const [projectFilter,setProjectFilter]=useState("All"),[dateFrom,setDateFrom]=useState(""),[dateTo,setDateTo]=useState("");
- const visibleEntries=useMemo(()=>entries.filter(x=>{const recorded=String(x.recordedAt||"").slice(0,10);return(projectFilter==="All"||x.project===projectFilter)&&(!dateFrom||recorded>=dateFrom)&&(!dateTo||recorded<=dateTo)}),[entries,projectFilter,dateFrom,dateTo]);
+ const visibleEntries=useMemo(()=>entries.filter(x=>{const recorded=String(x.recordedAt||"").slice(0,10);return(projectFilter==="All"||x.project===projectFilter)&&(!dateFrom||recorded>=dateFrom)&&(!dateTo||recorded<=dateTo)}),[entries,projectFilter,dateFrom,dateTo]);\n const mapReadiness=useMemo(()=>partitionGisMapEntries(visibleEntries),[visibleEntries]);
  const routeForVisible=useMemo(()=>googleDirectionsUrl(visibleEntries),[visibleEntries]);
  return <div className="page gis-mapping-page">
   <div className="page-header"><div><div className="brand-kicker">IRPA · GEOSPATIAL INFORMATION SYSTEMS</div><h1>GIS Mapping Portal</h1><p>Field GPS register, geospatial observations and Google Maps visualisation for IRPA projects.</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" className="secondary-button" onClick={()=>void load()} disabled={loading||busy}>Refresh field entries</button>{routeForVisible&&<a className="secondary-button" href={routeForVisible} target="_blank" rel="noreferrer">Open field route in Google Maps</a>}</div></div>
@@ -89,7 +115,7 @@ export default function GISMappingPortal({profile,employee,admin=false,selectedA
   <section className="panel"><div className="panel-header"><div><h2>Field Locations Map</h2><span>Google Maps uses the saved GPS coordinates; select a field entry to centre the map.</span></div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><label style={{display:"flex",gap:6,alignItems:"center"}}>Project <select value={projectFilter} onChange={e=>setProjectFilter(e.target.value)}><option>All</option>{projects.map(p=><option key={p}>{p}</option>)}</select></label><label style={{display:"flex",gap:6,alignItems:"center"}}>From <input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)}/></label><label style={{display:"flex",gap:6,alignItems:"center"}}>To <input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)}/></label></div></div>
    {selected&&<div style={{display:"flex",gap:12,flexWrap:"wrap",marginBottom:12}}><strong>{selected.locationName}</strong><span>{selected.latitude}, {selected.longitude}</span><a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(selected.latitude+","+selected.longitude)} target="_blank" rel="noreferrer">Open location in Google Maps</a></div>}
    {selectedMap?<iframe title="Google Map of selected IRPA field location" src={selectedMap} width="100%" height="420" style={{border:0,borderRadius:12}} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen/>:<p>No GPS field entries are available to map yet.</p>}
-   {routeForVisible&&<p style={{marginTop:12}}>A route can be generated from {visibleEntries.length} saved GPS entries. <a href={routeForVisible} target="_blank" rel="noreferrer">Generate route in Google Maps</a>. Google Maps route links include the first and last chronological points and up to nine intermediate waypoints.</p>}
+   <div className="map-data-quality" aria-live="polite" style={{marginTop:12}}><strong>Multi-marker source readiness:</strong> {mapReadiness.eligible.length} production records have valid WGS 84 coordinates; {mapReadiness.notPlotted.length} are excluded from marker plotting.</div>{mapReadiness.notPlotted.length>0&&<details style={{marginTop:8}}><summary>Not plotted ({mapReadiness.notPlotted.length})</summary><ul>{mapReadiness.notPlotted.map((item,index)=><li key={index}><strong>{item.label}</strong>{item.recordedAt&&" · "+item.recordedAt} — {item.reason}</li>)}</ul></details>}\n   {routeForVisible&&<p style={{marginTop:12}}>A route can be generated from {visibleEntries.length} saved GPS entries. <a href={routeForVisible} target="_blank" rel="noreferrer">Generate route in Google Maps</a>. Google Maps route links include the first and last chronological points and up to nine intermediate waypoints.</p>}
   </section>
   <section className="panel"><div className="panel-header"><div><h2>GPS Field Register</h2><span>{visibleEntries.length} of {entries.length} entries</span></div></div>
    {loading?<p>Loading GPS field entries…</p>:visibleEntries.length===0?<p>No GPS field entries match this project filter.</p>:<div className="table-wrapper"><table><thead><tr><th>Recorded</th><th>Project / Activity</th><th>Location</th><th>Latitude</th><th>Longitude</th><th>Accuracy</th><th>Recorded by</th><th>Map</th></tr></thead><tbody>{visibleEntries.map(entry=><tr key={entry.id}><td>{entry.recordedAt?new Date(entry.recordedAt).toLocaleString():"—"}</td><td><strong>{entry.project}</strong><br/>{entry.activity}</td><td>{entry.locationName}</td><td>{entry.latitude}</td><td>{entry.longitude}</td><td>{entry.accuracyMeters==null?"—":entry.accuracyMeters+" m"}</td><td>{entry.createdByName||entry.createdByEmail||"—"}</td><td><button type="button" className="secondary-button" onClick={()=>setSelected(entry)}>View on map</button></td></tr>)}</tbody></table></div>}
