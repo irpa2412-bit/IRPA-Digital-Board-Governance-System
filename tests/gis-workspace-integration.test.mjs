@@ -8,6 +8,7 @@ test("GIS workspace is separately navigable and only rendered for GIS-authorized
  assert.ok(app.includes('FIELD:["GIS Mapping"]'));
  assert.ok(app.includes('const GIS_MAPPING_ROLES='));
  assert.ok(app.includes('m.push("GIS Mapping")'));
+ assert.ok(app.includes('selected.toUpperCase()==="ADMINISTRATOR"'),"system administrators must receive GIS portal navigation");
  assert.ok(app.includes('active==="GIS Mapping"&&modules.includes("GIS Mapping")&&<GISMappingPortal'));
  assert.ok(app.includes('import GISMappingPortal from "./pages/GISMappingPortal"'));
 });
