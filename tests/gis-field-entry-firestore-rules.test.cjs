@@ -12,7 +12,7 @@ beforeEach(async()=>{
   const db=context.firestore();
   await db.doc("members/gis-officer").set({uid:"gis-officer",status:"Active",role:"GIS Officer"});
   await db.doc("members/field-assistant").set({uid:"field-assistant",status:"Active",role:"Field Assistant"});
-  await db.doc("members/gis-unit-user").set({uid:"gis-unit-user",status:"Active",role:"Employee",department:"GIS Unit"});
+  await db.doc("members/gis-unit-user").set({uid:"gis-unit-user",status:"Active",role:"Employee",department:"Programmes",unit:"GIS & Remote Sensing Unit"});
   await db.doc("members/unrelated-user").set({uid:"unrelated-user",status:"Active",role:"Outreach Officer"});
   await db.doc("adminProfiles/admin-user").set({active:true,email:"admin@example.test"});
   await db.doc("systemSettings/actualDataAccess").set({enabled:true,status:"OPEN",finalTestsAttested:true});
