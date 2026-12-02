@@ -48,7 +48,8 @@
     "test:working-relationship-portal-integration": "node --test tests/working-relationship-portal-integration.test.mjs",
     "test:signature-self-test": "node --test tests/signature-self-test-session-safety.test.mjs",
     "test:gis-field-entry-rules": "node --test --test-concurrency=1 tests/gis-field-entry-firestore-rules.test.cjs",
-    "test:gis-workspace": "node --test tests/gis-workspace-integration.test.mjs"
+    "test:gis-workspace": "node --test tests/gis-workspace-integration.test.mjs",
+    "test:gis-mapping": "node --test tests/gis-mapping-portal.test.mjs"
   },
   "dependencies": {
     "firebase": "^11.10.0",
