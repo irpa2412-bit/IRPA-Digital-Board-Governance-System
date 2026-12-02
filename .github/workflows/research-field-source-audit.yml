@@ -18,11 +18,19 @@ concurrency:
 jobs:
   audit:
     name: Aggregate research field-source metadata (no personal data)
-    if: github.event_name == 'workflow_dispatch' && inputs.confirm_research_field_source_audit == 'AUDIT FIELD SOURCES'
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Require exact audit confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirm_research_field_source_audit }}
+        run: |
+          set -euo pipefail
+          if [[ "$CONFIRMATION" != "AUDIT FIELD SOURCES" ]]; then
+            echo "::error::This read-only production audit requires the exact confirmation AUDIT FIELD SOURCES."
+            exit 1
+          fi
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
