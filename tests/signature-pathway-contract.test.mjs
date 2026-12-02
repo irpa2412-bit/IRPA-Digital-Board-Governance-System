@@ -289,6 +289,7 @@ test("administrator UID reconciliation also backfills staff payment records and 
  ]);
  assert.match(worker,/getFirestoreCollectionDocuments\(env,\s*\"staffPaymentRequests\"/);
  assert.match(worker,/classifyStaffPaymentIdentity/);
+ assert.match(worker,/registeredRecords, recordId, collectionName/);
  assert.match(worker,/employeeUidReconciliationMethod/);
  assert.match(worker,/Read reconciled Employee register for payroll links/);
  assert.match(worker,/exactEmployeeRegisterMatchOnly:\s*true/);
