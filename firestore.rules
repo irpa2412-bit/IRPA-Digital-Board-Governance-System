@@ -906,8 +906,8 @@ service cloud.firestore {
   function gisUnitMember(){
     return admin()||
       anyInstitutionalRole(["GIS Officer","GIS Specialist","GIS Technician","Director Research","Research Manager","Research Officer","Director Environment","Environment Officer","Rangeland Officer","Director Field Operations","Field Assistant","Monitoring & Evaluation Officer","Project Officer","Executive Director"])||
-      (activeMember()&&get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get("department","") in ["GIS Unit","Geographic Information Systems"])||
-      (activeEmployee()&&get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("department","") in ["GIS Unit","Geographic Information Systems"]);
+      (activeMember()&&(get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get("department","") in ["GIS Unit","Geographic Information Systems"]||get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get("unit","") in ["GIS & Remote Sensing Unit","GPS Field Data Unit","Spatial Data Management Unit"]))||
+      (activeEmployee()&&(get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("department","") in ["GIS Unit","Geographic Information Systems"]||get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("unit","") in ["GIS & Remote Sensing Unit","GPS Field Data Unit","Spatial Data Management Unit"]));
   }
   match /gisFieldEntries/{entryId}{
     allow read:if gisUnitMember();
