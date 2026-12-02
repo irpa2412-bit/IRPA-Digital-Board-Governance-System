@@ -92,7 +92,7 @@ for (const signingMode of ["Sequential", "Parallel"]) {
   test("21 email-link signers complete one document in " + signingMode + " mode", async () => {
     const { ctx, created, invitations, completionEmails } = await fixture(signingMode);
     assert.equal(created.status, "Sent");
-    assert.equal(created.signers.length, 21);
+    assert.equal(created.invitations.length, 21);
 
     if (signingMode === "Parallel") {
       assert.equal(invitations.length, 21, "all parallel signers are invited at envelope creation");
