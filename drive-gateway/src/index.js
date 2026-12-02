@@ -499,6 +499,10 @@ export default {
         if (lifecycleResponse) return lifecycleResponse;
       }
 
+      if (pathname === "/api/personnel-archive/provision" && request.method === "POST") {
+        return await provisionAdministrativePersonnelArchive(request, env);
+      }
+
       if (pathname === "/api/communication-media-archive/provision" && request.method === "POST") {
         return await provisionCommunicationMediaArchive(request, env);
       }
@@ -1013,7 +1017,7 @@ async function upload(request, env) {
     if (!requestedFolderId || !data.meetingId || !data.meetingCategory) return json({ok:false,error:"Meeting ID, category and authorised archive folder are required."},400,corsHeaders(request));
     try { await authorizeMeetingArchiveUser(env, claims, String(data.meetingId), String(data.meetingCategory).toUpperCase()); }
     catch (error) { return json({ok:false,error:error.message||"Meeting archive access denied."},403,corsHeaders(request)); }
-  } else if (purpose === "Signed Documents Archive" || purpose === "Documents Portal" || purpose === "Controlled Documents" || purpose === "Communication Media") {
+  } else if (purpose === "Signed Documents Archive" || purpose === "Documents Portal" || purpose === "Controlled Documents" || purpose === "Communication Media" || purpose === "IRPA Personnel Archive") {
     if (!requestedFolderId) return json({ ok:false, error:"A controlled document archive folder is required." },400,corsHeaders(request));
   } else if (requestedFolderId || data.ownerUid) {
     return json({ ok: false, error: "Folder parameters are restricted to authorized IRPA archive uploads." }, 400, corsHeaders(request));
@@ -1035,11 +1039,20 @@ async function upload(request, env) {
   const accessToken = await getDriveAccessToken(env);
   const rootId = await findOrCreateFolder(env, accessToken, getDriveRootFolderName(env));
   let purposeId;
-  if (purpose === "Signature Profile" || purpose === "Signed Documents Archive" || purpose === "Documents Portal" || purpose === "Controlled Documents" || purpose === "Meeting Products" || purpose === "Communication Media") {
+  if (purpose === "Signature Profile" || purpose === "Signed Documents Archive" || purpose === "Documents Portal" || purpose === "Controlled Documents" || purpose === "Meeting Products" || purpose === "Communication Media" || purpose === "IRPA Personnel Archive") {
     const folderMeta = await driveFetch(env, accessToken, `/drive/v3/files/${encodeURIComponent(requestedFolderId)}?fields=id,name,mimeType,description,trashed`);
     const folderDescription = parseDescription(folderMeta.description);
     if (folderMeta.mimeType !== "application/vnd.google-apps.folder" || folderMeta.trashed) {
       return json({ ok: false, error: "The requested IRPA archive folder is invalid." }, 409, corsHeaders(request));
+    }
+    if (purpose === "IRPA Personnel Archive") {
+      const recordType=String(folderDescription.recordType||"").trim().toUpperCase();
+      const recordId=String(folderDescription.recordId||"").trim();
+      const subjectUid=String(folderDescription.subjectUid||"").trim();
+      const authz=await authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,String(folderDescription.subjectEmail||""));
+      if(!authz.allowed||folderDescription.irpaPersonnelArchive!==true||folderDescription.purpose!=="IRPA Administrative Personnel Archive"||folderDescription.profileOwnerSharing!==false||ownerUid!==subjectUid){
+        return json({ok:false,error:authz.reason||"The requested folder is not an authorised restricted personnel archive."},403,corsHeaders(request));
+      }
     }
     if (purpose === "Communication Media" && (folderDescription.irpaCommunicationMediaArchive !== true || folderDescription.purpose !== "IRPA Communication and Media Archive")) {
       return json({ok:false,error:"The requested folder is not the authorised IRPA Communication and Media Archive."},403,corsHeaders(request));
@@ -2106,6 +2119,71 @@ async function authorizeCommunicationMediaDownload(env,claims){
   return Boolean(active&&roles.some(role=>allowed.includes(role)));
 }
 
+async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,subjectEmail){
+  const type=String(recordType||"").trim().toUpperCase();
+  if(!["EMPLOYEE","BOARD_MEMBER"].includes(type))return{allowed:false,reason:"A valid personnel record type is required."};
+  const uid=String(claims?.user_id||"").trim();
+  const email=String(claims?.email||"").trim().toLowerCase();
+  if(!uid)return{allowed:false,reason:"Authenticated institutional identity is required."};
+  const adminToken=await getFirestoreAdminAccessToken(env);
+  const [adminRaw,actorProfiles,targetRaw]=await Promise.all([
+    getFirestoreDocument(env,"adminProfiles/"+uid,adminToken).catch(()=>null),
+    getInstitutionalProfileForUser(env,claims,adminToken).catch(()=>({memberRecord:null,employeeRecord:null})),
+    getFirestoreDocument(env,(type==="EMPLOYEE"?"employees/":"members/")+String(recordId||""),adminToken).catch(()=>null)
+  ]);
+  if(!targetRaw)return{allowed:false,reason:"The target institutional register record was not found."};
+  const admin=firestoreDocumentToPlain(adminRaw)||{};
+  const actor=[firestoreDocumentToPlain(actorProfiles.memberRecord),firestoreDocumentToPlain(actorProfiles.employeeRecord)].filter(Boolean);
+  const target=firestoreDocumentToPlain(targetRaw)||{};
+  const roles=actor.flatMap(p=>[p.role,...(p.roles||[]),...(p.assignedRoles||[]),...(p.selectedRoles||[]),...(p.roleAssignments||[])])
+    .filter(Boolean).flatMap(v=>String(v).split(",").map(x=>x.trim().toLowerCase()));
+  const active=actor.some(p=>[p.status,p.employmentStatus,p.registrationStatus].some(v=>["active","activated"].includes(String(v||"").toLowerCase())));
+  const isAdmin=claims.admin===true||admin.active===true||email===String(env.AUTHORIZED_DRIVE_EMAIL||"").trim().toLowerCase();
+  const executive=roles.includes("executive director");
+  const allowedRole=type==="EMPLOYEE"
+    ? roles.some(r=>["director of finance and administration","director finance and administration","dfa","director human resources","hr manager","hr officer"].includes(r))||executive
+    : roles.some(r=>["board secretary","secretary to the board"].includes(r))||executive;
+  const targetUid=String(target.uid||recordId||"").trim();
+  const targetEmail=String(target.email||"").trim().toLowerCase();
+  if(!target.uid&&!targetEmail)return{allowed:false,reason:"The institutional register lacks a verified UID or email for profile-owner exclusion."};
+  if(subjectUid&&String(subjectUid).trim()!==targetUid)return{allowed:false,reason:"The requested subject UID does not match the authoritative institutional register."};
+  if(subjectEmail&&targetEmail&&String(subjectEmail).trim().toLowerCase()!==targetEmail)return{allowed:false,reason:"The requested subject email does not match the authoritative institutional register."};
+  if(uid===targetUid||uid===String(recordId||"").trim()||(email&&email===targetEmail))return{allowed:false,reason:"Profile owners cannot administer their own administrative profile or archive."};
+  if(!isAdmin&&(!active||!allowedRole))return{allowed:false,reason:type==="EMPLOYEE"?"HR records custodian authorization is required.":"Board Secretary authorization is required."};
+  if(type==="BOARD_MEMBER"&&!(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"The selected record is not a Board Member register entry."};
+  if(type==="EMPLOYEE"&&(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"A Board Member record cannot be stored in the employee HR archive."};
+  return{allowed:true,uid,adminToken,target};
+}
+
+async function provisionAdministrativePersonnelArchive(request,env){
+  const claims=await authenticateFirebaseRequest(request,env);
+  const data=await request.json();
+  const recordType=String(data.recordType||"").trim().toUpperCase();
+  const recordId=cleanId(data.recordId||"");
+  if(!recordId)return json({ok:false,error:"An employee or Board Member register record ID is required."},400,corsHeaders(request));
+  const subjectUid=String(data.subjectUid||recordId).trim();
+  const subjectEmail=String(data.subjectEmail||"").trim().toLowerCase();
+  const authz=await authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,subjectEmail);
+  if(!authz.allowed)return json({ok:false,error:authz.reason},403,corsHeaders(request));
+  const accessToken=await getDriveAccessToken(env);
+  const rootId=await findOrCreateFolder(env,accessToken,getDriveRootFolderName(env));
+  const archiveRoot=await findOrCreateFolder(env,accessToken,"HR Google Drive Archive",rootId,{irpaPersonnelArchiveRoot:true,purpose:"IRPA Administrative Personnel Archives",archiveAccess:"Restricted"});
+  const categoryName=recordType==="EMPLOYEE"?"Employees":"Board Members";
+  const categoryId=await findOrCreateFolder(env,accessToken,categoryName,archiveRoot,{irpaPersonnelArchiveCategory:true,recordType,archiveAccess:"Restricted",custodian:recordType==="EMPLOYEE"?"Director of Finance and Administration (interim HR custodian)":"Board Secretary"});
+  const registrationNumber=cleanName(data.registrationNumber||recordId);
+  const folderName="IRPA-"+(recordType==="EMPLOYEE"?"EMP-":"BOARD-")+cleanName(registrationNumber)+"-"+recordId;
+  const folderId=await findOrCreateFolder(env,accessToken,folderName,categoryId,{
+    irpaPersonnelArchive:true,purpose:"IRPA Administrative Personnel Archive",recordType,recordId,
+    subjectUid,subjectEmail,displayName:cleanName(data.displayName||registrationNumber),
+    custodian:recordType==="EMPLOYEE"?"Director of Finance and Administration (interim HR custodian)":"Board Secretary",
+    archiveAccess:"Restricted",profileOwnerSharing:false
+  });
+  const folder=await driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(folderId)+"?fields=id,name,mimeType,description,trashed,parents");
+  const desc=parseDescription(folder.description);
+  if(folder.mimeType!=="application/vnd.google-apps.folder"||folder.trashed||desc.irpaPersonnelArchive!==true||desc.recordType!==recordType||String(desc.recordId)!==recordId||String(desc.subjectUid)!==subjectUid||!(folder.parents||[]).includes(categoryId))return json({ok:false,error:"The restricted personnel archive folder failed ownership and classification verification."},409,corsHeaders(request));
+  return json({ok:true,recordType,recordId,folderId,folderName,archivePath:getDriveRootFolderName(env)+"/HR Google Drive Archive/"+categoryName+"/"+folderName,storageProvider:"Google Drive",custodian:desc.custodian,profileOwnerSharing:false},200,corsHeaders(request));
+}
+
 async function provisionCommunicationMediaArchive(request, env) {
   const claims = await authenticateFirebaseRequest(request, env);
   if (!(await authorizeCommunicationMediaDownload(env, claims))) {
@@ -2245,6 +2323,22 @@ async function download(request, env) {
   const fileId = String(data.fileId || "").trim();
   if (!fileId) return json({ ok: false, error: "Google Drive file ID is required." }, 400, corsHeaders(request));
 
+  let personnelAuthorized=false;
+  let personnelFolderId="";
+  let personnelSubjectUid="";
+  if(data.personnelProfileId&&data.personnelDocumentId){
+    const adminToken=await getFirestoreAdminAccessToken(env);
+    const profileRaw=await getFirestoreDocument(env,"administrativeProfiles/"+cleanId(data.personnelProfileId),adminToken);
+    const documentRaw=await getFirestoreDocument(env,"administrativeProfileDocuments/"+cleanId(data.personnelDocumentId),adminToken);
+    const profile=firestoreDocumentToPlain(profileRaw)||{};
+    const personnelDoc=firestoreDocumentToPlain(documentRaw)||{};
+    personnelFolderId=String(profile.archiveFolderId||"");
+    personnelSubjectUid=String(profile.subjectUid||"");
+    const authz=profileRaw?await authorizePersonnelArchiveManager(env,claims,profile.recordType,profile.subjectRecordId,profile.subjectUid,profile.subjectEmail):{allowed:false};
+    personnelAuthorized=Boolean(authz.allowed&&profile.id!==claims.user_id&&profile.archiveFolderId&&personnelDoc.profileId===data.personnelProfileId&&personnelDoc.fileId===fileId&&personnelDoc.subjectUid===profile.subjectUid&&personnelDoc.recordType===profile.recordType);
+    if(!personnelAuthorized)return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
+  }
+
   let controlledDocument = null;
   let controlledDocumentFields = {};
   let controlledAdmin = false;
@@ -2263,12 +2357,16 @@ async function download(request, env) {
   }
 
   const accessToken = await getDriveAccessToken(env);
-  const metadata = await driveFetch(env, accessToken, `/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,description`);
+  const metadata = await driveFetch(env, accessToken, `/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,description,parents`);
   const description = parseDescription(metadata.description);
   if (!description?.irpaGovernance) {
     return json({ ok: false, error: "The requested file is not an IRPA governance document." }, 403, corsHeaders(request));
   }
   const purpose = String(description.purpose || "");
+  if(purpose==="IRPA Personnel Archive"&&(!personnelAuthorized||!personnelFolderId||!personnelSubjectUid||String(description.ownerUid||"")!==personnelSubjectUid||!Array.isArray(metadata.parents)||!metadata.parents.includes(personnelFolderId)||!data.personnelProfileId)){
+    return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
+  }
+
   if ((purpose === "Controlled Documents" || purpose === "Board of Directors Governance Documents") &&
       controlledDocument && String(controlledDocumentFields.driveFileId?.stringValue || controlledDocumentFields.fileId?.stringValue || "") === fileId &&
       String(description.documentId || "") !== cleanId(data.documentId || "")) {

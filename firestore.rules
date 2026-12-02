@@ -62,7 +62,7 @@ service cloud.firestore {
     return
       (portal=="Finance Portfolio" && anyInstitutionalRole(["Executive Director","Director Finance & Administration","Finance Manager","Finance Officer","Accountant"])) ||
       (portal=="Procurement" && anyInstitutionalRole(["Executive Director","Director Finance & Administration","Finance Manager","Procurement Officer","Procurement Manager","Procurement Team Member"])) ||
-      (portal=="Human Resources" && anyInstitutionalRole(["Executive Director","Director Human Resources","HR Manager","HR Officer"])) ||
+      (portal=="Human Resources" && anyInstitutionalRole(["Executive Director","Director of Finance and Administration","Director Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"])) ||
       (portal=="Livestock" && anyInstitutionalRole(["Executive Director","Director Livestock","Livestock Director","Livestock Officer"])) ||
       (portal=="Environment & Rangeland" && anyInstitutionalRole(["Executive Director","Director Environment","Environment Director","Environment Officer","Rangeland Officer"])) ||
       (portal=="Outreach & Community Development" && anyInstitutionalRole(["Executive Director","Director Outreach","Outreach Director","Outreach Officer","Director Community Development","Community Development Director","Community Development Officer"])) ||
@@ -109,6 +109,18 @@ service cloud.firestore {
   function jobDescriptionReservedRole(roleId){return roleId in ["administrator","board-chairperson","board-vice-chairperson","board-secretary","board-treasurer","board-member","executive-director"];}
 
   function hrManagement(){return admin()||anyMemberRole(["Executive Director","Director Human Resources","HR Manager"]);}
+  function administrativeProfileOwnerBlocked(data){return signedIn()&&data.get("subjectUid","")!=request.auth.uid&&data.get("subjectEmail","")!=request.auth.token.get("email","");}
+  function administrativeProfileManager(data){
+    return administrativeProfileOwnerBlocked(data)&&(
+      (data.get("recordType","")=="EMPLOYEE"&&(admin()||anyInstitutionalRole(["Executive Director","Director Human Resources","HR Manager","HR Officer"])))||
+      (data.get("recordType","")=="BOARD_MEMBER"&&(admin()||anyInstitutionalRole(["Executive Director","Board Secretary","Secretary to the Board"])))
+    );
+  }
+  function administrativeProfileRecordExists(profileId){return exists(/databases/$(database)/documents/administrativeProfiles/$(profileId));}
+  function administrativeProfileDocumentManager(profileId){
+    return administrativeProfileRecordExists(profileId)&&administrativeProfileManager(get(/databases/$(database)/documents/administrativeProfiles/$(profileId)).data);
+  }
+
   function authorizationUser(){return admin()||activeMember()||activeEmployee();}
   function authorizationParticipant(d){return authorizationUser()&&d.involvedUids is list&&d.involvedUids.hasAny([request.auth.uid]);}
   function workflowParticipant(d){return governanceUser()&&d.involvedUids is list&&d.involvedUids.hasAny([request.auth.uid]);}
@@ -901,6 +913,22 @@ service cloud.firestore {
       request.resource.data.get("relationshipId","") is string &&
       request.resource.data.get("action","") is string &&
       request.resource.data.get("recordOrigin","")=="ACTUAL";
+    allow update,delete:if false;
+  }
+  match /administrativeProfiles/{profileId}{
+    allow read:if administrativeProfileManager(resource.data);
+    allow create:if administrativeProfileManager(request.resource.data)&&request.resource.data.get("subjectRecordId","") is string&&request.resource.data.get("subjectUid","") is string&&request.resource.data.get("particulars","") is string&&request.resource.data.get("emailAddress","") is string&&request.resource.data.get("registrationNumber","") is string;
+    allow update:if administrativeProfileManager(resource.data)&&administrativeProfileManager(request.resource.data)&&request.resource.data.get("subjectUid","")==resource.data.get("subjectUid","")&&request.resource.data.get("subjectEmail","")==resource.data.get("subjectEmail","")&&request.resource.data.get("subjectRecordId","")==resource.data.get("subjectRecordId","")&&request.resource.data.get("recordType","")==resource.data.get("recordType","");
+    allow delete:if false;
+  }
+  match /administrativeProfileDocuments/{documentId}{
+    allow read:if resource.data.get("profileId","") is string&&administrativeProfileDocumentManager(resource.data.get("profileId",""));
+    allow create:if request.resource.data.get("profileId","") is string&&administrativeProfileDocumentManager(request.resource.data.get("profileId",""))&&request.resource.data.get("subjectUid","")==get(/databases/$(database)/documents/administrativeProfiles/$(request.resource.data.get("profileId",""))).data.get("subjectUid","")&&request.resource.data.get("uploadedByUid","")==request.auth.uid&&request.resource.data.get("fileId","") is string&&request.resource.data.get("documentCategory","") is string;
+    allow update,delete:if false;
+  }
+  match /administrativeProfileAudit/{eventId}{
+    allow read:if resource.data.get("profileId","") is string&&administrativeProfileDocumentManager(resource.data.get("profileId",""));
+    allow create:if request.resource.data.get("profileId","") is string&&administrativeProfileDocumentManager(request.resource.data.get("profileId",""))&&request.resource.data.get("actorUid","")==request.auth.uid&&request.resource.data.get("action","") is string;
     allow update,delete:if false;
   }
   match /{document=**}{allow read,write:if false;}
