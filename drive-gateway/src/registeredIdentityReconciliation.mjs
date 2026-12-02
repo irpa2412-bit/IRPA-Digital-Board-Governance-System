@@ -46,7 +46,11 @@ export function classifyStaffPaymentIdentity({ employeeUid, employeeEmail, emplo
   let matches = [];
   if (email) matches = employees.filter(record => String(record?.email || "").trim().toLowerCase() === email);
   else if (number) matches = employees.filter(record => String(record?.employeeNumber || record?.employmentNumber || "").trim().toLowerCase() === number);
-  if (!email && !number) return { status: "unresolved", reason: "Staff payment has no employee email or employment number; no UID assigned." };
+  else if (existingUid) {
+    const uidMatches = employees.filter(record => String(record?.uid || "").trim() === existingUid);
+    if (uidMatches.length === 1) return { status: "already-assigned", uid: existingUid, employee: uidMatches[0], reason: "Existing payment UID matches one authoritative employee register entry; no change made." };
+    return { status: "conflicting", reason: uidMatches.length > 1 ? "Existing payment UID matches multiple employee register entries; UID preserved." : "Existing payment UID is not present in the authoritative employee register; UID preserved." };
+  } else return { status: "unresolved", reason: "Staff payment has no employee email, employment number or UID; no UID assigned." };
   if (matches.length !== 1) return { status: matches.length > 1 ? "conflicting" : "unresolved", reason: matches.length > 1 ? "Multiple employee register entries match the payment identity; no UID assigned." : "No exact employee register match for the payment identity; no UID assigned." };
   const employee = matches[0];
   const registerNumber = String(employee?.employeeNumber || employee?.employmentNumber || "").trim();
