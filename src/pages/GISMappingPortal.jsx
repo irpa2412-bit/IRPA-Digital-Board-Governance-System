@@ -31,7 +31,7 @@ export function partitionGisMapEntries(entries=[]){
    notPlotted.push({label,recordedAt:entry.recordedAt||"",reason:"Coordinates fall outside WGS 84 EPSG:4326 bounds."});
    continue;
   }
-  eligible.push({project:String(entry.project||""),activity:String(entry.activity||""),locationName:String(entry.locationName||""),recordedAt:String(entry.recordedAt||""),latitude,longitude});
+  eligible.push({recordOrigin:"PRODUCTION",trialData:false,isTrial:false,project:String(entry.project||""),activity:String(entry.activity||""),locationName:String(entry.locationName||""),recordedAt:String(entry.recordedAt||""),latitude,longitude});
  }
  return {eligible,notPlotted};
 }
