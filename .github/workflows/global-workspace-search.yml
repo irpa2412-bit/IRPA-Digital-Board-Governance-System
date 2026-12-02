@@ -20,6 +20,7 @@ on:
       - "docs/releases/PRODUCTION_FIRESTORE_RULES_CHECKLIST.md"
       - "package.json"
       - ".github/workflows/global-workspace-search.yml"
+      - ".github/workflows/staging-gateway-e2e.yml"
 
 permissions:
   contents: read
