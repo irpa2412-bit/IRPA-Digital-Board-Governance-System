@@ -42,3 +42,15 @@ test("GIS field records can be filtered by project and recorded date range",()=>
  assert.match(page,/recorded>=dateFrom/);
  assert.match(page,/recorded<=dateTo/);
 });
+
+test("multi-marker preparation accepts only verified production WGS84 coordinates and explains every exclusion",()=>{
+ assert.match(page,/export function partitionGisMapEntries/);
+ assert.match(page,/origin!=="PRODUCTION"/);
+ assert.match(page,/trialData===true\|\|entry\.isTrial===true/);
+ assert.match(page,/Missing latitude or longitude/);
+ assert.match(page,/Latitude or longitude is not numeric/);
+ assert.match(page,/outside WGS 84 EPSG:4326 bounds/);
+ assert.match(page,/Multi-marker source readiness/);
+ assert.match(page,/Not plotted \(/);
+ assert.match(page,/mapReadiness\.notPlotted\.map/);
+});
