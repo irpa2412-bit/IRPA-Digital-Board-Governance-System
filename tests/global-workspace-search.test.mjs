@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-const styles = readFileSync(new URL("../src/styles/global-workspace-search.css", import.meta.url), "utf8");
+const stylesMatch = app.match(/const GLOBAL_WORKSPACE_SEARCH_STYLES = ("(?:\\\\.|[^"\\\\])*");/);\nconst styles = stylesMatch ? JSON.parse(stylesMatch[1]) : "";
 
 test("global search is mounted in the shared authenticated workspace shell", () => {
   assert.match(app, /function GlobalWorkspaceSearch\(/);
