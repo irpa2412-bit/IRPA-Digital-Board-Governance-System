@@ -14,6 +14,8 @@ test("GIS Mapping is a separately registered workspace portal and GIS unit route
 test("GIS mapping captures validated GPS coordinates and persists attributable field entries",()=>{
  for(const field of ["latitude","longitude","accuracyMeters","recordedAt","project","activity","locationName","createdByUid","createdByEmail","recordOrigin"])assert.ok(page.includes(field),field);
  assert.ok(page.includes("navigator.geolocation.getCurrentPosition"));
+ assert.ok(page.includes("function isTrialDataMode()"));
+ assert.ok(page.includes("irpaActualDataAccessVerified"));
  assert.ok(page.includes('collection(db,"gisFieldEntries")'));
  assert.ok(page.includes("latitude< -90||latitude>90"));
  assert.ok(page.includes("longitude< -180||longitude>180"));
