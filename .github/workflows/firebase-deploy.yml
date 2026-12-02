@@ -419,7 +419,7 @@ jobs:
 
       - name: Verify live Firebase Hosting bundle
         env:
-          EXPECTED_BUILD_COMMIT: \${{ github.sha }}
+          EXPECTED_BUILD_COMMIT: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -438,7 +438,7 @@ jobs:
               test -n "$local_asset" &&
               test "$local_asset" = "$live_asset" &&
               for local in dist/assets/*.js; do
-                name="\${local##*/}"
+                name="${local##*/}"
                 curl --fail --silent --show-error --retry 2 --retry-delay 2 -H "Cache-Control: no-cache" "$base/assets/$name?__irpa_verify=$EXPECTED_BUILD_COMMIT&attempt=$attempt" -o "$RUNNER_TEMP/firebase-$name" &&
                 cmp -s "$local" "$RUNNER_TEMP/firebase-$name" || exit 1
               done
@@ -482,7 +482,7 @@ jobs:
           status="$(curl --location --silent --show-error --output "$html" --write-out '%{http_code}' --retry 5 --retry-delay 3 --max-time 30 -H "Cache-Control: no-cache" "$base/?__irpa_verify=$GITHUB_SHA")"
           live_stamp="$(sed -nE 's/.*<meta[[:space:]]+name="irpa-build-version"[[:space:]]+content="([^"]+)".*/\1/p' "$html" | head -n 1)"
           echo "Firebase Hosting HTTP_STATUS=$status"
-          echo "Firebase Hosting footer build stamp=\${live_stamp:-missing}"
+          echo "Firebase Hosting footer build stamp=${live_stamp:-missing}"
           if [ "$status" != "200" ] || ! grep -qi '<html' "$html" || [ "$live_stamp" != "$GITHUB_SHA" ]; then
             echo "live_ok=false" >> "$GITHUB_OUTPUT"
             echo "Firebase Hosting did not return HTTP 200 with exact footer build identity $GITHUB_SHA." >&2
