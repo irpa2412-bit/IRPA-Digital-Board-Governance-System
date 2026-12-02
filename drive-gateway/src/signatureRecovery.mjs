@@ -24,7 +24,7 @@ function signedEvent(envelope,signerId){
 }
 function encodeRecoveryCursor(state){
   const json=JSON.stringify(state);
-  return btoa(json).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+  return btoa(json).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
 }
 function decodeRecoveryCursor(cursor,user){
   if(!cursor)return {v:1,uid:user.uid,admin:user.isAdmin===true,collections:{}};
