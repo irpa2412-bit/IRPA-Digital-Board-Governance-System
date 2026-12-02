@@ -47,14 +47,14 @@ jobs:
         run: npm run test:global-workspace-search
       - name: Run GIS portal and WGS84 regression tests
         run: npm run test:gis-portal
-      - name: Run GIS Firestore Security Rules against the Firebase Emulator
-        env:
-          GCLOUD_PROJECT: demo-irpa-dgbs
-        run: npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node --test tests/gis-field-entry-firestore-rules.test.cjs"
       - name: Install Playwright Chromium for browser smoke tests
         run: |
           npm install --no-save --no-package-lock playwright@1.55.0
           npx playwright install --with-deps chromium
+      - name: Run GIS Firestore Security Rules and Playwright against Firebase Emulator
+        env:
+          GCLOUD_PROJECT: demo-irpa-dgbs
+        run: npx firebase emulators:exec --only firestore,auth --project demo-irpa-dgbs "node --test tests/gis-field-entry-firestore-rules.test.cjs && node tests/browser/search-gis-workspace-smoke.playwright.mjs"
       - name: Build the application
         run: npm run build
       - name: Verify production bundle output
