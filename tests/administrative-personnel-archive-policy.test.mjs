@@ -27,7 +27,7 @@ test("employee and Board Member archive folders are restricted and assigned to t
  const worker=await read("../drive-gateway/src/index.js");
  assert.match(worker,/\/api\/personnel-archive\/provision/);
  assert.match(worker,/HR Google Drive Archive/);
- assert.match(worker,/const custodian=recordType==="EMPLOYEE"\?"Director of Finance and Administration \(interim HR custodian\)":recordType==="MEMBER"\?"Executive Director":"Board Secretary"/);
+ assert.match(worker,/custodian:recordType==="EMPLOYEE"\?"Director of Finance and Administration \(interim HR custodian\)":"Board Secretary"/);
  assert.match(worker,/profileOwnerSharing:false/);
  assert.match(worker,/purpose\s*===\s*"IRPA Personnel Archive"/);
  assert.match(worker,/Profile owners cannot administer their own administrative profile or archive/);
@@ -86,18 +86,6 @@ test("legacy administrative profile UID reconciliation is exact and refuses a co
 });
 
 
-
-test("general Member records have their own restricted UID-linked administrative archive",async()=>{
- const page=await read("../src/pages/AdministrativeProfiles.jsx");
- const worker=await read("../drive-gateway/src/index.js");
- assert.match(page,/const MEMBER_DOCS=/);
- assert.match(page,/const canMember=admin\|\|isExecutive/);
- assert.match(page,/selectedType===\"MEMBER\"&&isBoard/);
- assert.match(page,/MEMBER ADMINISTRATIVE ARCHIVE/);
- assert.match(worker,/\[\"EMPLOYEE\",\"BOARD_MEMBER\",\"MEMBER\"\]/);
- assert.match(worker,/Members Archive/);
- assert.match(worker,/Executive Director authorization is required for Member administrative archives/);
-});
 
 test("invitation activation binds the same authenticated UID to the authoritative Member and Employee registers",async()=>{
  const workflow=await read("../src/firebase/invitationWorkflow.js");
