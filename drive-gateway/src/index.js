@@ -2321,6 +2321,18 @@ async function download(request, env) {
   const fileId = String(data.fileId || "").trim();
   if (!fileId) return json({ ok: false, error: "Google Drive file ID is required." }, 400, corsHeaders(request));
 
+  let personnelAuthorized=false;
+  if(data.personnelProfileId&&data.personnelDocumentId){
+    const adminToken=await getFirestoreAdminAccessToken(env);
+    const profileRaw=await getFirestoreDocument(env,"administrativeProfiles/"+cleanId(data.personnelProfileId),adminToken);
+    const documentRaw=await getFirestoreDocument(env,"administrativeProfileDocuments/"+cleanId(data.personnelDocumentId),adminToken);
+    const profile=firestoreDocumentToPlain(profileRaw)||{};
+    const personnelDoc=firestoreDocumentToPlain(documentRaw)||{};
+    const authz=profileRaw?await authorizePersonnelArchiveManager(env,claims,profile.recordType,profile.subjectRecordId,profile.subjectUid,profile.subjectEmail):{allowed:false};
+    personnelAuthorized=Boolean(authz.allowed&&profile.id!==claims.user_id&&profile.archiveFolderId&&personnelDoc.profileId===data.personnelProfileId&&personnelDoc.fileId===fileId&&personnelDoc.subjectUid===profile.subjectUid&&personnelDoc.recordType===profile.recordType);
+    if(!personnelAuthorized)return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
+  }
+
   let controlledDocument = null;
   let controlledDocumentFields = {};
   let controlledAdmin = false;
@@ -2339,12 +2351,16 @@ async function download(request, env) {
   }
 
   const accessToken = await getDriveAccessToken(env);
-  const metadata = await driveFetch(env, accessToken, `/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,description`);
+  const metadata = await driveFetch(env, accessToken, `/drive/v3/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size,description,parents`);
   const description = parseDescription(metadata.description);
   if (!description?.irpaGovernance) {
     return json({ ok: false, error: "The requested file is not an IRPA governance document." }, 403, corsHeaders(request));
   }
   const purpose = String(description.purpose || "");
+  if(purpose==="IRPA Personnel Archive"&&(!personnelAuthorized||!Array.isArray(metadata.parents)||!data.personnelProfileId)){
+    return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
+  }
+
   if ((purpose === "Controlled Documents" || purpose === "Board of Directors Governance Documents") &&
       controlledDocument && String(controlledDocumentFields.driveFileId?.stringValue || controlledDocumentFields.fileId?.stringValue || "") === fileId &&
       String(description.documentId || "") !== cleanId(data.documentId || "")) {
