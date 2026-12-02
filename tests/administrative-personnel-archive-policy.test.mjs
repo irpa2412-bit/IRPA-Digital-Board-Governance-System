@@ -81,7 +81,7 @@ test("employee payroll and payment trace preserve the employee register UID",asy
 test("legacy administrative profile UID reconciliation is exact and refuses a conflicting UID",async()=>{
  const page=await read("../src/pages/AdministrativeProfiles.jsx");
  assert.match(page,/storedUid!==subjectUid&&storedUid!==clean\(record\.id\)/);
- assert.match(page,/uidReconciliationSource:type===\"BOARD_MEMBER\"\?\"members\":\"employees\"/);
+ assert.match(page,/uidReconciliationSource:type===\"EMPLOYEE\"\?\"employees\":\"members\"/);
  assert.match(page,/Automatic correction is blocked pending identity-conflict review/);
 });
 
