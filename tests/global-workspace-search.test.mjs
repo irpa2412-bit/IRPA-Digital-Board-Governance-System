@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-const stylesMatch = app.match(/const GLOBAL_WORKSPACE_SEARCH_STYLES = ("(?:\\\\.|[^"\\\\])*");/);\nconst styles = stylesMatch ? JSON.parse(stylesMatch[1]) : "";
+const stylesMatch = app.match(/const GLOBAL_WORKSPACE_SEARCH_STYLES = ("(?:\\.|[^"\\])*");/);
+const styles = stylesMatch ? JSON.parse(stylesMatch[1]) : "";
 
 test("global search is mounted in the shared authenticated workspace shell", () => {
   assert.match(app, /function GlobalWorkspaceSearch\(/);
   assert.match(app, /<GlobalWorkspaceSearch modules=\{modules\} onNavigate=\{requestDataGate\}\/>/);
-  assert.match(app, /import "\.\/styles\/global-workspace-search\.css";/);
+  assert.match(app, /const GLOBAL_WORKSPACE_SEARCH_STYLES =/);
+  assert.match(app, /<style>\{GLOBAL_WORKSPACE_SEARCH_STYLES\}<\/style>/);
 });
 
 test("search suggestions are scoped to modules already available to the signed-in identity", () => {
@@ -36,8 +38,10 @@ test("live suggestion roller supports accessible combobox, listbox and keyboard 
   assert.match(app, /event\.key==="Escape"/);
 });
 
-test("search roller has responsive styling and visible focus treatment", () => {
+test("search roller has responsive styling, visible focus and readable text", () => {
+  assert.ok(stylesMatch, "shared search styles are not embedded in the approved application shell");
   assert.match(styles, /\.irpa-global-search-results/);
   assert.match(styles, /:focus-within/);
   assert.match(styles, /@media\(max-width:760px\)/);
+  assert.doesNotMatch(styles, /font-size:\s*(?:[0-9]|1[01])px/);
 });
