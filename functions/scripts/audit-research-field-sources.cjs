@@ -22,7 +22,12 @@ function gpsValuePresent(value) {
   return Boolean(value && typeof value === "object" && Object.keys(value).length);
 }
 
-function safeFieldName(value) {\n  const key = String(value || "");\n  return /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(key) ? key : "[non-schema field key omitted]";\n}\n\nfunction inspectCollection(name) {
+function safeFieldName(value) {
+  const key = String(value || "");
+  return /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(key) ? key : "[non-schema field key omitted]";
+}
+
+function inspectCollection(name) {
   return db.collection(name);
 }
 
