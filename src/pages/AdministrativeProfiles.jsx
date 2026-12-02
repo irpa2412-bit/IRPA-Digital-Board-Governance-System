@@ -70,7 +70,14 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      }
      if(!snap.exists())await setDoc(refDoc,{...base,createdAt:serverTimestamp(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});
      const latest=await getDoc(refDoc);
-     const value={id,...latest.data()};
+     let value={id,...latest.data()};
+     if(!value.archiveFolderId){
+       const archive=await provisionAdministrativePersonnelArchive({recordType:value.recordType,recordId:value.subjectRecordId,subjectUid:value.subjectUid,subjectEmail:value.subjectEmail,displayName:value.particulars,registrationNumber:value.registrationNumber});
+       await setDoc(refDoc,{archiveFolderId:archive.folderId,archiveFolderName:archive.folderName,archivePath:archive.archivePath,archiveStatus:"PROVISIONED",archiveProvisionedAt:serverTimestamp(),archiveProvisionedByUid:uid},{merge:true});
+       await addDoc(collection(db,"administrativeProfileAudit"),{profileId:id,recordType:value.recordType,action:"ADMINISTRATIVE_ARCHIVE_PROVISIONED",actorUid:uid,actorEmail:auth.currentUser?.email||"",createdAt:serverTimestamp()});
+       const refreshed=await getDoc(refDoc);
+       value={id,...refreshed.data()};
+     }
      setSelectedProfile(value);
      setForm({...blank,...Object.fromEntries(Object.keys(blank).map(k=>[k,value[k]??base[k]??blank[k]]))});
      const ds=await getDocs(query(collection(db,"administrativeProfileDocuments"),where("profileId","==",id)));
