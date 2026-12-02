@@ -89,7 +89,7 @@ test("three sequential email-link signers complete one document independently, i
       fieldApplications: [{
         fieldId,
         confirmed: true,
-        page: 1,
+        page: savedField.page,
         x: savedField.x,
         y: savedField.y,
         width: savedField.width,
