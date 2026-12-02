@@ -3,6 +3,7 @@ const { initializeApp, deleteApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 
 const projectId = "demo-irpa-dgbs";
+process.env.WORKSPACE_SEARCH_CURSOR_SECRET = "emulator-only-workspace-search-cursor-secret";
 const app = initializeApp({ projectId });
 const db = getFirestore(app);
 const { resolveActiveAuthorities, searchWorkspaceIndex } = require("./workspaceSearch")._test;
@@ -101,6 +102,11 @@ async function cleanup() {
     assert.equal(second.results.length, 2);
     await assert.rejects(
       searchWorkspaceIndex({ store: db, uid: "secretary-uid", authorityId: authorityId("Board Secretary"), query: "GIS field", cursor: first.nextCursor }),
+      error => error.code === "invalid-argument"
+    );
+    const tamperedCursor = first.nextCursor.slice(0, -1) + (first.nextCursor.endsWith("a") ? "b" : "a");
+    await assert.rejects(
+      searchWorkspaceIndex({ store: db, uid: "ed-uid", authorityId: edAuthority.authorityId, query: "GIS field", cursor: tamperedCursor }),
       error => error.code === "invalid-argument"
     );
 
