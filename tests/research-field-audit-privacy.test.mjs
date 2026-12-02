@@ -8,8 +8,13 @@ const preview = readFileSync(new URL("../.github/workflows/firestore-production-
 
 test("production field-source audit performs Firestore reads only", () => {
   assert.match(script, /\.get\(\)/);
-  assert.doesNotMatch(script, /\.set\(|\.create\(|\.update\(|\.delete\(|\.add\(|\.commit\(/);
-  assert.doesNotMatch(script, /batch\(\)|runTransaction\(/);
+  // Scope write checks to Firestore handles. The audit uses ordinary in-memory
+  // Map.set() and Set.add() to aggregate metadata, which are not database writes.
+  assert.doesNotMatch(
+    script,
+    /\b(?:db|collection|query|page|snapshot|documentRef|docRef|batch)\s*\.\s*(?:set|create|update|delete|add|commit)\s*\(/i
+  );
+  assert.doesNotMatch(script, /\bbatch\s*\(|\brunTransaction\s*\(/);
 });
 
 test("audit output is aggregate metadata and field names, not record content", () => {
