@@ -70,7 +70,7 @@
     "affectedPortals": [
       "Members and Employees Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged.",
+    "reason": "Owner-directed continuation of the Members and Employees Portal repair window: bind employee payment requests and Finance payroll traces to the exact registered Firebase Authentication UID. Preserve the existing GIS register classification and all portal-specific controls.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -81,9 +81,13 @@
       "src/governance/organisationalRelationships.js",
       "src/pages/AuthorizationWorkflow.jsx",
       "src/firebase/authorizationWorkflow.js",
-      "src/firebase/workflowLinks.js"
+      "src/firebase/workflowLinks.js",
+      "src/pages/Employees.jsx",
+      "docs/portal-protection/windows/members-and-employees-portal.json",
+      "docs/portal-protection/records/members-and-employees-portal.json",
+      "src/pages/EmployeePayments.jsx"
     ],
-    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate.",
+    "expectedEffect": "Employee payment requests can be submitted only when the Members/Employees register UID matches the authenticated Firebase account. Finance cannot post payroll/staff payments without the originating registered employee UID; traces preserve the same UID. Existing member and employee register records and their activation UID-linking workflow remain unchanged.",
     "prohibitedChanges": [
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",

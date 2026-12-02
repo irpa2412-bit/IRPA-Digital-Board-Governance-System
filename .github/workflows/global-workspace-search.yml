@@ -1,0 +1,37 @@
+name: Global Workspace Search Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/App.jsx"
+      - "src/styles/global-workspace-search.css"
+      - "tests/global-workspace-search.test.mjs"
+      - "package.json"
+      - ".github/workflows/global-workspace-search.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: global-workspace-search-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  search-regression-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run global workspace search regression tests
+        run: npm run test:global-workspace-search
+      - name: Build the application
+        run: npm run build

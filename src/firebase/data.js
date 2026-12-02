@@ -503,6 +503,8 @@ export async function synchronizeRegisteredIdentityUids(){
       assigned: Number(summary.assigned || 0),
       alreadyAssigned: Number(summary.alreadyAssigned || 0),
       unresolved: Number(summary.unresolved || 0),
+      payments: result.paymentSummary || { total: 0, assigned: 0, alreadyAssigned: 0, unresolved: 0, conflicting: 0, errors: 0 },
+      paymentResults: result.paymentResults || [],
       results: result.results || []
     }
   };
