@@ -6,13 +6,13 @@ import SignatureRecoveryOwnerPanel from"./SignatureRecoveryOwnerPanel";
 import{formatRecoveryRouteError}from"../utils/recoveryRouteError.mjs";
 
 const gatewayUrl=()=>String(getGoogleDriveGatewayUrl()||"").replace(/\/$/,"");
-async function loadRecoveryPage(offset,button="Load recovery queue"){
+async function loadRecoveryPage(cursor,button="Load recovery queue"){
  const user=auth.currentUser;
  if(!user)throw new Error("Sign in to view your recovery assessment queue. (AUTH_REQUIRED)");
  const gateway=gatewayUrl();
  if(!gateway)throw new Error("The recovery service is not configured. (RECOVERY_SERVICE_URL_MISSING)");
  const token=await getIdToken(user,true);
- const route="/api/recovery/envelopes?limit=50&offset="+offset;
+ const route="/api/recovery/envelopes?limit=50&cursor="+encodeURIComponent(cursor||"");
  const response=await fetch(gateway+route,{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"});
  const body=await response.json().catch(()=>({}));
  if(!response.ok||body?.ok!==true)throw new Error(formatRecoveryRouteError({status:response.status,body,requestId:body?.requestId||response.headers.get("x-request-id"),button,route:"/api/recovery/envelopes"}));
@@ -28,20 +28,20 @@ async function loadWorkerHealth(){
  }catch{return{commit:"unavailable",version:"unavailable",httpStatus:0};}
 }
 export default function SignatureRecoveryOwnerEnvelopes(){
- const[rows,setRows]=useState([]),[total,setTotal]=useState(0),[offset,setOffset]=useState(0),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[lastRefreshed,setLastRefreshed]=useState(""),[workerHealth,setWorkerHealth]=useState({commit:"checking…",version:"checking…",httpStatus:0});
+ const[rows,setRows]=useState([]),[cursor,setCursor]=useState(""),[hasMore,setHasMore]=useState(false),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[lastRefreshed,setLastRefreshed]=useState(""),[workerHealth,setWorkerHealth]=useState({commit:"checking…",version:"checking…",httpStatus:0});
  const webBuild=String(import.meta.env.VITE_BUILD_COMMIT||import.meta.env.VITE_BUILD_STAMP||"unavailable");
  const load=useCallback(async(reset=true)=>{
-  if(!auth.currentUser){if(reset){setRows([]);setTotal(0);setSelected(null);setError("Sign in to view your recovery assessment queue. (AUTH_REQUIRED)");}return}
+  if(!auth.currentUser){if(reset){setRows([]);setCursor("");setHasMore(false);setSelected(null);setError("Sign in to view your recovery assessment queue. (AUTH_REQUIRED)");}return}
   setBusy(true);setError("");
-  if(reset){setOffset(0);setSelected(null);}
+  if(reset){setCursor("");setHasMore(false);setSelected(null);}
   const healthRequest=loadWorkerHealth();
   try{
-   const page=await loadRecoveryPage(reset?0:offset,reset?"Refresh recovery queue":"Load more recovery queue");
+   const page=await loadRecoveryPage(reset?"":cursor,reset?"Refresh recovery queue":"Load more recovery queue");
    const items=Array.isArray(page.items)?page.items:[];
-   setRows(current=>reset?items:[...current,...items]);setTotal(Number(page.total)||0);setOffset((reset?0:offset)+items.length);
+   setRows(current=>reset?items:[...current,...items]);setCursor(page.nextCursor||"");setHasMore(Boolean(page.nextCursor));
   }catch(err){setError("The Document Recovery service could not load the queue. Your documents and signing records have not been changed. "+(err?.message||"Please retry the recovery queue request."));}
   finally{setWorkerHealth(await healthRequest);setLastRefreshed(new Date().toLocaleString());setBusy(false);}
- },[offset]);
+ },[cursor]);
  useEffect(()=>{const unsubscribe=onAuthStateChanged(auth,()=>{void load(true)});return()=>unsubscribe()},[]);
  return <section className="panel signature-owner-envelopes" aria-labelledby="owner-envelopes-heading" style={{margin:"14px 0",padding:18,border:"1px solid var(--border-color,#cbd5e1)",borderRadius:12}}>
   <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><div><span className="eyebrow">RESTRICTED · OWNER / ADMIN RECOVERY</span><h2 id="owner-envelopes-heading">Signature Recovery Assessment / Tathmini ya Urejeshaji wa Saini</h2><p className="muted">Every non-completed envelope you own is listed here. Administrators can assess across owners. The Gateway verifies access for every request.</p></div><button type="button" className="secondary-button" onClick={()=>load(true)} disabled={busy}>{busy?"Refreshing…":"Refresh recovery queue"}</button></div>
@@ -54,7 +54,7 @@ export default function SignatureRecoveryOwnerEnvelopes(){
    <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><div><strong>{item.title||"Untitled document"}</strong><div style={{fontSize:12}}>Reference: {item.documentId||"Not recorded"} · Status: {item.status}</div><div style={{fontSize:12}}>Recorded stage: {item.stage||"NOT_RECORDED"}</div></div><button type="button" className="secondary-button" onClick={()=>setSelected(current=>current?.envelopeId===item.envelopeId?null:item)}>Check this document</button></div>
    {selected?.envelopeId===item.envelopeId&&<SignatureRecoveryOwnerPanel key={item.envelopeId} envelopeId={item.envelopeId} item={item}/>}
   </article>)}</div>}
-  {!busy&&!error&&offset<total&&<button type="button" className="secondary-button" onClick={()=>load(false)} disabled={busy}>Load more ({rows.length} of {total})</button>}
+  {!busy&&!error&&hasMore&&<button type="button" className="secondary-button" onClick={()=>load(false)} disabled={busy}>Load more ({rows.length} loaded)</button>}
   <p className="muted" style={{fontSize:12,marginTop:10}}>Assessment is read-only. It does not retry signing, reassign signers, repair, finalise or modify the original document or its evidence. / Tathmini haisaini tena, haibadilishi wasaini, hairekebishi, haikamilishi wala kubadilisha hati au ushahidi wake.</p>
  </section>;
 }
