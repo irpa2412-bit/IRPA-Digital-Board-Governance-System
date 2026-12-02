@@ -1320,7 +1320,9 @@ async function reconcileRegisteredIdentityUidsRoute(request, env) {
     }
     step = "Read staff payroll and payment register";
     const paymentDocs = await getFirestoreCollectionDocuments(env, "staffPaymentRequests", firestoreToken);
-    const employeeRecords = docsByCollection[1].map(document => {
+    step = "Read reconciled Employee register for payroll links";
+    const reconciledEmployeeDocs = await getFirestoreCollectionDocuments(env, "employees", firestoreToken);
+    const employeeRecords = reconciledEmployeeDocs.map(document => {
       const id = String(document.name || "").split("/").pop();
       return { id, ...(firestoreDocumentToPlain(document) || {}) };
     });
