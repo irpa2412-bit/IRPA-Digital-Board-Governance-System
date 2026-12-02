@@ -53,10 +53,7 @@ async function seedProfiles() {
 
 async function cleanup() {
   const roots = ["workspaceSearchIndex", "members", "employees", "adminProfiles"];
-  for (const root of roots) {
-    const snap = await db.collection(root).get();
-    for (const doc of snap.docs) await doc.ref.delete();
-  }
+  for (const root of roots) await db.recursiveDelete(db.collection(root));
 }
 
 (async () => {
