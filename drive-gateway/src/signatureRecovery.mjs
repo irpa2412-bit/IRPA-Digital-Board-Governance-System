@@ -42,7 +42,7 @@ function decodeRecoveryCursor(cursor,user){
 }
 export async function getRecoveryQueue(ctx,user,{limit=25,cursor=""}={}){
   if(!user?.uid)throw new HttpError(401,"Authentication required.");
-  const safeLimit=Math.max(1,Math.min(50,Number.isInteger(Number(limit))?Number(limit):25));
+  const safeLimit=Math.max(8,Math.min(50,Number.isInteger(Number(limit))?Number(limit):25));
   if(typeof ctx.firestore?.listOwnedPage!=="function")throw new HttpError(503,"The bounded recovery index is unavailable. Retry after the Gateway recovery index is restored.");
   const state=decodeRecoveryCursor(cursor,user);
   const perCollection=Math.max(1,Math.floor(safeLimit/2));
