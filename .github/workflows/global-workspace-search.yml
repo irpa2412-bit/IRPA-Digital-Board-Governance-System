@@ -1,37 +1,61 @@
-name: Global Workspace Search Validation
+name: Global Workspace Search and GIS CI
 
 on:
+  push:
+    branches:
+      - "repair/irpa-*"
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - "repair/irpa-pr1-ci-workflow-activation"
+      - "repair/irpa-pr2-search-header-coordinate-validation"
+      - "repair/irpa-pr3-federated-search-security"
+      - "repair/irpa-pr4-gis-multimarker-source-audit"
     paths:
-      - "src/App.jsx"
-      - "src/styles/global-workspace-search.css"
-      - "tests/global-workspace-search.test.mjs"
+      - "src/**"
+      - "functions/**"
+      - "tests/**"
       - "package.json"
+      - "package-lock.json"
+      - "firebase.json"
       - ".github/workflows/global-workspace-search.yml"
+  workflow_dispatch:
+    inputs:
+      validation_scope:
+        description: "Confirm this is non-deploying CI validation only."
+        required: true
+        type: string
+        default: "CI ONLY"
 
 permissions:
   contents: read
 
 concurrency:
-  group: global-workspace-search-${{ github.event.pull_request.number || github.ref }}
+  group: irpa-search-gis-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  search-regression-and-build:
+  ci:
+    name: Unit tests, production build and dependency audit
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Run global workspace search regression tests
+      - name: Run global search regression tests
         run: npm run test:global-workspace-search
-      - name: Build the application
+      - name: Run no-billing dependency policy checks
+        run: |
+          npm run check:no-billing-deps
+          npm run test:no-billing-deps
+      - name: Build production frontend
         run: npm run build
+      - name: Audit dependency vulnerabilities
+        run: npm audit --audit-level=high
