@@ -37,3 +37,25 @@ export function summarizeIdentityReconciliation(results = []) {
     return summary;
   }, { total: 0, assigned: 0, alreadyAssigned: 0, unresolved: 0, conflicting: 0, errors: 0 });
 }
+
+
+export function classifyStaffPaymentIdentity({ employeeUid, employeeEmail, employeeNumber, employees = [] }) {
+  const existingUid = String(employeeUid || "").trim();
+  const email = String(employeeEmail || "").trim().toLowerCase();
+  const number = String(employeeNumber || "").trim().toLowerCase();
+  let matches = [];
+  if (email) matches = employees.filter(record => String(record?.email || "").trim().toLowerCase() === email);
+  else if (number) matches = employees.filter(record => String(record?.employeeNumber || record?.employmentNumber || "").trim().toLowerCase() === number);
+  if (!email && !number) return { status: "unresolved", reason: "Staff payment has no employee email or employment number; no UID assigned." };
+  if (matches.length !== 1) return { status: matches.length > 1 ? "conflicting" : "unresolved", reason: matches.length > 1 ? "Multiple employee register entries match the payment identity; no UID assigned." : "No exact employee register match for the payment identity; no UID assigned." };
+  const employee = matches[0];
+  const registerNumber = String(employee?.employeeNumber || employee?.employmentNumber || "").trim();
+  const registerEmail = String(employee?.email || "").trim().toLowerCase();
+  if (number && registerNumber.toLowerCase() !== number) return { status: "conflicting", reason: "Payment employment number does not match the exact employee register entry; UID preserved." };
+  if (email && registerEmail !== email) return { status: "conflicting", reason: "Payment email does not match the exact employee register entry; UID preserved." };
+  const registerUid = String(employee?.uid || "").trim();
+  if (!registerUid) return { status: "unresolved", reason: "The matching employee register entry has no verified Firebase Authentication UID; no UID assigned." };
+  if (existingUid && existingUid !== registerUid) return { status: "conflicting", reason: "Existing payment UID differs from the authoritative employee register UID; existing UID preserved." };
+  if (existingUid === registerUid) return { status: "already-assigned", uid: registerUid, employee, reason: "Payment UID matches the authoritative employee register UID; no change made." };
+  return { status: "assigned", uid: registerUid, employee, reason: "Assigned the authoritative employee register UID using an exact email or employment-number match." };
+}
