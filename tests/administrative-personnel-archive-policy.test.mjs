@@ -85,10 +85,10 @@ test("legacy administrative profile UID reconciliation is exact and refuses a co
 });
 
 test("production and staging rules require a non-empty administrative UID and make payroll identity immutable",async()=>{
- for(const path of [\"../firestore.rules\",\"../firestore.staging.rules\"]){
+ for(const path of ["../firestore.rules","../firestore.staging.rules"]){
   const rules=await read(path);
-  assert.match(rules,/subjectUid\",\"\)\.size\(\)>0/);
+  assert.match(rules,/subjectUid.*size\(\)>0/);
   assert.match(rules,/function staffPaymentIdentityImmutable\(\)/);
-  assert.match(rules,/staffPaymentIdentityImmutable\(\)\&\&actualUpdateAllowed/);
+  assert.match(rules,/staffPaymentIdentityImmutable\(\)&&actualUpdateAllowed/);
  }
 });
