@@ -2143,12 +2143,12 @@ async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,s
   const allowedRole=type==="EMPLOYEE"
     ? roles.some(r=>["director of finance and administration","director finance and administration","dfa","director human resources","hr manager","hr officer"].includes(r))||executive
     : roles.some(r=>["board secretary","secretary to the board"].includes(r))||executive;
-  const targetUid=String(target.uid||recordId||"").trim();
+  const targetUid=String(target.uid||"").trim();
   const targetEmail=String(target.email||"").trim().toLowerCase();
-  if(!target.uid&&!targetEmail)return{allowed:false,reason:"The institutional register lacks a verified UID or email for profile-owner exclusion."};
+  if(!targetUid)return{allowed:false,reason:"The authoritative institutional register does not yet contain a verified Firebase Authentication UID. Reconcile the registered identity before provisioning an administrative archive."};
   if(subjectUid&&String(subjectUid).trim()!==targetUid)return{allowed:false,reason:"The requested subject UID does not match the authoritative institutional register."};
   if(subjectEmail&&targetEmail&&String(subjectEmail).trim().toLowerCase()!==targetEmail)return{allowed:false,reason:"The requested subject email does not match the authoritative institutional register."};
-  if(uid===targetUid||uid===String(recordId||"").trim()||(email&&email===targetEmail))return{allowed:false,reason:"Profile owners cannot administer their own administrative profile or archive."};
+  if(uid===targetUid||(email&&email===targetEmail))return{allowed:false,reason:"Profile owners cannot administer their own administrative profile or archive."};
   if(!isAdmin&&(!active||!allowedRole))return{allowed:false,reason:type==="EMPLOYEE"?"HR records custodian authorization is required.":"Board Secretary authorization is required."};
   if(type==="BOARD_MEMBER"&&!(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"The selected record is not a Board Member register entry."};
   if(type==="EMPLOYEE"&&(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"A Board Member record cannot be stored in the employee HR archive."};
@@ -2161,7 +2161,8 @@ async function provisionAdministrativePersonnelArchive(request,env){
   const recordType=String(data.recordType||"").trim().toUpperCase();
   const recordId=cleanId(data.recordId||"");
   if(!recordId)return json({ok:false,error:"An employee or Board Member register record ID is required."},400,corsHeaders(request));
-  const subjectUid=String(data.subjectUid||recordId).trim();
+  const subjectUid=String(data.subjectUid||"").trim();
+  if(!subjectUid)return json({ok:false,error:"A verified registered Firebase Authentication UID is required; register document IDs are not identity UIDs."},400,corsHeaders(request));
   const subjectEmail=String(data.subjectEmail||"").trim().toLowerCase();
   const authz=await authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,subjectEmail);
   if(!authz.allowed)return json({ok:false,error:authz.reason},403,corsHeaders(request));
