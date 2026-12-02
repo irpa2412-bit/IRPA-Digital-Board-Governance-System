@@ -30,6 +30,9 @@ test("employee and Board Member archive folders are restricted and assigned to t
  assert.match(worker,/\/api\/personnel-archive\/provision/);
  assert.match(worker,/HR Google Drive Archive/);
  assert.match(worker,/recordType==="EMPLOYEE"\?"HR Google Drive Archive":"Board Members Archive"/);
+ assert.match(worker,/verifyPersonnelArchiveFolder/);
+ assert.match(worker,/AUTHORIZED_DRIVE_EMAIL/);
+ assert.match(worker,/parents:\["root"\]/);
  assert.match(worker,/custodian:recordType==="EMPLOYEE"\?"HR Records Custodian":"Board Secretary"/);
  assert.match(worker,/profileOwnerSharing:false/);
  assert.match(worker,/purpose\s*===\s*"IRPA Personnel Archive"/);

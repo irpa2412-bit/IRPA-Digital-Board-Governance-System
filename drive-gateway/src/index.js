@@ -2155,6 +2155,24 @@ async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,s
   return{allowed:true,uid,adminToken,target};
 }
 
+async function verifyPersonnelArchiveFolder(env,accessToken,folderId,expected,subjectEmail){
+  const folder=await driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(folderId)+"?fields=id,name,mimeType,description,trashed,parents,permissions(id,type,emailAddress,role,deleted)");
+  const description=parseDescription(folder.description);
+  const permissions=Array.isArray(folder.permissions)?folder.permissions.filter(permission=>permission.deleted!==true):[];
+  const owners=permissions.filter(permission=>permission.type==="user"&&permission.role==="owner");
+  const expectedOwner=String(env.AUTHORIZED_DRIVE_EMAIL||"").trim().toLowerCase();
+  const unsafePermission=permissions.some(permission=>{
+    const type=String(permission.type||"").toLowerCase();
+    const email=String(permission.emailAddress||"").trim().toLowerCase();
+    return type!=="user"||permission.role!=="owner"||!email||(subjectEmail&&email===subjectEmail);
+  });
+  const ownerEmail=String(owners[0]?.emailAddress||"").trim().toLowerCase();
+  const rootParentValid=expected.parentId!=="root"||(Array.isArray(folder.parents)&&folder.parents.includes("root"));
+  const parentValid=!expected.parentId||expected.parentId==="root"||Array.isArray(folder.parents)&&folder.parents.includes(expected.parentId);
+  const valid=Boolean(folder.mimeType==="application/vnd.google-apps.folder"&&!folder.trashed&&description[expected.marker]===true&&description.archiveAccess==="Restricted"&&description.recordType===expected.recordType&&rootParentValid&&parentValid&&owners.length===1&&!unsafePermission&&expectedOwner&&ownerEmail===expectedOwner);
+  return{valid,folder,description};
+}
+
 async function provisionAdministrativePersonnelArchive(request,env){
   const claims=await authenticateFirebaseRequest(request,env);
   const data=await request.json();
@@ -2166,11 +2184,14 @@ async function provisionAdministrativePersonnelArchive(request,env){
   const authz=await authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,subjectEmail);
   if(!authz.allowed)return json({ok:false,error:authz.reason},403,corsHeaders(request));
   const accessToken=await getDriveAccessToken(env);
-  const rootId=await findOrCreateFolder(env,accessToken,getDriveRootFolderName(env));
   const archiveRootName=recordType==="EMPLOYEE"?"HR Google Drive Archive":"Board Members Archive";
-  const archiveRoot=await findOrCreateFolder(env,accessToken,archiveRootName,rootId,{irpaPersonnelArchiveRoot:true,purpose:"IRPA Administrative Personnel Archives",recordType,archiveAccess:"Restricted",custodian:recordType==="EMPLOYEE"?"HR Records Custodian":"Board Secretary"});
+  const archiveRootId=await findOrCreateFolder(env,accessToken,archiveRootName,"root",{irpaPersonnelArchiveRoot:true,purpose:"IRPA Administrative Personnel Archives",recordType,archiveAccess:"Restricted",custodian:recordType==="EMPLOYEE"?"HR Records Custodian":"Board Secretary"});
+  const archiveRootCheck=await verifyPersonnelArchiveFolder(env,accessToken,archiveRootId,{marker:"irpaPersonnelArchiveRoot",recordType,parentId:"root"},subjectEmail);
+  if(!archiveRootCheck.valid)return json({ok:false,error:"The personnel archive root is not private, is not owned by the authorized institutional Drive account, or has an invalid classification. No profile folder was created."},409,corsHeaders(request));
   const categoryName=recordType==="EMPLOYEE"?"Employees":"Board Members";
-  const categoryId=await findOrCreateFolder(env,accessToken,categoryName,archiveRoot,{irpaPersonnelArchiveCategory:true,recordType,archiveAccess:"Restricted",custodian:recordType==="EMPLOYEE"?"HR Records Custodian":"Board Secretary"});
+  const categoryId=await findOrCreateFolder(env,accessToken,categoryName,archiveRootId,{irpaPersonnelArchiveCategory:true,recordType,archiveAccess:"Restricted",custodian:recordType==="EMPLOYEE"?"HR Records Custodian":"Board Secretary"});
+  const categoryCheck=await verifyPersonnelArchiveFolder(env,accessToken,categoryId,{marker:"irpaPersonnelArchiveCategory",recordType,parentId:archiveRootId},subjectEmail);
+  if(!categoryCheck.valid)return json({ok:false,error:"The personnel archive category is not private or its classification is invalid."},409,corsHeaders(request));
   const registrationNumber=cleanName(data.registrationNumber||recordId);
   const folderName="IRPA-"+(recordType==="EMPLOYEE"?"EMP-":"BOARD-")+cleanName(registrationNumber)+"-"+recordId;
   const folderId=await findOrCreateFolder(env,accessToken,folderName,categoryId,{
@@ -2179,10 +2200,10 @@ async function provisionAdministrativePersonnelArchive(request,env){
     custodian:recordType==="EMPLOYEE"?"HR Records Custodian":"Board Secretary",
     archiveAccess:"Restricted",profileOwnerSharing:false
   });
-  const folder=await driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(folderId)+"?fields=id,name,mimeType,description,trashed,parents");
-  const desc=parseDescription(folder.description);
-  if(folder.mimeType!=="application/vnd.google-apps.folder"||folder.trashed||desc.irpaPersonnelArchive!==true||desc.recordType!==recordType||String(desc.recordId)!==recordId||String(desc.subjectUid)!==subjectUid||!(folder.parents||[]).includes(categoryId))return json({ok:false,error:"The restricted personnel archive folder failed ownership and classification verification."},409,corsHeaders(request));
-  return json({ok:true,recordType,recordId,folderId,folderName,archivePath:getDriveRootFolderName(env)+"/"+archiveRootName+"/"+categoryName+"/"+folderName,storageProvider:"Google Drive",custodian:desc.custodian,profileOwnerSharing:false},200,corsHeaders(request));
+  const folderCheck=await verifyPersonnelArchiveFolder(env,accessToken,folderId,{marker:"irpaPersonnelArchive",recordType,parentId:categoryId},subjectEmail);
+  const desc=folderCheck.description;
+  if(!folderCheck.valid||desc.purpose!=="IRPA Administrative Personnel Archive"||String(desc.recordId)!==recordId||String(desc.subjectUid)!==subjectUid||desc.profileOwnerSharing!==false)return json({ok:false,error:"The restricted personnel archive folder failed privacy, ownership and classification verification."},409,corsHeaders(request));
+  return json({ok:true,recordType,recordId,folderId,folderName,archivePath:archiveRootName+"/"+categoryName+"/"+folderName,storageProvider:"Google Drive",custodian:desc.custodian,profileOwnerSharing:false},200,corsHeaders(request));
 }
 
 async function provisionCommunicationMediaArchive(request, env) {
