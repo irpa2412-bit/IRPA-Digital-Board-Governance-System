@@ -38,14 +38,16 @@ jobs:
       - name: Authenticate to the production Firebase project
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          credentials_json: ${{ secrets.FIREBASE_READONLY_AUDIT_SERVICE_ACCOUNT }}
           project_id: irpa-digital-board-governance
       - name: Install Firebase Admin SDK
         run: npm install --prefix functions --no-package-lock --no-save firebase-admin@^13.5.0
       - name: Audit research field sources without emitting personal data
         env:
           GCLOUD_PROJECT: irpa-digital-board-governance
-        run: node functions/scripts/audit-research-field-sources.cjs | tee research-field-source-audit.json
+        run: |
+          set -euo pipefail
+          node functions/scripts/audit-research-field-sources.cjs | tee research-field-source-audit.json
       - name: Publish aggregate-only audit report
         if: always()
         run: |
