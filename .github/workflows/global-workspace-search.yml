@@ -55,6 +55,8 @@ jobs:
         run: |
           npm run check:no-billing-deps
           npm run test:no-billing-deps
+      - name: Run GIS coordinate-reference regression tests
+        run: npm run test:gis-portal
       - name: Build production frontend
         run: npm run build
       - name: Audit dependency vulnerabilities
