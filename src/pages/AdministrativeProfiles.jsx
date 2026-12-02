@@ -1,10 +1,12 @@
 import React,{useEffect,useMemo,useState}from"react";
 import{addDoc,collection,doc,getDoc,getDocs,query,serverTimestamp,setDoc,where}from"firebase/firestore";
 import{auth,db}from"../firebase/config";
-import{provisionAdministrativePersonnelArchive,uploadBytes,ref,storage}from"../firebase/signatureStorage";
+import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument,uploadBytes,ref,storage}from"../firebase/signatureStorage";
 
 const EMPLOYEE_DOCS=["Application","Curriculum Vitae","Academic / Professional Qualifications","Shortlisting Assessment","Interview Results","Selection Justification","Appointment Approval","Appointment Letter","Signed Employment Contract","Performance Appraisal","Leave Record","Disciplinary Record","Official Correspondence","Training / Professional Development","Resignation / Termination","Handover / Clearance","Other Employment Record"];
 const BOARD_DOCS=["Nomination / Appointment","Acceptance of Appointment","Professional Profile / CV","Qualifications","Board Tenure / Renewal","Conflict-of-Interest Declaration","Confidentiality Undertaking","Board Induction / Orientation","Attendance / Participation","Resignation / Replacement","Other Board Record"];
+const EMPLOYEE_REQUIRED=["Application","Curriculum Vitae","Academic / Professional Qualifications","Shortlisting Assessment","Interview Results","Selection Justification","Appointment Letter","Signed Employment Contract"];
+const BOARD_REQUIRED=["Nomination / Appointment","Acceptance of Appointment","Qualifications","Conflict-of-Interest Declaration","Confidentiality Undertaking"];
 const blank={particulars:"",physicalAddress:"",postalAddress:"",emailAddress:"",phone:"",registrationNumber:"",titleOccupation:"",institutionalDesignation:"",department:"",unit:"",appointmentDate:"",tenureStart:"",tenureEnd:"",status:"Active",nationality:"",notes:""};
 const clean=v=>String(v??"").trim();
 const safeId=v=>clean(v).replace(/[^A-Za-z0-9_-]/g,"-").slice(0,100);
@@ -86,6 +88,21 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      setSelectedProfile(old=>({...old,...form}));setMessage("Administrative profile saved. Existing individual workspace profile was not modified.");await load();
    }catch(e){setError(e?.message||"Unable to save administrative profile.");}finally{setBusy(false);}
  }
+ async function downloadDocument(item){
+   if(!selectedProfile)return;
+   setBusy(true);setError("");setMessage("");
+   try{
+     const result=await downloadAdministrativePersonnelDocument({profileId:selectedProfile.id,documentId:item.id,fileId:item.fileId});
+     const binary=atob(result.base64),bytes=new Uint8Array(binary.length);
+     for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+     const blob=new Blob([bytes],{type:result.contentType||item.contentType||"application/octet-stream"});
+     const url=URL.createObjectURL(blob),anchor=document.createElement("a");
+     anchor.href=url;anchor.download=result.fileName||item.fileName||"IRPA-personnel-record";
+     document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+     await addDoc(collection(db,"administrativeProfileAudit"),{profileId:selectedProfile.id,documentId:item.id,recordType:selectedProfile.recordType,action:"ADMINISTRATIVE_DOCUMENT_DOWNLOADED",actorUid:uid,actorEmail:auth.currentUser?.email||"",createdAt:serverTimestamp()});
+     setMessage("Document retrieved through the authenticated Gateway and download access recorded.");
+   }catch(e){setError(e?.message||"Unable to retrieve this restricted personnel record.");}finally{setBusy(false);}
+ }
  async function uploadDocument(e){
    e.preventDefault();if(!selectedProfile||!file||!docType)return;
    if(clean(selectedProfile.subjectUid)===uid||clean(selectedProfile.subjectRecordId)===uid){setError("Profile owners cannot administer their own archive.");return}
@@ -121,7 +138,8 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
   </div>
   <div className="panel"><h2>{selectedProfile.recordType==="BOARD_MEMBER"?"Board Member archive":"Employee HR archive"}</h2><p className="panel-description">Files are stored in the restricted IRPA Google Drive Archive. They are not shared with profile owners.</p>
    <form onSubmit={uploadDocument}><div className="form-grid"><div className="form-field"><label>Document category</label><select value={docType} onChange={e=>setDocType(e.target.value)} required><option value="">Select document type</option>{(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_DOCS:BOARD_DOCS).map(x=><option key={x}>{x}</option>)}</select></div><div className="form-field"><label>Document file (maximum 10 MB)</label><input type="file" onChange={e=>setFile(e.target.files?.[0]||null)} required/></div></div><button type="submit" disabled={busy||!file||!docType}>{busy?"Processing…":"Upload to Google Drive Archive"}</button></form>
-   {documents.length>0?<div className="table-wrap"><table><thead><tr><th>Document</th><th>Category</th><th>Size</th><th>Uploaded</th><th>Archive</th></tr></thead><tbody>{documents.map(d=><tr key={d.id}><td>{d.title||d.fileName}</td><td>{d.documentCategory}</td><td>{Math.ceil(Number(d.fileSize||0)/1024)} KB</td><td>{d.uploadedAt?new Date(d.uploadedAt).toLocaleString():"—"}</td><td>{d.webViewLink?<a href={d.webViewLink} target="_blank" rel="noreferrer">Open Drive file</a>:"Stored"}</td></tr>)}</tbody></table></div>:<p>No documents have been registered in this administrative archive yet.</p>}
+   <div className="panel" style={{marginTop:14}}><h3>Required-record completeness</h3><p>{(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_REQUIRED:BOARD_REQUIRED).filter(category=>documents.some(d=>d.documentCategory===category)).length} of {(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_REQUIRED:BOARD_REQUIRED).length} core records uploaded.</p><div className="form-grid">{(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_REQUIRED:BOARD_REQUIRED).map(category=><div key={category}><strong>{documents.some(d=>d.documentCategory===category)?"✓ ":"○ "}{category}</strong><small style={{display:"block"}}>{documents.some(d=>d.documentCategory===category)?"Record uploaded":"Record outstanding"}</small></div>)}</div></div>
+   {documents.length>0?<div className="table-wrap"><table><thead><tr><th>Document</th><th>Category</th><th>Size</th><th>Uploaded</th><th>Action</th></tr></thead><tbody>{documents.map(d=><tr key={d.id}><td>{d.title||d.fileName}</td><td>{d.documentCategory}</td><td>{Math.ceil(Number(d.fileSize||0)/1024)} KB</td><td>{d.uploadedAt?new Date(d.uploadedAt).toLocaleString():"—"}</td><td><button type="button" className="secondary-button" onClick={()=>downloadDocument(d)} disabled={busy}>Retrieve securely</button></td></tr>)}</tbody></table></div>:<p>No documents have been registered in this administrative archive yet.</p>}
   </div></>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}{message&&<div className="success-message action-feedback" role="status">{message}</div>}
  </div>;
