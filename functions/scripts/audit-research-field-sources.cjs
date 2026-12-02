@@ -6,7 +6,7 @@ initializeApp({ projectId });
 const db = getFirestore();
 
 const CONSENT_KEYS = /consent|assent|permission_to_participate|participant_agreement/i;
-const RESTRICTION_KEYS = /clearance|clearedForSharing|sharingStatus|classification|restricted|restriction|embargo|confidential|custodian|accessScope|accessLevel|privacy/i;
+const RESTRICTION_KEYS = /clearance|clearedForSharing|sharingStatus|classification|restricted|restriction|embargo|confidential|custodian|accessScope|accessLevel|privacy|recordOrigin|trialData|isTrial|status/i;
 
 function coordinatePair(value) {
   if (!value || typeof value !== "object") return false;
@@ -69,7 +69,7 @@ async function auditCollection(name) {
         else consentCapturedFalse += 1;
       } else if (!consentPresent) consentCapturedMissing += 1;
 
-      const gpsFlag = data.gpsCaptured === true || gpsValuePresent(values.__gps) ||
+      const gpsFlag = coordinatePair(data) || coordinatePair(values) || data.gpsCaptured === true || gpsValuePresent(values.__gps) ||
         gpsValuePresent(data.gps) || gpsValuePresent(data.gpsCoordinates);
       if (gpsFlag) gpsMetadataCount += 1;
 
@@ -107,7 +107,7 @@ async function auditCollection(name) {
     projectId,
     generatedAt: new Date().toISOString(),
     privacy: "Aggregate metadata only. No document IDs, names, emails, phone numbers, field values, or free-text content are emitted.",
-    collections: await Promise.all(["researchSubmissions", "researchObservations"].map(auditCollection))
+    collections: await Promise.all(["researchSubmissions", "researchObservations", "gisFieldEntries"].map(auditCollection))
   };
   process.stdout.write(JSON.stringify(report, null, 2) + "\n");
 })().catch(error => {
