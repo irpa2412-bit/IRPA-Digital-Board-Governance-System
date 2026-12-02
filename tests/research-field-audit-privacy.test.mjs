@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const script = readFileSync(new URL("../functions/scripts/audit-research-field-sources.cjs", import.meta.url), "utf8");
-const workflow = readFileSync(new URL("../.github/workflows/research-field-source-audit.yml", import.meta.url), "utf8");
+const workflow = readFileSync(new URL("../.github/workflows/research-field-source-audit.yml", import.meta.url), "utf8");\nconst preview = readFileSync(new URL("../.github/workflows/firestore-production-preview.yml", import.meta.url), "utf8");
 
 test("production field-source audit performs Firestore reads only", () => {
   assert.match(script, /\.get\(\)/);
@@ -28,4 +28,11 @@ test("production audit workflow uses a dedicated read-only identity and does not
   assert.match(workflow, /environment: production-readonly/);
   assert.doesNotMatch(workflow, /firebase-tools deploy|gcloud firestore .*create|gcloud firestore .*delete/i);
   assert.match(workflow, /set -euo pipefail/);
+});
+
+test("Firestore preview is a separate read-only workflow using the dedicated read-only identity", () => {
+  assert.match(preview, /FIREBASE_READONLY_AUDIT_SERVICE_ACCOUNT/);
+  assert.match(preview, /environment: production-readonly/);
+  assert.match(preview, /GET\/LIST only/);
+  assert.doesNotMatch(preview, /firebase-tools deploy|gcloud firestore .*create|gcloud firestore .*delete|firebaserules .*create|firebaserules .*update|firebaserules .*delete/i);
 });
