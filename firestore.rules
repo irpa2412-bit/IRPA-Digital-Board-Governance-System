@@ -903,6 +903,26 @@ service cloud.firestore {
       request.resource.data.get("recordOrigin","")=="ACTUAL";
     allow update,delete:if false;
   }
+  function gisUnitMember(){
+    return admin()||
+      anyInstitutionalRole(["GIS Officer","GIS Specialist","GIS Technician","Director Research","Research Manager","Research Officer","Director Environment","Environment Officer","Rangeland Officer","Director Field Operations","Field Assistant","Monitoring & Evaluation Officer","Project Officer","Executive Director"])||
+      (activeMember()&&get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get("department","") in ["GIS Unit","Geographic Information Systems"])||
+      (activeEmployee()&&get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("department","") in ["GIS Unit","Geographic Information Systems"]);
+  }
+  match /gisFieldEntries/{entryId}{
+    allow read:if gisUnitMember();
+    allow create:if signedIn()&&gisUnitMember()&&actualCreateAllowed()&&
+      request.resource.data.get("createdByUid","")==request.auth.uid&&
+      request.resource.data.get("project","") is string&&request.resource.data.get("project","").size()>0&&
+      request.resource.data.get("activity","") is string&&request.resource.data.get("activity","").size()>0&&
+      request.resource.data.get("locationName","") is string&&request.resource.data.get("locationName","").size()>0&&
+      request.resource.data.get("latitude",null) is number&&request.resource.data.get("latitude",null)>=-90&&request.resource.data.get("latitude",null)<=90&&
+      request.resource.data.get("longitude",null) is number&&request.resource.data.get("longitude",null)>=-180&&request.resource.data.get("longitude",null)<=180&&
+      request.resource.data.get("recordedAt",null) is string&&
+      request.resource.data.get("recordOrigin","") in ["TRIAL","PRODUCTION"];
+    allow update:if false;
+    allow delete:if false;
+  }
   match /{document=**}{allow read,write:if false;}
  }
 }
