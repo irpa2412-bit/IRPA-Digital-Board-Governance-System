@@ -62,14 +62,6 @@
         "scripts/portal-protection-smoke.mjs"
       ],
       "reason": "Expose complete failing portal smoke diagnostics without bypassing or weakening any portal lock tests."
-    },
-    {
-      "at": "2026-12-02T05:22:00Z",
-      "action": "owner-authorized GIS employee registry scope amendment",
-      "files": [
-        "src/pages/Employees.jsx"
-      ],
-      "reason": "Record the owner-directed addition of GIS positions and specialist units under the existing Programmes department; no permissions or appointment status are implied."
     }
   ],
   "activeAmendment": {
