@@ -89,6 +89,6 @@ test("production and staging rules require a non-empty administrative UID and ma
   const rules=await read(path);
   assert.match(rules,/subjectUid\",\"\)\.size\(\)>0/);
   assert.match(rules,/function staffPaymentIdentityImmutable\(\)/);
-  assert.match(rules,/staffPaymentIdentityImmutable\(\)\)\&\&actualUpdateAllowed/);
+  assert.match(rules,/staffPaymentIdentityImmutable\(\)\&\&actualUpdateAllowed/);
  }
 });
