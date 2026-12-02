@@ -14,6 +14,7 @@ beforeEach(async()=>{
   await db.doc("members/field-assistant").set({uid:"field-assistant",status:"Active",role:"Field Assistant"});
   await db.doc("members/gis-unit-user").set({uid:"gis-unit-user",status:"Active",role:"Employee",department:"Programmes",unit:"GIS & Remote Sensing Unit"});
   await db.doc("members/unrelated-user").set({uid:"unrelated-user",status:"Active",role:"Outreach Officer"});
+  await db.doc("members/programmes-user").set({uid:"programmes-user",status:"Active",role:"Programme/Technical Officer",department:"Programmes",unit:"Programme Management Unit"});
   await db.doc("adminProfiles/admin-user").set({active:true,email:"admin@example.test"});
   await db.doc("systemSettings/actualDataAccess").set({enabled:true,status:"OPEN",finalTestsAttested:true});
  });
@@ -33,6 +34,8 @@ test("unrelated active institutional users cannot read or create GIS field entri
  await env.withSecurityRulesDisabled(async context=>{await context.firestore().doc("gisFieldEntries/private").set(entry("gis-officer"))});
  await assertFails(dbFor("unrelated-user").doc("gisFieldEntries/private").get());
  await assertFails(dbFor("unrelated-user").doc("gisFieldEntries/forbidden").set(entry("unrelated-user",{createdByRole:"Outreach Officer"})));
+ await assertFails(dbFor("programmes-user").doc("gisFieldEntries/non-gis-programmes").get());
+ await assertFails(dbFor("programmes-user").doc("gisFieldEntries/non-gis-programmes-write").set(entry("programmes-user",{createdByRole:"Programme/Technical Officer"})));
 });
 test("GPS latitude, longitude, accuracy and provenance are validated",async()=>{
  await assertFails(dbFor("gis-officer").doc("gisFieldEntries/bad-latitude").set(entry("gis-officer",{latitude:91})));
