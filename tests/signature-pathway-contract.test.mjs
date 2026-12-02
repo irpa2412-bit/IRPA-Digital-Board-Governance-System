@@ -268,6 +268,9 @@ test("staff payroll UID reconciliation uses an exact unique employee register ma
  assert.equal(assigned.uid,"firebase-uid-1");
  const already=classifyStaffPaymentIdentity({employeeUid:"firebase-uid-1",employeeEmail:"staff@example.org",employeeNumber:"IRPA-EMP-001",employees});
  assert.equal(already.status,"already-assigned");
+ const uidOnly=classifyStaffPaymentIdentity({employeeUid:"firebase-uid-1",employees});
+ assert.equal(uidOnly.status,"already-assigned");
+ assert.equal(uidOnly.uid,"firebase-uid-1");
  const conflict=classifyStaffPaymentIdentity({employeeUid:"different-uid",employeeEmail:"staff@example.org",employeeNumber:"IRPA-EMP-001",employees});
  assert.equal(conflict.status,"conflicting");
  assert.equal(conflict.uid,undefined);
