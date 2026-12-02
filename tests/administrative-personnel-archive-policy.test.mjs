@@ -75,3 +75,20 @@ test("employee payroll and payment trace preserve the employee register UID",asy
  assert.match(finance,/employeeUid:r\.employeeUid\|\|null/);
  assert.match(finance,/employeeEmail:r\.employeeEmail\|\|null/);
 });
+
+
+test("legacy administrative profile UID reconciliation is exact and refuses a conflicting UID",async()=>{
+ const page=await read("../src/pages/AdministrativeProfiles.jsx");
+ assert.match(page,/storedUid!==subjectUid&&storedUid!==clean\(record\.id\)/);
+ assert.match(page,/uidReconciliationSource:type===\"BOARD_MEMBER\"\?\"members\":\"employees\"/);
+ assert.match(page,/Automatic correction is blocked pending identity-conflict review/);
+});
+
+test("production and staging rules require a non-empty administrative UID and make payroll identity immutable",async()=>{
+ for(const path of [\"../firestore.rules\",\"../firestore.staging.rules\"]){
+  const rules=await read(path);
+  assert.match(rules,/subjectUid\",\"\)\.size\(\)>0/);
+  assert.match(rules,/function staffPaymentIdentityImmutable\(\)/);
+  assert.match(rules,/staffPaymentIdentityImmutable\(\)\)\&\&actualUpdateAllowed/);
+ }
+});
