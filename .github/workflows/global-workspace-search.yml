@@ -57,6 +57,19 @@ jobs:
           npm run test:no-billing-deps
       - name: Run GIS coordinate-reference regression tests
         run: npm run test:gis-portal
+      - name: Run federated search server boundary tests
+        run: node --test tests/workspace-search-server-boundary.test.mjs
+      - name: Install Java for the Firestore emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install Cloud Functions emulator-test dependencies
+        run: npm install --prefix functions --no-save --no-package-lock
+      - name: Run federated search against the Firestore emulator only
+        run: npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node functions/workspaceSearch.emulator.test.cjs"
+      - name: Run GIS readiness and audit privacy tests
+        run: node --test tests/gis-mapping-portal.test.mjs tests/research-field-audit-privacy.test.mjs
       - name: Build production frontend
         run: npm run build
       - name: Audit dependency vulnerabilities
