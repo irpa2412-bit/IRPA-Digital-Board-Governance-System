@@ -1,65 +1,55 @@
 # Production Firestore rules and indexes release checklist
 
-This is a separately authorized production operation. A normal frontend or application release does **not** publish Firestore rules or indexes.
+This release is separate from frontend, Cloudflare Worker, Cloud Functions and Storage releases.
 
-## What the manual workflow publishes
+## Stage 1 — read-only preview (no production writes)
+
+Workflow: **Read-only production Firestore rules and indexes preview**  
+File: `.github/workflows/firestore-production-preview.yml`  
+Project: `irpa-digital-board-governance`
+
+1. Open **Actions → Read-only production Firestore rules and indexes preview → Run workflow**.
+2. Select branch `main`.
+3. Enter `PREVIEW ONLY` exactly in `confirm_read_only_preview`.
+4. Review the live Firestore ruleset diff and composite-index inventory in the run summary/artifact.
+
+This workflow contains only GET/LIST operations against Firestore Rules and Firestore index APIs. It contains no Firebase deploy command, Firestore create/update/delete command, Cloud Function deployment or record-writing operation. It authenticates with the dedicated `FIREBASE_READONLY_AUDIT_SERVICE_ACCOUNT` secret in the `production-readonly` environment.
+
+For the no-write guarantee, that service account must be granted only read permissions (at minimum Firestore/Datastore Viewer and Firebase Rules Viewer as required by the APIs), not Editor, Owner or a Firebase deployment role. Do not reuse the production deployment service account.
+
+## Stage 2 — publish (separate write-capable workflow)
 
 Workflow: **Deploy production Firestore rules and indexes (no Cloud Functions)**  
 File: `.github/workflows/firestore-production-no-billing.yml`  
 Project: `irpa-digital-board-governance`
 
-It runs only from **Actions → Deploy production Firestore rules and indexes (no Cloud Functions) → Run workflow**. Use the following two-stage process.
+Only run this after reviewing Stage 1 and approving the exact diff.
 
-### Stage 1 — read-only preview (required first)
+1. Open **Actions → Deploy production Firestore rules and indexes (no Cloud Functions) → Run workflow**.
+2. Select branch `main`.
+3. Enter exactly `DEPLOY RULES` in `confirm_production_firestore_rules_deployment`.
+4. Wait for the ruleset timestamp verification and composite-index readiness check.
 
-- Branch: `main` (after this PR is merged).
-- `preview_only`: `true`
-- `confirm_production_firestore_rules_deployment`: leave the default `no`.
+This workflow is intentionally write-capable, but only after the exact confirmation. It publishes the complete checked-in files:
+- `firestore.rules`
+- `firestore.indexes.json`
 
-This run reads the currently published Firestore ruleset and composite-index inventory, compares the live rules text with the checked-in `firestore.rules`, and publishes the exact rules diff plus index counts in the workflow summary and artifact. It does **not** deploy or modify production.
+The deployment command is restricted to `firestore:rules,firestore:indexes`. It does **not** deploy Cloud Functions, Hosting, Storage rules, Cloudflare Workers or application code. It uses `--non-interactive` and does not use `--force`.
 
-Review the rules diff and index inventory before proceeding. If the diff is unexpected or live indexes are not represented by the repository file, stop and share the preview run link; do not run the publishing stage.
-
-### Stage 2 — publishing (only after reviewing the preview)
-
-- Branch: `main` (or a separately approved release branch).
-- `preview_only`: `false`
-- `confirm_production_firestore_rules_deployment`: type exactly `DEPLOY RULES` (uppercase, one space).
-
-Any other confirmation value fails the workflow. The publishing step is gated on both `preview_only=false` and the exact confirmation. Do not enter the confirmation unless you intend to publish both configuration files.
-
-## Exact files and scope
-
-- `firestore.rules` — the complete Firestore Security Ruleset checked into the selected branch.
-- `firestore.indexes.json` — the complete composite-index and field-override configuration checked into the selected branch.
-
-The deploy command is restricted to `firestore:rules,firestore:indexes`. It does **not** deploy Cloud Functions, Hosting, Storage rules, Cloudflare Workers, or application code.
-
-At the reviewed repository revision, `firestore.indexes.json` contains an empty `indexes` array and an empty `fieldOverrides` array. Therefore this revision declares no composite indexes or field overrides. The actual live composite-index inventory is not known until the read-only preview runs.
-
-The deploy command uses `--non-interactive` and does not use `--force`. If live indexes or field overrides are missing from the checked-in configuration, Firebase CLI may stop with an index mismatch rather than deleting them. Do not add `--force` to bypass that protection. Reconcile the preview output into the index file before attempting Stage 2.
+At the reviewed repository revision, `firestore.indexes.json` declares zero composite indexes and zero field overrides. The live production index inventory remains unknown until Stage 1 runs. If the live indexes are not represented in the repository file, stop and reconcile the configuration before Stage 2.
 
 ## Rules represented in the checked-in file
 
-The repository ruleset includes authenticated profile/role gates, the actual-data write gate, administrative-profile access restrictions, research clearance/custodian checks, and GIS field-entry controls. GIS field entries are readable by authorized GIS roles/units; create is constrained by role, coordinate ranges, provenance and actual/trial markers; update and delete are denied.
+The repository ruleset includes authenticated profile/role gates, actual-data write gates, administrative-profile access restrictions, research clearance/custodian checks and GIS field-entry controls. GIS entries are readable by authorized GIS roles/units; create is constrained by role, coordinate range, provenance and actual/trial markers; update and delete are denied.
 
-**Important:** before Stage 1, the live production ruleset has not been retrieved. The preview workflow now retrieves it and publishes the exact diff. Until that preview is run, no line-by-line claim is made about differences between checked-in rules and currently published production rules.
+The live production ruleset has not yet been retrieved. Do not assume the checked-in file is identical to production until Stage 1 provides the comparison.
 
-## Operator steps
+## Manual verification
 
-1. Open the repository's **Actions** tab.
-2. Select **Deploy production Firestore rules and indexes (no Cloud Functions)**.
-3. Run Stage 1 with `preview_only=true` and confirmation `no`.
-4. Review the live rules diff and index inventory in the run summary/artifact.
-5. If the diff is approved and the index configuration is reconciled, run Stage 2 with `preview_only=false` and confirmation exactly `DEPLOY RULES`.
-6. Wait for the **Publish and verify Firestore configuration** job to complete successfully.
-7. Record the run URL, deployed ruleset resource, ruleset creation timestamp, and composite-index readiness output.
-8. If the workflow fails, do not assume the deployment succeeded. Share the run URL and failed step for diagnosis.
-
-## Post-release checks
-
-- Confirm the workflow reports the expected Firebase project: `irpa-digital-board-governance`.
-- Confirm a live ruleset resource and creation timestamp are printed.
-- Confirm every configured composite index is `READY`; the workflow fails if an index is `NEEDS_REPAIR` or remains pending beyond 20 minutes.
-- Run the emulator-equivalent GIS rules test suite from the matching commit before live manual role checks.
-- No historical field records are imported or copied by this workflow.
+- Stage 1 must report the expected project and the active ruleset resource.
+- Stage 1 must complete with `READ_ONLY_COMMAND_AUDIT=PASS`.
+- Stage 1 must use the dedicated read-only service account; verify its IAM roles do not include write or deployment permissions.
+- Stage 2 must report a new live ruleset resource and timestamp.
+- Every configured composite index must reach `READY`; the workflow fails if an index needs repair or remains pending beyond 20 minutes.
+- Run the emulator-equivalent Firestore rules tests from the same commit before live role acceptance checks.
+- No historical field records are imported or copied by either workflow.
