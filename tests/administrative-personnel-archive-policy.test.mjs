@@ -71,7 +71,7 @@ test("employee payroll and payment trace preserve the employee register UID",asy
  const payments=await read("../src/pages/EmployeePayments.jsx");
  const finance=await read("../src/pages/FinancePortfolio.jsx");
  assert.match(payments,/employeeUid:profile\.uid/);
- assert.match(payments,/verified Firebase Authentication UID is required/);
+ assert.match(payments,/registeredUid!==authenticatedUid/);
  assert.match(finance,/employeeUid:r\.employeeUid\|\|null/);
  assert.match(finance,/employeeEmail:r\.employeeEmail\|\|null/);
 });
