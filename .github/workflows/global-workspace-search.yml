@@ -9,6 +9,9 @@ on:
       - "src/App.jsx"
       - "src/components/SystemResetControl.jsx"
       - "tests/system-reset-control.test.mjs"
+      - "functions/bootstrap.js"
+      - "functions/workspaceSearch.js"
+      - "functions/workspaceSearch.emulator.test.cjs"
       - "src/styles/global-workspace-search.css"
       - "src/pages/GISMappingPortal.jsx"
       - "firestore.rules"
@@ -53,8 +56,8 @@ jobs:
           java-version: "21"
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Fail CI on critical or high npm dependency advisories
-        run: npm audit --audit-level=high
+      - name: Install Cloud Functions test dependencies
+        run: npm install --prefix functions --no-save --no-package-lock firebase-admin@^13.5.0 firebase-functions@^6.4.0
       - name: Run global workspace search regression tests
         run: npm run test:global-workspace-search
       - name: Run GIS portal and WGS84 regression tests
@@ -68,10 +71,38 @@ jobs:
       - name: Run GIS Firestore Security Rules and Playwright against Firebase Emulator
         env:
           GCLOUD_PROJECT: demo-irpa-dgbs
-        run: npx firebase emulators:exec --only firestore,auth --project demo-irpa-dgbs "node --test tests/gis-field-entry-firestore-rules.test.cjs && node tests/browser/search-gis-workspace-smoke.playwright.mjs"
+        run: npx firebase emulators:exec --only firestore,auth --project demo-irpa-dgbs "node --test tests/gis-field-entry-firestore-rules.test.cjs && node functions/workspaceSearch.emulator.test.cjs && node tests/browser/search-gis-workspace-smoke.playwright.mjs"
       - name: Build the application
         run: npm run build
       - name: Verify production bundle output
         run: |
           test -s dist/index.html
           test -d dist/assets
+
+  dependency-audit:
+    name: Critical and high dependency vulnerability gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-fund --no-audit
+      - name: Capture npm audit report
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm audit --json > npm-audit.json || audit_status=$?
+          node -e 'const r=require("./npm-audit.json"); const v=r.metadata?.vulnerabilities||{}; console.log(JSON.stringify({counts:{critical:v.critical||0,high:v.high||0,moderate:v.moderate||0,low:v.low||0},packages:Object.entries(r.vulnerabilities||{}).map(([name,item])=>({name,severity:item.severity,range:item.range,fixAvailable:item.fixAvailable}))},null,2)); if((v.critical||0)+(v.high||0)>0) process.exit(1);'
+      - name: Upload dependency audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: irpa-npm-audit-report
+          path: npm-audit.json
+          if-no-files-found: warn
