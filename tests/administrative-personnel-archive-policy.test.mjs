@@ -104,3 +104,10 @@ test("invitation activation binds the same authenticated UID to the authoritativ
  assert.match(workflow,/updateRecord\(COLLECTIONS\.members, member\.id, \{uid/);
  assert.match(workflow,/updateRecord\(COLLECTIONS\.employees, employee\.id, \{\s*uid/);
 });
+
+
+test("administrator register workspace automatically reconciles existing UIDs for Members and Employees",async()=>{
+ const employees=await read("../src/pages/Employees.jsx");
+ assert.match(employees,/if\(await isCurrentAdministrator\(\)\)await syncUids\(\)/);
+ assert.match(employees,/Automatic registered UID reconciliation failed/);
+});
