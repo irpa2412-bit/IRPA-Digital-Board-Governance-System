@@ -34,12 +34,13 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      const [e,m]=await Promise.all([canEmployee?getDocs(collection(db,"employees")):Promise.resolve({docs:[]}),canBoard?getDocs(collection(db,"members")):Promise.resolve({docs:[]})]);
      setEmployees(e.docs.map(d=>({id:d.id,...d.data()})));
      setMembers(m.docs.map(d=>({id:d.id,...d.data()})));
-     const q=canEmployee&&canBoard?collection(db,"administrativeProfiles"):query(collection(db,"administrativeProfiles"),where("recordType","==",canBoard?"BOARD_MEMBER":"EMPLOYEE"));
+     const profileFilters=[where("subjectUid","!=",uid),where("subjectEmail","!=",clean(auth.currentUser?.email).toLowerCase())];
+     const q=canEmployee&&canBoard?query(collection(db,"administrativeProfiles"),...profileFilters):query(collection(db,"administrativeProfiles"),...profileFilters,where("recordType","==",canBoard?"BOARD_MEMBER":"EMPLOYEE"));
      const p=await getDocs(q);
      setProfiles(p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>clean(x.subjectUid)!==uid&&clean(x.subjectRecordId)!==uid&&((x.recordType==="EMPLOYEE"&&canEmployee)||(x.recordType==="BOARD_MEMBER"&&canBoard))));
    }catch(e){setError(e?.message||"Unable to load administrative personnel registers.");}
  }
- useEffect(()=>{load();},[uid,permitted,canEmployee,canBoard]);
+ useEffect(()=>{if(canBoard&&!canEmployee)setSelectedType("BOARD_MEMBER");else if(canEmployee&&!canBoard)setSelectedType("EMPLOYEE");},[canEmployee,canBoard]);\n useEffect(()=>{load();},[uid,permitted,canEmployee,canBoard]);
  async function chooseRecord(record){
    setError("");setMessage("");setBusy(true);
    try{
