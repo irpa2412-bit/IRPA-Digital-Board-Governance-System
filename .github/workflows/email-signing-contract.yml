@@ -17,7 +17,7 @@ jobs:
   email-signing-contract:
     name: email-signing-contract
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,6 +35,12 @@ jobs:
         run: node --test tests/email-signing-review-navigation.test.mjs
       - name: Run email signing integration regressions
         run: node --test drive-gateway/tests/email-signing-links.integration.test.mjs
+      - name: Run three-signer email-link completion end-to-end regression
+        run: node --test drive-gateway/tests/email-signing-multi-signer-e2e.test.mjs
+      - name: Run signature recovery and environment compatibility regressions
+        run: node --test drive-gateway/tests/signature-recovery.test.mjs drive-gateway/tests/production-crypto-integration.test.mjs
+      - name: Run signature distribution and signer-session regressions
+        run: node --test drive-gateway/tests/signature-distribution.test.mjs
       - name: Run forwarded email signer name matching regressions
         run: node --test drive-gateway/tests/forwarded-email-signer-name-match.test.mjs
       - name: Install frontend dependencies
