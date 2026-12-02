@@ -2141,7 +2141,7 @@ async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,s
   const isAdmin=claims.admin===true||admin.active===true||email===String(env.AUTHORIZED_DRIVE_EMAIL||"").trim().toLowerCase();
   const executive=roles.includes("executive director");
   const allowedRole=type==="EMPLOYEE"
-    ? roles.some(r=>["director human resources","hr manager","hr officer"].includes(r))||executive
+    ? roles.some(r=>["director of finance and administration","director finance and administration","dfa","director human resources","hr manager","hr officer"].includes(r))||executive
     : roles.some(r=>["board secretary","secretary to the board"].includes(r))||executive;
   const targetUid=String(target.uid||recordId||"").trim();
   const targetEmail=String(target.email||"").trim().toLowerCase();
