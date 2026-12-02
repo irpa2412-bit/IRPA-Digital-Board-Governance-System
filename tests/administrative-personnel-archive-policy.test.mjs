@@ -70,7 +70,7 @@ test("administrative profiles and personnel archives require the registered Fire
 test("employee payroll and payment trace preserve the employee register UID",async()=>{
  const payments=await read("../src/pages/EmployeePayments.jsx");
  const finance=await read("../src/pages/FinancePortfolio.jsx");
- assert.match(payments,/employeeUid:profile\.uid/);
+ assert.match(payments,/employeeUid:registeredUid/);
  assert.match(payments,/registeredUid!==authenticatedUid/);
  assert.match(finance,/employeeUid:r\.employeeUid\|\|null/);
  assert.match(finance,/employeeEmail:r\.employeeEmail\|\|null/);
