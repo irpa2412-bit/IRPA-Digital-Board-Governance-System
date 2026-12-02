@@ -17,7 +17,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  const uid=auth.currentUser?.uid||user?.uid||"";
  const roles=roleValues(selectedAuthority,profile?.role,profile?.roles,profile?.assignedRoles,employee?.role,employee?.roles,employee?.assignedRoles);
  const isExecutive=roles.includes("Executive Director");
- const canEmployee=admin||isExecutive||roles.some(r=>["Director Human Resources","HR Manager","HR Officer"].includes(r));
+ const canEmployee=admin||isExecutive||roles.some(r=>["Director Finance and Administration","Director of Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"].includes(r));
  const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
  const permitted=canEmployee||canBoard;
  const sourceRecords=selectedType==="EMPLOYEE"?employees:members;
@@ -31,7 +31,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  }).sort((a,b)=>clean(a.name).localeCompare(clean(b.name))),[sourceRecords,selectedType,uid,search]);
  async function load(){
    setError("");
-   if(!permitted){setError("This administrative records workspace is restricted to designated HR records custodians, the Board Secretary, Executive Director and system administrators.");return}
+   if(!permitted){setError("This administrative records workspace is restricted to Director of Finance and Administration (interim HR custodian), designated HR records custodians, the Board Secretary, Executive Director and system administrators.");return}
    try{
      const [e,m]=await Promise.all([canEmployee?getDocs(collection(db,"employees")):Promise.resolve({docs:[]}),canBoard?getDocs(collection(db,"members")):Promise.resolve({docs:[]})]);
      setEmployees(e.docs.map(d=>({id:d.id,...d.data()})));
@@ -62,7 +62,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        department:clean(record.department),unit:clean(record.unit),appointmentDate:clean(record.appointmentDate||record.startDate),
        tenureStart:clean(record.termStart||record.startDate),tenureEnd:clean(record.termEnd),
        status:clean(record.status||record.employmentStatus||"Active"),nationality:clean(record.nationality),
-       custodian:type==="BOARD_MEMBER"?"Board Secretary":"Designated HR Records Custodian",
+       custodian:type==="BOARD_MEMBER"?"Board Secretary":"Director of Finance and Administration (interim HR custodian)",
        sourceRegister:type==="BOARD_MEMBER"?"members":"employees",updatedAt:serverTimestamp()
      };
      if(!snap.exists())await setDoc(refDoc,{...base,createdAt:serverTimestamp(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});
