@@ -112,7 +112,7 @@ jobs:
         run: |
           set -euo pipefail
           npm audit --json > npm-audit.json || audit_status=$?
-          node -e 'const r=require("./npm-audit.json"); const v=r.metadata?.vulnerabilities||{}; console.log(JSON.stringify({counts:{critical:v.critical||0,high:v.high||0,moderate:v.moderate||0,low:v.low||0},packages:Object.entries(r.vulnerabilities||{}).map(([name,item])=>({name,severity:item.severity,range:item.range,fixAvailable:item.fixAvailable}))},null,2)); if((v.critical||0)+(v.high||0)>0) process.exit(1);'
+          node -e 'const r=require("./npm-audit.json"); if(!r.metadata?.vulnerabilities) throw new Error("npm audit did not return a valid vulnerability report"); const v=r.metadata.vulnerabilities; console.log(JSON.stringify({counts:{critical:v.critical||0,high:v.high||0,moderate:v.moderate||0,low:v.low||0},packages:Object.entries(r.vulnerabilities||{}).map(([name,item])=>({name,severity:item.severity,range:item.range,fixAvailable:item.fixAvailable,via:item.via?.map(x=>typeof x==="string"?x:x.title)}))},null,2)); if((v.critical||0)+(v.high||0)>0) process.exit(1);'
       - name: Upload dependency audit report
         if: always()
         uses: actions/upload-artifact@v4
