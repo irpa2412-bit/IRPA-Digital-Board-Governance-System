@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const script = readFileSync(new URL("../functions/scripts/audit-research-field-sources.cjs", import.meta.url), "utf8");
-const workflow = readFileSync(new URL("../.github/workflows/research-field-source-audit.yml", import.meta.url), "utf8");\nconst preview = readFileSync(new URL("../.github/workflows/firestore-production-preview.yml", import.meta.url), "utf8");
+const workflow = readFileSync(new URL("../.github/workflows/research-field-source-audit.yml", import.meta.url), "utf8");
+const preview = readFileSync(new URL("../.github/workflows/firestore-production-preview.yml", import.meta.url), "utf8");
 
 test("production field-source audit performs Firestore reads only", () => {
   assert.match(script, /\.get\(\)/);
