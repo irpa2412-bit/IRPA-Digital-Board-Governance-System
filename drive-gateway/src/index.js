@@ -2167,7 +2167,8 @@ async function provisionAdministrativePersonnelArchive(request,env){
   if(!authz.allowed)return json({ok:false,error:authz.reason},403,corsHeaders(request));
   const accessToken=await getDriveAccessToken(env);
   const rootId=await findOrCreateFolder(env,accessToken,getDriveRootFolderName(env));
-  const archiveRoot=await findOrCreateFolder(env,accessToken,"HR Google Drive Archive",rootId,{irpaPersonnelArchiveRoot:true,purpose:"IRPA Administrative Personnel Archives",archiveAccess:"Restricted"});
+  const archiveRootName=recordType==="EMPLOYEE"?"HR Google Drive Archive":"Board Members Archive";
+  const archiveRoot=await findOrCreateFolder(env,accessToken,archiveRootName,rootId,{irpaPersonnelArchiveRoot:true,purpose:"IRPA Administrative Personnel Archives",recordType,archiveAccess:"Restricted",custodian:recordType==="EMPLOYEE"?"HR Records Custodian":"Board Secretary"});
   const categoryName=recordType==="EMPLOYEE"?"Employees":"Board Members";
   const categoryId=await findOrCreateFolder(env,accessToken,categoryName,archiveRoot,{irpaPersonnelArchiveCategory:true,recordType,archiveAccess:"Restricted",custodian:recordType==="EMPLOYEE"?"HR Records Custodian":"Board Secretary"});
   const registrationNumber=cleanName(data.registrationNumber||recordId);
@@ -2181,7 +2182,7 @@ async function provisionAdministrativePersonnelArchive(request,env){
   const folder=await driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(folderId)+"?fields=id,name,mimeType,description,trashed,parents");
   const desc=parseDescription(folder.description);
   if(folder.mimeType!=="application/vnd.google-apps.folder"||folder.trashed||desc.irpaPersonnelArchive!==true||desc.recordType!==recordType||String(desc.recordId)!==recordId||String(desc.subjectUid)!==subjectUid||!(folder.parents||[]).includes(categoryId))return json({ok:false,error:"The restricted personnel archive folder failed ownership and classification verification."},409,corsHeaders(request));
-  return json({ok:true,recordType,recordId,folderId,folderName,archivePath:getDriveRootFolderName(env)+"/HR Google Drive Archive/"+categoryName+"/"+folderName,storageProvider:"Google Drive",custodian:desc.custodian,profileOwnerSharing:false},200,corsHeaders(request));
+  return json({ok:true,recordType,recordId,folderId,folderName,archivePath:getDriveRootFolderName(env)+"/"+archiveRootName+"/"+categoryName+"/"+folderName,storageProvider:"Google Drive",custodian:desc.custodian,profileOwnerSharing:false},200,corsHeaders(request));
 }
 
 async function provisionCommunicationMediaArchive(request, env) {
