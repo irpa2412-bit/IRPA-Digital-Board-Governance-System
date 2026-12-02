@@ -1,5 +1,6 @@
 /* Shared workspace search — available in every authenticated IRPA portal. */
 .irpa-global-search{
+  order:3;
   position:relative;
   z-index:80;
   display:flex;
