@@ -206,7 +206,7 @@ function memberModules(p,e,selectedAuthority){
   m.push(...departmental);
   // IT is a departmental extension, not a replacement for the common member gateway.
   if(IT_ROLES.includes(selected))m.push(...IT_OPERATIONS_MODULES);
-  if(GIS_MAPPING_ROLES.includes(selected)||["GIS Unit","Geographic Information Systems"].includes(department)||["GIS & Remote Sensing Unit","GPS Field Data Unit","Spatial Data Management Unit"].includes(authorityProfile?.unit||authorityEmployee?.unit))m.push("GIS Mapping");
+  if(selected.toUpperCase()==="ADMINISTRATOR"||GIS_MAPPING_ROLES.includes(selected)||["GIS Unit","Geographic Information Systems"].includes(department)||["GIS & Remote Sensing Unit","GPS Field Data Unit","Spatial Data Management Unit"].includes(authorityProfile?.unit||authorityEmployee?.unit))m.push("GIS Mapping");
   if(RESEARCH_AUTHORITY_ROLES.includes(selected))return[...new Set([...m,"Authorization & Approvals"])].filter(Boolean);
   // Preserve legacy Finance/HR role recognition where an older record lacks department metadata.
   if(isFinancePortalMember(authorityProfile,authorityEmployee))m.push("Finance Portfolio","Employee Payments","Reports","Audit Trail");
