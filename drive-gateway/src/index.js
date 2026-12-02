@@ -2121,7 +2121,7 @@ async function authorizeCommunicationMediaDownload(env,claims){
 
 async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,subjectEmail){
   const type=String(recordType||"").trim().toUpperCase();
-  if(!["EMPLOYEE","BOARD_MEMBER","MEMBER"].includes(type))return{allowed:false,reason:"A valid personnel record type is required."};
+  if(!["EMPLOYEE","BOARD_MEMBER"].includes(type))return{allowed:false,reason:"A valid personnel record type is required."};
   const uid=String(claims?.user_id||"").trim();
   const email=String(claims?.email||"").trim().toLowerCase();
   if(!uid)return{allowed:false,reason:"Authenticated institutional identity is required."};
@@ -2142,19 +2142,17 @@ async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,s
   const executive=roles.includes("executive director");
   const allowedRole=type==="EMPLOYEE"
     ? roles.some(r=>["director of finance and administration","director finance and administration","dfa","director human resources","hr manager","hr officer"].includes(r))||executive
-    : type==="BOARD_MEMBER"
-      ? roles.some(r=>["board secretary","secretary to the board"].includes(r))||executive
-      : executive;
+    : roles.some(r=>["board secretary","secretary to the board"].includes(r))||executive;
   const targetUid=String(target.uid||"").trim();
   const targetEmail=String(target.email||"").trim().toLowerCase();
   if(!targetUid)return{allowed:false,reason:"The authoritative institutional register does not yet contain a verified Firebase Authentication UID. Reconcile the registered identity before provisioning an administrative archive."};
   if(subjectUid&&String(subjectUid).trim()!==targetUid)return{allowed:false,reason:"The requested subject UID does not match the authoritative institutional register."};
   if(subjectEmail&&targetEmail&&String(subjectEmail).trim().toLowerCase()!==targetEmail)return{allowed:false,reason:"The requested subject email does not match the authoritative institutional register."};
   if(uid===targetUid||(email&&email===targetEmail))return{allowed:false,reason:"Profile owners cannot administer their own administrative profile or archive."};
-  if(!isAdmin&&(!active||!allowedRole))return{allowed:false,reason:type==="EMPLOYEE"?"HR records custodian authorization is required.":type==="BOARD_MEMBER"?"Board Secretary authorization is required.":"Executive Director authorization is required for Member administrative archives."};
+  if(!isAdmin&&(!active||!allowedRole))return{allowed:false,reason:type==="EMPLOYEE"?"HR records custodian authorization is required.":"Board Secretary authorization is required."};
   if(type==="BOARD_MEMBER"&&!(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"The selected record is not a Board Member register entry."};
   if(type==="EMPLOYEE"&&(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"A Board Member record cannot be stored in the employee HR archive."};
-  if(type==="MEMBER"&&(target.boardMember===true||target.role==="Board Member"||target.boardPosition||!(target.role==="Member"||target.memberType)))return{allowed:false,reason:"The selected record is not a General Member register entry."};
+  
   return{allowed:true,uid,adminToken,target};
 }
 
@@ -2171,14 +2169,12 @@ async function provisionAdministrativePersonnelArchive(request,env){
   if(!authz.allowed)return json({ok:false,error:authz.reason},403,corsHeaders(request));
   const accessToken=await getDriveAccessToken(env);
   const rootId=await findOrCreateFolder(env,accessToken,getDriveRootFolderName(env));
-  const archiveRootName=recordType==="MEMBER"?"Members Archive":"HR Google Drive Archive";
-  const archiveRoot=await findOrCreateFolder(env,accessToken,archiveRootName,rootId,{irpaPersonnelArchiveRoot:true,purpose:recordType==="MEMBER"?"IRPA Restricted Membership Archives":"IRPA Administrative Personnel Archives",archiveAccess:"Restricted"});
-  const categoryName=recordType==="EMPLOYEE"?"Employees":recordType==="MEMBER"?"Members":"Board Members";
-  const custodian=recordType==="EMPLOYEE"?"Director of Finance and Administration (interim HR custodian)":recordType==="MEMBER"?"Executive Director":"Board Secretary";
+  const archiveRoot=await findOrCreateFolder(env,accessToken,"HR Google Drive Archive",rootId,{irpaPersonnelArchiveRoot:true,purpose:"IRPA Administrative Personnel Archives",archiveAccess:"Restricted"});
+  const categoryName=recordType==="EMPLOYEE"?"Employees":"Board Members";
+  const custodian=recordType==="EMPLOYEE"?"Director of Finance and Administration (interim HR custodian)":"Board Secretary";
   const categoryId=await findOrCreateFolder(env,accessToken,categoryName,archiveRoot,{irpaPersonnelArchiveCategory:true,recordType,archiveAccess:"Restricted",custodian});
   const registrationNumber=cleanName(data.registrationNumber||recordId);
-  const folderPrefix=recordType==="EMPLOYEE"?"EMP-":recordType==="MEMBER"?"MEM-":"BOARD-";
-  const folderName="IRPA-"+folderPrefix+cleanName(registrationNumber)+"-"+recordId;
+  const folderName="IRPA-"+(recordType==="EMPLOYEE"?"EMP-":"BOARD-")+cleanName(registrationNumber)+"-"+recordId;
   const folderId=await findOrCreateFolder(env,accessToken,folderName,categoryId,{
     irpaPersonnelArchive:true,purpose:"IRPA Administrative Personnel Archive",recordType,recordId,
     subjectUid,subjectEmail,displayName:cleanName(data.displayName||registrationNumber),
@@ -2188,7 +2184,7 @@ async function provisionAdministrativePersonnelArchive(request,env){
   const folder=await driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(folderId)+"?fields=id,name,mimeType,description,trashed,parents");
   const desc=parseDescription(folder.description);
   if(folder.mimeType!=="application/vnd.google-apps.folder"||folder.trashed||desc.irpaPersonnelArchive!==true||desc.recordType!==recordType||String(desc.recordId)!==recordId||String(desc.subjectUid)!==subjectUid||!(folder.parents||[]).includes(categoryId))return json({ok:false,error:"The restricted personnel archive folder failed ownership and classification verification."},409,corsHeaders(request));
-  return json({ok:true,recordType,recordId,folderId,folderName,archivePath:getDriveRootFolderName(env)+"/"+archiveRootName+"/"+categoryName+"/"+folderName,storageProvider:"Google Drive",custodian:desc.custodian,profileOwnerSharing:false},200,corsHeaders(request));
+  return json({ok:true,recordType,recordId,folderId,folderName,archivePath:getDriveRootFolderName(env)+"/HR Google Drive Archive/"+categoryName+"/"+folderName,storageProvider:"Google Drive",custodian:desc.custodian,profileOwnerSharing:false},200,corsHeaders(request));
 }
 
 async function provisionCommunicationMediaArchive(request, env) {
