@@ -29,7 +29,7 @@ test("employee and Board Member archive folders are restricted and assigned to t
  assert.match(worker,/HR Google Drive Archive/);
  assert.match(worker,/custodian:recordType==="EMPLOYEE"\?"HR Records Custodian":"Board Secretary"/);
  assert.match(worker,/profileOwnerSharing:false/);
- assert.match(worker,/purpose==="IRPA Personnel Archive"/);
+ assert.match(worker,/purpose\s*===\s*"IRPA Personnel Archive"/);
  assert.match(worker,/Profile owners cannot administer their own administrative profile or archive/);
 });
 
