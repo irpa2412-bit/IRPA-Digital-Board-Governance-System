@@ -3,7 +3,7 @@ const { initializeApp, deleteApp } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 
 const projectId = "demo-irpa-dgbs";
-const app = initializeApp({ projectId }, "workspace-search-emulator-tests");
+const app = initializeApp({ projectId });
 const db = getFirestore(app);
 const { resolveActiveAuthorities, searchWorkspaceIndex } = require("./workspaceSearch")._test;
 
