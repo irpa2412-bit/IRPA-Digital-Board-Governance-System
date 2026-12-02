@@ -27,7 +27,7 @@ test("employee and Board Member archive folders are restricted and assigned to t
  const worker=await read("../drive-gateway/src/index.js");
  assert.match(worker,/\/api\/personnel-archive\/provision/);
  assert.match(worker,/HR Google Drive Archive/);
- assert.match(worker,/custodian:recordType==="EMPLOYEE"\?"HR Records Custodian":"Board Secretary"/);
+ assert.match(worker,/custodian:recordType==="EMPLOYEE"\?"Director of Finance and Administration \(interim HR custodian\)":"Board Secretary"/);
  assert.match(worker,/profileOwnerSharing:false/);
  assert.match(worker,/purpose\s*===\s*"IRPA Personnel Archive"/);
  assert.match(worker,/Profile owners cannot administer their own administrative profile or archive/);
