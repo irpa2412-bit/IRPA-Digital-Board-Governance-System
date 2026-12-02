@@ -1,6 +1,9 @@
 name: Global Workspace Search and GIS Validation
 
 on:
+  push:
+    branches: [repair/global-search-gis-acceptance-20261202]
+    paths:
   pull_request:
     branches: [main]
     paths:
