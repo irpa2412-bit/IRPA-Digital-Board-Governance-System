@@ -85,3 +85,22 @@ test("legacy administrative profile UID reconciliation is exact and refuses a co
  assert.match(page,/Automatic correction is blocked pending identity-conflict review/);
 });
 
+
+
+test("general Member records have their own restricted UID-linked administrative archive",async()=>{
+ const page=await read("../src/pages/AdministrativeProfiles.jsx");
+ const worker=await read("../drive-gateway/src/index.js");
+ assert.match(page,/const MEMBER_DOCS=/);
+ assert.match(page,/const canMember=admin\|\|isExecutive/);
+ assert.match(page,/selectedType===\"MEMBER\"&&isBoard/);
+ assert.match(page,/MEMBER ADMINISTRATIVE ARCHIVE/);
+ assert.match(worker,/\[\"EMPLOYEE\",\"BOARD_MEMBER\",\"MEMBER\"\]/);
+ assert.match(worker,/Members Archive/);
+ assert.match(worker,/Executive Director authorization is required for Member administrative archives/);
+});
+
+test("invitation activation binds the same authenticated UID to the authoritative Member and Employee registers",async()=>{
+ const workflow=await read("../src/firebase/invitationWorkflow.js");
+ assert.match(workflow,/updateRecord\(COLLECTIONS\.members, member\.id, \{uid/);
+ assert.match(workflow,/updateRecord\(COLLECTIONS\.employees, employee\.id, \{\s*uid/);
+});
