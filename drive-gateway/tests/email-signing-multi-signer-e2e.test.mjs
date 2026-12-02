@@ -82,6 +82,7 @@ test("three sequential email-link signers complete one document independently, i
     assert.ok(token, "the invitation must contain its signer-scoped token");
     const opened = await openEmailSigning(ctx, token, "198.51.100." + (40 + index));
     const fieldId = ["SIGNATURE-ONE", "SIGNATURE-TWO", "SIGNATURE-THREE"][index];
+    const savedField = (await ctx.meta.get("envelopes", created.envelopeId)).fields.find(field => field.fieldId === fieldId);
     const result = await sign(ctx, {
       token: opened.sessionToken,
       signature: { type: "drawn", value: PNG },
@@ -89,11 +90,11 @@ test("three sequential email-link signers complete one document independently, i
         fieldId,
         confirmed: true,
         page: 1,
-        x: 0.1 + index * 0.25,
-        y: 0.1,
-        width: 0.2,
-        height: 0.08,
-        coordinateSpace: "visible-page-fraction-v1",
+        x: savedField.x,
+        y: savedField.y,
+        width: savedField.width,
+        height: savedField.height,
+        coordinateSpace: savedField.coordinateSpace,
         value: PNG
       }],
       fieldValues: {},
