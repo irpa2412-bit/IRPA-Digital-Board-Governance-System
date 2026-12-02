@@ -21,7 +21,8 @@ export default function GISMappingPortal({profile,employee,admin=false,selectedA
  const [entries,setEntries]=useState([]),[selected,setSelected]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [form,setForm]=useState({project:"",activity:"",locationName:"",latitude:"",longitude:"",accuracy:"",recordedAt:localDateTime(Date.now()),fieldTeam:"",notes:""});
  const actorRole=clean(selectedAuthority||profile?.role||employee?.role);
- const canRecord=admin||ROLES.includes(actorRole)||[...roleValues(profile?.roles),...roleValues(employee?.roles)].some(r=>ROLES.includes(r));
+ const assignedUnit=clean(profile?.unit||employee?.unit);
+ const canRecord=admin||ROLES.includes(actorRole)||["GIS & Remote Sensing Unit","GPS Field Data Unit","Spatial Data Management Unit"].includes(assignedUnit)||[...roleValues(profile?.roles),...roleValues(employee?.roles)].some(r=>ROLES.includes(r));
  async function load(){
   setLoading(true);setError("");
   try{
