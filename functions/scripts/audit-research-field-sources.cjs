@@ -22,7 +22,7 @@ function gpsValuePresent(value) {
   return Boolean(value && typeof value === "object" && Object.keys(value).length);
 }
 
-function inspectCollection(name) {
+function safeFieldName(value) {\n  const key = String(value || "");\n  return /^[A-Za-z][A-Za-z0-9_.-]{0,79}$/.test(key) ? key : "[non-schema field key omitted]";\n}\n\nfunction inspectCollection(name) {
   return db.collection(name);
 }
 
@@ -49,17 +49,17 @@ async function auditCollection(name) {
     for (const snapshot of page.docs) {
       recordCount += 1;
       const data = snapshot.data() || {};
-      Object.keys(data).forEach(key => fieldNames.add(key));
+      Object.keys(data).forEach(key => fieldNames.add(safeFieldName(key)));
       const values = data.values && typeof data.values === "object" && !Array.isArray(data.values) ? data.values : {};
-      Object.keys(values).forEach(key => nestedValueFieldNames.add(key));
+      Object.keys(values).forEach(key => nestedValueFieldNames.add(safeFieldName(key)));
 
       for (const key of Object.keys(data)) {
-        if (CONSENT_KEYS.test(key)) consentFields.set(key, (consentFields.get(key) || 0) + 1);
-        if (RESTRICTION_KEYS.test(key)) restrictionFields.set(key, (restrictionFields.get(key) || 0) + 1);
+        if (CONSENT_KEYS.test(key)) consentFields.set(safeFieldName(key), (consentFields.get(safeFieldName(key)) || 0) + 1);
+        if (RESTRICTION_KEYS.test(key)) restrictionFields.set(safeFieldName(key), (restrictionFields.get(safeFieldName(key)) || 0) + 1);
       }
       for (const key of Object.keys(values)) {
-        if (CONSENT_KEYS.test(key)) consentFields.set("values." + key, (consentFields.get("values." + key) || 0) + 1);
-        if (RESTRICTION_KEYS.test(key)) restrictionFields.set("values." + key, (restrictionFields.get("values." + key) || 0) + 1);
+        if (CONSENT_KEYS.test(key)) consentFields.set("values." + safeFieldName(key), (consentFields.get("values." + safeFieldName(key)) || 0) + 1);
+        if (RESTRICTION_KEYS.test(key)) restrictionFields.set("values." + safeFieldName(key), (restrictionFields.get("values." + safeFieldName(key)) || 0) + 1);
       }
 
       const consentPresent = Object.keys(data).some(key => CONSENT_KEYS.test(key)) ||
