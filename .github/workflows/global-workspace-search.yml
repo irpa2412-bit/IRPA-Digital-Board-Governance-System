@@ -3,6 +3,13 @@ name: Global Workspace Search and GIS Validation
 on:
   push:
     branches: [repair/global-search-gis-acceptance-20261202]
+  workflow_dispatch:
+    inputs:
+      validation_scope:
+        description: "Confirm that this run validates the selected repair branch only; it does not deploy."
+        required: true
+        type: string
+        default: "PR validation only"
   pull_request:
     branches: [main]
     paths:
