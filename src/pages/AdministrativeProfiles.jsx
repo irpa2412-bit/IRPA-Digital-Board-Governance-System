@@ -8,6 +8,8 @@ const EMPLOYEE_DOCS=["Application","Curriculum Vitae","Academic / Professional Q
 const BOARD_DOCS=["Nomination / Appointment","Acceptance of Appointment","Professional Profile / CV","Qualifications","Board Tenure / Renewal","Conflict-of-Interest Declaration","Confidentiality Undertaking","Board Induction / Orientation","Attendance / Participation","Resignation / Replacement","Other Board Record"];
 const EMPLOYEE_REQUIRED=["Application","Curriculum Vitae","Academic / Professional Qualifications","Shortlisting Assessment","Interview Results","Selection Justification","Appointment Letter","Signed Employment Contract"];
 const BOARD_REQUIRED=["Nomination / Appointment","Acceptance of Appointment","Qualifications","Conflict-of-Interest Declaration","Confidentiality Undertaking"];
+const MEMBER_DOCS=["Membership Application","Registration / Approval","Membership Certificate","Identity / Eligibility Evidence","Membership Fee Record","Code of Conduct / Declaration","Renewal / Status Change","Official Correspondence","Other Membership Record"];
+const MEMBER_REQUIRED=["Membership Application","Registration / Approval"];
 const blank={particulars:"",physicalAddress:"",postalAddress:"",emailAddress:"",phone:"",registrationNumber:"",titleOccupation:"",institutionalDesignation:"",department:"",unit:"",appointmentDate:"",tenureStart:"",tenureEnd:"",status:"Active",nationality:"",notes:""};
 const clean=v=>String(v??"").trim();
 const safeId=v=>clean(v).replace(/[^A-Za-z0-9_-]/g,"-").slice(0,100);
@@ -20,11 +22,13 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  const isExecutive=roles.includes("Executive Director");
  const canEmployee=admin||isExecutive||roles.some(r=>["Director Finance and Administration","Director of Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"].includes(r));
  const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
- const permitted=canEmployee||canBoard;
+ const canMember=admin||isExecutive;
+ const permitted=canEmployee||canBoard||canMember;
  const sourceRecords=selectedType==="EMPLOYEE"?employees:members;
  const availableRecords=useMemo(()=>sourceRecords.filter(r=>{
    const isBoard=r.boardMember===true||r.role==="Board Member"||Boolean(r.boardPosition);
    if(selectedType==="BOARD_MEMBER"&&!isBoard)return false;
+   if(selectedType==="MEMBER"&&isBoard)return false;
    if(selectedType==="EMPLOYEE"&&isBoard)return false;
    const subjectUid=clean(r.uid);
    const subjectEmail=clean(r.email).toLowerCase();
@@ -34,13 +38,13 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    setError("");
    if(!permitted){setError("This administrative records workspace is restricted to Director of Finance and Administration (interim HR custodian), designated HR records custodians, the Board Secretary, Executive Director and system administrators.");return}
    try{
-     const [e,m]=await Promise.all([canEmployee?getDocs(collection(db,"employees")):Promise.resolve({docs:[]}),canBoard?getDocs(collection(db,"members")):Promise.resolve({docs:[]})]);
+     const [e,m]=await Promise.all([canEmployee?getDocs(collection(db,"employees")):Promise.resolve({docs:[]}),(canBoard||canMember)?getDocs(collection(db,"members")):Promise.resolve({docs:[]})]);
      setEmployees(e.docs.map(d=>({id:d.id,...d.data()})));
      setMembers(m.docs.map(d=>({id:d.id,...d.data()})));
      const profileFilters=[where("subjectUid","!=",uid),where("subjectEmail","!=",clean(auth.currentUser?.email).toLowerCase())];
      const q=canEmployee&&canBoard?query(collection(db,"administrativeProfiles"),...profileFilters):query(collection(db,"administrativeProfiles"),...profileFilters,where("recordType","==",canBoard?"BOARD_MEMBER":"EMPLOYEE"));
      const p=await getDocs(q);
-     setProfiles(p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>clean(x.subjectUid)!==uid&&clean(x.subjectRecordId)!==uid&&((x.recordType==="EMPLOYEE"&&canEmployee)||(x.recordType==="BOARD_MEMBER"&&canBoard))));
+     setProfiles(p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>clean(x.subjectUid)!==uid&&clean(x.subjectRecordId)!==uid&&((x.recordType==="EMPLOYEE"&&canEmployee)||(x.recordType==="BOARD_MEMBER"&&canBoard)||(x.recordType==="MEMBER"&&canMember))));
    }catch(e){setError(e?.message||"Unable to load administrative personnel registers.");}
  }
  useEffect(()=>{if(canBoard&&!canEmployee)setSelectedType("BOARD_MEMBER");else if(canEmployee&&!canBoard)setSelectedType("EMPLOYEE");},[canEmployee,canBoard]);
@@ -60,19 +64,19 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        particulars:clean(record.name),physicalAddress:clean(record.address||record.physicalAddress),
        postalAddress:clean(record.postalAddress),emailAddress:clean(record.email).toLowerCase(),phone:clean(record.phone),
        registrationNumber:clean(type==="EMPLOYEE"?record.employeeNumber:record.memberNumber),
-       titleOccupation:clean(record.occupation||record.profession||record.title),
-       institutionalDesignation:clean(type==="EMPLOYEE"?record.role:(record.boardPosition||record.role)),
+       titleOccupation:clean(type==="MEMBER"?(record.memberType||"Member"):(record.occupation||record.profession||record.title)),
+       institutionalDesignation:clean(type==="EMPLOYEE"?record.role:(type==="MEMBER"?"Member":(record.boardPosition||record.role))),
        department:clean(record.department),unit:clean(record.unit),appointmentDate:clean(record.appointmentDate||record.startDate),
        tenureStart:clean(record.termStart||record.startDate),tenureEnd:clean(record.termEnd),
        status:clean(record.status||record.employmentStatus||"Active"),nationality:clean(record.nationality),
-       custodian:type==="BOARD_MEMBER"?"Board Secretary":"Director of Finance and Administration (interim HR custodian)",
-       sourceRegister:type==="BOARD_MEMBER"?"members":"employees",updatedAt:serverTimestamp()
+       custodian:type==="BOARD_MEMBER"?"Board Secretary":type==="MEMBER"?"Executive Director / System Administrator":"Director of Finance and Administration (interim HR custodian)",
+       sourceRegister:type==="EMPLOYEE"?"employees":"members",updatedAt:serverTimestamp()
      };
      if(!snap.exists())await setDoc(refDoc,{...base,createdAt:serverTimestamp(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});
      else{
        const storedUid=clean(snap.data()?.subjectUid);
        if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
-       if(storedUid!==subjectUid)await setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true});
+       if(storedUid!==subjectUid)await setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="EMPLOYEE"?"employees":"members"},{merge:true});
      }
      const latest=await getDoc(refDoc);
      const value={id,...latest.data()};
@@ -135,18 +139,18 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  return <div className="page members-personnel-page">
   <div className="page-header"><div><span className="eyebrow">RESTRICTED INSTITUTIONAL RECORDS</span><h1>Administrative Profiles &amp; Archives</h1><p>Separate administrative records. Existing member and employee workspaces are not modified by this module.</p></div></div>
   <div className="panel"><div className="panel-header"><div><h2>Administrative record directory</h2><span>Profile owners are excluded from their own administrative records and archives.</span></div></div>
-   <div className="form-grid"><div className="form-field"><label>Record category</label><select value={selectedType} onChange={e=>{setSelectedType(e.target.value);setSelectedRecord("");setSelectedProfile(null);setDocuments([])}}><option value="EMPLOYEE" disabled={!canEmployee}>Employee HR records</option><option value="BOARD_MEMBER" disabled={!canBoard}>Board Member records</option></select></div><div className="form-field"><label>Search register</label><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name, number, designation or email"/></div><div className="form-field"><label>Individual</label><select value={selectedRecord} onChange={e=>{setSelectedRecord(e.target.value);const r=availableRecords.find(x=>x.id===e.target.value);if(r)chooseRecord(r)}}><option value="">Select a person</option>{availableRecords.map(r=><option key={r.id} value={r.id}>{clean(r.name)||"Unnamed"} · {clean(selectedType==="EMPLOYEE"?r.employeeNumber:r.memberNumber)||r.id} · {clean(r.role||r.boardPosition)}</option>)}</select></div></div>
-   {selectedProfile&&<div className="auth-message" style={{marginTop:12}}><strong>{selectedProfile.recordType==="BOARD_MEMBER"?"BOARD MEMBER ARCHIVE":"EMPLOYEE HR ARCHIVE"}</strong><span style={{display:"block"}}>Registered Firebase UID: <strong>{selectedProfile.subjectUid||"UID NOT VERIFIED"}</strong></span><span style={{display:"block"}}>Records custodian: {selectedProfile.custodian}. Archive status: {selectedProfile.archiveStatus||"Not yet provisioned"}.</span></div>}
+   <div className="form-grid"><div className="form-field"><label>Record category</label><select value={selectedType} onChange={e=>{setSelectedType(e.target.value);setSelectedRecord("");setSelectedProfile(null);setDocuments([])}}><option value="EMPLOYEE" disabled={!canEmployee}>Employee HR records</option><option value="MEMBER" disabled={!canMember}>General Member records</option><option value="BOARD_MEMBER" disabled={!canBoard}>Board Member records</option></select></div><div className="form-field"><label>Search register</label><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name, number, designation or email"/></div><div className="form-field"><label>Individual</label><select value={selectedRecord} onChange={e=>{setSelectedRecord(e.target.value);const r=availableRecords.find(x=>x.id===e.target.value);if(r)chooseRecord(r)}}><option value="">Select a person</option>{availableRecords.map(r=><option key={r.id} value={r.id}>{clean(r.name)||"Unnamed"} · {clean(selectedType==="EMPLOYEE"?r.employeeNumber:r.memberNumber)||r.id} · {clean(r.role||r.boardPosition)}</option>)}</select></div></div>
+   {selectedProfile&&<div className="auth-message" style={{marginTop:12}}><strong>{selectedProfile.recordType==="BOARD_MEMBER"?"BOARD MEMBER ARCHIVE":selectedProfile.recordType==="MEMBER"?"MEMBER ADMINISTRATIVE ARCHIVE":"EMPLOYEE HR ARCHIVE"}</strong><span style={{display:"block"}}>Registered Firebase UID: <strong>{selectedProfile.subjectUid||"UID NOT VERIFIED"}</strong></span><span style={{display:"block"}}>Records custodian: {selectedProfile.custodian}. Archive status: {selectedProfile.archiveStatus||"Not yet provisioned"}.</span></div>}
   </div>
   {selectedProfile&&<><div className="panel"><h2>Administrative particulars</h2><p className="panel-description">These fields belong to the administrative record layer only.</p>
    <form onSubmit={saveProfile}><div className="form-grid">
-    {[[ "particulars","Particulars / Full legal name"],["physicalAddress","Physical address"],["postalAddress","Postal address"],["emailAddress","Contact email address"],["phone","Telephone / mobile"],["registrationNumber",selectedProfile.recordType==="EMPLOYEE"?"Employment number":"Board registration number"],["titleOccupation","Title / occupation"],["institutionalDesignation","Institutional designation / Board position"],["department","Department"],["unit","Unit"],["appointmentDate","Appointment date"],["tenureStart","Employment / tenure start"],["tenureEnd","Employment / tenure end"],["nationality","Nationality"]].map(([key,label])=><div className="form-field" key={key}><label>{label}</label><input value={form[key]||""} onChange={e=>setForm(old=>({...old,[key]:e.target.value}))}/></div>)}
+    {[[ "particulars","Particulars / Full legal name"],["physicalAddress","Physical address"],["postalAddress","Postal address"],["emailAddress","Contact email address"],["phone","Telephone / mobile"],["registrationNumber",selectedProfile.recordType==="EMPLOYEE"?"Employment number":selectedProfile.recordType==="MEMBER"?"Member registration number":"Board registration number"],["titleOccupation","Title / occupation"],["institutionalDesignation","Institutional designation / Board position"],["department","Department"],["unit","Unit"],["appointmentDate","Appointment date"],["tenureStart","Employment / tenure start"],["tenureEnd","Employment / tenure end"],["nationality","Nationality"]].map(([key,label])=><div className="form-field" key={key}><label>{label}</label><input value={form[key]||""} onChange={e=>setForm(old=>({...old,[key]:e.target.value}))}/></div>)}
     <div className="form-field"><label>Status</label><select value={form.status} onChange={e=>setForm(old=>({...old,status:e.target.value}))}><option>Active</option><option>Suspended</option><option>Former</option><option>Archived</option></select></div><div className="form-field"><label>Other relevant administrative requirements</label><textarea rows={3} value={form.notes} onChange={e=>setForm(old=>({...old,notes:e.target.value}))}/></div>
    </div><button type="submit" disabled={busy}>Save administrative particulars</button></form>
   </div>
   <div className="panel"><h2>{selectedProfile.recordType==="BOARD_MEMBER"?"Board Member archive":"Employee HR archive"}</h2><p className="panel-description">Files are stored in the restricted IRPA Google Drive Archive. They are not shared with profile owners.</p>
-   <form onSubmit={uploadDocument}><div className="form-grid"><div className="form-field"><label>Document category</label><select value={docType} onChange={e=>setDocType(e.target.value)} required><option value="">Select document type</option>{(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_DOCS:BOARD_DOCS).map(x=><option key={x}>{x}</option>)}</select></div><div className="form-field"><label>Document file (maximum 10 MB)</label><input type="file" onChange={e=>setFile(e.target.files?.[0]||null)} required/></div></div><button type="submit" disabled={busy||!file||!docType}>{busy?"Processing…":"Upload to Google Drive Archive"}</button></form>
-   <div className="panel" style={{marginTop:14}}><h3>Required-record completeness</h3><p>{(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_REQUIRED:BOARD_REQUIRED).filter(category=>documents.some(d=>d.documentCategory===category)).length} of {(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_REQUIRED:BOARD_REQUIRED).length} core records uploaded.</p><div className="form-grid">{(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_REQUIRED:BOARD_REQUIRED).map(category=><div key={category}><strong>{documents.some(d=>d.documentCategory===category)?"✓ ":"○ "}{category}</strong><small style={{display:"block"}}>{documents.some(d=>d.documentCategory===category)?"Record uploaded":"Record outstanding"}</small></div>)}</div></div>
+   <form onSubmit={uploadDocument}><div className="form-grid"><div className="form-field"><label>Document category</label><select value={docType} onChange={e=>setDocType(e.target.value)} required><option value="">Select document type</option>{(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_DOCS:selectedProfile.recordType==="MEMBER"?MEMBER_DOCS:BOARD_DOCS).map(x=><option key={x}>{x}</option>)}</select></div><div className="form-field"><label>Document file (maximum 10 MB)</label><input type="file" onChange={e=>setFile(e.target.files?.[0]||null)} required/></div></div><button type="submit" disabled={busy||!file||!docType}>{busy?"Processing…":"Upload to Google Drive Archive"}</button></form>
+   <div className="panel" style={{marginTop:14}}><h3>Required-record completeness</h3><p>{(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_REQUIRED:selectedProfile.recordType==="MEMBER"?MEMBER_REQUIRED:BOARD_REQUIRED).filter(category=>documents.some(d=>d.documentCategory===category)).length} of {(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_REQUIRED:selectedProfile.recordType==="MEMBER"?MEMBER_REQUIRED:BOARD_REQUIRED).length} core records uploaded.</p><div className="form-grid">{(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_REQUIRED:selectedProfile.recordType==="MEMBER"?MEMBER_REQUIRED:BOARD_REQUIRED).map(category=><div key={category}><strong>{documents.some(d=>d.documentCategory===category)?"✓ ":"○ "}{category}</strong><small style={{display:"block"}}>{documents.some(d=>d.documentCategory===category)?"Record uploaded":"Record outstanding"}</small></div>)}</div></div>
    {documents.length>0?<div className="table-wrap"><table><thead><tr><th>Document</th><th>Category</th><th>Size</th><th>Uploaded</th><th>Action</th></tr></thead><tbody>{documents.map(d=><tr key={d.id}><td>{d.title||d.fileName}</td><td>{d.documentCategory}</td><td>{Math.ceil(Number(d.fileSize||0)/1024)} KB</td><td>{d.uploadedAt?new Date(d.uploadedAt).toLocaleString():"—"}</td><td><button type="button" className="secondary-button" onClick={()=>downloadDocument(d)} disabled={busy}>Retrieve securely</button></td></tr>)}</tbody></table></div>:<p>No documents have been registered in this administrative archive yet.</p>}
   </div></>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}{message&&<div className="success-message action-feedback" role="status">{message}</div>}
