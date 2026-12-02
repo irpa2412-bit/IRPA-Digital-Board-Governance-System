@@ -2145,6 +2145,7 @@ async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,s
     : roles.some(r=>["board secretary","secretary to the board"].includes(r))||executive;
   const targetUid=String(target.uid||recordId||"").trim();
   const targetEmail=String(target.email||"").trim().toLowerCase();
+  if(!target.uid&&!targetEmail)return{allowed:false,reason:"The institutional register lacks a verified UID or email for profile-owner exclusion."};
   if(subjectUid&&String(subjectUid).trim()!==targetUid)return{allowed:false,reason:"The requested subject UID does not match the authoritative institutional register."};
   if(subjectEmail&&targetEmail&&String(subjectEmail).trim().toLowerCase()!==targetEmail)return{allowed:false,reason:"The requested subject email does not match the authoritative institutional register."};
   if(uid===targetUid||uid===String(recordId||"").trim()||(email&&email===targetEmail))return{allowed:false,reason:"Profile owners cannot administer their own administrative profile or archive."};
