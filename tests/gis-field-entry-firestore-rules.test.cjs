@@ -58,3 +58,16 @@ test("GPS field entries are immutable and cannot be deleted, including by admini
  await assertSucceeds(dbFor("admin-user").doc("gisFieldEntries/immutable").get());
  await assertSucceeds(dbFor("admin-user").doc("gisFieldEntries/admin-created").set(entry("admin-user",{createdByRole:"Administrator"})));
 });
+
+test("workspace search projections are never directly readable or writable by browser clients",async()=>{
+ await env.withSecurityRulesDisabled(async context=>{
+  await context.firestore().doc("workspaceSearchIndex/gis-officer/authorities/IRPA-AUTH-GIS-OFFICER/entries/private").set({
+   principalUid:"gis-officer",authorityId:"IRPA-AUTH-GIS-OFFICER",approvedForSearch:true,
+   resultType:"document",title:"Private indexed title",approvedSnippet:"Private indexed snippet",
+   route:"/documents/private",searchTokens:["private"]
+  });
+ });
+ const ref=dbFor("gis-officer").doc("workspaceSearchIndex/gis-officer/authorities/IRPA-AUTH-GIS-OFFICER/entries/private");
+ await assertFails(ref.get());
+ await assertFails(ref.set({title:"client injection"}));
+});
