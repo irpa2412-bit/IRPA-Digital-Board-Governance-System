@@ -35,7 +35,7 @@ try {
     assert.deepEqual(pageErrors, [], "application emitted uncaught browser exceptions");
     await page.close();
   }
-  process.stdout.write("PASS: authenticated workspace application booted in desktop and mobile Chromium viewports using Firebase emulator mode.\n");
+  process.stdout.write("PASS: application entry point rendered without uncaught browser errors in desktop and mobile Chromium viewports using Firebase emulator configuration.\n");
 } finally {
   await browser?.close();
   server.kill("SIGTERM");
