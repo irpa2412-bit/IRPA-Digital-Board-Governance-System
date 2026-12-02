@@ -1,0 +1,58 @@
+name: Privacy-preserving production research field-source audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_research_field_source_audit:
+        description: "Type exactly AUDIT FIELD SOURCES to run a metadata-only read of researchSubmissions and researchObservations"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: irpa-research-field-source-audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Aggregate research field-source metadata (no personal data)
+    if: github.event_name == 'workflow_dispatch' && inputs.confirm_research_field_source_audit == 'AUDIT FIELD SOURCES'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Authenticate to the production Firebase project
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          project_id: irpa-digital-board-governance
+      - name: Install Firebase Admin SDK
+        run: npm install --prefix functions --no-package-lock --no-save firebase-admin@^13.5.0
+      - name: Audit research field sources without emitting personal data
+        env:
+          GCLOUD_PROJECT: irpa-digital-board-governance
+        run: node functions/scripts/audit-research-field-sources.cjs | tee research-field-source-audit.json
+      - name: Publish aggregate-only audit report
+        if: always()
+        run: |
+          {
+            echo "## Production research field-source audit"
+            echo "Project: irpa-digital-board-governance"
+            echo "Collections: researchSubmissions and researchObservations"
+            echo "Output contains field names and aggregate counts only; no document IDs, names, emails, phone numbers, values or free text."
+            echo '___JSON_START___'
+            cat research-field-source-audit.json 2>/dev/null || echo "No report was generated."
+            echo '___JSON_END___'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('research-field-source-audit.json') != ''
+        with:
+          name: research-field-source-audit-aggregate
+          path: research-field-source-audit.json
+          if-no-files-found: error
