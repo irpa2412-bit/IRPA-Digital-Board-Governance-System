@@ -49,7 +49,6 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      const subjectUid=clean(record.uid||record.id);
      if(subjectUid===uid||clean(record.email).toLowerCase()===clean(auth.currentUser?.email).toLowerCase())throw new Error("Profile owners cannot access their own administrative profile or archive.");
      const refDoc=doc(db,"administrativeProfiles",id);
-     const snap=await getDoc(refDoc);
      const base={
        recordType:type,subjectRecordId:record.id,subjectUid,subjectEmail:clean(record.email).toLowerCase(),
        particulars:clean(record.name),physicalAddress:clean(record.address||record.physicalAddress),
@@ -63,6 +62,12 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        custodian:type==="BOARD_MEMBER"?"Board Secretary":"Designated HR Records Custodian",
        sourceRegister:type==="BOARD_MEMBER"?"members":"employees",updatedAt:serverTimestamp()
      };
+     let snap;
+     try{snap=await getDoc(refDoc);}catch(readError){
+       if(readError?.code!=="permission-denied")throw readError;
+       await setDoc(refDoc,{...base,createdAt:serverTimestamp(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});
+       snap=await getDoc(refDoc);
+     }
      if(!snap.exists())await setDoc(refDoc,{...base,createdAt:serverTimestamp(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});
      const latest=await getDoc(refDoc);
      const value={id,...latest.data()};

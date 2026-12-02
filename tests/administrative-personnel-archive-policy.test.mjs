@@ -10,6 +10,7 @@ test("administrative personnel workspace is additive and separate from existing 
  assert.match(app,/AdministrativeProfiles from".\/pages\/AdministrativeProfiles"/);
  assert.match(app,/active==="Administrative Profiles & Archives"&&<AdministrativeProfiles/);
  assert.match(page,/doc\(db,"administrativeProfiles",id\)/);
+ assert.match(page,/readError\?\.code!=="permission-denied"/);
  assert.match(page,/collection\(db,"administrativeProfileDocuments"\)/);
  assert.doesNotMatch(page,/updateDoc\(doc\(db,"employees"/);
  assert.doesNotMatch(page,/updateDoc\(doc\(db,"members"/);
