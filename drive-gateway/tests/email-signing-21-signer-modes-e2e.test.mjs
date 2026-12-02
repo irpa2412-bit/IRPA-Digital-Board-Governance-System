@@ -103,7 +103,11 @@ for (const signingMode of ["Sequential", "Parallel"]) {
     }
 
     const usedTokens = new Set();
-    for (let index = 0; index < 21; index += 1) {
+    const signerOrder = signingMode === "Parallel"
+      ? Array.from({ length: 21 }, (_, index) => 20 - index)
+      : Array.from({ length: 21 }, (_, index) => index);
+    for (let step = 0; step < signerOrder.length; step += 1) {
+      const index = signerOrder[step];
       const signerId = "S" + (index + 1);
       const invitation = invitations.find(item => item.signerId === signerId);
       const { result, token } = await completeSigner(ctx, invitation, index);
@@ -111,11 +115,11 @@ for (const signingMode of ["Sequential", "Parallel"]) {
       usedTokens.add(token);
 
       const envelope = await ctx.meta.get("envelopes", created.envelopeId);
-      if (index < 20) {
+      if (step < 20) {
         assert.equal(result.status, "InProgress");
         assert.equal(result.completed, false);
         assert.equal(envelope.status, "InProgress");
-        assert.equal(envelope.signers.filter(signer => signer.status === "Signed").length, index + 1);
+        assert.equal(envelope.signers.filter(signer => signer.status === "Signed").length, step + 1);
         assert.equal(envelope.completion, null);
         if (signingMode === "Sequential") {
           assert.ok(
