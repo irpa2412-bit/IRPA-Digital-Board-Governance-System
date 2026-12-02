@@ -4,6 +4,8 @@ import {auth,db} from "../firebase/config";
 
 const ROLES=["Administrator","GIS Officer","GIS Specialist","GIS Technician","Director Research","Research Manager","Research Officer","Director Environment","Environment Officer","Rangeland Officer","Director Field Operations","Field Assistant","Monitoring & Evaluation Officer","Project Officer","Executive Director"];
 const clean=value=>String(value??"").trim();
+const roleValues=value=>Array.isArray(value)?value.flatMap(roleValues):String(value||"").split(",").map(x=>x.trim()).filter(Boolean);
+const localDateTime=value=>{const date=new Date(value);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)};
 const styles={panel:{background:"var(--surface,#fff)",border:"1px solid var(--border-color,#d6dee8)",borderRadius:14,padding:16,minWidth:0},input:{width:"100%",boxSizing:"border-box",padding:"10px 12px",borderRadius:9,border:"1px solid var(--border-color,#cbd5e1)",background:"var(--input-bg,#fff)",color:"var(--text-primary,#172033)",font:"inherit"},label:{display:"grid",gap:6,fontSize:13,fontWeight:650},button:{padding:"10px 13px",borderRadius:9,border:"1px solid var(--border-color,#cbd5e1)",background:"var(--surface-elevated,#f8fafc)",color:"var(--text-primary,#172033)",font:"inherit",fontWeight:650,cursor:"pointer"}};
 function Field({label,children}){return <label style={styles.label}><span>{label}</span>{children}</label>}
 function googleMapUrl(entry){return "https://www.google.com/maps?q="+encodeURIComponent(entry.latitude+","+entry.longitude)+"&z=15&output=embed"}
@@ -14,12 +16,12 @@ function googleDirectionsUrl(entries){
  const waypoints=ordered.slice(1,-1).slice(0,9).map(x=>x.latitude+","+x.longitude).join("|");
  return "https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(origin)+"&destination="+encodeURIComponent(destination)+(waypoints?"&waypoints="+encodeURIComponent(waypoints):"")+"&travelmode=driving";
 }
-export default function GISMappingPortal({profile,employee,admin=false}){
+export default function GISMappingPortal({profile,employee,admin=false,selectedAuthority=""}){
  const user=auth.currentUser;
  const [entries,setEntries]=useState([]),[selected,setSelected]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const [form,setForm]=useState({project:"",activity:"",locationName:"",latitude:"",longitude:"",accuracy:"",recordedAt:new Date().toISOString().slice(0,16),fieldTeam:"",notes:""});
- const actorRole=clean(profile?.role||employee?.role);
- const canRecord=admin||ROLES.includes(actorRole)||[...(profile?.roles||[]),...(employee?.roles||[])].some(r=>ROLES.includes(r));
+ const [form,setForm]=useState({project:"",activity:"",locationName:"",latitude:"",longitude:"",accuracy:"",recordedAt:localDateTime(Date.now()),fieldTeam:"",notes:""});
+ const actorRole=clean(selectedAuthority||profile?.role||employee?.role);
+ const canRecord=admin||ROLES.includes(actorRole)||[...roleValues(profile?.roles),...roleValues(employee?.roles)].some(r=>ROLES.includes(r));
  async function load(){
   setLoading(true);setError("");
   try{
@@ -36,7 +38,7 @@ export default function GISMappingPortal({profile,employee,admin=false}){
   if(!navigator.geolocation){setError("This device or browser does not provide GPS location access.");return;}
   setBusy(true);
   navigator.geolocation.getCurrentPosition(position=>{
-   setForm(old=>({...old,latitude:String(position.coords.latitude),longitude:String(position.coords.longitude),accuracy:String(Math.round(position.coords.accuracy)),recordedAt:new Date(position.timestamp).toISOString().slice(0,16)}));
+   setForm(old=>({...old,latitude:String(position.coords.latitude),longitude:String(position.coords.longitude),accuracy:String(Math.round(position.coords.accuracy)),recordedAt:localDateTime(position.timestamp)}));
    setNotice("GPS coordinates captured from this device. Check the accuracy reading before saving.");
    setBusy(false);
   },e=>{setError(e.code===1?"Location permission was denied. Enable location permission or enter coordinates manually.":e.code===2?"The device could not determine its location. Move to an open area or enter coordinates manually.":"GPS request timed out. Try again or enter coordinates manually.");setBusy(false);},{enableHighAccuracy:true,timeout:20000,maximumAge:0});
@@ -55,13 +57,12 @@ export default function GISMappingPortal({profile,employee,admin=false}){
    const payload={project:clean(form.project),activity:clean(form.activity),locationName:clean(form.locationName),latitude,longitude,accuracyMeters:accuracy,recordedAt:new Date(form.recordedAt||Date.now()).toISOString(),fieldTeam:clean(form.fieldTeam),notes:clean(form.notes),createdByUid:user.uid,createdByEmail:user.email||"",createdByName:clean(profile?.name||employee?.name||user.displayName||user.email),createdByRole:actorRole,recordOrigin:trial?"TRIAL":"PRODUCTION",trialData:trial,isTrial:trial,status:"RECORDED",createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
    const ref=await addDoc(collection(db,"gisFieldEntries"),payload);
    setNotice("GPS field entry saved. It is now available in the GIS map and field register.");
-   setForm({project:"",activity:"",locationName:"",latitude:"",longitude:"",accuracy:"",recordedAt:new Date().toISOString().slice(0,16),fieldTeam:"",notes:""});
+   setForm({project:"",activity:"",locationName:"",latitude:"",longitude:"",accuracy:"",recordedAt:localDateTime(Date.now()),fieldTeam:"",notes:""});
    await load();setSelected({id:ref.id,...payload});
   }catch(e){setError(e?.message||"Unable to save the GPS field entry.");}
   finally{setBusy(false);}
  }
  const selectedMap=selected?googleMapUrl(selected):"";
- const routeUrl=useMemo(()=>googleDirectionsUrl(entries),[entries]);
  const projects=useMemo(()=>[...new Set(entries.map(x=>clean(x.project)).filter(Boolean))].sort(),[entries]);
  const [projectFilter,setProjectFilter]=useState("All");
  const visibleEntries=useMemo(()=>entries.filter(x=>projectFilter==="All"||x.project===projectFilter),[entries,projectFilter]);
