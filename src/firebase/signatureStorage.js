@@ -245,6 +245,12 @@ export async function deleteDriveFile(fileId, documentId = null) {
   });
 }
 
+export async function provisionAdministrativePersonnelArchive({recordType,recordId,subjectUid,subjectEmail,displayName,registrationNumber}={}) {
+  const result=await gatewayPost("/api/personnel-archive/provision",{recordType,recordId,subjectUid,subjectEmail,displayName,registrationNumber});
+  if(!result.folderId||result.recordType!==recordType||result.recordId!==recordId)throw new Error("The restricted personnel archive could not be verified.");
+  return result;
+}
+
 export async function provisionCommunicationMediaArchive() {
   const result = await gatewayPost("/api/communication-media-archive/provision", {});
   if (!result.folderId || result.archiveName !== "Communication and Media Archive") {
