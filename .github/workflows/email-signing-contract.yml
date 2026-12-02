@@ -37,6 +37,8 @@ jobs:
         run: node --test drive-gateway/tests/email-signing-links.integration.test.mjs
       - name: Run three-signer email-link completion end-to-end regression
         run: node --test drive-gateway/tests/email-signing-multi-signer-e2e.test.mjs
+      - name: Run 21-signer sequential and parallel email-link completion regressions
+        run: node --test drive-gateway/tests/email-signing-21-signer-modes-e2e.test.mjs
       - name: Run signature recovery and environment compatibility regressions
         run: node --test drive-gateway/tests/signature-recovery.test.mjs drive-gateway/tests/production-crypto-integration.test.mjs
       - name: Run signature distribution and signer-session regressions
