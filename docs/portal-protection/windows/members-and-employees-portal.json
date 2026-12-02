@@ -26,7 +26,8 @@
     "src/pages/AuthorizationWorkflow.jsx",
     "src/firebase/authorizationWorkflow.js",
     "src/firebase/workflowLinks.js",
-    "docs/portal-protection/records/members-and-employees-portal.json"
+    "docs/portal-protection/records/members-and-employees-portal.json",
+    "docs/portal-protection/windows/members-and-employees-portal.json"
   ],
   "activityLog": [
     {
