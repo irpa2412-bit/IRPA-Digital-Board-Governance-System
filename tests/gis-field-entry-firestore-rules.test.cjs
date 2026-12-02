@@ -51,7 +51,8 @@ test("production GPS writes respect actual-data gate while TRIAL entries remain 
 });
 test("GPS field entries are immutable and cannot be deleted, including by administrators",async()=>{
  await env.withSecurityRulesDisabled(async context=>{await context.firestore().doc("gisFieldEntries/immutable").set(entry("gis-officer"))});
- await assertFails(dbFor("gis-officer").doc("gisFieldEntries/immutable").update({notes:"changed"}));\n await assertFails(dbFor("admin-user").doc("gisFieldEntries/immutable").update({notes:"administrator edit must also be denied"}));
+ await assertFails(dbFor("gis-officer").doc("gisFieldEntries/immutable").update({notes:"changed"}));
+ await assertFails(dbFor("admin-user").doc("gisFieldEntries/immutable").update({notes:"administrator edit must also be denied"}));
  await assertFails(dbFor("gis-officer").doc("gisFieldEntries/immutable").delete());
  await assertFails(dbFor("admin-user").doc("gisFieldEntries/immutable").delete());
  await assertSucceeds(dbFor("admin-user").doc("gisFieldEntries/immutable").get());
