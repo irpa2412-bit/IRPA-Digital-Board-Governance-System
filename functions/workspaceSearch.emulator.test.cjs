@@ -81,6 +81,11 @@ async function cleanup() {
       searchWorkspaceIndex({ store: db, uid: "no-authority-uid", authorityId: authorityId("Employee"), query: "GIS field" }),
       error => error.code === "permission-denied"
     );
+    assert.deepEqual(
+      await resolveActiveAuthorities(db, "no-authority-uid", { irpaRoles: ["GIS Officer"], admin: true }),
+      [],
+      "stale custom claims must not restore authority without an active UID-linked register"
+    );
 
     const officerAuthorities = await resolveActiveAuthorities(db, "switch-uid");
     const technician = officerAuthorities.find(item => item.role === "GIS Technician");
