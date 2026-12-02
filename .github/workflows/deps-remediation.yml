@@ -53,8 +53,6 @@ jobs:
           run_check "npm ci" npm ci --no-audit --no-fund
           run_check "Install Cloud Functions test dependencies" npm install --prefix functions --no-save --no-package-lock
           run_check "full repository test suite (Firestore emulator)" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "npm run test:all"
-          run_check "Install Cloud Functions test dependencies" npm install --prefix functions --no-save --no-package-lock
-          run_check "full repository test suite (Firestore emulator)" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "npm run test:all"
           run_check "global search regression" npm run test:global-workspace-search
           run_check "no-billing dependency policy" npm run check:no-billing-deps
           run_check "no-billing regression" npm run test:no-billing-deps
@@ -91,20 +89,13 @@ jobs:
           npm update
           update_rc=$?
           echo "npm update exit code: $update_rc"
-          npm install --save pdfjs-dist@latest
+          npm install --save firebase@latest pdfjs-dist@latest
           pdf_rc=$?
           echo "PDF.js major upgrade exit code: $pdf_rc"
           npm install --save-dev firebase-tools@latest @capacitor/cli@^8
           cli_rc=$?
           echo "CLI package upgrade exit code: $cli_rc"
-          GRPC_VERSION="$(npm view @grpc/grpc-js version)"
-          OTEL_VERSION="$(npm view @opentelemetry/core version)"
-          GLOB_VERSION="$(npm view glob version)"
-          MINIMATCH_VERSION="$(npm view minimatch version)"
-          TAR_VERSION="$(npm view tar version)"
-          UUID_VERSION="$(npm view uuid@11 version | tail -n 1)"
-          echo "Security package targets: grpc=$GRPC_VERSION otel=$OTEL_VERSION glob=$GLOB_VERSION minimatch=$MINIMATCH_VERSION tar=$TAR_VERSION uuid=$UUID_VERSION"
-          npm pkg set "overrides.@grpc/grpc-js=$GRPC_VERSION" "overrides.@opentelemetry/core=$OTEL_VERSION" "overrides.glob=$GLOB_VERSION" "overrides.minimatch=$MINIMATCH_VERSION" "overrides.tar=$TAR_VERSION" "overrides.uuid=$UUID_VERSION"
+          npm pkg set 'overrides.@grpc/grpc-js=1.14.7' 'overrides.@opentelemetry/core=2.8.0' 'overrides.glob=14.0.7' 'overrides.minimatch=11.0.10' 'overrides.tar=8.1.0' 'overrides.uuid=11.1.1'
           override_rc=$?
           echo "Security override configuration exit code: $override_rc"
           npm install --no-audit --no-fund
@@ -142,6 +133,8 @@ jobs:
               echo "FINAL PASS: ${label}"
             fi
           }
+          run_check "Install Cloud Functions test dependencies" npm install --prefix functions --no-save --no-package-lock
+          run_check "full repository test suite (Firestore emulator)" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "npm run test:all"
           run_check "global search regression" npm run test:global-workspace-search
           run_check "no-billing dependency policy" npm run check:no-billing-deps
           run_check "no-billing regression" npm run test:no-billing-deps
@@ -151,6 +144,8 @@ jobs:
           run_check "GIS readiness and audit privacy" node --test tests/gis-mapping-portal.test.mjs tests/research-field-audit-privacy.test.mjs
           run_check "production frontend build" npm run build
           run_check "npm audit --audit-level=high" npm audit --audit-level=high
+          npm audit --json > npm-audit-final.json || true
+          node -e "const r=require('./npm-audit-final.json'); console.log('AUDIT_TOTALS', JSON.stringify(r.metadata?.vulnerabilities || {})); for (const [name,v] of Object.entries(r.vulnerabilities || {})) console.log('AUDIT_FINDING', name, v.severity, 'direct='+v.isDirect, 'fixAvailable='+JSON.stringify(v.fixAvailable));"
           echo "FINAL_FAILURE_COUNT=$failures" | tee final-summary.txt
           exit "$failures"
 
@@ -177,4 +172,5 @@ jobs:
           path: |
             baseline-summary.txt
             final-summary.txt
+            npm-audit-final.json
           if-no-files-found: ignore
