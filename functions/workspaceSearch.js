@@ -76,14 +76,8 @@ async function resolveActiveAuthorities(store, uid, token = {}) {
   const members = uniqueById(memberRecords).filter(activeRecord);
   const employees = uniqueById(employeeRecords).filter(activeRecord);
   const authorities = new Map();
-  const configuredRoles = [...new Set((Array.isArray(token.irpaRoles) ? token.irpaRoles : [])
-    .flatMap(value => String(value || "").split(",").map(role => role.trim()).filter(Boolean)))];
-  if (token.admin === true && !configuredRoles.includes("Administrator")) configuredRoles.unshift("Administrator");
-
-  configuredRoles.forEach(role => {
-    const id = "IRPA-AUTH-" + slug(role);
-    authorities.set(id, { authorityId: id, role });
-  });
+  // Claims are not sufficient to grant search scope: stale claims must not
+  // resurrect an inactive or revoked register identity.
   if (admin?.active === true) addAuthority(authorities, "Administrator", admin);
 
   members.forEach(record => {
