@@ -6,6 +6,7 @@ const ROLES=["Administrator","GIS Officer","GIS Specialist","GIS Technician","Di
 const clean=value=>String(value??"").trim();
 const roleValues=value=>Array.isArray(value)?value.flatMap(roleValues):String(value||"").split(",").map(x=>x.trim()).filter(Boolean);
 const localDateTime=value=>{const date=new Date(value);return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,16)};
+function isTrialDataMode(){try{const environment=String(window.sessionStorage.getItem("irpaDataEnvironment")||"TRIAL").toUpperCase();const authority=String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").toUpperCase();const actualAccessVerified=window.sessionStorage.getItem("irpaActualDataAccessVerified")==="true";return environment!=="ACTUAL"||(authority==="ADMINISTRATOR"&&!actualAccessVerified)}catch{return true}}
 const styles={panel:{background:"var(--surface,#fff)",border:"1px solid var(--border-color,#d6dee8)",borderRadius:14,padding:16,minWidth:0},input:{width:"100%",boxSizing:"border-box",padding:"10px 12px",borderRadius:9,border:"1px solid var(--border-color,#cbd5e1)",background:"var(--input-bg,#fff)",color:"var(--text-primary,#172033)",font:"inherit"},label:{display:"grid",gap:6,fontSize:13,fontWeight:650},button:{padding:"10px 13px",borderRadius:9,border:"1px solid var(--border-color,#cbd5e1)",background:"var(--surface-elevated,#f8fafc)",color:"var(--text-primary,#172033)",font:"inherit",fontWeight:650,cursor:"pointer"}};
 function Field({label,children}){return <label style={styles.label}><span>{label}</span>{children}</label>}
 function googleMapUrl(entry){return "https://www.google.com/maps?q="+encodeURIComponent(entry.latitude+","+entry.longitude)+"&z=15&output=embed"}
@@ -53,8 +54,7 @@ export default function GISMappingPortal({profile,employee,admin=false,selectedA
    if(!Number.isFinite(longitude)||longitude< -180||longitude>180)throw new Error("Longitude must be a number between -180 and 180.");
    if(accuracy!==null&&(!Number.isFinite(accuracy)||accuracy<0))throw new Error("GPS accuracy must be a non-negative number of metres.");
    if(!clean(form.project)||!clean(form.activity)||!clean(form.locationName))throw new Error("Project, field activity and location name are required.");
-   const environment=String(window.sessionStorage.getItem("irpaDataEnvironment")||"TRIAL").toUpperCase();
-   const trial=environment!=="ACTUAL";
+   const trial=isTrialDataMode();
    const payload={project:clean(form.project),activity:clean(form.activity),locationName:clean(form.locationName),latitude,longitude,accuracyMeters:accuracy,recordedAt:new Date(form.recordedAt||Date.now()).toISOString(),fieldTeam:clean(form.fieldTeam),notes:clean(form.notes),createdByUid:user.uid,createdByEmail:user.email||"",createdByName:clean(profile?.name||employee?.name||user.displayName||user.email),createdByRole:actorRole,recordOrigin:trial?"TRIAL":"PRODUCTION",trialData:trial,isTrial:trial,status:"RECORDED",createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
    const ref=await addDoc(collection(db,"gisFieldEntries"),payload);
    setNotice("GPS field entry saved. It is now available in the GIS map and field register.");
@@ -70,7 +70,7 @@ export default function GISMappingPortal({profile,employee,admin=false,selectedA
  const routeForVisible=useMemo(()=>googleDirectionsUrl(visibleEntries),[visibleEntries]);
  return <div className="page gis-mapping-page">
   <div className="page-header"><div><div className="brand-kicker">IRPA · GEOSPATIAL INFORMATION SYSTEMS</div><h1>GIS Mapping Portal</h1><p>Field GPS register, geospatial observations and Google Maps visualisation for IRPA projects.</p></div><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" className="secondary-button" onClick={()=>void load()} disabled={loading||busy}>Refresh field entries</button>{routeForVisible&&<a className="secondary-button" href={routeForVisible} target="_blank" rel="noreferrer">Open field route in Google Maps</a>}</div></div>
-  <div className="detail-grid" style={{marginBottom:16}}><div className="panel"><span>GPS entries loaded</span><strong>{entries.length}</strong></div><div className="panel"><span>Projects represented</span><strong>{projects.length}</strong></div><div className="panel"><span>Current data environment</span><strong>{String(window.sessionStorage.getItem("irpaDataEnvironment")||"TRIAL").toUpperCase()}</strong></div></div>
+  <div className="detail-grid" style={{marginBottom:16}}><div className="panel"><span>GPS entries loaded</span><strong>{entries.length}</strong></div><div className="panel"><span>Projects represented</span><strong>{projects.length}</strong></div><div className="panel"><span>Current data environment</span><strong>{isTrialDataMode()?"TRIAL":"ACTUAL"}</strong></div></div>
   {notice&&<div className="success-message action-feedback" role="status">{notice}</div>}{error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {canRecord&&<section className="panel"><div className="panel-header"><div><h2>Record Field GPS Entry</h2><span>Capture GPS from a mobile device or enter coordinates manually.</span></div><button type="button" className="secondary-button" onClick={captureGPS} disabled={busy}>Capture device GPS</button></div>
    <form onSubmit={save}><div className="form-grid">
