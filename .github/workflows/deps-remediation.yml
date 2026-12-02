@@ -89,7 +89,7 @@ jobs:
           npm update
           update_rc=$?
           echo "npm update exit code: $update_rc"
-          npm install --save firebase@latest pdfjs-dist@latest
+          npm install --save pdfjs-dist@latest
           pdf_rc=$?
           echo "PDF.js major upgrade exit code: $pdf_rc"
           npm install --save-dev firebase-tools@latest @capacitor/cli@^8
@@ -133,6 +133,7 @@ jobs:
               echo "FINAL PASS: ${label}"
             fi
           }
+          run_check "clean locked install after remediation" npm ci --no-audit --no-fund
           run_check "Install Cloud Functions test dependencies" npm install --prefix functions --no-save --no-package-lock
           run_check "full repository test suite (Firestore emulator)" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "npm run test:all"
           run_check "global search regression" npm run test:global-workspace-search
