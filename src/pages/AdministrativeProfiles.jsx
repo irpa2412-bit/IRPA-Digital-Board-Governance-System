@@ -43,7 +43,8 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      setProfiles(p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>clean(x.subjectUid)!==uid&&clean(x.subjectRecordId)!==uid&&((x.recordType==="EMPLOYEE"&&canEmployee)||(x.recordType==="BOARD_MEMBER"&&canBoard))));
    }catch(e){setError(e?.message||"Unable to load administrative personnel registers.");}
  }
- useEffect(()=>{if(canBoard&&!canEmployee)setSelectedType("BOARD_MEMBER");else if(canEmployee&&!canBoard)setSelectedType("EMPLOYEE");},[canEmployee,canBoard]);\n useEffect(()=>{load();},[uid,permitted,canEmployee,canBoard]);
+ useEffect(()=>{if(canBoard&&!canEmployee)setSelectedType("BOARD_MEMBER");else if(canEmployee&&!canBoard)setSelectedType("EMPLOYEE");},[canEmployee,canBoard]);
+ useEffect(()=>{load();},[uid,permitted,canEmployee,canBoard]);
  async function chooseRecord(record){
    setError("");setMessage("");setBusy(true);
    try{
