@@ -1,0 +1,118 @@
+const assert = require("node:assert/strict");
+const { initializeApp, deleteApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
+
+const projectId = "demo-irpa-dgbs";
+const app = initializeApp({ projectId }, "workspace-search-emulator-tests");
+const db = getFirestore(app);
+const { resolveActiveAuthorities, searchWorkspaceIndex } = require("./workspaceSearch")._test;
+
+function authorityId(role) {
+  return "IRPA-AUTH-" + String(role).toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+}
+async function addProjection(uid, role, id, title, snippet, route) {
+  const selectedAuthority = authorityId(role);
+  await db.collection("workspaceSearchIndex").doc(uid).collection("authorities").doc(selectedAuthority)
+    .collection("entries").doc(id).set({
+      principalUid: uid,
+      authorityId: selectedAuthority,
+      approvedForSearch: true,
+      resultType: "document",
+      title,
+      approvedSnippet: snippet,
+      route,
+      searchTokens: ["gis", "field", "document"],
+      updatedAt: new Date()
+    });
+}
+
+const profiles = [
+  { uid: "ed-uid", role: "Executive Director", collection: "employees" },
+  { uid: "secretary-uid", role: "Board Secretary", collection: "employees" },
+  { uid: "board-uid", role: "Board Member", collection: "members" },
+  { uid: "gis-officer-uid", role: "GIS Officer", collection: "employees" },
+  { uid: "gis-specialist-uid", role: "GIS Specialist", collection: "employees" },
+  { uid: "gis-technician-uid", role: "GIS Technician", collection: "employees" },
+  { uid: "ordinary-employee-uid", role: "Employee", collection: "employees" }
+];
+
+async function seedProfiles() {
+  for (const profile of profiles) {
+    const data = profile.collection === "members"
+      ? { status: "Active", role: profile.role }
+      : { status: "Active", role: profile.role };
+    await db.collection(profile.collection).doc(profile.uid).set(data);
+    await addProjection(profile.uid, profile.role, "allowed", "Allowed " + profile.role + " result", "Approved " + profile.role + " snippet", "/documents/allowed");
+  }
+  await addProjection("ed-uid", "Executive Director", "secret", "GIS Technician secret title", "Restricted confidential snippet", "/finance/payroll/secret");
+  await db.collection("employees").doc("switch-uid").set({
+    status: "Active", roles: ["GIS Officer", "GIS Technician"]
+  });
+  await addProjection("switch-uid", "GIS Officer", "officer-only", "GIS Officer assignment", "Officer-only snippet", "/gis/assignments");
+}
+
+async function cleanup() {
+  const roots = ["workspaceSearchIndex", "members", "employees", "adminProfiles"];
+  for (const root of roots) {
+    const snap = await db.collection(root).get();
+    for (const doc of snap.docs) await doc.ref.delete();
+  }
+}
+
+(async () => {
+  try {
+    await cleanup();
+    await seedProfiles();
+
+    for (const profile of profiles) {
+      const authorities = await resolveActiveAuthorities(db, profile.uid);
+      const active = authorities.find(item => item.role === profile.role);
+      assert.ok(active, profile.role + " must resolve from its active institutional register");
+      const response = await searchWorkspaceIndex({
+        store: db, uid: profile.uid, authorityId: active.authorityId, query: "GIS field"
+      });
+      assert.equal(response.results.length, 1, profile.role + " sees only its own principal-scoped projection");
+      const rendered = JSON.stringify(response);
+      assert.ok(rendered.includes("Allowed " + profile.role + " result"));
+      assert.ok(!rendered.includes("GIS Technician secret title"));
+      assert.ok(!rendered.includes("Restricted confidential snippet"));
+      assert.ok(!rendered.includes("/finance/payroll/secret"));
+    }
+
+    const unauthorised = await assert.rejects(
+      searchWorkspaceIndex({ store: db, uid: "no-authority-uid", authorityId: authorityId("Employee"), query: "GIS field" })
+    );
+    assert.equal(unauthorised.code, "permission-denied");
+
+    const officerAuthorities = await resolveActiveAuthorities(db, "switch-uid");
+    const technician = officerAuthorities.find(item => item.role === "GIS Technician");
+    const switched = await searchWorkspaceIndex({
+      store: db, uid: "switch-uid", authorityId: technician.authorityId, query: "GIS field"
+    });
+    assert.equal(switched.results.length, 0, "switching authority must not retain results from the previous authority");
+
+    const edAuthority = (await resolveActiveAuthorities(db, "ed-uid")).find(item => item.role === "Executive Director");
+    for (let index = 0; index < 26; index += 1) {
+      await addProjection("ed-uid", "Executive Director", "page-" + String(index).padStart(2, "0"),
+        "GIS page result " + index, "Page snippet " + index, "/gis/page/" + index);
+    }
+    const first = await searchWorkspaceIndex({ store: db, uid: "ed-uid", authorityId: edAuthority.authorityId, query: "GIS field", pageSize: 25 });
+    assert.equal(first.results.length, 25);
+    assert.equal(first.hasMore, true);
+    assert.ok(first.nextCursor);
+    const second = await searchWorkspaceIndex({ store: db, uid: "ed-uid", authorityId: edAuthority.authorityId, query: "GIS field", cursor: first.nextCursor, pageSize: 25 });
+    assert.equal(second.results.length, 2);
+    await assert.rejects(
+      searchWorkspaceIndex({ store: db, uid: "secretary-uid", authorityId: authorityId("Board Secretary"), query: "GIS field", cursor: first.nextCursor }),
+      error => error.code === "invalid-argument"
+    );
+
+    process.stdout.write("PASS: seven registered profiles are principal-scoped; unauthorised user denied; authority switch clears prior scope; pagination is bounded and cursor-bound.\n");
+  } finally {
+    await cleanup();
+    await deleteApp(app);
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
