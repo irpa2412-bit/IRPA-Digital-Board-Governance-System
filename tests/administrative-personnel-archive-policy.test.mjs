@@ -74,6 +74,7 @@ test("employee payroll and payment trace preserve the employee register UID",asy
  assert.match(payments,/registeredUid!==authenticatedUid/);
  assert.match(finance,/employeeUid:r\.employeeUid\|\|null/);
  assert.match(finance,/employeeEmail:r\.employeeEmail\|\|null/);
+ assert.match(finance,/Payroll and staff payments cannot be posted until the originating employee register UID is verified/);
 });
 
 
