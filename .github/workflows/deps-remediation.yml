@@ -51,11 +51,14 @@ jobs:
             fi
           }
           run_check "npm ci" npm ci --no-audit --no-fund
+          run_check "full repository test suite" npm run test:all
           run_check "global search regression" npm run test:global-workspace-search
           run_check "no-billing dependency policy" npm run check:no-billing-deps
           run_check "no-billing regression" npm run test:no-billing-deps
           run_check "GIS coordinate regression" npm run test:gis-portal
           run_check "federated search server boundary" node --test tests/workspace-search-server-boundary.test.mjs
+          run_check "Install Cloud Functions emulator-test dependencies" npm install --prefix functions --no-save --no-package-lock
+          run_check "Install Cloud Functions emulator-test dependencies" npm install --prefix functions --no-save --no-package-lock
           run_check "Firestore emulator regression" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node functions/workspaceSearch.emulator.test.cjs"
           run_check "GIS readiness and audit privacy" node --test tests/gis-mapping-portal.test.mjs tests/research-field-audit-privacy.test.mjs
           run_check "production frontend build" npm run build
@@ -87,9 +90,18 @@ jobs:
           npm update
           update_rc=$?
           echo "npm update exit code: $update_rc"
-          npm install --save-dev firebase-tools@latest @capacitor/cli@latest
+          npm install --save pdfjs-dist@latest
+          pdf_rc=$?
+          echo "PDF.js major upgrade exit code: $pdf_rc"
+          npm install --save-dev firebase-tools@latest @capacitor/cli@^8
           cli_rc=$?
           echo "CLI package upgrade exit code: $cli_rc"
+          npm pkg set 'overrides.@grpc/grpc-js=1.14.7' 'overrides.@opentelemetry/core=2.8.0' 'overrides.glob=13.0.8' 'overrides.minimatch=11.0.10' 'overrides.tar=8.0.2' 'overrides.uuid=11.1.1'
+          override_rc=$?
+          echo "Security override configuration exit code: $override_rc"
+          npm install --no-audit --no-fund
+          install_rc=$?
+          echo "Override lockfile regeneration exit code: $install_rc"
           exit 0
 
       - name: Verify spreadsheet imports and API usage
@@ -132,7 +144,7 @@ jobs:
           run_check "production frontend build" npm run build
           run_check "npm audit --audit-level=high" npm audit --audit-level=high
           echo "FINAL_FAILURE_COUNT=$failures" | tee final-summary.txt
-          exit 0
+          exit "$failures"
 
       - name: Commit dependency manifest and lockfile changes
         if: always()
