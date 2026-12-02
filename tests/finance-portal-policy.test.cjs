@@ -49,3 +49,23 @@ test("Unassigned profile cannot read finance records", async () => {
   await assertFails(outsider().doc("financeTransactions/live-record").get());
   await assertFails(outsider().doc("financeTransactions/trial-record").get());
 });
+
+
+test("staff payment creation binds the employee UID to the authenticated registered member",async()=>{
+ await env.withSecurityRulesDisabled(async context=>{
+  await context.firestore().doc("members/employee-1").set({status:"Active",role:"Employee",email:"employee@example.org"});
+ });
+ const employee=env.authenticatedContext("employee-1").firestore();
+ await assertSucceeds(employee.doc("staffPaymentRequests/uid-valid").set({employeeUid:"employee-1",employeeNumber:"IRPA-EMP-001",employeeEmail:"employee@example.org",status:"Submitted",workflowStage:"HR/Administrative Verification",recordOrigin:"PRODUCTION"}));
+ await assertFails(employee.doc("staffPaymentRequests/uid-spoofed").set({employeeUid:"another-uid",employeeNumber:"IRPA-EMP-001",employeeEmail:"employee@example.org",status:"Submitted",workflowStage:"HR/Administrative Verification",recordOrigin:"PRODUCTION"}));
+});
+
+test("staff payment employee UID, number and email are immutable after submission",async()=>{
+ await env.withSecurityRulesDisabled(async context=>{
+  await context.firestore().doc("staffPaymentRequests/identity-lock").set({employeeUid:"employee-1",employeeNumber:"IRPA-EMP-001",employeeEmail:"employee@example.org",status:"Submitted",workflowStage:"HR/Administrative Verification",recordOrigin:"PRODUCTION"});
+ });
+ const ref=admin().doc("staffPaymentRequests/identity-lock");
+ await assertFails(ref.update({employeeUid:"employee-2"}));
+ await assertFails(ref.update({employeeNumber:"IRPA-EMP-002"}));
+ await assertFails(ref.update({employeeEmail:"other@example.org"}));
+});
