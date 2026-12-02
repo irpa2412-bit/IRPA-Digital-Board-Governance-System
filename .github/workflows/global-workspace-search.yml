@@ -38,6 +38,9 @@ on:
       - "docs/releases/PRODUCTION_FIRESTORE_RULES_CHECKLIST.md"
       - "package.json"
       - ".github/workflows/global-workspace-search.yml"
+      - ".github/workflows/firebase-deploy.yml"
+      - ".github/workflows/cloudflare-pages-deploy.yml"
+      - "tests/firebase-hosting-build-stamp.test.mjs"
       - ".github/workflows/staging-gateway-e2e.yml"
 
 permissions:
@@ -78,6 +81,8 @@ jobs:
         run: node --test tests/research-field-audit-privacy.test.mjs
       - name: Verify server-side search security boundary
         run: node --test tests/workspace-search-server-boundary.test.mjs
+      - name: Verify production footer stamp parity gates
+        run: node --test tests/firebase-hosting-build-stamp.test.mjs
       - name: Install Playwright Chromium for browser smoke tests
         run: |
           npm install --no-save --no-package-lock playwright@1.55.0
