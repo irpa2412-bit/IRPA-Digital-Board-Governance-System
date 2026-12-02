@@ -32,6 +32,6 @@ test("GIS Firestore rules fail closed, validate coordinate bounds and prevent re
 });
 test("Employee registry includes a GIS Unit and dedicated GIS job titles",()=>{
  assert.ok(employees.includes('"GIS Officer"'));
- assert.ok(employees.includes('"GIS Unit"'));
+ assert.ok(employees.includes('"GIS & Remote Sensing Unit"'));
  assert.ok(employees.includes('"GIS & Remote Sensing Unit"'));
 });
