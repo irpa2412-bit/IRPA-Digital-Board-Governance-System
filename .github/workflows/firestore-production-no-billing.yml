@@ -3,10 +3,16 @@ name: Deploy production Firestore rules and indexes (no Cloud Functions)
 on:
   workflow_dispatch:
     inputs:
+      preview_only:
+        description: "Run a read-only live rules/index comparison first (recommended)"
+        required: true
+        type: boolean
+        default: true
       confirm_production_firestore_rules_deployment:
-        description: "Type exactly DEPLOY RULES to authorize publishing production Firestore rules and indexes"
+        description: "For preview_only=false, type exactly DEPLOY RULES to authorize publishing production Firestore rules and indexes"
         required: true
         type: string
+        default: "no"
 
 permissions:
   contents: read
@@ -17,7 +23,7 @@ concurrency:
 
 jobs:
   deploy-firestore:
-    name: Publish and verify Firestore configuration
+    name: Preview, publish and verify Firestore configuration
     environment: production
     runs-on: ubuntu-latest
     steps:
@@ -38,25 +44,96 @@ jobs:
         with:
           project_id: irpa-digital-board-governance
 
-      - name: Require exact production rules confirmation
+      - name: Require explicit authorization for a publishing run
         shell: bash
         env:
+          PREVIEW_ONLY: ${{ inputs.preview_only }}
           CONFIRMATION: ${{ inputs.confirm_production_firestore_rules_deployment }}
         run: |
           set -euo pipefail
-          if [[ "$CONFIRMATION" != "DEPLOY RULES" ]]; then
-            echo "::error::Production Firestore deployment requires the exact confirmation DEPLOY RULES."
+          if [[ "$PREVIEW_ONLY" == "true" ]]; then
+            echo "READ_ONLY_PREVIEW=true; no production rules or indexes will be changed."
+          elif [[ "$CONFIRMATION" != "DEPLOY RULES" ]]; then
+            echo "::error::Publishing requires preview_only=false and the exact confirmation DEPLOY RULES."
             exit 1
+          else
+            echo "PRODUCTION_PUBLISH_AUTHORIZED=true"
           fi
 
+      - name: Capture current live ruleset and composite-index inventory
+        id: live
+        shell: bash
+        run: |
+          set -euo pipefail
+          access_token="$(gcloud auth print-access-token)"
+          release="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/releases/cloud.firestore")"
+          ruleset_name="$(jq -r '.rulesetName // empty' <<< "$release")"
+          test -n "$ruleset_name"
+          ruleset_id="${ruleset_name##*/}"
+          ruleset="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/rulesets/$ruleset_id")"
+          live_rules="$(jq -r '.source.files[0].content // empty' <<< "$ruleset")"
+          test -n "$live_rules"
+          printf '%s\n' "$live_rules" > "$RUNNER_TEMP/live-firestore.rules"
+          diff -u "$RUNNER_TEMP/live-firestore.rules" firestore.rules > "$RUNNER_TEMP/firestore-rules.diff" || diff_status=$?
+          diff_status="${diff_status:-0}"
+          if (( diff_status > 1 )); then
+            echo "::error::Unable to compare live Firestore rules with the checked-in rules file."
+            exit 1
+          fi
+          current_indexes="$(gcloud firestore indexes composite list --project=irpa-digital-board-governance --database='(default)' --format=json)"
+          current_index_count="$(jq 'length' <<< "$current_indexes")"
+          declared_index_count="$(jq '.indexes | length' firestore.indexes.json)"
+          declared_override_count="$(jq '.fieldOverrides | length' firestore.indexes.json)"
+          echo "current_ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
+          echo "current_index_count=$current_index_count" >> "$GITHUB_OUTPUT"
+          echo "declared_index_count=$declared_index_count" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Live Firestore pre-deployment comparison"
+            echo "- Project: irpa-digital-board-governance"
+            echo "- Current live ruleset: $ruleset_name"
+            echo "- Current composite indexes: $current_index_count"
+            echo "- Composite indexes declared in firestore.indexes.json: $declared_index_count"
+            echo "- Field overrides declared in firestore.indexes.json: $declared_override_count"
+            if [[ -s "$RUNNER_TEMP/firestore-rules.diff" ]]; then
+              echo "### Exact live rules diff (live rules on left; checked-in firestore.rules on right)"
+              echo '~~~diff'
+              cat "$RUNNER_TEMP/firestore-rules.diff"
+              echo '~~~'
+            else
+              echo "- Rules diff: no differences"
+            fi
+            if (( current_index_count > 0 && declared_index_count == 0 )); then
+              echo "### Index reconciliation warning"
+              echo "The live project has composite indexes, while the checked-in file declares none. The deployment is non-interactive and does not pass --force; Firebase CLI may stop with an index mismatch instead of deleting live indexes. Do not add --force to bypass this."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$current_indexes" > "$RUNNER_TEMP/live-firestore-indexes.json"
+
+      - name: Upload read-only live configuration comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-firestore-predeployment-comparison
+          path: |
+            ${{ runner.temp }}/live-firestore.rules
+            ${{ runner.temp }}/firestore-rules.diff
+            ${{ runner.temp }}/live-firestore-indexes.json
+          if-no-files-found: warn
+
+      - name: Complete read-only preview without publishing
+        if: inputs.preview_only == true
+        run: echo "PREVIEW_COMPLETE=true; production Firestore rules and indexes were not changed."
+
       - name: Deploy Firestore Rules and Indexes only
-        if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_firestore_rules_deployment == 'DEPLOY RULES'
+        if: github.event_name == 'workflow_dispatch' && inputs.preview_only == false && inputs.confirm_production_firestore_rules_deployment == 'DEPLOY RULES'
         run: |
           set -euo pipefail
           npx --yes firebase-tools deploy --project irpa-digital-board-governance --only firestore:rules,firestore:indexes --non-interactive
 
       - name: Verify published rules release timestamp
         id: rules
+        if: inputs.preview_only == false
         shell: bash
         run: |
           set -euo pipefail
@@ -82,6 +159,7 @@ jobs:
           echo "LIVE_FIRESTORE_RULES_CREATED_AT=$create_time"
 
       - name: Wait until every configured composite index is READY
+        if: inputs.preview_only == false
         shell: bash
         run: |
           set -euo pipefail
@@ -113,7 +191,11 @@ jobs:
           {
             echo "### Production Firestore release evidence"
             echo "- Project: irpa-digital-board-governance"
-            echo "- Ruleset: ${{ steps.rules.outputs.ruleset }}"
-            echo "- Ruleset created at: ${{ steps.rules.outputs.created_at }}"
-            echo "- Rules and indexes only; no Cloud Functions deployment was attempted."
+            echo "- Preview only: ${{ inputs.preview_only }}"
+            echo "- Pre-deployment ruleset: ${{ steps.live.outputs.current_ruleset }}"
+            echo "- Current composite indexes: ${{ steps.live.outputs.current_index_count }}"
+            echo "- Declared composite indexes: ${{ steps.live.outputs.declared_index_count }}"
+            echo "- Published ruleset: ${{ steps.rules.outputs.ruleset }}"
+            echo "- Published ruleset created at: ${{ steps.rules.outputs.created_at }}"
+            echo "- Scope: Firestore rules and indexes only; no Cloud Functions deployment was attempted."
           } >> "$GITHUB_STEP_SUMMARY"
