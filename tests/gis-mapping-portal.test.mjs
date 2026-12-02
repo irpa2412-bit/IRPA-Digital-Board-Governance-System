@@ -24,7 +24,7 @@ test("Google Maps views and route links are derived only from saved GPS coordina
  assert.ok(page.includes("Open location in Google Maps"));
 });
 test("GIS Firestore rules fail closed, validate coordinate bounds and prevent record deletion",()=>{
- assert.match(rules,/match \/gisFieldEntries\/\{entryId\}/);
+ assert.ok(rules.includes("match /gisFieldEntries/{entryId}{"));
  assert.match(rules,/gisUnitMember\(\)/);
  assert.match(rules,/latitude.*>=-90/);
  assert.match(rules,/longitude.*<=180/);
