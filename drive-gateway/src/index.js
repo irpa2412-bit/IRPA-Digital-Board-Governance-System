@@ -2126,15 +2126,14 @@ async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,s
   const email=String(claims?.email||"").trim().toLowerCase();
   if(!uid)return{allowed:false,reason:"Authenticated institutional identity is required."};
   const adminToken=await getFirestoreAdminAccessToken(env);
-  const [adminRaw,memberRaw,employeeRaw,targetRaw]=await Promise.all([
+  const [adminRaw,actorProfiles,targetRaw]=await Promise.all([
     getFirestoreDocument(env,"adminProfiles/"+uid,adminToken).catch(()=>null),
-    getFirestoreDocument(env,"members/"+uid,adminToken).catch(()=>null),
-    getFirestoreDocument(env,"employees/"+uid,adminToken).catch(()=>null),
+    getInstitutionalProfileForUser(env,claims,adminToken).catch(()=>({memberRecord:null,employeeRecord:null})),
     getFirestoreDocument(env,(type==="EMPLOYEE"?"employees/":"members/")+String(recordId||""),adminToken).catch(()=>null)
   ]);
   if(!targetRaw)return{allowed:false,reason:"The target institutional register record was not found."};
   const admin=firestoreDocumentToPlain(adminRaw)||{};
-  const actor=[firestoreDocumentToPlain(memberRaw),firestoreDocumentToPlain(employeeRaw)].filter(Boolean);
+  const actor=[firestoreDocumentToPlain(actorProfiles.memberRecord),firestoreDocumentToPlain(actorProfiles.employeeRecord)].filter(Boolean);
   const target=firestoreDocumentToPlain(targetRaw)||{};
   const roles=actor.flatMap(p=>[p.role,...(p.roles||[]),...(p.assignedRoles||[]),...(p.selectedRoles||[]),...(p.roleAssignments||[])])
     .filter(Boolean).flatMap(v=>String(v).split(",").map(x=>x.trim().toLowerCase()));
