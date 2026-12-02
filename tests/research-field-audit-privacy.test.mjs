@@ -27,7 +27,10 @@ test("audit output is aggregate metadata and field names, not record content", (
 test("production audit workflow uses a dedicated read-only identity and does not deploy", () => {
   assert.match(workflow, /FIREBASE_READONLY_AUDIT_SERVICE_ACCOUNT/);
   assert.match(workflow, /environment: production-readonly/);
-  assert.doesNotMatch(workflow, /firebase-tools deploy|gcloud firestore .*create|gcloud firestore .*delete/i);
+  assert.doesNotMatch(
+    workflow,
+    /^\s*(?:firebase-tools|firebase|gcloud firestore|gcloud alpha firestore|gcloud beta firestore|firebaserules)\s+.*\b(?:deploy|create|update|delete)\b/im
+  );
   assert.match(workflow, /set -euo pipefail/);
 });
 
@@ -35,5 +38,9 @@ test("Firestore preview is a separate read-only workflow using the dedicated rea
   assert.match(preview, /FIREBASE_READONLY_AUDIT_SERVICE_ACCOUNT/);
   assert.match(preview, /environment: production-readonly/);
   assert.match(preview, /GET\/LIST only/);
-  assert.doesNotMatch(preview, /firebase-tools deploy|gcloud firestore .*create|gcloud firestore .*delete|firebaserules .*create|firebaserules .*update|firebaserules .*delete/i);
+  // Match executable mutation commands, not the workflow's own grep guard text.
+  assert.doesNotMatch(
+    preview,
+    /^\s*(?:firebase-tools|firebase|gcloud firestore|gcloud alpha firestore|gcloud beta firestore|firebaserules)\s+.*\b(?:deploy|create|update|delete)\b/im
+  );
 });
