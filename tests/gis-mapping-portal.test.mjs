@@ -65,6 +65,7 @@ test("GIS records without dates remain visible as not plotted when date filters 
 test("selected-location maps and route preparation exclude trial and unclassified GPS records",()=>{
  assert.match(page,/selectedIsEligible=selectedIsVisible&&partitionGisMapEntries\(\[selected\]\)\.eligible\.length===1/);
  assert.match(page,/googleDirectionsUrl\(mapReadiness\.eligible\)/);
+ assert.match(page,/eligible\.push\(\{recordOrigin:"PRODUCTION",trialData:false,isTrial:false/);
  assert.match(page,/recordOrigin\|\|\"UNCLASSIFIED\"/);
  assert.match(page,/x\.trialData!==true&&x\.isTrial!==true/);
 });
