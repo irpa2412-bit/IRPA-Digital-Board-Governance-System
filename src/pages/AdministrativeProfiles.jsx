@@ -1,7 +1,8 @@
 import React,{useEffect,useMemo,useState}from"react";
 import{addDoc,collection,doc,getDoc,getDocs,query,serverTimestamp,setDoc,where}from"firebase/firestore";
 import{auth,db}from"../firebase/config";
-import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument,uploadBytes,ref,storage}from"../firebase/signatureStorage";
+import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/administrativePersonnelArchive";
+import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 
 const EMPLOYEE_DOCS=["Application","Curriculum Vitae","Academic / Professional Qualifications","Shortlisting Assessment","Interview Results","Selection Justification","Appointment Approval","Appointment Letter","Signed Employment Contract","Performance Appraisal","Leave Record","Disciplinary Record","Official Correspondence","Training / Professional Development","Resignation / Termination","Handover / Clearance","Other Employment Record"];
 const BOARD_DOCS=["Nomination / Appointment","Acceptance of Appointment","Professional Profile / CV","Qualifications","Board Tenure / Renewal","Conflict-of-Interest Declaration","Confidentiality Undertaking","Board Induction / Orientation","Attendance / Participation","Resignation / Replacement","Other Board Record"];
