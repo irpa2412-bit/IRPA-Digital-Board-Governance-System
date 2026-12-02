@@ -15,6 +15,7 @@ test("administrative personnel workspace is additive and separate from existing 
  assert.doesNotMatch(page,/updateDoc\(doc\(db,"employees"/);
  assert.doesNotMatch(page,/updateDoc\(doc\(db,"members"/);
  assert.match(page,/Profile owners cannot access their own administrative profile or archive/);
+ assert.match(page,/institutional register must contain a verified UID or email/);
 });
 
 test("administrative profiles capture required identity, contact and institutional particulars",async()=>{

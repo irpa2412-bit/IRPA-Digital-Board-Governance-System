@@ -47,7 +47,9 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      const type=selectedType;
      const id=type+"-"+safeId(record.id);
      const subjectUid=clean(record.uid||record.id);
-     if(subjectUid===uid||clean(record.email).toLowerCase()===clean(auth.currentUser?.email).toLowerCase())throw new Error("Profile owners cannot access their own administrative profile or archive.");
+     const subjectEmail=clean(record.email).toLowerCase();
+     if(!clean(record.uid)&&!subjectEmail)throw new Error("The institutional register must contain a verified UID or email before an administrative profile can be created.");
+     if(subjectUid===uid||subjectEmail===clean(auth.currentUser?.email).toLowerCase())throw new Error("Profile owners cannot access their own administrative profile or archive.");
      const refDoc=doc(db,"administrativeProfiles",id);
      const base={
        recordType:type,subjectRecordId:record.id,subjectUid,subjectEmail:clean(record.email).toLowerCase(),
