@@ -14,12 +14,14 @@ on:
     branches: [main]
     paths:
       - "src/App.jsx"
+      - "src/firebase/workspaceSearch.js"
       - "src/components/SystemResetControl.jsx"
       - "tests/system-reset-control.test.mjs"
       - "tests/research-field-audit-privacy.test.mjs"
       - "functions/bootstrap.js"
       - "functions/workspaceSearch.js"
       - "functions/workspaceSearch.emulator.test.cjs"
+      - "tests/workspace-search-server-boundary.test.mjs"
       - "src/styles/global-workspace-search.css"
       - "src/pages/GISMappingPortal.jsx"
       - "firestore.rules"
@@ -74,6 +76,8 @@ jobs:
         run: node --test tests/system-reset-control.test.mjs
       - name: Verify production field audit privacy boundaries
         run: node --test tests/research-field-audit-privacy.test.mjs
+      - name: Verify server-side search security boundary
+        run: node --test tests/workspace-search-server-boundary.test.mjs
       - name: Install Playwright Chromium for browser smoke tests
         run: |
           npm install --no-save --no-package-lock playwright@1.55.0
