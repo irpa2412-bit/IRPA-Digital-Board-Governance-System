@@ -23,7 +23,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  const permitted=canEmployee||canBoard;
  const sourceRecords=selectedType==="EMPLOYEE"?employees:members;
  const availableRecords=useMemo(()=>sourceRecords.filter(r=>{
-   const isBoard=r.boardMember===true||r.role==="Board Member"||Boolean(r.boardPosition);
+   const isBoard=r.boardMember===true||r.role==="Board Member"||r.memberType==="Board Member"||r.memberType==="Board"||r.category==="Board Member"||Boolean(r.boardPosition);
    if(selectedType==="BOARD_MEMBER"&&!isBoard)return false;
    if(selectedType==="EMPLOYEE"&&isBoard)return false;
    const subjectUid=clean(r.uid||r.id);
@@ -54,7 +54,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        recordType:type,subjectRecordId:record.id,subjectUid,subjectEmail:clean(record.email).toLowerCase(),
        particulars:clean(record.name),physicalAddress:clean(record.address||record.physicalAddress),
        postalAddress:clean(record.postalAddress),emailAddress:clean(record.email).toLowerCase(),phone:clean(record.phone),
-       registrationNumber:clean(type==="EMPLOYEE"?record.employeeNumber:record.memberNumber),
+       registrationNumber:clean(type==="EMPLOYEE"?(record.employeeNumber||record.employmentNumber):(record.memberNumber||record.registrationNumber||record.boardMemberNumber)),
        titleOccupation:clean(record.occupation||record.profession||record.title),
        institutionalDesignation:clean(type==="EMPLOYEE"?record.role:(record.boardPosition||record.role)),
        department:clean(record.department),unit:clean(record.unit),appointmentDate:clean(record.appointmentDate||record.startDate),
@@ -102,6 +102,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  }
  async function uploadDocument(e){
    e.preventDefault();if(!selectedProfile||!file||!docType)return;
+   if(!clean(form.particulars)||!clean(form.physicalAddress)||!clean(form.emailAddress)||!clean(form.registrationNumber)||!clean(form.titleOccupation)||!clean(form.institutionalDesignation)){setError("Save the required administrative particulars before uploading personnel records.");return;}
    if(clean(selectedProfile.subjectUid)===uid||clean(selectedProfile.subjectRecordId)===uid){setError("Profile owners cannot administer their own archive.");return}
    if(file.size<1||file.size>10*1024*1024){setError("Each file must be between 1 byte and 10 MB.");return}
    setBusy(true);setError("");setMessage("");

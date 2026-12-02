@@ -9,7 +9,7 @@ test("administrative personnel workspace is additive and separate from existing 
  const page=await read("../src/pages/AdministrativeProfiles.jsx");
  assert.match(app,/AdministrativeProfiles from".\/pages\/AdministrativeProfiles"/);
  assert.match(app,/active==="Administrative Profiles & Archives"&&<AdministrativeProfiles/);
- assert.match(page,/collection\(db,"administrativeProfiles"\)/);
+ assert.match(page,/doc\(db,"administrativeProfiles",id\)/);
  assert.match(page,/collection\(db,"administrativeProfileDocuments"\)/);
  assert.doesNotMatch(page,/updateDoc\(doc\(db,"employees"/);
  assert.doesNotMatch(page,/updateDoc\(doc\(db,"members"/);

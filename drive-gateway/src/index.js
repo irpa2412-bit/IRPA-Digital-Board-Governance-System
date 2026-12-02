@@ -2150,8 +2150,8 @@ async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,s
   if(subjectEmail&&targetEmail&&String(subjectEmail).trim().toLowerCase()!==targetEmail)return{allowed:false,reason:"The requested subject email does not match the authoritative institutional register."};
   if(uid===targetUid||uid===String(recordId||"").trim()||(email&&email===targetEmail))return{allowed:false,reason:"Profile owners cannot administer their own administrative profile or archive."};
   if(!isAdmin&&(!active||!allowedRole))return{allowed:false,reason:type==="EMPLOYEE"?"HR records custodian authorization is required.":"Board Secretary authorization is required."};
-  if(type==="BOARD_MEMBER"&&!(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"The selected record is not a Board Member register entry."};
-  if(type==="EMPLOYEE"&&(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"A Board Member record cannot be stored in the employee HR archive."};
+  if(type==="BOARD_MEMBER"&&!(target.boardMember===true||target.role==="Board Member"||target.memberType==="Board Member"||target.memberType==="Board"||target.boardPosition))return{allowed:false,reason:"The selected record is not a Board Member register entry."};
+  if(type==="EMPLOYEE"&&(target.boardMember===true||target.role==="Board Member"||target.memberType==="Board Member"||target.memberType==="Board"||target.boardPosition))return{allowed:false,reason:"A Board Member record cannot be stored in the employee HR archive."};
   return{allowed:true,uid,adminToken,target};
 }
 
@@ -2335,7 +2335,7 @@ async function download(request, env) {
     personnelFolderId=String(profile.archiveFolderId||"");
     personnelSubjectUid=String(profile.subjectUid||"");
     const authz=profileRaw?await authorizePersonnelArchiveManager(env,claims,profile.recordType,profile.subjectRecordId,profile.subjectUid,profile.subjectEmail):{allowed:false};
-    personnelAuthorized=Boolean(authz.allowed&&profile.id!==claims.user_id&&profile.archiveFolderId&&personnelDoc.profileId===data.personnelProfileId&&personnelDoc.fileId===fileId&&personnelDoc.subjectUid===profile.subjectUid&&personnelDoc.recordType===profile.recordType);
+    personnelAuthorized=Boolean(authz.allowed&&profile.archiveFolderId&&personnelDoc.profileId===data.personnelProfileId&&personnelDoc.fileId===fileId&&personnelDoc.subjectUid===profile.subjectUid&&personnelDoc.recordType===profile.recordType);
     if(!personnelAuthorized)return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
   }
 
