@@ -55,4 +55,5 @@ test("GPS field entries are immutable and cannot be deleted, including by admini
  await assertFails(dbFor("gis-officer").doc("gisFieldEntries/immutable").delete());
  await assertFails(dbFor("admin-user").doc("gisFieldEntries/immutable").delete());
  await assertSucceeds(dbFor("admin-user").doc("gisFieldEntries/immutable").get());
+ await assertSucceeds(dbFor("admin-user").doc("gisFieldEntries/admin-created").set(entry("admin-user",{createdByRole:"Administrator"})));
 });
