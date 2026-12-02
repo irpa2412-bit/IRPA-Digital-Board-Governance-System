@@ -64,6 +64,7 @@ import {
 } from "./signing.mjs";
 import { evaluateActualDataAccessPolicy, ACTUAL_DATA_ATTESTATION } from "./actualDataAccessPolicy.mjs";
 import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, classifyStaffPaymentIdentity, summarizeIdentityReconciliation } from "./registeredIdentityReconciliation.mjs";
+// UID reconciliation only links existing Firebase Authentication accounts to institutional register records. No Firebase accounts are created.
 import { diagnoseControlledDocument } from "./controlledDocumentDiagnostics.mjs";
 import { createLoginContextRoute } from "./loginContext.mjs";
 import { createBootstrapPrimaryAdministratorRoute } from "./adminIdentity.mjs";
