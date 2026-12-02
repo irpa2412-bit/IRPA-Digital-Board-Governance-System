@@ -54,3 +54,10 @@ test("multi-marker preparation accepts only verified production WGS84 coordinate
  assert.match(page,/Not plotted \(/);
  assert.match(page,/mapReadiness\.notPlotted\.map/);
 });
+
+test("GIS records without dates remain visible as not plotted when date filters are active",()=>{
+ assert.match(page,/const projectEntries=useMemo/);
+ assert.match(page,/missingDates=/);
+ assert.match(page,/Missing recorded date; cannot evaluate the selected date filter/);
+ assert.match(page,/notPlotted:\[\.\.\.readiness\.notPlotted,\.\.\.missingDates\]/);
+});
