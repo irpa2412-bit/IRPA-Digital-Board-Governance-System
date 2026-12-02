@@ -53,3 +53,25 @@ test("Finance and Administration Directorate holds interim employee HR custody, 
  assert.match(worker,/director of finance and administration/);
  assert.match(worker,/Board Secretary/);
 });
+
+
+test("administrative profiles and personnel archives require the registered Firebase UID, never a Firestore document ID",async()=>{
+ const page=await read("../src/pages/AdministrativeProfiles.jsx");
+ const worker=await read("../drive-gateway/src/index.js");
+ assert.match(page,/const subjectUid=clean\(record\.uid\)/);
+ assert.doesNotMatch(page,/clean\(record\.uid\|\|record\.id\)/);
+ assert.match(page,/no verified Firebase Authentication UID/);
+ assert.match(page,/Registered Firebase UID:/);
+ assert.match(worker,/const targetUid=String\(target\.uid\|\|""\)\.trim\(\)/);
+ assert.match(worker,/register does not yet contain a verified Firebase Authentication UID/);
+ assert.match(worker,/register document IDs are not identity UIDs/);
+});
+
+test("employee payroll and payment trace preserve the employee register UID",async()=>{
+ const payments=await read("../src/pages/EmployeePayments.jsx");
+ const finance=await read("../src/pages/FinancePortfolio.jsx");
+ assert.match(payments,/employeeUid:profile\.uid/);
+ assert.match(payments,/verified Firebase Authentication UID is required/);
+ assert.match(finance,/employeeUid:r\.employeeUid\|\|null/);
+ assert.match(finance,/employeeEmail:r\.employeeEmail\|\|null/);
+});
