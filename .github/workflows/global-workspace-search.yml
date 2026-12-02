@@ -35,7 +35,7 @@ on:
       - ".github/workflows/firestore-production-preview.yml"
       - "docs/search/**"
       - "docs/gis/**"
-      - "docs/releases/PRODUCTION_FIRESTORE_RULES_CHECKLIST.md"
+      - "docs/releases/**"
       - "package.json"
       - ".github/workflows/global-workspace-search.yml"
       - ".github/workflows/firebase-deploy.yml"
