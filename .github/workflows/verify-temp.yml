@@ -1,0 +1,103 @@
+name: Temporary post-merge verification (read-only)
+on:
+  push:
+    branches:
+      - verify/post-merge-20261203
+permissions:
+  contents: read
+  actions: read
+  id-token: none
+concurrency:
+  group: verify-post-merge-20261203
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout exact verification branch
+        uses: actions/checkout@v4
+        with:
+          ref: verify/post-merge-20261203
+          fetch-depth: 0
+      - name: Setup Node 22 and Java for Firebase emulator
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Inspect rollback history, install, test, audit and installer outputs
+        shell: pwsh
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $global:failed = $false
+          function Invoke-Check([string]$Label, [scriptblock]$Command) {
+            Write-Host ""
+            Write-Host "========== $Label =========="
+            try {
+              & $Command
+              if ($LASTEXITCODE -ne 0) { Write-Host "RESULT: FAIL (exit $LASTEXITCODE)"; $global:failed = $true }
+              else { Write-Host "RESULT: PASS" }
+            } catch {
+              Write-Host "RESULT: FAIL ($($_.Exception.Message))"
+              $global:failed = $true
+            }
+          }
+          Invoke-Check 'A1 Cloudflare Worker version history (list only)' {
+            if ([string]::IsNullOrWhiteSpace($env:CLOUDFLARE_API_TOKEN)) { throw 'Missing repository secret CLOUDFLARE_API_TOKEN (Cloudflare API token permission required).' }
+            npx --yes wrangler@latest versions list irpa-digital-board-governance-frontend
+          }
+          Invoke-Check 'A2 Firebase Hosting release history (list only)' {
+            if ([string]::IsNullOrWhiteSpace($env:FIREBASE_TOKEN)) { throw 'Missing repository secret FIREBASE_TOKEN (Firebase CLI token permission required).' }
+            npx --yes firebase-tools@latest hosting:releases:list --project irpa-digital-board-governance --site irpa-digital-board-governance --token $env:FIREBASE_TOKEN
+          }
+          Invoke-Check 'B1 Root npm ci' { npm ci }
+          Invoke-Check 'B2 Functions npm ci' { Push-Location functions; try { npm ci } finally { Pop-Location } }
+          Invoke-Check 'C1 Full test suite inside Firestore emulator' {
+            npx firebase emulators:exec --only firestore --project demo-irpa-post-merge "npm run test:all"
+          }
+          Invoke-Check 'C2 Production build' { npm run build }
+          Invoke-Check 'D1 Root npm audit --audit-level=high' { npm audit --audit-level=high }
+          Invoke-Check 'D2 Functions npm audit --audit-level=high' { Push-Location functions; try { npm audit --audit-level=high } finally { Pop-Location } }
+          Invoke-Check 'D3 Electron packaging dependency audit (JSON + full high findings)' {
+            $auditDir = Join-Path $env:RUNNER_TEMP 'electron-packager-audit'
+            New-Item -ItemType Directory -Force -Path $auditDir | Out-Null
+            npm install --prefix $auditDir --no-save --package-lock=false electron@38.2.0 electron-builder@26.0.12
+            if ($LASTEXITCODE -ne 0) { throw "Electron packaging dependency installation failed ($LASTEXITCODE)." }
+            Push-Location $auditDir
+            try {
+              npm audit --json | Out-File -Encoding utf8 audit.json
+              $auditExit = $LASTEXITCODE
+              $audit = Get-Content audit.json -Raw | ConvertFrom-Json
+              Write-Host ("Audit counts: " + ($audit.metadata.vulnerabilities | ConvertTo-Json -Compress))
+              foreach ($entry in $audit.vulnerabilities.PSObject.Properties) {
+                $v = $entry.Value
+                if ($v.severity -eq 'high' -or $v.severity -eq 'critical') {
+                  Write-Host ("FINDING package={0}; severity={1}; direct={2}; range={3}; fixAvailable={4}; via={5}" -f $entry.Name,$v.severity,$v.isDirect,($v.range -join ','),($v.fixAvailable | ConvertTo-Json -Compress),(@($v.via | ForEach-Object { if ($_ -is [string]) { $_ } else { "$($_.name):$($_.range):$($_.title)" } }) -join ' | '))
+                  Write-Host 'CLASSIFICATION: build-only in this isolated packager install; confirm package is not bundled into app runtime.'
+                }
+              }
+              if ($auditExit -ne 0) { throw "Electron npm audit returned $auditExit." }
+            } finally { Pop-Location }
+          }
+          Invoke-Check 'E Windows installer build and actual EXE paths vs configured upload path' {
+            npm install --no-save electron@38.2.0 electron-builder@26.0.12
+            if ($LASTEXITCODE -ne 0) { throw 'Electron packaging install failed.' }
+            npx electron-builder --config electron-builder.yml --win nsis --publish never
+            if ($LASTEXITCODE -ne 0) { throw 'electron-builder failed.' }
+            Write-Host 'ACTUAL EXE FILES:'
+            Get-ChildItem -Path release -Filter *.exe -File -Recurse | Select-Object -ExpandProperty FullName
+            Write-Host 'CONFIGURED UPLOAD PATH: release/IRPA-DBGS-Setup-1.0.0.exe'
+            if (-not (Test-Path 'release/IRPA-DBGS-Setup-1.0.0.exe')) { throw 'Configured artifact path does not exist.' }
+          }
+          Invoke-Check 'F SheetJS interop behaviour tests' { npm run test:spreadsheet-interop }
+          Write-Host ""
+          Write-Host '========== CONSOLIDATED RESULT =========='
+          if ($global:failed) { Write-Host 'OVERALL: FAIL'; exit 1 }
+          Write-Host 'OVERALL: PASS'
