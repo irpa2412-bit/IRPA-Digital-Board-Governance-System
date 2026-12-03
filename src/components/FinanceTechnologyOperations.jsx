@@ -1,6 +1,6 @@
 import React,{useState}from"react";
 import{callFinanceAccounting}from"../firebase/data";
-import*as XLSX from"xlsx";
+import {financeCsvToWorkbook,financeWorkbookRows} from "../utils/xlsxInterop.mjs";
 
 const money=v=>Number(v||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const download=(name,blob)=>{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};
@@ -13,11 +13,11 @@ export default function FinanceTechnologyOperations(){
  }
  async function exportXlsx(source){
   setBusy(true);setError("");
-  try{const r=await callFinanceAccounting("exportFinanceCsv",{source});const rows=String(r.csv||"").split("\n").filter(Boolean);const parsed=rows.map(line=>{const out=[];let cur="",q=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(q&&line[i+1]==='"'){cur+='"';i++;}else q=!q;}else if(ch===","&&!q){out.push(cur);cur="";}else cur+=ch;}out.push(cur);return out});const ws=XLSX.utils.aoa_to_sheet(parsed);const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Finance");XLSX.writeFile(wb,r.filename.replace(/\.csv$/,".xlsx"));setResult({operation:"Excel Export",data:{source,rowCount:r.rowCount,filename:r.filename.replace(/\.csv$/,".xlsx")}})}catch(e){setError(e?.message||"Excel export failed.")}finally{setBusy(false)}
+  try{const r=await callFinanceAccounting("exportFinanceCsv",{source});const wb=financeCsvToWorkbook(r.csv);const outputName=r.filename.replace(/\.csv$/,".xlsx");const XLSX=await import("xlsx");XLSX.writeFile(wb,outputName);setResult({operation:"Excel Export",data:{source,rowCount:r.rowCount,filename:r.filename.replace(/\.csv$/,".xlsx")}})}catch(e){setError(e?.message||"Excel export failed.")}finally{setBusy(false)}
  }
  async function importXlsx(e){
   const file=e.target.files?.[0];if(!file)return;setBusy(true);setError("");
-  try{const wb=XLSX.read(await file.arrayBuffer(),{type:"array"});const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""});if(!rows.length)throw new Error("The workbook contains no data rows.");const source=window.prompt("Import into which register? Enter financeBudgets, financeCommitments, or financeTransactions.","financeTransactions");if(!source)return;const r=await callFinanceAccounting("importFinanceCsvRows",{source,rows});setResult({operation:"Excel Import",data:r})}catch(e){setError(e?.message||"Excel import failed.")}finally{setBusy(false);e.target.value=""}
+  try{const rows=financeWorkbookRows(await file.arrayBuffer());const source=window.prompt("Import into which register? Enter financeBudgets, financeCommitments, or financeTransactions.","financeTransactions");if(!source)return;const r=await callFinanceAccounting("importFinanceCsvRows",{source,rows});setResult({operation:"Excel Import",data:r})}catch(e){setError(e?.message||"Excel import failed.")}finally{setBusy(false);e.target.value=""}
  }
  return <section className="panel finance-technology-operations">
   <div className="panel-header"><div><span className="eyebrow">FINANCE TECHNOLOGY & GOVERNANCE</span><h2>Accounting Operations & Financial Controls</h2><p className="panel-description">Authoritative server-side controls for posting, periods, reconciliation, reporting, procurement matching, donor restrictions, assets, payroll calculations and Excel interoperability.</p></div></div>
