@@ -5,7 +5,7 @@ import{resolveExpectedIntegrity,hasIntegrityMismatch,sha256Hex}from"../utils/doc
 import*as pdfjsLib from"pdfjs-dist";
 import{renderPdfPageToCanvas,describePdfPageError}from"../utils/pdfPageRendering.mjs";
 import mammoth from"mammoth";import DOMPurify from"dompurify";
-import*as XLSX from"xlsx";
+import {readSpreadsheetSheets} from "../utils/xlsxInterop.mjs";
 import{PPTXViewer}from"pptx-viewer";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc=new URL("pdfjs-dist/build/pdf.worker.mjs",import.meta.url).toString();
@@ -21,7 +21,7 @@ function ReaderText({bytes,type}){
  useEffect(()=>{let alive=true;(async()=>{try{if(type.includes("html"))setHtml(new TextDecoder().decode(bytes));else setText(new TextDecoder().decode(bytes));}catch(e){if(alive)setText(e.message)}})();return()=>{alive=false}},[bytes,type]);
  return html?<iframe title="HTML document" sandbox="" srcDoc={html} style={{width:"100%",minHeight:650,border:0,background:"var(--surface)"}}/>:<pre style={{whiteSpace:"pre-wrap",wordBreak:"break-word",background:"var(--surface)",color:"var(--text)",padding:24,minHeight:650,overflow:"auto"}}>{text}</pre>
 }
-function SheetReader({bytes}){const[book,setBook]=useState(null);useEffect(()=>{try{setBook(XLSX.read(bytes,{type:"array",cellDates:true}));}catch(e){setBook({error:e.message})}},[bytes]);if(!book)return <div>Loading spreadsheet…</div>;if(book.error)return <div className="error-message">{book.error}</div>;return <div style={{overflow:"auto",background:"var(--surface)",padding:12}}>{book.SheetNames.map(n=>{const rows=XLSX.utils.sheet_to_json(book.Sheets[n],{header:1,defval:""});return <section key={n} style={{marginBottom:24}}><h3 style={{color:"var(--text)"}}>{n}</h3><table style={{borderCollapse:"collapse",width:"100%",color:"var(--text)"}}><tbody>{rows.map((row,i)=><tr key={i}>{row.map((v,j)=><td key={j} style={{border:"1px solid var(--border)",padding:"6px 8px",verticalAlign:"top"}}>{String(v??"")}</td>)}</tr>)}</tbody></table></section>})}</div>}
+function SheetReader({bytes}){const[book,setBook]=useState(null);useEffect(()=>{try{setBook(readSpreadsheetSheets(bytes));}catch(e){setBook({error:e.message})}},[bytes]);if(!book)return <div>Loading spreadsheet…</div>;if(book.error)return <div className="error-message">{book.error}</div>;return <div style={{overflow:"auto",background:"var(--surface)",padding:12}}>{book.map(sheet=><section key={sheet.name} style={{marginBottom:24}}><h3 style={{color:"var(--text)"}}>{sheet.name}</h3><table style={{borderCollapse:"collapse",width:"100%",color:"var(--text)"}}><tbody>{sheet.rows.map((row,i)=><tr key={i}>{row.map((v,j)=><td key={j} style={{border:"1px solid var(--border)",padding:"6px 8px",verticalAlign:"top"}}>{String(v??"")}</td>)}</tr>)}</tbody></table></section>)}</div>}
 function PdfReader({bytes,onOpenOriginal}){
  const ref=useRef(null);const[pdf,setPdf]=useState(null);const[page,setPage]=useState(1);const[loadError,setLoadError]=useState(null);const[pageError,setPageError]=useState(null);const[retry,setRetry]=useState(0);
  const openOriginal=()=>{const objectUrl=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));const popup=window.open("about:blank","_blank");if(popup)popup.location.href=objectUrl;else onOpenOriginal?.();window.setTimeout(()=>URL.revokeObjectURL(objectUrl),60000)};
