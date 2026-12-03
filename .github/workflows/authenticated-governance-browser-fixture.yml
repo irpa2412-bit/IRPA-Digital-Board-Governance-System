@@ -14,6 +14,8 @@ on:
       - "src/pages/grant-fundraising/**"
       - "src/styles/app.css"
       - "tests/browser/**"
+      - "package.json"
+      - "package-lock.json"
       - "scripts/seed-authenticated-browser-fixture.cjs"
       - "scripts/seed-startup-crash-fixtures.cjs"
       - "playwright.authenticated-governance.config.mjs"
