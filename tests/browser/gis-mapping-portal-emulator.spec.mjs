@@ -23,7 +23,9 @@ test.beforeAll(async()=>{
 test.afterAll(async()=>{await env?.cleanup()});
 test("GIS user can use map, draft preview, save, filter, SAMPLE mode and valid KML; desktop/mobile screenshots",async({page},testInfo)=>{
  await page.setViewportSize({width:1440,height:1000});
- await page.goto("/tests/fixtures/gis-e2e.html?identity=gis");\n await page.waitForFunction(()=>window.__gisFixtureReady===true||Boolean(window.__gisFixtureError));\n expect(await page.evaluate(()=>window.__gisFixtureError||null)).toBeNull();
+ await page.goto("/tests/fixtures/gis-e2e.html?identity=gis");
+ await page.waitForFunction(()=>window.__gisFixtureReady===true||Boolean(window.__gisFixtureError));
+ expect(await page.evaluate(()=>window.__gisFixtureError||null)).toBeNull();
  await expect(page.locator("[data-testid=gis-map-pane]")).toBeVisible();
  await expect(page.locator("[data-testid=gis-how-to]")).toBeVisible();
  await expect(page.getByRole("region",{name:/OpenStreetMap with IRPA field markers/})).toBeVisible();
@@ -55,12 +57,16 @@ test("GIS user can use map, draft preview, save, filter, SAMPLE mode and valid K
  await page.screenshot({path:testInfo.outputPath("gis-mobile.png"),fullPage:true});
 });
 test("administrator can open GIS page and read the authorised register",async({page})=>{
- await page.goto("/tests/fixtures/gis-e2e.html?identity=admin");\n await page.waitForFunction(()=>window.__gisFixtureReady===true||Boolean(window.__gisFixtureError));\n expect(await page.evaluate(()=>window.__gisFixtureError||null)).toBeNull();
+ await page.goto("/tests/fixtures/gis-e2e.html?identity=admin");
+ await page.waitForFunction(()=>window.__gisFixtureReady===true||Boolean(window.__gisFixtureError));
+ expect(await page.evaluate(()=>window.__gisFixtureError||null)).toBeNull();
  await expect(page.locator("[data-testid=gis-map-pane]")).toBeVisible();
  await expect(page.locator(".gis-table").getByText("Seed Production Site",{exact:true})).toBeVisible();
 });
 test("unauthorised active user is denied by the GIS page and Firestore rules",async({page})=>{
- await page.goto("/tests/fixtures/gis-e2e.html?identity=outsider");\n await page.waitForFunction(()=>window.__gisFixtureReady===true||Boolean(window.__gisFixtureError));\n expect(await page.evaluate(()=>window.__gisFixtureError||null)).toBeNull();
+ await page.goto("/tests/fixtures/gis-e2e.html?identity=outsider");
+ await page.waitForFunction(()=>window.__gisFixtureReady===true||Boolean(window.__gisFixtureError));
+ expect(await page.evaluate(()=>window.__gisFixtureError||null)).toBeNull();
  await expect(page.getByRole("alert").filter({hasText:"Access denied"})).toBeVisible();
  const result=await page.evaluate(async()=>{try{await window.__gisTestRead();return {denied:false}}catch(error){return {denied:true,code:error?.code||"unknown"}}});
  expect(result.denied).toBe(true);
