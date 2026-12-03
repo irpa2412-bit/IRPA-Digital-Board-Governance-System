@@ -1,9 +1,9 @@
 import React,{useEffect,useMemo,useState} from "react";
 import {addDoc,collection,getDocs,limit,orderBy,query,serverTimestamp} from "firebase/firestore";
 import {auth,db} from "../firebase/config";
-import GISNoKeyMap from "../components/GISNoKeyMap";
-import "../styles/gis-mapping-portal.css";
-import {validateWgs84Coordinates,partitionGisMapEntries,fitGisMap,validGisPoint,downloadGisKml} from "../utils/gisMapUtils";
+import GISNoKeyMap from "../gis/GISNoKeyMap";
+import "../gis/gis-mapping-portal.css";
+import {validateWgs84Coordinates,partitionGisMapEntries,fitGisMap,validGisPoint,downloadGisKml} from "../gis/gisMapUtils";
 const ROLES=["Administrator","GIS Officer","GIS Specialist","GIS Technician","Director Research","Research Manager","Research Officer","Director Environment","Environment Officer","Rangeland Officer","Director Field Operations","Field Assistant","Monitoring & Evaluation Officer","Project Officer","Executive Director"],UNITS=["GIS & Remote Sensing Unit","GPS Field Data Unit","Spatial Data Management Unit"];
 const clean=v=>String(v??"").trim(),roleValues=v=>Array.isArray(v)?v.flatMap(roleValues):String(v||"").split(",").map(x=>x.trim()).filter(Boolean),localDateTime=v=>{const d=new Date(v);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
 function isTrialDataMode(){try{const s=sessionStorage,e=String(s.getItem("irpaDataEnvironment")||"").toUpperCase(),v=JSON.parse(s.getItem("irpaPortalDataEntryVerifications")||"{}")["GIS Mapping"];return !(v&&v.portal==="GIS Mapping"&&v.environment===e&&s.getItem("irpaDataEnvironmentTarget")==="GIS Mapping"&&e==="ACTUAL"&&s.getItem("irpaActualDataAccessVerified")==="true")}catch{return true}}
