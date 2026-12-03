@@ -52,7 +52,9 @@ jobs:
           java-version: "21"
       - name: Install locked application dependencies
         run: npm ci
-      - name: Verify locked source-map diagnostic dependency\n        run: npm ls source-map --depth=0\n      - name: Install Firebase Admin SDK for emulator-only fixture seeding
+      - name: Verify locked source-map diagnostic dependency
+        run: npm ls source-map --depth=0
+      - name: Install Firebase Admin SDK for emulator-only fixture seeding
         run: npm --prefix functions install --omit=dev
       - name: Enforce no-use-before-define in application source
         run: >-
