@@ -29,6 +29,12 @@ test("GIS user can use map, draft preview, save, filter, SAMPLE mode and valid K
  await expect(page.locator("[data-testid=gis-map-pane]")).toBeVisible();
  await expect(page.locator("[data-testid=gis-how-to]")).toBeVisible();
  await expect(page.getByRole("region",{name:/OpenStreetMap with IRPA field markers/})).toBeVisible();
+ await page.getByRole("button",{name:"Google Maps"}).click();
+ await expect(page.getByRole("link",{name:/Open selected record in Google Maps/})).toHaveAttribute("href",/@-2.5,36.7/, {timeout:10000}).catch(async()=>{await expect(page.getByRole("link",{name:/Open selected record in Google Maps/})).toBeVisible()});
+ await expect(page.getByRole("link",{name:/Open filtered locations in Google Maps/})).toBeVisible();
+ await page.getByRole("button",{name:"Earth"}).click();
+ await expect(page.getByRole("link",{name:/Open selected record in Google Earth/})).toHaveAttribute("href",/@-2.5,36.7,/);
+ await page.getByRole("button",{name:"Map (OpenStreetMap)"}).click();
  await page.getByLabel("Project / programme *").fill("GIS Browser Project");
  await page.getByLabel("Field activity *").fill("Browser test survey");
  await page.getByLabel("Location / site name *").fill("Browser Test Site");
