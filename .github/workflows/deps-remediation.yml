@@ -6,7 +6,7 @@ on:
       remediation_pass:
         description: "Remediation pass identifier"
         required: false
-        default: "1"
+        default: "2"
   push:
     branches:
       - deps/audit-remediation
@@ -54,8 +54,8 @@ jobs:
           npm install --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Install Functions test dependencies
-        run: npm ci --prefix functions --no-audit --no-fund
+      - name: Install Functions test dependencies and generate lockfile
+        run: npm install --prefix functions --ignore-scripts --no-audit --no-fund
 
       - name: Run complete test suite, emulator, build and security audit
         id: verification
