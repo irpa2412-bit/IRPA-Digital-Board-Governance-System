@@ -32,3 +32,6 @@
 .gis-mapping-page .gis-kml-options{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .gis-mapping-page .gis-kml-options label{display:flex;align-items:center;gap:6px;font-size:13px}
 @media(max-width:850px){.gis-mapping-page .gis-grid{grid-template-columns:minmax(0,1fr)}.gis-mapping-page .gis-map-canvas{height:420px}.gis-mapping-page .gis-fields{grid-template-columns:minmax(0,1fr)}.gis-mapping-page .gis-kml-options{align-items:flex-start;flex-direction:column}}
+
+.gis-mapping-page .gis-how-to{padding:12px 14px;margin:10px 0 16px;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;background:var(--surface-secondary,#f8fafc)}
+.gis-mapping-page .gis-how-to h3{margin:0 0 8px;font-size:15px}
