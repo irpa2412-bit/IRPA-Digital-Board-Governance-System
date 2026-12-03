@@ -76,8 +76,7 @@ jobs:
             echo "::endgroup::"
           }
 
-          run_check "Complete repository test suite" npm run test:all
-          run_check "Firestore emulator regression" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node functions/workspaceSearch.emulator.test.cjs"
+          run_check "Complete repository suite and Functions emulator regression" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "npm run test:all && node functions/workspaceSearch.emulator.test.cjs"
           run_check "Production frontend build" npm run build
           run_check "High-severity dependency audit" npm audit --audit-level=high
 
