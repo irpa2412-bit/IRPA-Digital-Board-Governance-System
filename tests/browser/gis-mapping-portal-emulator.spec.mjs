@@ -50,6 +50,10 @@ test("GIS user can use map, draft preview, save, filter, SAMPLE mode and valid K
  const xml=readFileSync(path,"utf8");
  const parsed=await page.evaluate(source=>{const doc=new DOMParser().parseFromString(source,"application/xml");return {root:doc.documentElement.localName,namespace:doc.documentElement.namespaceURI,parserError:doc.getElementsByTagName("parsererror").length,placemarks:doc.getElementsByTagNameNS("http://www.opengis.net/kml/2.2","Placemark").length,origins:[...doc.getElementsByTagNameNS("http://www.opengis.net/kml/2.2","Data")].map(x=>x.getAttribute("name"))}},xml);
  expect(parsed.root).toBe("kml");expect(parsed.namespace).toBe("http://www.opengis.net/kml/2.2");expect(parsed.parserError).toBe(0);expect(parsed.placemarks).toBeGreaterThan(0);expect(parsed.origins).toContain("recordOrigin");
+ expect(parsed.placemarks).toBe(1);
+ expect(xml).toContain("Seed Production Site");
+ expect(xml).not.toContain("synthetic only");
+ expect(xml).not.toContain("gis-e2e@example.test");
  await page.screenshot({path:testInfo.outputPath("gis-desktop.png"),fullPage:true});
  await page.setViewportSize({width:390,height:844});
  await expect(page.locator("[data-testid=gis-map-pane]")).toBeVisible();
