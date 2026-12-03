@@ -44,6 +44,7 @@ test("GIS user can use map, draft preview, save, filter, SAMPLE mode and valid K
  await page.getByTestId("sample-mode-toggle").click();
  await expect(page.getByText(/SAMPLE · SAMPLE A/)).toBeVisible();
  await page.getByTestId("sample-mode-toggle").click();
+ await page.getByLabel("Project",{exact:true}).selectOption("All");
  const downloadPromise=page.waitForEvent("download");
  await page.getByTestId("download-kml").click();
  const download=await downloadPromise, path=await download.path();
