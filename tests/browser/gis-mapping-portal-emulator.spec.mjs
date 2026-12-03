@@ -73,6 +73,10 @@ test("administrator can open GIS page and read the authorised register",async({p
  expect(await page.evaluate(()=>window.__gisFixtureError||null)).toBeNull();
  await expect(page.locator("[data-testid=gis-map-pane]")).toBeVisible();
  await expect(page.locator(".gis-table").getByText("Seed Production Site",{exact:true})).toBeVisible();
+ const downloadPromise=page.waitForEvent("download");
+ await page.getByTestId("download-kml").click();
+ const download=await downloadPromise;
+ expect(download.suggestedFilename()).toMatch(/\.kml$/);
 });
 test("unauthorised active user is denied by the GIS page and Firestore rules",async({page})=>{
  await page.goto("/tests/fixtures/gis-e2e.html?identity=outsider");
