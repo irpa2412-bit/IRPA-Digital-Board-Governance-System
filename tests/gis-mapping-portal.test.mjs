@@ -53,17 +53,21 @@ test("map fitting and Web Mercator projection return finite positions",()=>{
  assert.ok(Number.isFinite(fit.zoom));
  assert.ok(Number.isFinite(toWebMercator(-2.5,36.7,fit.zoom).x));
 });
-test("KML export contains production points only and excludes private recorder fields",()=>{
+test("KML export contains production points only, marks origin and excludes private fields by default",()=>{
  const kml=buildGisKml([
   {recordOrigin:"PRODUCTION",locationName:"Field & site",project:"Rangeland",activity:"Survey",recordedAt:"2026-12-01",latitude:-2.5,longitude:36.7,createdByEmail:"private@example.test",notes:"private note"},
   {recordOrigin:"TRIAL",locationName:"Trial",latitude:-2.6,longitude:36.8},
   {recordOrigin:"SAMPLE",locationName:"Sample",latitude:-2.7,longitude:36.9}
  ]);
  assert.match(kml,/Field &amp; site/);
- assert.match(kml,/36.7,-2.5,0/);\n assert.match(kml,/name="recordOrigin"><value>PRODUCTION<\\/value>/);
- assert.doesNotMatch(kml,/private@example.test|private note|Trial|Sample/);\n const optional=buildGisKml([{recordOrigin:"PRODUCTION",locationName:"A",latitude:-2.5,longitude:36.7,notes:"chosen note",createdByEmail:"chosen@example.test",createdByName:"Recorder"}],{includeNotes:true,includeContact:true});\n assert.match(optional,/chosen note/);assert.match(optional,/chosen@example.test/);
+ assert.match(kml,/36.7,-2.5,0/);
+ assert.match(kml,/name="recordOrigin"><value>PRODUCTION<\/value>/);
+ assert.doesNotMatch(kml,/private@example.test|private note|Trial|Sample/);
+ const optional=buildGisKml([{recordOrigin:"PRODUCTION",locationName:"A",latitude:-2.5,longitude:36.7,notes:"chosen note",createdByEmail:"chosen@example.test",createdByName:"Recorder"}],{includeNotes:true,includeContact:true});
+ assert.match(optional,/chosen note/);
+ assert.match(optional,/chosen@example.test/);
 });
-test("GIS portal exposes filters, TRIAL toggle, test mode, KML export and Google Earth links",()=>{
+test("GIS portal exposes filters, TRIAL toggle, test mode, KML export and three map views",()=>{
  for(const value of ["Show TRIAL markers","Test the map","Download for Google Earth","Map (OpenStreetMap)","Google Maps","Earth","Show on map","OpenStreetMap"])assert.ok(page.includes(value),value);
  assert.ok(page.includes("earth.google.com/web/"));
 });
@@ -72,7 +76,6 @@ test("GIS portal preserves the read-only register and avoids update/delete opera
  assert.ok(!page.includes("updateDoc("));
  assert.ok(!page.includes("deleteDoc("));
 });
-
 test("Google Maps and Earth deep links use validated WGS84 coordinates and bounded waypoints",()=>{
  const a={recordOrigin:"PRODUCTION",latitude:-2.5,longitude:36.7,locationName:"A"};
  const b={recordOrigin:"PRODUCTION",latitude:-2.6,longitude:36.8,locationName:"B"};
@@ -81,18 +84,18 @@ test("Google Maps and Earth deep links use validated WGS84 coordinates and bound
  assert.match(buildGoogleEarthRecordUrl(a),/@-2.5,36.7,/);
  const url=new URL(buildGoogleMapsFilteredUrl([a,b,c],1));
  assert.equal(url.searchParams.get("origin"),"-2.5,36.7");
- assert.equal(url.searchParams.get("destination"),"-2.6,36.8");
- assert.equal(url.searchParams.get("waypoints"),null);
+ assert.equal(url.searchParams.get("destination"),"-2.7,36.9");
+ assert.equal(url.searchParams.get("waypoints"),"-2.6,36.8");
  assert.equal(GOOGLE_MAPS_WAYPOINT_LIMIT,9);
  assert.equal(buildGoogleMapsFilteredUrl([],9),null);
 });
-test("KML export marks provenance and is XML-well-formed for escaped field content",()=>{
+test("KML XML has a KML 2.2 root, balanced placemarks and escaped text",()=>{
  const kml=buildGisKml([{recordOrigin:"PRODUCTION",locationName:"A & B <site>",project:"Project & work",activity:"Survey",recordedAt:"2026-12-03",latitude:-2.5,longitude:36.7}]);
- assert.match(kml,/^<\\?xml version="1.0" encoding="UTF-8"\\?>/);
- assert.match(kml,/<kml xmlns="http:\/\/www.opengis.net\/kml\/2.2">[\\s\\S]*<\\/kml>$/);
+ assert.match(kml,/^<\?xml version="1.0" encoding="UTF-8"\?>/);
+ assert.match(kml,/<kml xmlns="http:\/\/www.opengis.net\/kml\/2.2">[\s\S]*<\/kml>$/);
  assert.match(kml,/A &amp; B &lt;site&gt;/);
  assert.match(kml,/Project &amp; work/);
  assert.equal((kml.match(/<Placemark>/g)||[]).length,1);
- assert.equal((kml.match(/<\\/Placemark>/g)||[]).length,1);
- assert.match(kml,/<ExtendedData><Data name="recordOrigin"><value>PRODUCTION<\\/value><\\/Data><\\/ExtendedData>/);
+ assert.equal((kml.match(/<\/Placemark>/g)||[]).length,1);
+ assert.match(kml,/<ExtendedData><Data name="recordOrigin"><value>PRODUCTION<\/value><\/Data><\/ExtendedData>/);
 });
