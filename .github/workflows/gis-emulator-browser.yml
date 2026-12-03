@@ -1,0 +1,58 @@
+name: GIS Firebase Emulator Browser Regression
+on:
+  pull_request:
+    paths:
+      - "src/pages/GISMappingPortal.jsx"
+      - "src/gis/**"
+      - "tests/gis-mapping-portal.test.mjs"
+      - "tests/browser/gis-mapping-portal-emulator.spec.mjs"
+      - "tests/fixtures/gis-e2e.*"
+      - "firestore.rules"
+      - "playwright.gis.config.mjs"
+      - ".github/workflows/gis-emulator-browser.yml"
+  push:
+    branches:
+      - "feat/gis-no-key-foundation-20261203"
+    paths:
+      - "src/pages/GISMappingPortal.jsx"
+      - "src/gis/**"
+      - "tests/gis-mapping-portal.test.mjs"
+      - "tests/browser/gis-mapping-portal-emulator.spec.mjs"
+      - "tests/fixtures/gis-e2e.*"
+      - "firestore.rules"
+      - "playwright.gis.config.mjs"
+      - ".github/workflows/gis-emulator-browser.yml"
+permissions:
+  contents: read
+concurrency:
+  group: gis-emulator-browser-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  gis-emulator-browser:
+    name: GIS Firebase Emulator Playwright and screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright test runner without changing project dependencies
+        run: npm install --no-save --package-lock=false playwright@1.55.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run browser tests against isolated Firebase Auth and Firestore emulators
+        env:
+          VITE_USE_FIREBASE_EMULATORS: "true"
+          GCLOUD_PROJECT: demo-irpa-dgbs
+        run: npx firebase emulators:exec --only auth,firestore --project demo-irpa-dgbs "npx playwright test --config=playwright.gis.config.mjs"
+      - name: Upload desktop and mobile screenshots and test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gis-playwright-desktop-mobile-screenshots
+          path: test-results/gis-e2e/
+          if-no-files-found: warn
+          retention-days: 14
