@@ -30,7 +30,7 @@ test("GIS user can use map, draft preview, save, filter, SAMPLE mode and valid K
  await expect(page.locator("[data-testid=gis-how-to]")).toBeVisible();
  await expect(page.getByRole("region",{name:/OpenStreetMap with IRPA field markers/})).toBeVisible();
  await page.getByRole("button",{name:"Google Maps"}).click();
- await expect(page.getByRole("link",{name:/Open selected record in Google Maps/})).toHaveAttribute("href",/@-2.5,36.7/, {timeout:10000}).catch(async()=>{await expect(page.getByRole("link",{name:/Open selected record in Google Maps/})).toBeVisible()});
+ await expect(page.getByRole("link",{name:/Open selected record in Google Maps/})).toHaveAttribute("href",/query=-2.5%2C36.7/);
  await expect(page.getByRole("link",{name:/Open filtered locations in Google Maps/})).toBeVisible();
  await page.getByRole("button",{name:"Earth"}).click();
  await expect(page.getByRole("link",{name:/Open selected record in Google Earth/})).toHaveAttribute("href",/@-2.5,36.7,/);
