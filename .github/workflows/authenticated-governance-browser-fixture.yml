@@ -16,6 +16,7 @@ on:
       - "tests/browser/**"
       - "package.json"
       - "package-lock.json"
+      - "tests/xlsx-interop-regression.test.mjs"
       - "scripts/seed-authenticated-browser-fixture.cjs"
       - "scripts/seed-startup-crash-fixtures.cjs"
       - "playwright.authenticated-governance.config.mjs"
@@ -51,7 +52,7 @@ jobs:
           java-version: "21"
       - name: Install locked application dependencies
         run: npm ci
-      - name: Install Firebase Admin SDK for emulator-only fixture seeding
+      - name: Verify locked source-map diagnostic dependency\n        run: npm ls source-map --depth=0\n      - name: Install Firebase Admin SDK for emulator-only fixture seeding
         run: npm --prefix functions install --omit=dev
       - name: Enforce no-use-before-define in application source
         run: >-
