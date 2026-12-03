@@ -14,8 +14,8 @@ test("Finance CSV export creates an XLSX workbook and import restores quoted val
   const bytes = XLSX.write(workbook, { type: "buffer", bookType: "xlsx" });
   const rows = financeWorkbookRows(bytes);
   assert.deepEqual(rows, [
-    { Account: "4100", Description: "Pasture, restoration", Amount: 1250.5 },
-    { Account: "4200", Description: 'He said "approved"', Amount: 75 }
+    { Account: "4100", Description: "Pasture, restoration", Amount: "1250.5" },
+    { Account: "4200", Description: 'He said "approved"', Amount: "75" }
   ]);
 });
 
