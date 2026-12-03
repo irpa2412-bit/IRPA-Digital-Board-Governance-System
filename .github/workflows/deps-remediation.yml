@@ -1,0 +1,105 @@
+name: Dependency remediation (temporary)
+
+on:
+  workflow_dispatch:
+    inputs:
+      remediation_pass:
+        description: "Remediation pass identifier"
+        required: false
+        default: "1"
+  push:
+    branches:
+      - deps/audit-remediation
+    paths:
+      - ".github/workflows/deps-remediation.yml"
+      - "package.json"
+      - "package-lock.json"
+      - "functions/package.json"
+      - "functions/package-lock.json"
+
+permissions:
+  contents: write
+
+jobs:
+  verify-remediation:
+    name: Install, full tests, emulator, build and audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout remediation branch
+        uses: actions/checkout@v4
+        with:
+          ref: deps/audit-remediation
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Set up Java for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Show runtime versions
+        run: |
+          node --version
+          npm --version
+          java -version
+
+      - name: Resolve and install root dependencies
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Install Functions test dependencies
+        run: npm ci --prefix functions --no-audit --no-fund
+
+      - name: Run complete test suite, emulator, build and security audit
+        id: verification
+        shell: bash
+        run: |
+          failures=()
+          run_check() {
+            local label="$1"
+            shift
+            echo "::group::${label}"
+            if "$@"; then
+              echo "PASS: ${label}"
+            else
+              local rc=$?
+              echo "FAIL: ${label} (exit ${rc})"
+              failures+=("${label} (exit ${rc})")
+            fi
+            echo "::endgroup::"
+          }
+
+          run_check "Complete repository test suite" npm run test:all
+          run_check "Firestore emulator regression" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node functions/workspaceSearch.emulator.test.cjs"
+          run_check "Production frontend build" npm run build
+          run_check "High-severity dependency audit" npm audit --audit-level=high
+
+          echo "================ VERIFICATION SUMMARY ================"
+          if [ "${#failures[@]}" -eq 0 ]; then
+            echo "ALL CHECKS PASSED"
+          else
+            printf 'FAILED: %s\n' "${failures[@]}"
+            echo "TOTAL_FAILURES=${#failures[@]}"
+            exit 1
+          fi
+
+      - name: Commit resolved lockfile changes
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json functions/package-lock.json
+          if git diff --cached --quiet; then
+            echo "No dependency manifest or lockfile changes to commit."
+          else
+            git commit -m "fix(deps): finalize audited dependency remediation"
+            git push origin HEAD:deps/audit-remediation
+          fi
