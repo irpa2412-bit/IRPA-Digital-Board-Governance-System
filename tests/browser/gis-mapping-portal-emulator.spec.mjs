@@ -79,6 +79,7 @@ test("unauthorised active user is denied by the GIS page and Firestore rules",as
  await page.waitForFunction(()=>window.__gisFixtureReady===true||Boolean(window.__gisFixtureError));
  expect(await page.evaluate(()=>window.__gisFixtureError||null)).toBeNull();
  await expect(page.getByRole("alert").filter({hasText:"Access denied"})).toBeVisible();
+ await expect(page.getByTestId("download-kml")).toBeDisabled();
  const result=await page.evaluate(async()=>{try{await window.__gisTestRead();return {denied:false}}catch(error){return {denied:true,code:error?.code||"unknown"}}});
  expect(result.denied).toBe(true);
 });
