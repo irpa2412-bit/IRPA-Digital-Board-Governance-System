@@ -47,7 +47,7 @@ jobs:
         env:
           VITE_USE_FIREBASE_EMULATORS: "true"
           GCLOUD_PROJECT: demo-irpa-dgbs
-        run: npx firebase emulators:exec --only auth,firestore --project demo-irpa-dgbs "npx playwright test --config=playwright.gis.config.mjs"
+        run: npx firebase emulators:exec --only auth,firestore --project demo-irpa-dgbs "node --test tests/gis-field-entry-firestore-rules.test.cjs && npx playwright test --config=playwright.gis.config.mjs"
       - name: Upload desktop and mobile screenshots and test evidence
         if: always()
         uses: actions/upload-artifact@v4
