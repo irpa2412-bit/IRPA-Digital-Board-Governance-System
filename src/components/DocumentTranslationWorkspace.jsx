@@ -6,7 +6,7 @@ import{downloadLifecycleDocument,uploadLifecycleDocument}from"../firebase/docume
 import{translateDocumentChunk}from"../firebase/documentTranslation";
 import*as pdfjsLib from"pdfjs-dist";
 import mammoth from"mammoth";
-import {spreadsheetToText} from "../utils/xlsxInterop.mjs";
+import*as XLSX from"xlsx";
 import JSZip from"jszip";
 import {PDFDocument} from"pdf-lib";
 
@@ -51,7 +51,8 @@ async function extractDocumentText(bytes,fileName){
   const result=await mammoth.extractRawText({arrayBuffer:bytesToArrayBuffer(bytes)});
   text=result.value||"";
  }else if(["xlsx","xls","ods","csv","tsv"].includes(ext)){
-  text=spreadsheetToText(bytes);
+  const workbook=XLSX.read(bytes,{type:"array",cellDates:true});
+  text=workbook.SheetNames.map(name=>"## "+name+"\n"+XLSX.utils.sheet_to_csv(workbook.Sheets[name])).join("\n\n");
  }else if(["pptx","odt","odp","epub"].includes(ext)){
   text=await extractOfficeZipText(bytes,ext);
  }else if(["txt","md","json","xml","xhtml","html","csv","tsv"].includes(ext)){
