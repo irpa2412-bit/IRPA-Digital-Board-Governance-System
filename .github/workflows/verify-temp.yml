@@ -51,7 +51,7 @@ jobs:
           }
           Invoke-Check 'A1 Cloudflare Worker version history (list only)' {
             if ([string]::IsNullOrWhiteSpace($env:CLOUDFLARE_API_TOKEN)) { throw 'Missing repository secret CLOUDFLARE_API_TOKEN (Cloudflare API token permission required).' }
-            npx --yes wrangler@latest versions list irpa-digital-board-governance-frontend
+            npx --yes wrangler@latest versions list --name irpa-digital-board-governance-frontend
           }
           Invoke-Check 'A2 Firebase Hosting release history (list only)' {
             if ([string]::IsNullOrWhiteSpace($env:FIREBASE_TOKEN)) { throw 'Missing repository secret FIREBASE_TOKEN (Firebase CLI token permission required).' }
@@ -68,11 +68,11 @@ jobs:
           Invoke-Check 'D3 Electron packaging dependency audit (JSON + full high findings)' {
             $auditDir = Join-Path $env:RUNNER_TEMP 'electron-packager-audit'
             New-Item -ItemType Directory -Force -Path $auditDir | Out-Null
-            npm install --prefix $auditDir --no-save --package-lock=false electron@38.2.0 electron-builder@26.0.12
+            npm install --prefix $auditDir --no-save --package-lock=true --ignore-scripts electron@38.2.0 electron-builder@26.0.12
             if ($LASTEXITCODE -ne 0) { throw "Electron packaging dependency installation failed ($LASTEXITCODE)." }
             Push-Location $auditDir
             try {
-              npm audit --json | Out-File -Encoding utf8 audit.json
+              npm audit --json --package-lock-only | Out-File -Encoding utf8 audit.json
               $auditExit = $LASTEXITCODE
               $audit = Get-Content audit.json -Raw | ConvertFrom-Json
               Write-Host ("Audit counts: " + ($audit.metadata.vulnerabilities | ConvertTo-Json -Compress))
@@ -89,7 +89,7 @@ jobs:
           Invoke-Check 'E Windows installer build and actual EXE paths vs configured upload path' {
             npm install --no-save electron@38.2.0 electron-builder@26.0.12
             if ($LASTEXITCODE -ne 0) { throw 'Electron packaging install failed.' }
-            npx electron-builder --config electron-builder.yml --win nsis --publish never
+            npx electron-builder --config electron-builder.yml --win nsis --x64 --publish never
             if ($LASTEXITCODE -ne 0) { throw 'electron-builder failed.' }
             Write-Host 'ACTUAL EXE FILES:'
             Get-ChildItem -Path release -Filter *.exe -File -Recurse | Select-Object -ExpandProperty FullName
