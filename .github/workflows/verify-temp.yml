@@ -89,12 +89,15 @@ jobs:
           Invoke-Check 'E Windows installer build and actual EXE paths vs configured upload path' {
             npm install --no-save electron@38.2.0 electron-builder@26.0.12
             if ($LASTEXITCODE -ne 0) { throw 'Electron packaging install failed.' }
-            npx electron-builder --config electron-builder.yml --win --x64 --publish never
+            npx electron-builder --config electron-builder.yml --win nsis --x64 --publish never
             if ($LASTEXITCODE -ne 0) { throw 'electron-builder failed.' }
             Write-Host 'ACTUAL EXE FILES:'
             Get-ChildItem -Path release -Filter *.exe -File -Recurse | Select-Object -ExpandProperty FullName
-            Write-Host 'CONFIGURED UPLOAD PATH: release/IRPA-DBGS-Setup-1.0.0.exe'
-            if (-not (Test-Path 'release/IRPA-DBGS-Setup-1.0.0.exe')) { throw 'Configured artifact path does not exist.' }
+            $expected = (Get-Content electron-builder.yml -Raw | Select-String 'artifactName:\s*(.+)' ).Matches.Groups[1].Value.Trim()
+            $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+            $expectedPath = Join-Path 'release' ($expected -replace '\$\{version\}', $version -replace '\$\{ext\}', 'exe')
+            Write-Host "CONFIGURED ARTIFACT PATH: $expectedPath"
+            if (-not (Test-Path $expectedPath)) { throw "Configured artifact path does not exist: $expectedPath" }
           }
           Invoke-Check 'F SheetJS interop behaviour tests' { npm run test:spreadsheet-interop }
           Write-Host ""
