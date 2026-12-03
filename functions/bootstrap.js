@@ -5,6 +5,7 @@ module.exports = {
   ...require("./meetingGateway"),
   ...require("./meetingRecords"),
   ...require("./meetingAttendanceRegister"),
-  ...require("./systemControl")
+  ...require("./systemControl"),
+  ...require("./workspaceSearch")
 };
 

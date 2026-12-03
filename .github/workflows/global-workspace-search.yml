@@ -1,37 +1,103 @@
-name: Global Workspace Search Validation
+name: Global Workspace Search and GIS CI
 
 on:
+  push:
+    branches:
+      - "repair/irpa-*"
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - "repair/irpa-pr1-ci-workflow-activation"
+      - "repair/irpa-pr2-search-header-coordinate-validation"
+      - "repair/irpa-pr3-federated-search-security"
+      - "repair/irpa-pr4-gis-multimarker-source-audit"
     paths:
-      - "src/App.jsx"
-      - "src/styles/global-workspace-search.css"
-      - "tests/global-workspace-search.test.mjs"
+      - "src/**"
+      - "functions/**"
+      - "tests/**"
       - "package.json"
+      - "package-lock.json"
+      - "firebase.json"
       - ".github/workflows/global-workspace-search.yml"
+  workflow_dispatch:
+    inputs:
+      validation_scope:
+        description: "Confirm this is non-deploying CI validation only."
+        required: true
+        type: string
+        default: "CI ONLY"
 
 permissions:
   contents: read
 
 concurrency:
-  group: global-workspace-search-${{ github.event.pull_request.number || github.ref }}
+  group: irpa-search-gis-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  search-regression-and-build:
+  ci:
+    name: Full tests, production build and dependency audit
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - name: Install locked dependencies
+      - name: Install locked root dependencies
         run: npm ci --no-audit --no-fund
-      - name: Run global workspace search regression tests
-        run: npm run test:global-workspace-search
-      - name: Build the application
-        run: npm run build
+      - name: Install Java for the Firestore emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Node.js 20 for the Functions runtime dependency lock
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Install locked Functions dependencies
+        run: npm ci --prefix functions --no-audit --no-fund
+      - name: Verify locked Functions dependency tree
+        run: npm ls --prefix functions --depth=0
+      - name: Restore Node.js 22 for application and Firebase CLI checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Run all tests, build and audit; report every failure
+        shell: bash
+        run: |
+          failures=()
+          run_check() {
+            local label="$1"
+            shift
+            echo "::group::${label}"
+            if "$@"; then
+              echo "PASS: ${label}"
+            else
+              local result=$?
+              echo "FAIL: ${label} (exit ${result})"
+              failures+=("${label} (exit ${result})")
+            fi
+            echo "::endgroup::"
+          }
+
+          run_check "Complete repository test suite in Firestore emulator" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "npm run test:all"
+          run_check "Federated search Firestore emulator regression" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node functions/workspaceSearch.emulator.test.cjs"
+          run_check "SheetJS Finance and document interoperability regression" npm run test:spreadsheet-interop
+          run_check "Production frontend build" npm run build
+          run_check "High-severity dependency audit" npm audit --audit-level=high
+
+          echo "================ VERIFICATION SUMMARY ================"
+          if [ "${#failures[@]}" -eq 0 ]; then
+            echo "ALL CHECKS PASSED"
+          else
+            printf 'FAILED: %s\n' "${failures[@]}"
+            echo "TOTAL_FAILURES=${#failures[@]}"
+            exit 1
+          fi

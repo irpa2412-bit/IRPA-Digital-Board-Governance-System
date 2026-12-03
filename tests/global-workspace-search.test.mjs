@@ -45,3 +45,19 @@ test("search roller has responsive styling, visible focus and readable text", ()
   assert.match(styles, /@media\(max-width:760px\)/);
   assert.doesNotMatch(styles, /font-size:\s*(?:[0-9]|1[01])px/);
 });
+
+test("search is placed in the persistent blue top header, outside the weather/dashboard heading row", () => {
+  const mount = app.indexOf('<div className="topbar-search-row"><GlobalWorkspaceSearch');
+  const heading = app.indexOf('<div className="topbar-heading-row">', mount);
+  assert.ok(mount >= 0 && heading > mount, "search must be a sibling row before the title/weather row");
+  assert.match(app, /\.topbar-search-row/);
+  assert.match(styles, /color:#e8f4ff/);
+  assert.match(styles, /\.irpa-global-search-mobile-toggle/);
+  assert.doesNotMatch(app.slice(heading, app.indexOf('</header>', heading)), /<GlobalWorkspaceSearch/);
+});
+
+test("search supports global slash and Ctrl+K focus shortcuts", () => {
+  assert.match(app, /event\.key==="\/"[^\n]*editing/);
+  assert.match(app, /event\.key\.toLowerCase\(\)==="k"/);
+  assert.match(app, /inputRef\.current\?\.focus\(\)/);
+});

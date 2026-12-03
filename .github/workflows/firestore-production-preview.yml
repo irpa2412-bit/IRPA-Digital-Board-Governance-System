@@ -1,0 +1,111 @@
+name: Read-only production Firestore rules and indexes preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_read_only_preview:
+        description: "Type exactly PREVIEW ONLY to authorize read-only inspection of production Firestore rules and indexes"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: irpa-firestore-production-readonly-preview
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    name: Read-only production Firestore configuration inspection
+    environment: production-readonly
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require exact read-only preview confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirm_read_only_preview }}
+        run: |
+          set -euo pipefail
+          if [[ "$CONFIRMATION" != "PREVIEW ONLY" ]]; then
+            echo "::error::This workflow requires the exact confirmation PREVIEW ONLY."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Authenticate with a read-only production identity
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_READONLY_AUDIT_SERVICE_ACCOUNT }}
+          project_id: irpa-digital-board-governance
+
+      - name: Install Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: irpa-digital-board-governance
+
+      - name: Retrieve live Firestore ruleset and index inventory (GET/LIST only)
+        id: inspect
+        shell: bash
+        run: |
+          set -euo pipefail
+          access_token="$(gcloud auth print-access-token)"
+          release="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/releases/cloud.firestore")"
+          ruleset_name="$(jq -r '.rulesetName // empty' <<< "$release")"
+          test -n "$ruleset_name"
+          ruleset_id="${ruleset_name##*/}"
+          ruleset="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/rulesets/$ruleset_id")"
+          live_rules="$(jq -r '.source.files[0].content // empty' <<< "$ruleset")"
+          test -n "$live_rules"
+          printf '%s\n' "$live_rules" > "$RUNNER_TEMP/live-firestore.rules"
+          diff -u "$RUNNER_TEMP/live-firestore.rules" firestore.rules > "$RUNNER_TEMP/firestore-rules.diff" || diff_status=$?
+          diff_status="${diff_status:-0}"
+          if (( diff_status > 1 )); then
+            echo "::error::Unable to compare live Firestore rules with the checked-in rules file."
+            exit 1
+          fi
+          indexes="$(gcloud firestore indexes composite list --project=irpa-digital-board-governance --database='(default)' --format=json)"
+          printf '%s\n' "$indexes" > "$RUNNER_TEMP/live-firestore-indexes.json"
+          current_count="$(jq 'length' <<< "$indexes")"
+          declared_count="$(jq '.indexes | length' firestore.indexes.json)"
+          overrides_count="$(jq '.fieldOverrides | length' firestore.indexes.json)"
+          {
+            echo "## Read-only production Firestore comparison"
+            echo "- Project: irpa-digital-board-governance"
+            echo "- Active ruleset: $ruleset_name"
+            echo "- Live composite-index count: $current_count"
+            echo "- Repository composite-index count: $declared_count"
+            echo "- Repository field-override count: $overrides_count"
+            if [[ -s "$RUNNER_TEMP/firestore-rules.diff" ]]; then
+              echo "### Rules difference (live ruleset versus checked-in firestore.rules)"
+              echo '~~~diff'
+              cat "$RUNNER_TEMP/firestore-rules.diff"
+              echo '~~~'
+            else
+              echo "- Rules difference: none"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "READ_ONLY_PREVIEW_COMPLETE=true"
+
+      - name: Upload rules and index comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-firestore-readonly-preview
+          path: |
+            ${{ runner.temp }}/live-firestore.rules
+            ${{ runner.temp }}/firestore-rules.diff
+            ${{ runner.temp }}/live-firestore-indexes.json
+          if-no-files-found: error
+
+      - name: Assert this workflow contains no production mutation commands
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -Eiq 'firebase-tools deploy|gcloud firestore .*create|gcloud firestore .*delete|firebaserules .*create|firebaserules .*update|firebaserules .*delete' .github/workflows/firestore-production-preview.yml; then
+            echo "::error::Unexpected production mutation command found in read-only preview workflow."
+            exit 1
+          fi
+          echo "READ_ONLY_COMMAND_AUDIT=PASS"
