@@ -1,22 +1,38 @@
 # GIS multi-marker map readiness
 
-## Current source boundary
+## Source boundary
 
-The current GIS Mapping Portal reads only `gisFieldEntries` through its existing authorized GIS-unit Firestore access. The map-preparation helper does not read `researchSubmissions` or `researchObservations`, and it does not copy or import records.
+The portal reads and writes only the existing `gisFieldEntries` collection, through its existing authenticated Firestore query and create path. It does not read, copy, join or import `researchSubmissions`, `researchObservations`, spreadsheets or historical paper registers. Production contents and any historical source remain unverified; no production records were copied or imported.
 
-The helper applies the current project/date filters and partitions the records returned by the existing authorized GIS query into:
+## No-key GIS foundation in PR #1073
 
-- **Eligible for marker plotting:** only records explicitly marked `recordOrigin: "PRODUCTION"`, not trial-marked, with numeric WGS 84 latitude/longitude within EPSG:4326 bounds.
-- **Not plotted:** records with trial/unverified provenance, missing coordinates, non-numeric coordinates, or out-of-range coordinates. Every excluded item receives a reason.
+- GIS-owned component, utilities and stylesheet reside under `src/gis/`; the seven-portal shared component and stylesheet directories are not changed by the GIS implementation.
+- Responsive record-entry and map layout with a dedicated how-to panel, labelled coordinate fields and examples.
+- WGS 84 / EPSG:4326 validation, live unsaved draft marker, GPS capture and explicit save feedback.
+- OpenStreetMap tile basemap with multiple selectable markers, zoom controls, project/date filters and fit-to-markers.
+- Three-way view selector: Map (OpenStreetMap), Google Maps, and Earth. Google Maps and Earth views provide coordinate-based external links; neither embeds a Google map or 3D renderer.
+- Google Maps link for the selected record and for the current filtered set. The filtered directions URL is bounded to nine waypoints on desktop and three on mobile, in addition to origin and destination.
+- Google Earth Web deep link for the selected record using its WGS84 coordinate pair.
+- Production markers are blue; TRIAL markers are orange and have a visibility toggle; synthetic SAMPLE points are separately labelled and cannot be saved or exported.
+- Loaded, plotted and not-plotted counters plus exclusion reasons.
+- Register rows can focus a valid record on the map.
+- `Download for Google Earth (KML)` exports production records only and writes `recordOrigin=PRODUCTION` ExtendedData metadata.
+- KML excludes recorder identity, email, field team and free-text notes by default. Explicit options allow notes and recorder/contact details to be included.
+- Existing GIS module authorization and Firestore read/create restrictions are preserved; Firestore rules are not changed.
+- A Firebase Emulator + Playwright workflow uses synthetic accounts and data and is intended to produce desktop/mobile screenshots. Its live CI result and artifacts must be checked before browser acceptance is claimed.
 
-The eligibility list contains only project, activity, location label, date and coordinates. It does not include creator identity or free-text notes.
+## Important implementation boundaries
 
-## Remaining work after source confirmation
+- The public OpenStreetMap tile service requires network access and is subject to its usage policy. If tile requests fail, the GIS register, coordinate values and KML generation remain available.
+- Google Maps and Earth links are external web links, not the Google Maps JavaScript API, an embedded Earth renderer or in-page 3D. Google Maps JavaScript and in-page 3D integration remain pending separate approval.
+- The current rules do not define an append-only GIS export-audit collection. This branch deliberately does not add a client-only audit log or change Firestore rules. A proposed Cloudflare Worker + D1 server-side design is documented separately in `docs/gis/EXPORT_AUDIT_DESIGN.md` and is not implemented.
+- The portal loads at most the newest 200 GIS entries, matching its existing query limit.
+- Production plotting requires explicit `recordOrigin: PRODUCTION` and valid numeric WGS 84 coordinates. TRIAL records are visibly separate; unknown provenance and invalid coordinates are not plotted.
 
-1. Review the production metadata-only source audit for `researchSubmissions`, `researchObservations` and `gisFieldEntries`.
-2. Obtain explicit owner confirmation of the historical source and whether the map should use only `gisFieldEntries` or combine authorized records from another source through a reviewed adapter. Do not duplicate records.
-3. Implement the multi-marker renderer over the confirmed source's authorized server query. Do not load unrestricted collections into the browser.
-4. Add approved popup fields, project/date filters, optional project-boundary overlays, and the not-plotted reason register.
-5. Add emulator tests for coordinate validation, trial-data exclusion, permission-denied reads, and marker/popup data minimization.
+## Deferred items requiring separate approval or evidence
 
-No historical source has been selected and no multi-marker map is claimed complete.
+1. Review the privacy-preserving production metadata audit for `researchSubmissions`, `researchObservations` and `gisFieldEntries`.
+2. Obtain owner confirmation before connecting any historical source or importing records.
+3. Approve a durable append-only export-audit implementation, including a Cloudflare D1 resource, Worker route/binding, retention and administration controls.
+4. Separately approve Google Maps JavaScript API / in-page 3D Maps integration, including a cost and key-restriction plan.
+5. Verify the Firebase Emulator authorization and Playwright browser runs, KML XML validation, and desktop/mobile screenshot artifacts before accepting the browser workflow.
