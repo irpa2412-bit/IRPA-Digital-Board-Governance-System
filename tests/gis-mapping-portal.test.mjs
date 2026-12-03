@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {GIS_COORDINATE_REFERENCE_SYSTEM,validateWgs84Coordinates,partitionGisMapEntries,fitGisMap,buildGisKml,toWebMercator} from "../src/utils/gisMapUtils.js";
+import {GIS_COORDINATE_REFERENCE_SYSTEM,validateWgs84Coordinates,partitionGisMapEntries,fitGisMap,buildGisKml,toWebMercator} from "../src/gis/gisMapUtils.js";
 const page=readFileSync(new URL("../src/pages/GISMappingPortal.jsx",import.meta.url),"utf8");
-const map=readFileSync(new URL("../src/components/GISNoKeyMap.jsx",import.meta.url),"utf8");
+const map=readFileSync(new URL("../src/gis/GISNoKeyMap.jsx",import.meta.url),"utf8");
 test("GIS portal captures GPS, supports manual WGS84 input and shows an unsaved draft preview",()=>{
  assert.ok(page.includes("navigator.geolocation.getCurrentPosition"));
  assert.ok(page.includes('name="latitude"'));
