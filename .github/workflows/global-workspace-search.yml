@@ -36,9 +36,9 @@ concurrency:
 
 jobs:
   ci:
-    name: Unit tests, production build and dependency audit
+    name: Full tests, production build and dependency audit
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,30 +47,57 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install locked dependencies
+      - name: Install locked root dependencies
         run: npm ci --no-audit --no-fund
-      - name: Run global search regression tests
-        run: npm run test:global-workspace-search
-      - name: Run no-billing dependency policy checks
-        run: |
-          npm run check:no-billing-deps
-          npm run test:no-billing-deps
-      - name: Run GIS coordinate-reference regression tests
-        run: npm run test:gis-portal
-      - name: Run federated search server boundary tests
-        run: node --test tests/workspace-search-server-boundary.test.mjs
       - name: Install Java for the Firestore emulator
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
-      - name: Install Cloud Functions emulator-test dependencies
-        run: npm install --prefix functions --no-save --no-package-lock
-      - name: Run federated search against the Firestore emulator only
-        run: npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node functions/workspaceSearch.emulator.test.cjs"
-      - name: Run GIS readiness and audit privacy tests
-        run: node --test tests/gis-mapping-portal.test.mjs tests/research-field-audit-privacy.test.mjs
-      - name: Build production frontend
-        run: npm run build
-      - name: Audit dependency vulnerabilities
-        run: npm audit --audit-level=high
+      - name: Set up Node.js 20 for the Functions runtime dependency lock
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Install locked Functions dependencies
+        run: npm ci --prefix functions --no-audit --no-fund
+      - name: Verify locked Functions dependency tree
+        run: npm ls --prefix functions --depth=0
+      - name: Restore Node.js 22 for application and Firebase CLI checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Run all tests, build and audit; report every failure
+        shell: bash
+        run: |
+          failures=()
+          run_check() {
+            local label="$1"
+            shift
+            echo "::group::${label}"
+            if "$@"; then
+              echo "PASS: ${label}"
+            else
+              local result=$?
+              echo "FAIL: ${label} (exit ${result})"
+              failures+=("${label} (exit ${result})")
+            fi
+            echo "::endgroup::"
+          }
+
+          run_check "Complete repository test suite in Firestore emulator" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "npm run test:all"
+          run_check "Federated search Firestore emulator regression" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node functions/workspaceSearch.emulator.test.cjs"
+          run_check "SheetJS Finance and document interoperability regression" npm run test:spreadsheet-interop
+          run_check "Production frontend build" npm run build
+          run_check "High-severity dependency audit" npm audit --audit-level=high
+
+          echo "================ VERIFICATION SUMMARY ================"
+          if [ "${#failures[@]}" -eq 0 ]; then
+            echo "ALL CHECKS PASSED"
+          else
+            printf 'FAILED: %s\n' "${failures[@]}"
+            echo "TOTAL_FAILURES=${#failures[@]}"
+            exit 1
+          fi
