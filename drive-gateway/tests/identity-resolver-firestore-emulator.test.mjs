@@ -1,6 +1,7 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { resolveActivatedIdentity } from "../src/identityResolver.mjs";
+import { resolveIdentity } from "../src/documentPolicy.mjs";
 
 const host=process.env.FIRESTORE_EMULATOR_HOST;
 const project=process.env.GCLOUD_PROJECT||"demo-irpa-docs-identity";
@@ -41,6 +42,7 @@ test("Firestore emulator: shared resolver resolves personal, admin, member and e
     getFirestoreAdminAccessToken:async()=>"emulator-only",
     getFirestoreDocument,getInstitutionalProfileForUser,getFirestoreDocumentsByEmail
   });
+  assert.throws(()=>resolveIdentity({uid:prefix+"-profile"}),/An active IRPA member, employee, personal signature, or administrator profile is required/);
   assert.equal((await resolve(prefix+"-profile")).personalActive,true);
   assert.equal((await resolve(prefix+"-admin")).adminActive,true);
   assert.equal((await resolve(prefix+"-member")).memberActivated,true);
