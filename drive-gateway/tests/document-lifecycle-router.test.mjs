@@ -2,16 +2,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createDocumentLifecycleRouter, buildMultipartBody } from "../src/documentLifecycle.mjs";
+import { resolveActivatedIdentity } from "../src/identityResolver.mjs";
 
 function plain(fields){return Object.fromEntries(Object.entries(fields||{}).map(([k,v])=>[k,v?.stringValue??v?.booleanValue??v?.integerValue??(v?.arrayValue?.values||undefined)]));}
 function makeDeps(state){
   return {
     FIREBASE_PROJECT_ID:"irpa-digital-board-governance",
     allowedContentTypes:new Set(["application/pdf","text/plain"]),
-    authenticateFirebaseRequest:async()=>state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
+    authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
     getFirestoreAdminAccessToken:async()=> "worker-admin-token",
+    getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:null}),
+    getFirestoreDocumentsByEmail:async()=>[],
+    resolveActivatedIdentity,
     getFirestoreDocument:async(_env,path)=>{
       if(path==="adminProfiles/admin-1")return state.adminUser?{fields:{active:{booleanValue:true}}}:null;
+      if(path==="signatureProfiles/profile-owner-1")return state.profileOwner?{fields:{status:{stringValue:state.profileOwnerStatus||"Active"},fixture:{booleanValue:true},recordOrigin:{stringValue:"TRIAL"}}}:null;
       if(path==="adminProfiles/emp-1")return null;
       if(path==="members/emp-1")return null;
       if(path==="employees/emp-1")return {fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}};
@@ -57,6 +62,36 @@ test("restricted upload is denied server-side without restricted permission",asy
   assert.equal(response.status,403);assert.match(await response.text(),/Restricted document upload permission/);
 });
 
+test("active personal signature profile can upload ordinary documents but cannot grant category roles",async()=>{
+  const state={docs:{},writes:[],deletedFiles:[],profileOwner:true};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const ordinary=await router(req("/api/document-lifecycle/upload",{fileName:"ordinary.pdf",contentType:"application/pdf",base64:btoa("test"),title:"Ordinary",documentType:"Other",archiveCategory:"Administrative Documents",classification:"Internal"}),env);
+  assert.equal(ordinary.status,201);
+  const forbidden=[
+    {title:"Restricted",documentType:"Other",archiveCategory:"Administrative Documents",classification:"Restricted"},
+    {title:"Administrator",documentType:"Administrator",archiveCategory:"Administrator Documents",classification:"Internal"},
+    {title:"Finance",documentType:"Finance",archiveCategory:"Finance Documents",classification:"Internal"},
+    {title:"Procurement",documentType:"Procurement",archiveCategory:"Procurement Documents",classification:"Internal"},
+    {title:"Research",documentType:"Research Archive",archiveCategory:"Research Documents",classification:"Confidential"}
+  ];
+  for(const item of forbidden){
+    const response=await router(req("/api/document-lifecycle/upload",{...item,fileName:"blocked.pdf",contentType:"application/pdf",base64:btoa("test")}),env);
+    assert.equal(response.status,403,item.title+" category must be refused");
+  }
+  assert.equal(state.writes.filter(write=>write.path.startsWith("documents/")).length,1);
+});
+test("inactive personal signature profile is refused",async()=>{
+  const state={docs:{},writes:[],deletedFiles:[],profileOwner:true,profileOwnerStatus:"Inactive"};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  await assert.rejects(router(req("/api/document-lifecycle/list",{}),env),/active IRPA identity profile/);
+});
+test("unknown identity is refused by shared resolver",async()=>{
+  const state={docs:{},writes:[],deletedFiles:[],unknownUser:true};
+  const deps=makeDeps(state);
+  deps.authenticateFirebaseRequest=async()=>({user_id:"unknown-1",email:"unknown@example.invalid",token:"token"});
+  const router=createDocumentLifecycleRouter(deps);
+  await assert.rejects(router(req("/api/document-lifecycle/list",{}),env),/active IRPA identity profile/);
+});
 test("PDF owner profile removal hides only the owner listing and preserves the verified archive file",async()=>{
   const doc={documentId:"LIFE-test",fileId:"drive-1",fileName:"test.pdf",contentType:"application/pdf",sha256:"a".repeat(64),classification:"Internal",ownerUid:"emp-1",status:"WORKING"};
   const state={docs:{"LIFE-test":{plain:doc}},writes:[],deletedFiles:[]};
