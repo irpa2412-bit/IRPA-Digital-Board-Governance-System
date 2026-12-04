@@ -1,4 +1,4 @@
-import {test,expect} from "@playwright/test";
+import {test,expect} from "playwright/test";
 const geojson={type:"FeatureCollection",features:[
  {type:"Feature",properties:{name:"Site Alpha"},geometry:{type:"Point",coordinates:[36.7,-3.2]}},
  {type:"Feature",properties:{name:"Site Beta"},geometry:{type:"Point",coordinates:[36.8,-3.25]}}
