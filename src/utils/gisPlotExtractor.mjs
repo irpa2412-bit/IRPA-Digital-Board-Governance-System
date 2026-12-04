@@ -96,3 +96,17 @@ export function featureCollectionCentroid(fc){
  if(!points.length)return null;
  return [points.reduce((s,p)=>s+p[0],0)/points.length,points.reduce((s,p)=>s+p[1],0)/points.length];
 }
+
+const escapeKml=value=>String(value??"").replace(/[<>&'"]/g,char=>({"<":"&lt;",">":"&gt;","&":"&amp;","'":"&apos;",'"':"&quot;"}[char]));
+export function exportPlotKml(featureCollection){
+ const geometry=feature=>{
+  const g=feature.geometry,coords=positions=>positions.map(position=>position.join(",")).join(" ");
+  if(g.type==="Polygon")return "<Polygon><outerBoundaryIs><LinearRing><coordinates>"+coords(g.coordinates[0])+"</coordinates></LinearRing></outerBoundaryIs></Polygon>";
+  if(g.type==="MultiPolygon")return g.coordinates.map(polygon=>"<Polygon><outerBoundaryIs><LinearRing><coordinates>"+coords(polygon[0])+"</coordinates></LinearRing></outerBoundaryIs></Polygon>").join("");
+  if(g.type==="LineString")return "<LineString><coordinates>"+coords(g.coordinates)+"</coordinates></LineString>";
+  if(g.type==="Point")return "<Point><coordinates>"+g.coordinates.join(",")+"</coordinates></Point>";
+  return "";
+ };
+ return '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'+featureCollection.features.map(feature=>"<Placemark><name>"+escapeKml(feature.properties?.name||"IRPA field plot")+"</name>"+geometry(feature)+"</Placemark>").join("")+"</Document></kml>";
+}
+export function exportPlotGeoJson(featureCollection){return JSON.stringify(featureCollection,null,2);}
