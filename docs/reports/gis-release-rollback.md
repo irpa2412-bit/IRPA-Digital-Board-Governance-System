@@ -1,20 +1,21 @@
 # GIS release rollback reference
 
+Traffic assignments are taken from the latest deployment rows showing 100% in `wrangler deployments list`. Creation timestamps are from `wrangler versions list`.
+
 ## irpa-digital-board-governance-frontend
 
-| Traffic position | Version ID |
-|---|---|
-| Current 100% traffic | ea9c217a-c7ac-42ef-bf68-8ac25c9e8cff |
-| Immediately preceding | a307b912-f978-41a3-992b-d8eb620fe331 |
+| Traffic position | Version ID | Created (UTC) |
+|---|---|---|
+| Current 100% traffic | 9e718aef-f7e5-41a6-88a8-9221e43ad627 | 2026-12-04T06:33:47.503Z |
+| Immediately preceding | 11931608-5620-4f8d-84bc-9edbfa5020ca | 2026-12-04T04:48:26.221Z |
 
-Rollback command: `npx wrangler rollback a307b912-f978-41a3-992b-d8eb620fe331 --name irpa-digital-board-governance-frontend`
+Rollback command (to the immediately preceding version; not executed): `npx wrangler rollback 11931608-5620-4f8d-84bc-9edbfa5020ca --name irpa-digital-board-governance-frontend`
 
 ## irpa-google-drive-gateway
 
-| Traffic position | Version ID |
-|---|---|
-| Current 100% traffic | 27e84be2-5fa9-42fd-b372-c5709484a7bf |
-| Immediately preceding | e8a7d81d-b641-4671-b2c6-8d1654e685a0 |
+| Traffic position | Version ID | Created (UTC) |
+|---|---|---|
+| Current 100% traffic | eeae57bd-b6f7-47e8-b5eb-2322117d4409 | 2026-12-04T05:19:38.760Z |
+| Immediately preceding | 97b962ef-7794-4ff3-a606-5be3c8757291 | 2026-12-04T05:18:52.552Z |
 
-Rollback command: `npx wrangler rollback e8a7d81d-b641-4671-b2c6-8d1654e685a0 --name irpa-google-drive-gateway`
-
+Rollback command (to the immediately preceding version; not executed): `npx wrangler rollback 97b962ef-7794-4ff3-a606-5be3c8757291 --name irpa-google-drive-gateway`

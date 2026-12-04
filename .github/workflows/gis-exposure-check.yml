@@ -63,22 +63,21 @@ jobs:
           root=pathlib.Path('/tmp/gis-exposure')
           pat=re.compile(r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b', re.I)
           for key in ('frontend','gateway'):
-              s=(root/f'{key}-deployments.txt').read_text(errors='replace')
-              lines=s.splitlines()
-              current='NOT CONFIRMED'; previous='NOT CONFIRMED'
-              for i,line in enumerate(lines):
+              deployment_lines=(root/f'{key}-deployments.txt').read_text(errors='replace').splitlines()
+              deployed=[]
+              for line in deployment_lines:
                   if re.search(r'(?<!\d)100(?:\.0+)?\s*%',line):
                       ids=pat.findall(line)
-                      if ids:
-                          current=ids[-1]
-                          allids=[]
-                          for ln in lines:
-                              for v in pat.findall(ln):
-                                  if v not in allids: allids.append(v)
-                          if current in allids and allids.index(current)+1 < len(allids): previous=allids[allids.index(current)+1]
-                      break
+                      if ids: deployed.append(ids[-1])
+              current=deployed[-1] if deployed else 'NOT CONFIRMED'
+              previous=deployed[-2] if len(deployed)>1 else 'NOT CONFIRMED'
+              versions=(root/f'{key}-versions.txt').read_text(errors='replace')
+              created={}
+              for match in re.finditer(r'Version ID:\s*('+pat.pattern+r')\s*\nCreated:\s*([^\n]+)',versions): created[match.group(1)]=match.group(2).strip()
               (root/f'{key}-current.txt').write_text(current+'\n')
               (root/f'{key}-previous.txt').write_text(previous+'\n')
+              (root/f'{key}-current-time.txt').write_text(created.get(current,'NOT CONFIRMED')+'\n')
+              (root/f'{key}-previous-time.txt').write_text(created.get(previous,'NOT CONFIRMED')+'\n')
           PY
 
       - name: Write exposure, deployment and rollback reports; commit
@@ -99,7 +98,7 @@ jobs:
               cat "/tmp/gis-exposure/${key}-deployments.txt"
               printf '\n```\n\n## %s — versions list (includes creation timestamps)\n\n```text\n' "$worker"
               cat "/tmp/gis-exposure/${key}-versions.txt"
-              printf '\n```\n\nCurrent 100%% traffic version: %s\n\nImmediately preceding version: %s\n' "$(cat "/tmp/gis-exposure/${key}-current.txt")" "$(cat "/tmp/gis-exposure/${key}-previous.txt")"
+              printf '\n```\n\nCurrent 100%% traffic version: %s (created %s)\n\nImmediately preceding version: %s (created %s)\n' "$(cat "/tmp/gis-exposure/${key}-current.txt")" "$(cat "/tmp/gis-exposure/${key}-current-time.txt")" "$(cat "/tmp/gis-exposure/${key}-previous.txt")" "$(cat "/tmp/gis-exposure/${key}-previous-time.txt")"
             done
           } > docs/reports/gis-exposure-and-versions.md
           {
@@ -108,7 +107,7 @@ jobs:
               if [[ "$key" == frontend ]]; then worker='irpa-digital-board-governance-frontend'; else worker='irpa-google-drive-gateway'; fi
               current="$(cat "/tmp/gis-exposure/${key}-current.txt")"; previous="$(cat "/tmp/gis-exposure/${key}-previous.txt")"
               printf '## %s\n\n' "$worker"
-              printf '| Traffic position | Version ID |\n|---|---|\n| Current 100%% traffic | %s |\n| Immediately preceding | %s |\n\n' "$current" "$previous"
+              printf '| Traffic position | Version ID | Created (UTC) |\n|---|---|---|\n| Current 100%% traffic | %s | %s |\n| Immediately preceding | %s | %s |\n\n' "$current" "$(cat "/tmp/gis-exposure/${key}-current-time.txt")" "$previous" "$(cat "/tmp/gis-exposure/${key}-previous-time.txt")"
               if [[ "$current" == 'NOT CONFIRMED' || "$previous" == 'NOT CONFIRMED' ]]; then printf 'Rollback target status: NOT CONFIRMED\n\n'; else printf 'Rollback command: `npx wrangler rollback %s --name %s`\n\n' "$previous" "$worker"; fi
             done
           } > docs/reports/gis-release-rollback.md
