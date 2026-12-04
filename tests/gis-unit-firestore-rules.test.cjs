@@ -49,6 +49,15 @@ test("GIS Analyst may delete TRIAL layer metadata but not ACTUAL layers",async()
  await assertSucceeds(db("analyst").doc("gisUnitLayers/trial").delete());
  await assertFails(db("analyst").doc("gisUnitLayers/actual").delete());
 });
+test("actual GIS Unit records are unreadable while the actual-data gate is closed",async()=>{
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await ctx.firestore().doc("gisUnitLayers/actual-closed").set(layer("analyst","PRODUCTION"));
+  await ctx.firestore().doc("gisUnitFeatures/actual-closed").set({createdByUid:"analyst",recordOrigin:"PRODUCTION",geometry:{type:"Point",coordinates:[36.7,-3.2]}});
+  await ctx.firestore().doc("systemSettings/actualDataAccess").set({enabled:false,status:"CLOSED",finalTestsAttested:false});
+ });
+ await assertFails(db("analyst").doc("gisUnitLayers/actual-closed").get());
+ await assertFails(db("analyst").doc("gisUnitFeatures/actual-closed").get());
+});
 test("unrelated users cannot read or create GIS Unit layers",async()=>{
  await env.withSecurityRulesDisabled(async ctx=>ctx.firestore().doc("gisUnitLayers/private").set(layer("analyst")));
  await assertFails(db("unrelated").doc("gisUnitLayers/private").get());
