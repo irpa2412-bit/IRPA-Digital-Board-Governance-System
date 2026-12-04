@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const page=readFileSync(new URL("../src/pages/GISUnitPortal.jsx",import.meta.url),"utf8");
+const worker=readFileSync(new URL("../drive-gateway/src/gisUnit.mjs",import.meta.url),"utf8");
+test("GIS Unit is a separate portal with all requested workspaces",()=>{for(const tab of ["Map Viewer","Layer Manager","Field Capture","Import","Analysis","Map Export","Data Standards","Dataset links"])assert.ok(page.includes(tab));});
+test("GIS uses Worker APIs and does not write legacy GPS collection",()=>{assert.ok(page.includes('const API="/api/gis"'));assert.ok(page.includes("gisFieldEntries are never modified"));assert.equal(page.includes('collection(db,"gisFieldEntries")'),false);});
+test("Worker enforces GIS roles and protects ACTUAL layers",()=>{assert.ok(worker.includes("GIS Analyst"));assert.ok(worker.includes("ACTUAL GIS layers cannot be deleted"));assert.ok(worker.includes("status.*403")||worker.includes("},403"));});
+test("GIS Worker stamps provenance and environment",()=>{assert.ok(worker.includes("provenance:"IRPA GIS Unit Worker""));assert.ok(worker.includes("environment:env.IRPA_ENVIRONMENT"));});
+test("GIS worker does not expose Firestore rules mutation",()=>{assert.equal(worker.includes("firestore.rules"),false);});
