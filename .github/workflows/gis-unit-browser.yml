@@ -33,6 +33,10 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright@1.55.0
           npx playwright install --with-deps chromium
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - name: Start isolated Firebase Auth and Firestore emulators
         env:
           GCLOUD_PROJECT: demo-irpa-dgbs
@@ -40,7 +44,7 @@ jobs:
           npx firebase-tools emulators:start --only auth,firestore --project demo-irpa-dgbs > "$RUNNER_TEMP/gis-unit-emulators.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/gis-unit-emulators.pid"
           for attempt in $(seq 1 60); do
-            if curl --silent --fail http://127.0.0.1:9099/ >/dev/null && curl --silent --fail http://127.0.0.1:8080/ >/dev/null; then break; fi
+            if curl --silent http://127.0.0.1:9099/ >/dev/null && curl --silent http://127.0.0.1:8080/ >/dev/null; then break; fi
             sleep 2
           done
           curl --silent --show-error http://127.0.0.1:9099/ >/dev/null
