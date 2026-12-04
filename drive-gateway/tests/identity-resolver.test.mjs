@@ -28,6 +28,7 @@ function dependencies({admin=null,member=null,employee=null,personal=null}={}) {
 
 test("shared resolver accepts only active personal signature profile and ignores its client-style role arrays",async()=>{
   const deps=dependencies({personal:{fields:{status:{stringValue:"Active"},roles:{arrayValue:{values:[{stringValue:"Administrator"}]}}}}});
+  assert.throws(()=>resolveIdentity({uid:"u1"}),/An active IRPA member, employee, personal signature, or administrator profile is required/);
   const resolved=await resolveActivatedIdentity({env:{},claims:{user_id:"u1"},...deps});
   assert.equal(resolved.activated,true);
   assert.equal(resolved.personalActive,true);
