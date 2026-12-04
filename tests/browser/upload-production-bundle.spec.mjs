@@ -96,11 +96,12 @@ test("production minified bundle completes authenticated Create Drive file with 
     mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.7\n")
   });
-  await page.locator(".controlled-document-upload-panel").getByRole("button", { name: "Upload Document", exact: true }).click();
+  // Dispatch the initial click as an event rather than a pointer action: the shared
+  // capture-phase gate intentionally prevents it, opens its modal, and replays it
+  // after the user confirms the portal's data environment.
+  await page.locator(".controlled-document-upload-panel").getByRole("button", { name: "Upload Document", exact: true }).dispatchEvent("click");
 
-  // The shared field-entry gate is intentionally triggered by the first data-entry
-  // action in each portal. Complete its real TRIAL confirmation; the gate then
-  // replays the pending upload click without granting ACTUAL-data access.
+  // Complete the real TRIAL confirmation; this does not grant ACTUAL-data access.
   const fieldGate = page.locator("[data-irpa-field-gate]");
   await expect(fieldGate).toBeVisible({ timeout: 15000 });
   await fieldGate.getByRole("radio", { name: /Documents, correspondence and files/ }).check();
