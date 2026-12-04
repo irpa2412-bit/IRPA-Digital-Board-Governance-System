@@ -16,7 +16,7 @@ export function createGisUnitRouter(deps){return async function gisUnitRouter(re
  const token=await deps.getFirestoreAdminAccessToken(env).catch(()=>null);if(!token)return response({error:"GIS service unavailable."},503);
  const readDoc=async path=>{const r=await fetch("https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents/"+path,{headers:{authorization:"Bearer "+token}});if(r.status===404)return null;if(!r.ok)throw new Error("GIS identity lookup failed.");return plain(await r.json());};
  let roleData={};for(const col of ["members","employees","adminProfiles"]){const d=await readDoc(col+"/"+uid);if(d)roleData[col]=d;}
- const isAdmin=claims.admin===true||lower(claims.email)==="irpa2412@gmail.com"||(roleData.adminProfiles?.active===true&&["administrator","owner"].includes(lower(roleData.adminProfiles.role)));
+ const isAdmin=roleData.adminProfiles?.active===true&&lower(roleData.adminProfiles.role)==="administrator";
  const roleSet=new Set([claims.role,...ROLE_FIELDS.flatMap(k=>Array.isArray(claims[k])?claims[k]:[claims[k]]),...Object.values(roleData).flatMap(d=>ROLE_FIELDS.flatMap(k=>Array.isArray(d[k])?d[k]:[d[k]]))].map(v=>String(v||"").trim()).filter(Boolean));
  const canRead=isAdmin||[...roleSet].some(r=>EDIT_ROLES.includes(r)||READ_ROLES.includes(r))||["GIS Unit","Geographic Information Systems"].includes(roleData.members?.department||roleData.employees?.department);
  const canEdit=isAdmin||[...roleSet].some(r=>EDIT_ROLES.includes(r));if(!canRead)return response({error:"GIS Unit access is not permitted."},403);
