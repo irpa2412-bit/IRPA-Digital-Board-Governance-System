@@ -768,7 +768,8 @@ test("activated canonical Board Member record authorizes portal access when its 
     if(
       target.endsWith("/documents/adminProfiles/activated-board-uid") ||
       target.endsWith("/documents/members/activated-board-uid") ||
-      target.endsWith("/documents/employees/activated-board-uid")
+      target.endsWith("/documents/employees/activated-board-uid") ||
+      target.endsWith("/documents/signatureProfiles/activated-board-uid")
     ){
       return new Response(JSON.stringify({error:{status:"NOT_FOUND"}}),{status:404});
     }

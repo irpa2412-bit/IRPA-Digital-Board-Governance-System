@@ -51,18 +51,30 @@ async function getPlainDocument(deps, env, claims, documentId) {
 }
 
 async function getIdentity(deps, env, claims) {
-  const token = await requireFirestoreAdminToken(deps, env);
-  const [adminDoc,memberDoc,employeeDoc] = await Promise.all([
-    deps.getFirestoreDocument(env, "adminProfiles/"+claims.user_id, token),
-    deps.getFirestoreDocument(env, "members/"+claims.user_id, token),
-    deps.getFirestoreDocument(env, "employees/"+claims.user_id, token)
-  ]);
+  if (typeof deps.resolveActivatedIdentity !== "function") {
+    throw new Error("Shared activated identity resolver is not configured.");
+  }
+  const resolved = await deps.resolveActivatedIdentity({
+    env,
+    claims,
+    getFirestoreAdminAccessToken: deps.getFirestoreAdminAccessToken,
+    getFirestoreDocument: deps.getFirestoreDocument,
+    getInstitutionalProfileForUser: deps.getInstitutionalProfileForUser,
+    getFirestoreDocumentsByEmail: deps.getFirestoreDocumentsByEmail
+  });
+  if (!resolved.activated) {
+    const error = new Error("An active IRPA identity profile is required.");
+    error.status = 403;
+    error.code = "NOT_ACTIVATED";
+    throw error;
+  }
   return resolveIdentity({
-    uid:claims.user_id,
-    email:claims.email,
-    admin:deps.firestoreDocumentToPlain(adminDoc),
-    member:deps.firestoreDocumentToPlain(memberDoc),
-    employee:deps.firestoreDocumentToPlain(employeeDoc)
+    uid: resolved.uid,
+    email: claims.email,
+    admin: deps.firestoreDocumentToPlain(resolved.adminRecord),
+    member: deps.firestoreDocumentToPlain(resolved.memberRecord),
+    employee: deps.firestoreDocumentToPlain(resolved.employeeRecord),
+    signatureProfile: deps.firestoreDocumentToPlain(resolved.personalProfile)
   });
 }
 
