@@ -11,7 +11,7 @@ function makeDeps(state){
     allowedContentTypes:new Set(["application/pdf","text/plain"]),
     authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
     getFirestoreAdminAccessToken:async()=> "worker-admin-token",
-    getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:null}),
+    getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
     resolveActivatedIdentity,
     getFirestoreDocument:async(_env,path)=>{
