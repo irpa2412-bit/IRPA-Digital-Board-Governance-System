@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
 import L from "leaflet";
+import "../styles/gis-unit.css";
 import "leaflet/dist/leaflet.css";
 import proj4 from "proj4";
 import shp from "shpjs";
