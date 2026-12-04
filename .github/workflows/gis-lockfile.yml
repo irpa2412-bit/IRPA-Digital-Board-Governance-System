@@ -1,0 +1,46 @@
+name: GIS Lockfile Regeneration
+
+on:
+  push:
+    branches:
+      - feat/gis-unit-20261204
+    paths:
+      - .github/gis-lockfile-trigger.txt
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gis-lockfile-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  regenerate-lockfile:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout GIS branch
+        uses: actions/checkout@v4
+        with:
+          ref: feat/gis-unit-20261204
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regenerate package lock with npm
+        run: npm install --package-lock-only --no-audit --no-fund
+      - name: Commit lockfile only when changed
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- package-lock.json; then
+            echo "LOCKFILE_CHANGED=false"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "build: regenerate GIS dependency lockfile"
+          git push origin "HEAD:feat/gis-unit-20261204"
