@@ -12,7 +12,7 @@ for(const viewport of [{name:"desktop",width:1440,height:900},{name:"mobile",wid
   await expect(page.getByText("GIS Unit")).toBeVisible();
   await expect(page.getByText("GIS Analyst")).toBeVisible();
   await page.getByRole("button",{name:"Import"}).click();
-  await page.getByLabel("Layer name").fill("Longido test sites");
+  await page.getByLabel("Layer name").fill("RANGELAND_LONGIDO_IRPA_20261204_V01");
   await page.getByLabel("Source").fill("Synthetic Playwright fixture");
   await page.getByLabel("Date").fill("2026-12-04");
   await page.getByLabel("Author").fill("Browser GIS Analyst");
