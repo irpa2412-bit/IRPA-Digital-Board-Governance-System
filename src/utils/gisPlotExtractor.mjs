@@ -75,7 +75,7 @@ export async function importPlotFile(file){
 export function parseGoogleMapsReference(value){
  const text=String(value||"").trim();
  if(!text)return null;
- const patterns=[/[?&](?:q|query|ll|center)=(-?\\d+(?:\\.\\d+)?)[,%2C]+(-?\\d+(?:\\.\\d+)?)/i,/!3d(-?\\d+(?:\\.\\d+)?)!4d(-?\\d+(?:\\.\\d+)?)/,/^\\s*(-?\\d+(?:\\.\\d+)?)\\s*[, ]\\s*(-?\\d+(?:\\.\\d+)?)\\s*$/];
+ const patterns=[/@(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?)/,/[?&](?:q|query|ll|center)=(-?\\d+(?:\\.\\d+)?)[,%2C]+(-?\\d+(?:\\.\\d+)?)/i,/!3d(-?\\d+(?:\\.\\d+)?)!4d(-?\\d+(?:\\.\\d+)?)/,/^\\s*(-?\\d+(?:\\.\\d+)?)\\s*[, ]\\s*(-?\\d+(?:\\.\\d+)?)\\s*$/];
  for(const pattern of patterns){const match=text.match(pattern);if(match){const latitude=Number(match[1]),longitude=Number(match[2]);validatePosition([longitude,latitude]);return {type:"Feature",properties:{name:"Google Maps location reference",source:"Google Maps URL / coordinates"},geometry:{type:"Point",coordinates:[longitude,latitude]}};}}
  throw new Error("Could not read coordinates from this Maps reference. Paste a coordinate pair or import a KML/KMZ boundary exported from Google My Maps or Google Earth.");
 }
