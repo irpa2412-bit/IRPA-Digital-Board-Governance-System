@@ -966,6 +966,27 @@ async function upload(request, env) {
   const fileSize = Number(data.fileSize || 0);
   const base64 = String(data.base64 || "");
   const purpose = cleanName(data.purpose || "Controlled Documents");
+  if (purpose === "GIS Unit Layers") {
+    const adminToken = await getFirestoreAdminAccessToken(env);
+    const [employeeRaw, memberRaw, adminRaw] = await Promise.all([
+      getFirestoreDocument(env, "employees/" + claims.user_id, adminToken),
+      getFirestoreDocument(env, "members/" + claims.user_id, adminToken),
+      getFirestoreDocument(env, "adminProfiles/" + claims.user_id, adminToken)
+    ]);
+    const employee = employeeRaw ? firestoreDocumentToPlain(employeeRaw) : {};
+    const member = memberRaw ? firestoreDocumentToPlain(memberRaw) : {};
+    const adminProfile = adminRaw ? firestoreDocumentToPlain(adminRaw) : {};
+    const roles = [employee.role, member.role, ...(employee.roles || []), ...(member.roles || []),
+      ...(employee.assignedRoles || []), ...(member.assignedRoles || []),
+      ...(employee.selectedRoles || []), ...(member.selectedRoles || [])]
+      .flatMap(value => String(value || "").split(",").map(item => item.trim()));
+    const active = record => ["active","activated"].includes(String(record.status || record.employmentStatus || record.registrationStatus || "").trim().toLowerCase());
+    const administrator = adminProfile.active === true && String(adminProfile.role || "").toLowerCase() === "administrator";
+    const analyst = roles.includes("GIS Analyst") && (active(employee) || active(member));
+    if (!administrator && !analyst) {
+      return json({ok:false,error:"GIS Unit layer uploads are restricted to an active GIS Analyst or Administrator."},403,corsHeaders(request));
+    }
+  }
   if (purpose === "Communication Media" && !(await authorizeCommunicationMediaDownload(env, claims))) {
     return json({ ok:false, error:"Your registered IRPA role does not permit communications media uploads." },403,corsHeaders(request));
   }
