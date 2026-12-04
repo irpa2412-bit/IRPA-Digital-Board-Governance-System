@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useState} from "react";
 import {addDoc,collection,getDocs,limit,orderBy,query,serverTimestamp} from "firebase/firestore";
 import {auth,db} from "../firebase/config";
+import GISPlotExtractor from "./GISPlotExtractor";
 
 const ROLES=["Administrator","GIS Officer","GIS Specialist","GIS Technician","Director Research","Research Manager","Research Officer","Director Environment","Environment Officer","Rangeland Officer","Director Field Operations","Field Assistant","Monitoring & Evaluation Officer","Project Officer","Executive Director"];
 const clean=value=>String(value??"").trim();
@@ -116,6 +117,7 @@ export default function GISMappingPortal({profile,employee,admin=false,selectedA
     <Field label="Observations / notes"><textarea style={{...styles.input,minHeight:84}} name="notes" value={form.notes} onChange={change} maxLength={2000}/></Field>
    </div><div className="form-actions"><button type="submit" disabled={busy}>{busy?"Saving GPS entry…":"Save GPS field entry"}</button></div></form>
   </section>}
+  <GISPlotExtractor/>
   <section className="panel"><div className="panel-header"><div><h2>Field Locations Map</h2><span>Google Maps uses the saved GPS coordinates; select a field entry to centre the map.</span></div><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><label style={{display:"flex",gap:6,alignItems:"center"}}>Project <select value={projectFilter} onChange={e=>setProjectFilter(e.target.value)}><option>All</option>{projects.map(p=><option key={p}>{p}</option>)}</select></label><label style={{display:"flex",gap:6,alignItems:"center"}}>From <input type="date" value={dateFrom} onChange={e=>setDateFrom(e.target.value)}/></label><label style={{display:"flex",gap:6,alignItems:"center"}}>To <input type="date" value={dateTo} onChange={e=>setDateTo(e.target.value)}/></label></div></div>
    {selected&&<div style={{display:"flex",gap:12,flexWrap:"wrap",marginBottom:12}}><strong>{selected.locationName}</strong><span>{selected.latitude}, {selected.longitude}</span><a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(selected.latitude+","+selected.longitude)} target="_blank" rel="noreferrer">Open location in Google Maps</a></div>}
    {selectedMap?<iframe title="Google Map of selected IRPA field location" src={selectedMap} width="100%" height="420" style={{border:0,borderRadius:12}} loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen/>:<p>Select a visible production entry with verified WGS 84 coordinates. Trial and unclassified records are excluded from mapping and routes.</p>}
