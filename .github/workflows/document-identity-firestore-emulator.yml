@@ -1,0 +1,32 @@
+name: Document identity Firestore emulator contract
+
+on:
+  pull_request:
+    paths:
+      - "drive-gateway/src/identityResolver.mjs"
+      - "drive-gateway/src/documentPolicy.mjs"
+      - "drive-gateway/src/documentLifecycle.mjs"
+      - "drive-gateway/src/index.js"
+      - "drive-gateway/tests/identity-resolver-firestore-emulator.test.mjs"
+      - ".github/workflows/document-identity-firestore-emulator.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-emulator-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GCLOUD_PROJECT: demo-irpa-docs-identity
+      FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install repository dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run isolated Firestore emulator identity contract
+        run: npx firebase emulators:exec --project demo-irpa-docs-identity --only firestore "node --test drive-gateway/tests/identity-resolver-firestore-emulator.test.mjs"
