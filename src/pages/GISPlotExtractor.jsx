@@ -40,6 +40,7 @@ export default function GISPlotExtractor(){
   `}</style>
   <div className="panel-header gis-plot-no-print"><div><div className="brand-kicker">PLOT BOUNDARY EXTRACTION & FIELD RECORD</div><h2 id="gis-plot-extractor-title">Developed Plot Extractor & Printable Map Record</h2><span>Import a plot boundary, validate WGS 84 geometry, calculate area and perimeter, then print or export the record.</span></div></div>
   <div className="gis-plot-no-print">
+   <p role="note">Indicative measurements from imported files. Not for legal or cadastral use.</p>
    <div className="gis-plot-grid">
     <label className="gis-plot-field">Import boundary file (KML, KMZ, GeoJSON, GPX)<input style={inputStyle} type="file" accept=".kml,.kmz,.geojson,.json,.gpx,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geo+json" onChange={onFile} disabled={busy}/></label>
     <label className="gis-plot-field">Google Maps URL or coordinate pair<input style={inputStyle} value={reference} onChange={e=>setReference(e.target.value)} placeholder="Paste Maps link or latitude, longitude"/></label>
@@ -84,7 +85,8 @@ export default function GISPlotExtractor(){
     </>}
     <p><strong>Field notes:</strong> {notes||"None recorded"}</p>
     <p><strong>Coordinate reference:</strong> WGS 84 · EPSG:4326 · decimal degrees</p>
-    <p><strong>Source:</strong> Imported KML/KMZ, GeoJSON, GPX or manually supplied Google Maps coordinate reference. Confirm the boundary against field evidence before certification.</p>\n    <p><strong>Measurement limitation:</strong> Indicative measurements from imported files. Not for legal or cadastral use.</p>
+    <p><strong>Source:</strong> Imported KML/KMZ, GeoJSON, GPX or manually supplied Google Maps coordinate reference. Confirm the boundary against field evidence before certification.</p>
+    <p><strong>Measurement limitation:</strong> Indicative measurements from imported files. Not for legal or cadastral use.</p>
     <div className="gis-plot-no-print"><small>Area and perimeter are spherical geodesic estimates from the imported boundary. Review holes and multipart geometry in the exported GeoJSON before using figures for legal or cadastral purposes.</small></div>
     {plot&&<div><h3>Imported feature register</h3><table><thead><tr><th>#</th><th>Feature name</th><th>Geometry</th><th>Vertices / coordinates</th></tr></thead><tbody>{plot.features.map((f,index)=><tr key={index}><td>{index+1}</td><td>{f.properties?.name||"Unnamed feature"}</td><td>{f.geometry.type}</td><td>{JSON.stringify(f.geometry.coordinates).slice(0,220)}{JSON.stringify(f.geometry.coordinates).length>220?"…":""}</td></tr>)}</tbody></table></div>}
     <div style={{display:"flex",justifyContent:"space-between",gap:24,marginTop:36}}><span>Surveyed by: ____________________</span><span>Reviewed by: ____________________</span></div>
