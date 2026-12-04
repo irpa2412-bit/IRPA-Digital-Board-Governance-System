@@ -270,7 +270,7 @@ export function createDocumentLifecycleRouter(deps) {
               uploadRequestId,
               retryAllowed:true,
               driveObjectPreserved:true,
-              recordOrigin:String(data.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",
+              recordOrigin:String(parentDocument?.recordOrigin||data.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",
               updatedAt:nowIso()
             };
             await deps.recordLifecycleFailure(env,claims,documentId,"UPLOAD",{
