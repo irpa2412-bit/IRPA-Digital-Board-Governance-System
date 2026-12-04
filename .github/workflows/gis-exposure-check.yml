@@ -6,6 +6,7 @@ on:
       - ci/gis-exposure-check
     paths:
       - .github/gis-exposure-trigger.txt
+  workflow_dispatch: {}
 
 permissions:
   contents: write
@@ -14,7 +15,7 @@ jobs:
   exposure-and-versions:
     runs-on: ubuntu-latest
     environment: production
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout exposure branch
         uses: actions/checkout@v4
@@ -32,14 +33,13 @@ jobs:
             local route="$1" label="$2" status
             status="$(curl --silent --show-error --max-time 20 --output "/tmp/gis-exposure/${label}.body" --write-out '%{http_code}' "${base}${route}")"
             printf '%s\t%s\n' "$route" "$status" >> /tmp/gis-exposure/status.tsv
-            echo "$route -> HTTP $status"
           }
           : > /tmp/gis-exposure/status.tsv
           probe '/api/gis/layers' 'layers'
           probe '/api/gis/legacy-field-entries' 'legacy-field-entries'
           probe '/api/gis/layers/test/features' 'layer-features'
 
-      - name: List deployed versions for both Workers when credentials exist
+      - name: List deployments and versions for both Workers
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -47,25 +47,41 @@ jobs:
         run: |
           set -u
           mkdir -p /tmp/gis-exposure
+          workers=(frontend:irpa-digital-board-governance-frontend gateway:irpa-google-drive-gateway)
           if [[ -z "${CF_API_TOKEN:-}" || -z "${CF_ACCOUNT_ID:-}" ]]; then
-            printf 'secret missing\n' > /tmp/gis-exposure/frontend-versions.txt
-            printf 'secret missing\n' > /tmp/gis-exposure/gateway-versions.txt
-            echo 'Cloudflare version listing skipped: secret missing.'
+            for item in "${workers[@]}"; do key="${item%%:*}"; printf 'secret missing\n' > "/tmp/gis-exposure/${key}-versions.txt"; printf 'secret missing\n' > "/tmp/gis-exposure/${key}-deployments.txt"; done
             exit 0
           fi
-          export CLOUDFLARE_API_TOKEN="$CF_API_TOKEN"
-          export CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT_ID"
-          set +e
-          npx --yes wrangler versions list --name irpa-digital-board-governance-frontend > /tmp/gis-exposure/frontend-versions.txt 2>&1
-          front_rc=$?
-          npx --yes wrangler versions list --name irpa-google-drive-gateway > /tmp/gis-exposure/gateway-versions.txt 2>&1
-          gateway_rc=$?
-          set -e
-          printf '%s\n' "$front_rc" > /tmp/gis-exposure/frontend-exit.txt
-          printf '%s\n' "$gateway_rc" > /tmp/gis-exposure/gateway-exit.txt
-          echo "Frontend Wrangler exit: $front_rc; gateway Wrangler exit: $gateway_rc"
+          export CLOUDFLARE_API_TOKEN="$CF_API_TOKEN" CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT_ID"
+          for item in "${workers[@]}"; do
+            key="${item%%:*}"; worker="${item#*:}"
+            npx --yes wrangler deployments list --name "$worker" > "/tmp/gis-exposure/${key}-deployments.txt" 2>&1 || echo "wrangler deployments list failed (exit $?)" >> "/tmp/gis-exposure/${key}-deployments.txt"
+            npx --yes wrangler versions list --name "$worker" > "/tmp/gis-exposure/${key}-versions.txt" 2>&1 || echo "wrangler versions list failed (exit $?)" >> "/tmp/gis-exposure/${key}-versions.txt"
+          done
+          python3 - <<'PY'
+          import re, pathlib
+          root=pathlib.Path('/tmp/gis-exposure')
+          pat=re.compile(r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b', re.I)
+          for key in ('frontend','gateway'):
+              s=(root/f'{key}-deployments.txt').read_text(errors='replace')
+              lines=s.splitlines()
+              current='NOT CONFIRMED'; previous='NOT CONFIRMED'
+              for i,line in enumerate(lines):
+                  if re.search(r'(?<!\d)100(?:\.0+)?\s*%',line):
+                      ids=pat.findall(line)
+                      if ids:
+                          current=ids[-1]
+                          allids=[]
+                          for ln in lines:
+                              for v in pat.findall(ln):
+                                  if v not in allids: allids.append(v)
+                          if current in allids and allids.index(current)+1 < len(allids): previous=allids[allids.index(current)+1]
+                      break
+              (root/f'{key}-current.txt').write_text(current+'\n')
+              (root/f'{key}-previous.txt').write_text(previous+'\n')
+          PY
 
-      - name: Write report and commit it to this branch
+      - name: Write exposure, deployment and rollback reports; commit
         shell: bash
         run: |
           set -euo pipefail
@@ -75,17 +91,29 @@ jobs:
             printf '%s\n\n' "$headline"
             printf '# GIS exposure and Cloudflare Worker versions\n\n'
             printf 'Production gateway: https://irpa-google-drive-gateway.irpa-governance.workers.dev\n\n'
-            printf '| Check | Result |\n|---|---|\n'
-            while IFS=$'\t' read -r route status; do printf '| Unauthenticated GET %s | HTTP %s |\n' "$route" "$status"; done < /tmp/gis-exposure/status.tsv
-            printf '\nFrontend Worker versions (irpa-digital-board-governance-frontend):\n\n```text\n'
-            cat /tmp/gis-exposure/frontend-versions.txt
-            printf '\n```\n\nFrontend Wrangler exit code: %s\n\n' "$(cat /tmp/gis-exposure/frontend-exit.txt 2>/dev/null || echo 'not run')"
-            printf 'Gateway Worker versions (irpa-google-drive-gateway):\n\n```text\n'
-            cat /tmp/gis-exposure/gateway-versions.txt
-            printf '\n```\n\nGateway Wrangler exit code: %s\n' "$(cat /tmp/gis-exposure/gateway-exit.txt 2>/dev/null || echo 'not run')"
+            printf '| Route | Status |\n|---|---:|\n'
+            while IFS=$'\t' read -r route status; do printf '| GET `%s` | HTTP %s |\n' "$route" "$status"; done < /tmp/gis-exposure/status.tsv
+            for key in frontend gateway; do
+              if [[ "$key" == frontend ]]; then worker='irpa-digital-board-governance-frontend'; else worker='irpa-google-drive-gateway'; fi
+              printf '\n## %s — deployments list\n\n```text\n' "$worker"
+              cat "/tmp/gis-exposure/${key}-deployments.txt"
+              printf '\n```\n\n## %s — versions list (includes creation timestamps)\n\n```text\n' "$worker"
+              cat "/tmp/gis-exposure/${key}-versions.txt"
+              printf '\n```\n\nCurrent 100%% traffic version: %s\n\nImmediately preceding version: %s\n' "$(cat "/tmp/gis-exposure/${key}-current.txt")" "$(cat "/tmp/gis-exposure/${key}-previous.txt")"
+            done
           } > docs/reports/gis-exposure-and-versions.md
+          {
+            printf '# GIS release rollback reference\n\n'
+            for key in frontend gateway; do
+              if [[ "$key" == frontend ]]; then worker='irpa-digital-board-governance-frontend'; else worker='irpa-google-drive-gateway'; fi
+              current="$(cat "/tmp/gis-exposure/${key}-current.txt")"; previous="$(cat "/tmp/gis-exposure/${key}-previous.txt")"
+              printf '## %s\n\n' "$worker"
+              printf '| Traffic position | Version ID |\n|---|---|\n| Current 100%% traffic | %s |\n| Immediately preceding | %s |\n\n' "$current" "$previous"
+              if [[ "$current" == 'NOT CONFIRMED' || "$previous" == 'NOT CONFIRMED' ]]; then printf 'Rollback target status: NOT CONFIRMED\n\n'; else printf 'Rollback command: `npx wrangler rollback %s --name %s`\n\n' "$previous" "$worker"; fi
+            done
+          } > docs/reports/gis-release-rollback.md
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add docs/reports/gis-exposure-and-versions.md
-          git commit -m 'docs: record GIS exposure and Worker versions'
+          git add docs/reports/gis-exposure-and-versions.md docs/reports/gis-release-rollback.md
+          git commit -m 'docs: verify GIS Worker deployments and rollback versions'
           git push origin "HEAD:${GITHUB_REF_NAME}"
