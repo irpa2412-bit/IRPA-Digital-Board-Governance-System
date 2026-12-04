@@ -15,14 +15,19 @@ export const DOCUMENT_FORMAT_REQUIREMENTS = {
 const normalize = v => String(v ?? "").trim();
 const upper = v => normalize(v).toUpperCase();
 const list = v => Array.isArray(v) ? v.map(normalize).filter(Boolean) : [];
-export function resolveIdentity({uid,email,member,employee,admin}={}) {
+export function resolveIdentity({uid,email,member,employee,admin,signatureProfile}={}) {
   if (!normalize(uid)) throw new Error("Authenticated user UID is required.");
   const activeAdmin = Boolean(admin?.active === true);
   const activeMember = [member?.status,member?.registrationStatus].some(v => ["active","activated"].includes(String(v||"").toLowerCase()));
   const activeEmployee = [employee?.status,employee?.employmentStatus,employee?.registrationStatus].some(v => ["active","activated"].includes(String(v||"").toLowerCase()));
-  if (!activeAdmin && !activeMember && !activeEmployee) throw new Error("An active IRPA member, employee, or administrator profile is required.");
+  const activePersonal = Boolean(signatureProfile && (
+    [signatureProfile.status,signatureProfile.registrationStatus].some(v => ["active","activated"].includes(String(v||"").toLowerCase())) ||
+    signatureProfile.active === true || signatureProfile.accountActivated === true
+  ) && signatureProfile.accountActivated !== false);
+  if (!activeAdmin && !activeMember && !activeEmployee && !activePersonal) throw new Error("An active IRPA member, employee, personal signature, or administrator profile is required.");
   const roles = [...list(member?.roles),...list(member?.assignedRoles),...list(member?.selectedRoles),member?.role,...list(employee?.roles),...list(employee?.assignedRoles),...list(employee?.selectedRoles),employee?.role].map(normalize).filter(Boolean);
-  return {uid:normalize(uid),email:normalize(email).toLowerCase(),actorType:activeAdmin?"ADMINISTRATOR":activeEmployee?"EMPLOYEE":"MEMBER",roles:[...new Set(roles)],department:normalize(employee?.department||member?.department),unit:normalize(employee?.unit||member?.unit)};
+  const actorType = activeAdmin ? "ADMINISTRATOR" : activeEmployee ? "EMPLOYEE" : activeMember ? "MEMBER" : "PERSONAL_PROFILE";
+  return {uid:normalize(uid),email:normalize(email).toLowerCase(),actorType,roles:[...new Set(roles)],department:normalize(employee?.department||member?.department),unit:normalize(employee?.unit||member?.unit)};
 }
 export function canUpload(identity,{classification="Internal",documentType="Administrative",archiveCategory="Administrative Documents",contentType=""}={}) {
   const c=normalize(classification),t=normalize(documentType),a=normalize(archiveCategory);
