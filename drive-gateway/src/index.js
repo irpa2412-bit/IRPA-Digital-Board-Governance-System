@@ -4399,7 +4399,10 @@ function escapeHtml(value) {
 // Staging origins https://irpa-dbg-staging-a73ec.web.app and https://irpa-dbg-staging-a73ec.firebaseapp.com are intentionally excluded from this production CORS allowlist.
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "";
-  const allowed = origin === "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev" || origin === "https://irpa.or.tz" || origin === "https://www.irpa.or.tz" || origin === "https://irpa-digital-board-governance.web.app" || origin === "https://irpa-digital-board-governance.firebaseapp.com";
+  const requestHost = new URL(request.url).hostname;
+  const stagingGateway = requestHost === "irpa-google-drive-gateway-staging.irpa-governance.workers.dev";
+  const stagingOrigin = /^https:\/\/(?:[a-z0-9-]+--)?irpa-dbg-staging-a73ec\\.web\.app$/i.test(origin) || origin === "https://irpa-dbg-staging-a73ec.firebaseapp.com";
+  const allowed = origin === "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev" || origin === "https://irpa.or.tz" || origin === "https://www.irpa.or.tz" || origin === "https://irpa-digital-board-governance.web.app" || origin === "https://irpa-digital-board-governance.firebaseapp.com" || (stagingGateway && stagingOrigin);
   return {
     "Access-Control-Allow-Origin": allowed ? origin : "https://irpa.or.tz",
     "Access-Control-Allow-Headers": "Authorization, Content-Type, X-IRPA-Invitation-Version, x-signing-token",
