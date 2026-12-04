@@ -41,7 +41,7 @@ jobs:
               src/*|drive-gateway/*|functions/*|tests/*|package.json|package-lock.json|vite.config.js|index.html|public/*|scripts/*|firebase.json|.github/workflows/build.yml) core=true ;;
             esac
             case "$file" in
-              desktop/*|electron/*|electron-builder.yml|.github/workflows/build-desktop.yml) desktop=true ;;
+              desktop/*|electron/*|electron-builder.yml|.github/workflows/build-desktop.yml|.github/workflows/build.yml) desktop=true ;;
             esac
           done <<< "$changed"
           echo "core=$core" >> "$GITHUB_OUTPUT"
@@ -114,9 +114,19 @@ jobs:
       - name: Install isolated desktop packager
         run: npm install --no-save electron@38.2.0 electron-builder@26.0.12
       - name: Build Windows installer
-        run: npx electron-builder --config electron-builder.yml --win nsis --publish never
+        run: npx electron-builder --config electron-builder.yml --win nsis --x64 --publish never
+      - name: Locate and validate generated Windows installer
+        id: installer
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -Path release -Filter *.exe -File -Recurse | Where-Object { $_.FullName -notmatch '[\\\\/]win-unpacked[\\\\/]' })
+          if ($installers.Count -ne 1) {
+            Get-ChildItem -Path release -File -Recurse | Select-Object -ExpandProperty FullName
+            throw "Expected exactly one generated Windows installer, found $($installers.Count)."
+          }
+          "path=$($installers[0].FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - uses: actions/upload-artifact@v4
         with:
           name: IRPA-DBGS-Windows-Installer
-          path: release/IRPA-DBGS-Setup-1.0.0.exe
+          path: ${{ steps.installer.outputs.path }}
           if-no-files-found: error
