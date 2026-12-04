@@ -12,3 +12,10 @@ test("GIS Unit component owns its page-scoped stylesheet", () => {
   assert.match(styles, /\.gis-map\s*\{/);
   assert.match(styles, /\.gis-tabs\s*\{/);
 });
+
+test("GIS capture state and GPS capability are defined before use", () => {
+  assert.match(component, /\[captureMode,setCaptureMode\]=useState\("?"?\)/);
+  assert.match(component, /\[captureCoords,setCaptureCoords\]=useState\(\[\]\)/);
+  assert.match(component, /const gps=\(\)=>new Promise/);
+  assert.match(component, /if\(!navigator\.geolocation\)/);
+});
