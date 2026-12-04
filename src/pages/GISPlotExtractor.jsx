@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from "react";
-import {featureCollectionCentroid,importPlotFile,normalizePlotFeatures,parseGoogleMapsReference,polygonMetrics} from "../utils/gisPlotExtractor.mjs";
+import {exportPlotGeoJson,exportPlotKml,featureCollectionCentroid,importPlotFile,normalizePlotFeatures,parseGoogleMapsReference,polygonMetrics} from "../utils/gisPlotExtractor.mjs";
 const inputStyle={width:"100%",boxSizing:"border-box",padding:"10px 12px",border:"1px solid var(--border-color,#cbd5e1)",borderRadius:8,font:"inherit",background:"var(--input-bg,#fff)",color:"var(--text-primary,#172033)"};
 function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),anchor=document.createElement("a");anchor.href=url;anchor.download=name;anchor.click();URL.revokeObjectURL(url);}
 const escapeXml=value=>String(value??"").replace(/[<>&'"]/g,char=>({"<":"&lt;",">":"&gt;","&":"&amp;","'":"&apos;",'"':"&quot;"}[char]));
@@ -14,7 +14,6 @@ function plotSketch(fc){
  const usedW=(maxX-minX)*scale,usedH=(maxY-minY)*scale,offsetX=(width-usedW)/2,offsetY=(height-usedH)/2;
  return rings.map(ring=>ring.map(([x,y])=>[offsetX+(x-minX)*scale,height-offsetY-(y-minY)*scale]));
 }
-function toKml(fc){const geometry=f=>{const g=f.geometry,coords=arr=>arr.map(p=>p.join(",")).join(" ");if(g.type==="Polygon")return "<Polygon><outerBoundaryIs><LinearRing><coordinates>"+coords(g.coordinates[0])+"</coordinates></LinearRing></outerBoundaryIs></Polygon>";if(g.type==="MultiPolygon")return g.coordinates.map(poly=>"<Polygon><outerBoundaryIs><LinearRing><coordinates>"+coords(poly[0])+"</coordinates></LinearRing></outerBoundaryIs></Polygon>").join("");if(g.type==="LineString")return "<LineString><coordinates>"+coords(g.coordinates)+"</coordinates></LineString>";if(g.type==="Point")return "<Point><coordinates>"+g.coordinates.join(",")+"</coordinates></Point>";return "";};return '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'+fc.features.map(f=>"<Placemark><name>"+escapeXml(f.properties?.name||"IRPA field plot")+"</name>"+geometry(f)+"</Placemark>").join("")+"</Document></kml>";}
 export default function GISPlotExtractor(){
  const [plot,setPlot]=useState(null),[project,setProject]=useState(""),[site,setSite]=useState(""),[plotCode,setPlotCode]=useState(""),[team,setTeam]=useState(""),[date,setDate]=useState(new Date().toISOString().slice(0,10)),[notes,setNotes]=useState(""),[reference,setReference]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const metrics=useMemo(()=>plot?polygonMetrics(plot):null,[plot]);
@@ -40,6 +39,7 @@ export default function GISPlotExtractor(){
   `}</style>
   <div className="panel-header gis-plot-no-print"><div><div className="brand-kicker">PLOT BOUNDARY EXTRACTION & FIELD RECORD</div><h2 id="gis-plot-extractor-title">Developed Plot Extractor & Printable Map Record</h2><span>Import a plot boundary, validate WGS 84 geometry, calculate area and perimeter, then print or export the record.</span></div></div>
   <div className="gis-plot-no-print">
+   <p>Indicative measurements from imported files. Not for legal or cadastral use.</p>
    <div className="gis-plot-grid">
     <label className="gis-plot-field">Import boundary file (KML, KMZ, GeoJSON, GPX)<input style={inputStyle} type="file" accept=".kml,.kmz,.geojson,.json,.gpx,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/geo+json" onChange={onFile} disabled={busy}/></label>
     <label className="gis-plot-field">Google Maps URL or coordinate pair<input style={inputStyle} value={reference} onChange={e=>setReference(e.target.value)} placeholder="Paste Maps link or latitude, longitude"/></label>
@@ -56,8 +56,8 @@ export default function GISPlotExtractor(){
     <label className="gis-plot-field">Field notes<textarea style={{...inputStyle,minHeight:70}} value={notes} onChange={e=>setNotes(e.target.value)} maxLength={2000}/></label>
    </div>
    <div className="gis-plot-actions">
-    <button type="button" disabled={!plot} onClick={()=>download((plotCode||"irpa-field-plot")+".geojson",JSON.stringify(plot,null,2),"application/geo+json")}>Export GeoJSON</button>
-    <button type="button" disabled={!plot} onClick={()=>download((plotCode||"irpa-field-plot")+".kml",toKml(plot),"application/vnd.google-earth.kml+xml")}>Export KML for Google Earth</button>
+    <button type="button" disabled={!plot} onClick={()=>download((plotCode||"irpa-field-plot")+".geojson",exportPlotGeoJson(plot),"application/geo+json")}>Export GeoJSON</button>
+    <button type="button" disabled={!plot} onClick={()=>download((plotCode||"irpa-field-plot")+".kml",exportPlotKml(plot),"application/vnd.google-earth.kml+xml")}>Export KML for Google Earth</button>
     <button type="button" disabled={!plot} onClick={print}>Print / Save as PDF</button>
     {mapsUrl&&<a href={mapsUrl} target="_blank" rel="noreferrer">Open plot centre in Google Maps</a>}
    </div>
@@ -65,6 +65,7 @@ export default function GISPlotExtractor(){
   <div className="gis-plot-print" aria-live="polite">
    <div className="gis-plot-report">
     <h2>IRPA — Field Plot Survey Record</h2>
+    <p>Indicative measurements from imported files. Not for legal or cadastral use.</p>
     <p><strong>Project:</strong> {project||"Not specified"} &nbsp; <strong>Site:</strong> {site||"Not specified"}</p>
     <p><strong>Plot ID:</strong> {plotCode||"Not specified"} &nbsp; <strong>Survey date:</strong> {date||"Not specified"}</p>
     <p><strong>Field team / recorder:</strong> {team||"Not specified"}</p>
