@@ -28,7 +28,7 @@ for(const viewport of [{name:"desktop",width:1440,height:900},{name:"mobile",wid
   await page.getByRole("button",{name:/Save captured feature/}).click();
   await page.getByRole("button",{name:"Analysis"}).click();
   await page.getByRole("button",{name:"Run analysis"}).click();
-  await expect(page.getByText(/Distance/)).toBeVisible();
+  await expect(page.locator(".gis-result")).toContainText("Distance");
   await page.getByRole("button",{name:"Map Export"}).click();
   const png=page.waitForEvent("download");
   await page.getByRole("button",{name:"Export PNG"}).click();
