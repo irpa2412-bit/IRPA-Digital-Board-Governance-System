@@ -3,3 +3,5 @@ Read-only production GIS exposure probe trigger. No authenticated requests or wr
 Retry after checkout fix.
 
 Fix GitHub expression interpolation.
+
+Fix shell route interpolation and report delimiters.
