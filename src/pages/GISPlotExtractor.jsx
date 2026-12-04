@@ -3,6 +3,17 @@ import {featureCollectionCentroid,importPlotFile,normalizePlotFeatures,parseGoog
 const inputStyle={width:"100%",boxSizing:"border-box",padding:"10px 12px",border:"1px solid var(--border-color,#cbd5e1)",borderRadius:8,font:"inherit",background:"var(--input-bg,#fff)",color:"var(--text-primary,#172033)"};
 function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),anchor=document.createElement("a");anchor.href=url;anchor.download=name;anchor.click();URL.revokeObjectURL(url);}
 const escapeXml=value=>String(value??"").replace(/[<>&'"]/g,char=>({"<":"&lt;",">":"&gt;","&":"&amp;","'":"&apos;",'"':"&quot;"}[char]));
+function plotSketch(fc){
+ const rings=[];
+ for(const feature of fc?.features||[]){const g=feature.geometry;if(g.type==="Polygon")rings.push(...g.coordinates);if(g.type==="MultiPolygon")for(const polygon of g.coordinates)rings.push(...polygon);}
+ if(!rings.length)return null;
+ const points=rings.flat(),xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
+ let minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+ if(maxX===minX)maxX=minX+0.00001;if(maxY===minY)maxY=minY+0.00001;
+ const width=800,height=460,pad=28,scale=Math.min((width-pad*2)/(maxX-minX),(height-pad*2)/(maxY-minY));
+ const usedW=(maxX-minX)*scale,usedH=(maxY-minY)*scale,offsetX=(width-usedW)/2,offsetY=(height-usedH)/2;
+ return rings.map(ring=>ring.map(([x,y])=>[offsetX+(x-minX)*scale,height-offsetY-(y-minY)*scale]));
+}
 function toKml(fc){const geometry=f=>{const g=f.geometry,coords=arr=>arr.map(p=>p.join(",")).join(" ");if(g.type==="Polygon")return "<Polygon><outerBoundaryIs><LinearRing><coordinates>"+coords(g.coordinates[0])+"</coordinates></LinearRing></outerBoundaryIs></Polygon>";if(g.type==="MultiPolygon")return g.coordinates.map(poly=>"<Polygon><outerBoundaryIs><LinearRing><coordinates>"+coords(poly[0])+"</coordinates></LinearRing></outerBoundaryIs></Polygon>").join("");if(g.type==="LineString")return "<LineString><coordinates>"+coords(g.coordinates)+"</coordinates></LineString>";if(g.type==="Point")return "<Point><coordinates>"+g.coordinates.join(",")+"</coordinates></Point>";return "";};return '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document>'+fc.features.map(f=>"<Placemark><name>"+escapeXml(f.properties?.name||"IRPA field plot")+"</name>"+geometry(f)+"</Placemark>").join("")+"</Document></kml>";}
 export default function GISPlotExtractor(){
  const [plot,setPlot]=useState(null),[project,setProject]=useState(""),[site,setSite]=useState(""),[plotCode,setPlotCode]=useState(""),[team,setTeam]=useState(""),[date,setDate]=useState(new Date().toISOString().slice(0,10)),[notes,setNotes]=useState(""),[reference,setReference]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
@@ -10,6 +21,7 @@ export default function GISPlotExtractor(){
  const centroid=useMemo(()=>plot?featureCollectionCentroid(plot):null,[plot]);
  const boundaryCount=plot?.features.filter(f=>["Polygon","MultiPolygon"].includes(f.geometry.type)).length||0;
  const mapsUrl=centroid?"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(centroid[1]+","+centroid[0]):"";
+ const sketch=useMemo(()=>plot?plotSketch(plot):null,[plot]);
  async function onFile(event){const file=event.target.files?.[0];if(!file)return;setBusy(true);setError("");setNotice("");try{const result=await importPlotFile(file);setPlot(result);setNotice("Imported "+result.features.length+" spatial feature(s) from "+file.name+". Review the boundary before using the measurements.");}catch(e){setError(e.message||"Unable to import this plot file.");}finally{setBusy(false);event.target.value="";}}
  function importReference(){setError("");setNotice("");try{const feature=parseGoogleMapsReference(reference);setPlot(normalizePlotFeatures(feature));setNotice("Imported a Google Maps point reference. A Maps URL does not expose a plot boundary; import a KML/KMZ boundary to measure a plot.");}catch(e){setError(e.message);}}
  function print(){if(!plot){setError("Import or capture a plot before printing.");return;}window.print();}
@@ -57,6 +69,7 @@ export default function GISPlotExtractor(){
     <p><strong>Plot ID:</strong> {plotCode||"Not specified"} &nbsp; <strong>Survey date:</strong> {date||"Not specified"}</p>
     <p><strong>Field team / recorder:</strong> {team||"Not specified"}</p>
     {!plot?<p>No plot geometry imported yet.</p>:<>
+     {sketch&&<div style={{margin:"12px 0",border:"1px solid #777",borderRadius:8,padding:8}}><h3>Plot boundary sketch</h3><svg viewBox="0 0 800 460" role="img" aria-label="Imported field plot boundary sketch" style={{width:"100%",maxHeight:360,background:"#fff"}}><rect x="1" y="1" width="798" height="458" fill="none" stroke="#aaa"/>{sketch.map((ring,index)=><polygon key={index} points={ring.map(p=>p.join(",")).join(" ")} fill="#dcefe2" fillOpacity=".6" stroke="#14532d" strokeWidth="3"/>) }<text x="16" y="24" fontSize="14" fill="#111">N ↑</text><text x="16" y="444" fontSize="12" fill="#333">WGS 84 · imported boundary vertices</text></svg></div>}
      <div className="gis-plot-metrics">
       <div><span>Features</span><strong>{plot.features.length}</strong></div>
       <div><span>Plot boundaries</span><strong>{boundaryCount}</strong></div>
