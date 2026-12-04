@@ -1,0 +1,91 @@
+name: GIS unauthenticated exposure and Worker versions check
+
+on:
+  push:
+    branches:
+      - ci/gis-exposure-check
+    paths:
+      - .github/gis-exposure-trigger.txt
+
+permissions:
+  contents: write
+
+jobs:
+  exposure-and-versions:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exposure branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+
+      - name: Probe production GIS routes without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          base='https://irpa-google-drive-gateway.irpa-governance.workers.dev'
+          mkdir -p /tmp/gis-exposure
+          probe() {
+            local route="$1" label="$2" status
+            status="$(curl --silent --show-error --max-time 20 --output "/tmp/gis-exposure/${label}.body" --write-out '%{http_code}' "${base}${route}")"
+            printf '%s\t%s\n' "$route" "$status" >> /tmp/gis-exposure/status.tsv
+            echo "$route -> HTTP $status"
+          }
+          : > /tmp/gis-exposure/status.tsv
+          probe '/api/gis/layers' 'layers'
+          probe '/api/gis/legacy-field-entries' 'legacy-field-entries'
+          probe '/api/gis/layers/test/features' 'layer-features'
+
+      - name: List deployed versions for both Workers when credentials exist
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -u
+          mkdir -p /tmp/gis-exposure
+          if [[ -z "${CF_API_TOKEN:-}" || -z "${CF_ACCOUNT_ID:-}" ]]; then
+            printf 'secret missing\n' > /tmp/gis-exposure/frontend-versions.txt
+            printf 'secret missing\n' > /tmp/gis-exposure/gateway-versions.txt
+            echo 'Cloudflare version listing skipped: secret missing.'
+            exit 0
+          fi
+          export CLOUDFLARE_API_TOKEN="$CF_API_TOKEN"
+          export CLOUDFLARE_ACCOUNT_ID="$CF_ACCOUNT_ID"
+          set +e
+          npx --yes wrangler versions list --name irpa-digital-board-governance-frontend > /tmp/gis-exposure/frontend-versions.txt 2>&1
+          front_rc=$?
+          npx --yes wrangler versions list --name irpa-google-drive-gateway > /tmp/gis-exposure/gateway-versions.txt 2>&1
+          gateway_rc=$?
+          set -e
+          printf '%s\n' "$front_rc" > /tmp/gis-exposure/frontend-exit.txt
+          printf '%s\n' "$gateway_rc" > /tmp/gis-exposure/gateway-exit.txt
+          echo "Frontend Wrangler exit: $front_rc; gateway Wrangler exit: $gateway_rc"
+
+      - name: Write report and commit it to this branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p docs/reports
+          if awk -F '\t' '$2 == "200" { found=1 } END { exit !found }' /tmp/gis-exposure/status.tsv; then headline='EXPOSED'; else headline='No unauthenticated access observed'; fi
+          {
+            printf '%s\n\n' "$headline"
+            printf '# GIS exposure and Cloudflare Worker versions\n\n'
+            printf 'Production gateway: https://irpa-google-drive-gateway.irpa-governance.workers.dev\n\n'
+            printf '| Check | Result |\n|---|---|\n'
+            while IFS=$'\t' read -r route status; do printf '| Unauthenticated GET %s | HTTP %s |\n' "$route" "$status"; done < /tmp/gis-exposure/status.tsv
+            printf '\nFrontend Worker versions (irpa-digital-board-governance-frontend):\n\n```text\n'
+            cat /tmp/gis-exposure/frontend-versions.txt
+            printf '\n```\n\nFrontend Wrangler exit code: %s\n\n' "$(cat /tmp/gis-exposure/frontend-exit.txt 2>/dev/null || echo 'not run')"
+            printf 'Gateway Worker versions (irpa-google-drive-gateway):\n\n```text\n'
+            cat /tmp/gis-exposure/gateway-versions.txt
+            printf '\n```\n\nGateway Wrangler exit code: %s\n' "$(cat /tmp/gis-exposure/gateway-exit.txt 2>/dev/null || echo 'not run')"
+          } > docs/reports/gis-exposure-and-versions.md
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/reports/gis-exposure-and-versions.md
+          git commit -m 'docs: record GIS exposure and Worker versions'
+          git push origin "HEAD:${GITHUB_REF_NAME}"
