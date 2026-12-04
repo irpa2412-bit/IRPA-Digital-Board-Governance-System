@@ -4401,7 +4401,7 @@ function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "";
   const requestHost = new URL(request.url).hostname;
   const stagingGateway = requestHost === "irpa-google-drive-gateway-staging.irpa-governance.workers.dev";
-  const stagingOrigin = /^https:\/\/(?:[a-z0-9-]+--)?irpa-dbg-staging-a73ec\\.web\.app$/i.test(origin) || origin === "https://irpa-dbg-staging-a73ec.firebaseapp.com";
+  const stagingOrigin = /^https:\/\/(?:[a-z0-9-]+--)?irpa-dbg-staging-a73ec\.web\.app$/i.test(origin) || origin === "https://irpa-dbg-staging-a73ec.firebaseapp.com";
   const allowed = origin === "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev" || origin === "https://irpa.or.tz" || origin === "https://www.irpa.or.tz" || origin === "https://irpa-digital-board-governance.web.app" || origin === "https://irpa-digital-board-governance.firebaseapp.com" || (stagingGateway && stagingOrigin);
   return {
     "Access-Control-Allow-Origin": allowed ? origin : "https://irpa.or.tz",
