@@ -10,6 +10,8 @@ class FixtureDOMParser {
  parseFromString(source,mimeType){
   const document=new XmlDomParser().parseFromString(source,mimeType);
   const install=node=>{
+   const nativeGetElementsByTagName=node.getElementsByTagName?.bind(node);
+   if(nativeGetElementsByTagName)node.getElementsByTagName=name=>Array.from(nativeGetElementsByTagName(name));
    node.querySelectorAll=selector=>selector.split(",").flatMap(tag=>Array.from(node.getElementsByTagName(tag.trim())));
    node.querySelector=selector=>node.querySelectorAll(selector)[0]||null;
    for(const child of Array.from(node.childNodes||[]))if(child.nodeType===1)install(child);
