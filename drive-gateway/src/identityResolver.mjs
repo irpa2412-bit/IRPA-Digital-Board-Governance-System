@@ -35,14 +35,13 @@ export async function resolveActivatedIdentity({
   const member = institutional?.memberRecord || null;
   const employee = institutional?.employeeRecord || null;
   const memberActivated = Boolean(member && (
-    member.fields?.registrationStatus?.stringValue === "Activated" ||
-    member.fields?.status?.stringValue === "Activated" ||
+    [member.fields?.registrationStatus?.stringValue, member.fields?.status?.stringValue]
+      .some(value => ["active", "activated"].includes(String(value || "").trim().toLowerCase())) ||
     member.fields?.accountActivated?.booleanValue === true
   ));
   const employeeActive = Boolean(employee && (
-    employee.fields?.registrationStatus?.stringValue === "Activated" ||
-    employee.fields?.status?.stringValue === "Active" ||
-    employee.fields?.employmentStatus?.stringValue === "Active"
+    [employee.fields?.registrationStatus?.stringValue, employee.fields?.status?.stringValue, employee.fields?.employmentStatus?.stringValue]
+      .some(value => ["active", "activated"].includes(String(value || "").trim().toLowerCase()))
   ) && employee.fields?.accountActivated?.booleanValue !== false);
   const personalActive = isActivePersonalSignatureProfile(personalProfile);
   return {
