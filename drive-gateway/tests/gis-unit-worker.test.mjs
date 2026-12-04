@@ -24,3 +24,9 @@ test("GIS Worker stamps environment and provenance", () => {
   assert.match(worker, /provenance:"IRPA GIS Unit Worker"/);
   assert.match(worker, /environment:env\.IRPA_ENVIRONMENT/);
 });
+
+test("GIS Worker grants administrator access only to an active Administrator profile", () => {
+  assert.match(worker, /roleData\.adminProfiles\?\.active===true&&lower\(roleData\.adminProfiles\.role\)==="administrator"/);
+  assert.doesNotMatch(worker, /claims\.admin===true/);
+  assert.doesNotMatch(worker, /irpa2412@gmail\.com/);
+});
