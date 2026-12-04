@@ -19,3 +19,14 @@ test("GIS capture state and GPS capability are defined before use", () => {
   assert.match(component, /const gps=\(\)=>new Promise/);
   assert.match(component, /if\(!navigator\.geolocation\)/);
 });
+
+test("GIS Unit is exposed as a distinct workspace without replacing the existing GPS register", async () => {
+  const portal = fs.readFileSync(new URL("../src/pages/GISMappingPortal.jsx", import.meta.url), "utf8");
+  assert.match(portal, /import GISUnitPortal from ["']\.\/GISUnitPortal["']/);
+  assert.match(portal, /function GISMappingRecordsPortal/);
+  assert.match(portal, /GIS Mapping and GPS Register/);
+  assert.match(portal, /GIS Unit Portal/);
+  assert.match(portal, /GISUnitPortal \{\.\.\.props\}/);
+  assert.match(portal, /gisFieldEntries/);
+  assert.match(portal, /Save GPS field entry/);
+});
