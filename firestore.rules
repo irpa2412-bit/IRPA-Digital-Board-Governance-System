@@ -961,6 +961,41 @@ service cloud.firestore {
     allow update:if false;
     allow delete:if false;
   }
+  function gisUnitViewer(){
+    return admin()||anyInstitutionalRole(["GIS Analyst","Executive Director","Director Internal Oversight","Director Finance & Administration","Director Human Resources","Director Livestock","Director Environment","Director Outreach","Director Community Development","Director Field Operations","Director Research"]);
+  }
+  function gisUnitEditor(){return admin()||anyInstitutionalRole(["GIS Analyst"]);}
+  function gisUnitTrialDelete(){return gisUnitEditor()&&trialDataRecord(resource.data);}
+  match /gisUnitLayers/{layerId}{
+    allow read:if gisUnitViewer();
+    allow create:if signedIn()&&gisUnitEditor()&&actualCreateAllowed()&&
+      request.resource.data.get("createdByUid","")==request.auth.uid&&
+      request.resource.data.get("name","") is string&&request.resource.data.get("name","").size()>0&&
+      request.resource.data.get("category","") in ["boundaries","roads","rivers","settlements","land use","rangeland zones"]&&
+      request.resource.data.get("source","") is string&&request.resource.data.get("source","").size()>0&&
+      request.resource.data.get("date","") is string&&request.resource.data.get("date","").size()>0&&
+      request.resource.data.get("author","") is string&&request.resource.data.get("author","").size()>0&&
+      request.resource.data.get("accuracy",null) is number&&request.resource.data.get("accuracy",null)>=0&&
+      request.resource.data.get("coordinateSystem","") in ["EPSG:4326","EPSG:32736","EPSG:32737"]&&
+      request.resource.data.get("storageFileId","") is string&&request.resource.data.get("storageFileId","").size()>0&&
+      request.resource.data.get("recordOrigin","") in ["TRIAL","PRODUCTION"]&&
+      request.resource.data.get("featureCount",0) is int&&request.resource.data.get("featureCount",0)>=0;
+    allow update:if signedIn()&&gisUnitEditor()&&actualUpdateAllowed()&&
+      request.resource.data.get("createdByUid","")==resource.data.get("createdByUid","")&&
+      request.resource.data.get("recordOrigin","")==resource.data.get("recordOrigin","");
+    allow delete:if gisUnitTrialDelete();
+  }
+  match /gisUnitFeatures/{featureId}{
+    allow read:if gisUnitViewer();
+    allow create:if signedIn()&&gisUnitEditor()&&actualCreateAllowed()&&
+      request.resource.data.get("createdByUid","")==request.auth.uid&&
+      request.resource.data.get("geometry",null) is map&&
+      request.resource.data.get("recordOrigin","") in ["TRIAL","PRODUCTION"];
+    allow update:if signedIn()&&gisUnitEditor()&&actualUpdateAllowed()&&
+      request.resource.data.get("createdByUid","")==resource.data.get("createdByUid","")&&
+      request.resource.data.get("recordOrigin","")==resource.data.get("recordOrigin","");
+    allow delete:if gisUnitTrialDelete();
+  }
   match /{document=**}{allow read,write:if false;}
  }
 }
