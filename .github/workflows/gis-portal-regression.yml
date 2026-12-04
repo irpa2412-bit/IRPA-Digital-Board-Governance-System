@@ -4,7 +4,10 @@ on:
   pull_request:
     paths:
       - "src/pages/GISMappingPortal.jsx"
+      - "src/pages/GISUnitPortal.jsx"
+      - "src/pages/GISUnitPortal.css"
       - "tests/gis-mapping-portal.test.mjs"
+      - "tests/gis-unit-component.test.mjs"
       - ".github/workflows/gis-portal-regression.yml"
   push:
     branches:
@@ -33,4 +36,4 @@ jobs:
           node-version: 22
       - run: npm ci
       - name: Test GPS capture, maps and provenance
-        run: node --test tests/gis-mapping-portal.test.mjs
+        run: node --test tests/gis-mapping-portal.test.mjs tests/gis-unit-component.test.mjs

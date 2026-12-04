@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState} from "react";
+import GISUnitPortal from "./GISUnitPortal";
 import {addDoc,collection,getDocs,limit,orderBy,query,serverTimestamp} from "firebase/firestore";
 import {auth,db} from "../firebase/config";
 
@@ -45,7 +46,7 @@ function googleDirectionsUrl(entries){
  const waypoints=ordered.slice(1,-1).slice(0,9).map(x=>x.latitude+","+x.longitude).join("|");
  return "https://www.google.com/maps/dir/?api=1&origin="+encodeURIComponent(origin)+"&destination="+encodeURIComponent(destination)+(waypoints?"&waypoints="+encodeURIComponent(waypoints):"")+"&travelmode=driving";
 }
-export default function GISMappingPortal({profile,employee,admin=false,selectedAuthority=""}){
+function GISMappingRecordsPortal({profile,employee,admin=false,selectedAuthority=""}){
  const user=auth.currentUser;
  const [entries,setEntries]=useState([]),[selected,setSelected]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const [form,setForm]=useState({project:"",activity:"",locationName:"",latitude:"",longitude:"",accuracy:"",recordedAt:localDateTime(Date.now()),fieldTeam:"",notes:""});
@@ -126,4 +127,15 @@ export default function GISMappingPortal({profile,employee,admin=false,selectedA
    {loading?<p>Loading GPS field entries…</p>:visibleEntries.length===0?<p>No GPS field entries match this project filter.</p>:<div className="table-wrapper"><table><thead><tr><th>Recorded</th><th>Project / Activity</th><th>Location</th><th>Latitude</th><th>Longitude</th><th>Accuracy</th><th>Data origin</th><th>Recorded by</th><th>Map</th></tr></thead><tbody>{visibleEntries.map(entry=><tr key={entry.id}><td>{entry.recordedAt?new Date(entry.recordedAt).toLocaleString():"—"}</td><td><strong>{entry.project}</strong><br/>{entry.activity}</td><td>{entry.locationName}</td><td>{entry.latitude}</td><td>{entry.longitude}</td><td>{entry.accuracyMeters==null?"—":entry.accuracyMeters+" m"}</td><td>{String(entry.recordOrigin||"UNCLASSIFIED").toUpperCase()}</td><td>{entry.createdByName||entry.createdByEmail||"—"}</td><td><button type="button" className="secondary-button" onClick={()=>setSelected(entry)}>View on map</button></td></tr>)}</tbody></table></div>}
   </section>
  </div>;
+}
+
+export default function GISMappingPortal(props){
+ const [workspace,setWorkspace]=useState("field-register");
+ return <section className="gis-workspace-shell">
+  <nav className="panel" aria-label="GIS workspaces" style={{display:"flex",gap:8,flexWrap:"wrap"}}>
+   <button type="button" aria-pressed={workspace==="field-register"} onClick={()=>setWorkspace("field-register")}>GIS Mapping and GPS Register</button>
+   <button type="button" aria-pressed={workspace==="gis-unit"} onClick={()=>setWorkspace("gis-unit")}>GIS Unit Portal</button>
+  </nav>
+  {workspace==="gis-unit"?<GISUnitPortal {...props}/>:<GISMappingRecordsPortal {...props}/>}
+ </section>;
 }
