@@ -68,7 +68,11 @@
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "react-router-dom": "^7.8.2",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-latest/xlsx-latest.tgz"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-latest/xlsx-latest.tgz",
+    "leaflet": "^1.9.4",
+    "proj4": "^2.19.10",
+    "shpjs": "^6.2.0",
+    "jspdf": "^3.0.4"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
