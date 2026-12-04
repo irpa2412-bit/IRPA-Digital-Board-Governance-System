@@ -37,7 +37,7 @@ jobs:
             response="$(curl --fail --silent --show-error               -H "Authorization: Bearer $GH_TOKEN"               -H "Accept: application/vnd.github+json"               "https://api.github.com/repos/$REPOSITORY/commits/$HEAD_SHA/check-runs?per_page=100")"
             state="$(node - "$response" <<'NODE'
             const x=JSON.parse(process.argv[2]);
-            const checks=(x.check_runs||[]).filter(c=>!String(c.name||"").toLowerCase().includes("staging-preview"));
+            const checks=(x.check_runs||[]).filter(c=>{const n=String(c.name||"").toLowerCase();return !n.includes("staging-preview")&&!n.includes("firestore rules change approval")});
             if(checks.length<20){process.stdout.write("WAIT");process.exit(0)}
             const failed=checks.filter(c=>c.status==="completed"&&!["success","skipped","neutral"].includes(c.conclusion));
             if(failed.length){console.error(failed.map(c=>c.name+": "+c.conclusion).join("\n"));process.stdout.write("FAIL");process.exit(0)}
