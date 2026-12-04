@@ -112,9 +112,13 @@ jobs:
       - name: Install locked application dependencies
         run: npm ci
       - name: Install isolated desktop packager
-        run: npm install --no-save electron@38.2.0 electron-builder@26.0.12
+        working-directory: desktop
+        run: npm ci --no-audit --no-fund
       - name: Build Windows installer
-        run: npx electron-builder --config electron-builder.yml --win nsis --x64 --publish never
+        shell: pwsh
+        run: |
+          & "desktop/node_modules/.bin/electron-builder.cmd" --config electron-builder.yml --win nsis --x64 --publish never
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Locate and validate generated Windows installer
         id: installer
         shell: pwsh
