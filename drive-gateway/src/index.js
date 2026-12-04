@@ -37,6 +37,7 @@ import { normalizeGatewayAuthority, gatewayAuthorityCandidates, resolveGatewayAu
 import { signatureDraftOwnershipAllowed, validateSignatureDraftRecipients } from "./signatureDraftPolicy.mjs";
 import { runCleanup } from "./upload.mjs";
 import { createDocumentLifecycleRouter } from "./documentLifecycle.mjs";
+import { resolveActivatedIdentity } from "./identityResolver.mjs";
 import { canProvisionSignatureProfileFolder } from "./signatureProfileAuthorization.mjs";
 import { canReadSignatureAsset, canReadFirestoreSignatureAsset, canUploadSignedDocument } from "./signatureAssetAuthorization.mjs";
 import { filterSignatureEnvelopeForCaller } from "./signatureWorkflowVisibility.mjs";
@@ -105,6 +106,9 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   allowedContentTypes: ALLOWED_CONTENT_TYPES,
   authenticateFirebaseRequest,
   getFirestoreDocument,
+  getInstitutionalProfileForUser,
+  getFirestoreDocumentsByEmail,
+  resolveActivatedIdentity,
   getDriveAccessToken,
   driveFetch,
   findOrCreateFolder,
@@ -3862,52 +3866,17 @@ async function authenticateFirebaseRequest(request, env, options = {}) {
 }
 
 async function assertActivatedPortalUser(claims, env) {
-  let adminToken;
   try {
-    adminToken = await getFirestoreAdminAccessToken(env);
-    const admin = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, adminToken);
-    if (admin?.fields?.active?.booleanValue === true) return;
-
-  // Invitation activation preserves the canonical institutional record ID
-  // and attaches the authenticated Firebase UID to that record. Some older
-  // authorization paths incorrectly assumed the institutional document ID
-  // was always identical to the Firebase UID. Resolve the same UID-first,
-  // email-fallback profile used by upload authorization so activated
-  // invitees are not rejected before the storage layer.
-  const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims, adminToken);
-  const memberActivated = memberRecord && (
-    memberRecord.fields?.registrationStatus?.stringValue === "Activated" ||
-    memberRecord.fields?.status?.stringValue === "Activated" ||
-    memberRecord.fields?.accountActivated?.booleanValue === true
-  );
-  const employeeActive = employeeRecord && (
-    employeeRecord.fields?.registrationStatus?.stringValue === "Activated" ||
-    employeeRecord.fields?.status?.stringValue === "Active" ||
-    employeeRecord.fields?.employmentStatus?.stringValue === "Active"
-  ) && employeeRecord.fields?.accountActivated?.booleanValue !== false;
-
-  let personalActive = false;
-  if (!memberActivated && !employeeActive) {
-    let personal = await getFirestoreDocument(env, `signatureProfiles/${claims.user_id}`, adminToken);
-    if (!personal && claims.email) {
-      const matches = await getFirestoreDocumentsByEmail(env, "signatureProfiles", claims.email, adminToken);
-      personal = matches[0] || null;
-    }
-    const activeStatus = value => ["active","activated"].includes(String(value || "").trim().toLowerCase());
-    personalActive = Boolean(personal && (
-      activeStatus(personal.fields?.status?.stringValue) ||
-      activeStatus(personal.fields?.registrationStatus?.stringValue) ||
-      personal.fields?.active?.booleanValue === true ||
-      personal.fields?.accountActivated?.booleanValue === true
-    ) && personal.fields?.accountActivated?.booleanValue !== false);
-  }
-  if (!memberActivated && !employeeActive && !personalActive) {
+    const identity = await resolveActivatedIdentity({
+      env, claims, getFirestoreAdminAccessToken, getFirestoreDocument,
+      getInstitutionalProfileForUser, getFirestoreDocumentsByEmail
+    });
+    if (identity.activated) return;
     const error = new Error("IRPA_INVITATION_FAILURE:PORTAL_ACTIVATION_REQUIRED");
     error.status = 403;
     error.code = "NOT_ACTIVATED";
     error.requestId = crypto.randomUUID();
     throw error;
-  }
   } catch (cause) {
     if (cause?.code === "NOT_ACTIVATED") throw cause;
     const error = new Error("Portal activation profile lookup failed.");
