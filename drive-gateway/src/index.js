@@ -976,10 +976,8 @@ async function upload(request, env) {
     const employee = employeeRaw ? firestoreDocumentToPlain(employeeRaw) : {};
     const member = memberRaw ? firestoreDocumentToPlain(memberRaw) : {};
     const adminProfile = adminRaw ? firestoreDocumentToPlain(adminRaw) : {};
-    const roles = [employee.role, member.role, ...(employee.roles || []), ...(member.roles || []),
-      ...(employee.assignedRoles || []), ...(member.assignedRoles || []),
-      ...(employee.selectedRoles || []), ...(member.selectedRoles || [])]
-      .flatMap(value => String(value || "").split(",").map(item => item.trim()));
+    const roleValues = record => [record.role, record.roles, record.assignedRoles, record.selectedRoles, record.roleAssignments].flatMap(value => Array.isArray(value) ? value : [value]).flatMap(value => String(value || "").split(",").map(item => item.trim()));
+    const roles = [...roleValues(employee), ...roleValues(member)];
     const active = record => ["active","activated"].includes(String(record.status || record.employmentStatus || record.registrationStatus || "").trim().toLowerCase());
     const administrator = adminProfile.active === true && String(adminProfile.role || "").toLowerCase() === "administrator";
     const analyst = roles.includes("GIS Analyst") && (active(employee) || active(member));
