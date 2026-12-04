@@ -37,7 +37,7 @@ function parseKml(xmlText){
   const line=geometry.tagName==="LineString";
   const coordsNode=polygon?(geometry.getElementsByTagName("outerBoundaryIs")[0]?.getElementsByTagName("coordinates")[0]):geometry.getElementsByTagName("coordinates")[0];
   const raw=coordsNode?.textContent?.trim()||"";
-  const positions=raw.split(/\\s+/).map(token=>token.split(",").slice(0,2).map(Number)).filter(pair=>pair.length===2&&pair.every(Number.isFinite)).map(validatePosition);
+  const positions=raw.split(/\s+/).map(token=>token.split(",").slice(0,2).map(Number)).filter(pair=>pair.length===2&&pair.every(Number.isFinite)).map(validatePosition);
   if(!positions.length)continue;
   const coordinates=polygon?[positions]:positions;
   features.push({type:"Feature",properties,geometry:{type:polygon?"Polygon":line?"LineString":"Point",coordinates:polygon?coordinates:line?coordinates:coordinates[0]}});
@@ -75,7 +75,7 @@ export async function importPlotFile(file){
 export function parseGoogleMapsReference(value){
  const text=String(value||"").trim();
  if(!text)return null;
- const patterns=[/@(-?\\d+(?:\\.\\d+)?),(-?\\d+(?:\\.\\d+)?)/,/[?&](?:q|query|ll|center)=(-?\\d+(?:\\.\\d+)?)[,%2C]+(-?\\d+(?:\\.\\d+)?)/i,/!3d(-?\\d+(?:\\.\\d+)?)!4d(-?\\d+(?:\\.\\d+)?)/,/^\\s*(-?\\d+(?:\\.\\d+)?)\\s*[, ]\\s*(-?\\d+(?:\\.\\d+)?)\\s*$/];
+ const patterns=[/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,/[?&](?:q|query|ll|center)=(-?\d+(?:\.\d+)?)[,%2C]+(-?\d+(?:\.\d+)?)/i,/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/];
  for(const pattern of patterns){const match=text.match(pattern);if(match){const latitude=Number(match[1]),longitude=Number(match[2]);validatePosition([longitude,latitude]);return {type:"Feature",properties:{name:"Google Maps location reference",source:"Google Maps URL / coordinates"},geometry:{type:"Point",coordinates:[longitude,latitude]}};}}
  throw new Error("Could not read coordinates from this Maps reference. Paste a coordinate pair or import a KML/KMZ boundary exported from Google My Maps or Google Earth.");
 }
