@@ -73,7 +73,7 @@ service cloud.firestore {
       (portal=="Members & Personnel" && anyInstitutionalRole(["Executive Director","Director Human Resources","HR Manager"])) ||
       (portal=="Meetings" && anyInstitutionalRole(["Executive Director","Board Secretary","Board Chairperson","Board Vice Chairperson"])) ||
       (portal=="Documents" && anyInstitutionalRole(["Executive Director","Director Internal Oversight","Director of Internal Oversight","Director Finance & Administration"])) ||
-      (portal=="Reports" && anyInstitutionalRole(["Executive Director","Director Internal Oversight","Director Finance & Administration","Director Human Resources"]));
+      (portal=="Reports" && anyInstitutionalRole(["Executive Director","Director Internal Oversight","Director of Internal Oversight","Director Finance & Administration","Director Human Resources"]));
   }
   function communicationMediaUser(){return admin()||anyInstitutionalRole(["Communication & Media","Communications & Media","Communication and Media","Communications and Media","Communications Officer","Communication Officer","Communications Manager","Communication Manager","Media Officer","Media Manager","Public Relations Officer","Communications & Media Officer","Communications and Media Officer","Media and Communications Officer","Media & Communications Officer","Executive Director","Director Outreach","Outreach Director","Director Community Development","Community Development Director"]);}
   function communicationMediaReviewer(){return admin()||anyInstitutionalRole(["Executive Director","Director Outreach","Outreach Director","Director Community Development","Community Development Director"]);}
