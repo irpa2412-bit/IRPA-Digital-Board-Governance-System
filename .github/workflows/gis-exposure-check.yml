@@ -1,0 +1,96 @@
+name: GIS production exposure and Worker version audit
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - ".github/gis-exposure-trigger.txt"
+permissions:
+  contents: write
+concurrency:
+  group: gis-exposure-readonly
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: \${{ github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify Cloudflare credentials
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/user/tokens/verify >/tmp/cf-token.json
+          node -e 'if(!require("/tmp/cf-token.json").success)process.exit(1)'
+      - name: Probe every GIS route without credentials
+        env:
+          GATEWAY: https://irpa-google-drive-gateway.irpa-governance.workers.dev
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/gis-audit
+          : > /tmp/gis-audit/probes.tsv
+          routes=(
+            "GET|/api/gis/layers"
+            "GET|/api/gis/legacy-field-entries"
+            "GET|/api/gis/layers/exposure-probe/features"
+            "GET|/api/gis/layers"
+            "GET|/api/gis/layers/exposure-probe/features"
+            "GET|/api/gis/layers/exposure-probe"
+            "GET|/api/gis/layers/exposure-probe"
+            "GET|/api/gis/layers/exposure-probe/file"
+            "GET|/api/gis/capture"
+          )
+          for item in "\${routes[@]}"; do
+            method="\${item%%|*}"; path="\${item#*|}"
+            status="$(curl --silent --show-error --max-time 20 -X "$method" -o /tmp/gis-audit/body.txt -w '%{http_code}' "$GATEWAY$path" || true)"
+            body="$(tr '\\n\\r\\t' ' ' </tmp/gis-audit/body.txt | cut -c1-240)"
+            printf '%s\\t%s\\t%s\\t%s\\n' "$method" "$path" "$status" "$body" | tee -a /tmp/gis-audit/probes.tsv
+          done
+      - name: List versions for both production Workers
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 versions list --config wrangler.jsonc --json > /tmp/gis-audit/frontend-versions.json 2>/tmp/gis-audit/frontend-versions.stderr
+          npx --yes wrangler@4 versions list --config drive-gateway/wrangler.toml --json > /tmp/gis-audit/gateway-versions.json 2>/tmp/gis-audit/gateway-versions.stderr
+      - name: Write audit and rollback evidence
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const probes=fs.readFileSync('/tmp/gis-audit/probes.tsv','utf8').trim().split('\\n').map(line=>{const [method,path,status,body]=line.split('\\t');return {method,path,status,body};});
+          const front=JSON.parse(fs.readFileSync('/tmp/gis-audit/frontend-versions.json','utf8'));
+          const gateway=JSON.parse(fs.readFileSync('/tmp/gis-audit/gateway-versions.json','utf8'));
+          const any200=probes.some(p=>p.status==='200');
+          const lines=['# GIS production exposure and Worker versions','',any200?'## ALERT: At least one unauthenticated GIS route returned HTTP 200.':'## Exposure result: no unauthenticated GIS route returned HTTP 200.','','## Unauthenticated production probes','','| Method | Route | HTTP | Response excerpt |','|---|---|---:|---|',...probes.map(p=>'| '+p.method+' | '+p.path+' | '+p.status+' | '+(p.body||'').replaceAll('|','\\\\|')+' |'),'','Expected: 401 or 403 for every route. Any 200 is an exposure finding; other statuses are quoted above.','','## Frontend Worker versions',JSON.stringify(front,null,2),'','## Gateway Worker versions',JSON.stringify(gateway,null,2),''];
+          fs.mkdirSync('docs/reports',{recursive:true});
+          fs.writeFileSync('docs/reports/gis-exposure-and-versions.md',lines.join('\\n'));
+          const list=o=>Array.isArray(o?.result?.items)?o.result.items:Array.isArray(o?.items)?o.items:Array.isArray(o?.versions)?o.versions:[];
+          const frontItems=list(front), gatewayItems=list(gateway);
+          const i=frontItems.findIndex(x=>(x.id||x.version_id)==='9e718aef-f7e5-41a6-88a8-9221e43ad627');
+          const prior=i>=0?frontItems[i+1]:null;
+          const fv=prior?.id||prior?.version_id||'NOT SHOWN BY WRANGLER VERSIONS LIST';
+          const gv=gatewayItems[0]?.id||gatewayItems[0]?.version_id||'NOT SHOWN BY WRANGLER VERSIONS LIST';
+          const doc=['# GIS release rollback reference','','Collected from the read-only Cloudflare versions-list workflow. No rollback was executed.','','## Frontend Worker','- Worker: irpa-digital-board-governance-frontend','- Version immediately before 9e718aef-f7e5-41a6-88a8-9221e43ad627: '+fv,'- Exact command: npx wrangler@4 rollback '+fv+' --name irpa-digital-board-governance-frontend --yes','','## Gateway Worker','- Worker: irpa-google-drive-gateway','- Latest version shown by versions list: '+gv,'- Exact command: npx wrangler@4 rollback '+gv+' --name irpa-google-drive-gateway --yes','','If an ID is not shown, use Cloudflare API GET /accounts/{account_id}/workers/scripts/{script_name}/deployments to identify the preceding deployment. Do not execute rollback until the ID is verified.',''];
+          fs.writeFileSync('docs/reports/gis-release-rollback.md',doc.join('\\n'));
+          if(any200) console.log('ALERT: unauthenticated HTTP 200 observed');
+          NODE
+      - name: Commit audit reports
+        env:
+          GH_TOKEN: \${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/reports/gis-exposure-and-versions.md docs/reports/gis-release-rollback.md
+          git commit -m "docs(gis): record read-only exposure and worker versions"
+          git push
