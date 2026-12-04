@@ -72,6 +72,7 @@ import { createPasswordRecoveryRouter } from "./passwordRecovery.mjs";
 import { createSignatureRecoveryRouter } from "./signatureRecovery.mjs";
 import { isEsignPath } from "./esignPathPolicy.mjs";
 import { createAccountBackupRouter } from "./accountBackup.mjs";
+import { createGisUnitRouter } from "./gisUnit.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -409,6 +410,7 @@ const metaOAuthRouter = createMetaOAuthRouter({
 });
 
 const accountBackupRouter = createAccountBackupRouter({ authenticateFirebaseRequest, getDriveAccessToken, corsHeaders, json });
+const gisUnitRouter = createGisUnitRouter({ authenticateFirebaseRequest, getFirestoreAdminAccessToken, getDriveAccessToken });
 
 const emergencyStorageDiscoveryRoute = createEmergencyStorageDiscoveryRoute({
   authenticateFirebaseRequest,
@@ -458,6 +460,8 @@ export default {
       const pathname = url.pathname.replace(/\/+$/, "") || "/";
       const accountBackupResponse = await accountBackupRouter(request, env, pathname);
       if (accountBackupResponse) return accountBackupResponse;
+      const gisUnitResponse = await gisUnitRouter(request, env, pathname);
+      if (gisUnitResponse) return gisUnitResponse;
 
       if (pathname === "/api/system/smtp-selfcheck" && request.method === "POST") return await smtpSelfcheckRoute(request, env);
       if (pathname === "/api/auth/password-reset/prepare" || pathname === "/api/auth/password-reset/clear") return await passwordRecoveryRouter(request, env, pathname);
