@@ -195,6 +195,23 @@
         "drive-gateway/src/meetingEnvironment.mjs",
         "drive-gateway/tests/meeting-environment.test.mjs"
       ]
+    },
+    "GIS Unit Portal": {
+      "paths": [
+        "src/pages/GISUnitPortal.jsx",
+        "drive-gateway/src/gisUnit.mjs",
+        "tests/gis-unit-worker.test.mjs",
+        "tests/browser/gis-unit.spec.mjs"
+      ],
+      "tests": [
+        "tests/gis-unit-worker.test.mjs"
+      ],
+      "registeredAt": "2026-12-04T03:47:30Z",
+      "guardMode": "protected",
+      "lockTests": [
+        "tests/gis-unit-worker.test.mjs"
+      ],
+      "notes": "Standalone GIS Unit. Existing GISMappingPortal.jsx, gisFieldEntries writes, collection forms, signature, meeting and invitation modules remain untouched."
     }
   },
   "shared": [
