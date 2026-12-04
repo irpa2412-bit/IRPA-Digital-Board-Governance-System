@@ -2,33 +2,53 @@
 
 - PR: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1077
 - Branch: `feat/gis-unit-20261204`
-- Tested head before this report: `e0cf69b890622878cde1efea5a11fe995b6b1610`
-- Scope: GitHub Actions pull_request runs only. No Firestore rules, staging deployment, or production deployment was performed.
+- Current tested head: `e82463f49b89bb43af081475315969de144b2d68`
+- Lockfile workflow: [47265323395](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47265323395) — completed successfully.
+- Lockfile blob: `a08e9acf15fa67f31ed20cc9209e749e2cddd97c`; npm regenerated it and the four declared GIS dependencies (leaflet, proj4, shpjs, jspdf) are present.
+- Main merge: merge commit `e82463f49b89bb43af081475315969de144b2d68`; main head `e80420d495b84c7faf24f114a64542cf5ccb12a9`; merge base `1a85d4593929233c5ff2047602477afbc3902982`; no overlapping changed paths were found between main and GIS branch.
+- No Firestore rules, staging workflow guards, production deployment, or security policy were changed.
 
-## Failed jobs
+## CI results on prior pre-lockfile head
 
-| Workflow | Job | Step | Exact error | File |
-|---|---|---|---|---|
-| Diagnose IRPA startup crash with source maps (run [47263521353](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521353)) | startup-diagnostics | Install dependencies | `npm error code EUSAGE`; `npm ci` requires package.json and package-lock.json in sync; missing `jspdf@3.0.4`, `leaflet@1.9.4`, `proj4@2.23.0`, `shpjs@6.2.0` and transitive packages | `package-lock.json` |
-| Meeting Cloudflare Migration Tests (run [47263521547](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521547)) | meeting-cloudflare-migration | Build governance application | `npm error code EUSAGE`; `npm ci` requires package.json and package-lock.json in sync; same four GIS dependencies and transitive packages missing | `package-lock.json` |
-| Signature Envelope Refresh and Delivery Regression (run [47263521603](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521603)) | signature-regressions | Install application dependencies | `npm error code EUSAGE`; `npm ci` requires package.json and package-lock.json in sync; same four GIS dependencies and transitive packages missing | `package-lock.json` |
-| Organisational Structure and Signature Matrix Validation (run [47263521566](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521566)) | application-and-signature; administrator-and-research-rules | Install application dependencies | `npm error code EUSAGE`; `npm ci` requires package.json and package-lock.json in sync; same four GIS dependencies and transitive packages missing | `package-lock.json` |
-| Readability CI (run [47263521355](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521355)) | Build and token contrast | Clean dependency install | `npm error code EUSAGE`; `npm ci` requires package.json and package-lock.json in sync; same four GIS dependencies and transitive packages missing | `package-lock.json` |
+The following earlier failures were caused only by the stale root lockfile and are now **RESOLVED at source** by the successful npm regeneration. Their historical run results remain failures; they are not retroactively relabelled as passing.
 
-## Separate non-GIS policy failure
+| Workflow | Historical run | Step | Exact error | File | Current classification |
+|---|---:|---|---|---|---|
+| Diagnose IRPA startup crash with source maps | [47263521353](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521353) | Install dependencies | `npm error code EUSAGE`; `npm ci` package.json/package-lock.json out of sync; missing jspdf@3.0.4, leaflet@1.9.4, proj4@2.23.0, shpjs@6.2.0 and transitives | `package-lock.json` | RESOLVED — lockfile regenerated |
+| Meeting Cloudflare Migration Tests | [47263521547](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521547) | Build governance application | `npm error code EUSAGE`; same four missing GIS dependencies and transitives | `package-lock.json` | RESOLVED — lockfile regenerated |
+| Signature Envelope Refresh and Delivery Regression | [47263521603](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521603) | Install application dependencies | `npm error code EUSAGE`; same four missing GIS dependencies and transitives | `package-lock.json` | RESOLVED — lockfile regenerated |
+| Organisational Structure and Signature Matrix Validation | [47263521566](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521566) | Install application dependencies | `npm error code EUSAGE`; same four missing GIS dependencies and transitives | `package-lock.json` | RESOLVED — lockfile regenerated |
+| Readability CI | [47263521355](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521355) | Clean dependency install | `npm error code EUSAGE`; same four missing GIS dependencies and transitives | `package-lock.json` | RESOLVED — lockfile regenerated |
 
-The existing **IRPA Security Baseline Gate** (run [47263521432](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521432)), job `security-baseline`, step `Enforce protected portal repair policy with live run verification`, failed with the exact reason: `Protected changes must be split into one-portal PRs; multi-portal changes are blocked.` The step listed affected portals Board Members, Communication and Media, GIS Unit, Grants Intelligence, Invitation, Meeting, Members and Employees, and Signature. It listed `docs/portal-protection/portal-register.json`, `drive-gateway/src/gisUnit.mjs`, `src/App.jsx`, `src/pages/GISUnitPortal.jsx`, `src/styles/gis-unit.css`, and `tests/gis-unit-worker.test.mjs`. This is a PR-scope protection-policy failure, not a GIS runtime/test assertion; it was not altered.
+## Remaining policy blocker
 
-## Lockfile regeneration
+The earlier **IRPA Security Baseline Gate** failure [47263521432](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521432) reported:
 
-`package.json` declares `leaflet ^1.9.4`, `proj4 ^2.19.10`, `shpjs ^6.2.0`, and `jspdf ^3.0.4`; the root `package-lock.json` root dependency set and package entries do not contain them. CI resolves `proj4` to `2.23.0`. Do not hand-edit the lockfile. The repository workflow `.github/workflows/staging-gateway-e2e.yml`, job `local-e2e`, step `npm install --no-audit --no-fund`, is an existing npm-based regeneration step; however, its branch guard excludes `feat/gis-unit-20261204`, and the workflow does not commit the generated root lockfile back to the branch. A dedicated authorized CI lockfile-generation/commit step is therefore still required.
+`Protected changes must be split into one-portal PRs; multi-portal changes are blocked.`
 
-## Trigger and staging observations
+The current policy script rejects the requested combination of shared `src/App.jsx` and `src/styles/gis-unit.css` with GIS-specific frontend source. It also classifies `docs/portal-protection/portal-register.json` as a protection file affecting all registered portals. The script's shared-file branch explicitly rejects shared-file changes combined with portal-specific source changes, and rejects unrelated policy owners. Therefore the requested single GIS frontend PR containing all three of those files plus GIS frontend source cannot pass the unchanged policy. No policy was weakened and no PR split was fabricated.
 
-- `Global Workspace Search and GIS CI` is configured for pull requests targeting `main` (path-filtered to source, tests, package manifests, and related files). Its PR run [47263521546](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521546) was **cancelled**, not skipped for draft status; its concurrency group has `cancel-in-progress: true`.
-- `Staging Gateway E2E and Deploy` was observed as **skipped** for PR run [47263521382](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47263521382). Although the PR path filter includes `drive-gateway/**`, its job branch guards do not include `feat/gis-unit-20261204`. Its staging deploy jobs are guarded to specific named branches or a manual `workflow_dispatch` with explicit staging opt-in; this GIS branch is not in the allowed branch list. No staging deployment ran.
-- `Production Promotion Gate` was skipped by its promotion conditions. No workflow was observed to be skipped specifically because PR #1077 was a draft; the PR was left draft.
+## PR #1077 changed-file classification (policy script)
 
-## Remediation boundary
+| File | Policy classification |
+|---|---|
+| `.github/gis-lockfile-trigger.txt` | Not a protected portal path |
+| `.github/workflows/gis-lockfile.yml` | Not a protected portal path |
+| `docs/portal-protection/portal-register.json` | Protection file; all registered portals |
+| `docs/reports/gis-ci-report.md` | Not a protected portal path |
+| `drive-gateway/src/gisUnit.mjs` | GIS Unit Portal |
+| `drive-gateway/src/index.js` | Not mapped by the policy script's `registry.shared` or portal `paths` (the register's `sharedDependencies` field is not evaluated by this script) |
+| `package-lock.json` | Not a protected portal path |
+| `package.json` | Not a protected portal path |
+| `src/App.jsx` | Shared: Invitation, Grants Intelligence and Funding Opportunities, Signature, Board Members, Members and Employees, Communication and Media, Meeting |
+| `src/pages/GISUnitPortal.jsx` | GIS Unit Portal |
+| `src/styles/gis-unit.css` | Shared: Invitation, Grants Intelligence and Funding Opportunities, Signature, Board Members, Members and Employees, Communication and Media, Meeting |
+| `tests/gis-unit-worker.test.mjs` | GIS Unit Portal |
 
-No application or workflow fix was committed in this pass. The dependency lockfile must be regenerated by npm in CI (not edited through the GitHub contents/tree API). The multi-portal protection failure requires PR-scope separation and was not changed. No retry/round can make the current GIS checks green while the root lockfile remains stale.
+## Queue and deployment
+
+- Lockfile run [47265323395](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47265323395) completed successfully at 2026-12-04T04:23:42Z.
+- The available GitHub connector exposes read operations and workflow reruns, but no cancel-workflow-run API action. No queued or in-progress run was cancelled.
+- PR checks have not yet been observed on the post-merge head in this report.
+- Staging deployment remains unavailable through the existing branch guards; those guards were not changed.
+- Production remains blocked pending explicit user approval and all required checks green on the final head.
