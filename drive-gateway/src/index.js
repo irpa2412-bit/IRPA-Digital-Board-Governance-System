@@ -979,8 +979,9 @@ async function upload(request, env) {
     const roleValues = record => [record.role, record.roles, record.assignedRoles, record.selectedRoles, record.roleAssignments].flatMap(value => Array.isArray(value) ? value : [value]).flatMap(value => String(value || "").split(",").map(item => item.trim()));
     const roles = [...roleValues(employee), ...roleValues(member)];
     const active = record => ["active","activated"].includes(String(record.status || record.employmentStatus || record.registrationStatus || "").trim().toLowerCase());
-    const administrator = adminProfile.active === true && String(adminProfile.role || "").toLowerCase() === "administrator";
-    const analyst = roles.includes("GIS Analyst") && (active(employee) || active(member));
+    const selectedAuthority = String(data.authority || "").trim();
+    const administrator = selectedAuthority === "Administrator" && adminProfile.active === true && String(adminProfile.role || "").toLowerCase() === "administrator";
+    const analyst = selectedAuthority === "GIS Analyst" && roles.includes("GIS Analyst") && (active(employee) || active(member));
     if (!administrator && !analyst) {
       return json({ok:false,error:"GIS Unit layer uploads are restricted to an active GIS Analyst or Administrator."},403,corsHeaders(request));
     }
