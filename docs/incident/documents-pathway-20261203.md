@@ -16,7 +16,7 @@
 Evidence:
 - PR #1074: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1074
 - PR run #8369: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47261196497
-- Main push run #8371: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47262255126
+- Main push run #8371 (all jobs PASS): https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47262255126
 
 ## 2. Source-confirmed entry-point inventory
 
