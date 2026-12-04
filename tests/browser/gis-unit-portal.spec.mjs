@@ -23,7 +23,7 @@ for(const viewport of [{name:"desktop",width:1440,height:900},{name:"mobile",wid
   await page.locator('input[type="file"]').setInputFiles({name:"sites.kml",mimeType:"application/vnd.google-earth.kml+xml",buffer:Buffer.from('<kml xmlns="http://www.opengis.net/kml/2.2"><Document><Placemark><name>KML Site</name><Point><coordinates>36.9,-3.3,0</coordinates></Point></Placemark></Document></kml>')});
   await expect(page.getByText(/Layer imported, stored through the Cloudflare Worker/)).toBeVisible();
   await page.getByLabel("Layer name").fill("RANGELAND_LONGIDO_IRPA_20261204_V03");
-  await page.locator('input[type="file"]').setInputFiles({name:"sites.csv",mimeType:"text/csv",buffer:Buffer.from("name,latitude,longitude\\nCSV Site,-3.35,36.85")});
+  await page.locator('input[type="file"]').setInputFiles({name:"sites.csv",mimeType:"text/csv",buffer:Buffer.from("name,latitude,longitude\nCSV Site,-3.35,36.85")});
   await expect(page.getByText(/Layer imported, stored through the Cloudflare Worker/)).toBeVisible();
   await page.getByRole("button",{name:"Layer Manager"}).click();
   await expect(page.getByText("Longido test sites")).toBeVisible();
