@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const component = fs.readFileSync(new URL("../src/pages/GISUnitPortal.jsx", import.meta.url), "utf8");
+const styles = fs.readFileSync(new URL("../src/pages/GISUnitPortal.css", import.meta.url), "utf8");
+
+test("GIS Unit component owns its page-scoped stylesheet", () => {
+  assert.match(component, /import\s+["']\.\/GISUnitPortal\.css["']/);
+  assert.doesNotMatch(component, /styles\/gis-unit\.css/);
+  assert.match(styles, /\.gis-unit\s*\{/);
+  assert.match(styles, /\.gis-map\s*\{/);
+  assert.match(styles, /\.gis-tabs\s*\{/);
+});
