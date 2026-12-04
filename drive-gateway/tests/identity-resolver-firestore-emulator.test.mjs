@@ -8,7 +8,7 @@ const base=host?`http://${host}/v1/projects/${project}/databases/(default)/docum
 const prefix="pr1-identity-emulator-"+Date.now();
 const paths=["adminProfiles","members","employees","signatureProfiles"].flatMap(collection=>["profile","admin","member","employee","inactive","unknown"].map(id=>collection+"/"+prefix+"-"+id));
 async function request(path,method="GET",body){
-  const response=await fetch(base+"/"+path,{method,headers:{"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
+  const response=await fetch(base+"/"+path,{method,headers:{"content-type":"application/json","authorization":"Bearer owner"},...(body?{body:JSON.stringify(body)}:{})});
   return response;
 }
 async function put(path,fields){
