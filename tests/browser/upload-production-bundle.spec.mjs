@@ -98,6 +98,16 @@ test("production minified bundle completes authenticated Create Drive file with 
   });
   await page.locator(".controlled-document-upload-panel").getByRole("button", { name: "Upload Document", exact: true }).click();
 
+  // The shared field-entry gate is intentionally triggered by the first data-entry
+  // action in each portal. Complete its real TRIAL confirmation; the gate then
+  // replays the pending upload click without granting ACTUAL-data access.
+  const fieldGate = page.locator("[data-irpa-field-gate]");
+  await expect(fieldGate).toBeVisible({ timeout: 15000 });
+  await fieldGate.getByRole("radio", { name: /Documents, correspondence and files/ }).check();
+  await fieldGate.getByRole("radio", { name: /Trial data — testing and demonstrations/ }).check();
+  await fieldGate.getByRole("button", { name: "Confirm environment and continue" }).click();
+  await expect(fieldGate).toHaveCount(0);
+
   try {
     await expect.poll(() => gatewayCalls.filter(call => call.path === "/api/upload-controlled-document").length,
       { timeout: 30000, message: "production bundle should reach the mocked Create Drive file Gateway route" }
