@@ -1,5 +1,5 @@
 import React,{useMemo,useState} from "react";
-import {featureCollectionCentroid,importPlotFile,normalizePlotFeatures,parseGoogleMapsReference,polygonMetrics} from "../utils/gisPlotExtractor.mjs";
+import {exportGeoJSON,exportKml,featureCollectionCentroid,importPlotFile,normalizePlotFeatures,parseGoogleMapsReference,polygonMetrics} from "../utils/gisPlotExtractor.mjs";
 const inputStyle={width:"100%",boxSizing:"border-box",padding:"10px 12px",border:"1px solid var(--border-color,#cbd5e1)",borderRadius:8,font:"inherit",background:"var(--input-bg,#fff)",color:"var(--text-primary,#172033)"};
 function download(name,content,type){const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),anchor=document.createElement("a");anchor.href=url;anchor.download=name;anchor.click();URL.revokeObjectURL(url);}
 const escapeXml=value=>String(value??"").replace(/[<>&'"]/g,char=>({"<":"&lt;",">":"&gt;","&":"&amp;","'":"&apos;",'"':"&quot;"}[char]));
@@ -56,8 +56,8 @@ export default function GISPlotExtractor(){
     <label className="gis-plot-field">Field notes<textarea style={{...inputStyle,minHeight:70}} value={notes} onChange={e=>setNotes(e.target.value)} maxLength={2000}/></label>
    </div>
    <div className="gis-plot-actions">
-    <button type="button" disabled={!plot} onClick={()=>download((plotCode||"irpa-field-plot")+".geojson",JSON.stringify(plot,null,2),"application/geo+json")}>Export GeoJSON</button>
-    <button type="button" disabled={!plot} onClick={()=>download((plotCode||"irpa-field-plot")+".kml",toKml(plot),"application/vnd.google-earth.kml+xml")}>Export KML for Google Earth</button>
+    <button type="button" disabled={!plot} onClick={()=>download((plotCode||"irpa-field-plot")+".geojson",exportGeoJSON(plot),"application/geo+json")}>Export GeoJSON</button>
+    <button type="button" disabled={!plot} onClick={()=>download((plotCode||"irpa-field-plot")+".kml",exportKml(plot),"application/vnd.google-earth.kml+xml")}>Export KML for Google Earth</button>
     <button type="button" disabled={!plot} onClick={print}>Print / Save as PDF</button>
     {mapsUrl&&<a href={mapsUrl} target="_blank" rel="noreferrer">Open plot centre in Google Maps</a>}
    </div>
@@ -84,7 +84,7 @@ export default function GISPlotExtractor(){
     </>}
     <p><strong>Field notes:</strong> {notes||"None recorded"}</p>
     <p><strong>Coordinate reference:</strong> WGS 84 · EPSG:4326 · decimal degrees</p>
-    <p><strong>Source:</strong> Imported KML/KMZ, GeoJSON, GPX or manually supplied Google Maps coordinate reference. Confirm the boundary against field evidence before certification.</p>
+    <p><strong>Source:</strong> Imported KML/KMZ, GeoJSON, GPX or manually supplied Google Maps coordinate reference. Confirm the boundary against field evidence before certification.</p>\n    <p><strong>Measurement limitation:</strong> Indicative measurements from imported files. Not for legal or cadastral use.</p>
     <div className="gis-plot-no-print"><small>Area and perimeter are spherical geodesic estimates from the imported boundary. Review holes and multipart geometry in the exported GeoJSON before using figures for legal or cadastral purposes.</small></div>
     {plot&&<div><h3>Imported feature register</h3><table><thead><tr><th>#</th><th>Feature name</th><th>Geometry</th><th>Vertices / coordinates</th></tr></thead><tbody>{plot.features.map((f,index)=><tr key={index}><td>{index+1}</td><td>{f.properties?.name||"Unnamed feature"}</td><td>{f.geometry.type}</td><td>{JSON.stringify(f.geometry.coordinates).slice(0,220)}{JSON.stringify(f.geometry.coordinates).length>220?"…":""}</td></tr>)}</tbody></table></div>}
     <div style={{display:"flex",justifyContent:"space-between",gap:24,marginTop:36}}><span>Surveyed by: ____________________</span><span>Reviewed by: ____________________</span></div>
