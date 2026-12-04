@@ -134,11 +134,6 @@ async function uploadToDrive(deps,env,accessToken,{folderId,fileName,contentType
   return result;
 }
 
-async function deleteDriveFile(deps,env,accessToken,fileId) {
-  if(!fileId)return;
-  await deps.driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(fileId),{method:"DELETE"});
-}
-
 function bytesFromBase64(base64) {
   const normalized=clean(base64);
   if(!normalized)return new Uint8Array();
@@ -235,9 +230,10 @@ export function createDocumentLifecycleRouter(deps) {
       const accessToken=await deps.getDriveAccessToken(env);
       const archive=await ensureLifecycleArchive(deps,env,accessToken,{category,classification,stage:"WORKING",documentId,title:clean(data.title||fileName),reference});
       let uploaded=null;
+      let partialRecord=null;
       try {
         uploaded=await uploadToDrive(deps,env,accessToken,{folderId:archive.folderId,fileName,contentType,bytes,description:{irpaGovernance:true,irpaDocumentLifecycle:true,documentId,reference,stage:"WORKING",ownerUid:parentDocument?.ownerUid||claims.user_id,classification,archiveCategory:category,accessPolicy:parentDocument?.accessPolicy||(classification==="Public"?"PUBLIC":classification==="Internal"?"IRPA_INTERNAL":"CONTROLLED"),authorizedUids:parentDocument?.authorizedUids||[claims.user_id],authorizedRoles:parentDocument?.authorizedRoles||[],authorizedDepartments:parentDocument?.authorizedDepartments||[],parentDocumentId:parentDocument?.documentId||null,translationDerivative:Boolean(parentDocument),sha256:hash}});
-        const record=buildDocumentRecord(identity,{...data,reference,classification,archiveCategory:category,documentType:parentDocument?.documentType||data.documentType,authorizedRoles:parentDocument?.authorizedRoles||data.authorizedRoles,authorizedDepartments:parentDocument?.authorizedDepartments||data.authorizedDepartments,parentDocumentId:parentDocument?.documentId||data.parentDocumentId},{documentId,fileId:uploaded.id,fileName,fileSize:bytes.length,sha256:hash,archivePath:archive.archivePath});
+        partialRecord=buildDocumentRecord(identity,{...data,reference,classification,archiveCategory:category,documentType:parentDocument?.documentType||data.documentType,authorizedRoles:parentDocument?.authorizedRoles||data.authorizedRoles,authorizedDepartments:parentDocument?.authorizedDepartments||data.authorizedDepartments,parentDocumentId:parentDocument?.documentId||data.parentDocumentId},{documentId,fileId:uploaded.id,fileName,fileSize:bytes.length,sha256:hash,archivePath:archive.archivePath});
         if(parentDocument){
           record.ownerUid=parentDocument.ownerUid;
           record.ownerType=parentDocument.ownerType||record.ownerType;
@@ -255,25 +251,49 @@ export function createDocumentLifecycleRouter(deps) {
         record.archiveFolderId=archive.folderId;record.archiveUidLink="https://drive.google.com/drive/folders/"+encodeURIComponent(archive.folderId);record.archiveFileWebViewLink=uploaded.webViewLink||null;record.webViewLink=uploaded.webViewLink||null;record.fileUrl=uploaded.id?"drive://"+uploaded.id:null;record.recordOrigin=String(parentDocument?.recordOrigin||data.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION";
         await commitDocumentAndAudit(deps,env,claims,documentId,record,"UPLOADED",{reference,classification,archiveCategory:category,sha256:hash},{createOnly:true});
       } catch(error) {
-        let rollbackStatus=uploaded?.id?"PENDING":"NOT_REQUIRED";
-        let rollbackError=null;
-        if(uploaded?.id) {
-          try { await deleteDriveFile(deps,env,accessToken,uploaded.id); rollbackStatus="SUCCEEDED"; }
-          catch(caught) { rollbackStatus="FAILED"; rollbackError=caught?.message||String(caught); }
-        }
+        const uploadErrorCode=String(error?.code||"DOCUMENT_UPLOAD_FAILED").replace(/[^A-Za-z0-9_.-]/g,"_").slice(0,100);
+        const uploadRequestId=String(error?.requestId||crypto.randomUUID());
         let failureAuditStatus="NOT_CONFIGURED";
         try {
-          if(typeof deps.recordLifecycleFailure==="function") {
-            await deps.recordLifecycleFailure(env,claims,documentId,"UPLOAD",{failureReason:error?.message||String(error),driveFileId:uploaded?.id||"",rollbackStatus,rollbackError});
+          if(uploaded?.id && typeof deps.recordLifecycleFailure==="function") {
+            const failureRecord={
+              ...(partialRecord||{}),
+              documentId,
+              fileId:uploaded.id,
+              fileName,
+              fileSize:bytes.length,
+              sha256:hash,
+              ownerUid:partialRecord?.ownerUid||claims.user_id,
+              uploadFailed:true,
+              status:"uploadFailed",
+              uploadErrorCode,
+              uploadRequestId,
+              retryAllowed:true,
+              driveObjectPreserved:true,
+              recordOrigin:String(parentDocument?.recordOrigin||data.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",
+              updatedAt:nowIso()
+            };
+            await deps.recordLifecycleFailure(env,claims,documentId,"UPLOAD",{
+              failureReason:error?.message||String(error),
+              errorCode:uploadErrorCode,
+              requestId:uploadRequestId,
+              driveFileId:uploaded.id,
+              driveObjectPreserved:true,
+              retryAllowed:true,
+              failureRecordFields:firestoreFields(failureRecord)
+            });
             failureAuditStatus="RECORDED";
           }
         } catch(auditError) {
           failureAuditStatus="FAILED";
-          console.error(JSON.stringify({event:"DOCUMENT_LIFECYCLE_FAILURE_AUDIT_FAILED",documentId,action:"UPLOAD",rollbackStatus,error:auditError?.message||String(auditError)}));
+          console.error(JSON.stringify({event:"DOCUMENT_LIFECYCLE_FAILURE_AUDIT_FAILED",documentId,action:"UPLOAD",errorCode:uploadErrorCode,requestId:uploadRequestId,error:auditError?.message||String(auditError)}));
         }
-        if(rollbackStatus==="FAILED") throw new Error("Document upload failed; Drive rollback was incomplete; failure audit "+failureAuditStatus+": "+rollbackError);
-        if(failureAuditStatus==="FAILED") throw new Error("Document upload failed and storage rollback "+rollbackStatus.toLowerCase()+"; failure audit could not be persisted: "+(error?.message||String(error)));
-        throw error;
+        const failure=new Error("Document upload failed after Drive storage; the Drive object and metadata were preserved; failure record "+failureAuditStatus+".");
+        failure.status=500;
+        failure.code=uploadErrorCode;
+        failure.requestId=uploadRequestId;
+        failure.cause=error;
+        throw failure;
       }
       return deps.json({ok:true,documentId,reference,archivePath:archive.archivePath,fileId:uploaded.id,fileName,sha256:hash,status:"WORKING"},201,deps.corsHeaders(request));
     }
@@ -356,25 +376,26 @@ export function createDocumentLifecycleRouter(deps) {
       try {
         await commitDocumentAndAudit(deps,env,claims,documentId,patch,"TRANSITIONED",{from:document.status,to:target});
       } catch(error) {
-        const rollbackFailures=[];
-        for(const fileId of createdStageFiles) {
-          try { await deleteDriveFile(deps,env,accessToken,fileId); }
-          catch(rollbackError) { rollbackFailures.push(rollbackError?.message||String(rollbackError)); }
-        }
-        const rollbackStatus=rollbackFailures.length?"FAILED":"SUCCEEDED";
         let failureAuditStatus="NOT_CONFIGURED";
         try {
           if(typeof deps.recordLifecycleFailure==="function") {
-            await deps.recordLifecycleFailure(env,claims,documentId,"TRANSITION",{failureReason:error?.message||String(error),targetStage:target,createdStageFiles:createdStageFiles.join(","),rollbackStatus,rollbackError:rollbackFailures.join("; ")});
+            await deps.recordLifecycleFailure(env,claims,documentId,"TRANSITION",{
+              failureReason:error?.message||String(error),
+              targetStage:target,
+              createdStageFiles:createdStageFiles.join(","),
+              driveObjectsPreserved:true
+            });
             failureAuditStatus="RECORDED";
           }
         } catch(auditError) {
           failureAuditStatus="FAILED";
-          console.error(JSON.stringify({event:"DOCUMENT_LIFECYCLE_FAILURE_AUDIT_FAILED",documentId,action:"TRANSITION",targetStage:target,rollbackStatus,error:auditError?.message||String(auditError)}));
+          console.error(JSON.stringify({event:"DOCUMENT_LIFECYCLE_FAILURE_AUDIT_FAILED",documentId,action:"TRANSITION",targetStage:target,driveObjectsPreserved:true,error:auditError?.message||String(auditError)}));
         }
-        if(rollbackFailures.length)throw new Error("Document transition failed and storage rollback was incomplete; failure audit "+failureAuditStatus+": "+rollbackFailures.join("; "));
-        if(failureAuditStatus==="FAILED")throw new Error("Document transition failed and storage rollback succeeded; failure audit could not be persisted: "+(error?.message||String(error)));
-        throw error;
+        const failure=new Error("Document transition failed; copied Drive objects were preserved; failure audit "+failureAuditStatus+".");
+        failure.status=500;
+        failure.code="DOCUMENT_TRANSITION_FAILED";
+        failure.cause=error;
+        throw failure;
       }
       return deps.json({ok:true,documentId,status:target,archivePath:archive.archivePath,archiveFolderId:archive.folderId,...patch},200,deps.corsHeaders(request));
     }
