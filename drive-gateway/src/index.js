@@ -4396,7 +4396,7 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-// Staging origins https://irpa-dbg-staging-a73ec.web.app and https://irpa-dbg-staging-a73ec.firebaseapp.com are intentionally excluded from this production CORS allowlist.
+// Staging preview origins are accepted only when the request is addressed to the isolated staging Gateway; the production Gateway remains restricted to production origins.
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "";
   const requestHost = new URL(request.url).hostname;
