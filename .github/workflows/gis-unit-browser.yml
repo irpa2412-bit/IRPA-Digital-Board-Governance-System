@@ -1,0 +1,88 @@
+name: GIS Unit desktop and mobile browser acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/pages/GISUnitPortal.jsx"
+      - "src/gisUnit/**"
+      - "tests/browser/gis-unit-portal.spec.mjs"
+      - "tests/fixtures/gis-unit-*"
+      - ".github/workflows/gis-unit-browser.yml"
+      - "package.json"
+      - "package-lock.json"
+  push:
+    branches: ["feat/gis-unit-2026-12-04"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: gis-unit-browser-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  browser-acceptance:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Start isolated Firebase Auth and Firestore emulators
+        env:
+          GCLOUD_PROJECT: demo-irpa-dgbs
+        run: |
+          npx firebase-tools emulators:start --only auth,firestore --project demo-irpa-dgbs > "$RUNNER_TEMP/gis-unit-emulators.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/gis-unit-emulators.pid"
+          for attempt in $(seq 1 60); do
+            if curl --silent http://127.0.0.1:9099/ >/dev/null && curl --silent http://127.0.0.1:8080/ >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --silent --show-error http://127.0.0.1:9099/ >/dev/null
+          curl --silent --show-error http://127.0.0.1:8080/ >/dev/null
+      - name: Create synthetic GIS Analyst and seed emulator profile
+        env:
+          GCLOUD_PROJECT: demo-irpa-dgbs
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+        run: |
+          curl --fail --silent --show-error -X POST "http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts:signUp?key=fake-api-key" -H "Content-Type: application/json" -d '{"email":"gis-unit-browser@example.test","password":"GISUnitFixture-Password-2026!","returnSecureToken":true}'
+          node tests/fixtures/seed-gis-unit-emulator.mjs
+      - name: Start Vite GIS Unit browser fixture
+        env:
+          VITE_USE_FIREBASE_EMULATORS: "true"
+          GCLOUD_PROJECT: demo-irpa-dgbs
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 > "$RUNNER_TEMP/gis-unit-vite.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/gis-unit-vite.pid"
+          for attempt in $(seq 1 45); do
+            if curl --silent --fail http://127.0.0.1:4173/tests/fixtures/gis-unit-e2e.html >/dev/null; then break; fi
+            sleep 2
+          done
+          curl --fail --silent --show-error http://127.0.0.1:4173/tests/fixtures/gis-unit-e2e.html >/dev/null
+      - name: Run desktop and mobile GIS Unit browser tests
+        env:
+          VITE_USE_FIREBASE_EMULATORS: "true"
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:8080
+        run: npx playwright test --config=playwright.gis-unit.config.mjs
+      - name: Upload GIS Unit desktop and mobile screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gis-unit-browser-screenshots-${{ github.sha }}
+          path: test-results/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Print emulator logs on failure
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/gis-unit-emulators.log" || true
+          cat "$RUNNER_TEMP/gis-unit-vite.log" || true

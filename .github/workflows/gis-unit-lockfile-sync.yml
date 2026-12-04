@@ -1,0 +1,40 @@
+name: GIS Unit dependency lockfile synchronization
+on:
+  push:
+    branches: ["feat/gis-unit-2026-12-04"]
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/gis-unit-lockfile-sync.yml"
+permissions:
+  contents: write
+concurrency:
+  group: gis-unit-lockfile-sync
+  cancel-in-progress: false
+jobs:
+  lockfile:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/gis-unit-2026-12-04
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regenerate root npm lockfile from the declared free GIS dependencies
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit lockfile update to the feature branch only
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "package-lock.json already matches package.json"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore(gis-unit): synchronize GIS dependency lockfile"
+            git push origin HEAD:feat/gis-unit-2026-12-04
+          fi
+      - name: Verify reproducible locked install
+        run: npm ci --ignore-scripts --no-audit --no-fund

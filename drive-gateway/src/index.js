@@ -966,6 +966,26 @@ async function upload(request, env) {
   const fileSize = Number(data.fileSize || 0);
   const base64 = String(data.base64 || "");
   const purpose = cleanName(data.purpose || "Controlled Documents");
+  if (purpose === "GIS Unit Layers") {
+    const adminToken = await getFirestoreAdminAccessToken(env);
+    const [employeeRaw, memberRaw, adminRaw] = await Promise.all([
+      getFirestoreDocument(env, "employees/" + claims.user_id, adminToken),
+      getFirestoreDocument(env, "members/" + claims.user_id, adminToken),
+      getFirestoreDocument(env, "adminProfiles/" + claims.user_id, adminToken)
+    ]);
+    const employee = employeeRaw ? firestoreDocumentToPlain(employeeRaw) : {};
+    const member = memberRaw ? firestoreDocumentToPlain(memberRaw) : {};
+    const adminProfile = adminRaw ? firestoreDocumentToPlain(adminRaw) : {};
+    const roleValues = record => [record.role, record.roles, record.assignedRoles, record.selectedRoles, record.roleAssignments].flatMap(value => Array.isArray(value) ? value : [value]).flatMap(value => String(value || "").split(",").map(item => item.trim()));
+    const roles = [...roleValues(employee), ...roleValues(member)];
+    const active = record => ["active","activated"].includes(String(record.status || record.employmentStatus || record.registrationStatus || "").trim().toLowerCase());
+    const selectedAuthority = String(data.authority || "").trim();
+    const administrator = selectedAuthority === "Administrator" && adminProfile.active === true && String(adminProfile.role || "").toLowerCase() === "administrator";
+    const analyst = selectedAuthority === "GIS Analyst" && roles.includes("GIS Analyst") && (active(employee) || active(member));
+    if (!administrator && !analyst) {
+      return json({ok:false,error:"GIS Unit layer uploads are restricted to an active GIS Analyst or Administrator."},403,corsHeaders(request));
+    }
+  }
   if (purpose === "Communication Media" && !(await authorizeCommunicationMediaDownload(env, claims))) {
     return json({ ok:false, error:"Your registered IRPA role does not permit communications media uploads." },403,corsHeaders(request));
   }
@@ -4377,10 +4397,13 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-// Staging origins https://irpa-dbg-staging-a73ec.web.app and https://irpa-dbg-staging-a73ec.firebaseapp.com are intentionally excluded from this production CORS allowlist.
+// Staging preview origins are accepted only when the request is addressed to the isolated staging Gateway; the production Gateway remains restricted to production origins.
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "";
-  const allowed = origin === "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev" || origin === "https://irpa.or.tz" || origin === "https://www.irpa.or.tz" || origin === "https://irpa-digital-board-governance.web.app" || origin === "https://irpa-digital-board-governance.firebaseapp.com";
+  const requestHost = new URL(request.url).hostname;
+  const stagingGateway = requestHost === "irpa-google-drive-gateway-staging.irpa-governance.workers.dev";
+  const stagingOrigin = /^https:\/\/(?:[a-z0-9-]+--)?irpa-dbg-staging-a73ec\.web\.app$/i.test(origin) || origin === "https://irpa-dbg-staging-a73ec.firebaseapp.com";
+  const allowed = origin === "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev" || origin === "https://irpa.or.tz" || origin === "https://www.irpa.or.tz" || origin === "https://irpa-digital-board-governance.web.app" || origin === "https://irpa-digital-board-governance.firebaseapp.com" || (stagingGateway && stagingOrigin);
   return {
     "Access-Control-Allow-Origin": allowed ? origin : "https://irpa.or.tz",
     "Access-Control-Allow-Headers": "Authorization, Content-Type, X-IRPA-Invitation-Version, x-signing-token",

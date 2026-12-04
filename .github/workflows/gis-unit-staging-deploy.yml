@@ -1,0 +1,162 @@
+name: GIS Unit staging deployment and smoke
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+    paths:
+      - "src/**"
+      - "drive-gateway/**"
+      - "firestore.rules"
+      - "firestore.staging.rules"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.js"
+      - ".github/workflows/gis-unit-staging-deploy.yml"
+permissions:
+  contents: read
+  checks: read
+  pull-requests: read
+concurrency:
+  group: gis-unit-staging-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  staging-preview:
+    if: github.event.pull_request.head.ref == 'feat/gis-unit-2026-12-04'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    environment: staging
+    steps:
+      - name: Wait for every PR check to finish successfully
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 120); do
+            response="$(curl --fail --silent --show-error               -H "Authorization: Bearer $GH_TOKEN"               -H "Accept: application/vnd.github+json"               "https://api.github.com/repos/$REPOSITORY/commits/$HEAD_SHA/check-runs?per_page=100")"
+            state="$(node - "$response" <<'NODE'
+            const x=JSON.parse(process.argv[2]);
+            const checks=(x.check_runs||[]).filter(c=>{const n=String(c.name||"").toLowerCase();return !n.includes("staging-preview")&&!n.includes("firestore rules change approval")});
+            if(checks.length<20){process.stdout.write("WAIT");process.exit(0)}
+            const failed=checks.filter(c=>c.status==="completed"&&!["success","skipped","neutral"].includes(c.conclusion));
+            if(failed.length){console.error(failed.map(c=>c.name+": "+c.conclusion).join("\n"));process.stdout.write("FAIL");process.exit(0)}
+            const pending=checks.filter(c=>c.status!=="completed");
+            process.stdout.write(pending.length?"WAIT":"PASS");
+            NODE
+            )"
+            echo "PR validation poll $attempt: $state"
+            if [ "$state" = "PASS" ]; then exit 0; fi
+            if [ "$state" = "FAIL" ]; then
+              echo "One or more PR checks failed; staging deployment is blocked." >&2
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "PR checks did not all complete within 60 minutes; staging deployment is blocked." >&2
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Build isolated staging frontend
+        env:
+          VITE_IRPA_ENVIRONMENT: "staging"
+          VITE_FIREBASE_API_KEY: "AIzaSyA6UmHtP-mRr99rBw57_-qrD4_mFSBnZ38"
+          VITE_FIREBASE_AUTH_DOMAIN: "irpa-dbg-staging-a73ec.firebaseapp.com"
+          VITE_FIREBASE_PROJECT_ID: "irpa-dbg-staging-a73ec"
+          VITE_FIREBASE_STORAGE_BUCKET: "irpa-dbg-staging-a73ec.firebasestorage.app"
+          VITE_FIREBASE_MESSAGING_SENDER_ID: "1018976634858"
+          VITE_FIREBASE_APP_ID: "1:1018976634858:web:e73e9e09f55a76ade25493"
+          VITE_FIREBASE_MEASUREMENT_ID: ""
+          VITE_GOOGLE_DRIVE_GATEWAY_URL: "https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev"
+          VITE_GATEWAY_ORIGIN: "https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev"
+          VITE_IRPA_CRYPTOGRAPHIC_SIGNING_ENABLED: "false"
+          VITE_GRANT_CRAWLER_WORKER_URL: "https://staging-disabled.invalid"
+          VITE_GRANT_ASSISTANT_WORKER_URL: "https://staging-disabled.invalid"
+          VITE_BUILD_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$VITE_IRPA_CRYPTOGRAPHIC_SIGNING_ENABLED" = "false"
+          npm run build -- --mode staging
+          grep -R -q 'irpa-dbg-staging-a73ec' dist
+          grep -R -q 'irpa-google-drive-gateway-staging.irpa-governance.workers.dev' dist
+      - name: Test Cloudflare Gateway before staging deployment
+        working-directory: drive-gateway
+        run: |
+          npm ci
+          npm test
+      - name: Require staging-only Cloudflare and Firebase credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.LIVEKIT_STAGING_FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$FIREBASE_SERVICE_ACCOUNT"
+          node -e 'const x=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT); if(x.project_id!=="irpa-dbg-staging-a73ec") throw new Error("Refusing non-staging Firebase credentials.");'
+      - name: Record staging Gateway rollback version
+        id: rollback
+        env:
+          CF_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          response="$(curl --fail --silent --show-error             -H "Authorization: Bearer $CF_API_TOKEN"             "https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway-staging/deployments")"
+          version="$(node - "$response" <<'NODE'
+          const x=JSON.parse(process.argv[2]);const d=x?.result?.deployments?.[0];
+          const v=d?.versions?.find(y=>Number(y?.percentage)===100)?.version_id;
+          if(!x.success||!v)throw new Error("Unable to identify the active staging Worker rollback version.");
+          process.stdout.write(v);
+          NODE
+          )"
+          echo "previous_version=$version" >> "$GITHUB_OUTPUT"
+          echo "Staging Gateway rollback version: $version" >> "$GITHUB_STEP_SUMMARY"
+      - name: Deploy GIS Unit upload authorization to the isolated staging Gateway
+        working-directory: drive-gateway
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.STAGING_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.STAGING_CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --env staging
+      - name: Verify isolated staging Gateway health
+        run: |
+          set -euo pipefail
+          health="$(curl --fail --silent --show-error --retry 5 --retry-delay 3             https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev/health)"
+          echo "$health"
+          node -e 'const x=JSON.parse(process.argv[1]); if(x.ok!==true||x.environment!=="staging"||x.firebaseProjectId!=="irpa-dbg-staging-a73ec") process.exit(1);' "$health"
+      - name: Deploy immutable seven-day Firebase Hosting staging preview
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.LIVEKIT_STAGING_FIREBASE_SERVICE_ACCOUNT }}
+          STAGING_PROJECT: "irpa-dbg-staging-a73ec"
+          CHANNEL: gis-unit-${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          credential="$RUNNER_TEMP/staging-firebase-service-account.json"
+          trap 'rm -f "$credential"' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$credential"
+          chmod 600 "$credential"
+          export GOOGLE_APPLICATION_CREDENTIALS="$credential"
+          npx firebase-tools hosting:channel:deploy "$CHANNEL" --project "$STAGING_PROJECT" --expires 7d --non-interactive
+          preview="https://$CHANNEL--$STAGING_PROJECT.web.app"
+          echo "preview_url=$preview" >> "$GITHUB_OUTPUT"
+          echo "Staging preview URL: $preview" >> "$GITHUB_STEP_SUMMARY"
+      - name: Smoke test staged GIS Unit frontend and Worker CORS
+        env:
+          PREVIEW_URL: https://gis-unit-${{ github.event.pull_request.head.sha }}--irpa-dbg-staging-a73ec.web.app
+          GATEWAY_URL: https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 8 --retry-delay 3 "$PREVIEW_URL/" -o "$RUNNER_TEMP/gis-unit-staging.html"
+          grep -qi '<html' "$RUNNER_TEMP/gis-unit-staging.html"
+          grep -R -q 'GIS Unit' dist/assets
+          curl --fail --silent --show-error -X OPTIONS "$GATEWAY_URL/api/upload"             -H "Origin: $PREVIEW_URL"             -H "Access-Control-Request-Method: POST"             -H "Access-Control-Request-Headers: authorization,content-type"             -D "$RUNNER_TEMP/gis-unit-staging-cors.txt" -o /dev/null
+          grep -Fqi "access-control-allow-origin: $PREVIEW_URL" "$RUNNER_TEMP/gis-unit-staging-cors.txt"
+          echo "Staging frontend and authenticated upload preflight passed." >> "$GITHUB_STEP_SUMMARY"
+          echo "Firestore rules were not deployed. Live Firestore CRUD smoke is intentionally held until the owner approves the displayed rules diff." >> "$GITHUB_STEP_SUMMARY"
