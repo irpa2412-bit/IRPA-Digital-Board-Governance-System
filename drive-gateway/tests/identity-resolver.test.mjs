@@ -52,11 +52,15 @@ test("shared resolver rejects inactive and unknown personal identities",async()=
   }
 });
 
-test("shared resolver preserves active admin, member and employee activation paths",async()=>{
+test("shared resolver preserves legacy case-insensitive admin, member and employee activation paths",async()=>{
   const cases=[
     {admin:firestore({active:true})},
     {member:firestore({status:"Activated"})},
-    {employee:firestore({status:"Active"})}
+    {member:firestore({registrationStatus:"active"})},
+    {member:firestore({status:"activated"})},
+    {employee:firestore({status:"Active"})},
+    {employee:firestore({employmentStatus:"activated"})},
+    {employee:firestore({registrationStatus:"active"})}
   ];
   for(const value of cases){
     const deps=dependencies(value);
