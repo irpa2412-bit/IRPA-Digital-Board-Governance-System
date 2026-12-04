@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import {featureCollectionCentroid,normalizePlotFeatures,parseGoogleMapsReference,polygonMetrics,validatePosition} from "../src/utils/gisPlotExtractor.mjs";
 const square={type:"Feature",properties:{name:"Test plot"},geometry:{type:"Polygon",coordinates:[[[36, -3],[36.001,-3],[36.001,-3.001],[36,-3.001],[36,-3]]]}};
 test("normalizes and closes imported plot rings using WGS 84 longitude-latitude order",()=>{
@@ -31,4 +32,16 @@ test("reads Google Maps coordinate URLs and literal coordinate pairs as points",
 });
 test("rejects Maps references without extractable coordinates rather than claiming polygon extraction",()=>{
  assert.throws(()=>parseGoogleMapsReference("https://maps.app.goo.gl/example"),/Could not read coordinates/);
+});
+
+test("mapping workspace exposes plot extraction and printable output without replacing GPS register",()=>{
+ const page=readFileSync(new URL("../src/pages/GISMappingPortal.jsx",import.meta.url),"utf8");
+ const component=readFileSync(new URL("../src/pages/GISPlotExtractor.jsx",import.meta.url),"utf8");
+ assert.ok(page.includes('import GISPlotExtractor from "./GISPlotExtractor"'));
+ assert.ok(page.includes("<GISPlotExtractor/>"));
+ assert.ok(page.includes("GPS Field Register"));
+ assert.ok(component.includes("Print / Save as PDF"));
+ assert.ok(component.includes("Export GeoJSON"));
+ assert.ok(component.includes("Export KML for Google Earth"));
+ assert.ok(component.includes("application/vnd.google-earth.kmz"));
 });
