@@ -445,4 +445,3 @@ export async function runDocumentRecoveryV2(ctx,user,operation,envelopeId){
   report.recoveryAttempt=log;
   return report;
 }
-main
