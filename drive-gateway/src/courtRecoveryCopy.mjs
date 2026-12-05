@@ -1,9 +1,8 @@
 import { sha256Hex, HttpError } from "./util.mjs";
 
-const owns=(envelope,user)=>Boolean(user?.uid)&&(
-  envelope.createdBy===user.uid||envelope.createdByUid===user.uid||
-  envelope.ownerUid===user.uid||user.isAdmin===true||user.isOwner===true
-);
+const owns=(envelope,user)=>Boolean(user?.uid)&&[
+  envelope?.createdBy,envelope?.createdByUid,envelope?.ownerUid,envelope?.senderUid
+].some(value=>value!=null&&String(value)===String(user.uid));
 function recoveryError(code,message){
   const error=new HttpError(409,message);
   error.code=code;
