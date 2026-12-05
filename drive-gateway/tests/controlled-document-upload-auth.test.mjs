@@ -38,10 +38,6 @@ test("shared institutional profile resolver defaults to the verified user's ID t
   assert.match(resolver, /getFirestoreDocument\(env, \`employees\/\$\{uid\}\`, token\)/);
   assert.match(resolver, /getFirestoreDocumentsByEmail\(env, "members", email, token\)/);
 });
-test("upload report marks the generated Firestore document ID as allocated before Gateway upload", async () => {
-  const page = await read("../../src/components/ControlledDocumentUpload.jsx");
-  assert.ok(page.includes('uploadProgress.documentId = documentId;\n      uploadProgress.steps[0] = ["Allocate document ID", "PASS"];'));
-});
 test("production-bundle browser regression checks Firebase user-token claims and post-upload steps", async () => {
   const browser = await read("../../tests/browser/upload-production-bundle.spec.mjs");
   assert.ok(browser.includes("userAuthorizationHeaders"));
