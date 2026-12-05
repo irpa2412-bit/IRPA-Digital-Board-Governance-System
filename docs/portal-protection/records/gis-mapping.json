@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "status": "complete",
+  "declaration": {
+    "affectedPortals": [
+      "GIS Mapping"
+    ],
+    "reason": "Owner-authorised protection-only registration of GIS Mapping in the portal register, with a dedicated repair window and Change Record. No portal runtime files are changed by this PR.",
+    "files": [
+      "docs/portal-protection/portal-register.json",
+      "docs/portal-protection/windows/gis-mapping.json",
+      "docs/portal-protection/records/gis-mapping.json"
+    ],
+    "expectedEffect": "GIS Mapping source paths and its four existing GIS regression suites become an independently registered, protected portal with a dedicated 72-hour repair window and Change Record.",
+    "prohibitedChanges": [
+      "Do not change GIS Mapping or any other portal source files in this PR.",
+      "Do not change Worker routes, Firestore rules, deployment workflows, the protection policy or guard script.",
+      "Do not alter another portal's register entry, window, Change Record, lock tests or permissions.",
+      "Do not merge or deploy this PR as part of this maintenance authorization."
+    ]
+  },
+  "repairWindow": {
+    "openedAt": "2026-12-05T04:28:03Z",
+    "lastActivityAt": "2026-12-05T04:28:03Z",
+    "emergency": false
+  },
+  "baseline": {
+    "commit": "8845482f7433a012784b3bdc8bc93fbd5752c84a",
+    "rollbackCommit": "8845482f7433a012784b3bdc8bc93fbd5752c84a"
+  },
+  "validation": {
+    "baselineSmoke": "NOT_RUN — protection-only registration; no runtime files changed",
+    "portalSmoke": {
+      "GIS Mapping": "NOT_RUN — no GIS runtime files changed"
+    },
+    "dependentSmoke": {},
+    "fullRegression": "NOT_RUN — protection-only registration; no runtime files changed",
+    "evidence": [],
+    "behaviourDifferences": [
+      "Protection metadata only: GIS Mapping is added to the portal register with its own window and Change Record; no runtime behaviour changes."
+    ]
+  },
+  "closure": {
+    "closedAt": "",
+    "updatedBaselineCommit": ""
+  },
+  "portal": "GIS Mapping"
+}

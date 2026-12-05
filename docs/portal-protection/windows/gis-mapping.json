@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "portal": "GIS Mapping",
+  "status": "open",
+  "durationHours": 72,
+  "inactivityCloseHours": 72,
+  "warningHours": 12,
+  "openedAt": "2026-12-05T04:28:03Z",
+  "expiresAt": "2026-12-08T04:28:03Z",
+  "lastActivityAt": "2026-12-05T04:28:03Z",
+  "emergency": false,
+  "emergencyLimitHours": 24,
+  "reason": "Owner-authorised protection-only registration of GIS Mapping and its dedicated 72-hour repair window; this PR changes documentation and protection metadata only.",
+  "scope": [
+    "docs/portal-protection/portal-register.json",
+    "docs/portal-protection/windows/gis-mapping.json",
+    "docs/portal-protection/records/gis-mapping.json"
+  ],
+  "activityLog": [
+    {
+      "at": "2026-12-05T04:28:03Z",
+      "action": "owner-approved-opening",
+      "description": "Exact maintenance approval quote posted by repository owner irpa2412-bit on PR #1086; this single PR authorization opens the 72-hour GIS Mapping repair window."
+    }
+  ],
+  "emergencyExpiresAt": null
+}
