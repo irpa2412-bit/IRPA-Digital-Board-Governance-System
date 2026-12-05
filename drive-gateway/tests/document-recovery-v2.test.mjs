@@ -225,3 +225,45 @@ test("concurrent double-click is rejected while the first attempt owns the idemp
   const first = await firstPromise;
   assert.equal(first.status, 200, await first.clone().text());
 });
+
+test("V1 and V2 evidence assessment return identical owner-visible evidence for the same fixture", async () => {
+  const f = await fixture();
+  const router = createSignatureRecoveryRouter({
+    authenticateFirebaseRequest: async () => ({ user_id: "owner-1", token: "test-token" }),
+    getFirestoreDocument: async () => null,
+    buildContext: async () => f.ctx,
+    json: (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers }),
+    corsHeaders: () => ({})
+  });
+  const path = "/api/recovery/envelopes/ENV-TRIAL/evidence";
+  const legacy = await router(new Request("https://worker.test" + path), {}, path);
+  const next = await router(new Request("https://worker.test" + path), { IRPA_DOCUMENT_RECOVERY_V2_ENABLED: "true" }, path);
+  assert.equal(legacy.status, 200);
+  assert.equal(next.status, 200);
+  const oldBody = await legacy.json();
+  const newBody = await next.json();
+  delete newBody.attemptKey;
+  delete newBody.stages;
+  assert.deepEqual(newBody, oldBody);
+});
+
+test("V1 and V2 preserved-copy retrieval return byte-identical PDFs and SHA-256", async () => {
+  const f = await fixture();
+  const router = createSignatureRecoveryRouter({
+    authenticateFirebaseRequest: async () => ({ user_id: "owner-1", token: "test-token" }),
+    getFirestoreDocument: async () => null,
+    buildContext: async () => f.ctx,
+    json: (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers }),
+    corsHeaders: () => ({})
+  });
+  const path = "/api/recovery/envelopes/ENV-TRIAL/completed-copy.pdf";
+  const legacy = await router(new Request("https://worker.test" + path), {}, path);
+  const next = await router(new Request("https://worker.test" + path), { IRPA_DOCUMENT_RECOVERY_V2_ENABLED: "true" }, path);
+  assert.equal(legacy.status, 200);
+  assert.equal(next.status, 200);
+  const oldBytes = new Uint8Array(await legacy.arrayBuffer());
+  const newBytes = new Uint8Array(await next.arrayBuffer());
+  assert.deepEqual(newBytes, oldBytes);
+  assert.equal(await sha256Hex(newBytes), hash);
+  assert.equal(next.headers.get("x-irpa-document-sha256"), legacy.headers.get("x-irpa-document-sha256"));
+});
