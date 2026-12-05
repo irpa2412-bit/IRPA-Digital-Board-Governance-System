@@ -64,10 +64,10 @@ try {
       window.__IRPA_CONTRAST_AUDIT__={enabled:true,user,projectId,fixtureOnly:true};
     } catch {}
   },{apiKey,projectId});
-  await page.route(/identitytoolkit\\.googleapis\\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({localId:'contrast-audit-user',email:'contrast-audit@example.invalid',displayName:'Contrast Audit Fixture',idToken:'audit-token',refreshToken:'audit-refresh-token',expiresIn:'3600',registered:true})}));
-  await page.route(/securetoken\\.googleapis\\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({access_token:'audit-token',expires_in:'3600',token_type:'Bearer',refresh_token:'audit-refresh-token',user_id:'contrast-audit-user',project_id:projectId})}));
-  await page.route(/firestore\\.googleapis\\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({documents:[],readTime:new Date().toISOString()})}));
-  await page.route(/firebasestorage\\.googleapis\\.com/,route=>route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{code:404,message:'No audit fixture object'}})}));
+  await page.route(/identitytoolkit\.googleapis\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({localId:'contrast-audit-user',email:'contrast-audit@example.invalid',displayName:'Contrast Audit Fixture',idToken:'audit-token',refreshToken:'audit-refresh-token',expiresIn:'3600',registered:true})}));
+  await page.route(/securetoken\.googleapis\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({access_token:'audit-token',expires_in:'3600',token_type:'Bearer',refresh_token:'audit-refresh-token',user_id:'contrast-audit-user',project_id:projectId})}));
+  await page.route(/firestore\.googleapis\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({documents:[],readTime:new Date().toISOString()})}));
+  await page.route(/firebasestorage\.googleapis\.com/,route=>route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{code:404,message:'No audit fixture object'}})}));
 
   let rootReady=false;
   try {
