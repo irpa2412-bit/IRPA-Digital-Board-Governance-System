@@ -220,7 +220,7 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       }
       if (diagnosis) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_FINALISATION_RECORD", "READ_EVIDENCE", "ASSESS_STAGES"];
-        const attempt = await perform(ctx, user, id, "diagnose-finalisation", null, request, plan, async stage => {
+        const attempt = await runOperation(ctx, user, id, "diagnose-finalisation", null, request, plan, async stage => {
           if (stage === "READ_FINALISATION_RECORD") return { stageRecord: (await operations.loadEnvelope(ctx, id))?.finalisationRecord || null };
           if (stage === "READ_EVIDENCE") return { evidence: await operations.assessRecoveryEvidence(ctx, user, id, { recordAccess: false }) };
           if (stage === "ASSESS_STAGES") {
@@ -235,7 +235,7 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       if (pathname.endsWith("/archive-again")) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_ARCHIVE_PENDING", "LOOKUP_ARCHIVE_DESTINATION", "VERIFY_INPUT_BYTES", "WRITE_ARCHIVE", "READ_BACK_ARCHIVE", "VERIFY_OUTPUT_HASH"];
         let archived;
-        const attempt = await perform(ctx, user, id, "archive-again", null, request, plan, async (stage, envelope, results) => {
+        const attempt = await runOperation(ctx, user, id, "archive-again", null, request, plan, async (stage, envelope, results) => {
           if (stage === "READ_ARCHIVE_PENDING") {
             const pending = envelope.completion?.archivePending;
             if (!pending?.storageId || !/^[a-f0-9]{64}$/i.test(String(pending.finalHash || ""))) throw Object.assign(new Error("The envelope has no valid archivePending storage reference and SHA-256."), { code: "ARCHIVE_PENDING_MISSING" });
@@ -287,14 +287,14 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       }
       if (pathname.endsWith("/evidence")) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_EVIDENCE"];
-        const attempt = await perform(ctx, user, id, "evidence", null, request, plan, async stage => {
+        const attempt = await runOperation(ctx, user, id, "evidence", null, request, plan, async stage => {
           if (stage === "READ_EVIDENCE") return { evidence: await operations.assessRecoveryEvidence(ctx, user, id, { recordAccess: false }) };
         });
         return json({ ok: true, ...attempt.results.READ_EVIDENCE.evidence, attemptKey: attempt.attemptKey, stages: attempt.stages }, 200, corsHeaders(request));
       }
       if (pathname.endsWith("/completed-copy.pdf")) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_ARCHIVE_PENDING", "VERIFY_INPUT_BYTES", "RETURN_RESULT", "VERIFY_OUTPUT_HASH"];
-        const attempt = await perform(ctx, user, id, "completed-copy", null, request, plan, async (stage, envelope, results) => {
+        const attempt = await runOperation(ctx, user, id, "completed-copy", null, request, plan, async (stage, envelope, results) => {
           if (stage === "READ_ARCHIVE_PENDING" && !envelope.completion?.archivePending?.createdAt) throw Object.assign(new Error("The preserved copy has no recorded creation metadata; refusing to generate a timestamp."), { code: "PRESERVED_COPY_TIMESTAMP_MISSING" });
           if (stage === "VERIFY_INPUT_BYTES") {
             const copy = await operations.buildUnarchivedCompletedCopy(ctx, user, id);
@@ -318,7 +318,7 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       }
       if (emergency) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "VERIFY_AUDIT_CHAIN", "VERIFY_SOURCE_HASH", "VERIFY_STAMP_EVIDENCE", "BUILD_EMERGENCY_COPY", "VERIFY_EMERGENCY_OUTPUT"];
-        const attempt = await perform(ctx, user, id, "emergency-retrieval", null, request, plan, async (stage, envelope, results) => {
+        const attempt = await runOperation(ctx, user, id, "emergency-retrieval", null, request, plan, async (stage, envelope, results) => {
           if (stage === "VERIFY_AUDIT_CHAIN") {
             const evidence = await operations.assessRecoveryEvidence(ctx, user, id, { recordAccess: false });
             if (evidence.auditChain?.status !== "VERIFIED") throw Object.assign(new Error("The signing audit chain is not verified."), { code: "AUDIT_CHAIN_FAILED" });
@@ -351,7 +351,7 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       }
       if (pathname.endsWith("/preview.pdf")) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "VERIFY_SOURCE_HASH", "BUILD_PREVIEW"];
-        const attempt = await perform(ctx, user, id, "preview", null, request, plan, async (stage, envelope, results) => {
+        const attempt = await runOperation(ctx, user, id, "preview", null, request, plan, async (stage, envelope, results) => {
           if (stage === "VERIFY_SOURCE_HASH") {
             const evidence = await operations.assessRecoveryEvidence(ctx, user, id, { recordAccess: false });
             if (evidence.sourceHashStatus !== "VERIFIED") throw Object.assign(new Error("The original source PDF hash is not verified."), { code: evidence.sourceHashCode || "SOURCE_HASH_MISMATCH" });
