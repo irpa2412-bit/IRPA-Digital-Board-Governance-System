@@ -412,6 +412,42 @@ test("V2 does not invoke cryptographic key custody or create cryptographic evide
   const report=await runDocumentRecoveryV2(f.ctx,{uid:"owner-1"},"diagnose",f.envelope.id);
   assert.equal(report.steps.find(step=>step.stageCode==="CERTIFICATE").status,"NOT_CHECKED");
   assert.equal(f.writes.some(write=>write.collection==="cryptographicEvidence"),false);
-  assert.equal(f.writes.every(write=>write.collection==="documentRecoveryLogs"),true);
-main
+  assert.equal(f.writes.every(write=>write.collection==="documentRecoveryLogs"),true);});
+
+
+test("V2 diagnosis permits writes only to documentRecoveryAttempts", async () => {
+  const f = await fixture({ stageRecord: true });
+  const calls = [];
+  const writeCalls = [];
+  for (const method of ["get", "list", "create", "update", "delete"]) {
+    const original = f.ctx.meta[method].bind(f.ctx.meta);
+    f.ctx.meta[method] = async (...args) => {
+      calls.push({ adapter: "meta", method, collection: args[0] });
+      if (["create", "update", "delete"].includes(method)) writeCalls.push({ adapter: "meta", method, collection: args[0] });
+      return original(...args);
+    };
+  }
+  for (const method of ["get", "put", "delete"]) {
+    const original = f.ctx.storage[method].bind(f.ctx.storage);
+    f.ctx.storage[method] = async (...args) => {
+      calls.push({ adapter: "storage", method });
+      if (["put", "delete"].includes(method)) writeCalls.push({ adapter: "storage", method });
+      return original(...args);
+    };
+  }
+  const firestoreWrites = [];
+  f.ctx.firestore = {
+    async get(...args) { calls.push({ adapter: "firestore", method: "get" }); return null; },
+    async create(...args) { firestoreWrites.push({ method: "create" }); },
+    async set(...args) { firestoreWrites.push({ method: "set" }); },
+    async update(...args) { firestoreWrites.push({ method: "update" }); },
+    async delete(...args) { firestoreWrites.push({ method: "delete" }); }
+  };
+  const response = await request(makeRouter(f), "/api/envelopes/ENV-TRIAL/diagnose-finalisation", { method: "POST" });
+  assert.equal(response.status, 200, await response.clone().text());
+  assert.ok(calls.some(call => call.adapter === "meta" && call.method === "get"));
+  assert.ok(writeCalls.length > 0);
+  assert.ok(writeCalls.every(call => call.adapter === "meta" && call.collection === "documentRecoveryAttempts"), JSON.stringify(writeCalls));
+  assert.deepEqual(firestoreWrites, []);
+  assert.equal(calls.some(call => call.adapter === "storage" && ["put", "delete"].includes(call.method)), false);
 });
