@@ -1,4 +1,3 @@
-rebuild/document-recovery-phase3
 import { canonicalJson, sha256Hex, HttpError } from "./util.mjs";
 
 const FLAG = "IRPA_DOCUMENT_RECOVERY_V2_ENABLED";
@@ -146,31 +145,6 @@ function responseJson(json, corsHeaders, body, status = 200, request = null) {
   return json(body, status, request ? corsHeaders(request) : {});
 }
 
-async function archiveAgain(ctx, envelope, input) {
-  const adapter = ctx.recoveryArchive;
-  if (!adapter || typeof adapter.lookup !== "function" || typeof adapter.put !== "function" || typeof adapter.read !== "function") {
-    throw Object.assign(new Error("A deterministic archive adapter with lookup, put and read-back is not configured."), { code: "ARCHIVE_ADAPTER_UNAVAILABLE" });
-  }
-  const bytes = input.bytes;
-  const expectedHash = await sha256Hex(bytes);
-  if (expectedHash !== input.expectedHash) throw Object.assign(new Error("Archive input SHA-256 did not match the recorded digest."), { code: "HASH_MISMATCH" });
-  const archiveKey = ["TRIAL", envelope.id, input.artifactKind || "COMPLETED_PDF", expectedHash].join(":");
-  const matches = await adapter.lookup(archiveKey);
-  if (!Array.isArray(matches)) throw Object.assign(new Error("Archive lookup returned an invalid result."), { code: "ARCHIVE_LOOKUP_INVALID" });
-  if (matches.length > 1) throw Object.assign(new Error("More than one archive destination matches the deterministic recovery key."), { code: "ARCHIVE_DESTINATION_AMBIGUOUS" });
-  let destination = matches[0] || null;
-  if (!destination) {
-    const beforeHash = await sha256Hex(bytes);
-    if (beforeHash !== expectedHash) throw Object.assign(new Error("Archive input changed before write."), { code: "HASH_MISMATCH" });
-    destination = await adapter.put({ key: archiveKey, bytes, sha256: expectedHash, environment: "TRIAL", envelopeId: envelope.id });
-  }
-  const storedBytes = await adapter.read(destination);
-  if (!(storedBytes instanceof Uint8Array) || !storedBytes.length) throw Object.assign(new Error("Archive read-back returned no bytes."), { code: "ARCHIVE_READBACK_MISSING" });
-  const afterHash = await sha256Hex(storedBytes);
-  if (afterHash !== expectedHash) throw Object.assign(new Error("Archive read-back SHA-256 did not match the source."), { code: "HASH_MISMATCH" });
-  return { destination, sha256: afterHash, created: matches.length === 0 };
-}
-
 export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, buildContext, json, corsHeaders, operations = {} } = {}) {
   const runOperation = (ctx, user, envelopeId, operation, input, request, plan, action) => perform(ctx, user, envelopeId, operation, input, request, plan, action, operations);
   return async function documentRecoveryV2Router(request, env, pathname) {
@@ -233,58 +207,12 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
         });
         return json({ ok: true, readOnly: true, ...attempt.results.ASSESS_STAGES?.diagnostic, attemptKey: attempt.attemptKey, stages: attempt.stages }, 200, corsHeaders(request));
       }
-      if (pathname.endsWith("/archive-again")) {
-        const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_ARCHIVE_PENDING", "LOOKUP_ARCHIVE_DESTINATION", "VERIFY_INPUT_BYTES", "WRITE_ARCHIVE", "READ_BACK_ARCHIVE", "VERIFY_OUTPUT_HASH"];
-        let archived;
-        const attempt = await runOperation(ctx, user, id, "archive-again", null, request, plan, async (stage, envelope, results) => {
-          if (stage === "READ_ARCHIVE_PENDING") {
-            const pending = envelope.completion?.archivePending;
-            if (!pending?.storageId || !/^[a-f0-9]{64}$/i.test(String(pending.finalHash || ""))) throw Object.assign(new Error("The envelope has no valid archivePending storage reference and SHA-256."), { code: "ARCHIVE_PENDING_MISSING" });
-            if (String(pending.environment || "").trim().toUpperCase() !== "TRIAL") throw Object.assign(new Error("The preserved archive record is not explicitly marked TRIAL."), { code: "ARCHIVE_PENDING_ENV_MISMATCH" });
-            const bytes = await ctx.storage.get(pending.storageId);
-            if (!(bytes instanceof Uint8Array) || !bytes.length) throw Object.assign(new Error("The preserved archive bytes are unavailable."), { code: "PRESERVED_COPY_MISSING" });
-            const actualHash = await sha256Hex(bytes);
-            if (actualHash !== String(pending.finalHash).toLowerCase() || actualHash !== String(envelope.completion?.finalHash || "").toLowerCase()) throw Object.assign(new Error("Preserved archive bytes do not match both recorded SHA-256 values."), { code: "HASH_MISMATCH" });
-            return { bytes, expectedHash: actualHash, artifactKind: "COMPLETED_PDF" };
-          }
-          if (stage === "LOOKUP_ARCHIVE_DESTINATION") {
-            const pending = results.READ_ARCHIVE_PENDING;
-            const adapter = ctx.recoveryArchive;
-            if (!adapter || typeof adapter.lookup !== "function" || typeof adapter.put !== "function" || typeof adapter.read !== "function") throw Object.assign(new Error("A deterministic archive adapter with lookup, put and read-back is not configured."), { code: "ARCHIVE_ADAPTER_UNAVAILABLE" });
-            const key = ["TRIAL", envelope.id, "COMPLETED_PDF", pending.expectedHash].join(":");
-            const matches = await adapter.lookup(key);
-            if (!Array.isArray(matches) || matches.length > 1) throw Object.assign(new Error("Archive lookup returned an ambiguous or invalid destination set."), { code: "ARCHIVE_DESTINATION_AMBIGUOUS" });
-            return { archiveKey: key, destination: matches[0] || null, exists: matches.length === 1 };
-          }
-          if (stage === "VERIFY_INPUT_BYTES") {
-            const pending = results.READ_ARCHIVE_PENDING;
-            const hash = await sha256Hex(pending.bytes);
-            if (hash !== pending.expectedHash) throw Object.assign(new Error("Archive input SHA-256 did not match the recorded digest."), { code: "HASH_MISMATCH" });
-            return { inputSha256: hash };
-          }
-          if (stage === "WRITE_ARCHIVE") {
-            const found = results.LOOKUP_ARCHIVE_DESTINATION;
-            if (found.exists) return { destination: found.destination, alreadyPresent: true };
-            const pending = results.READ_ARCHIVE_PENDING;
-            const destination = await ctx.recoveryArchive.put({ key: found.archiveKey, bytes: pending.bytes, sha256: pending.expectedHash, environment: "TRIAL", envelopeId: envelope.id });
-            return { destination, alreadyPresent: false };
-          }
-          if (stage === "READ_BACK_ARCHIVE") {
-            const write = results.WRITE_ARCHIVE;
-            const bytes = await ctx.recoveryArchive.read(write.destination);
-            if (!(bytes instanceof Uint8Array) || !bytes.length) throw Object.assign(new Error("Archive read-back returned no bytes."), { code: "ARCHIVE_READBACK_MISSING" });
-            return { bytes };
-          }
-          if (stage === "VERIFY_OUTPUT_HASH") {
-            const pending = results.READ_ARCHIVE_PENDING;
-            const readback = results.READ_BACK_ARCHIVE;
-            const hash = await sha256Hex(readback.bytes);
-            if (hash !== pending.expectedHash) throw Object.assign(new Error("Archive read-back SHA-256 did not match the source."), { code: "HASH_MISMATCH" });
-            archived = { destination: results.WRITE_ARCHIVE.destination, sha256: hash, created: !results.WRITE_ARCHIVE.alreadyPresent };
-            return { outputSha256: hash };
-          }
-        });
-        return json({ ok: true, attemptKey: attempt.attemptKey, stages: attempt.stages, archive: archived || null }, 200, corsHeaders(request));
+      if (archive) {
+        return json({
+          ok: false,
+          code: "ARCHIVE_AGAIN_DESIGN_PENDING",
+          error: "Archive-again is design-only and is disabled until the owner approves its specification."
+        }, 501, corsHeaders(request));
       }
       if (pathname.endsWith("/evidence")) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_EVIDENCE"];
