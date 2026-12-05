@@ -306,7 +306,6 @@ export const DOCUMENT_RECOVERY_V2_FLAG = FLAG;
 export const DOCUMENT_RECOVERY_V2_STAGE_STATUS = Object.freeze(["PASS", "FAIL", "NOT_CHECKED"]);
 
 import { buildSignedPdf } from "./pdf.mjs";
-import { sha256Hex, canonicalJson, HttpError } from "./util.mjs";
 import { assessRecoveryEvidence } from "./signatureRecovery.mjs";
 import { buildUnarchivedCompletedCopy } from "./courtRecoveryCopy.mjs";
 import { resolveEnvelopeFinalisationEnvironment, verifyChain } from "./signing.mjs";
