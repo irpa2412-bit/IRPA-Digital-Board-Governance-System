@@ -41,8 +41,8 @@ test("V2 diagnostic creates no writes except its separate recovery log and never
   const report=await runDocumentRecoveryV2(f.ctx,{uid:"owner-1"},"diagnose",f.envelope.id);
   assert.equal(report.readOnly,true);
   assert.equal(report.generatedAt,"NOT RECORDED");
-  assert.equal(report.steps.find(step=>step.stage==="FINALISATION_STAGE_RECORD").status,"FAIL");
-  assert.equal(report.steps.find(step=>step.stage==="FINALISATION_STAGE_RECORD").error,"FINALISATION_STAGE_NOT_RECORDED");
+  assert.equal(report.steps.find(step=>step.stageCode==="FINALISATION_STAGE_RECORD").status,"FAIL");
+  assert.equal(report.steps.find(step=>step.stageCode==="FINALISATION_STAGE_RECORD").message,"FINALISATION_STAGE_NOT_RECORDED");
   assert.deepEqual(f.writes.map(write=>write.collection||write.kind),["documentRecoveryLogs"]);
   const log=await f.ctx.meta.get("documentRecoveryLogs",report.recoveryAttempt.attemptId);
   assert.ok(log);
@@ -84,8 +84,8 @@ test("V2 reports a source hash mismatch and does not write outside recovery log"
   await f.ctx.meta.update("documents","DOC-V2",{sha256:"0".repeat(64)},{ifVersion:doc._v});
   f.writes.length=0;
   const report=await runDocumentRecoveryV2(f.ctx,{uid:"owner-1"},"diagnose",f.envelope.id);
-  assert.equal(report.steps.find(step=>step.stage==="SOURCE_HASH").status,"FAIL");
-  assert.match(report.steps.find(step=>step.stage==="SOURCE_HASH").error,/hash does not match/i);
+  assert.equal(report.steps.find(step=>step.stageCode==="SOURCE_HASH").status,"FAIL");
+  assert.match(report.steps.find(step=>step.stageCode==="SOURCE_HASH").message,/hash does not match/i);
   assert.deepEqual(f.writes.map(write=>write.collection||write.kind),["documentRecoveryLogs"]);
 });
 
@@ -125,7 +125,7 @@ test("V2 does not invoke cryptographic key custody or create cryptographic evide
   const f=await fixture({stageRecord:true});
   f.ctx.crypto={keyProvider:{async getSignerKey(){throw new Error("must not be called");}}};
   const report=await runDocumentRecoveryV2(f.ctx,{uid:"owner-1"},"diagnose",f.envelope.id);
-  assert.equal(report.steps.find(step=>step.stage==="CERTIFICATE").status,"NOT_CHECKED");
+  assert.equal(report.steps.find(step=>step.stageCode==="CERTIFICATE").status,"NOT_CHECKED");
   assert.equal(f.writes.some(write=>write.collection==="cryptographicEvidence"),false);
   assert.equal(f.writes.every(write=>write.collection==="documentRecoveryLogs"),true);
 });
