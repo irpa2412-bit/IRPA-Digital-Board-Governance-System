@@ -32,7 +32,7 @@ if(navBlock) {
     for(const item of group[1].matchAll(/"([^"]+)"/g)) modules.add(item[1]);
   }
 }
-const groupBlock=appSource.match(/const PORTAL_ROLLER_GROUPS=(\[[\s\S]*?\]);function sortNavigationItems/);
+const groupBlock=appSource.match(/const PORTAL_ROLLER_GROUPS=(\[[\s\S]*?\]);\s*function sortNavigationItems/);
 if(groupBlock) for(const item of groupBlock[1].matchAll(/"([^"]+)"/g)) modules.add(item[1]);
 const configuredBlock=appSource.match(/const CONFIGURED_MODULES=\[([^\]]*)\]/);
 if(configuredBlock) for(const item of configuredBlock[1].matchAll(/"([^"]+)"/g)) modules.add(item[1]);
