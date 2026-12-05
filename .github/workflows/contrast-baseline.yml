@@ -41,6 +41,8 @@ jobs:
       - name: Build local app
         id: build
         continue-on-error: true
+        env:
+          VITE_CONTRAST_AUDIT_FIXTURE: 'true'
         run: npm run build
 
       - name: Start local preview
