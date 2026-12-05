@@ -273,12 +273,24 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
         return json({ ok: true, ...attempt.results.READ_EVIDENCE.evidence, attemptKey: attempt.attemptKey, stages: attempt.stages }, 200, corsHeaders(request));
       }
       if (pathname.endsWith("/completed-copy.pdf")) {
-        const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_ARCHIVE_PENDING", "VERIFY_INPUT_BYTES", "RETURN_RESULT"];
+        const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_ARCHIVE_PENDING", "VERIFY_INPUT_BYTES", "RETURN_RESULT", "VERIFY_OUTPUT_HASH"];
         const attempt = await perform(ctx, user, id, "completed-copy", null, request, plan, async (stage, envelope) => {
           if (stage === "READ_ARCHIVE_PENDING" && !envelope.completion?.archivePending?.createdAt) throw Object.assign(new Error("The preserved copy has no recorded creation metadata; refusing to generate a timestamp."), { code: "PRESERVED_COPY_TIMESTAMP_MISSING" });
-          if (stage === "RETURN_RESULT") {
+          if (stage === "VERIFY_INPUT_BYTES") {
             const copy = await operations.buildUnarchivedCompletedCopy(ctx, user, id);
+            const actualHash = await sha256Hex(copy.bytes);
+            if (actualHash !== copy.hash) throw Object.assign(new Error("Preserved PDF SHA-256 verification failed."), { code: "HASH_MISMATCH" });
+            return { copy, inputSha256: actualHash };
+          }
+          if (stage === "RETURN_RESULT") {
+            const copy = results.VERIFY_INPUT_BYTES.copy;
             return { result: { ok: true, source: "preserved-copy", sha256: copy.hash }, copy };
+          }
+          if (stage === "VERIFY_OUTPUT_HASH") {
+            const copy = results.RETURN_RESULT.copy;
+            const actualHash = await sha256Hex(copy.bytes);
+            if (actualHash !== copy.hash) throw Object.assign(new Error("Served preserved PDF SHA-256 verification failed."), { code: "HASH_MISMATCH" });
+            return { outputSha256: actualHash };
           }
         });
         const copy = attempt.results.RETURN_RESULT.copy;
