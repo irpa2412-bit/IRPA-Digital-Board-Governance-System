@@ -8,9 +8,9 @@ const isOwner=(envelope,user)=>Boolean(user?.uid)&&[
   envelope?.createdBy,envelope?.createdByUid,envelope?.ownerUid,envelope?.senderUid
 ].includes(user.uid);
 const safeError=error=>String(error?.message||error||"Unknown error").slice(0,240);
-const fail=(stage,error)=>({stage,status:"FAIL",error:safeError(error)});
-const pass=(stage,details={})=>({stage,status:"PASS",...details});
-const notChecked=(stage,reason="NOT_CHECKED")=>({stage,status:"NOT_CHECKED",error:reason});
+const fail=(stageCode,error)=>({stageCode,status:"FAIL",errorCode:String(error?.code||error?.name||"RECOVERY_STAGE_FAILED"),message:safeError(error)});
+const pass=(stageCode,details={})=>({stageCode,status:"PASS",errorCode:null,message:null,...details});
+const notChecked=(stageCode,reason="NOT_CHECKED")=>({stageCode,status:"NOT_CHECKED",errorCode:null,message:reason});
 const attemptId=async(envelopeId,operation,sourceHash)=>"recovery-"+(await sha256Hex([envelopeId,operation,sourceHash||"NO_SOURCE_HASH"].join("|"))).slice(0,48);
 
 async function loadOwnerTrialEnvelope(ctx,user,envelopeId){
@@ -107,7 +107,7 @@ export async function runDocumentRecoveryV2(ctx,user,operation,envelopeId){
     report.steps.push(pass("SOURCE_HASH",{sha256:sourceHash}));
     stages.push(pass("VERIFY_SOURCE",{sha256:sourceHash}));
   }catch(error){report.steps.push(fail("SOURCE_HASH",error));stages.push(fail("VERIFY_SOURCE",error));}
-  if(bytes&&sourceHash&&report.steps.find(step=>step.stage==="SOURCE_HASH")?.status==="PASS"){
+  if(bytes&&sourceHash&&report.steps.find(step=>step.stageCode==="SOURCE_HASH")?.status==="PASS"){
     try{
       const recordedCompletedAt=envelope.completion?.completedAt||envelope.finalisationRecord?.completedAt||"NOT RECORDED";
       finalBytes=await buildSignedPdf(bytes,{envelopeId:envelope.id,documentId:envelope.documentId,title:envelope.title,
