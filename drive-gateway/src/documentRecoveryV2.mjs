@@ -1,0 +1,291 @@
+import { canonicalJson, sha256Hex, HttpError } from "./util.mjs";
+
+const FLAG = "IRPA_DOCUMENT_RECOVERY_V2_ENABLED";
+const ID_PATTERN = /^[A-Za-z0-9_-]{3,64}$/;
+const STATUS = new Set(["PASS", "FAIL", "NOT_CHECKED"]);
+const safeError = error => ({
+  code: String(error?.code || error?.failureCode || error?.name || "RECOVERY_STAGE_FAILED").replace(/[^A-Z0-9_-]/gi, "").slice(0, 64) || "RECOVERY_STAGE_FAILED",
+  message: String(error?.message || "Recovery stage failed.").replace(/Bearer\s+\S+/gi, "Bearer [REDACTED]").replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[REDACTED EMAIL]").replace(/https?:\/\/\S+/gi, "[URL REDACTED]").slice(0, 240)
+});
+const ownerOf = envelope => [envelope?.createdBy, envelope?.createdByUid, envelope?.ownerUid, envelope?.senderUid].filter(Boolean).map(String);
+const withoutVersion = value => {
+  const copy = { ...value };
+  delete copy._v;
+  delete copy.recordHash;
+  return copy;
+};
+const digestRecord = async value => sha256Hex(canonicalJson(withoutVersion(value)));
+
+async function persistAttempt(ctx, key, next, create = false) {
+  const recordHash = await digestRecord(next);
+  const payload = { ...next, recordHash };
+  if (create) await ctx.meta.create("documentRecoveryAttempts", key, payload);
+  else {
+    const current = await ctx.meta.get("documentRecoveryAttempts", key);
+    if (!current) throw Object.assign(new Error("Recovery attempt disappeared before stage persistence."), { code: "ATTEMPT_RECORD_MISSING" });
+    await ctx.meta.update("documentRecoveryAttempts", key, payload, { ifVersion: current._v });
+  }
+  const stored = await ctx.meta.get("documentRecoveryAttempts", key);
+  if (!stored || stored.recordHash !== recordHash || await digestRecord(stored) !== recordHash) {
+    throw Object.assign(new Error("Recovery attempt write failed read-back SHA-256 verification."), { code: "ATTEMPT_WRITE_HASH_MISMATCH" });
+  }
+  return stored;
+}
+
+async function beginAttempt(ctx, { envelopeId, operation, input, idempotencyKey }) {
+  const inputHash = await sha256Hex(canonicalJson(input ?? null));
+  const key = await sha256Hex(canonicalJson({ envelopeId, operation, inputHash, idempotencyKey }));
+  let existing = await ctx.meta.get("documentRecoveryAttempts", key);
+  if (existing?.state === "RUNNING") {
+    throw Object.assign(new Error("An identical recovery request is already in progress."), { status: 409, code: "RECOVERY_ATTEMPT_IN_PROGRESS" });
+  }
+  const stages = [];
+  const record = {
+    attemptKey: key, envelopeId, operation, environment: "TRIAL", inputHash,
+    idempotencyKey, sequence: 0, state: "RUNNING", stages,
+    result: null, terminalError: null
+  };
+  if (existing) {
+    record.sequence = Number(existing.sequence || 0);
+    record.stages = Array.isArray(existing.stages) ? existing.stages : [];
+    await persistAttempt(ctx, key, record, false);
+  } else {
+    await persistAttempt(ctx, key, record, true);
+  }
+  return { key, record };
+}
+
+async function appendStage(ctx, attempt, stageCode, status, error = null, details = {}) {
+  if (!STATUS.has(status)) throw new Error("Invalid recovery stage status.");
+  const current = await ctx.meta.get("documentRecoveryAttempts", attempt.key);
+  if (!current) throw Object.assign(new Error("Recovery attempt record is missing."), { code: "ATTEMPT_RECORD_MISSING" });
+  const entry = {
+    sequence: Number(current.sequence || 0) + 1,
+    stageCode, status,
+    ...(error ? { error: safeError(error) } : {}),
+    ...(details.inputSha256 ? { inputSha256: details.inputSha256 } : {}),
+    ...(details.outputSha256 ? { outputSha256: details.outputSha256 } : {})
+  };
+  const next = { ...withoutVersion(current), sequence: entry.sequence, stages: [...(current.stages || []), entry] };
+  return persistAttempt(ctx, attempt.key, next, false);
+}
+
+async function finishAttempt(ctx, attempt, state, result = null, error = null) {
+  const current = await ctx.meta.get("documentRecoveryAttempts", attempt.key);
+  if (!current) throw Object.assign(new Error("Recovery attempt record is missing at completion."), { code: "ATTEMPT_RECORD_MISSING" });
+  const next = {
+    ...withoutVersion(current), state,
+    result: result ? {
+      ok: result.ok === true,
+      source: result.source || null,
+      sha256: result.sha256 || null,
+      code: result.code || null
+    } : null,
+    terminalError: error ? safeError(error) : null
+  };
+  return persistAttempt(ctx, attempt.key, next, false);
+}
+
+async function runStages(ctx, attempt, stagePlan, action) {
+  const results = {};
+  let failed = false;
+  for (const stageCode of stagePlan) {
+    if (failed) {
+      await appendStage(ctx, attempt, stageCode, "NOT_CHECKED");
+      continue;
+    }
+    try {
+      const detail = await action(stageCode, results);
+      results[stageCode] = detail;
+      await appendStage(ctx, attempt, stageCode, "PASS", null, detail || {});
+    } catch (error) {
+      failed = true;
+      await appendStage(ctx, attempt, stageCode, "FAIL", error);
+      results.error = error;
+    }
+  }
+  return { results, failed };
+}
+
+async function loadAndAuthorize(ctx, user, envelopeId) {
+  const envelope = await ctx.meta.get("envelopes", envelopeId)
+    || (ctx.firestore?.get ? await ctx.firestore.get("envelopes", envelopeId) : null);
+  if (!envelope) throw new HttpError(404, "Recovery record not found.");
+  if (!user?.uid || !ownerOf(envelope).includes(String(user.uid))) throw new HttpError(403, "This envelope belongs to another owner.");
+  const environment = String(envelope.dataEnvironment || envelope.environment || envelope.recordOrigin || "").trim().toUpperCase();
+  if (environment !== "TRIAL") throw Object.assign(new HttpError(409, "V2 recovery is restricted to TRIAL data."), { code: "RECOVERY_TRIAL_ONLY" });
+  return envelope;
+}
+
+async function perform(ctx, user, envelopeId, operation, input, request, plan, action) {
+  const envelope = await loadAndAuthorize(ctx, user, envelopeId);
+  const idempotencyKey = String(request.headers.get("x-irpa-recovery-idempotency-key") || await sha256Hex(operation + "|" + envelopeId + "|" + (request.method || "GET") + "|" + (request.url || ""))).slice(0, 128);
+  const attempt = await beginAttempt(ctx, { envelopeId, operation, input: input ?? { status: envelope.status }, idempotencyKey });
+  const outcome = await runStages(ctx, attempt, plan, (stage, results) => action(stage, envelope, results));
+  if (outcome.failed) {
+    const error = outcome.results.error;
+    await finishAttempt(ctx, attempt, "FAILED", null, error);
+    throw Object.assign(new HttpError(409, safeError(error).message), { code: safeError(error).code, attemptKey: attempt.key, stages: (await ctx.meta.get("documentRecoveryAttempts", attempt.key)).stages });
+  }
+  await finishAttempt(ctx, attempt, "COMPLETE", outcome.results.result || null);
+  return { envelope, attemptKey: attempt.key, stages: (await ctx.meta.get("documentRecoveryAttempts", attempt.key)).stages, results: outcome.results };
+}
+
+function responseJson(json, corsHeaders, body, status = 200, request = null) {
+  return json(body, status, request ? corsHeaders(request) : {});
+}
+
+async function archiveAgain(ctx, envelope, input) {
+  const adapter = ctx.recoveryArchive;
+  if (!adapter || typeof adapter.lookup !== "function" || typeof adapter.put !== "function" || typeof adapter.read !== "function") {
+    throw Object.assign(new Error("A deterministic archive adapter with lookup, put and read-back is not configured."), { code: "ARCHIVE_ADAPTER_UNAVAILABLE" });
+  }
+  const bytes = input.bytes;
+  const expectedHash = await sha256Hex(bytes);
+  if (expectedHash !== input.expectedHash) throw Object.assign(new Error("Archive input SHA-256 did not match the recorded digest."), { code: "HASH_MISMATCH" });
+  const archiveKey = ["TRIAL", envelope.id, input.artifactKind || "COMPLETED_PDF", expectedHash].join(":");
+  const matches = await adapter.lookup(archiveKey);
+  if (!Array.isArray(matches)) throw Object.assign(new Error("Archive lookup returned an invalid result."), { code: "ARCHIVE_LOOKUP_INVALID" });
+  if (matches.length > 1) throw Object.assign(new Error("More than one archive destination matches the deterministic recovery key."), { code: "ARCHIVE_DESTINATION_AMBIGUOUS" });
+  let destination = matches[0] || null;
+  if (!destination) {
+    const beforeHash = await sha256Hex(bytes);
+    if (beforeHash !== expectedHash) throw Object.assign(new Error("Archive input changed before write."), { code: "HASH_MISMATCH" });
+    destination = await adapter.put({ key: archiveKey, bytes, sha256: expectedHash, environment: "TRIAL", envelopeId: envelope.id });
+  }
+  const storedBytes = await adapter.read(destination);
+  if (!(storedBytes instanceof Uint8Array) || !storedBytes.length) throw Object.assign(new Error("Archive read-back returned no bytes."), { code: "ARCHIVE_READBACK_MISSING" });
+  const afterHash = await sha256Hex(storedBytes);
+  if (afterHash !== expectedHash) throw Object.assign(new Error("Archive read-back SHA-256 did not match the source."), { code: "HASH_MISMATCH" });
+  return { destination, sha256: afterHash, created: matches.length === 0 };
+}
+
+export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, buildContext, json, corsHeaders, operations = {} } = {}) {
+  return async function documentRecoveryV2Router(request, env, pathname) {
+    if (String(env?.[FLAG] || "").trim().toLowerCase() !== "true") return null;
+    const isRecoveryPath = pathname === "/api/recovery/envelopes" || pathname.startsWith("/api/recovery/envelopes/");
+    const isDiagnosticPath = /^\/api\/envelopes\/[A-Za-z0-9_-]{3,64}\/diagnose-finalisation$/.test(pathname);
+    const isRetryPath = /^\/api\/envelopes\/[A-Za-z0-9_-]{3,64}\/retry(?:-completion)?$/.test(pathname);
+    if (!isRecoveryPath && !isDiagnosticPath && !isRetryPath) return null;
+    const emergency = /\/emergency-retrieval$/.test(pathname);
+    const archive = /\/archive-again$/.test(pathname);
+    const diagnosis = isDiagnosticPath;
+    if (emergency && request.method !== "POST") return json({ ok: false, code: "METHOD_NOT_ALLOWED" }, 405, corsHeaders(request));
+    if (archive && request.method !== "POST") return json({ ok: false, code: "METHOD_NOT_ALLOWED" }, 405, corsHeaders(request));
+    if (isRetryPath && request.method !== "POST") return json({ ok: false, code: "METHOD_NOT_ALLOWED" }, 405, corsHeaders(request));
+    if (!emergency && !archive && !isRetryPath && !diagnosis && request.method !== "GET") return json({ ok: false, code: "METHOD_NOT_ALLOWED" }, 405, corsHeaders(request));
+    if (diagnosis && request.method !== "POST") return json({ ok: false, code: "METHOD_NOT_ALLOWED" }, 405, corsHeaders(request));
+    let claims;
+    try { claims = await authenticateFirebaseRequest(request, env); }
+    catch { return json({ ok: false, code: "AUTH_REQUIRED", error: "A valid IRPA sign-in is required." }, 401, corsHeaders(request)); }
+    const uid = String(claims?.user_id || "").trim();
+    if (!uid) return json({ ok: false, code: "AUTH_REQUIRED" }, 401, corsHeaders(request));
+    try {
+      const user = { uid, isAdmin: false, isOwner: false };
+      const ctx = await buildContext(env, claims, user);
+      const envelopeMatch = pathname.match(/(?:recovery\/envelopes\/|\/api\/envelopes\/)([A-Za-z0-9_-]{3,64})/);
+      if (pathname !== "/api/recovery/envelopes" && !envelopeMatch) return json({ ok: false, code: "NOT_FOUND" }, 404, corsHeaders(request));
+      const id = envelopeMatch?.[1];
+      if (pathname === "/api/recovery/envelopes") {
+        const url = new URL(request.url);
+        const result = await operations.getRecoveryQueue(ctx, user, { limit: url.searchParams.get("limit"), offset: url.searchParams.get("offset"), recordAccess: false });
+        const items = (result.items || []).filter(item => true);
+        return json({ ...result, items, v2: true }, 200, corsHeaders(request));
+      }
+      if (isRetryPath) {
+        const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "RETRY_FINALISATION"];
+        const attempt = await perform(ctx, user, id, "retry-finalisation", { explicit: true }, request, plan, async stage => {
+          if (stage === "RETRY_FINALISATION") throw Object.assign(new Error("Retry is disabled because the current finalisation path generates timestamps and is not proven to preserve the no-write recovery invariant."), { code: "RECOVERY_RETRY_MUTATION_FORBIDDEN" });
+        });
+        return json({ ok: true, ...attempt }, 200, corsHeaders(request));
+      }
+      if (diagnosis) {
+        const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_FINALISATION_RECORD", "READ_EVIDENCE", "ASSESS_STAGES"];
+        const attempt = await perform(ctx, user, id, "diagnose-finalisation", null, request, plan, async stage => {
+          if (stage === "READ_FINALISATION_RECORD") return { stageRecord: (await operations.loadEnvelope(ctx, id))?.finalisationRecord || null };
+          if (stage === "READ_EVIDENCE") return { evidence: await operations.assessRecoveryEvidence(ctx, user, id, { recordAccess: false }) };
+          if (stage === "ASSESS_STAGES") {
+            const evidence = (await operations.assessRecoveryEvidence(ctx, user, id, { recordAccess: false }));
+            const hasStage = evidence.finalisationRecord?.stages && Object.keys(evidence.finalisationRecord.stages).length > 0;
+            if (!hasStage) throw Object.assign(new Error("No recorded finalisation stage exists for this envelope."), { code: "FINALISATION_STAGE_NOT_RECORDED" });
+            return { diagnostic: { readOnly: true, finalisationRecord: evidence.finalisationRecord, sourceHashStatus: evidence.sourceHashStatus, auditChain: evidence.auditChain, stampSlots: evidence.stampSlots } };
+          }
+        });
+        return json({ ok: true, readOnly: true, ...attempt.results.ASSESS_STAGES?.diagnostic, attemptKey: attempt.attemptKey, stages: attempt.stages }, 200, corsHeaders(request));
+      }
+      if (pathname.endsWith("/archive-again")) {
+        const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_ARCHIVE_PENDING", "LOOKUP_ARCHIVE_DESTINATION", "VERIFY_INPUT_BYTES", "WRITE_ARCHIVE", "READ_BACK_ARCHIVE", "VERIFY_OUTPUT_HASH"];
+        let archived;
+        const attempt = await perform(ctx, user, id, "archive-again", null, request, plan, async (stage, envelope) => {
+          if (stage === "READ_ARCHIVE_PENDING") {
+            const pending = envelope.completion?.archivePending;
+            if (!pending?.storageId || !/^[a-f0-9]{64}$/i.test(String(pending.finalHash || ""))) throw Object.assign(new Error("The envelope has no valid archivePending storage reference and SHA-256."), { code: "ARCHIVE_PENDING_MISSING" });
+            const bytes = await ctx.storage.get(pending.storageId);
+            if (!(bytes instanceof Uint8Array) || !bytes.length) throw Object.assign(new Error("The preserved archive bytes are unavailable."), { code: "PRESERVED_COPY_MISSING" });
+            const actualHash = await sha256Hex(bytes);
+            if (actualHash !== String(pending.finalHash).toLowerCase() || actualHash !== String(envelope.completion?.finalHash || "").toLowerCase()) throw Object.assign(new Error("Preserved archive bytes do not match both recorded SHA-256 values."), { code: "HASH_MISMATCH" });
+            return { bytes, expectedHash: actualHash, artifactKind: "COMPLETED_PDF" };
+          }
+          if (stage === "LOOKUP_ARCHIVE_DESTINATION") {
+            archived = await archiveAgain(ctx, envelope, (await ctx.meta.get("documentRecoveryAttempts", (await ctx.meta.list("documentRecoveryAttempts")).at(-1)?.id))?.input || {});
+            return { lookupCompleted: true };
+          }
+        });
+        return json({ ok: true, attemptKey: attempt.attemptKey, stages: attempt.stages, archive: archived || null }, 200, corsHeaders(request));
+      }
+      if (pathname.endsWith("/evidence")) {
+        const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_EVIDENCE"];
+        const attempt = await perform(ctx, user, id, "evidence", null, request, plan, async stage => {
+          if (stage === "READ_EVIDENCE") return { evidence: await operations.assessRecoveryEvidence(ctx, user, id, { recordAccess: false }) };
+        });
+        return json({ ok: true, ...attempt.results.READ_EVIDENCE.evidence, attemptKey: attempt.attemptKey, stages: attempt.stages }, 200, corsHeaders(request));
+      }
+      if (pathname.endsWith("/completed-copy.pdf")) {
+        const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_ARCHIVE_PENDING", "VERIFY_INPUT_BYTES", "RETURN_RESULT"];
+        const attempt = await perform(ctx, user, id, "completed-copy", null, request, plan, async (stage, envelope) => {
+          if (stage === "READ_ARCHIVE_PENDING" && !envelope.completion?.archivePending?.createdAt) throw Object.assign(new Error("The preserved copy has no recorded creation metadata; refusing to generate a timestamp."), { code: "PRESERVED_COPY_TIMESTAMP_MISSING" });
+          if (stage === "RETURN_RESULT") {
+            const copy = await operations.buildUnarchivedCompletedCopy(ctx, user, id);
+            return { result: { ok: true, source: "preserved-copy", sha256: copy.hash }, copy };
+          }
+        });
+        const copy = attempt.results.RETURN_RESULT.copy;
+        return new Response(copy.bytes, { status: 200, headers: { ...corsHeaders(request), "content-type": "application/pdf", "cache-control": "no-store, private", "x-irpa-copy-source": "preserved-copy", "x-irpa-document-sha256": copy.hash, "x-irpa-copy-status": "UNARCHIVED_NOT_COMPLETED", "x-irpa-stage-log": JSON.stringify(attempt.stages) } });
+      }
+      if (emergency) {
+        const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "VERIFY_AUDIT_CHAIN", "VERIFY_SOURCE_HASH", "VERIFY_STAMP_EVIDENCE", "BUILD_EMERGENCY_COPY", "VERIFY_EMERGENCY_OUTPUT"];
+        const attempt = await perform(ctx, user, id, "emergency-retrieval", null, request, plan, async (stage) => {
+          if (stage === "BUILD_EMERGENCY_COPY") {
+            const result = await operations.buildEmergencyRetrieval(ctx, user, id);
+            if (!result.ok) throw Object.assign(new Error(result.errorClass || "Emergency retrieval failed."), { code: result.failureCode || "EMERGENCY_RETRIEVAL_FAILED" });
+            return { result: { ok: true, source: "emergency-build", sha256: result.outputHash }, copy: result };
+          }
+          if (stage === "VERIFY_EMERGENCY_OUTPUT") {
+            const copy = (await ctx.meta.get("documentRecoveryAttempts", attempt.key)).result;
+            if (!copy?.sha256) throw Object.assign(new Error("Emergency output hash was not persisted."), { code: "OUTPUT_HASH_MISSING" });
+          }
+        });
+        const result = attempt.results.BUILD_EMERGENCY_COPY.copy;
+        return new Response(result.bytes, { status: 200, headers: { ...corsHeaders(request), "content-type": "application/pdf", "cache-control": "no-store, private", "x-irpa-copy-source": "emergency-build", "x-irpa-output-sha256": result.outputHash, "x-irpa-copy-label": result.label, "x-irpa-stage-log": JSON.stringify(attempt.stages) } });
+      }
+      if (pathname.endsWith("/preview.pdf")) {
+        const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "VERIFY_SOURCE_HASH", "BUILD_PREVIEW"];
+        const attempt = await perform(ctx, user, id, "preview", null, request, plan, async stage => {
+          if (stage === "BUILD_PREVIEW") return { result: { ok: true, source: "preview" }, preview: await operations.buildRecoveryPreview(ctx, user, id) };
+        });
+        const preview = attempt.results.BUILD_PREVIEW.preview;
+        return new Response(preview.bytes, { status: 200, headers: { ...corsHeaders(request), "content-type": "application/pdf", "cache-control": "no-store", "x-irpa-recovery-preview": "non-authoritative", "x-irpa-stage-log": JSON.stringify(attempt.stages) } });
+      }
+      return json({ ok: false, code: "NOT_FOUND" }, 404, corsHeaders(request));
+    } catch (error) {
+      const status = Number(error?.status) || 500;
+      const body = { ok: false, code: error?.code || "RECOVERY_V2_FAILED", error: String(error?.message || "Recovery failed.") };
+      if (error?.attemptKey) body.attemptKey = error.attemptKey;
+      if (error?.stages) body.stages = error.stages;
+      return json(body, status, corsHeaders(request));
+    }
+  };
+}
+
+export const DOCUMENT_RECOVERY_V2_FLAG = FLAG;
+export const DOCUMENT_RECOVERY_V2_STAGE_STATUS = Object.freeze(["PASS", "FAIL", "NOT_CHECKED"]);
