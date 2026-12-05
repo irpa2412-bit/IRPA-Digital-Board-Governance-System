@@ -107,9 +107,10 @@ async function runStages(ctx, attempt, stagePlan, action) {
   return { results, failed };
 }
 
-async function loadAndAuthorize(ctx, user, envelopeId) {
-  const envelope = await ctx.meta.get("envelopes", envelopeId)
-    || (ctx.firestore?.get ? await ctx.firestore.get("envelopes", envelopeId) : null);
+async function loadAndAuthorize(ctx, user, envelopeId, loadEnvelope) {
+  const envelope = typeof loadEnvelope === "function"
+    ? await loadEnvelope(ctx, envelopeId)
+    : await ctx.meta.get("envelopes", envelopeId) || (ctx.firestore?.get ? await ctx.firestore.get("envelopes", envelopeId) : null);
   if (!envelope) throw new HttpError(404, "Recovery record not found.");
   if (!user?.uid || !ownerOf(envelope).includes(String(user.uid))) throw new HttpError(403, "This envelope belongs to another owner.");
   const environment = String(envelope.dataEnvironment || envelope.environment || envelope.recordOrigin || "").trim().toUpperCase();
@@ -118,7 +119,7 @@ async function loadAndAuthorize(ctx, user, envelopeId) {
 }
 
 async function perform(ctx, user, envelopeId, operation, input, request, plan, action) {
-  const envelope = await loadAndAuthorize(ctx, user, envelopeId);
+  const envelope = await loadAndAuthorize(ctx, user, envelopeId, operations.loadEnvelope);
   const idempotencyKey = String(request.headers.get("x-irpa-recovery-idempotency-key") || await sha256Hex(operation + "|" + envelopeId + "|" + (request.method || "GET") + "|" + (request.url || ""))).slice(0, 128);
   const attempt = await beginAttempt(ctx, { envelopeId, operation, input: input ?? { status: envelope.status }, idempotencyKey });
   const outcome = await runStages(ctx, attempt, plan, (stage, results) => action(stage, envelope, results));
