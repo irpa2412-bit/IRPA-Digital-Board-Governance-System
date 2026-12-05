@@ -502,17 +502,21 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
       const evidence=matchRecoveryEvidenceRoute(request.method,pathname);
       if(evidence) {
         const url=new URL(request.url);
-        const result=url.searchParams.get("diagnostic")==="1"
-          ? await assessRecoveryEvidence(ctx,user,decodeURIComponent(evidence[1]),{recordAccess:false})
-          : await assessRecoveryEvidence(ctx,user,decodeURIComponent(evidence[1]));
+        const result=ctx.env?.IRPA_DOCUMENT_RECOVERY_V2==="true"
+          ? await (await import("./documentRecoveryV2.mjs")).runDocumentRecoveryV2(ctx,user,"evidence",decodeURIComponent(evidence[1]))
+          : url.searchParams.get("diagnostic")==="1"
+            ? await assessRecoveryEvidence(ctx,user,decodeURIComponent(evidence[1]),{recordAccess:false})
+            : await assessRecoveryEvidence(ctx,user,decodeURIComponent(evidence[1]));
         return json(result,200,corsHeaders(request));
       }
       const completedCopy=pathname.match(/^\/api\/recovery\/envelopes\/([A-Za-z0-9_-]{3,64})\/completed-copy\.pdf$/);
       if(completedCopy) {
         const id=decodeURIComponent(completedCopy[1]);
         try {
-          const copy=await buildUnarchivedCompletedCopy(ctx,user,id);
-          const eat=new Date(copy.generatedAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam",hour12:false});
+          const copy=ctx.env?.IRPA_DOCUMENT_RECOVERY_V2==="true"
+            ? await (await import("./documentRecoveryV2.mjs")).runDocumentRecoveryV2(ctx,user,"completed-copy",id)
+            : await buildUnarchivedCompletedCopy(ctx,user,id);
+          const eat=copy.generatedAt==="NOT RECORDED"?"NOT RECORDED":new Date(copy.generatedAt).toLocaleString("en-GB",{timeZone:"Africa/Dar_es_Salaam",hour12:false});
           return new Response(copy.bytes,{status:200,headers:{
             ...corsHeaders(request),"content-type":"application/pdf",
             "content-disposition":'attachment; filename="unarchived-completed-copy.pdf"',
