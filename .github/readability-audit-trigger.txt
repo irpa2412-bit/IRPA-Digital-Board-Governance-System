@@ -1,0 +1,1 @@
+Run the authenticated mobile readability contrast audit.
