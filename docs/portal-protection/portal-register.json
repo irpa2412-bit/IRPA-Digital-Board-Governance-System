@@ -195,6 +195,28 @@
         "drive-gateway/src/meetingEnvironment.mjs",
         "drive-gateway/tests/meeting-environment.test.mjs"
       ]
+    },
+    "GIS Mapping": {
+      "type": "independent portal within the shared IRPA-DBGS application",
+      "paths": [
+        "src/pages/GISMappingPortal.jsx",
+        "src/pages/GISPlotExtractor.jsx",
+        "src/utils/gisPlotExtractor.mjs"
+      ],
+      "tests": [
+        "tests/gis-mapping-portal.test.mjs",
+        "tests/gis-plot-extractor.test.mjs",
+        "tests/gis-plot-extractor-files.test.mjs",
+        "tests/gis-workspace-integration.test.mjs"
+      ],
+      "registeredAt": "2026-12-05T04:28:03Z",
+      "guardMode": "protected",
+      "lockTests": [
+        "tests/gis-mapping-portal.test.mjs",
+        "tests/gis-plot-extractor.test.mjs",
+        "tests/gis-plot-extractor-files.test.mjs",
+        "tests/gis-workspace-integration.test.mjs"
+      ]
     }
   },
   "shared": [
@@ -346,7 +368,8 @@
         "Board Members Portal",
         "Members and Employees Portal",
         "Communication and Media Portal",
-        "Meeting Portal"
+        "Meeting Portal",
+        "GIS Mapping"
       ],
       "class": "shared"
     },
