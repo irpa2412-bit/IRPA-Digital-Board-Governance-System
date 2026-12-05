@@ -313,8 +313,7 @@ import { resolveEnvelopeFinalisationEnvironment, verifyChain } from "./signing.m
 const isOwner=(envelope,user)=>Boolean(user?.uid)&&[
   envelope?.createdBy,envelope?.createdByUid,envelope?.ownerUid,envelope?.senderUid
 ].includes(user.uid);
-const safeError=error=>String(error?.message||error||"Unknown error").slice(0,240);
-const fail=(stageCode,error)=>({stageCode,status:"FAIL",errorCode:String(error?.code||error?.name||"RECOVERY_STAGE_FAILED"),message:safeError(error)});
+const fail=(stageCode,error)=>({stageCode,status:"FAIL",errorCode:String(error?.code||error?.name||"RECOVERY_STAGE_FAILED"),message:safeError(error).message});
 const pass=(stageCode,details={})=>({stageCode,status:"PASS",errorCode:null,message:null,...details});
 const notChecked=(stageCode,reason="NOT_CHECKED")=>({stageCode,status:"NOT_CHECKED",errorCode:null,message:reason});
 const attemptId=async(envelopeId,operation,sourceHash)=>"recovery-"+(await sha256Hex([envelopeId,operation,sourceHash||"NO_SOURCE_HASH"].join("|"))).slice(0,48);
