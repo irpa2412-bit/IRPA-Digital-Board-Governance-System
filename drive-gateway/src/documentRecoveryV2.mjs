@@ -2,10 +2,10 @@ import { buildSignedPdf } from "./pdf.mjs";
 import { sha256Hex, canonicalJson, HttpError } from "./util.mjs";
 import { assessRecoveryEvidence } from "./signatureRecovery.mjs";
 import { buildUnarchivedCompletedCopy } from "./courtRecoveryCopy.mjs";
-import { resolveEnvelopeFinalisationEnvironment } from "./signing.mjs";
+import { resolveEnvelopeFinalisationEnvironment, verifyChain } from "./signing.mjs";
 
 const isOwner=(envelope,user)=>Boolean(user?.uid)&&[
-  envelope?.createdBy,envelope?.createdByUid,envelope?.ownerUid
+  envelope?.createdBy,envelope?.createdByUid,envelope?.ownerUid,envelope?.senderUid
 ].includes(user.uid);
 const safeError=error=>String(error?.message||error||"Unknown error").slice(0,240);
 const fail=(stage,error)=>({stage,status:"FAIL",error:safeError(error)});
@@ -64,7 +64,7 @@ export async function runDocumentRecoveryV2(ctx,user,operation,envelopeId){
   }catch(error){stages.push(fail("AUTHORIZE_OR_ENVIRONMENT",error));throw error;}
   if(operation==="evidence"){
     let result;
-    try{result=await assessRecoveryEvidence(ctx,user,envelopeId,{recordAccess:false});stages.push(pass("ASSESS_EVIDENCE"));}
+    try{result=await assessRecoveryEvidence(ctx,user,envelopeId,{recordAccess:false});sourceHash=result.sourceHash||null;stages.push(pass("ASSESS_EVIDENCE",{sourceHash}));}
     catch(error){stages.push(fail("ASSESS_EVIDENCE",error));await persistLog(ctx,envelopeId,operation,null,stages,"FAIL");throw error;}
     const log=await persistLog(ctx,envelopeId,operation,null,stages,"PASS");
     return {...result,recoveryAttempt:log};
@@ -86,6 +86,9 @@ export async function runDocumentRecoveryV2(ctx,user,operation,envelopeId){
   const stageRecorded=storedStages&&typeof storedStages==="object"&&Object.keys(storedStages).length>0;
   report.steps.push(stageRecorded?pass("FINALISATION_STAGE_RECORD"):fail("FINALISATION_STAGE_RECORD",Object.assign(new Error("FINALISATION_STAGE_NOT_RECORDED"),{code:"FINALISATION_STAGE_NOT_RECORDED"})));
   stages.push(stageRecorded?pass("VERIFY_FINALISATION_STAGE"):fail("VERIFY_FINALISATION_STAGE",Object.assign(new Error("FINALISATION_STAGE_NOT_RECORDED"),{code:"FINALISATION_STAGE_NOT_RECORDED"})));
+  const auditValid=await verifyChain(Array.isArray(envelope.events)?envelope.events:[]);
+  report.steps.push(auditValid?pass("AUDIT_CHAIN"):fail("AUDIT_CHAIN",new Error("AUDIT_CHAIN_HASH_MISMATCH")));
+  stages.push(auditValid?pass("VERIFY_AUDIT_CHAIN"):fail("VERIFY_AUDIT_CHAIN",new Error("AUDIT_CHAIN_HASH_MISMATCH")));
   const fields=(Array.isArray(envelope.fields)?envelope.fields:[]).filter(field=>[1,3].includes(Number(field?.page)));
   report.fieldChecks=fields.map(field=>({page:Number(field.page),fieldId:String(field.fieldId||"UNKNOWN_FIELD").slice(0,100),
     type:String(field.type||"Unknown"),rotation:Number(field.rotation||0),
