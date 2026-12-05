@@ -166,6 +166,7 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
       const documentUid = doc(collection(db, COLLECTIONS.documents)).id;
       const documentId = documentUid;
       uploadProgress.documentId = documentId;
+      uploadProgress.steps[0] = ["Allocate document ID", "PASS"];
       const uploadedAt = new Date().toISOString();
       const effectiveArchiveCategory = ARCHIVE_CATEGORIES[documentType] || documentType;
       const effectiveClassification = documentType === "Administrator" ? "Restricted" : classification;
