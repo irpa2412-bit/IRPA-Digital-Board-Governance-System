@@ -50,7 +50,16 @@ async function beginAttempt(ctx, { envelopeId, operation, input, idempotencyKey 
     record.stages = Array.isArray(existing.stages) ? existing.stages : [];
     await persistAttempt(ctx, key, record, false);
   } else {
-    await persistAttempt(ctx, key, record, true);
+    try {
+      await persistAttempt(ctx, key, record, true);
+    } catch (error) {
+      if (error?.code === "ATTEMPT_WRITE_HASH_MISMATCH") throw error;
+      const concurrent = await ctx.meta.get("documentRecoveryAttempts", key);
+      if (concurrent?.state === "RUNNING") {
+        throw Object.assign(new Error("An identical recovery request is already in progress."), { status: 409, code: "RECOVERY_ATTEMPT_IN_PROGRESS" });
+      }
+      throw error;
+    }
   }
   return { key, record };
 }
@@ -190,9 +199,17 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       const id = envelopeMatch?.[1];
       if (pathname === "/api/recovery/envelopes") {
         const url = new URL(request.url);
-        const result = await operations.getRecoveryQueue(ctx, user, { limit: url.searchParams.get("limit"), offset: url.searchParams.get("offset"), recordAccess: false });
-        const items = (result.items || []).filter(item => true);
-        return json({ ...result, items, v2: true }, 200, corsHeaders(request));
+        const requestedLimit = Math.max(1, Math.min(50, Number(url.searchParams.get("limit")) || 25));
+        const requestedOffset = Math.max(0, Math.min(10000, Number(url.searchParams.get("offset")) || 0));
+        const result = await operations.getRecoveryQueue(ctx, user, { limit: 50, offset: 0, recordAccess: false });
+        const trialItems = [];
+        for (const item of result.items || []) {
+          const envelope = await operations.loadEnvelope(ctx, item.envelopeId);
+          const environment = String(envelope?.dataEnvironment || envelope?.environment || envelope?.recordOrigin || "").trim().toUpperCase();
+          if (environment === "TRIAL") trialItems.push(item);
+        }
+        const items = trialItems.slice(requestedOffset, requestedOffset + requestedLimit);
+        return json({ ...result, total: trialItems.length, limit: requestedLimit, offset: requestedOffset, items, v2: true }, 200, corsHeaders(request));
       }
       if (isRetryPath) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "RETRY_FINALISATION"];
@@ -222,6 +239,7 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
           if (stage === "READ_ARCHIVE_PENDING") {
             const pending = envelope.completion?.archivePending;
             if (!pending?.storageId || !/^[a-f0-9]{64}$/i.test(String(pending.finalHash || ""))) throw Object.assign(new Error("The envelope has no valid archivePending storage reference and SHA-256."), { code: "ARCHIVE_PENDING_MISSING" });
+            if (String(pending.environment || "").trim().toUpperCase() !== "TRIAL") throw Object.assign(new Error("The preserved archive record is not explicitly marked TRIAL."), { code: "ARCHIVE_PENDING_ENV_MISMATCH" });
             const bytes = await ctx.storage.get(pending.storageId);
             if (!(bytes instanceof Uint8Array) || !bytes.length) throw Object.assign(new Error("The preserved archive bytes are unavailable."), { code: "PRESERVED_COPY_MISSING" });
             const actualHash = await sha256Hex(bytes);
