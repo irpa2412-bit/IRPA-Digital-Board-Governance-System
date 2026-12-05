@@ -18,7 +18,7 @@ async function loadOwnerTrialEnvelope(ctx,user,envelopeId){
   const envelope=await ctx.meta.get("envelopes",envelopeId);
   if(!envelope)throw new HttpError(404,"Envelope not found.");
   if(!isOwner(envelope,user))throw new HttpError(403,"Only the envelope owner may use document recovery.");
-  if(String(ctx.env?.IRPA_ENVIRONMENT||"").trim().toUpperCase()!=="TRIAL"||
+  if(!["TRIAL","STAGING"].includes(String(ctx.env?.IRPA_ENVIRONMENT||"").trim().toUpperCase())||
      String(envelope.dataEnvironment||"").trim().toUpperCase()!=="TRIAL"){
     const error=new HttpError(409,"Document Recovery V2 is restricted to TRIAL runtime and TRIAL envelope data.");
     error.code="RECOVERY_TRIAL_ONLY";
