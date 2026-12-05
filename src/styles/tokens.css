@@ -24,7 +24,7 @@
   --border:#718a80;
   --border-strong:#3f6556;
   --focus:#075f3d;
-  --placeholder:#65776f;
+  --placeholder:#63756d;
   --error:#8f2f2a;
   --success:#0b6b3a;
 }
@@ -32,13 +32,13 @@
   --surface:#0b5fa8;
   --surface-raised:#1672bf;
   --text:#ffffff;
-  --text-muted:#e5f1fa;
+  --text-muted:#edf6fc;
   --border:#8fb9d3;
   --border-strong:#cde5f5;
   --focus:#ffffff;
-  --placeholder:#cde5f5;
-  --error:#ffd7d2;
-  --success:#d8f5e5;
+  --placeholder:#eef7fd;
+  --error:#fff0ee;
+  --success:#e8faef;
 }
 
 /* Existing semantic surfaces inherit the authoritative token set. */
@@ -84,7 +84,7 @@ body,
   --border:#718a80;
   --border-strong:#3f6556;
   --focus:#075f3d;
-  --placeholder:#65776f;
+  --placeholder:#63756d;
   --error:#8f2f2a;
   --success:#0b6b3a;
 }
@@ -98,13 +98,13 @@ body,
   --surface:#0b5fa8;
   --surface-raised:#1672bf;
   --text:#ffffff;
-  --text-muted:#e5f1fa;
+  --text-muted:#edf6fc;
   --border:#8fb9d3;
   --border-strong:#cde5f5;
   --focus:#ffffff;
-  --placeholder:#cde5f5;
-  --error:#ffd7d2;
-  --success:#d8f5e5;
+  --placeholder:#eef7fd;
+  --error:#fff0ee;
+  --success:#e8faef;
 }
 
 /* Shared typography/control primitives consume only the active surface tokens. */
@@ -210,7 +210,7 @@ table td{color:var(--text)}
   --border:#718a80;
   --border-strong:#3f6556;
   --focus:#075f3d;
-  --placeholder:#65776f;
+  --placeholder:#63756d;
   --error:#8f2f2a;
   --success:#0b6b3a;
 }
@@ -220,13 +220,13 @@ table td{color:var(--text)}
   --surface:#0b5fa8;
   --surface-raised:#1672bf;
   --text:#ffffff;
-  --text-muted:#e5f1fa;
+  --text-muted:#edf6fc;
   --border:#8fb9d3;
   --border-strong:#cde5f5;
   --focus:#ffffff;
-  --placeholder:#cde5f5;
-  --error:#ffd7d2;
-  --success:#d8f5e5;
+  --placeholder:#eef7fd;
+  --error:#fff0ee;
+  --success:#e8faef;
 }
 .content-area .page .stat-card,
 .content-area .page .workflow-stage,
@@ -282,7 +282,7 @@ table td{color:var(--text)}
   --border:#718a80;
   --border-strong:#3f6556;
   --focus:#075f3d;
-  --placeholder:#65776f;
+  --placeholder:#63756d;
   --error:#8f2f2a;
   --success:#0b6b3a;
 }
@@ -311,13 +311,13 @@ table td{color:var(--text)}
   --surface:#0b5fa8;
   --surface-raised:#1672bf;
   --text:#ffffff;
-  --text-muted:#e5f1fa;
+  --text-muted:#edf6fc;
   --border:#8fb9d3;
   --border-strong:#cde5f5;
   --focus:#ffffff;
-  --placeholder:#cde5f5;
-  --error:#ffd7d2;
-  --success:#d8f5e5;
+  --placeholder:#eef7fd;
+  --error:#fff0ee;
+  --success:#e8faef;
 }
 .dashboard-content-area .dashboard-hero,
 .dashboard-content-area .dashboard-gauge,
@@ -390,7 +390,7 @@ table td{color:var(--text)}
   --border:#718a80;
   --border-strong:#3f6556;
   --focus:#075f3d;
-  --placeholder:#65776f;
+  --placeholder:#63756d;
   --error:#8f2f2a;
   --success:#0b6b3a;
 }
@@ -425,9 +425,9 @@ table td{color:var(--text)}
 .finance-engine-tabs{border-color:var(--border);background:var(--surface-raised)}
 .finance-engine-tabs button{background:var(--surface-raised);color:var(--text);border-color:var(--border)}
 .finance-engine-tabs button.active{
-  --surface:#0b5fa8;--surface-raised:#1672bf;--text:#fff;--text-muted:#e5f1fa;
-  --border:#8fb9d3;--border-strong:#cde5f5;--focus:#fff;--placeholder:#cde5f5;
-  --error:#ffd7d2;--success:#d8f5e5;
+  --surface:#0b5fa8;--surface-raised:#1672bf;--text:#fff;--text-muted:#edf6fc;
+  --border:#8fb9d3;--border-strong:#cde5f5;--focus:#fff;--placeholder:#eef7fd;
+  --error:#fff0ee;--success:#e8faef;
   background:var(--surface);color:var(--text);border-color:var(--border-strong)
 }
 .finance-engine-card,.finance-formula-card{background:var(--surface);color:var(--text);border-color:var(--border)}
