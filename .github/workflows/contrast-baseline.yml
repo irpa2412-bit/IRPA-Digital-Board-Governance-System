@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feat/platform-wide-contrast-standard-20261205
+      - feat/contrast-standard-followup-20261205
 
 permissions:
   contents: read
@@ -40,6 +41,8 @@ jobs:
       - name: Build local app
         id: build
         continue-on-error: true
+        env:
+          VITE_CONTRAST_AUDIT_FIXTURE: 'true'
         run: npm run build
 
       - name: Start local preview
