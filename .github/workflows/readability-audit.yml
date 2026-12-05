@@ -58,6 +58,7 @@ jobs:
               with urllib.request.urlopen(req) as response:
                   return json.load(response)
           ref_path = "/repos/" + repo + "/git/ref/heads/" + urllib.parse.quote(branch, safe="")
+          patch_path = "/repos/" + repo + "/git/refs/heads/" + urllib.parse.quote(branch, safe="")
           ref = request("GET", ref_path)
           if ref["object"]["sha"] != expected:
               raise RuntimeError("Branch head moved; refusing to publish an audit report against a stale head.")
@@ -67,7 +68,7 @@ jobs:
           blob = request("POST", "/repos/" + repo + "/git/blobs", {"content": encoded, "encoding": "base64"})
           tree = request("POST", "/repos/" + repo + "/git/trees", {"base_tree": parent["tree"]["sha"], "tree": [{"path": "docs/reports/readability-audit.md", "mode": "100644", "type": "blob", "sha": blob["sha"]}]})
           commit = request("POST", "/repos/" + repo + "/git/commits", {"message": "docs: publish authenticated readability audit report", "tree": tree["sha"], "parents": [expected]})
-          request("PATCH", ref_path, {"sha": commit["sha"], "force": False})
+          request("PATCH", patch_path, {"sha": commit["sha"], "force": False})
           print("Published docs/reports/readability-audit.md via GitHub Git Data API commit " + commit["sha"])
           PY
       - name: Publish readability audit report
