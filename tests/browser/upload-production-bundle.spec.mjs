@@ -9,6 +9,7 @@ test("production minified bundle completes authenticated Create Drive file with 
   await page.setViewportSize({ width: 1440, height: 900 });
   const pageErrors = [];
   const gatewayCalls = [];
+  const userAuthorizationHeaders = [];
   const consoleErrors = [];
   const failedRequests = [];
   page.on("console", message => { if (message.type() === "error") consoleErrors.push(message.text()); });
@@ -26,7 +27,9 @@ test("production minified bundle completes authenticated Create Drive file with 
     }
     if (url.pathname === "/api/documents/next-reference") {
       gatewayCalls.push({ path: url.pathname, body: route.request().postDataJSON() });
-      expect(route.request().headers()["authorization"]).toMatch(/^Bearer\s+/);
+      const authorization = route.request().headers()["authorization"] || "";
+      expect(authorization).toMatch(/^Bearer\s+/);
+      userAuthorizationHeaders.push(authorization);
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -36,7 +39,9 @@ test("production minified bundle completes authenticated Create Drive file with 
     if (url.pathname === "/api/upload-controlled-document") {
       const body = route.request().postDataJSON();
       gatewayCalls.push({ path: url.pathname, body });
-      expect(route.request().headers()["authorization"]).toMatch(/^Bearer\s+/);
+      const authorization = route.request().headers()["authorization"] || "";
+      expect(authorization).toMatch(/^Bearer\s+/);
+      userAuthorizationHeaders.push(authorization);
       expect(body.base64).toBeTruthy();
       expect(body.fileName).toBe("irpa-upload-runtime-fixture.pdf");
       return route.fulfill({
@@ -66,7 +71,9 @@ test("production minified bundle completes authenticated Create Drive file with 
     if (url.pathname === "/api/upload-controlled-document/register") {
       const body = route.request().postDataJSON();
       gatewayCalls.push({ path: url.pathname, body });
-      expect(route.request().headers()["authorization"]).toMatch(/^Bearer\s+/);
+      const authorization = route.request().headers()["authorization"] || "";
+      expect(authorization).toMatch(/^Bearer\s+/);
+      userAuthorizationHeaders.push(authorization);
       return route.fulfill({
         status: 200,
         contentType: "application/json",
@@ -142,7 +149,20 @@ test("production minified bundle completes authenticated Create Drive file with 
   }
   await expect(page.getByText(/Drive file ID: fixture-drive-file-id/)).toBeVisible({ timeout: 30000 });
   await expect(page.getByText(/PASS — Create Drive file/)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/PASS — Assign archive destination/)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/PASS — Create Firestore documents record/)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/PASS — Store archive registry link/)).toBeVisible({ timeout: 30000 });
   await expect(page.getByText(/Document uploaded successfully to Google Drive/)).toBeVisible({ timeout: 30000 });
+
+  expect(userAuthorizationHeaders).toHaveLength(3);
+  const userTokens = userAuthorizationHeaders.map(value => value.replace(/^Bearer\s+/i, ""));
+  expect(new Set(userTokens).size, "all Gateway steps must use the same signed-in user's ID token").toBe(1);
+  const tokenParts = userTokens[0].split(".");
+  expect(tokenParts).toHaveLength(3);
+  const tokenClaims = JSON.parse(Buffer.from(tokenParts[1], "base64url").toString("utf8"));
+  expect(tokenClaims.sub, "Authorization must carry a Firebase user identity").toBeTruthy();
+  expect(tokenClaims.iss).toMatch(/^https:\/\/securetoken\.google\.com\//);
+  expect(tokenClaims.aud, "Authorization token must be scoped to a Firebase project").toBeTruthy();
 
   const referenceErrors = pageErrors.filter(error => error.name === "ReferenceError");
   expect(referenceErrors, "any ReferenceError in the minified production bundle must fail the browser regression").toEqual([]);
