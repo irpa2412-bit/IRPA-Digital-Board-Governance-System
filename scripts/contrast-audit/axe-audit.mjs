@@ -21,8 +21,8 @@ function walk(dir,exts,acc=[]) {
 const sourceFiles=walk('src',['.js','.jsx','.ts','.tsx']);
 const pageFiles=sourceFiles.filter(p=>p.replaceAll('\\','/').startsWith('src/pages/'));
 const source=sourceFiles.map(p=>fs.readFileSync(p,'utf8')).join('\n');
-const apiKey=source.match(/apiKey\s*:\s*['"]([^'"]+)['"]/)?.[1]||'';
-const projectId=source.match(/projectId\s*:\s*['"]([^'"]+)['"]/)?.[1]||'';
+const apiKey=source.match(/VITE_FIREBASE_API_KEY\s*\|\|\s*['"]([^'"]+)['"]/)?.[1]||source.match(/AIza[0-9A-Za-z_-]{30,}/)?.[0]||'';
+const projectId=source.match(/VITE_FIREBASE_PROJECT_ID\s*\|\|\s*['"]([^'"]+)['"]/)?.[1]||'irpa-digital-board-governance';
 const routes=new Set(['/']);
 for(const m of source.matchAll(/<Route\b[^>]*\bpath\s*=\s*['"]([^'"]+)['"]/g)) {
   const p=m[1].trim();
