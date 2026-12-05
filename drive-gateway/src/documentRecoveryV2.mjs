@@ -2,6 +2,7 @@ import { buildSignedPdf } from "./pdf.mjs";
 import { sha256Hex, HttpError } from "./util.mjs";
 import { assessRecoveryEvidence } from "./signatureRecovery.mjs";
 import { buildUnarchivedCompletedCopy } from "./courtRecoveryCopy.mjs";
+import { resolveEnvelopeFinalisationEnvironment } from "./signing.mjs";
 
 const isOwner=(envelope,user)=>Boolean(user?.uid)&&[
   envelope?.createdBy,envelope?.createdByUid,envelope?.ownerUid
@@ -23,6 +24,7 @@ async function loadOwnerTrialEnvelope(ctx,user,envelopeId){
     error.code="RECOVERY_TRIAL_ONLY";
     throw error;
   }
+  await resolveEnvelopeFinalisationEnvironment(ctx,envelope);
   return envelope;
 }
 
@@ -68,6 +70,10 @@ export async function runDocumentRecoveryV2(ctx,user,operation,envelopeId){
     generatedAt:envelope.finalisationRecord?.generatedAt||envelope.completion?.completedAt||"NOT RECORDED",
     timezone:"East Africa Time (UTC+3)",steps:[],fieldChecks:[],
     summary:{passed:0,failed:0,notChecked:0,firstFailedStage:null}};
+  const storedStages=envelope.finalisationRecord?.stages;
+  const stageRecorded=storedStages&&typeof storedStages==="object"&&Object.keys(storedStages).length>0;
+  report.steps.push(stageRecorded?pass("FINALISATION_STAGE_RECORD"):fail("FINALISATION_STAGE_RECORD",Object.assign(new Error("FINALISATION_STAGE_NOT_RECORDED"),{code:"FINALISATION_STAGE_NOT_RECORDED"})));
+  stages.push(stageRecorded?pass("VERIFY_FINALISATION_STAGE"):fail("VERIFY_FINALISATION_STAGE",Object.assign(new Error("FINALISATION_STAGE_NOT_RECORDED"),{code:"FINALISATION_STAGE_NOT_RECORDED"})));
   const fields=(Array.isArray(envelope.fields)?envelope.fields:[]).filter(field=>[1,3].includes(Number(field?.page)));
   report.fieldChecks=fields.map(field=>({page:Number(field.page),fieldId:String(field.fieldId||"UNKNOWN_FIELD").slice(0,100),
     type:String(field.type||"Unknown"),rotation:Number(field.rotation||0),
