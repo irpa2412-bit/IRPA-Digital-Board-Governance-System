@@ -43,3 +43,9 @@ test("production Worker diagnostics reject a TRIAL envelope whose linked source 
  ctx.resolveEnvelopeDataEnvironment=async()=>"ACTUAL";
  await assert.rejects(()=>diagnoseFinalisation(ctx,{uid:"owner-1"},envelope.id),error=>error.status===409);
 });
+
+
+test("administrator flags do not grant finalisation diagnostic access to a non-owner",async()=>{
+ const {ctx}=await fixture();
+ await assert.rejects(()=>diagnoseFinalisation(ctx,{uid:"administrator",isAdmin:true,isOwner:true},"ENV-DRYRUN-001"),error=>error.status===403);
+});
