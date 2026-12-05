@@ -1888,8 +1888,8 @@ async function controlledDocumentUploadPolicyCheck(request, env) {
   try {
     const claims = await authenticateFirebaseRequest(request, env);
     step = "Resolve active institutional profile";
-    const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims, adminToken);
-    const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, await getFirestoreAdminAccessToken(env));
+    const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims, claims.token);
+    const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, claims.token);
     if (!memberRecord && !employeeRecord && !adminRecord?.fields?.active?.booleanValue) {
       return json({ ok: false, step, error: "An active IRPA member, employee or administrator profile is required for controlled document upload policy checks." }, 403, corsHeaders(request));
     }
@@ -3161,8 +3161,8 @@ async function sendRegistrationNumber(request, env) {
   const data = await request.json();
   const uid = cleanId(data.uid || claims.user_id);
   if (uid !== claims.user_id) return json({ok:false,error:"Registration-number email may only be requested for the authenticated account."},403,corsHeaders(request));
-  const member = await getFirestoreDocument(env, `members/${uid}`, adminToken);
-  const employee = await getFirestoreDocument(env, `employees/${uid}`, adminToken);
+  const member = await getFirestoreDocument(env, `members/${uid}`, claims.token);
+  const employee = await getFirestoreDocument(env, `employees/${uid}`, claims.token);
   const memberFields = member?.fields || {};
   const employeeFields = employee?.fields || {};
   const number = employeeFields.employeeNumber?.stringValue || memberFields.memberNumber?.stringValue || "";
