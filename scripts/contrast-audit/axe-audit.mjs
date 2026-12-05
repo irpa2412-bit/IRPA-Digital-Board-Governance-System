@@ -7,7 +7,6 @@ const outDir='docs/contrast-baseline';
 const shotDir=path.join(outDir,'screenshots');
 fs.mkdirSync(shotDir,{recursive:true});
 const baseUrl=process.env.CONTRAST_AUDIT_URL||'http://127.0.0.1:4173';
-const report={generatedAt:new Date().toISOString(),baseUrl,authStub:{attempted:true,identity:'contrast-audit@example.invalid',role:'Administrator',method:'Firebase local-persistence seed plus mocked Identity Toolkit/Secure Token/Firestore HTTP responses; no production credentials or data'},screensReached:[],screensNotReached:[],violations:[],errors:[]};
 
 function walk(dir,exts,acc=[]) {
   if(!fs.existsSync(dir)) return acc;
@@ -19,115 +18,218 @@ function walk(dir,exts,acc=[]) {
   return acc;
 }
 const sourceFiles=walk('src',['.js','.jsx','.ts','.tsx']);
-const pageFiles=sourceFiles.filter(p=>p.replaceAll('\\','/').startsWith('src/pages/'));
 const source=sourceFiles.map(p=>fs.readFileSync(p,'utf8')).join('\n');
+const appSource=fs.readFileSync('src/App.jsx','utf8');
 const apiKey=source.match(/apiKey\s*:\s*['"]([^'"]+)['"]/)?.[1]||'';
 const projectId=source.match(/projectId\s*:\s*['"]([^'"]+)['"]/)?.[1]||'';
-const routes=new Set(['/']);
-for(const m of source.matchAll(/<Route\b[^>]*\bpath\s*=\s*['"]([^'"]+)['"]/g)) {
-  const p=m[1].trim();
-  if(p.startsWith('/')&&!p.includes(':')&&!p.includes('*')) routes.add(p);
+
+// IRPA uses an in-app portal/module navigator, not URL-per-portal routing.
+// Read the actual NAV, PORTAL_ROLLER_GROUPS and CONFIGURED_MODULES definitions.
+const modules=new Set();
+const navBlock=appSource.match(/const NAV=\{([\s\S]*?)\};const PORTAL_CHILDREN=/);
+if(navBlock) {
+  for(const group of navBlock[1].matchAll(/[A-Z]+:\[([^\]]*)\]/g)) {
+    for(const item of group[1].matchAll(/"([^"]+)"/g)) modules.add(item[1]);
+  }
 }
-for(const m of source.matchAll(/\bpath\s*:\s*['"]([^'"]+)['"]/g)) {
-  const p=m[1].trim();
-  if(p.startsWith('/')&&!p.includes(':')&&!p.includes('*')) routes.add(p);
+const groupBlock=appSource.match(/const PORTAL_ROLLER_GROUPS=(\[[\s\S]*?\]);function sortNavigationItems/);
+if(groupBlock) for(const item of groupBlock[1].matchAll(/"([^"]+)"/g)) modules.add(item[1]);
+const configuredBlock=appSource.match(/const CONFIGURED_MODULES=\[([^\]]*)\]/);
+if(configuredBlock) for(const item of configuredBlock[1].matchAll(/"([^"]+)"/g)) modules.add(item[1]);
+if(!navBlock||!groupBlock||!configuredBlock) throw new Error('Could not parse one or more authoritative SPA navigation registries in src/App.jsx.');
+const portalModules=[...modules].filter(Boolean);
+const report={
+  generatedAt:new Date().toISOString(),
+  baseUrl,
+  routeModel:'SPA modules from src/App.jsx NAV, PORTAL_ROLLER_GROUPS and CONFIGURED_MODULES; no guessed URLs or API paths',
+  authStub:{attempted:true,identity:'contrast-audit@example.invalid',role:'Administrator',method:'test-only Vite response patch for src/firebase/auth.js observeAuthState; synthetic user supplied to the app bootstrap; no production credentials or records',patchApplied:false},
+  portalModules,
+  screensReached:[],
+  screensNotReached:[],
+  violations:[],
+  errors:[],
+  notMeasured:['Dynamic Department Portal Builder instances are Firestore-record-defined; the audit mocks Firestore empty and does not read production portal definitions.']
+};
+const tags=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'];
+async function runAxe(page,screen) {
+  if(!await page.evaluate(()=>Boolean(window.axe))) await page.addScriptTag({content:axe.source});
+  const result=await page.evaluate(async tags=>await window.axe.run(document,{runOnly:{type:'tag',values:tags}}),tags);
+  for(const v of result.violations) report.violations.push({
+    screen, id:v.id, impact:v.impact, description:v.description, help:v.help,
+    nodes:v.nodes.length,
+    targets:v.nodes.slice(0,40).map(n=>({target:n.target,summary:n.failureSummary}))
+  });
 }
-const moduleCandidates=[];
-for(const f of pageFiles) {
-  const base=path.basename(f).replace(/\.(?:jsx?|tsx?)$/,'');
-  if(/^(index|app|login|dashboard)$/i.test(base)) continue;
-  const slug=base.replace(/([a-z0-9])([A-Z])/g,'$1-$2').replace(/([A-Z])([A-Z][a-z])/g,'$1-$2').toLowerCase();
-  moduleCandidates.push({module:f,guess:'/'+slug});
-}
-const candidates=[...routes].map(route=>({route,source:'router'}));
-for(const item of moduleCandidates) if(!routes.has(item.guess)) candidates.push({route:item.guess,source:'page-module-guess',module:item.module});
-report.portalPageModules=pageFiles.length;
-report.routerPathsDiscovered=[...routes];
-report.candidateCount=candidates.length;
-report.limits=['Page-module URL guesses are exploratory only; a guessed URL is not treated as a confirmed route.','Firestore mock returns empty query/document data to avoid exposing or depending on real records; screens requiring populated records may remain gated.','Contrast findings from axe-core are automated evidence, not a substitute for manual review of gradients, images, hover/focus states, and dynamic content.'];
 
 let browser;
 try {
   browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+
+  // First audit the unauthenticated entry page at /, including its real labels.
+  const loginContext=await browser.newContext({viewport:{width:1440,height:1000},deviceScaleFactor:1});
+  const loginPage=await loginContext.newPage();
+  await loginPage.goto(baseUrl,{waitUntil:'domcontentloaded',timeout:15000});
+  await loginPage.waitForTimeout(900);
+  const loginVisible=await loginPage.locator('.auth-screen').count();
+  if(loginVisible) {
+    await loginPage.screenshot({path:path.join(shotDir,'00-sign-in.png'),fullPage:true,timeout:12000});
+    report.screensReached.push({screen:'Sign-in entry',route:'/',screenshot:'screenshots/00-sign-in.png',mode:'unauthenticated'});
+    await runAxe(loginPage,'/');
+  } else {
+    report.screensNotReached.push({screen:'Sign-in entry',route:'/',reason:'The unauthenticated entry did not render .auth-screen; it may have restored an existing browser session.'});
+  }
+  await loginContext.close();
+
+  // The authenticated context is synthetic and exists only in this Playwright harness.
   const context=await browser.newContext({viewport:{width:1440,height:1000},deviceScaleFactor:1});
   const page=await context.newPage();
-  await page.addInitScript(({apiKey,projectId})=>{
+  await page.addInitScript(({apiKey,projectId,portalModules})=>{
     const now=Date.now();
-    const payload={iss:'https://securetoken.google.com/'+(projectId||'audit-project'),aud:projectId||'audit-project',auth_time:Math.floor(now/1000),user_id:'contrast-audit-user',sub:'contrast-audit-user',iat:Math.floor(now/1000),exp:Math.floor(now/1000)+3600,email:'contrast-audit@example.invalid',email_verified:true,firebase:{identities:{email:['contrast-audit@example.invalid']},sign_in_provider:'custom'},role:'Administrator',roles:['Administrator']};
-    const enc=s=>btoa(unescape(encodeURIComponent(JSON.stringify(s)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
-    const token=enc({alg:'none',typ:'JWT'})+'.'+enc(payload)+'.audit-signature';
-    const user={uid:'contrast-audit-user',email:'contrast-audit@example.invalid',emailVerified:true,displayName:'Contrast Audit Fixture',isAnonymous:false,tenantId:null,providerData:[{providerId:'password',uid:'contrast-audit@example.invalid',displayName:'Contrast Audit Fixture',email:'contrast-audit@example.invalid',phoneNumber:null,photoURL:null}],stsTokenManager:{refreshToken:'audit-refresh-token',accessToken:token,expirationTime:now+3600000},createdAt:String(now),lastLoginAt:String(now),apiKey,appName:'[DEFAULT]'};
+    const user={
+      uid:'contrast-audit-user',
+      email:'contrast-audit@example.invalid',
+      emailVerified:true,
+      displayName:'Contrast Audit Fixture',
+      isAnonymous:false,
+      tenantId:null,
+      providerData:[],
+      getIdToken:async()=> 'audit-token',
+      getIdTokenResult:async()=>({claims:{admin:true,irpaRoles:['Administrator'],role:'Administrator'}})
+    };
+    const verification={};
+    for(const portal of portalModules) verification[portal]={
+      dataType:'governance',environment:'TRIAL',portal,verifiedAt:new Date(now).toISOString()
+    };
+    verification.Dashboard={dataType:'governance',environment:'TRIAL',portal:'Dashboard',verifiedAt:new Date(now).toISOString()};
     try {
-      localStorage.setItem('irpa-contrast-audit-fixture',JSON.stringify({uid:user.uid,email:user.email,role:'Administrator',active:true}));
-      sessionStorage.setItem('irpa-contrast-audit-session',JSON.stringify({authenticated:true,user}));
-      if(apiKey) localStorage.setItem('firebase:authUser:'+apiKey+':[DEFAULT]',JSON.stringify(user));
-      window.__IRPA_CONTRAST_AUDIT__={enabled:true,user,projectId,fixtureOnly:true};
+      sessionStorage.setItem('irpaPortalDataEntryVerifications',JSON.stringify(verification));
+      sessionStorage.setItem('irpaDataEnvironment','TRIAL');
+      sessionStorage.setItem('irpaIdentityDataEnvironment','ACTUAL');
+      sessionStorage.setItem('irpaDataEnvironmentTarget','Dashboard');
+      sessionStorage.setItem('irpaDataTypeVerified','governance');
+      sessionStorage.setItem('irpaDataEnvironmentSelectedAt',new Date(now).toISOString());
     } catch {}
-  },{apiKey,projectId});
+    window.__IRPA_CONTRAST_AUDIT__={enabled:true,user,projectId,fixtureOnly:true};
+  },{apiKey,projectId,portalModules});
+
+  // Intercept only the browser module response in this test context. The repository's
+  // production auth module and every production authorization check remain unchanged.
+  await page.route(url=>new URL(url).pathname.endsWith('/src/firebase/auth.js'),async route=>{
+    const response=await route.fetch();
+    const original=await response.text();
+    const patched=original.replace(
+      /return\s+onAuthStateChanged\(auth,\s*callback\);/,
+      'queueMicrotask(() => callback(window.__IRPA_CONTRAST_AUDIT__?.user || null)); return () => {};'
+    );
+    if(patched===original) {
+      report.errors.push('Auth fixture patch failed: observeAuthState return statement was not found in the Vite-transformed src/firebase/auth.js response.');
+      await route.fulfill({response});
+      return;
+    }
+    report.authStub.patchApplied=true;
+    await route.fulfill({response,body:patched});
+  });
+
   await page.route(/identitytoolkit\.googleapis\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({localId:'contrast-audit-user',email:'contrast-audit@example.invalid',displayName:'Contrast Audit Fixture',idToken:'audit-token',refreshToken:'audit-refresh-token',expiresIn:'3600',registered:true})}));
   await page.route(/securetoken\.googleapis\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({access_token:'audit-token',expires_in:'3600',token_type:'Bearer',refresh_token:'audit-refresh-token',user_id:'contrast-audit-user',project_id:projectId})}));
   await page.route(/firestore\.googleapis\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({documents:[],readTime:new Date().toISOString()})}));
   await page.route(/firebasestorage\.googleapis\.com/,route=>route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{code:404,message:'No audit fixture object'}})}));
 
-  let rootReady=false;
+  await page.goto(baseUrl,{waitUntil:'domcontentloaded',timeout:15000});
   try {
-    await page.goto(baseUrl,{waitUntil:'domcontentloaded',timeout:15000});
-    await page.waitForTimeout(1800);
-    const rootText=(await page.locator('#root').innerText({timeout:4000}).catch(()=>'' )).trim();
-    const rootUrl=new URL(page.url()).pathname;
-    rootReady=Boolean(rootText);
-    if(rootReady) {
-      await page.screenshot({path:path.join(shotDir,'00-entry-screen.png'),fullPage:true,timeout:15000});
-      report.screensReached.push({screen:'Entry / initial application screen',route:'/',actualPath:rootUrl,reason:'Application root rendered with audit fixture session',screenshot:'screenshots/00-entry-screen.png'});
-      await page.addScriptTag({content:axe.source});
-      const result=await page.evaluate(async()=>await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}}));
-      for(const v of result.violations) report.violations.push({route:'/',id:v.id,impact:v.impact,description:v.description,help:v.help,nodes:v.nodes.length,targets:v.nodes.slice(0,30).map(n=>({target:n.target,summary:n.failureSummary}))});
-    } else report.errors.push('The root page loaded but #root contained no rendered text.');
-  } catch(e) { report.errors.push('Root navigation failed: '+String(e.message||e)); }
+    await page.locator('.app-shell').waitFor({state:'visible',timeout:12000});
+  } catch {
+    const body=(await page.locator('#root').innerText({timeout:3000}).catch(()=>'' )).trim();
+    const reason=report.authStub.patchApplied
+      ?'Synthetic observeAuthState callback was patched, but the app shell did not appear; root text: '+body.slice(0,350)
+      :'Synthetic auth callback was not injected into the loaded Vite module; Firebase onAuthStateChanged remained the live observer.';
+    report.errors.push(reason);
+    for(const module of portalModules) report.screensNotReached.push({screen:module,route:'portal:'+module,reason});
+    await context.close();
+    throw new Error(reason);
+  }
 
-  let index=0;
-  for(const candidate of candidates) {
-    if(candidate.route==='/') continue;
+  // The root shell is the Dashboard entry in the authenticated SPA.
+  await page.screenshot({path:path.join(shotDir,'001-Dashboard.png'),fullPage:true,timeout:12000});
+  report.screensReached.push({screen:'Dashboard',route:'portal:Dashboard',screenshot:'screenshots/001-Dashboard.png',mode:'synthetic-admin'});
+  await runAxe(page,'Dashboard');
+
+  let index=1;
+  for(const module of portalModules) {
+    if(module==='Dashboard') continue;
     index++;
-    const label=candidate.module?path.basename(candidate.module):candidate.route;
-    const safe=String(label).replace(/[^a-z0-9_-]+/gi,'-').slice(0,70)||'screen';
     try {
-      await page.goto(new URL(candidate.route,baseUrl).toString(),{waitUntil:'domcontentloaded',timeout:9000});
-      await page.waitForTimeout(650);
-      const actualPath=new URL(page.url()).pathname;
-      const body=(await page.locator('#root').innerText({timeout:2500}).catch(()=>'' )).trim();
-      const loginVisible=/(sign in|log in|email address|password)/i.test(body)&&/(login|sign-in|auth)/i.test(actualPath+' '+body.slice(0,300));
-      const notFound=/(page not found|404 not found|no route matches)/i.test(body);
-      if(body&&actualPath===candidate.route&&!notFound&&!loginVisible) {
-        const shot='screenshots/'+String(index).padStart(3,'0')+'-'+safe+'.png';
-        await page.screenshot({path:path.join(outDir,shot),fullPage:true,timeout:12000}).catch(e=>report.errors.push('Screenshot '+candidate.route+': '+e.message));
-        await page.addScriptTag({content:axe.source});
-        const result=await page.evaluate(async()=>await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}}));
-        for(const v of result.violations) report.violations.push({route:candidate.route,id:v.id,impact:v.impact,description:v.description,help:v.help,nodes:v.nodes.length,targets:v.nodes.slice(0,30).map(n=>({target:n.target,summary:n.failureSummary}))});
-        report.screensReached.push({screen:label,route:candidate.route,actualPath,screenshot:shot,source:candidate.source});
-      } else {
-        let reason=!body?'No rendered #root content':actualPath!==candidate.route?'Redirected to '+actualPath:(notFound?'Route rendered a not-found state':(loginVisible?'Authentication gate remained visible despite audit fixture':'Route did not render a verifiable screen'));
-        report.screensNotReached.push({screen:label,route:candidate.route,reason,source:candidate.source});
+      await page.evaluate(name=>window.dispatchEvent(new CustomEvent('irpa:navigate',{detail:{module:name}})),module);
+      await page.waitForFunction(name=>
+        Array.from(document.querySelectorAll('.active-portal-content[data-active-portal-content]'))
+          .some(el=>el.getAttribute('data-active-portal-content')===name),
+        module,{timeout:8000}
+      );
+      await page.waitForTimeout(500);
+      const gateCount=await page.locator('[data-irpa-field-gate]').count();
+      if(gateCount) {
+        report.screensNotReached.push({screen:module,route:'portal:'+module,reason:'FieldEntryDataGate remained visible despite a TRIAL-only test fixture.'});
+        continue;
       }
+      const safe=module.replace(/[^a-z0-9_-]+/gi,'-').slice(0,64)||'portal';
+      const shot='screenshots/'+String(index).padStart(3,'0')+'-'+safe+'.png';
+      await page.screenshot({path:path.join(shotDir,shot),fullPage:true,timeout:12000}).catch(e=>report.errors.push('Screenshot '+module+': '+e.message));
+      report.screensReached.push({screen:module,route:'portal:'+module,screenshot:shot,mode:'synthetic-admin'});
+      await runAxe(page,module);
     } catch(e) {
-      report.screensNotReached.push({screen:label,route:candidate.route,reason:'Navigation/test error: '+String(e.message||e).slice(0,400),source:candidate.source});
+      report.screensNotReached.push({screen:module,route:'portal:'+module,reason:'SPA navigation or screen render failed: '+String(e.message||e).slice(0,350)});
     }
   }
   await context.close();
 } catch(e) {
-  report.errors.push('Browser launch or audit setup failed: '+String(e.message||e));
-  for(const c of candidates) if(c.route!=='/') report.screensNotReached.push({screen:c.module?path.basename(c.module):c.route,route:c.route,reason:'Audit setup failed before navigation: '+String(e.message||e),source:c.source});
+  if(!report.errors.some(x=>x===String(e.message||e))) report.errors.push('Browser audit failed: '+String(e.message||e));
 } finally {
   if(browser) await browser.close().catch(()=>{});
 }
+
 report.reachedCount=report.screensReached.length;
 report.notReachedCount=report.screensNotReached.length;
+report.candidateCount=report.screensReached.length+report.screensNotReached.length;
 report.violationCount=report.violations.length;
 report.axeNodeCount=report.violations.reduce((n,v)=>n+v.nodes,0);
-fs.writeFileSync(path.join(outDir,'axe-audit.json'),JSON.stringify(report,null,2)+'\n');
 const reachedRows=report.screensReached.map(s=>'| '+s.screen+' | '+s.route+' | reached | '+(s.screenshot||'—')+' |');
 const notRows=report.screensNotReached.map(s=>'| '+s.screen+' | '+s.route+' | '+s.reason.replace(/\|/g,'\\|')+' |');
-const violationRows=report.violations.map(v=>'| '+v.route+' | '+v.id+' | '+(v.impact||'unknown')+' | '+v.nodes+' | '+v.help.replace(/\|/g,'\\|')+' |');
-const md=['# Playwright + axe-core contrast baseline','','Generated: '+report.generatedAt,'','- Page modules discovered: **'+report.portalPageModules+'**','- Router paths discovered: **'+report.routerPathsDiscovered.length+'**','- Candidate screens tested: **'+report.candidateCount+'**','- Screens reached: **'+report.reachedCount+'**','- Screens not reached: **'+report.notReachedCount+'**','- axe violations: **'+report.violationCount+'**','- Affected axe nodes (capped at 30 targets per violation in JSON): **'+report.axeNodeCount+'**','', '## Authentication and fixtures','',report.authStub.method,'','This is a synthetic browser fixture only. It does not authenticate against production or prove server-side authorization. Firestore reads return empty fixture results; data-dependent screens may remain unavailable.','', '## Screens reached','','| Screen | Route | Result | Screenshot |','|---|---|---|---|',...reachedRows,'','## Screens not reached','','| Screen | Route | Reason |','|---|---|---|',...notRows,'','## axe-core findings','','| Route | Rule | Impact | Nodes | Help |','|---|---|---|---:|---|',...violationRows,'','## Errors and manual-review limitations','',...report.errors.map(e=>'- '+e),...report.limits.map(e=>'- '+e),''].join('\n');
+const violationRows=report.violations.map(v=>'| '+v.screen+' | '+v.id+' | '+(v.impact||'unknown')+' | '+v.nodes+' | '+v.help.replace(/\|/g,'\\|')+' |');
+const md=[
+  '# Playwright + axe-core contrast baseline','',
+  'Generated: '+report.generatedAt,'',
+  '- SPA modules in authoritative registry: **'+portalModules.length+'**',
+  '- Candidate screens tested (including sign-in): **'+report.candidateCount+'**',
+  '- Screens reached: **'+report.reachedCount+'**',
+  '- Screens not reached: **'+report.notReachedCount+'**',
+  '- axe violations: **'+report.violationCount+'**',
+  '- Affected axe nodes: **'+report.axeNodeCount+'**',
+  '- Auth fixture module patch applied: **'+report.authStub.patchApplied+'**',
+  '',
+  '## Authentication and route model','',
+  report.authStub.method,
+  '',
+  report.routeModel,
+  '',
+  'Firestore and Storage return empty synthetic fixture responses. No production credentials, user records or portal definitions are read.',
+  '',
+  '## Screens reached','',
+  '| Screen | SPA route | Result | Screenshot |','|---|---|---|---|',...reachedRows,
+  '',
+  '## Screens not reached','',
+  '| Screen | SPA route | Reason |','|---|---|---|',...notRows,
+  '',
+  '## axe-core findings','',
+  '| Screen | Rule | Impact | Nodes | Help |','|---|---|---|---:|---|',...violationRows,
+  '',
+  '## Not measured and manual-review limitations','',
+  ...report.notMeasured.map(x=>'- '+x),
+  '- Automated axe findings do not replace manual review of gradients, images, overlays, alpha compositing, focus/hover states, dynamic data and PDF previews.',
+  '',
+  '## Errors','',
+  ...report.errors.map(x=>'- '+x),
+  ''
+].join('\n');
+fs.writeFileSync(path.join(outDir,'axe-audit.json'),JSON.stringify(report,null,2)+'\n');
 fs.writeFileSync(path.join(outDir,'axe-audit.md'),md);
-console.log('Axe audit: reached '+report.reachedCount+', not reached '+report.notReachedCount+', violations '+report.violationCount);
+console.log('Axe audit: reached '+report.reachedCount+', not reached '+report.notReachedCount+', violations '+report.violationCount+', auth patch '+report.authStub.patchApplied);
