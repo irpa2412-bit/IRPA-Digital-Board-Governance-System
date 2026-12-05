@@ -133,7 +133,7 @@ export async function runDocumentRecoveryV2(ctx,user,operation,envelopeId){
   report.summary.passed=report.steps.filter(step=>step.status==="PASS").length;
   report.summary.failed=report.steps.filter(step=>step.status==="FAIL").length;
   report.summary.notChecked=report.steps.filter(step=>step.status==="NOT_CHECKED").length;
-  report.summary.firstFailedStage=report.steps.find(step=>step.status==="FAIL")?.stage||null;
+  report.summary.firstFailedStage=report.steps.find(step=>step.status==="FAIL")?.stageCode||null;
   const log=await persistLog(ctx,envelopeId,operation,sourceHash,stages,report.summary.failed?"FAIL":"PASS");
   report.recoveryAttempt=log;
   return report;
