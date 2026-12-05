@@ -108,3 +108,24 @@ test("V2 handles a partial recovery-log write and a duplicate request without du
   assert.equal((await f.ctx.meta.list("documentRecoveryLogs")).length,1);
   assert.deepEqual(f.writes.map(write=>write.collection||write.kind),["documentRecoveryLogs"]);
 });
+
+test("V2 preserved-copy hash mismatch matches the old failure code",async()=>{
+  const f=await fixture();
+  const pending=f.envelope.completion.archivePending;
+  pending.finalHash="0".repeat(64);
+  const current=await f.ctx.meta.get("envelopes",f.envelope.id);
+  await f.ctx.meta.update("envelopes",f.envelope.id,{completion:f.envelope.completion},{ifVersion:current._v});
+  f.writes.length=0;
+  await assert.rejects(()=>buildUnarchivedCompletedCopy(f.ctx,{uid:"owner-1"},f.envelope.id),error=>error.code==="HASH_MISMATCH");
+  await assert.rejects(()=>runDocumentRecoveryV2(f.ctx,{uid:"owner-1"},"completed-copy",f.envelope.id),error=>error.code==="HASH_MISMATCH");
+  assert.deepEqual(f.writes.map(write=>write.collection||write.kind),["documentRecoveryLogs"]);
+});
+
+test("V2 does not invoke cryptographic key custody or create cryptographic evidence",async()=>{
+  const f=await fixture({stageRecord:true});
+  f.ctx.crypto={keyProvider:{async getSignerKey(){throw new Error("must not be called");}}};
+  const report=await runDocumentRecoveryV2(f.ctx,{uid:"owner-1"},"diagnose",f.envelope.id);
+  assert.equal(report.steps.find(step=>step.stage==="CERTIFICATE").status,"NOT_CHECKED");
+  assert.equal(f.writes.some(write=>write.collection==="cryptographicEvidence"),false);
+  assert.equal(f.writes.every(write=>write.collection==="documentRecoveryLogs"),true);
+});
