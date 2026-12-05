@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feat/platform-wide-contrast-standard-20261205
+      - feat/contrast-standard-followup-20261205
 
 permissions:
   contents: read
