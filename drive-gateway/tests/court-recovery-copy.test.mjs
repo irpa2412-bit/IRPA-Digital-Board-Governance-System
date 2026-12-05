@@ -97,3 +97,11 @@ test("completed-copy lookup reads Firestore signatureEnvelopes through Gateway c
  assert.equal(f.getReads(),1);
  assert.equal(f.getWrites(),0);
 });
+
+
+test("administrator flags do not grant completed-copy access to a non-owner",async()=>{
+ const f=await fixture();
+ await assert.rejects(()=>buildUnarchivedCompletedCopy(f.ctx,{uid:"administrator",isAdmin:true,isOwner:true},f.envelope.id),e=>e.status===403);
+ assert.equal(f.getReads(),0);
+ assert.equal(f.getWrites(),0);
+});
