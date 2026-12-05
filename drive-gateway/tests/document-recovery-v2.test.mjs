@@ -34,7 +34,7 @@ async function fixture({ owner = "owner-1", environment = "TRIAL", stageRecord =
     assessRecoveryEvidence: async () => ({
       auditChain: { status: "VERIFIED" }, sourceHashStatus: "VERIFIED",
       finalisationRecord: stageRecord ? { latestStage: "ARCHIVE", stages: { ARCHIVE: { status: "FAILED" } } } : { latestStage: null, stages: {} },
-      stampSlots: [{ fieldId: "F1", page: 1, status: "VERIFIED_EXISTING" }]
+      stampSlots: Array.from({ length: 12 }, (_, index) => ({ fieldId: "F" + (index + 1), page: index < 6 ? 1 : 3, status: "VERIFIED_EXISTING" }))
     }),
     buildUnarchivedCompletedCopy: async () => ({ bytes: new Uint8Array(bytes), hash, generatedAt: "2026-12-01T00:00:00.000Z" }),
     buildEmergencyRetrieval: async () => ({ ok: true, bytes: new Uint8Array(bytes), outputHash: hash, label: "UNARCHIVED COPY; NOT COMPLETED" }),
