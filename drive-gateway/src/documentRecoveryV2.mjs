@@ -274,7 +274,7 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       }
       if (pathname.endsWith("/completed-copy.pdf")) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_ARCHIVE_PENDING", "VERIFY_INPUT_BYTES", "RETURN_RESULT", "VERIFY_OUTPUT_HASH"];
-        const attempt = await perform(ctx, user, id, "completed-copy", null, request, plan, async (stage, envelope) => {
+        const attempt = await perform(ctx, user, id, "completed-copy", null, request, plan, async (stage, envelope, results) => {
           if (stage === "READ_ARCHIVE_PENDING" && !envelope.completion?.archivePending?.createdAt) throw Object.assign(new Error("The preserved copy has no recorded creation metadata; refusing to generate a timestamp."), { code: "PRESERVED_COPY_TIMESTAMP_MISSING" });
           if (stage === "VERIFY_INPUT_BYTES") {
             const copy = await operations.buildUnarchivedCompletedCopy(ctx, user, id);
@@ -298,7 +298,7 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       }
       if (emergency) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "VERIFY_AUDIT_CHAIN", "VERIFY_SOURCE_HASH", "VERIFY_STAMP_EVIDENCE", "BUILD_EMERGENCY_COPY", "VERIFY_EMERGENCY_OUTPUT"];
-        const attempt = await perform(ctx, user, id, "emergency-retrieval", null, request, plan, async (stage) => {
+        const attempt = await perform(ctx, user, id, "emergency-retrieval", null, request, plan, async (stage, envelope, results) => {
           if (stage === "BUILD_EMERGENCY_COPY") {
             const result = await operations.buildEmergencyRetrieval(ctx, user, id);
             if (!result.ok) throw Object.assign(new Error(result.errorClass || "Emergency retrieval failed."), { code: result.failureCode || "EMERGENCY_RETRIEVAL_FAILED" });
@@ -325,7 +325,7 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       return json({ ok: false, code: "NOT_FOUND" }, 404, corsHeaders(request));
     } catch (error) {
       const status = Number(error?.status) || 500;
-      const body = { ok: false, code: error?.code || "RECOVERY_V2_FAILED", error: String(error?.message || "Recovery failed.") };
+      const body = { ok: false, code: error?.code || "RECOVERY_V2_FAILED", error: safeError(error).message };
       if (error?.attemptKey) body.attemptKey = error.attemptKey;
       if (error?.stages) body.stages = error.stages;
       return json(body, status, corsHeaders(request));
