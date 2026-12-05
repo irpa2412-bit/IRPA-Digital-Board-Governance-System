@@ -32,8 +32,15 @@ jobs:
         run: |
           npm install --no-save --package-lock=false @playwright/test@1.56.1
           npx playwright install --with-deps chromium
+      - name: Install isolated fixture dependency
+        run: npm install --prefix functions --no-save --package-lock=false firebase-admin@^13.5.0
       - name: Run authenticated audit on built bundle
-        run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs --test-dir=. tests/readability-audit.spec.mjs --workers=1"
+        run: |
+          cat > readability-playwright.config.mjs <<'EOF'
+          import base from "./playwright.authenticated-governance.config.mjs";
+          export default { ...base, testDir: ".", testMatch: ["tests/readability-audit.spec.mjs"] };
+          EOF
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=readability-playwright.config.mjs --workers=1"
       - name: Commit report to audit branch
         if: success()
         run: |
