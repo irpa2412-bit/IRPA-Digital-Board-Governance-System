@@ -7,7 +7,7 @@ const outDir='docs/contrast-baseline';
 const shotDir=path.join(outDir,'screenshots');
 fs.mkdirSync(shotDir,{recursive:true});
 const baseUrl=process.env.CONTRAST_AUDIT_URL||'http://127.0.0.1:4173';
-const report={generatedAt:new Date().toISOString(),baseUrl,authStub:{attempted:true,identity:'contrast-audit@example.invalid',role:'Administrator',method:'Firebase IndexedDB + local-persistence seed, mocked Identity Toolkit/Secure Token/Firestore and Cloudflare Worker API responses; no production credentials or data'},screensReached:[],screensNotReached:[],violations:[],errors:[]};
+const report={generatedAt:new Date().toISOString(),baseUrl,authStub:{attempted:true,identity:'contrast-audit@example.invalid',role:'Administrator',method:'Build-scoped synthetic Administrator identity via observeAuthState; mocked Firestore and Cloudflare Worker API responses; no production credentials or data'},screensReached:[],screensNotReached:[],violations:[],errors:[]};
 
 function walk(dir,exts,acc=[]) {
   if(!fs.existsSync(dir)) return acc;
@@ -127,7 +127,7 @@ try {
           report.screensNotReached.push({screen:moduleName,route:'app-navigation:'+moduleName,reason:'Module navigation control is not available to the synthetic Administrator fixture',source:'app-navigation'});
           continue;
         }
-        await navButton.click({timeout:2500});
+        await navButton.click({timeout:5000,force:true});
         await page.waitForTimeout(500);
         const body=(await page.locator('#root').innerText({timeout:2500}).catch(()=>'' )).trim();
         if(!body || /email address|sign in securely/i.test(body.slice(0,400))) {
