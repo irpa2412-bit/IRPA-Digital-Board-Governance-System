@@ -13,10 +13,11 @@ async function createState() {
     events: [{ type: "signer.signed", hash: "immutable-audit-hash" }]
   });
   await baseMeta.create("documents", "DOC-WORKER-V2", { id: "DOC-WORKER-V2", primaryStorageId: "source-1" });
-  const writes = [];
+  const metaCalls = [], storageCalls = [], firestoreCalls = [], writes = [], firestoreWrites = [];
   const meta = {};
   for (const method of ["get", "list", "create", "update", "delete"]) {
     meta[method] = async (...args) => {
+      metaCalls.push({ method, collection: args[0] });
       if (["create", "update", "delete"].includes(method)) writes.push({ adapter: "meta", method, collection: args[0] });
       return baseMeta[method](...args);
     };
@@ -24,27 +25,26 @@ async function createState() {
   const storage = {};
   for (const method of ["get", "put", "delete"]) {
     storage[method] = async (...args) => {
+      storageCalls.push({ method });
       if (["put", "delete"].includes(method)) writes.push({ adapter: "storage", method });
       return baseStorage[method](...args);
     };
   }
-  const firestoreWrites = [];
-  const firestore = {
-    async get() { return null; },
-    async create() { firestoreWrites.push("create"); },
-    async set() { firestoreWrites.push("set"); },
-    async update() { firestoreWrites.push("update"); },
-    async delete() { firestoreWrites.push("delete"); }
-  };
+  const firestore = {};
+  for (const method of ["get", "create", "set", "update", "delete"]) {
+    firestore[method] = async (...args) => {
+      firestoreCalls.push({ method });
+      if (["create", "set", "update", "delete"].includes(method)) firestoreWrites.push({ method });
+      return null;
+    };
+  }
   const ctx = { meta, storage, firestore, env: { IRPA_ENVIRONMENT: "trial" } };
   const operations = {
     getRecoveryQueue: async () => ({ ok: true, items: [] }),
     loadEnvelope: async (_ctx, id) => meta.get("envelopes", id),
     assessRecoveryEvidence: async () => ({
-      auditChain: { status: "VERIFIED" },
-      sourceHashStatus: "VERIFIED",
-      finalisationRecord: { latestStage: null, stages: {} },
-      stampSlots: []
+      auditChain: { status: "VERIFIED" }, sourceHashStatus: "VERIFIED",
+      finalisationRecord: { latestStage: null, stages: {} }, stampSlots: []
     }),
     buildUnarchivedCompletedCopy: async () => { throw new Error("not used by diagnosis"); },
     buildEmergencyRetrieval: async () => { throw new Error("not used by diagnosis"); },
@@ -54,10 +54,9 @@ async function createState() {
     authenticateFirebaseRequest: async () => ({ user_id: "worker-owner" }),
     buildContext: async () => ctx,
     json: (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers }),
-    corsHeaders: () => ({}),
-    operations
+    corsHeaders: () => ({}), operations
   });
-  return { baseMeta, router, writes, firestoreWrites };
+  return { baseMeta, router, metaCalls, storageCalls, firestoreCalls, writes, firestoreWrites };
 }
 async function state() {
   if (!statePromise) statePromise = createState();
@@ -68,6 +67,11 @@ export default {
     const path = new URL(request.url).pathname;
     if (path === "/health") return new Response("ok");
     const current = await state();
+    if (path === "/__test/state") return Response.json({
+      metaCalls: current.metaCalls, storageCalls: current.storageCalls,
+      firestoreCalls: current.firestoreCalls, writes: current.writes,
+      firestoreWrites: current.firestoreWrites
+    });
     const response = await current.router(request, { ...env, IRPA_DOCUMENT_RECOVERY_V2_ENABLED: "true" }, path);
     if (response) return response;
     return Response.json({ ok: false, error: "No route" }, { status: 404 });
