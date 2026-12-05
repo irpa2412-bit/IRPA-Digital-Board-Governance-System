@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDocumentRecoveryV2Router } from "../src/documentRecoveryV2.mjs";
+import { createSignatureRecoveryRouter } from "../src/signatureRecovery.mjs";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 import { sha256Hex } from "../src/util.mjs";
 
@@ -180,4 +181,24 @@ test("completed-copy endpoint refuses missing creation metadata instead of creat
   const response = await request(makeRouter(f), "/api/recovery/envelopes/ENV-TRIAL/completed-copy.pdf");
   assert.equal(response.status, 409);
   assert.equal((await response.json()).code, "PRESERVED_COPY_TIMESTAMP_MISSING");
+});
+
+test("existing recovery router dispatches V2 only when the feature flag is enabled", async () => {
+  const f = await fixture();
+  const router = createSignatureRecoveryRouter({
+    authenticateFirebaseRequest: async () => ({ user_id: "owner-1", token: "test-token" }),
+    getFirestoreDocument: async () => null,
+    buildContext: async () => f.ctx,
+    json: (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers }),
+    corsHeaders: () => ({})
+  });
+  const path = "/api/recovery/envelopes/ENV-TRIAL/evidence";
+  const off = await router(new Request("https://worker.test" + path), {}, path);
+  assert.equal(off.status, 200);
+  const on = await router(new Request("https://worker.test" + path), { IRPA_DOCUMENT_RECOVERY_V2_ENABLED: "true" }, path);
+  assert.equal(on.status, 200);
+  const body = await on.json();
+  assert.equal(body.v2, undefined);
+  assert.ok(body.attemptKey);
+  assert.ok(body.stages.length > 0);
 });
