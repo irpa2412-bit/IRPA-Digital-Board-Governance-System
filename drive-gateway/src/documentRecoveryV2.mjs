@@ -216,7 +216,7 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       if (pathname.endsWith("/archive-again")) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "READ_ARCHIVE_PENDING", "LOOKUP_ARCHIVE_DESTINATION", "VERIFY_INPUT_BYTES", "WRITE_ARCHIVE", "READ_BACK_ARCHIVE", "VERIFY_OUTPUT_HASH"];
         let archived;
-        const attempt = await perform(ctx, user, id, "archive-again", null, request, plan, async (stage, envelope) => {
+        const attempt = await perform(ctx, user, id, "archive-again", null, request, plan, async (stage, envelope, results) => {
           if (stage === "READ_ARCHIVE_PENDING") {
             const pending = envelope.completion?.archivePending;
             if (!pending?.storageId || !/^[a-f0-9]{64}$/i.test(String(pending.finalHash || ""))) throw Object.assign(new Error("The envelope has no valid archivePending storage reference and SHA-256."), { code: "ARCHIVE_PENDING_MISSING" });
