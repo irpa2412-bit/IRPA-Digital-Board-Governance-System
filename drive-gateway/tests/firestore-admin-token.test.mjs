@@ -36,8 +36,8 @@ test("signature asset and completed archive use the Worker admin token", () => {
   assert.ok(!completed.includes("claims.token"));
 });
 
-test("signing and Drive route helpers do not receive the caller token", () => {
-  const names = ["upload", "reconcileSignatureDocumentIds", "controlledDocumentUploadPolicyCheck", "uploadControlledDocument", "download", "downloadSignatureFile", "finalizeSignatureProfileArchives", "ensureSignatureProfileFolder", "provisionDocumentArchive", "ensureSignedDocumentArchive", "deleteDriveFile", "sendSignatureInvitation"];
+test("non-upload signing and Drive route helpers do not receive the caller token", () => {
+  const names = ["reconcileSignatureDocumentIds", "download", "downloadSignatureFile", "finalizeSignatureProfileArchives", "ensureSignatureProfileFolder", "provisionDocumentArchive", "ensureSignedDocumentArchive", "deleteDriveFile", "sendSignatureInvitation"];
   for (const name of names) {
     const start = source.indexOf("async function " + name + "(");
     if (start < 0) continue;
@@ -52,6 +52,14 @@ test("signing and Drive route helpers do not receive the caller token", () => {
   assert.ok(!lifecycle.includes("deps.getFirestoreDocument(env, \"documents/\"+cleanId(documentId), claims.token)"));
   assert.ok(!lifecycle.includes("deps.updateFirestoreDocument(env, \"documents/\"+cleanId(documentId), claims.token"));
   assert.ok(lifecycle.includes("deps.getFirestoreAdminAccessToken(env)"));
+});
+
+test("upload and registration-number routes use the authenticated caller token for self-profile reads", () => {
+  for (const name of ["upload", "controlledDocumentUploadPolicyCheck", "uploadControlledDocument", "sendRegistrationNumber"]) {
+    const route = routeSource(name, name === "upload" ? "uploadControlledDocument" : name === "controlledDocumentUploadPolicyCheck" ? "uploadControlledDocument" : name === "uploadControlledDocument" ? "reconcileSignatureDocumentIds" : "sendRegistrationNumber");
+    assert.ok(route.includes("claims.token"), name + " must use the verified user's ID token");
+    assert.ok(!route.includes("adminToken"), name + " must not rely on an undeclared or elevated token variable");
+  }
 });
 
 test("administrator, owner, current and earlier signers retain authorised views; stranger is refused", () => {
