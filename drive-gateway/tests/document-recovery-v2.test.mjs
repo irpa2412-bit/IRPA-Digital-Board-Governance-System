@@ -202,3 +202,26 @@ test("existing recovery router dispatches V2 only when the feature flag is enabl
   assert.ok(body.attemptKey);
   assert.ok(body.stages.length > 0);
 });
+
+test("concurrent double-click is rejected while the first attempt owns the idempotency key", async () => {
+  const f = await fixture();
+  const objects = new Map();
+  let releaseLookup, signalLookup;
+  const lookupGate = new Promise(resolve => { releaseLookup = resolve; });
+  const lookupEntered = new Promise(resolve => { signalLookup = resolve; });
+  f.ctx.recoveryArchive = {
+    async lookup(key) { signalLookup(); await lookupGate; return objects.has(key) ? [key] : []; },
+    async put({ key, bytes: input }) { objects.set(key, new Uint8Array(input)); return key; },
+    async read(key) { return objects.has(key) ? new Uint8Array(objects.get(key)) : null; }
+  };
+  const router = makeRouter(f);
+  const headers = { "x-irpa-recovery-idempotency-key": "concurrent-double-click" };
+  const firstPromise = request(router, "/api/recovery/envelopes/ENV-TRIAL/archive-again", { method: "POST", headers });
+  await lookupEntered;
+  const second = await request(router, "/api/recovery/envelopes/ENV-TRIAL/archive-again", { method: "POST", headers });
+  assert.equal(second.status, 409);
+  assert.equal((await second.json()).code, "RECOVERY_ATTEMPT_IN_PROGRESS");
+  releaseLookup();
+  const first = await firstPromise;
+  assert.equal(first.status, 200, await first.clone().text());
+});
