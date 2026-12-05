@@ -13,6 +13,21 @@ test("controlled upload Gateway identity lookup uses only the authenticated Fire
   assert.match(route, /getFirestoreDocument\(env, \`adminProfiles\/\$\{claims\.user_id\}\`, claims\.token\)/);
   assert.doesNotMatch(route, /\badminToken\b/, "no elevated token variable may be referenced in the controlled upload route");
 });
+test("upload policy check and registration-number lookup also use the caller's ID token", async () => {
+  const worker = await read("../src/index.js");
+  for (const signature of [
+    "async function controlledDocumentUploadPolicyCheck(request, env) {",
+    "async function sendRegistrationNumber(request, env) {"
+  ]) {
+    const start = worker.indexOf(signature);
+    const end = worker.indexOf("\nasync function ", start + 1);
+    assert.ok(start >= 0 && end > start, signature);
+    const route = worker.slice(start, end);
+    assert.doesNotMatch(route, /\badminToken\b/);
+    assert.match(route, /claims\.token/);
+  }
+});
+
 test("shared institutional profile resolver defaults to the verified user's ID token", async () => {
   const worker = await read("../src/index.js");
   assert.match(worker, /async function getInstitutionalProfileForUser\(env, claims, token = claims\?\.token\)/);
