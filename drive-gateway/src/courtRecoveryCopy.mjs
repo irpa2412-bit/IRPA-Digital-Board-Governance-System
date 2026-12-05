@@ -50,7 +50,7 @@ export async function buildUnarchivedCompletedCopy(ctx,user,envelopeId) {
     throw recoveryError("HASH_MISMATCH","The preserved PDF does not match both recorded SHA-256 values.");
   return {
     bytes,hash,recordedHash:preservedHash,comparison:"MATCH",
-    generatedAt:pending.createdAt||ctx.now().toISOString(),
+    generatedAt:pending.createdAt||"NOT RECORDED",
     fileName:pending.fileName||"unarchived-completed-copy.pdf",
     environment:pending.environment
   };
