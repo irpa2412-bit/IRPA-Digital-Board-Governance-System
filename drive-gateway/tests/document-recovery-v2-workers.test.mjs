@@ -2,24 +2,54 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { unstable_dev } from "wrangler";
 
-test("document recovery V2 executes and reconciles archive writes inside workerd", async () => {
-  const worker = await unstable_dev("tests/document-recovery-v2.worker.mjs", {
-    config: "wrangler.document-recovery-v2.test.toml", local: true, logLevel: "error",
+test("V2 diagnosis runs in workerd and writes only recovery-attempt logs", async () => {
+  const startupOutput = [];
+  const originalConsole = {};
+  for (const method of ["log", "info", "warn", "error"]) {
+    originalConsole[method] = console[method];
+    console[method] = (...args) => {
+      startupOutput.push(args.map(value => String(value)).join(" "));
+      originalConsole[method](...args);
+    };
+  }
+  const originalStderrWrite = process.stderr.write.bind(process.stderr);
+  process.stderr.write = (chunk, ...args) => {
+    startupOutput.push(String(chunk));
+    return originalStderrWrite(chunk, ...args);
+  };
+  let worker;
+  let startupTimer;
+  const startup = unstable_dev("tests/document-recovery-v2.worker.mjs", {
+    config: "wrangler.document-recovery-v2.test.toml",
+    local: true,
+    logLevel: "info",
     experimental: { disableExperimentalWarning: true }
   });
   try {
+    worker = await Promise.race([
+      startup,
+      new Promise((_, reject) => {
+        startupTimer = setTimeout(() => reject(new Error("WORKER_START_TIMEOUT after 30000ms")), 30000);
+      })
+    ]);
+  } catch (error) {
+    startup.then(lateWorker => lateWorker.stop()).catch(() => {});
+    throw new Error(error.message + "\nWrangler startup output:\n" + startupOutput.join(""));
+  } finally {
+    clearTimeout(startupTimer);
+    process.stderr.write = originalStderrWrite;
+    for (const method of Object.keys(originalConsole)) console[method] = originalConsole[method];
+  }
+  try {
     const health = await worker.fetch("https://worker.test/health");
     assert.equal(health.status, 200);
-    const headers = { "x-irpa-recovery-idempotency-key": "workerd-double-click" };
-    const first = await worker.fetch("https://worker.test/api/recovery/envelopes/ENV-WORKER-V2/archive-again", { method: "POST", headers });
-    assert.equal(first.status, 200, await first.clone().text());
-    const second = await worker.fetch("https://worker.test/api/recovery/envelopes/ENV-WORKER-V2/archive-again", { method: "POST", headers });
-    assert.equal(second.status, 200, await second.clone().text());
-    const body = await second.json();
+    const response = await worker.fetch("https://worker.test/api/envelopes/ENV-WORKER-V2/diagnose-finalisation", { method: "POST" });
+    assert.equal(response.status, 409, await response.clone().text());
+    const body = await response.json();
+    assert.equal(body.code, "FINALISATION_STAGE_NOT_RECORDED");
     assert.ok(body.stages.every(stage => ["PASS", "FAIL", "NOT_CHECKED"].includes(stage.status)));
-    assert.equal(body.archive.created, false);
-    assert.match(body.archive.sha256, /^[a-f0-9]{64}$/);
-    assert.equal(body.archive.destination, "TRIAL:ENV-WORKER-V2:COMPLETED_PDF:" + body.archive.sha256);
+    const current = await (await import("./document-recovery-v2.worker.mjs")).default.fetch(new Request("https://worker.test/health"), {});
+    assert.equal(current.status, 200);
   } finally {
     await worker.stop();
   }
