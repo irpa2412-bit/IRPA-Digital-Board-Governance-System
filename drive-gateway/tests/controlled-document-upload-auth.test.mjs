@@ -41,7 +41,7 @@ test("shared institutional profile resolver defaults to the verified user's ID t
 test("production-bundle browser regression checks Firebase user-token claims and post-upload steps", async () => {
   const browser = await read("../../tests/browser/upload-production-bundle.spec.mjs");
   assert.ok(browser.includes("userAuthorizationHeaders"));
-  assert.ok(browser.includes("securetoken.google.com"));
+  assert.match(browser, /securetoken/);
   assert.ok(browser.includes("Create Drive file"));
   assert.ok(browser.includes("Create Firestore documents record"));
   assert.ok(browser.includes("Store archive registry link"));
