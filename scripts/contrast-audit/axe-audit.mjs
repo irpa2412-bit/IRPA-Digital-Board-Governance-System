@@ -34,7 +34,7 @@ report.portalPageModules=pageFiles.length;
 report.portalModulesDiscovered=moduleCandidates;
 report.routerPathsDiscovered=[...routes];
 report.candidateCount=candidates.length+moduleCandidates.length;
-report.limits=['Portal modules are opened through the application's actual navigation controls; page-module filenames are not treated as URL routes.','Firestore mock returns empty query/document data to avoid exposing or depending on real records; screens requiring populated records may remain gated.','Contrast findings from axe-core are automated evidence, not a substitute for manual review of gradients, images, hover/focus states, and dynamic content.'];
+report.limits=["Portal modules are opened through the application's actual navigation controls; page-module filenames are not treated as URL routes.","Firestore and Cloudflare Worker calls are intercepted and return synthetic fixtures; data-dependent screens may remain gated.","Contrast findings from axe-core are automated evidence, not a substitute for manual review of gradients, images, hover/focus states, and dynamic content."];
 
 let browser;
 try {
