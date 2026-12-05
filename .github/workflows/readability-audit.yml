@@ -1,0 +1,56 @@
+name: Readability contrast audit (non-required)
+on:
+  push:
+    branches: [fix/readability-contrast]
+    paths:
+      - "tests/readability-audit.playwright.mjs"
+      - ".github/workflows/readability-audit.yml"
+permissions:
+  contents: read
+jobs:
+  audit:
+    name: Readability contrast audit (390x844 light and dark)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GCLOUD_PROJECT: demo-irpa-dgbs
+      VITE_USE_FIREBASE_EMULATORS: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm --prefix functions install --omit=dev
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Run authenticated production-bundle readability audit
+        run: >-
+          npx firebase emulators:exec --config firebase.emulator.test.json
+          --only auth,firestore --project demo-irpa-dgbs
+          "node scripts/seed-authenticated-browser-fixture.cjs &&
+          node tests/readability-audit.playwright.mjs"
+      - name: Publish readability audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: readability-audit-report
+          path: docs/reports/readability-audit.md
+          if-no-files-found: error
+          retention-days: 14
+      - name: Add audit summary to workflow run
+        if: always()
+        run: |
+          if [ -f docs/reports/readability-audit.md ]; then
+            {
+              echo "## Readability audit summary"
+              sed -n '1,24p' docs/reports/readability-audit.md
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
