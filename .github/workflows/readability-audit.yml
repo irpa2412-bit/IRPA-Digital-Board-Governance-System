@@ -6,7 +6,7 @@ on:
       - "tests/readability-audit.playwright.mjs"
       - ".github/workflows/readability-audit.yml"
 permissions:
-  contents: read
+  contents: write
 jobs:
   audit:
     name: Readability contrast audit (390x844 light and dark)
@@ -37,6 +37,39 @@ jobs:
           --only auth,firestore --project demo-irpa-dgbs
           "node scripts/seed-authenticated-browser-fixture.cjs &&
           node tests/readability-audit.playwright.mjs"
+      - name: Commit report through GitHub Git Data API
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          EXPECTED_HEAD: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import base64, json, os, urllib.parse, urllib.request
+          api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
+          repo = os.environ["REPOSITORY"]
+          branch = os.environ["BRANCH"]
+          expected = os.environ["EXPECTED_HEAD"]
+          token = os.environ["GH_TOKEN"]
+          def request(method, path, payload=None):
+              data = None if payload is None else json.dumps(payload).encode()
+              req = urllib.request.Request(api + path, data=data, method=method, headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+              with urllib.request.urlopen(req) as response:
+                  return json.load(response)
+          ref_path = "/repos/" + repo + "/git/ref/heads/" + urllib.parse.quote(branch, safe="")
+          ref = request("GET", ref_path)
+          if ref["object"]["sha"] != expected:
+              raise RuntimeError("Branch head moved; refusing to publish an audit report against a stale head.")
+          parent = request("GET", "/repos/" + repo + "/git/commits/" + expected)
+          with open("docs/reports/readability-audit.md", "rb") as report:
+              encoded = base64.b64encode(report.read()).decode()
+          blob = request("POST", "/repos/" + repo + "/git/blobs", {"content": encoded, "encoding": "base64"})
+          tree = request("POST", "/repos/" + repo + "/git/trees", {"base_tree": parent["tree"]["sha"], "tree": [{"path": "docs/reports/readability-audit.md", "mode": "100644", "type": "blob", "sha": blob["sha"]}]})
+          commit = request("POST", "/repos/" + repo + "/git/commits", {"message": "docs: publish authenticated readability audit report", "tree": tree["sha"], "parents": [expected]})
+          request("PATCH", ref_path, {"sha": commit["sha"], "force": False})
+          print("Published docs/reports/readability-audit.md via GitHub Git Data API commit " + commit["sha"])
+          PY
       - name: Publish readability audit report
         if: always()
         uses: actions/upload-artifact@v4
