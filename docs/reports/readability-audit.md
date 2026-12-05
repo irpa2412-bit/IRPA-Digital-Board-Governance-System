@@ -5,11 +5,11 @@
 - Colour schemes: light and dark
 - Session: existing Firebase Emulator administrator fixture
 - Routes visited: 92 / 92
-- Visible text elements measured: 11467
-- Numeric contrast results: 9404
-- Unknown contrast (opacity/gradient/image/unparseable): 2063
-- Effective opacity below 0.75: 1
-- Computed near-equal foreground/background pairs (≤1.5:1): 1190
+- Visible text elements measured: 12114
+- Numeric contrast results: 9909
+- Unknown contrast (opacity/gradient/image/unparseable): 2205
+- Effective opacity below 0.75: 2
+- Computed near-equal foreground/background pairs (≤1.5:1): 1219
 - CSS rules with explicit near-equal colour/background (≤1.5:1): 0
 
 ## Contrast results ranked worst first
@@ -18,13 +18,24 @@
 |---|---|---|---|---|---:|---:|
 | Procurement | Procurement Portal [light] | span :: "All ten stages stay visible" | rgb(244, 248, 246) | rgb(245,247,251) | 1.00:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | span :: "All ten stages stay visible" | rgb(244, 248, 246) | rgb(245,247,251) | 1.00:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "IRPA Browser Fixture Administrator" | rgb(244, 248, 246) | rgb(244,247,250) | 1.00:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | small :: "Applications at or above the 75% threshold" | rgb(244, 248, 246) | rgb(244,247,250) | 1.00:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | small :: "Authorised financial requests" | rgb(244, 248, 246) | rgb(244,247,250) | 1.00:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | small :: "Approved requests awaiting posting" | rgb(244, 248, 246) | rgb(244,247,250) | 1.00:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "IRPA Browser Fixture Administrator" | rgb(244, 248, 246) | rgb(244,247,250) | 1.00:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [dark] | small :: "Applications at or above the 75% threshold" | rgb(244, 248, 246) | rgb(244,247,250) | 1.00:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | small :: "Signing invitations are sent to the assigned ema" | rgb(244, 248, 246) | rgb(244,247,250) | 1.00:1 | 1.00 |
 | Finance Portfolio | Finance Portal [dark] | small :: "Authorised financial requests" | rgb(244, 248, 246) | rgb(244,247,250) | 1.00:1 | 1.00 |
 | Finance Portfolio | Finance Portal [dark] | small :: "Approved requests awaiting posting" | rgb(244, 248, 246) | rgb(244,247,250) | 1.00:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Google Drive Archive Routing" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Finance Documents" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Procurement Documents" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Governance Documents" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Administrative Documents" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Administrator Documents" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Research Documents" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Public, Internal, Confidential" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Restricted" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | span.eyebrow :: "ADMINISTRATOR · INSTITUTIONAL STRUCTURE" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | p :: "Create a navigation portal linked to an active d" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | p :: "Loading department, archive and portal registrie" | rgb(244, 248, 246) | rgb(248,250,249) | 1.02:1 | 1.00 |
@@ -124,21 +135,33 @@
 | Role Descriptions | Role Descriptions [dark] | p.role-description-note :: "This approved role description is not an appoint" | rgb(244, 248, 246) | rgb(248,250,252) | 1.02:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | strong :: "Authority safeguard:" | rgb(244, 248, 246) | rgb(248,250,252) | 1.02:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | strong :: "Authority safeguard:" | rgb(244, 248, 246) | rgb(248,250,252) | 1.02:1 | 1.00 |
+| Documents | Documents Portal [light] | div :: "Documents" | rgb(244, 248, 246) | rgb(241,245,243) | 1.03:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Selected portal / sub-portal:" | rgb(244, 248, 246) | rgb(241,245,243) | 1.03:1 | 1.00 |
+| Documents | Documents Portal [light] | p :: "Trial entry remains available. The IRPA Administ" | rgb(244, 248, 246) | rgb(241,245,243) | 1.03:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "ACTUAL-DATA ENTRY IS CLOSED." | rgb(244, 248, 246) | rgb(241,245,243) | 1.03:1 | 1.00 |
 | Documents | Documents Portal [dark] | div :: "Documents" | rgb(244, 248, 246) | rgb(241,245,243) | 1.03:1 | 1.00 |
 | Documents | Documents Portal [dark] | strong :: "Selected portal / sub-portal:" | rgb(244, 248, 246) | rgb(241,245,243) | 1.03:1 | 1.00 |
 | Documents | Documents Portal [dark] | p :: "Trial entry remains available. The IRPA Administ" | rgb(244, 248, 246) | rgb(241,245,243) | 1.03:1 | 1.00 |
 | Documents | Documents Portal [dark] | strong :: "ACTUAL-DATA ENTRY IS CLOSED." | rgb(244, 248, 246) | rgb(241,245,243) | 1.03:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | div :: "HANDWRITTEN SPECIMEN — save it once to make it t" | rgb(244, 248, 246) | rgb(232,246,237) | 1.04:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
-| Invitations | Invitations Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
-| Invitations | Invitations Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Actions | Actions Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Actions | Actions Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Documents | Documents Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Documents | Documents Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Decisions | Decisions Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Decisions | Decisions Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
@@ -167,10 +190,10 @@
 | Department and Archive Registry | Department and Archive Registry [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Participants | Participants Portal [light] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
@@ -193,6 +216,8 @@
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Dashboard | Dashboard [dark] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Dashboard | Dashboard [dark] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | button :: "Open Authorisation & Approval" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
@@ -283,6 +308,7 @@
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | button :: "Open relationship support" | rgb(255, 255, 255) | rgb(248,250,252) | 1.05:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | #department-portal-builder-title :: "Department Portal Builder" | rgb(237, 245, 241) | rgb(248,250,249) | 1.06:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [dark] | #department-portal-builder-title :: "Department Portal Builder" | rgb(237, 245, 241) | rgb(248,250,249) | 1.06:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.eyebrow :: "CONTROLLED DOCUMENT UPLOAD" | rgb(244, 248, 246) | rgb(255,255,255) | 1.07:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | strong :: "1. Employee" | rgb(244, 248, 246) | rgb(255,255,255) | 1.07:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span :: "Submit application and supporting reference." | rgb(244, 248, 246) | rgb(255,255,255) | 1.07:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | strong :: "2. HR / Administration" | rgb(244, 248, 246) | rgb(255,255,255) | 1.07:1 | 1.00 |
@@ -376,6 +402,7 @@
 | Settings | Settings Portal [dark] | strong :: "Finance" | rgb(244, 248, 246) | rgb(255,255,255) | 1.07:1 | 1.00 |
 | Settings | Settings Portal [dark] | strong :: "Procurement" | rgb(244, 248, 246) | rgb(255,255,255) | 1.07:1 | 1.00 |
 | Settings | Settings Portal [dark] | strong :: "Donor & Grant Reporting" | rgb(244, 248, 246) | rgb(255,255,255) | 1.07:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | h2 :: "Authorization Supporting Document" | rgb(237, 245, 241) | rgb(255,255,255) | 1.11:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | h2 :: "Signature Source Document" | rgb(237, 245, 241) | rgb(255,255,255) | 1.11:1 | 1.00 |
 | Authorization & Approvals | Authorization & Approvals Portal [dark] | h2 :: "Authorization Supporting Document" | rgb(237, 245, 241) | rgb(255,255,255) | 1.11:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | button.unified-control-tab :: "Transactions" | rgb(255, 255, 255) | rgb(232,244,237) | 1.13:1 | 1.00 |
@@ -400,6 +427,7 @@
 | Finance Portfolio | Finance Portal [dark] | button.unified-control-tab :: "Assets" | rgb(255, 255, 255) | rgb(232,244,237) | 1.13:1 | 1.00 |
 | Finance Portfolio | Finance Portal [dark] | button.unified-control-tab :: "Financial Reports" | rgb(255, 255, 255) | rgb(232,244,237) | 1.13:1 | 1.00 |
 | Finance Portfolio | Finance Portal [dark] | button.unified-control-tab :: "Staff Payments & Payroll" | rgb(255, 255, 255) | rgb(232,244,237) | 1.13:1 | 1.00 |
+| Communication & Media | Communication & Media Portal [dark] | div :: "Failed to fetch" | rgb(23, 32, 51) | rgb(7,20,15) | 1.16:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | li :: "Owner-controlled administrator governance; no jo" | rgb(24, 33, 47) | rgb(7,20,15) | 1.16:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | li :: "Maintain complete, accurate and attributable rec" | rgb(24, 33, 47) | rgb(7,20,15) | 1.16:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | li :: "Follow approved policies, safeguarding, confiden" | rgb(24, 33, 47) | rgb(7,20,15) | 1.16:1 | 1.00 |
@@ -1204,12 +1232,15 @@
 | Role Descriptions | Role Descriptions [dark] | li :: "Cannot combine incompatible preparer, reviewer, " | rgb(24, 33, 47) | rgb(7,20,15) | 1.16:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | li :: "Cannot approve own expenses or own work." | rgb(24, 33, 47) | rgb(7,20,15) | 1.16:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | li :: "Finance approver cannot sign the same item they " | rgb(24, 33, 47) | rgb(7,20,15) | 1.16:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | p.panel-description :: "Upload PDF and other supported document formats " | rgb(200, 216, 210) | rgb(255,255,255) | 1.48:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | p.panel-description :: "Upload PDF and other supported document formats " | rgb(200, 216, 210) | rgb(255,255,255) | 1.48:1 | 1.00 |
 | Authorization & Approvals | Authorization & Approvals Portal [dark] | p.panel-description :: "Upload PDF and other supported document formats " | rgb(200, 216, 210) | rgb(255,255,255) | 1.48:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | div.auth-message :: "· 10/1/2026 – 12/31/2026" | rgb(51, 79, 68) | rgb(14,37,27) | 1.80:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | div.auth-message :: "NO SIGNATURE SERVED: save your handwritten speci" | rgb(51, 79, 68) | rgb(14,37,27) | 1.80:1 | 1.00 |
-| Settings | Settings Portal [dark] | div.auth-message :: "On Android Chrome, open the site controls for th" | rgb(51, 79, 68) | rgb(14,37,27) | 1.80:1 | 1.00 |
 | External Auditor Portal | External Auditor Portal [dark] | div.auth-message :: "· 10/1/2026 – 12/31/2026" | rgb(51, 79, 68) | rgb(14,37,27) | 1.80:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
@@ -1218,18 +1249,30 @@
 | Induction Applications | Induction Applications Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Actions | Actions Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Actions | Actions Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Actions | Actions Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Actions | Actions Portal [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
@@ -1284,14 +1327,14 @@
 | Department Portal Builder | Department Portal Builder [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
@@ -1336,6 +1379,10 @@
 | Dashboard | Dashboard [dark] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Dashboard | Dashboard [dark] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Dashboard | Dashboard [dark] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "→" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span :: "←" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span :: "Back" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span :: "Next" | rgb(18, 63, 115) | rgb(23,105,168) | 1.83:1 | 1.00 |
@@ -1517,11 +1564,15 @@
 | Dashboard | Dashboard [dark] | strong :: "Today" | rgb(26, 115, 232) | rgb(255,255,255) | 4.51:1 | 1.00 |
 | Dashboard | Dashboard [dark] | strong :: "—" | rgb(26, 115, 232) | rgb(255,255,255) | 4.51:1 | 1.00 |
 | Dashboard | Dashboard [dark] | strong :: "—" | rgb(26, 115, 232) | rgb(255,255,255) | 4.51:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Actions | Actions Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
@@ -1536,8 +1587,8 @@
 | Add Administrator | Add Administrator Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Participants | Participants Portal [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | My Documents | My Documents [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
@@ -1548,6 +1599,7 @@
 | Final Archive | Final Archive [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Upload Document | Upload Document [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
@@ -1592,6 +1644,10 @@
 | Final Archive | Final Archive [dark] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Upload Document | Upload Document [dark] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | span.live-weather-icon :: "🌡️" | rgb(37, 99, 235) | rgb(232,242,255) | 4.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small.muted :: "Restricted classification is locked. Special per" | rgb(101, 119, 111) | rgb(255,255,255) | 4.75:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small.muted :: "Six canonical document types. Governance is sens" | rgb(101, 119, 111) | rgb(255,255,255) | 4.75:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | div.muted :: "Select a PDF or another supported document forma" | rgb(101, 119, 111) | rgb(255,255,255) | 4.75:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small.muted :: "Choose a document type, select a file, then pres" | rgb(101, 119, 111) | rgb(255,255,255) | 4.75:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | small.muted :: "Restricted classification is locked. Special per" | rgb(101, 119, 111) | rgb(255,255,255) | 4.75:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | small.muted :: "Six canonical document types. Governance is sens" | rgb(101, 119, 111) | rgb(255,255,255) | 4.75:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | div.muted :: "Select a PDF or another supported document forma" | rgb(101, 119, 111) | rgb(255,255,255) | 4.75:1 | 1.00 |
@@ -1606,11 +1662,15 @@
 | Signature Platform | Signature Portal [dark] | span :: "→" | rgb(82, 103, 125) | rgb(232,237,242) | 4.96:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [dark] | span :: "←" | rgb(82, 103, 125) | rgb(232,237,242) | 4.96:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [dark] | span :: "Back" | rgb(82, 103, 125) | rgb(232,237,242) | 4.96:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Actions | Actions Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
@@ -1625,8 +1685,8 @@
 | Add Administrator | Add Administrator Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Participants | Participants Portal [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | My Documents | My Documents [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
@@ -1637,6 +1697,7 @@
 | Final Archive | Final Archive [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Upload Document | Upload Document [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
@@ -1681,6 +1742,18 @@
 | Final Archive | Final Archive [dark] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Upload Document | Upload Document [dark] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | span :: "LIVE FORECAST" | rgb(37, 99, 235) | rgb(247,251,255) | 4.97:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "Today" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
@@ -1705,30 +1778,18 @@
 | Induction Applications | Induction Applications Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | strong :: "Today" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | strong :: "Today" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Invitations | Invitations Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | strong :: "Today" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Actions | Actions Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Actions | Actions Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Actions | Actions Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
@@ -1741,6 +1802,54 @@
 | Actions | Actions Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Actions | Actions Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Actions | Actions Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Today" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Documents | Documents Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "Today" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Decisions | Decisions Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "Today" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Today" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
@@ -1909,18 +2018,6 @@
 | Department Portal Builder | Department Portal Builder [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "Today" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
@@ -1933,6 +2030,18 @@
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | strong :: "Today" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
@@ -2056,6 +2165,18 @@
 | Dashboard | Dashboard [dark] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Dashboard | Dashboard [dark] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Dashboard | Dashboard [dark] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "Today" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span :: "💧 Humidity" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span :: "💨 Wind" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span :: "🌧️ Rain chance" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
@@ -2584,14 +2705,16 @@
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | strong :: "—" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | span.live-weather-day-icon :: "🌡️" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | b :: "— / —" | rgb(37, 99, 235) | rgb(255,255,255) | 5.17:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span :: "0 of 0 employee(s)" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span :: "0 invitation(s)" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "Institutional record before system account activ" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "0 of 0 registered Board Member(s)" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "0 record(s)" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span :: "0 request(s)" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | span :: "Capture GPS from a mobile device or enter coordi" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | span :: "Import a plot boundary, validate WGS 84 geometry" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | span :: "Google Maps uses the saved GPS coordinates; sele" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | span :: "0 of 0 entries" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "0 of 0 registered record(s)" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span :: "Profile owners are excluded from their own admin" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
 | Board Members Registration | Board Members Registration Portal [dark] | span :: "Institutional record before system account activ" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
 | Board Members Registration | Board Members Registration Portal [dark] | span :: "0 of 0 registered Board Member(s)" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
 | Members & Personnel | Members & Personnel Portal [dark] | span :: "0 of 0 employee(s)" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
@@ -2607,11 +2730,14 @@
 | Auditors & Special Invitees | Auditors & Special Invitees [dark] | span :: "0 of 0 registered record(s)" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
 | Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | span :: "Profile owners are excluded from their own admin" | rgb(91, 111, 128) | rgb(255,255,255) | 5.21:1 | 1.00 |
 | Dashboard | Dashboard [dark] | b :: "Home" | rgb(255, 255, 255) | rgb(11,111,186) | 5.25:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "Authenticated capacity" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span :: "ADVANCED FOR DECISION" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "YOUR ROLE" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | span :: "Issued References" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | span :: "Queue" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
 | Procurement | Procurement Portal [light] | span :: "Access" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
 | Downloads | Downloads Portal [light] | span :: "Application" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "Authenticated capacity" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [dark] | span :: "ADVANCED FOR DECISION" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | span :: "Signature status" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | span :: "Signing method" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
@@ -2620,19 +2746,31 @@
 | Finance Portfolio | Finance Portal [dark] | span :: "Queue" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | span :: "Access" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
 | Downloads | Downloads Portal [dark] | span :: "Application" | rgb(82, 107, 96) | rgb(244,247,250) | 5.38:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "Name" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "Employee Number" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "Department" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "Unit" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "Declared Role" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "Session Boundary" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
 | Procurement | Procurement Portal [light] | span :: "Registration Number" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | span :: "GPS entries loaded" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | span :: "Projects represented" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | span :: "Current data environment" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "Name" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "Employee Number" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "Department" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "Unit" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "Declared Role" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "Session Boundary" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | span :: "Registration Number" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
 | GIS Mapping | GIS Mapping [dark] | span :: "GPS entries loaded" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
 | GIS Mapping | GIS Mapping [dark] | span :: "Projects represented" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
 | GIS Mapping | GIS Mapping [dark] | span :: "Current data environment" | rgb(82, 107, 96) | rgb(247,249,251) | 5.48:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | p :: "Official IRPA employee register. Employee Number" | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
-| Invitations | Invitations Portal [light] | p :: "Create workspace invitations for people already " | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | p :: "Authoritative IRPA Board Member register. Regist" | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | p :: "Controlled application, verification, authorizat" | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | p :: "Field GPS register, geospatial observations and " | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | p :: "Authoritative register. Registration creates the" | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | p :: "Separate administrative records. Existing member" | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
 | Board Members Registration | Board Members Registration Portal [dark] | p :: "Authoritative IRPA Board Member register. Regist" | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
 | Members & Personnel | Members & Personnel Portal [dark] | p :: "Official IRPA employee register. Employee Number" | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
 | Invitations | Invitations Portal [dark] | p :: "Create workspace invitations for people already " | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
@@ -2641,7 +2779,7 @@
 | Auditors & Special Invitees | Auditors & Special Invitees [dark] | p :: "Authoritative register. Registration creates the" | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
 | Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | p :: "Separate administrative records. Existing member" | rgb(82, 107, 96) | rgb(248,250,249) | 5.52:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | button.secondary-button :: "Refreshing…" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
-| Invitations | Invitations Portal [light] | button :: "Create & Send Invitation" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
+| Documents | Documents Portal [light] | small.muted :: "Choose a document type, select a file, then pres" | rgb(82, 107, 96) | rgb(255,255,255) | 5.78:1 | 1.00 |
 | Procurement | Procurement Portal [light] | small.muted :: "Choose a document type, select a file, then pres" | rgb(82, 107, 96) | rgb(255,255,255) | 5.78:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | button.secondary-button :: "Refresh field entries" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | button :: "Read Maps reference" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
@@ -2657,7 +2795,6 @@
 | Settings | Settings Portal [light] | div.table-subtext :: "Use the selectors below. Selecting a group does " | rgb(82, 107, 96) | rgb(255,255,255) | 5.78:1 | 1.00 |
 | Settings | Settings Portal [light] | button :: "Schedule Reset (Grace Period)" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [light] | div.muted :: "No active additional Administrators are currentl" | rgb(82, 107, 96) | rgb(255,255,255) | 5.78:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button.secondary-button :: "Print Report" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
 | Participants | Participants Portal [light] | button :: "Resend All Failed/Error Invitations (0)" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [dark] | button.secondary-button :: "Refreshing…" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
 | Invitations | Invitations Portal [dark] | button :: "Create & Send Invitation" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
@@ -2674,7 +2811,7 @@
 | GIS Mapping | GIS Mapping [dark] | button :: "Export KML for Google Earth" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
 | GIS Mapping | GIS Mapping [dark] | button :: "Print / Save as PDF" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
 | Settings | Settings Portal [dark] | button :: "Link Administrator to Employee Capacity" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
-| Settings | Settings Portal [dark] | button :: "Check Browser Notification Permission" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
+| Settings | Settings Portal [dark] | button :: "Enable Push Notifications" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
 | Settings | Settings Portal [dark] | button.secondary-button :: "Copy diagnostic text" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
 | Settings | Settings Portal [dark] | p.panel-description :: "Administrator-only, read-only diagnostics. Drive" | rgb(82, 107, 96) | rgb(255,255,255) | 5.78:1 | 1.00 |
 | Settings | Settings Portal [dark] | button.secondary-button :: "Copy report" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
@@ -2686,7 +2823,9 @@
 | Participants | Participants Portal [dark] | button :: "Resend All Failed/Error Invitations (0)" | rgb(255, 255, 255) | rgb(82,107,96) | 5.78:1 | 1.00 |
 | Voting | Voting Portal [dark] | span.eyebrow :: "IRPA GOVERNANCE VOTING" | rgb(138, 92, 0) | rgb(255,255,255) | 5.81:1 | 1.00 |
 | Dashboard | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| IT Operations | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Role Descriptions | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Job Description Administration | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
@@ -2695,25 +2834,32 @@
 | Induction Applications | Induction Applications Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Board Members Registration | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Invitations | Invitations Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Invitations | Invitations Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Invitations | Invitations Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Members & Personnel | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Invitations | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Meetings | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Resolutions | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Voting | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Actions | Actions Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Actions | Actions Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Actions | Actions Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Documents | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Documents | Documents Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Documents | Documents Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Documents | Documents Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Policies and Strategic Plans | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Signature Platform | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Decisions | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Risk Register | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Authorization & Approvals | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Decisions | Decisions Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Decisions | Decisions Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Decisions | Decisions Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button :: "Upload Document" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
@@ -2757,13 +2903,13 @@
 | Department Portal Builder | Department Portal Builder [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | button :: "Create Department Portal" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| External Auditor Portal | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| Administrative Profiles & Archives | heading unavailable [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
@@ -2797,7 +2943,9 @@
 | Dashboard | Dashboard [dark] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Dashboard | Dashboard [dark] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Dashboard | Dashboard [dark] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
-| IT Operations | heading unavailable [dark] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | button :: "Installation help" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | button :: "Recover previous work" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
@@ -2935,15 +3083,21 @@
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | button :: "Discard recovery" | rgb(255, 255, 255) | rgb(24,115,67) | 5.88:1 | 1.00 |
 | Procurement | Procurement Portal [light] | span :: "LIVE WORKFLOW MAP · 10 CONTROLLED STAGES" | rgb(121, 91, 0) | rgb(245,247,251) | 5.92:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | span :: "LIVE WORKFLOW MAP · 10 CONTROLLED STAGES" | rgb(121, 91, 0) | rgb(245,247,251) | 5.92:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span.eyebrow :: "GOVERNANCE MEMBERSHIP REGISTER" | rgb(23, 107, 70) | rgb(248,250,249) | 6.21:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span.eyebrow :: "INSTITUTIONAL REGISTER" | rgb(23, 107, 70) | rgb(248,250,249) | 6.21:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span.eyebrow :: "RESTRICTED INSTITUTIONAL RECORDS" | rgb(23, 107, 70) | rgb(248,250,249) | 6.21:1 | 1.00 |
 | Board Members Registration | Board Members Registration Portal [dark] | span.eyebrow :: "GOVERNANCE MEMBERSHIP REGISTER" | rgb(23, 107, 70) | rgb(248,250,249) | 6.21:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [dark] | span.eyebrow :: "INSTITUTIONAL REGISTER" | rgb(23, 107, 70) | rgb(248,250,249) | 6.21:1 | 1.00 |
 | Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | span.eyebrow :: "RESTRICTED INSTITUTIONAL RECORDS" | rgb(23, 107, 70) | rgb(248,250,249) | 6.21:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
-| Invitations | Invitations Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Actions | Actions Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
+| Documents | Documents Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
+| Decisions | Decisions Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
@@ -2958,8 +3112,8 @@
 | Add Administrator | Add Administrator Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Participants | Participants Portal [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | My Documents | My Documents [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
@@ -2971,6 +3125,7 @@
 | Upload Document | Upload Document [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Dashboard | Dashboard [dark] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | b :: "1" | rgb(255, 255, 255) | rgb(189,27,48) | 6.24:1 | 1.00 |
@@ -3035,15 +3190,31 @@
 | Procurement | Procurement Portal [dark] | span :: "08" | rgb(19, 33, 58) | rgb(200,155,44) | 6.26:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | span :: "09" | rgb(19, 33, 58) | rgb(200,155,44) | 6.26:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | span :: "10" | rgb(19, 33, 58) | rgb(200,155,44) | 6.26:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.eyebrow :: "IT OPERATIONS WORKSPACE" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.eyebrow :: "INSTITUTIONAL IDENTITY" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.eyebrow :: "IT WORK QUEUE" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.eyebrow :: "SECURITY BOUNDARY" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span.eyebrow :: "ADMINISTRATOR INDUCTION CONTROL" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span.eyebrow :: "APPLICANT WORKFLOW" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span.eyebrow :: "PENDING SUBMISSIONS" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span.eyebrow :: "DECISION QUEUE" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span.eyebrow :: "FILTERED APPLICATIONS" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span.eyebrow :: "MEETING PARTICIPANT HAND-OFF" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Actions | Actions Portal [light] | span.eyebrow :: "IMPLEMENTATION CONTROL" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Actions | Actions Portal [light] | span.eyebrow :: "CONTROLLED ENTRY" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Actions | Actions Portal [light] | span.eyebrow :: "WORKFLOW REGISTER" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Documents | Documents Portal [light] | span.eyebrow :: "DOCUMENT CONTROL" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Documents | Documents Portal [light] | span.eyebrow :: "CONTROLLED DOCUMENT UPLOAD" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Documents | Documents Portal [light] | span.eyebrow :: "CONTROLLED ENTRY" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Documents | Documents Portal [light] | span.eyebrow :: "WORKFLOW REGISTER" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span.eyebrow :: "DECISION IMPLEMENTATION" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span.eyebrow :: "CONTROLLED ENTRY" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span.eyebrow :: "WORKFLOW REGISTER" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span.eyebrow :: "RISK MANAGEMENT" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span.eyebrow :: "CONTROLLED ENTRY" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span.eyebrow :: "WORKFLOW REGISTER" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.eyebrow :: "CONTROLLED AUTHORISATION & APPROVAL WORKFLOW" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.eyebrow :: "UNIFIED FIELD PALETTE" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.eyebrow :: "GOVERNANCE REQUEST STANDARD" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | span.eyebrow :: "FINANCIAL CONTROL CENTRE" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | span.eyebrow :: "PROCUREMENT → FINANCE INTEGRATION" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | span.eyebrow :: "TRACEABLE PAYMENT CONTROL" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
@@ -3081,9 +3252,6 @@
 | Settings | Settings Portal [light] | span.eyebrow :: "ADMINISTRATOR CONTROL" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [light] | span.eyebrow :: "ADMINISTRATOR GATEWAY" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [light] | span.eyebrow :: "ADMINISTRATOR REGISTER" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span.eyebrow :: "INDEPENDENT ASSURANCE" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span.eyebrow :: "REPORTING CYCLE" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span.eyebrow :: "AUDIT EVIDENCE REGISTER" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span.eyebrow :: "IRPA LIVE GOVERNANCE" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span.eyebrow :: "AUTHORITATIVE MEETING" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span.eyebrow :: "IRPA LIVE GOVERNANCE" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
@@ -3092,6 +3260,10 @@
 | Participants | Participants Portal [light] | span.eyebrow :: "CONTROLLED PARTICIPANT ENTRY" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Participants | Participants Portal [light] | span.eyebrow :: "MEETING INVITATION DISPATCH REGISTER" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Participants | Participants Portal [light] | span.eyebrow :: "ATTENDANCE REGISTER" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.eyebrow :: "IT OPERATIONS WORKSPACE" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.eyebrow :: "INSTITUTIONAL IDENTITY" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.eyebrow :: "IT WORK QUEUE" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.eyebrow :: "SECURITY BOUNDARY" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [dark] | span.eyebrow :: "ADMINISTRATOR INDUCTION CONTROL" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [dark] | span.eyebrow :: "APPLICANT WORKFLOW" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [dark] | span.eyebrow :: "PENDING SUBMISSIONS" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
@@ -3171,6 +3343,11 @@
 | Participants | Participants Portal [dark] | span.eyebrow :: "CONTROLLED PARTICIPANT ENTRY" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Participants | Participants Portal [dark] | span.eyebrow :: "MEETING INVITATION DISPATCH REGISTER" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
 | Participants | Participants Portal [dark] | span.eyebrow :: "ATTENDANCE REGISTER" | rgb(23, 107, 70) | rgb(255,255,255) | 6.51:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
@@ -3181,19 +3358,13 @@
 | Induction Applications | Induction Applications Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "Synchronize Firebase UIDs" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "+ Register Employee" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "Register Employee" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Invitations | Invitations Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Invitations | Invitations Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Invitations | Invitations Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Invitations | Invitations Portal [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| Invitations | Invitations Portal [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button :: "+ Register Board Member" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button :: "Register Board Member" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Actions | Actions Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Actions | Actions Portal [light] | button :: "+ Create Action" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Actions | Actions Portal [light] | button :: "Enter Controlled Workflow" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
@@ -3201,6 +3372,34 @@
 | Actions | Actions Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Actions | Actions Portal [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Actions | Actions Portal [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Documents | Documents Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Documents | Documents Portal [light] | button :: "+ Register Document" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Documents | Documents Portal [light] | button :: "Upload Document" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Documents | Documents Portal [light] | button :: "Enter Controlled Workflow" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Documents | Documents Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Documents | Documents Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Documents | Documents Portal [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Documents | Documents Portal [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Decisions | Decisions Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Decisions | Decisions Portal [light] | button :: "+ Record Decision" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Decisions | Decisions Portal [light] | button :: "Enter Controlled Workflow" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Decisions | Decisions Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Decisions | Decisions Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Decisions | Decisions Portal [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Decisions | Decisions Portal [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | button :: "+ Register Risk" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | button :: "Enter Controlled Workflow" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button :: "Create Authorisation Request" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | button :: "Submit Payment Application" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
@@ -3286,11 +3485,6 @@
 | Department Portal Builder | Department Portal Builder [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button :: "+ Register Auditor / Special Invitee" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button :: "Register" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
@@ -3298,6 +3492,11 @@
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
@@ -3354,6 +3553,11 @@
 | Dashboard | Dashboard [dark] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Dashboard | Dashboard [dark] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Dashboard | Dashboard [dark] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | button.mobile-fixed-signout :: "Sign Out" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | b :: "Home" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
@@ -3618,19 +3822,26 @@
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | b :: "Portals" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | b :: "Alerts" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | b :: "Menu" | rgb(255, 255, 255) | rgb(11,95,168) | 6.53:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button :: "Collecting Evidence…" | rgb(255, 255, 255) | rgb(18,96,161) | 6.53:1 | 1.00 |
 | Settings | Settings Portal [light] | div.success-message :: "Enter the exact phrase for the reset you want to" | rgb(23, 97, 61) | rgb(237,248,242) | 6.86:1 | 1.00 |
 | Settings | Settings Portal [dark] | div.success-message :: "Enter the exact phrase for the reset you want to" | rgb(23, 97, 61) | rgb(237,248,242) | 6.86:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
-| Invitations | Invitations Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
-| Invitations | Invitations Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Actions | Actions Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Actions | Actions Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Documents | Documents Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Documents | Documents Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Decisions | Decisions Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Decisions | Decisions Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
@@ -3659,10 +3870,10 @@
 | Department and Archive Registry | Department and Archive Registry [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Participants | Participants Portal [light] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
@@ -3685,6 +3896,8 @@
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Dashboard | Dashboard [dark] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Dashboard | Dashboard [dark] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | button :: "›" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | button :: "‹" | rgb(23, 78, 166) | rgb(232,242,255) | 6.94:1 | 1.00 |
@@ -3794,36 +4007,43 @@
 | Procurement | Procurement Portal [dark] | span :: "UPLOAD → VERIFY" | rgb(114, 84, 0) | rgb(255,255,255) | 7.04:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | span :: "ARCHIVE → FINANCE" | rgb(114, 84, 0) | rgb(255,255,255) | 7.04:1 | 1.00 |
 | Dashboard | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
-| IT Operations | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
 | Role Descriptions | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
 | Job Description Administration | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
-| Board Members Registration | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
+| Members & Personnel | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
+| Invitations | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
 | Meetings | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
 | Resolutions | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
 | Voting | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
-| Documents | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
 | Policies and Strategic Plans | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
 | Signature Platform | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
-| Decisions | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
-| Risk Register | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
-| Authorization & Approvals | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
-| Administrative Profiles & Archives | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
-| IT Operations | heading unavailable [dark] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
+| External Auditor Portal | heading unavailable [light] | div.loading-sub :: "Authentication accepted. Verifying your register" | rgb(143, 167, 158) | rgb(7,20,15) | 7.34:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "IT Operations Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "20 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | strong :: "Induction & Orientation Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | small :: "18 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | strong :: "Induction Applications Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | small :: "18 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | strong :: "Members & Personnel Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | small :: "23 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
-| Invitations | Invitations Portal [light] | strong :: "Invitations Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small :: "19 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | strong :: "Board Members Registration Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | small :: "6 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Actions | Actions Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Actions | Actions Portal [light] | strong :: "Actions Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Actions | Actions Portal [light] | small :: "22 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Documents Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Documents | Documents Portal [light] | small :: "11 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "Decisions Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "22 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "Risk Register Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "28 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Authorization & Approvals Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "5 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | strong :: "Employee Payments Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | small :: "13 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
@@ -3866,12 +4086,12 @@
 | Department Portal Builder | Department Portal Builder [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | strong :: "Department Portal Builder" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | small :: "10 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "External Auditor Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "14 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | strong :: "Auditors & Special Invitees" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | small :: "4 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | strong :: "Administrative Profiles & Archives" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | small :: "2 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | strong :: "Meeting Room Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | small :: "22 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
@@ -3905,6 +4125,9 @@
 | Dashboard | Dashboard [dark] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Dashboard | Dashboard [dark] | strong :: "Dashboard" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Dashboard | Dashboard [dark] | small :: "8 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "IT Operations Portal" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "20 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | strong :: "Role Descriptions" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | small :: "29 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
@@ -4037,6 +4260,14 @@
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | span :: "PAGE NAVIGATION" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | strong :: "Retrieve Archived Documents" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | small :: "11 of 31" | rgb(23, 79, 145) | rgb(234,244,255) | 7.37:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | div :: "Choose where this document will be stored:" | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | li :: "— finance records and supporting evidence." | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | li :: "— procurement records, quotations, evaluations a" | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | li :: "— Board, committee, resolutions, decisions and o" | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | li :: "— policies, governance, HR and general administr" | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | li :: "— restricted administrator records (special perm" | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | li :: "— Research Archive records for authorised Resear" | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | div :: "Each archive is separated by or classification. " | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | div :: "Choose where this document will be stored:" | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | li :: "— finance records and supporting evidence." | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | li :: "— procurement records, quotations, evaluations a" | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
@@ -4053,38 +4284,54 @@
 | Authorization & Approvals | Authorization & Approvals Portal [dark] | li :: "— restricted administrator records (special perm" | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
 | Authorization & Approvals | Authorization & Approvals Portal [dark] | li :: "— Research Archive records for authorised Resear" | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
 | Authorization & Approvals | Authorization & Approvals Portal [dark] | div :: "Each archive is separated by or classification. " | rgb(64, 86, 77) | rgb(248,250,249) | 7.54:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Induction and Orientation | Induction & Orientation Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Induction and Orientation | Induction & Orientation Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Induction and Orientation | Induction & Orientation Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Induction and Orientation | Induction & Orientation Portal [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Induction and Orientation | Induction & Orientation Portal [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Induction and Orientation | Induction & Orientation Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Invitations | Invitations Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Invitations | Invitations Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Actions | Actions Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Actions | Actions Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Actions | Actions Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Actions | Actions Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Actions | Actions Portal [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Actions | Actions Portal [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Actions | Actions Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Documents | Documents Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Employee Payments | Employee Payments Portal [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Employee Payments | Employee Payments Portal [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Employee Payments | Employee Payments Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Employee Payments | Employee Payments Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Employee Payments | Employee Payments Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Employee Payments | Employee Payments Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Finance Portfolio | Finance Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Finance Portfolio | Finance Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Finance Portfolio | Finance Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Finance Portfolio | Finance Portal [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Finance Portfolio | Finance Portal [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Finance Portfolio | Finance Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Procurement | Procurement Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Procurement | Procurement Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Procurement | Procurement Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4094,9 +4341,9 @@
 | Reports | Reports Portal [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Reports | Reports Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Audit Trail | Audit Trail Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Audit Trail | Audit Trail Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Audit Trail | Audit Trail Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Audit Trail | Audit Trail Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Audit Trail | Audit Trail Portal [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Audit Trail | Audit Trail Portal [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Audit Trail | Audit Trail Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Grant Intelligence & Funding Opportunities | Grant Intelligence & Funding Opportunities [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Grant Intelligence & Funding Opportunities | Grant Intelligence & Funding Opportunities [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Grant Intelligence & Funding Opportunities | Grant Intelligence & Funding Opportunities [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4122,25 +4369,25 @@
 | Add Administrator | Add Administrator Portal [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Department and Archive Registry | Department and Archive Registry [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Department and Archive Registry | Department and Archive Registry [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Department and Archive Registry | Department and Archive Registry [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Department and Archive Registry | Department and Archive Registry [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Department and Archive Registry | Department and Archive Registry [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Department and Archive Registry | Department and Archive Registry [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Auditors & Special Invitees | Auditors & Special Invitees [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Auditors & Special Invitees | Auditors & Special Invitees [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Auditors & Special Invitees | Auditors & Special Invitees [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Auditors & Special Invitees | Auditors & Special Invitees [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Auditors & Special Invitees | Auditors & Special Invitees [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Meeting Room | Meeting Room Portal [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Meeting Room | Meeting Room Portal [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Meeting Room | Meeting Room Portal [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Meeting Room | Meeting Room Portal [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Meeting Room | Meeting Room Portal [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Meeting Room | Meeting Room Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Participants | Participants Portal [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Participants | Participants Portal [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Participants | Participants Portal [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4158,9 +4405,9 @@
 | Shared With Me | Shared With Me [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Shared With Me | Shared With Me [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Signing Workspace | Signing Workspace [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Signing Workspace | Signing Workspace [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Signing Workspace | Signing Workspace [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Signing Workspace | Signing Workspace [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Signing Workspace | Signing Workspace [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Signing Workspace | Signing Workspace [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Signing Workspace | Signing Workspace [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Post-Signature Work | Post-Signature Work [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Post-Signature Work | Post-Signature Work [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Post-Signature Work | Post-Signature Work [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4170,9 +4417,9 @@
 | Final Archive | Final Archive [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Final Archive | Final Archive [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Upload Document | Upload Document [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Upload Document | Upload Document [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Upload Document | Upload Document [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Upload Document | Upload Document [light] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Upload Document | Upload Document [light] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Upload Document | Upload Document [light] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Upload Document | Upload Document [light] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4182,6 +4429,10 @@
 | Dashboard | Dashboard [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Dashboard | Dashboard [dark] | span :: "LIVE FORECAST" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Dashboard | Dashboard [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4195,9 +4446,9 @@
 | Induction and Orientation | Induction & Orientation Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Induction Applications | Induction Applications Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Induction Applications | Induction Applications Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Induction Applications | Induction Applications Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Induction Applications | Induction Applications Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Induction Applications | Induction Applications Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Induction Applications | Induction Applications Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Board Members Registration | Board Members Registration Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Board Members Registration | Board Members Registration Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Board Members Registration | Board Members Registration Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4211,9 +4462,9 @@
 | Invitations | Invitations Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Invitations | Invitations Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Meetings | Meeting Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Meetings | Meeting Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Meetings | Meeting Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Meetings | Meeting Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Meetings | Meeting Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Meetings | Meeting Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Meetings | Meeting Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Resolutions | Resolutions Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Resolutions | Resolutions Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Resolutions | Resolutions Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4223,33 +4474,33 @@
 | Voting | Voting Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Voting | Voting Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Actions | Actions Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Actions | Actions Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Actions | Actions Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Actions | Actions Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Actions | Actions Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Actions | Actions Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Actions | Actions Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Documents | Documents Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Documents | Documents Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Documents | Documents Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Documents | Documents Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Policies and Strategic Plans | Policies and Strategic Plans [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Policies and Strategic Plans | Policies and Strategic Plans [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Policies and Strategic Plans | Policies and Strategic Plans [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Policies and Strategic Plans | Policies and Strategic Plans [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Policies and Strategic Plans | Policies and Strategic Plans [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Policies and Strategic Plans | Policies and Strategic Plans [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Policies and Strategic Plans | Policies and Strategic Plans [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Decisions | Decisions Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Decisions | Decisions Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Decisions | Decisions Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Decisions | Decisions Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Decisions | Decisions Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Decisions | Decisions Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Decisions | Decisions Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Risk Register | Risk Register Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Risk Register | Risk Register Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Risk Register | Risk Register Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Risk Register | Risk Register Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Risk Register | Risk Register Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Risk Register | Risk Register Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Risk Register | Risk Register Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Authorization & Approvals | Authorization & Approvals Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Authorization & Approvals | Authorization & Approvals Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Authorization & Approvals | Authorization & Approvals Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Authorization & Approvals | Authorization & Approvals Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4263,9 +4514,9 @@
 | Finance Portfolio | Finance Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Finance Portfolio | Finance Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Procurement | Procurement Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Procurement | Procurement Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Procurement | Procurement Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Procurement | Procurement Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Procurement | Procurement Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Procurement | Procurement Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Reports | Reports Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Reports | Reports Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Reports | Reports Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4279,9 +4530,9 @@
 | Grant Intelligence & Funding Opportunities | Grant Intelligence & Funding Opportunities [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Grant Intelligence & Funding Opportunities | Grant Intelligence & Funding Opportunities [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Communication & Media | Communication & Media Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Communication & Media | Communication & Media Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Communication & Media | Communication & Media Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Communication & Media | Communication & Media Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Communication & Media | Communication & Media Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Communication & Media | Communication & Media Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Communication & Media | Communication & Media Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | GIS Mapping | GIS Mapping [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | GIS Mapping | GIS Mapping [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | GIS Mapping | GIS Mapping [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4295,45 +4546,45 @@
 | Settings | Settings Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Settings | Settings Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Add Administrator | Add Administrator Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Add Administrator | Add Administrator Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Add Administrator | Add Administrator Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Add Administrator | Add Administrator Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Add Administrator | Add Administrator Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Add Administrator | Add Administrator Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Department Portal Builder | Department Portal Builder [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Department Portal Builder | Department Portal Builder [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Department Portal Builder | Department Portal Builder [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Department Portal Builder | Department Portal Builder [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Department Portal Builder | Department Portal Builder [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Department Portal Builder | Department Portal Builder [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | External Auditor Portal | External Auditor Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| External Auditor Portal | External Auditor Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| External Auditor Portal | External Auditor Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| External Auditor Portal | External Auditor Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Meeting Room | Meeting Room Portal [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Meeting Room | Meeting Room Portal [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Meeting Room | Meeting Room Portal [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Meeting Room | Meeting Room Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Meeting Room | Meeting Room Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Meeting Room | Meeting Room Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Participants | Participants Portal [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Participants | Participants Portal [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Participants | Participants Portal [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Participants | Participants Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | My Documents | My Documents [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| My Documents | My Documents [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| My Documents | My Documents [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| My Documents | My Documents [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| My Documents | My Documents [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| My Documents | My Documents [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| My Documents | My Documents [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Department Documents | Department Documents [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Department Documents | Department Documents [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Department Documents | Department Documents [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Department Documents | Department Documents [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Department Documents | Department Documents [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Department Documents | Department Documents [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Department Documents | Department Documents [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Shared With Me | Shared With Me [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Shared With Me | Shared With Me [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Shared With Me | Shared With Me [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
@@ -4347,20 +4598,20 @@
 | Post-Signature Work | Post-Signature Work [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Post-Signature Work | Post-Signature Work [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Final Archive | Final Archive [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Final Archive | Final Archive [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Final Archive | Final Archive [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Final Archive | Final Archive [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Final Archive | Final Archive [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Final Archive | Final Archive [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Final Archive | Final Archive [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Upload Document | Upload Document [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Upload Document | Upload Document [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Upload Document | Upload Document [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Upload Document | Upload Document [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Upload Document | Upload Document [dark] | span :: "🌡️ Loading… · Live conditions loading" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Upload Document | Upload Document [dark] | strong :: "Loading…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
+| Upload Document | Upload Document [dark] | small :: "Fetching live forecasts for 12 locations…" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | strong :: "Longido" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | span :: "🌡️ — · Google Weather returned no usable foreca" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | strong :: "—" | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(23, 78, 166) | rgb(247,251,255) | 7.55:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small.field-help :: "No active employees are registered." | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small.field-help :: "No active Board Members are registered." | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small.field-help :: "No active Auditors or Special Invitees are regis" | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
+| Documents | Documents Portal [light] | small.muted :: "Restricted classification is locked. Special per" | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
+| Documents | Documents Portal [light] | small.muted :: "Six canonical document types. Governance is sens" | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
+| Documents | Documents Portal [light] | div.muted :: "Select a PDF or another supported document forma" | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
 | Procurement | Procurement Portal [light] | small.muted :: "Restricted classification is locked. Special per" | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
 | Procurement | Procurement Portal [light] | small.muted :: "Six canonical document types. Governance is sens" | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
 | Procurement | Procurement Portal [light] | div.muted :: "Select a PDF or another supported document forma" | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
@@ -4373,13 +4624,18 @@
 | Procurement | Procurement Portal [dark] | small.muted :: "Restricted classification is locked. Special per" | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | small.muted :: "Six canonical document types. Governance is sens" | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | div.muted :: "Select a PDF or another supported document forma" | rgb(64, 86, 107) | rgb(255,255,255) | 7.60:1 | 1.00 |
+| Meetings | Meeting Portal [dark] | div.error-message.action-feedback :: "The IRPA meeting gateway could not be reached. C" | rgb(139, 45, 40) | rgb(255,241,240) | 7.63:1 | 1.00 |
 | Resolutions | Resolutions Portal [dark] | div.error-message.action-feedback :: "The IRPA meeting gateway could not be reached. C" | rgb(139, 45, 40) | rgb(255,241,240) | 7.63:1 | 1.00 |
 | Settings | Settings Portal [dark] | div.error-message :: "Step Worker request failed: Failed to fetch" | rgb(139, 45, 40) | rgb(255,241,240) | 7.63:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
-| Invitations | Invitations Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Actions | Actions Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
+| Documents | Documents Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
+| Decisions | Decisions Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
@@ -4394,8 +4650,8 @@
 | Add Administrator | Add Administrator Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Participants | Participants Portal [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | My Documents | My Documents [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
@@ -4407,6 +4663,7 @@
 | Upload Document | Upload Document [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Dashboard | Dashboard [dark] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | button.page-back-next-time-toggle :: "World time" | rgb(255, 255, 255) | rgb(7,95,61) | 7.74:1 | 1.00 |
@@ -4471,21 +4728,33 @@
 | Procurement | Procurement Portal [dark] | span :: "Requester uploads; Procurement Team verifies" | rgb(70, 83, 106) | rgb(255,255,255) | 7.76:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | span :: "Invoice approval is required before handoff" | rgb(70, 83, 106) | rgb(255,255,255) | 7.76:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | span :: "Evidence archive, Finance transaction and trace" | rgb(70, 83, 106) | rgb(255,255,255) | 7.76:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
-| Invitations | Invitations Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
-| Invitations | Invitations Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
-| Invitations | Invitations Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Actions | Actions Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Actions | Actions Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Actions | Actions Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Documents | Documents Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Documents | Documents Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Documents | Documents Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Decisions | Decisions Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Decisions | Decisions Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Decisions | Decisions Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
@@ -4528,12 +4797,12 @@
 | Department Portal Builder | Department Portal Builder [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
@@ -4570,6 +4839,9 @@
 | Dashboard | Dashboard [dark] | b :: "— / —" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Dashboard | Dashboard [dark] | b :: "— / —" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Dashboard | Dashboard [dark] | b :: "— / —" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
@@ -4704,6 +4976,7 @@
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | b :: "—" | rgb(23, 78, 166) | rgb(255,255,255) | 7.85:1 | 1.00 |
 | Procurement | Procurement Portal [light] | p :: "Select any stage to jump to its portal section o" | rgb(51, 79, 68) | rgb(245,247,251) | 8.36:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | p :: "Select any stage to jump to its portal section o" | rgb(51, 79, 68) | rgb(245,247,251) | 8.36:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.status-badge :: "Authorisation & Approval" | rgb(11, 75, 49) | rgb(220,238,228) | 8.42:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span.status-badge :: "READY" | rgb(11, 75, 49) | rgb(220,238,228) | 8.42:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span.status-badge :: "READ ONLY" | rgb(11, 75, 49) | rgb(220,238,228) | 8.42:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span.status-badge :: "READY" | rgb(11, 75, 49) | rgb(220,238,228) | 8.42:1 | 1.00 |
@@ -4713,6 +4986,13 @@
 | Meeting Room | Meeting Room Portal [dark] | span.status-badge :: "READ ONLY" | rgb(11, 75, 49) | rgb(220,238,228) | 8.42:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [dark] | span.status-badge :: "READY" | rgb(11, 75, 49) | rgb(220,238,228) | 8.42:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [dark] | span.status-badge :: "READ ONLY" | rgb(11, 75, 49) | rgb(220,238,228) | 8.42:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Document Routing" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Access Classification" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Document Title" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Document Reference / Identification No." | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Document Type" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Version" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Document File" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
 | Settings | Settings Portal [light] | span :: "Employee Register record" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
 | Settings | Settings Portal [light] | span :: "Final-test attestation" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
 | Settings | Settings Portal [light] | span :: "Reset scope" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
@@ -4837,6 +5117,15 @@
 | Settings | Settings Portal [dark] | span :: "Confirmation phrase" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [dark] | span :: "New Administrator Name" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [dark] | span :: "New Administrator Email" | rgb(56, 82, 72) | rgb(255,255,255) | 8.51:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Google Drive Archive Routing" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Finance Documents" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Procurement Documents" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Governance Documents" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Administrative Documents" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Administrator Documents" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Research Documents" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Public, Internal, Confidential" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Restricted" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
 | Procurement | Procurement Portal [light] | strong :: "Google Drive Archive Routing" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
 | Procurement | Procurement Portal [light] | strong :: "Finance Documents" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
 | Procurement | Procurement Portal [light] | strong :: "Procurement Documents" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
@@ -4864,6 +5153,10 @@
 | Procurement | Procurement Portal [dark] | strong :: "Research Documents" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | strong :: "Public, Internal, Confidential" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | strong :: "Restricted" | rgb(33, 79, 56) | rgb(248,250,249) | 8.94:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | p :: "Technical and digital operations workspace for t" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | p.muted :: "This workspace is opened for an explicitly selec" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | p.muted :: "These entry points are routed through the normal" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | p.muted :: "The selected IT capacity is a session operating " | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | p.muted :: "Retrieving your registered IRPA information and " | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | small.field-help :: "The registered IRPA identity is being retrieved " | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | p :: "This register is the direct application receptio" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
@@ -4874,11 +5167,23 @@
 | Induction Applications | Induction Applications Portal [light] | p.muted :: "Loading applications…" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | p.panel-description :: "These applications are not presented as approval" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | p.muted :: "No filtered applications." | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
-| Invitations | Invitations Portal [light] | p.panel-description :: "Select the appointed and registered person. Invi" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
-| Invitations | Invitations Portal [light] | p.panel-description :: "Manual email entries saved in the Meeting Partic" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Actions | Actions Portal [light] | p :: "Turn approved decisions and meeting outcomes int" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Actions | Actions Portal [light] | p.panel-description :: "New records always enter at the first stage. Whe" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Actions | Actions Portal [light] | p.panel-description :: "Every stage exposes the next institutional actio" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Documents | Documents Portal [light] | p :: "Manage institutional documents through drafting," | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Documents | Documents Portal [light] | p.panel-description :: "Upload PDF and other supported document formats " | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Documents | Documents Portal [light] | p.panel-description :: "New records always enter at the first stage. Whe" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Documents | Documents Portal [light] | p.panel-description :: "Every stage exposes the next institutional actio" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Decisions | Decisions Portal [light] | p :: "Connect governance decisions to owners, implemen" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Decisions | Decisions Portal [light] | p.panel-description :: "New records always enter at the first stage. Whe" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Decisions | Decisions Portal [light] | p.panel-description :: "Every stage exposes the next institutional actio" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | p :: "Identify, assess, treat and close organizational" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | p.panel-description :: "New records always enter at the first stage. Whe" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | p.panel-description :: "Every stage exposes the next institutional actio" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | p :: "Role-separated operational authorisation: reques" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | p.panel-description :: "Available through Meeting Room, Signature Portal" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | p.panel-description :: "Every request must identify the action sought, g" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | p.panel-description :: "The authenticated user becomes the requester aut" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | p.panel-description :: "Submission is not authorization or payment. Ordi" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | p :: "Integrated financial control for Board-approved " | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | p.panel-description :: "Finance does not re-enter procurement requiremen" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
@@ -4928,9 +5233,6 @@
 | Settings | Settings Portal [light] | p.panel-description :: "Controlled, administrator-only removal of trial " | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [light] | p.panel-description :: "Register another IRPA Administrator. Only an aut" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [light] | p.panel-description :: "Remove access here when an Administrator should " | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | p :: "Read-only evidence of governance workflows acros" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | p.panel-description :: "Each reporting year opens on 01 January and clos" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | p.panel-description :: "Evidence is grouped into complete workflow recor" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | p.panel-description :: "Use the same institutional-registration pattern:" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | p :: "Authoritative live-session control for quorum, a" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | p :: "Authoritative live-session control for quorum, a" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
@@ -4938,6 +5240,10 @@
 | Participants | Participants Portal [light] | p.panel-description :: "Provisional manual invitees are meeting-specific" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Participants | Participants Portal [light] | p.panel-description :: "Each row is linked to the meeting participant an" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Participants | Participants Portal [light] | p.panel-description :: "0 of 0 participant record(s)" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | p :: "Technical and digital operations workspace for t" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | p.muted :: "This workspace is opened for an explicitly selec" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | p.muted :: "These entry points are routed through the normal" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | p.muted :: "The selected IT capacity is a session operating " | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | p.muted :: "Retrieving your registered IRPA information and " | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | small.field-help :: "The registered IRPA identity is being retrieved " | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [dark] | p :: "This register is the direct application receptio" | rgb(51, 79, 68) | rgb(255,255,255) | 8.96:1 | 1.00 |
@@ -5043,82 +5349,94 @@
 | Procurement | Procurement Portal [dark] | div :: "Active requests are highlighted in navy and gold" | rgb(53, 68, 94) | rgb(245,247,251) | 9.15:1 | 1.00 |
 | Participants | Participants Portal [light] | div.record-details :: "Select a registered meeting to load its official" | rgb(41, 70, 92) | rgb(245,248,250) | 9.27:1 | 1.00 |
 | Participants | Participants Portal [dark] | div.record-details :: "Select a registered meeting to load its official" | rgb(41, 70, 92) | rgb(245,248,250) | 9.27:1 | 1.00 |
-| Induction and Orientation | Induction & Orientation Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Induction and Orientation | Induction & Orientation Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Actions | Actions Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Employee Payments | Employee Payments Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Actions | Actions Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Documents | Documents Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Employee Payments | Employee Payments Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Finance Portfolio | Finance Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Finance Portfolio | Finance Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Procurement | Procurement Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Reports | Reports Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Audit Trail | Audit Trail Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Audit Trail | Audit Trail Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Grant Intelligence & Funding Opportunities | Grant Intelligence & Funding Opportunities [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Communication & Media | Communication & Media Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Downloads | Downloads Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Settings | Settings Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Department and Archive Registry | Department and Archive Registry [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Department and Archive Registry | Department and Archive Registry [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Auditors & Special Invitees | Auditors & Special Invitees [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Meeting Room | Meeting Room Portal [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Auditors & Special Invitees | Auditors & Special Invitees [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Meeting Room | Meeting Room Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Participants | Participants Portal [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | My Documents | My Documents [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Department Documents | Department Documents [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Shared With Me | Shared With Me [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Signing Workspace | Signing Workspace [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Signing Workspace | Signing Workspace [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Post-Signature Work | Post-Signature Work [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Final Archive | Final Archive [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Upload Document | Upload Document [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Upload Document | Upload Document [light] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Dashboard | Dashboard [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Induction Applications | Induction Applications Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Induction Applications | Induction Applications Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Board Members Registration | Board Members Registration Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Members & Personnel | Members & Personnel Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Invitations | Invitations Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Meetings | Meeting Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Meetings | Meeting Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Resolutions | Resolutions Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Voting | Voting Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Actions | Actions Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Actions | Actions Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Documents | Documents Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Policies and Strategic Plans | Policies and Strategic Plans [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Policies and Strategic Plans | Policies and Strategic Plans [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Decisions | Decisions Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Risk Register | Risk Register Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Authorization & Approvals | Authorization & Approvals Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Decisions | Decisions Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Risk Register | Risk Register Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Finance Portfolio | Finance Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Procurement | Procurement Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Procurement | Procurement Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Reports | Reports Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Audit Trail | Audit Trail Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Grant Intelligence & Funding Opportunities | Grant Intelligence & Funding Opportunities [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Communication & Media | Communication & Media Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Communication & Media | Communication & Media Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | GIS Mapping | GIS Mapping [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Downloads | Downloads Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Settings | Settings Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Add Administrator | Add Administrator Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Add Administrator | Add Administrator Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Department Portal Builder | Department Portal Builder [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Department Portal Builder | Department Portal Builder [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| External Auditor Portal | External Auditor Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Meeting Room | Meeting Room Portal [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Meeting Room | Meeting Room Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Participants | Participants Portal [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| My Documents | My Documents [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Department Documents | Department Documents [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| My Documents | My Documents [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Department Documents | Department Documents [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Shared With Me | Shared With Me [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Signing Workspace | Signing Workspace [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Post-Signature Work | Post-Signature Work [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Final Archive | Final Archive [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
-| Upload Document | Upload Document [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Final Archive | Final Archive [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Upload Document | Upload Document [dark] | small :: "Connecting to live weather… · feels like —" | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | small :: "Google Weather returned no usable forecasts for " | rgb(60, 64, 67) | rgb(247,251,255) | 10.07:1 | 1.00 |
+| Participants | Participants Portal [dark] | button.secondary-button :: "Refresh Register" | rgb(255, 255, 255) | rgb(40,72,60) | 10.08:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
@@ -5131,24 +5449,42 @@
 | Induction Applications | Induction Applications Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Invitations | Invitations Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Actions | Actions Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Actions | Actions Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Actions | Actions Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Actions | Actions Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Actions | Actions Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Actions | Actions Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Documents | Documents Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Documents | Documents Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Documents | Documents Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Documents | Documents Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Documents | Documents Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Documents | Documents Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
@@ -5233,18 +5569,18 @@
 | Department Portal Builder | Department Portal Builder [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
@@ -5314,6 +5650,12 @@
 | Dashboard | Dashboard [dark] | span.live-weather-day-icon :: "🌡️" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Dashboard | Dashboard [dark] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Dashboard | Dashboard [dark] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
@@ -5578,7 +5920,8 @@
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | small :: "—" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | small :: "Rain —" | rgb(60, 64, 67) | rgb(255,255,255) | 10.47:1 | 1.00 |
-| Invitations | Invitations Portal [light] | button.secondary-button :: "Refresh Queue" | rgb(230, 240, 236) | rgb(21,56,44) | 11.04:1 | 1.00 |
+| Documents | Documents Portal [light] | button.secondary-button :: "Select a file" | rgb(230, 240, 236) | rgb(21,56,44) | 11.04:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button.secondary-button :: "Select a file" | rgb(230, 240, 236) | rgb(21,56,44) | 11.04:1 | 1.00 |
 | Procurement | Procurement Portal [light] | button.secondary-button :: "Select a file" | rgb(230, 240, 236) | rgb(21,56,44) | 11.04:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | button.secondary-button :: "Capture device GPS" | rgb(230, 240, 236) | rgb(21,56,44) | 11.04:1 | 1.00 |
 | Downloads | Downloads Portal [light] | button.secondary-button :: "Return to Application" | rgb(230, 240, 236) | rgb(21,56,44) | 11.04:1 | 1.00 |
@@ -5625,24 +5968,24 @@
 | Communication & Media | Communication & Media Portal [light] | p :: "Drafts are internal. Saving does not publish any" | rgb(185, 205, 196) | rgb(7,20,15) | 11.28:1 | 1.00 |
 | Communication & Media | Communication & Media Portal [dark] | p :: "Drafts are internal. Saving does not publish any" | rgb(185, 205, 196) | rgb(7,20,15) | 11.28:1 | 1.00 |
 | Dashboard | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
-| IT Operations | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Role Descriptions | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Job Description Administration | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
-| Board Members Registration | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
-| Invitations | Invitations Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| Members & Personnel | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| Invitations | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Meetings | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Resolutions | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Voting | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Actions | Actions Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
-| Documents | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| Documents | Documents Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Policies and Strategic Plans | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Signature Platform | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
-| Decisions | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
-| Risk Register | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
-| Authorization & Approvals | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| Decisions | Decisions Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
@@ -5657,9 +6000,9 @@
 | Add Administrator | Add Administrator Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| External Auditor Portal | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
-| Administrative Profiles & Archives | heading unavailable [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Participants | Participants Portal [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | My Documents | My Documents [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
@@ -5671,7 +6014,7 @@
 | Upload Document | Upload Document [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Dashboard | Dashboard [dark] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
-| IT Operations | heading unavailable [dark] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
@@ -5716,11 +6059,14 @@
 | Final Archive | Final Archive [dark] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Upload Document | Upload Document [dark] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | #irpa-network-status :: "Online" | rgb(184, 224, 200) | rgb(16,35,30) | 11.34:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "Administrator" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | strong :: "0" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Loading..." | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | strong :: "0" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | strong :: "0 ready" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
 | Procurement | Procurement Portal [light] | strong :: "PROCUREMENT TEAM" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
 | Downloads | Downloads Portal [light] | strong :: "Live" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "Administrator" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [dark] | strong :: "0" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | strong :: "Not configured" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | strong :: "Email-link e-signature" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
@@ -5729,35 +6075,41 @@
 | Finance Portfolio | Finance Portal [dark] | strong :: "0 ready" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | strong :: "PROCUREMENT TEAM" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
 | Downloads | Downloads Portal [dark] | strong :: "Live" | rgb(23, 59, 45) | rgb(244,247,250) | 11.49:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | th :: "Employee Number" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | th :: "Name" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | th :: "Position / Title" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | th :: "Department" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | th :: "Unit" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | th :: "Email" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | th :: "UID Status" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | th :: "Status" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | th :: "Firebase Email" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | th :: "Actions" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Invitee" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Email captured" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Meeting" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Invitation record" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Meeting access dispatch" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Next status" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Name" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Email" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Role" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Type" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Linked Record" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Status" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Delivery" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| Invitations | Invitations Portal [light] | th :: "Action" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | th :: "Member Number" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | th :: "Name" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | th :: "Position" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | th :: "Email" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | th :: "Term" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | th :: "Status" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | th :: "Account" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | th :: "Actions" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Actions | Actions Portal [light] | th :: "Reference / Subject" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Actions | Actions Portal [light] | th :: "Stage" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Actions | Actions Portal [light] | th :: "Owner" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Actions | Actions Portal [light] | th :: "Next Required Action" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Actions | Actions Portal [light] | th :: "Control" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Documents | Documents Portal [light] | th :: "Reference / Subject" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Documents | Documents Portal [light] | th :: "Stage" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Documents | Documents Portal [light] | th :: "Owner" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Documents | Documents Portal [light] | th :: "Next Required Action" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Documents | Documents Portal [light] | th :: "Control" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Decisions | Decisions Portal [light] | th :: "Reference / Subject" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Decisions | Decisions Portal [light] | th :: "Stage" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Decisions | Decisions Portal [light] | th :: "Owner" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Decisions | Decisions Portal [light] | th :: "Next Required Action" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Decisions | Decisions Portal [light] | th :: "Control" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | th :: "Reference / Subject" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | th :: "Stage" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | th :: "Owner" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | th :: "Next Required Action" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | th :: "Control" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | th :: "Reference / Subject" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | th :: "Stage" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | th :: "Requester" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | th :: "Reviewer" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | th :: "Approver" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | th :: "Linked Record" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | th :: "Control" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | th :: "System Reference" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | th :: "Employee" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | th :: "Type" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
@@ -5827,17 +6179,6 @@
 | Audit Trail | Audit Trail Portal [light] | th :: "Actor" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Audit Trail | Audit Trail Portal [light] | th :: "Collection / Record" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Audit Trail | Audit Trail Portal [light] | th :: "Evidence" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | th :: "Workflow / Record" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | th :: "Governance Portal" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | th :: "Evidence Events" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | th :: "Workflow Actions" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | th :: "First Evidence" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | th :: "Latest Evidence" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | th :: "Date / Time" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | th :: "Portal" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | th :: "Record" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | th :: "Action" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | th :: "Evidence Detail" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | th :: "Name" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | th :: "Category" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | th :: "Title" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
@@ -6044,18 +6385,28 @@
 | Participants | Participants Portal [dark] | th :: "Attendance" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Participants | Participants Portal [dark] | th :: "Voting Access" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
 | Participants | Participants Portal [dark] | th :: "Actions" | rgb(38, 53, 47) | rgb(237,244,240) | 11.51:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "IRPA Browser Fixture Administrator" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "Not recorded" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "Not recorded" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "Not recorded" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "Administrator" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "IT capacity only" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
 | Procurement | Procurement Portal [light] | strong :: "System generated after Register" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | strong :: "0" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | strong :: "0" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | strong :: "TRIAL" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "IRPA Browser Fixture Administrator" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "Not recorded" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "Not recorded" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "Not recorded" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "Administrator" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "IT capacity only" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | strong :: "System generated after Register" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
 | GIS Mapping | GIS Mapping [dark] | strong :: "0" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
 | GIS Mapping | GIS Mapping [dark] | strong :: "0" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
 | GIS Mapping | GIS Mapping [dark] | strong :: "TRIAL" | rgb(23, 59, 45) | rgb(247,249,251) | 11.71:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | small :: "Select a field and jump directly to it without l" | rgb(215, 234, 255) | rgb(6,43,76) | 11.73:1 | 1.00 |
 | Finance Portfolio | Finance Portal [dark] | small :: "Select a field and jump directly to it without l" | rgb(215, 234, 255) | rgb(6,43,76) | 11.73:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button.secondary-button :: "Refresh Evidence" | rgb(255, 255, 255) | rgb(27,61,49) | 11.94:1 | 1.00 |
-| Participants | Participants Portal [light] | button.secondary-button :: "Refresh Register" | rgb(255, 255, 255) | rgb(27,61,49) | 11.94:1 | 1.00 |
 | Procurement | Procurement Portal [light] | h2 :: "Full Procurement Chain" | rgb(38, 53, 47) | rgb(245,247,251) | 11.99:1 | 1.00 |
 | Procurement | Procurement Portal [dark] | h2 :: "Full Procurement Chain" | rgb(38, 53, 47) | rgb(245,247,251) | 11.99:1 | 1.00 |
 | Communication & Media | Communication & Media Portal [light] | button :: "Website Studio" | rgb(23, 55, 43) | rgb(244,248,245) | 12.11:1 | 1.00 |
@@ -6094,11 +6445,15 @@
 | Communication & Media | Communication & Media Portal [dark] | button :: "Markdown" | rgb(23, 55, 43) | rgb(244,248,245) | 12.11:1 | 1.00 |
 | Communication & Media | Communication & Media Portal [dark] | button :: "HTML" | rgb(23, 55, 43) | rgb(244,248,245) | 12.11:1 | 1.00 |
 | Communication & Media | Communication & Media Portal [dark] | button :: "PDF" | rgb(23, 55, 43) | rgb(244,248,245) | 12.11:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Actions | Actions Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
+| Documents | Documents Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
@@ -6113,8 +6468,8 @@
 | Add Administrator | Add Administrator Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Participants | Participants Portal [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | My Documents | My Documents [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
@@ -6126,6 +6481,7 @@
 | Upload Document | Upload Document [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Dashboard | Dashboard [dark] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | span.login-category-heading :: "AUTHORIZED USER · ACCESS CATEGORIES" | rgb(250, 204, 21) | rgb(17,19,18) | 12.18:1 | 1.00 |
@@ -6202,8 +6558,15 @@
 | Department and Archive Registry | Department and Archive Registry [dark] | strong :: "0" | rgb(38, 53, 47) | rgb(247,249,251) | 12.19:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [dark] | span :: "Drive verified" | rgb(38, 53, 47) | rgb(247,249,251) | 12.19:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [dark] | strong :: "0" | rgb(38, 53, 47) | rgb(247,249,251) | 12.19:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | h1 :: "Employees & Personnel" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
-| Invitations | Invitations Portal [light] | h1 :: "Member & Personnel Invitations" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | h1 :: "Board Members Registration" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
+| Documents | Documents Portal [light] | div :: "Choose where this document will be stored:" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
+| Documents | Documents Portal [light] | li :: "— finance records and supporting evidence." | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
+| Documents | Documents Portal [light] | li :: "— procurement records, quotations, evaluations a" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
+| Documents | Documents Portal [light] | li :: "— Board, committee, resolutions, decisions and o" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
+| Documents | Documents Portal [light] | li :: "— policies, governance, HR and general administr" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
+| Documents | Documents Portal [light] | li :: "— restricted administrator records (special perm" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
+| Documents | Documents Portal [light] | li :: "— Research Archive records for authorised Resear" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
+| Documents | Documents Portal [light] | div :: "Each archive is separated by or classification. " | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | h1 :: "Employee Payments" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
 | Procurement | Procurement Portal [light] | div :: "Choose where this document will be stored:" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
 | Procurement | Procurement Portal [light] | li :: "— finance records and supporting evidence." | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
@@ -6223,6 +6586,7 @@
 | Department and Archive Registry | Department and Archive Registry [light] | span.eyebrow :: "REGISTERED ARCHIVES" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | h3 :: "Archive Register" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | h1 :: "Auditors & Special Invitees Registration" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | h1 :: "Administrative Profiles & Archives" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
 | Board Members Registration | Board Members Registration Portal [dark] | h1 :: "Board Members Registration" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
 | Members & Personnel | Members & Personnel Portal [dark] | h1 :: "Employees & Personnel" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
 | Invitations | Invitations Portal [dark] | h1 :: "Member & Personnel Invitations" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
@@ -6254,10 +6618,12 @@
 | Department and Archive Registry | Department and Archive Registry [dark] | h3 :: "Archive Register" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [dark] | h1 :: "Auditors & Special Invitees Registration" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
 | Administrative Profiles & Archives | Administrative Profiles & Archives [dark] | h1 :: "Administrative Profiles & Archives" | rgb(38, 53, 47) | rgb(248,250,249) | 12.27:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | td :: "No employees registered." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
-| Invitations | Invitations Portal [light] | td :: "No manual meeting participant email entries have" | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
-| Invitations | Invitations Portal [light] | td :: "No invitations found." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | td :: "No Board Members registered." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
 | Actions | Actions Portal [light] | td :: "No workflow records." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
+| Documents | Documents Portal [light] | td :: "No workflow records." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
+| Decisions | Decisions Portal [light] | td :: "No workflow records." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | td :: "No workflow records." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | td :: "No authorisation records found." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | td :: "No payment applications." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | td :: "No procurement handoffs are currently awaiting o" | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | td :: "No authorised payment or procurement handoff tra" | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
@@ -6282,8 +6648,6 @@
 | Reports | Reports Portal [light] | td :: "No workflow records." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
 | Audit Trail | Audit Trail Portal [light] | td :: "Waiting for audit events…" | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
 | GIS Mapping | GIS Mapping [light] | div.map-data-quality :: "0 production records have valid WGS 84 coordinat" | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | td :: "No audit evidence exists for the selected report" | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | td :: "No workflow evidence exists for the selected rep" | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | td :: "No Auditors or Special Invitees registered." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
 | Participants | Participants Portal [light] | td :: "No meeting invitation records have been created " | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
 | Participants | Participants Portal [light] | td :: "No participant records found." | rgb(23, 59, 45) | rgb(255,255,255) | 12.35:1 | 1.00 |
@@ -6331,11 +6695,15 @@
 | Employee Payments | Employee Payments Portal [light] | span :: "Employee Number not yet assigned — IRPA Browser " | rgb(23, 55, 43) | rgb(248,250,249) | 12.38:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [dark] | strong :: "Employee identification" | rgb(23, 55, 43) | rgb(248,250,249) | 12.38:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [dark] | span :: "Employee Number not yet assigned — IRPA Browser " | rgb(23, 55, 43) | rgb(248,250,249) | 12.38:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
-| Invitations | Invitations Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Actions | Actions Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
+| Documents | Documents Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
+| Decisions | Decisions Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
@@ -6350,8 +6718,8 @@
 | Add Administrator | Add Administrator Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Participants | Participants Portal [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | My Documents | My Documents [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
@@ -6363,6 +6731,7 @@
 | Upload Document | Upload Document [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Dashboard | Dashboard [dark] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | p :: "Digital Board Governance Workspace" | rgb(200, 216, 210) | rgb(7,23,19) | 12.45:1 | 1.00 |
@@ -6413,35 +6782,33 @@
 | Voting | Voting Portal [dark] | span :: "0 of 0 voting record(s)" | rgb(24, 54, 79) | rgb(255,255,255) | 12.50:1 | 1.00 |
 | Voting | Voting Portal [dark] | td :: "No public voting outcomes match the current filt" | rgb(24, 54, 79) | rgb(255,255,255) | 12.50:1 | 1.00 |
 | Signature Platform | Signature Portal [dark] | button.text-button :: "Verify / Restore Signer Identity Link" | rgb(24, 54, 79) | rgb(255,255,255) | 12.50:1 | 1.00 |
+| Participants | Participants Portal [light] | button.secondary-button :: "Refresh Register" | rgb(255, 255, 255) | rgb(21,56,44) | 12.85:1 | 1.00 |
 | External Auditor Portal | External Auditor Portal [dark] | button.secondary-button :: "Refresh Evidence" | rgb(255, 255, 255) | rgb(21,56,44) | 12.85:1 | 1.00 |
-| Participants | Participants Portal [dark] | button.secondary-button :: "Refresh Register" | rgb(255, 255, 255) | rgb(21,56,44) | 12.85:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | h1 :: "Administrator" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | h2 :: "Current IT Assignment" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | h2 :: "Operational Access" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | h2 :: "Role Isolation" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | h2 :: "Induction and Orientation" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | h1 :: "Induction and Orientation — Administrator Applic" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | h2 :: "Induction submission and automated routing" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | h2 :: "Submitted but Awaiting Automated Routing" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | h2 :: "Applications Advanced to Administrator" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | h2 :: "Below 75% — Applicant Feedback Sent" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | h2 :: "Register Employee" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | label :: "Full Name" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | label :: "Official Email" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | label :: "Position / Title" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | label :: "Department" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | label :: "Unit" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | label :: "Employment Type" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | label :: "Employment Status" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | label :: "Phone" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | label :: "Employment Start Date" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | h2 :: "Official Employee Register" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Invitations | Invitations Portal [light] | h2 :: "Create Invitation" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Invitations | Invitations Portal [light] | label :: "Employees' Register" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Invitations | Invitations Portal [light] | label :: "Board Members' Register" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Invitations | Invitations Portal [light] | label :: "Auditors & Special Invitees Register" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Invitations | Invitations Portal [light] | label :: "Full Name" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Invitations | Invitations Portal [light] | label :: "Email Address" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Invitations | Invitations Portal [light] | label :: "IRPA Role" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Invitations | Invitations Portal [light] | label :: "Member Type" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Invitations | Invitations Portal [light] | h2 :: "Manual Participant Emails Received" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Invitations | Invitations Portal [light] | h2 :: "Invitation Register" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | h2 :: "Register Board Member" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Full Name" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Official Email" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Board Position" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Phone" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Gender" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Date of Birth" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Nationality" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Address" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Appointment Date" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Term Start" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Term End" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Governance Status" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | label :: "Professional Biography / Board Profile" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | h2 :: "Official Board Member Register" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Actions | Actions Portal [light] | h1 :: "Action & Implementation Control" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Actions | Actions Portal [light] | h2 :: "Create Action" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Actions | Actions Portal [light] | label.form-field :: "Subject / Title" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
@@ -6453,6 +6820,77 @@
 | Actions | Actions Portal [light] | label.form-field.form-field-wide :: "Description / Scope" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Actions | Actions Portal [light] | label.form-field.form-field-wide :: "Evidence / Notes" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Actions | Actions Portal [light] | h2 :: "Current Work" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | h1 :: "Controlled Document Workspace" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | h2 :: "Documents Portal" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label :: "Document Routing" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label :: "Access Classification" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label :: "Document Title" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label :: "Document Reference / Identification No." | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label :: "Document Type" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label :: "Version" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label :: "Document File" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | h2 :: "Register Document" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label.form-field :: "Subject / Title" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label :: "Document Reference / Identification No." | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label.form-field :: "Document Type" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label.form-field :: "Version" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label.form-field :: "Document Archive" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label.form-field :: "Access Classification" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label.form-field :: "Expiry Date" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label.form-field.form-field-wide :: "Description / Scope" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | label.form-field.form-field-wide :: "Evidence / Notes" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Documents | Documents Portal [light] | h2 :: "Current Work" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Decisions | Decisions Portal [light] | h1 :: "Decision & Implementation Workspace" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Decisions | Decisions Portal [light] | h2 :: "Record Decision" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Decisions | Decisions Portal [light] | label.form-field :: "Subject / Title" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Decisions | Decisions Portal [light] | label.form-field :: "Reference" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Decisions | Decisions Portal [light] | label.form-field :: "Responsible Owner" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Decisions | Decisions Portal [light] | label.form-field :: "Due Date" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Decisions | Decisions Portal [light] | label.form-field :: "Meeting / Decision Reference" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Decisions | Decisions Portal [light] | label.form-field.form-field-wide :: "Description / Scope" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Decisions | Decisions Portal [light] | label.form-field.form-field-wide :: "Evidence / Notes" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Decisions | Decisions Portal [light] | h2 :: "Current Work" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | h1 :: "Institutional Risk Register" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | h2 :: "Register Risk" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | label.form-field :: "Subject / Title" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | label.form-field :: "Reference" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | label.form-field :: "Risk Owner" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | label.form-field :: "Likelihood (1–5)" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | label.form-field :: "Impact (1–5)" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | label.form-field :: "Treatment / Mitigation" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | label.form-field.form-field-wide :: "Description / Scope" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | label.form-field.form-field-wide :: "Evidence / Notes" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | h2 :: "Current Work" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | h1 :: "Authorisation & Approval" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | h2 :: "Signing & Action Fields" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | h2 :: "Request Classification & Control" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | h2 :: "New Authorisation Request" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Title / Subject" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Request Category" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Requested Action" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Requested Amount" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Currency" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Budget Line" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Funding Source" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Reviewer" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Approver" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Implementer / Accounting Officer" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Linked Record Type" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Linked Record ID" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Linked Record Reference" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Additional Involved User UIDs" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Authority Basis" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Decision Authority" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Decision Required By" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Urgency" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Risk Level" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Risk Summary" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Requested Effective Date" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Conflict / Interest Disclosure" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "Justification / Request" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "I confirm that the request is supported by the a" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | label :: "A formal signature transaction is required after" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | h2 :: "Authorisation Register" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | h2 :: "Workflow Protocol" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | h2 :: "New Payment Application" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | label :: "Payment Type" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
@@ -6592,12 +7030,6 @@
 | Department and Archive Registry | Department and Archive Registry [light] | span :: "Archive type" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | span :: "Classification" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | span :: "Description / retention notes" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | h1 :: "External Auditor Portal" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | h2 :: "Generate Reports" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | label.form-field :: "Reporting Year" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | label.form-field :: "Reporting Segment" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | h2 :: "Q4 Quarterly Report — 2026" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | h3 :: "Complete Workflow Evidence" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | h2 :: "Register Auditor / Special Invitee" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | label :: "Full Name" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | label :: "Official Email" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
@@ -6611,6 +7043,10 @@
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | label :: "Download" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | label :: "Print" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | h2 :: "Official Auditors & Special Invitees Register" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | h2 :: "Administrative record directory" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | label :: "Record category" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | label :: "Search register" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | label :: "Individual" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | h1 :: "Meeting Room" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | h2 :: "Select Meeting" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | label :: "Meeting" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
@@ -6637,6 +7073,10 @@
 | Participants | Participants Portal [light] | h2 :: "Meeting Participants" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Participants | Participants Portal [light] | label :: "Search" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Participants | Participants Portal [light] | label :: "Attendance" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | h1 :: "Administrator" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | h2 :: "Current IT Assignment" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | h2 :: "Operational Access" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | h2 :: "Role Isolation" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | h2 :: "Induction and Orientation" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [dark] | h1 :: "Induction and Orientation — Administrator Applic" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [dark] | h2 :: "Induction submission and automated routing" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
@@ -6991,7 +7431,6 @@
 | Participants | Participants Portal [dark] | h2 :: "Meeting Participants" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Participants | Participants Portal [dark] | label :: "Search" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
 | Participants | Participants Portal [dark] | label :: "Attendance" | rgb(38, 53, 47) | rgb(255,255,255) | 12.86:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | strong :: "Employee Number is assigned automatically from t" | rgb(23, 55, 43) | rgb(255,255,255) | 12.98:1 | 1.00 |
 | Settings | Settings Portal [light] | button :: "Register Department" | rgb(23, 55, 43) | rgb(255,255,255) | 12.98:1 | 1.00 |
 | Settings | Settings Portal [light] | button :: "Register Archive" | rgb(23, 55, 43) | rgb(255,255,255) | 12.98:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | button :: "Register Department" | rgb(23, 55, 43) | rgb(255,255,255) | 12.98:1 | 1.00 |
@@ -7029,31 +7468,42 @@
 | Finance Portfolio | Finance Portal [light] | strong :: "Scroll to required Finance fields" | rgb(255, 255, 255) | rgb(6,43,76) | 14.41:1 | 1.00 |
 | Finance Portfolio | Finance Portal [dark] | strong :: "Scroll to required Finance fields" | rgb(255, 255, 255) | rgb(6,43,76) | 14.41:1 | 1.00 |
 | Dashboard | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
-| IT Operations | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
 | Role Descriptions | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
 | Job Description Administration | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
-| Board Members Registration | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
+| Members & Personnel | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
+| Invitations | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
 | Meetings | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
 | Resolutions | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
 | Voting | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
-| Documents | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
 | Policies and Strategic Plans | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
 | Signature Platform | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
-| Decisions | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
-| Risk Register | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
-| Authorization & Approvals | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
-| Administrative Profiles & Archives | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
-| IT Operations | heading unavailable [dark] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
+| External Auditor Portal | heading unavailable [light] | strong :: "IRPA Digital Governance" | rgb(216, 231, 224) | rgb(7,20,15) | 14.72:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
-| Invitations | Invitations Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
-| Invitations | Invitations Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Actions | Actions Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Actions | Actions Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Documents | Documents Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Select a document type first" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Documents | Documents Portal [light] | small :: "The selected document type determines the final " | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Assigned automatically at upload" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Documents | Documents Portal [light] | small :: "The identifier is generated transactionally by I" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Decisions | Decisions Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Select a document type first" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "The selected document type determines the final " | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Assigned automatically at upload" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "The identifier is generated transactionally by I" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
@@ -7086,11 +7536,10 @@
 | Department and Archive Registry | Department and Archive Registry [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "Reporting segment open" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Participants | Participants Portal [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
@@ -7111,6 +7560,8 @@
 | Upload Document | Upload Document [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
@@ -7183,9 +7634,6 @@
 | Downloads | Downloads Portal [dark] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Settings | Settings Portal [dark] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Settings | Settings Portal [dark] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
-| Settings | Settings Portal [dark] | strong :: "Browser permission is blocked." | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
-| Settings | Settings Portal [dark] | strong :: "Permissions → Notifications → Allow" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
-| Settings | Settings Portal [dark] | strong :: "Enable Push Notifications" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [dark] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Add Administrator | Add Administrator Portal [dark] | div :: "A protected recovery record from your previous s" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [dark] | strong :: "SESSION RECOVERY AVAILABLE" | rgb(244, 248, 246) | rgb(14,37,27) | 15.09:1 | 1.00 |
@@ -7247,11 +7695,15 @@
 | Finance Portfolio | Finance Portal [light] | p :: "Only records marked TRIAL are loaded. Test data " | rgb(255, 255, 255) | rgb(14,37,27) | 16.16:1 | 1.00 |
 | Finance Portfolio | Finance Portal [dark] | strong :: "TRIAL / DEMONSTRATION MODE — ADMINISTRATOR" | rgb(255, 255, 255) | rgb(14,37,27) | 16.16:1 | 1.00 |
 | Finance Portfolio | Finance Portal [dark] | p :: "Only records marked TRIAL are loaded. Test data " | rgb(255, 255, 255) | rgb(14,37,27) | 16.16:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | h2 :: "IT Operations Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | h2 :: "Induction & Orientation Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | h2 :: "Induction Applications Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | h2 :: "Members & Personnel Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
-| Invitations | Invitations Portal [light] | h2 :: "Invitations Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | h2 :: "Board Members Registration Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Actions | Actions Portal [light] | h2 :: "Actions Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
+| Documents | Documents Portal [light] | h2 :: "Documents Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
+| Decisions | Decisions Portal [light] | h2 :: "Decisions Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | h2 :: "Risk Register Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | h2 :: "Authorization & Approvals Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | h2 :: "Employee Payments Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | h2 :: "Research, Statistics and Knowledge Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | h2 :: "Finance Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
@@ -7266,8 +7718,8 @@
 | Add Administrator | Add Administrator Portal [light] | h2 :: "Add Administrator Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | h2 :: "Department and Archive Registry" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | h2 :: "Department Portal Builder" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | h2 :: "External Auditor Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | h2 :: "Auditors & Special Invitees" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | h2 :: "Administrative Profiles & Archives" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | h2 :: "Meeting Room Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Participants | Participants Portal [light] | h2 :: "Participants Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | My Documents | My Documents [light] | h2 :: "My Documents" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
@@ -7279,6 +7731,7 @@
 | Upload Document | Upload Document [light] | h2 :: "Upload Document" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | h2 :: "Retrieve Archived Documents" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Dashboard | Dashboard [dark] | h2 :: "Dashboard" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | h2 :: "IT Operations Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | h2 :: "Role Descriptions" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | h2 :: "Job Description Administration" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | h2 :: "Induction & Orientation Portal" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
@@ -7323,6 +7776,13 @@
 | Final Archive | Final Archive [dark] | h2 :: "Final Archive" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Upload Document | Upload Document [dark] | h2 :: "Upload Document" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | h2 :: "Retrieve Archived Documents" | rgb(237, 245, 241) | rgb(7,23,19) | 16.59:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.workflow-step :: "1 . Draft" | rgb(244, 248, 246) | rgb(9,26,21) | 16.75:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.workflow-step :: "2 . Submitted" | rgb(244, 248, 246) | rgb(9,26,21) | 16.75:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.workflow-step :: "3 . Under Review" | rgb(244, 248, 246) | rgb(9,26,21) | 16.75:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.workflow-step :: "4 . Approved" | rgb(244, 248, 246) | rgb(9,26,21) | 16.75:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.workflow-step :: "5 . Rejected" | rgb(244, 248, 246) | rgb(9,26,21) | 16.75:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.workflow-step :: "6 . Returned" | rgb(244, 248, 246) | rgb(9,26,21) | 16.75:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.workflow-step :: "7 . Completed" | rgb(244, 248, 246) | rgb(9,26,21) | 16.75:1 | 1.00 |
 | Authorization & Approvals | Authorization & Approvals Portal [dark] | span.workflow-step :: "1 . Draft" | rgb(244, 248, 246) | rgb(9,26,21) | 16.75:1 | 1.00 |
 | Authorization & Approvals | Authorization & Approvals Portal [dark] | span.workflow-step :: "2 . Submitted" | rgb(244, 248, 246) | rgb(9,26,21) | 16.75:1 | 1.00 |
 | Authorization & Approvals | Authorization & Approvals Portal [dark] | span.workflow-step :: "3 . Under Review" | rgb(244, 248, 246) | rgb(9,26,21) | 16.75:1 | 1.00 |
@@ -7333,9 +7793,9 @@
 | Dashboard | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Dashboard | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Dashboard | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| IT Operations | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| IT Operations | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| IT Operations | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Role Descriptions | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Role Descriptions | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Role Descriptions | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
@@ -7348,15 +7808,15 @@
 | Induction Applications | Induction Applications Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Board Members Registration | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Board Members Registration | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Board Members Registration | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Invitations | Invitations Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Invitations | Invitations Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Invitations | Invitations Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Members & Personnel | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Members & Personnel | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Members & Personnel | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Invitations | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Invitations | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Invitations | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Meetings | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Meetings | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Meetings | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
@@ -7369,24 +7829,24 @@
 | Actions | Actions Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Actions | Actions Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Actions | Actions Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Documents | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Documents | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Documents | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Documents | Documents Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Documents | Documents Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Documents | Documents Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Policies and Strategic Plans | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Policies and Strategic Plans | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Policies and Strategic Plans | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Signature Platform | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Signature Platform | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Signature Platform | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Decisions | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Decisions | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Decisions | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Risk Register | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Risk Register | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Risk Register | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Authorization & Approvals | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Authorization & Approvals | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Authorization & Approvals | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Decisions | Decisions Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Decisions | Decisions Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Decisions | Decisions Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
@@ -7429,15 +7889,15 @@
 | Department Portal Builder | Department Portal Builder [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| External Auditor Portal | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| External Auditor Portal | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| External Auditor Portal | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Administrative Profiles & Archives | heading unavailable [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Administrative Profiles & Archives | heading unavailable [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| Administrative Profiles & Archives | heading unavailable [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
@@ -7471,9 +7931,9 @@
 | Dashboard | Dashboard [dark] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Dashboard | Dashboard [dark] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Dashboard | Dashboard [dark] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| IT Operations | heading unavailable [dark] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| IT Operations | heading unavailable [dark] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
-| IT Operations | heading unavailable [dark] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
@@ -7606,11 +8066,49 @@
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | #irpa-build-stamp :: "Web build · Built UTC" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | #irpa-build-commit :: "%VITE_B" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | #irpa-build-time :: "%VITE_BUILD_TIME%" | rgb(255, 255, 255) | rgb(19,29,40) | 16.95:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
-| Invitations | Invitations Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Actions | Actions Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | #irpa-field-gate-title :: "Confirm this portal’s data environment" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | p :: "You are about to enter data. Confirm this portal" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | legend :: "1. What type of data will this portal handle? (R" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Governance, meetings and resolutions" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Finance, payments and accounting" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Procurement, quotations and contracts" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Members, employees and personnel" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Invitation workflow and activation testing (send" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Signatures, approvals and audit records" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "System settings and security configuration" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Documents, correspondence and files" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Field operations, projects and assets" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Other / not listed" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | legend :: "2. Select the data environment (Required)" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Trial data — testing and demonstrations" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | span :: "Actual data — official institutional records" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Signature" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Signature" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Initials" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Initial" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Date & Time" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Date" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Name" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Identity" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Text" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Text Entry" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Number" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Number Entry" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Comment" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Comment" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Remarks" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Remarks" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | strong :: "Checkbox" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | small :: "Approval / Confirmation" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
@@ -7634,8 +8132,8 @@
 | Add Administrator | Add Administrator Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Participants | Participants Portal [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | My Documents | My Documents [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
@@ -7646,6 +8144,7 @@
 | Final Archive | Final Archive [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Upload Document | Upload Document [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | p.role-description-kicker :: "ORGANISATIONAL AUTHORITY REGISTER" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | h1 :: "Job Descriptions and Access" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
@@ -9343,11 +9842,15 @@
 | Final Archive | Final Archive [dark] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Upload Document | Upload Document [dark] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | strong :: "Organisational Working Relationships" | rgb(244, 248, 246) | rgb(7,20,15) | 17.57:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
-| Invitations | Invitations Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Actions | Actions Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
+| Documents | Documents Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
+| Decisions | Decisions Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
+| Risk Register | Risk Register Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Research, Statistics and Knowledge | Research, Statistics and Knowledge Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Finance Portfolio | Finance Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
@@ -9362,8 +9865,8 @@
 | Add Administrator | Add Administrator Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Department and Archive Registry | Department and Archive Registry [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Participants | Participants Portal [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | My Documents | My Documents [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
@@ -9375,6 +9878,7 @@
 | Upload Document | Upload Document [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [light] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Dashboard | Dashboard [dark] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Job Description Administration | Job Description Administration [dark] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [dark] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
@@ -9419,7 +9923,35 @@
 | Final Archive | Final Archive [dark] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Upload Document | Upload Document [dark] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
 | Retrieve Archived Documents | Retrieve Archived Documents [dark] | span.login-category-pill :: "ADMINISTRATOR" | rgb(255, 255, 255) | rgb(17,19,18) | 18.65:1 | 1.00 |
+| Documents | Documents Portal [light] | button :: "Cancel — I am not entering data" | rgb(255, 255, 255) | rgb(7,20,15) | 18.82:1 | 1.00 |
 | Documents | Documents Portal [dark] | button :: "Cancel — I am not entering data" | rgb(255, 255, 255) | rgb(7,20,15) | 18.82:1 | 1.00 |
+| IT Operations | IT Operations Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| IT Operations | IT Operations Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| IT Operations | IT Operations Portal [light] | p.panel-description :: "Approved and published research information is c" | rgb(200, 216, 210) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| IT Operations | IT Operations Portal [light] | button :: "Open Evidence Exchange" | rgb(255, 255, 255) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| IT Operations | IT Operations Portal [light] | button.secondary-button :: "Open Research Portal" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| IT Operations | IT Operations Portal [light] | div :: "Authenticated supervisory context · responsibili" | rgb(23, 32, 51) | rgb(7,20,15) | Unknown (unknown opacity) | 0.85 (div=0.85) |
+| IT Operations | IT Operations Portal [light] | span.eyebrow :: "REGISTERED PROFILE · CONTROLLED ACCESS" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| IT Operations | IT Operations Portal [light] | h3 :: "Documents Retrieval" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| IT Operations | IT Operations Portal [light] | p.panel-description :: "Select an archive category and retrieve an autho" | rgb(200, 216, 210) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| IT Operations | IT Operations Portal [light] | button :: "Retrieve Archived Documents" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| IT Operations | IT Operations Portal [light] | span.eyebrow :: "DOCUMENT ACCESS POINT" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| IT Operations | IT Operations Portal [light] | h3 :: "IT Operations Portal — Upload Documents" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| IT Operations | IT Operations Portal [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| IT Operations | IT Operations Portal [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "DOCUMENT" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "Document Operations" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "Access controlled document workflows available t" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "Open Documents →" | rgb(23, 55, 43) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "CALENDAR" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "Meeting Support" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "Open the meeting workspace used for technical an" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "Open Meetings →" | rgb(23, 55, 43) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [light] | span :: "DOWNLOAD" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [light] | strong :: "System Resources" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [light] | small :: "Access the current IRPA application and release " | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [light] | b :: "Open Downloads →" | rgb(23, 55, 43) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
 | Induction and Orientation | Induction & Orientation Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
@@ -9450,36 +9982,21 @@
 | Induction Applications | Induction Applications Portal [light] | h3 :: "Induction Applications Portal — Upload Documents" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
 | Induction Applications | Induction Applications Portal [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | p.panel-description :: "Approved and published research information is c" | rgb(200, 216, 210) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "Open Evidence Exchange" | rgb(255, 255, 255) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button.secondary-button :: "Open Research Portal" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | div :: "Authenticated supervisory context · responsibili" | rgb(23, 32, 51) | rgb(7,20,15) | Unknown (unknown opacity) | 0.85 (div=0.85) |
-| Members & Personnel | Members & Personnel Portal [light] | span.eyebrow :: "REGISTERED PROFILE · CONTROLLED ACCESS" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | h3 :: "Documents Retrieval" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | p.panel-description :: "Select an archive category and retrieve an autho" | rgb(200, 216, 210) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button :: "Retrieve Archived Documents" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | span.eyebrow :: "DOCUMENT ACCESS POINT" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | h3 :: "Members & Personnel Portal — Upload Documents" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| Members & Personnel | Members & Personnel Portal [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| Invitations | Invitations Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
-| Invitations | Invitations Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| Invitations | Invitations Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| Invitations | Invitations Portal [light] | p.panel-description :: "Approved and published research information is c" | rgb(200, 216, 210) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| Invitations | Invitations Portal [light] | button :: "Open Evidence Exchange" | rgb(255, 255, 255) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| Invitations | Invitations Portal [light] | button.secondary-button :: "Open Research Portal" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| Invitations | Invitations Portal [light] | div :: "Authenticated supervisory context · responsibili" | rgb(23, 32, 51) | rgb(7,20,15) | Unknown (unknown opacity) | 0.85 (div=0.85) |
-| Invitations | Invitations Portal [light] | span.eyebrow :: "REGISTERED PROFILE · CONTROLLED ACCESS" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| Invitations | Invitations Portal [light] | h3 :: "Documents Retrieval" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| Invitations | Invitations Portal [light] | p.panel-description :: "Select an archive category and retrieve an autho" | rgb(200, 216, 210) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| Invitations | Invitations Portal [light] | button :: "Retrieve Archived Documents" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| Invitations | Invitations Portal [light] | span.eyebrow :: "DOCUMENT ACCESS POINT" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| Invitations | Invitations Portal [light] | h3 :: "Invitations Portal — Upload Documents" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| Invitations | Invitations Portal [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| Invitations | Invitations Portal [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | p.panel-description :: "Approved and published research information is c" | rgb(200, 216, 210) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button :: "Open Evidence Exchange" | rgb(255, 255, 255) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button.secondary-button :: "Open Research Portal" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | div :: "Authenticated supervisory context · responsibili" | rgb(23, 32, 51) | rgb(7,20,15) | Unknown (unknown opacity) | 0.85 (div=0.85) |
+| Board Members Registration | Board Members Registration Portal [light] | span.eyebrow :: "REGISTERED PROFILE · CONTROLLED ACCESS" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | h3 :: "Documents Retrieval" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | p.panel-description :: "Select an archive category and retrieve an autho" | rgb(200, 216, 210) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button :: "Retrieve Archived Documents" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | span.eyebrow :: "DOCUMENT ACCESS POINT" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | h3 :: "Board Members Registration Portal — Upload Docum" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Board Members Registration | Board Members Registration Portal [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
 | Actions | Actions Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
 | Actions | Actions Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
 | Actions | Actions Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
@@ -9510,6 +10027,130 @@
 | Actions | Actions Portal [light] | span :: "Cancelled" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
 | Actions | Actions Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
 | Actions | Actions Portal [light] | small :: "Retain cancellation reason" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | div :: "IRPA · Data Control" | rgb(244, 248, 246) | rgb(7,20,15) | Unknown (unknown opacity) | 0.75 (div=0.75) |
+| Documents | Documents Portal [light] | button :: "Confirm environment and continue" | rgb(255, 255, 255) | rgb(24,115,67) | Unknown (unknown opacity) | 0.55 (button=0.55) |
+| Documents | Documents Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
+| Documents | Documents Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Documents | Documents Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Documents | Documents Portal [light] | p.panel-description :: "Approved and published research information is c" | rgb(200, 216, 210) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Documents | Documents Portal [light] | button :: "Open Evidence Exchange" | rgb(255, 255, 255) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Documents | Documents Portal [light] | button.secondary-button :: "Open Research Portal" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Documents | Documents Portal [light] | div :: "Authenticated supervisory context · responsibili" | rgb(23, 32, 51) | rgb(7,20,15) | Unknown (unknown opacity) | 0.85 (div=0.85) |
+| Documents | Documents Portal [light] | span.eyebrow :: "REGISTERED PROFILE · CONTROLLED ACCESS" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Documents | Documents Portal [light] | h3 :: "Documents Retrieval" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Documents | Documents Portal [light] | p.panel-description :: "Select an archive category and retrieve an autho" | rgb(200, 216, 210) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Documents | Documents Portal [light] | button :: "Retrieve Archived Documents" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Documents | Documents Portal [light] | span.eyebrow :: "DOCUMENT ACCESS POINT" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Documents | Documents Portal [light] | h3 :: "Documents Portal — Upload Documents" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Documents | Documents Portal [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Documents | Documents Portal [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Documents | Documents Portal [light] | strong :: "Documents Workspace" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Documents | Documents Portal [light] | p :: "Loading the document lifecycle module…" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Documents | Documents Portal [light] | span :: "Draft" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | small :: "Complete controlled draft" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | span :: "Under Review" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | small :: "Complete review and authorize" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | span :: "Authorized" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | small :: "Use current authorized version" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | span :: "Superseded" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | small :: "Identify replacement version" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | span :: "All Document Archives" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | small :: "Google Drive archive · All classifications" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | span :: "Finance Documents" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | small :: "Google Drive archive · Public / Internal / Confi" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | span :: "Procurement Documents" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | small :: "Google Drive archive · Public / Internal / Confi" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | span :: "Governance Documents" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | small :: "Google Drive archive · Public / Internal / Confi" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | span :: "Administrative Documents" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | small :: "Google Drive archive · Public / Internal / Confi" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | span :: "Archived" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Documents | Documents Portal [light] | small :: "Retain as institutional evidence" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
+| Decisions | Decisions Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Decisions | Decisions Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Decisions | Decisions Portal [light] | p.panel-description :: "Approved and published research information is c" | rgb(200, 216, 210) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Decisions | Decisions Portal [light] | button :: "Open Evidence Exchange" | rgb(255, 255, 255) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Decisions | Decisions Portal [light] | button.secondary-button :: "Open Research Portal" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Decisions | Decisions Portal [light] | div :: "Authenticated supervisory context · responsibili" | rgb(23, 32, 51) | rgb(7,20,15) | Unknown (unknown opacity) | 0.85 (div=0.85) |
+| Decisions | Decisions Portal [light] | span.eyebrow :: "REGISTERED PROFILE · CONTROLLED ACCESS" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Decisions | Decisions Portal [light] | h3 :: "Documents Retrieval" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Decisions | Decisions Portal [light] | p.panel-description :: "Select an archive category and retrieve an autho" | rgb(200, 216, 210) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Decisions | Decisions Portal [light] | button :: "Retrieve Archived Documents" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Decisions | Decisions Portal [light] | span.eyebrow :: "DOCUMENT ACCESS POINT" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Decisions | Decisions Portal [light] | h3 :: "Decisions Portal — Upload Documents" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Decisions | Decisions Portal [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Decisions | Decisions Portal [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "Draft" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "Link originating resolution or meeting" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "Approved" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "Assign implementation owner" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "In Implementation" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "Track delivery" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "Implemented" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "Verify evidence" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | span :: "Closed" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Decisions | Decisions Portal [light] | small :: "Retain closure record" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
+| Risk Register | Risk Register Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Risk Register | Risk Register Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Risk Register | Risk Register Portal [light] | p.panel-description :: "Approved and published research information is c" | rgb(200, 216, 210) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Risk Register | Risk Register Portal [light] | button :: "Open Evidence Exchange" | rgb(255, 255, 255) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Risk Register | Risk Register Portal [light] | button.secondary-button :: "Open Research Portal" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Risk Register | Risk Register Portal [light] | div :: "Authenticated supervisory context · responsibili" | rgb(23, 32, 51) | rgb(7,20,15) | Unknown (unknown opacity) | 0.85 (div=0.85) |
+| Risk Register | Risk Register Portal [light] | span.eyebrow :: "REGISTERED PROFILE · CONTROLLED ACCESS" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Risk Register | Risk Register Portal [light] | h3 :: "Documents Retrieval" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Risk Register | Risk Register Portal [light] | p.panel-description :: "Select an archive category and retrieve an autho" | rgb(200, 216, 210) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Risk Register | Risk Register Portal [light] | button :: "Retrieve Archived Documents" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Risk Register | Risk Register Portal [light] | span.eyebrow :: "DOCUMENT ACCESS POINT" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Risk Register | Risk Register Portal [light] | h3 :: "Risk Register Portal — Upload Documents" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Risk Register | Risk Register Portal [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Risk Register | Risk Register Portal [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "Open" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "Assign risk owner and treatment" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "Monitoring" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "Review residual risk" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "Mitigated" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "Verify treatment evidence" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "Accepted" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "Record acceptance authority" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | span :: "Closed" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Risk Register | Risk Register Portal [light] | small :: "Retain closure evidence" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.workflow-stage) | Unknown (unknown gradient button.stat-card.workflow-stage) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | p.panel-description :: "Approved and published research information is c" | rgb(200, 216, 210) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button :: "Open Evidence Exchange" | rgb(255, 255, 255) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button.secondary-button :: "Open Research Portal" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | div :: "Authenticated supervisory context · responsibili" | rgb(23, 32, 51) | rgb(7,20,15) | Unknown (unknown opacity) | 0.85 (div=0.85) |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.eyebrow :: "REGISTERED PROFILE · CONTROLLED ACCESS" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | h3 :: "Documents Retrieval" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | p.panel-description :: "Select an archive category and retrieve an autho" | rgb(200, 216, 210) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button :: "Retrieve Archived Documents" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | span.eyebrow :: "DOCUMENT ACCESS POINT" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | h3 :: "Authorization & Approvals Portal — Upload Docume" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Authorization & Approvals | Authorization & Approvals Portal [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
 | Employee Payments | Employee Payments Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
@@ -9951,42 +10592,6 @@
 | Department Portal Builder | Department Portal Builder [light] | h3 :: "Department Portal Builder — Upload Documents" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
 | Department Portal Builder | Department Portal Builder [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | p.panel-description :: "Approved and published research information is c" | rgb(200, 216, 210) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button :: "Open Evidence Exchange" | rgb(255, 255, 255) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button.secondary-button :: "Open Research Portal" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | div :: "Authenticated supervisory context · responsibili" | rgb(23, 32, 51) | rgb(7,20,15) | Unknown (unknown opacity) | 0.85 (div=0.85) |
-| External Auditor Portal | External Auditor Portal [light] | span.eyebrow :: "REGISTERED PROFILE · CONTROLLED ACCESS" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | h3 :: "Documents Retrieval" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | p.panel-description :: "Select an archive category and retrieve an autho" | rgb(200, 216, 210) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button :: "Retrieve Archived Documents" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span.eyebrow :: "DOCUMENT ACCESS POINT" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | h3 :: "External Auditor Portal — Upload Documents" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "Quarter 1" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "01 January – 31 March" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "Historical / scheduled segment" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "Quarter 2" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "01 April – 30 June" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "Historical / scheduled segment" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "Quarter 3" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "01 July – 30 September" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "Historical / scheduled segment" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "Quarter 4" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.active) | Unknown (unknown gradient button.stat-card.active) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "01 October – 31 December" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.active) | Unknown (unknown gradient button.stat-card.active) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "Current reporting cycle" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card.active) | Unknown (unknown gradient button.stat-card.active) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "Annual Report" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "01 January – 31 December" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | small :: "Current reporting cycle" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "Workflow records" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "Evidence events" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | span :: "Governance portals represented" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
-| External Auditor Portal | External Auditor Portal [light] | strong :: "0" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
@@ -10002,6 +10607,21 @@
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | h3 :: "Auditors & Special Invitees — Upload Documents" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
 | Auditors & Special Invitees | Auditors & Special Invitees [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | p.panel-description :: "Approved and published research information is c" | rgb(200, 216, 210) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button :: "Open Evidence Exchange" | rgb(255, 255, 255) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button.secondary-button :: "Open Research Portal" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | div :: "Authenticated supervisory context · responsibili" | rgb(23, 32, 51) | rgb(7,20,15) | Unknown (unknown opacity) | 0.85 (div=0.85) |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span.eyebrow :: "REGISTERED PROFILE · CONTROLLED ACCESS" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | h3 :: "Documents Retrieval" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | p.panel-description :: "Select an archive category and retrieve an autho" | rgb(200, 216, 210) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button :: "Retrieve Archived Documents" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | span.eyebrow :: "DOCUMENT ACCESS POINT" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | h3 :: "Administrative Profiles & Archives — Upload Docu" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| Administrative Profiles & Archives | Administrative Profiles & Archives [light] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
 | Meeting Room | Meeting Room Portal [light] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
@@ -10224,6 +10844,33 @@
 | Dashboard | Dashboard [dark] | strong :: "View Reports" | rgb(255, 255, 255) | UNKNOWN (gradient div.page.dashboard-command) | Unknown (unknown gradient div.page.dashboard-command) | 1.00 |
 | Dashboard | Dashboard [dark] | strong :: "Meetings" | rgb(255, 255, 255) | UNKNOWN (gradient div.page.dashboard-command) | Unknown (unknown gradient div.page.dashboard-command) | 1.00 |
 | Dashboard | Dashboard [dark] | strong :: "Signatures" | rgb(255, 255, 255) | UNKNOWN (gradient div.page.dashboard-command) | Unknown (unknown gradient div.page.dashboard-command) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | p.panel-description :: "Approved and published research information is c" | rgb(200, 216, 210) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button :: "Open Evidence Exchange" | rgb(255, 255, 255) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button.secondary-button :: "Open Research Portal" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | div :: "Authenticated supervisory context · responsibili" | rgb(23, 32, 51) | rgb(7,20,15) | Unknown (unknown opacity) | 0.85 (div=0.85) |
+| IT Operations | IT Operations Portal [dark] | span.eyebrow :: "REGISTERED PROFILE · CONTROLLED ACCESS" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | h3 :: "Documents Retrieval" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | p.panel-description :: "Select an archive category and retrieve an autho" | rgb(200, 216, 210) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button :: "Retrieve Archived Documents" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel) | Unknown (unknown gradient div.panel) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span.eyebrow :: "DOCUMENT ACCESS POINT" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | h3 :: "IT Operations Portal — Upload Documents" | rgb(244, 248, 246) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | p.panel-description :: "Upload PDF or another supported document in its " | rgb(200, 216, 210) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | button.portal-document-access-point-trigger :: "Upload Document" | rgb(255, 255, 255) | UNKNOWN (gradient div.panel.portal-document-access-point-header) | Unknown (unknown gradient div.panel.portal-document-access-point-header) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "DOCUMENT" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "Document Operations" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "Access controlled document workflows available t" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "Open Documents →" | rgb(23, 55, 43) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "CALENDAR" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "Meeting Support" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "Open the meeting workspace used for technical an" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "Open Meetings →" | rgb(23, 55, 43) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | span :: "DOWNLOAD" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | strong :: "System Resources" | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | small :: "Access the current IRPA application and release " | rgb(255, 255, 255) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
+| IT Operations | IT Operations Portal [dark] | b :: "Open Downloads →" | rgb(23, 55, 43) | UNKNOWN (gradient button.stat-card) | Unknown (unknown gradient button.stat-card) | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
 | Role Descriptions | Role Descriptions [dark] | h2 :: "Research & Institutional Information" | rgb(237, 245, 241) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
@@ -10719,13 +11366,13 @@
 | Signature Platform | Signature Portal [dark] | span.eyebrow :: "RESTRICTED · OWNER / ADMIN RECOVERY" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
 | Signature Platform | Signature Portal [dark] | #owner-envelopes-heading :: "Signature Recovery Assessment / Tathmini ya Urej" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
 | Signature Platform | Signature Portal [dark] | p.muted :: "Every non-completed envelope you own is listed h" | rgb(185, 205, 196) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
-| Signature Platform | Signature Portal [dark] | button.secondary-button :: "Refresh recovery queue" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
+| Signature Platform | Signature Portal [dark] | button.secondary-button :: "Refreshing…" | rgb(230, 240, 236) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
 | Signature Platform | Signature Portal [dark] | span :: "Web build:" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
-| Signature Platform | Signature Portal [dark] | strong :: "971a94f648ea293031965ac610b64ffa9928b8f8" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
+| Signature Platform | Signature Portal [dark] | strong :: "619ee078c10620ce2a1fb004923949d806fde34e" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
 | Signature Platform | Signature Portal [dark] | span :: "Worker version:" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
-| Signature Platform | Signature Portal [dark] | strong :: "unavailable" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
-| Signature Platform | Signature Portal [dark] | p.muted :: "Last refreshed at: 12/5/2026, 5:43:36 AM" | rgb(185, 205, 196) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
-| Signature Platform | Signature Portal [dark] | p :: "The Document Recovery service could not load the" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
+| Signature Platform | Signature Portal [dark] | strong :: "checking…" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
+| Signature Platform | Signature Portal [dark] | p.muted :: "Last refreshed at: Not yet refreshed" | rgb(185, 205, 196) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
+| Signature Platform | Signature Portal [dark] | p :: "Loading authorised envelopes… / Inapakia bahasha" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
 | Signature Platform | Signature Portal [dark] | p.muted :: "Assessment is read-only. It does not retry signi" | rgb(185, 205, 196) | UNKNOWN (gradient section.panel.signature-owner-envelopes) | Unknown (unknown gradient section.panel.signature-owner-envelopes) | 1.00 |
 | Decisions | Decisions Portal [dark] | button.irpa-global-search-mobile-toggle :: "⌕" | rgb(255, 255, 255) | UNKNOWN (gradient div.topbar-search-row) | Unknown (unknown gradient div.topbar-search-row) | 1.00 |
 | Decisions | Decisions Portal [dark] | span.eyebrow :: "INSTITUTIONAL EVIDENCE EXCHANGE" | rgb(244, 248, 246) | UNKNOWN (gradient section.panel.research-evidence-exchange) | Unknown (unknown gradient section.panel.research-evidence-exchange) | 1.00 |
@@ -11163,10 +11810,10 @@
 | Settings | Settings Portal [dark] | strong :: "Google Drive" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
 | Settings | Settings Portal [dark] | small :: "Authorized account: irpa2412@gmail.com" | rgb(232, 244, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
 | Settings | Settings Portal [dark] | span :: "Browser support" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
-| Settings | Settings Portal [dark] | strong :: "Supported" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
+| Settings | Settings Portal [dark] | strong :: "Not supported" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
 | Settings | Settings Portal [dark] | small :: "Firebase Cloud Messaging" | rgb(232, 244, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
 | Settings | Settings Portal [dark] | span :: "Permission" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
-| Settings | Settings Portal [dark] | strong :: "denied" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
+| Settings | Settings Portal [dark] | strong :: "unknown" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
 | Settings | Settings Portal [dark] | small :: "Current browser notification permission" | rgb(232, 244, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
 | Settings | Settings Portal [dark] | span :: "Current actual-data entry status" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
 | Settings | Settings Portal [dark] | strong :: "CLOSED" | rgb(255, 255, 255) | UNKNOWN (gradient div.stat-card) | Unknown (unknown gradient div.stat-card) | 1.00 |
@@ -11486,19 +12133,31 @@
 
 ## Effective opacity below 0.75
 
+- Documents / Documents Portal [light] / button :: "Confirm environment and continue" — 0.550
 - Documents / Documents Portal [dark] / button :: "Confirm environment and continue" — 0.550
 
 ## Equal or near-equal foreground/background pairs
 
 - Procurement / Procurement Portal [light] / span :: "All ten stages stay visible" — rgb(244, 248, 246) on rgb(245,247,251) (1.00:1)
 - Procurement / Procurement Portal [dark] / span :: "All ten stages stay visible" — rgb(244, 248, 246) on rgb(245,247,251) (1.00:1)
+- IT Operations / IT Operations Portal [light] / small :: "IRPA Browser Fixture Administrator" — rgb(244, 248, 246) on rgb(244,247,250) (1.00:1)
 - Induction Applications / Induction Applications Portal [light] / small :: "Applications at or above the 75% threshold" — rgb(244, 248, 246) on rgb(244,247,250) (1.00:1)
 - Finance Portfolio / Finance Portal [light] / small :: "Authorised financial requests" — rgb(244, 248, 246) on rgb(244,247,250) (1.00:1)
 - Finance Portfolio / Finance Portal [light] / small :: "Approved requests awaiting posting" — rgb(244, 248, 246) on rgb(244,247,250) (1.00:1)
+- IT Operations / IT Operations Portal [dark] / small :: "IRPA Browser Fixture Administrator" — rgb(244, 248, 246) on rgb(244,247,250) (1.00:1)
 - Induction Applications / Induction Applications Portal [dark] / small :: "Applications at or above the 75% threshold" — rgb(244, 248, 246) on rgb(244,247,250) (1.00:1)
 - Signature Platform / Signature Portal [dark] / small :: "Signing invitations are sent to the assigned ema" — rgb(244, 248, 246) on rgb(244,247,250) (1.00:1)
 - Finance Portfolio / Finance Portal [dark] / small :: "Authorised financial requests" — rgb(244, 248, 246) on rgb(244,247,250) (1.00:1)
 - Finance Portfolio / Finance Portal [dark] / small :: "Approved requests awaiting posting" — rgb(244, 248, 246) on rgb(244,247,250) (1.00:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / strong :: "Google Drive Archive Routing" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / strong :: "Finance Documents" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / strong :: "Procurement Documents" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / strong :: "Governance Documents" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / strong :: "Administrative Documents" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / strong :: "Administrator Documents" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / strong :: "Research Documents" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / strong :: "Public, Internal, Confidential" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / strong :: "Restricted" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
 - Department Portal Builder / Department Portal Builder [light] / span.eyebrow :: "ADMINISTRATOR · INSTITUTIONAL STRUCTURE" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
 - Department Portal Builder / Department Portal Builder [light] / p :: "Create a navigation portal linked to an active d" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
 - Department Portal Builder / Department Portal Builder [light] / p :: "Loading department, archive and portal registrie" — rgb(244, 248, 246) on rgb(248,250,249) (1.02:1)
@@ -11598,21 +12257,33 @@
 - Role Descriptions / Role Descriptions [dark] / p.role-description-note :: "This approved role description is not an appoint" — rgb(244, 248, 246) on rgb(248,250,252) (1.02:1)
 - Role Descriptions / Role Descriptions [dark] / strong :: "Authority safeguard:" — rgb(244, 248, 246) on rgb(248,250,252) (1.02:1)
 - Job Description Administration / Job Description Administration [dark] / strong :: "Authority safeguard:" — rgb(244, 248, 246) on rgb(248,250,252) (1.02:1)
+- Documents / Documents Portal [light] / div :: "Documents" — rgb(244, 248, 246) on rgb(241,245,243) (1.03:1)
+- Documents / Documents Portal [light] / strong :: "Selected portal / sub-portal:" — rgb(244, 248, 246) on rgb(241,245,243) (1.03:1)
+- Documents / Documents Portal [light] / p :: "Trial entry remains available. The IRPA Administ" — rgb(244, 248, 246) on rgb(241,245,243) (1.03:1)
+- Documents / Documents Portal [light] / strong :: "ACTUAL-DATA ENTRY IS CLOSED." — rgb(244, 248, 246) on rgb(241,245,243) (1.03:1)
 - Documents / Documents Portal [dark] / div :: "Documents" — rgb(244, 248, 246) on rgb(241,245,243) (1.03:1)
 - Documents / Documents Portal [dark] / strong :: "Selected portal / sub-portal:" — rgb(244, 248, 246) on rgb(241,245,243) (1.03:1)
 - Documents / Documents Portal [dark] / p :: "Trial entry remains available. The IRPA Administ" — rgb(244, 248, 246) on rgb(241,245,243) (1.03:1)
 - Documents / Documents Portal [dark] / strong :: "ACTUAL-DATA ENTRY IS CLOSED." — rgb(244, 248, 246) on rgb(241,245,243) (1.03:1)
 - Signature Platform / Signature Portal [dark] / div :: "HANDWRITTEN SPECIMEN — save it once to make it t" — rgb(244, 248, 246) on rgb(232,246,237) (1.04:1)
+- IT Operations / IT Operations Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- IT Operations / IT Operations Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Induction and Orientation / Induction & Orientation Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Induction and Orientation / Induction & Orientation Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Induction Applications / Induction Applications Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Induction Applications / Induction Applications Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
-- Members & Personnel / Members & Personnel Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
-- Members & Personnel / Members & Personnel Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
-- Invitations / Invitations Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
-- Invitations / Invitations Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Board Members Registration / Board Members Registration Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Board Members Registration / Board Members Registration Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Actions / Actions Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Actions / Actions Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Documents / Documents Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Documents / Documents Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Decisions / Decisions Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Decisions / Decisions Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Risk Register / Risk Register Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Risk Register / Risk Register Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Employee Payments / Employee Payments Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Employee Payments / Employee Payments Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Research, Statistics and Knowledge / Research, Statistics and Knowledge Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
@@ -11641,10 +12312,10 @@
 - Department and Archive Registry / Department and Archive Registry [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Department Portal Builder / Department Portal Builder [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Department Portal Builder / Department Portal Builder [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
-- External Auditor Portal / External Auditor Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
-- External Auditor Portal / External Auditor Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Auditors & Special Invitees / Auditors & Special Invitees [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Auditors & Special Invitees / Auditors & Special Invitees [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Administrative Profiles & Archives / Administrative Profiles & Archives [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- Administrative Profiles & Archives / Administrative Profiles & Archives [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Meeting Room / Meeting Room Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Meeting Room / Meeting Room Portal [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Participants / Participants Portal [light] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
@@ -11667,6 +12338,8 @@
 - Retrieve Archived Documents / Retrieve Archived Documents [light] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Dashboard / Dashboard [dark] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Dashboard / Dashboard [dark] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- IT Operations / IT Operations Portal [dark] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
+- IT Operations / IT Operations Portal [dark] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Role Descriptions / Role Descriptions [dark] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Role Descriptions / Role Descriptions [dark] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Job Description Administration / Job Description Administration [dark] / button :: "Open Authorisation & Approval" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
@@ -11757,6 +12430,7 @@
 - Retrieve Archived Documents / Retrieve Archived Documents [dark] / button :: "Open relationship support" — rgb(255, 255, 255) on rgb(248,250,252) (1.05:1)
 - Department Portal Builder / Department Portal Builder [light] / #department-portal-builder-title :: "Department Portal Builder" — rgb(237, 245, 241) on rgb(248,250,249) (1.06:1)
 - Department Portal Builder / Department Portal Builder [dark] / #department-portal-builder-title :: "Department Portal Builder" — rgb(237, 245, 241) on rgb(248,250,249) (1.06:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / span.eyebrow :: "CONTROLLED DOCUMENT UPLOAD" — rgb(244, 248, 246) on rgb(255,255,255) (1.07:1)
 - Employee Payments / Employee Payments Portal [light] / strong :: "1. Employee" — rgb(244, 248, 246) on rgb(255,255,255) (1.07:1)
 - Employee Payments / Employee Payments Portal [light] / span :: "Submit application and supporting reference." — rgb(244, 248, 246) on rgb(255,255,255) (1.07:1)
 - Employee Payments / Employee Payments Portal [light] / strong :: "2. HR / Administration" — rgb(244, 248, 246) on rgb(255,255,255) (1.07:1)
@@ -11850,6 +12524,7 @@
 - Settings / Settings Portal [dark] / strong :: "Finance" — rgb(244, 248, 246) on rgb(255,255,255) (1.07:1)
 - Settings / Settings Portal [dark] / strong :: "Procurement" — rgb(244, 248, 246) on rgb(255,255,255) (1.07:1)
 - Settings / Settings Portal [dark] / strong :: "Donor & Grant Reporting" — rgb(244, 248, 246) on rgb(255,255,255) (1.07:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / h2 :: "Authorization Supporting Document" — rgb(237, 245, 241) on rgb(255,255,255) (1.11:1)
 - Signature Platform / Signature Portal [dark] / h2 :: "Signature Source Document" — rgb(237, 245, 241) on rgb(255,255,255) (1.11:1)
 - Authorization & Approvals / Authorization & Approvals Portal [dark] / h2 :: "Authorization Supporting Document" — rgb(237, 245, 241) on rgb(255,255,255) (1.11:1)
 - Finance Portfolio / Finance Portal [light] / button.unified-control-tab :: "Transactions" — rgb(255, 255, 255) on rgb(232,244,237) (1.13:1)
@@ -11874,6 +12549,7 @@
 - Finance Portfolio / Finance Portal [dark] / button.unified-control-tab :: "Assets" — rgb(255, 255, 255) on rgb(232,244,237) (1.13:1)
 - Finance Portfolio / Finance Portal [dark] / button.unified-control-tab :: "Financial Reports" — rgb(255, 255, 255) on rgb(232,244,237) (1.13:1)
 - Finance Portfolio / Finance Portal [dark] / button.unified-control-tab :: "Staff Payments & Payroll" — rgb(255, 255, 255) on rgb(232,244,237) (1.13:1)
+- Communication & Media / Communication & Media Portal [dark] / div :: "Failed to fetch" — rgb(23, 32, 51) on rgb(7,20,15) (1.16:1)
 - Role Descriptions / Role Descriptions [dark] / li :: "Owner-controlled administrator governance; no jo" — rgb(24, 33, 47) on rgb(7,20,15) (1.16:1)
 - Role Descriptions / Role Descriptions [dark] / li :: "Maintain complete, accurate and attributable rec" — rgb(24, 33, 47) on rgb(7,20,15) (1.16:1)
 - Role Descriptions / Role Descriptions [dark] / li :: "Follow approved policies, safeguarding, confiden" — rgb(24, 33, 47) on rgb(7,20,15) (1.16:1)
@@ -12678,6 +13354,7 @@
 - Role Descriptions / Role Descriptions [dark] / li :: "Cannot combine incompatible preparer, reviewer, " — rgb(24, 33, 47) on rgb(7,20,15) (1.16:1)
 - Role Descriptions / Role Descriptions [dark] / li :: "Cannot approve own expenses or own work." — rgb(24, 33, 47) on rgb(7,20,15) (1.16:1)
 - Role Descriptions / Role Descriptions [dark] / li :: "Finance approver cannot sign the same item they " — rgb(24, 33, 47) on rgb(7,20,15) (1.16:1)
+- Authorization & Approvals / Authorization & Approvals Portal [light] / p.panel-description :: "Upload PDF and other supported document formats " — rgb(200, 216, 210) on rgb(255,255,255) (1.48:1)
 - Signature Platform / Signature Portal [dark] / p.panel-description :: "Upload PDF and other supported document formats " — rgb(200, 216, 210) on rgb(255,255,255) (1.48:1)
 - Authorization & Approvals / Authorization & Approvals Portal [dark] / p.panel-description :: "Upload PDF and other supported document formats " — rgb(200, 216, 210) on rgb(255,255,255) (1.48:1)
 
@@ -12688,33 +13365,28 @@ None detected.
 ## Route coverage issues
 
 - light / Dashboard: portal content or heading not visible
-- light / IT Operations: portal content or heading not visible
 - light / Role Descriptions: portal content or heading not visible
 - light / Job Description Administration: portal content or heading not visible
-- light / Board Members Registration: portal content or heading not visible
+- light / Members & Personnel: portal content or heading not visible
+- light / Invitations: portal content or heading not visible
 - light / Meetings: portal content or heading not visible
 - light / Resolutions: portal content or heading not visible
 - light / Voting: portal content or heading not visible
-- light / Documents: portal content or heading not visible
 - light / Policies and Strategic Plans: portal content or heading not visible
 - light / Signature Platform: portal content or heading not visible
-- light / Decisions: portal content or heading not visible
-- light / Risk Register: portal content or heading not visible
-- light / Authorization & Approvals: portal content or heading not visible
-- light / Administrative Profiles & Archives: portal content or heading not visible
-- dark / IT Operations: portal content or heading not visible
+- light / External Auditor Portal: portal content or heading not visible
 
 ## Ten worst measured rows
 
 - Procurement / Procurement Portal [light] / span :: "All ten stages stay visible" — 1.00:1
 - Procurement / Procurement Portal [dark] / span :: "All ten stages stay visible" — 1.00:1
+- IT Operations / IT Operations Portal [light] / small :: "IRPA Browser Fixture Administrator" — 1.00:1
 - Induction Applications / Induction Applications Portal [light] / small :: "Applications at or above the 75% threshold" — 1.00:1
 - Finance Portfolio / Finance Portal [light] / small :: "Authorised financial requests" — 1.00:1
 - Finance Portfolio / Finance Portal [light] / small :: "Approved requests awaiting posting" — 1.00:1
+- IT Operations / IT Operations Portal [dark] / small :: "IRPA Browser Fixture Administrator" — 1.00:1
 - Induction Applications / Induction Applications Portal [dark] / small :: "Applications at or above the 75% threshold" — 1.00:1
 - Signature Platform / Signature Portal [dark] / small :: "Signing invitations are sent to the assigned ema" — 1.00:1
 - Finance Portfolio / Finance Portal [dark] / small :: "Authorised financial requests" — 1.00:1
-- Finance Portfolio / Finance Portal [dark] / small :: "Approved requests awaiting posting" — 1.00:1
-- Department Portal Builder / Department Portal Builder [light] / span.eyebrow :: "ADMINISTRATOR · INSTITUTIONAL STRUCTURE" — 1.02:1
 
 Audit only; no application CSS, tokens or runtime files changed.
