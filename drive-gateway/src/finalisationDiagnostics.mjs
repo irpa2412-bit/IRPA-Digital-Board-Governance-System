@@ -27,8 +27,8 @@ export async function diagnoseFinalisation(ctx,user,envelopeId){
  const envelope=await ctx.meta.get("envelopes",envelopeId);
  if(!envelope)throw new HttpError(404,"Envelope not found.");
  if(!user?.uid)throw new HttpError(401,"Authentication required.");
- const isEnvelopeOwner=[envelope.createdBy,envelope.createdByUid,envelope.ownerUid].includes(user.uid);
- if(!isEnvelopeOwner&&user?.isAdmin!==true&&user?.isOwner!==true)throw new HttpError(403,"Not authorized.");
+ const isEnvelopeOwner=[envelope.createdBy,envelope.createdByUid,envelope.ownerUid,envelope.senderUid].some(value=>value!=null&&String(value)===String(user.uid));
+ if(!isEnvelopeOwner)throw new HttpError(403,"Not authorized.");
  // Use the same source-draft verification as authoritative finalisation. A production
  // Worker may safely process a TRIAL envelope only when its linked source draft verifies as TRIAL.
  await resolveEnvelopeFinalisationEnvironment(ctx,envelope);
