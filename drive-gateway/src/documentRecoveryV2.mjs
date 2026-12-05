@@ -299,6 +299,21 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       if (emergency) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "VERIFY_AUDIT_CHAIN", "VERIFY_SOURCE_HASH", "VERIFY_STAMP_EVIDENCE", "BUILD_EMERGENCY_COPY", "VERIFY_EMERGENCY_OUTPUT"];
         const attempt = await perform(ctx, user, id, "emergency-retrieval", null, request, plan, async (stage, envelope, results) => {
+          if (stage === "VERIFY_AUDIT_CHAIN") {
+            const evidence = await operations.assessRecoveryEvidence(ctx, user, id, { recordAccess: false });
+            if (evidence.auditChain?.status !== "VERIFIED") throw Object.assign(new Error("The signing audit chain is not verified."), { code: "AUDIT_CHAIN_FAILED" });
+            return { evidence };
+          }
+          if (stage === "VERIFY_SOURCE_HASH") {
+            const evidence = results.VERIFY_AUDIT_CHAIN.evidence;
+            if (evidence.sourceHashStatus !== "VERIFIED") throw Object.assign(new Error("The original source PDF hash is not verified."), { code: evidence.sourceHashCode || "SOURCE_HASH_MISMATCH" });
+            return { sourceSha256: evidence.sourceHash };
+          }
+          if (stage === "VERIFY_STAMP_EVIDENCE") {
+            const evidence = results.VERIFY_AUDIT_CHAIN.evidence;
+            if (evidence.stampSlots?.length !== 12 || evidence.stampSlots.some(row => row.status !== "VERIFIED_EXISTING")) throw Object.assign(new Error("All 12 existing stamp records must be verified before emergency retrieval."), { code: "STAMP_EVIDENCE_NOT_VERIFIED" });
+            return { verifiedStampCount: 12 };
+          }
           if (stage === "BUILD_EMERGENCY_COPY") {
             const result = await operations.buildEmergencyRetrieval(ctx, user, id);
             if (!result.ok) throw Object.assign(new Error(result.errorClass || "Emergency retrieval failed."), { code: result.failureCode || "EMERGENCY_RETRIEVAL_FAILED" });
@@ -316,7 +331,12 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       }
       if (pathname.endsWith("/preview.pdf")) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "VERIFY_SOURCE_HASH", "BUILD_PREVIEW"];
-        const attempt = await perform(ctx, user, id, "preview", null, request, plan, async stage => {
+        const attempt = await perform(ctx, user, id, "preview", null, request, plan, async (stage, envelope, results) => {
+          if (stage === "VERIFY_SOURCE_HASH") {
+            const evidence = await operations.assessRecoveryEvidence(ctx, user, id, { recordAccess: false });
+            if (evidence.sourceHashStatus !== "VERIFIED") throw Object.assign(new Error("The original source PDF hash is not verified."), { code: evidence.sourceHashCode || "SOURCE_HASH_MISMATCH" });
+            return { sourceSha256: evidence.sourceHash };
+          }
           if (stage === "BUILD_PREVIEW") return { result: { ok: true, source: "preview" }, preview: await operations.buildRecoveryPreview(ctx, user, id) };
         });
         const preview = attempt.results.BUILD_PREVIEW.preview;
