@@ -1,5 +1,5 @@
 import { buildSignedPdf } from "./pdf.mjs";
-import { sha256Hex, HttpError } from "./util.mjs";
+import { sha256Hex, canonicalJson, HttpError } from "./util.mjs";
 import { assessRecoveryEvidence } from "./signatureRecovery.mjs";
 import { buildUnarchivedCompletedCopy } from "./courtRecoveryCopy.mjs";
 import { resolveEnvelopeFinalisationEnvironment } from "./signing.mjs";
@@ -28,16 +28,28 @@ async function loadOwnerTrialEnvelope(ctx,user,envelopeId){
   return envelope;
 }
 
+async function verifyLogRecord(record){
+  if(!record||typeof record!=="object")throw Object.assign(new Error("RECOVERY_LOG_READBACK_MISSING"),{code:"RECOVERY_LOG_READBACK_MISSING"});
+  const { _v, recordHash, ...payload }=record;
+  const actual=await sha256Hex(canonicalJson(payload));
+  if(!recordHash||actual!==recordHash)throw Object.assign(new Error("RECOVERY_LOG_HASH_MISMATCH"),{code:"RECOVERY_LOG_HASH_MISMATCH"});
+  return true;
+}
 async function persistLog(ctx,envelopeId,operation,sourceHash,stages,resultCode){
   const id=await attemptId(envelopeId,operation,sourceHash);
-  const record={schema:"IRPA-DOCUMENT-RECOVERY-LOG-1",attemptId:id,envelopeId,operation,sourceHash:sourceHash||null,resultCode,
+  const payload={schema:"IRPA-DOCUMENT-RECOVERY-LOG-1",attemptId:id,envelopeId,operation,sourceHash:sourceHash||null,resultCode,
     stages:stages.map((stage,index)=>({sequence:index+1,...stage}))};
+  const record={...payload,recordHash:await sha256Hex(canonicalJson(payload))};
   const existing=await ctx.meta.get("documentRecoveryLogs",id);
-  if(existing)return {attemptId:id,reused:true};
-  try{await ctx.meta.create("documentRecoveryLogs",id,record);return{attemptId:id,reused:false};}
-  catch(error){
+  if(existing){await verifyLogRecord(existing);return {attemptId:id,reused:true};}
+  try{
+    await ctx.meta.create("documentRecoveryLogs",id,record);
+    const saved=await ctx.meta.get("documentRecoveryLogs",id);
+    await verifyLogRecord(saved);
+    return{attemptId:id,reused:false};
+  }catch(error){
     const raced=await ctx.meta.get("documentRecoveryLogs",id);
-    if(raced)return{attemptId:id,reused:true};
+    if(raced){await verifyLogRecord(raced);return{attemptId:id,reused:true};}
     throw error;
   }
 }
