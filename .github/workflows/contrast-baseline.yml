@@ -9,9 +9,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: contrast-baseline-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   baseline:
