@@ -7,7 +7,7 @@ const outDir='docs/contrast-baseline';
 const shotDir=path.join(outDir,'screenshots');
 fs.mkdirSync(shotDir,{recursive:true});
 const baseUrl=process.env.CONTRAST_AUDIT_URL||'http://127.0.0.1:4173';
-const report={generatedAt:new Date().toISOString(),baseUrl,authStub:{attempted:true,identity:'contrast-audit@example.invalid',role:'Administrator',method:'Firebase local-persistence seed plus mocked Identity Toolkit/Secure Token/Firestore HTTP responses; no production credentials or data'},screensReached:[],screensNotReached:[],violations:[],errors:[]};
+const report={generatedAt:new Date().toISOString(),baseUrl,authStub:{attempted:true,identity:'contrast-audit@example.invalid',role:'Administrator',method:'Firebase IndexedDB + local-persistence seed, mocked Identity Toolkit/Secure Token/Firestore and Cloudflare Worker API responses; no production credentials or data'},screensReached:[],screensNotReached:[],violations:[],errors:[]};
 
 function walk(dir,exts,acc=[]) {
   if(!fs.existsSync(dir)) return acc;
@@ -28,22 +28,12 @@ for(const m of source.matchAll(/<Route\b[^>]*\bpath\s*=\s*['"]([^'"]+)['"]/g)) {
   const p=m[1].trim();
   if(p.startsWith('/')&&!p.includes(':')&&!p.includes('*')) routes.add(p);
 }
-for(const m of source.matchAll(/\bpath\s*:\s*['"]([^'"]+)['"]/g)) {
-  const p=m[1].trim();
-  if(p.startsWith('/')&&!p.includes(':')&&!p.includes('*')) routes.add(p);
-}
-const moduleCandidates=[];
-for(const f of pageFiles) {
-  const base=path.basename(f).replace(/\.(?:jsx?|tsx?)$/,'');
-  if(/^(index|app|login|dashboard)$/i.test(base)) continue;
-  const slug=base.replace(/([a-z0-9])([A-Z])/g,'$1-$2').replace(/([A-Z])([A-Z][a-z])/g,'$1-$2').toLowerCase();
-  moduleCandidates.push({module:f,guess:'/'+slug});
-}
+const moduleCandidates=[...new Set([...source.matchAll(/active===["']([^"']+)["']&&</g)].map(match=>match[1]).filter(name=>name!=="Dashboard"))];
 const candidates=[...routes].map(route=>({route,source:'router'}));
-for(const item of moduleCandidates) if(!routes.has(item.guess)) candidates.push({route:item.guess,source:'page-module-guess',module:item.module});
 report.portalPageModules=pageFiles.length;
+report.portalModulesDiscovered=moduleCandidates;
 report.routerPathsDiscovered=[...routes];
-report.candidateCount=candidates.length;
+report.candidateCount=candidates.length+moduleCandidates.length;
 report.limits=['Page-module URL guesses are exploratory only; a guessed URL is not treated as a confirmed route.','Firestore mock returns empty query/document data to avoid exposing or depending on real records; screens requiring populated records may remain gated.','Contrast findings from axe-core are automated evidence, not a substitute for manual review of gradients, images, hover/focus states, and dynamic content.'];
 
 let browser;
@@ -53,26 +43,35 @@ try {
   const page=await context.newPage();
   await page.addInitScript(({apiKey,projectId})=>{
     const now=Date.now();
-    const payload={iss:'https://securetoken.google.com/'+(projectId||'audit-project'),aud:projectId||'audit-project',auth_time:Math.floor(now/1000),user_id:'contrast-audit-user',sub:'contrast-audit-user',iat:Math.floor(now/1000),exp:Math.floor(now/1000)+3600,email:'contrast-audit@example.invalid',email_verified:true,firebase:{identities:{email:['contrast-audit@example.invalid']},sign_in_provider:'custom'},role:'Administrator',roles:['Administrator']};
+    const payload={iss:'https://securetoken.google.com/'+(projectId||'audit-project'),aud:projectId||'audit-project',auth_time:Math.floor(now/1000),user_id:'contrast-audit-user',sub:'contrast-audit-user',iat:Math.floor(now/1000),exp:Math.floor(now/1000)+3600,email:'contrast-audit@example.invalid',email_verified:true,firebase:{identities:{email:['contrast-audit@example.invalid']},sign_in_provider:'custom'},admin:true,irpaRoles:['Administrator'],role:'Administrator',roles:['Administrator']};
     const enc=s=>btoa(unescape(encodeURIComponent(JSON.stringify(s)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');
     const token=enc({alg:'none',typ:'JWT'})+'.'+enc(payload)+'.audit-signature';
     const user={uid:'contrast-audit-user',email:'contrast-audit@example.invalid',emailVerified:true,displayName:'Contrast Audit Fixture',isAnonymous:false,tenantId:null,providerData:[{providerId:'password',uid:'contrast-audit@example.invalid',displayName:'Contrast Audit Fixture',email:'contrast-audit@example.invalid',phoneNumber:null,photoURL:null}],stsTokenManager:{refreshToken:'audit-refresh-token',accessToken:token,expirationTime:now+3600000},createdAt:String(now),lastLoginAt:String(now),apiKey,appName:'[DEFAULT]'};
     try {
       localStorage.setItem('irpa-contrast-audit-fixture',JSON.stringify({uid:user.uid,email:user.email,role:'Administrator',active:true}));
       sessionStorage.setItem('irpa-contrast-audit-session',JSON.stringify({authenticated:true,user}));
-      if(apiKey) localStorage.setItem('firebase:authUser:'+apiKey+':[DEFAULT]',JSON.stringify(user));
+      if(apiKey) {
+        const storageKey='firebase:authUser:'+apiKey+':[DEFAULT]';
+        localStorage.setItem(storageKey,JSON.stringify(user));
+        const request=indexedDB.open('firebaseLocalStorageDb',1);
+        request.onupgradeneeded=()=>{const database=request.result;if(!database.objectStoreNames.contains('firebaseLocalStorage'))database.createObjectStore('firebaseLocalStorage',{keyPath:'fbase_key'});};
+        request.onsuccess=()=>{try{const database=request.result;const transaction=database.transaction('firebaseLocalStorage','readwrite');transaction.objectStore('firebaseLocalStorage').put({fbase_key:storageKey,value:user});}catch{}};
+      }
+      sessionStorage.setItem('irpaDataEnvironment','TRIAL');
       window.__IRPA_CONTRAST_AUDIT__={enabled:true,user,projectId,fixtureOnly:true};
     } catch {}
   },{apiKey,projectId});
   await page.route(/identitytoolkit\.googleapis\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({localId:'contrast-audit-user',email:'contrast-audit@example.invalid',displayName:'Contrast Audit Fixture',idToken:'audit-token',refreshToken:'audit-refresh-token',expiresIn:'3600',registered:true})}));
-  await page.route(/securetoken\.googleapis\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({access_token:'audit-token',expires_in:'3600',token_type:'Bearer',refresh_token:'audit-refresh-token',user_id:'contrast-audit-user',project_id:projectId})}));
-  await page.route(/firestore\.googleapis\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({documents:[],readTime:new Date().toISOString()})}));
+  const auditToken=(()=>{const enc=s=>Buffer.from(JSON.stringify(s)).toString('base64url');return enc({alg:'none',typ:'JWT'})+'.'+enc({iss:'https://securetoken.google.com/'+(projectId||'audit-project'),aud:projectId||'audit-project',sub:'contrast-audit-user',user_id:'contrast-audit-user',iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600,email:'contrast-audit@example.invalid',email_verified:true,admin:true,irpaRoles:['Administrator']})+'.fixture';})();
+  await page.route(/securetoken\\.googleapis\\.com/,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({access_token:auditToken,expires_in:'3600',token_type:'Bearer',refresh_token:'audit-refresh-token',user_id:'contrast-audit-user',project_id:projectId})}));
+  await page.route(/\\/api\\//,async route=>{const url=new URL(route.request().url());if(url.pathname.endsWith('/api/auth/login-context'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,uid:'contrast-audit-user',roles:['Administrator'],authorities:['Administrator'],admin:{active:true},administrator:{active:true},identityResolution:'CONTRAST_AUDIT_FIXTURE'})});return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,items:[],records:[],data:[],total:0})});});
+  await page.route(/firestore\\.googleapis\\.com/,async route=>{const url=new URL(route.request().url());const path=decodeURIComponent(url.pathname);if(path.endsWith('/documents/adminProfiles/contrast-audit-user'))return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({name:'projects/'+projectId+'/databases/(default)/documents/adminProfiles/contrast-audit-user',fields:{uid:{stringValue:'contrast-audit-user'},email:{stringValue:'contrast-audit@example.invalid'},role:{stringValue:'Administrator'},active:{booleanValue:true}}})});if(path.includes(':runQuery')||route.request().method()==='POST')return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({documents:[],readTime:new Date().toISOString()})});return route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{code:404,status:'NOT_FOUND',message:'No synthetic audit record'}})});});
   await page.route(/firebasestorage\.googleapis\.com/,route=>route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{code:404,message:'No audit fixture object'}})}));
 
   let rootReady=false;
   try {
     await page.goto(baseUrl,{waitUntil:'domcontentloaded',timeout:15000});
-    await page.waitForTimeout(1800);
+    await page.waitForTimeout(5000);
     const rootText=(await page.locator('#root').innerText({timeout:4000}).catch(()=>'' )).trim();
     const rootUrl=new URL(page.url()).pathname;
     rootReady=Boolean(rootText);
@@ -113,6 +112,37 @@ try {
       report.screensNotReached.push({screen:label,route:candidate.route,reason:'Navigation/test error: '+String(e.message||e).slice(0,400),source:candidate.source});
     }
   }
+  if(rootReady && !/email address|sign in securely/i.test((await page.locator('#root').innerText().catch(()=>'')))) {
+    let moduleIndex=0;
+    for(const moduleName of moduleCandidates) {
+      moduleIndex++;
+      const safe=String(moduleName).replace(/[^a-z0-9_-]+/gi,'-').slice(0,70)||'portal';
+      try {
+        const navButton=page.locator('button').filter({hasText:moduleName}).first();
+        if(!(await navButton.isVisible().catch(()=>false))) {
+          report.screensNotReached.push({screen:moduleName,route:'app-navigation:'+moduleName,reason:'Module navigation control is not available to the synthetic Administrator fixture',source:'app-navigation'});
+          continue;
+        }
+        await navButton.click({timeout:2500});
+        await page.waitForTimeout(500);
+        const body=(await page.locator('#root').innerText({timeout:2500}).catch(()=>'' )).trim();
+        if(!body || /email address|sign in securely/i.test(body.slice(0,400))) {
+          report.screensNotReached.push({screen:moduleName,route:'app-navigation:'+moduleName,reason:'Authentication or authority gate remained visible',source:'app-navigation'});
+          continue;
+        }
+        const shot='screenshots/'+String(100+moduleIndex).padStart(3,'0')+'-'+safe+'.png';
+        await page.screenshot({path:path.join(outDir,shot),fullPage:true,timeout:12000}).catch(e=>report.errors.push('Screenshot '+moduleName+': '+e.message));
+        await page.addScriptTag({content:axe.source});
+        const result=await page.evaluate(async()=>await window.axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}}));
+        for(const v of result.violations) report.violations.push({route:'app-navigation:'+moduleName,id:v.id,impact:v.impact,description:v.description,help:v.help,nodes:v.nodes.length,targets:v.nodes.slice(0,30).map(n=>({target:n.target,summary:n.failureSummary}))});
+        report.screensReached.push({screen:moduleName,route:'app-navigation:'+moduleName,actualPath:new URL(page.url()).pathname,screenshot:shot,source:'app-navigation'});
+      } catch(e) {
+        report.screensNotReached.push({screen:moduleName,route:'app-navigation:'+moduleName,reason:'Navigation/test error: '+String(e.message||e).slice(0,400),source:'app-navigation'});
+      }
+    }
+  } else {
+    for(const moduleName of moduleCandidates) report.screensNotReached.push({screen:moduleName,route:'app-navigation:'+moduleName,reason:'Synthetic Firebase fixture did not establish an authenticated portal session',source:'app-navigation'});
+  }
   await context.close();
 } catch(e) {
   report.errors.push('Browser launch or audit setup failed: '+String(e.message||e));
@@ -128,6 +158,6 @@ fs.writeFileSync(path.join(outDir,'axe-audit.json'),JSON.stringify(report,null,2
 const reachedRows=report.screensReached.map(s=>'| '+s.screen+' | '+s.route+' | reached | '+(s.screenshot||'—')+' |');
 const notRows=report.screensNotReached.map(s=>'| '+s.screen+' | '+s.route+' | '+s.reason.replace(/\|/g,'\\|')+' |');
 const violationRows=report.violations.map(v=>'| '+v.route+' | '+v.id+' | '+(v.impact||'unknown')+' | '+v.nodes+' | '+v.help.replace(/\|/g,'\\|')+' |');
-const md=['# Playwright + axe-core contrast baseline','','Generated: '+report.generatedAt,'','- Page modules discovered: **'+report.portalPageModules+'**','- Router paths discovered: **'+report.routerPathsDiscovered.length+'**','- Candidate screens tested: **'+report.candidateCount+'**','- Screens reached: **'+report.reachedCount+'**','- Screens not reached: **'+report.notReachedCount+'**','- axe violations: **'+report.violationCount+'**','- Affected axe nodes (capped at 30 targets per violation in JSON): **'+report.axeNodeCount+'**','', '## Authentication and fixtures','',report.authStub.method,'','This is a synthetic browser fixture only. It does not authenticate against production or prove server-side authorization. Firestore reads return empty fixture results; data-dependent screens may remain unavailable.','', '## Screens reached','','| Screen | Route | Result | Screenshot |','|---|---|---|---|',...reachedRows,'','## Screens not reached','','| Screen | Route | Reason |','|---|---|---|',...notRows,'','## axe-core findings','','| Route | Rule | Impact | Nodes | Help |','|---|---|---|---:|---|',...violationRows,'','## Errors and manual-review limitations','',...report.errors.map(e=>'- '+e),...report.limits.map(e=>'- '+e),''].join('\n');
+const md=['# Playwright + axe-core contrast baseline','','Generated: '+report.generatedAt,'','- Page modules discovered: **'+report.portalPageModules+'**','- Router paths discovered: **'+report.routerPathsDiscovered.length+'**','- Portal modules discovered: **'+report.portalModulesDiscovered.length+'**\n- Candidate screens tested: **'+report.candidateCount+'**','- Screens reached: **'+report.reachedCount+'**','- Screens not reached: **'+report.notReachedCount+'**','- axe violations: **'+report.violationCount+'**','- Affected axe nodes (capped at 30 targets per violation in JSON): **'+report.axeNodeCount+'**','', '## Authentication and fixtures','',report.authStub.method,'','This is a synthetic browser fixture only. It does not authenticate against production or prove server-side authorization. Firestore reads return empty fixture results; data-dependent screens may remain unavailable.','', '## Screens reached','','| Screen | Route | Result | Screenshot |','|---|---|---|---|',...reachedRows,'','## Screens not reached','','| Screen | Route | Reason |','|---|---|---|',...notRows,'','## axe-core findings','','| Route | Rule | Impact | Nodes | Help |','|---|---|---|---:|---|',...violationRows,'','## Errors and manual-review limitations','',...report.errors.map(e=>'- '+e),...report.limits.map(e=>'- '+e),''].join('\n');
 fs.writeFileSync(path.join(outDir,'axe-audit.md'),md);
 console.log('Axe audit: reached '+report.reachedCount+', not reached '+report.notReachedCount+', violations '+report.violationCount);
