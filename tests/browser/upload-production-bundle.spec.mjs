@@ -149,6 +149,9 @@ test("production minified bundle completes authenticated Create Drive file with 
   }
   await expect(page.getByText(/Drive file ID: fixture-drive-file-id/)).toBeVisible({ timeout: 30000 });
   await expect(page.getByText(/PASS — Create Drive file/)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/PASS — Assign archive destination/)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/PASS — Create Firestore documents record/)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/PASS — Store archive registry link/)).toBeVisible({ timeout: 30000 });
   await expect(page.getByText(/Document uploaded successfully to Google Drive/)).toBeVisible({ timeout: 30000 });
 
   expect(userAuthorizationHeaders).toHaveLength(3);
