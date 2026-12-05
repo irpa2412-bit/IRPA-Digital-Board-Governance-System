@@ -118,7 +118,7 @@ async function loadAndAuthorize(ctx, user, envelopeId, loadEnvelope) {
   return envelope;
 }
 
-async function perform(ctx, user, envelopeId, operation, input, request, plan, action) {
+async function perform(ctx, user, envelopeId, operation, input, request, plan, action, operations) {
   const envelope = await loadAndAuthorize(ctx, user, envelopeId, operations.loadEnvelope);
   const idempotencyKey = String(request.headers.get("x-irpa-recovery-idempotency-key") || await sha256Hex(operation + "|" + envelopeId + "|" + (request.method || "GET") + "|" + (request.url || ""))).slice(0, 128);
   const attempt = await beginAttempt(ctx, { envelopeId, operation, input: input ?? { status: envelope.status }, idempotencyKey });
@@ -162,6 +162,7 @@ async function archiveAgain(ctx, envelope, input) {
 }
 
 export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, buildContext, json, corsHeaders, operations = {} } = {}) {
+  const runOperation = (ctx, user, envelopeId, operation, input, request, plan, action) => perform(ctx, user, envelopeId, operation, input, request, plan, action, operations);
   return async function documentRecoveryV2Router(request, env, pathname) {
     if (String(env?.[FLAG] || "") !== "true") return null;
     const isRecoveryPath = pathname === "/api/recovery/envelopes" || pathname.startsWith("/api/recovery/envelopes/");
@@ -195,7 +196,7 @@ export function createDocumentRecoveryV2Router({ authenticateFirebaseRequest, bu
       }
       if (isRetryPath) {
         const plan = ["LOAD_ENVELOPE", "AUTHORIZE_OWNER", "VALIDATE_TRIAL", "RETRY_FINALISATION"];
-        const attempt = await perform(ctx, user, id, "retry-finalisation", { explicit: true }, request, plan, async stage => {
+        const attempt = await runOperation(ctx, user, id, "retry-finalisation", { explicit: true }, request, plan, async stage => {
           if (stage === "RETRY_FINALISATION") throw Object.assign(new Error("Retry is disabled because the current finalisation path generates timestamps and is not proven to preserve the no-write recovery invariant."), { code: "RECOVERY_RETRY_MUTATION_FORBIDDEN" });
         });
         return json({ ok: true, ...attempt }, 200, corsHeaders(request));
