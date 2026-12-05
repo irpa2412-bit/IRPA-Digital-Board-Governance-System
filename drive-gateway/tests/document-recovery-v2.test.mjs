@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
- rebuild/document-recovery-phase3
+
 import { createDocumentRecoveryV2Router } from "../src/documentRecoveryV2.mjs";
 import { createSignatureRecoveryRouter } from "../src/signatureRecovery.mjs";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
@@ -450,4 +450,15 @@ test("V2 diagnosis permits writes only to documentRecoveryAttempts", async () =>
   assert.ok(writeCalls.every(call => call.adapter === "meta" && call.collection === "documentRecoveryAttempts"), JSON.stringify(writeCalls));
   assert.deepEqual(firestoreWrites, []);
   assert.equal(calls.some(call => call.adapter === "storage" && ["put", "delete"].includes(call.method)), false);
+});
+
+
+test("V2 source never creates timestamps or cryptographic evidence", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/documentRecoveryV2.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /ctx\\.now\\s*\\(/);
+  assert.doesNotMatch(source, /createCryptographicEvidence/);
+  assert.match(source, /generatedAt:[^\\n]*\\|\\|\\s*"NOT RECORDED"/);
+  assert.match(source, /ARCHIVE_AGAIN_DESIGN_PENDING/);
+  assert.doesNotMatch(source, /async function archiveAgain\\s*\\(/);
 });
