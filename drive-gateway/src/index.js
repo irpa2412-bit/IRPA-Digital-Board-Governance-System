@@ -1014,8 +1014,8 @@ async function upload(request, env) {
     if (ownerUid !== claims.user_id) {
       return json({ ok: false, error: "A signature profile may only be uploaded by its owner." }, 403, corsHeaders(request));
     }
-    const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims, adminToken);
-    const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, await getFirestoreAdminAccessToken(env));
+    const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims, claims.token);
+    const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, claims.token);
     if (!memberRecord && !employeeRecord && !adminRecord?.fields?.active?.booleanValue) {
       return json({ ok: false, error: "A registered IRPA member or employee profile is required before a Signature Profile asset can be uploaded." }, 403, corsHeaders(request));
     }
@@ -1981,8 +1981,8 @@ async function registerControlledDocumentRecord(request, env) {
 
 async function uploadControlledDocument(request, env) {
   const claims = await authenticateFirebaseRequest(request, env);
-  const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims, adminToken);
-  const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, await getFirestoreAdminAccessToken(env));
+  const { memberRecord, employeeRecord } = await getInstitutionalProfileForUser(env, claims, claims.token);
+  const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, claims.token);
   if (!memberRecord && !employeeRecord && !adminRecord?.fields?.active?.booleanValue) {
     return json({ok:false,error:"An active IRPA member, employee or administrator profile is required for controlled document upload."},403,corsHeaders(request));
   }
@@ -3982,15 +3982,15 @@ async function getFirestoreDocumentsByEmail(env, collectionName, email, firebase
   return rows.filter(row => row.document).map(row => row.document);
 }
 
-async function getInstitutionalProfileForUser(env, claims, adminToken) {
+async function getInstitutionalProfileForUser(env, claims, token = claims?.token) {
   const uid = claims.user_id;
   const email = String(claims.email || "").trim().toLowerCase();
-  const directMember = await getFirestoreDocument(env, `members/${uid}`, adminToken);
-  const directEmployee = await getFirestoreDocument(env, `employees/${uid}`, adminToken);
+  const directMember = await getFirestoreDocument(env, `members/${uid}`, token);
+  const directEmployee = await getFirestoreDocument(env, `employees/${uid}`, token);
   if (directMember || directEmployee) return { memberRecord: directMember, employeeRecord: directEmployee };
   const [memberMatches, employeeMatches] = await Promise.all([
-    getFirestoreDocumentsByEmail(env, "members", email, adminToken),
-    getFirestoreDocumentsByEmail(env, "employees", email, adminToken)
+    getFirestoreDocumentsByEmail(env, "members", email, token),
+    getFirestoreDocumentsByEmail(env, "employees", email, token)
   ]);
   return {
     memberRecord: memberMatches[0] || null,
