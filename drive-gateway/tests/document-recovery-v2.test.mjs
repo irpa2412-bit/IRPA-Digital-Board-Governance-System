@@ -267,3 +267,20 @@ test("V1 and V2 preserved-copy retrieval return byte-identical PDFs and SHA-256"
   assert.equal(await sha256Hex(newBytes), hash);
   assert.equal(next.headers.get("x-irpa-document-sha256"), legacy.headers.get("x-irpa-document-sha256"));
 });
+
+test("archive-again refuses a preserved record not explicitly marked TRIAL", async () => {
+  const f = await fixture();
+  const envelope = await f.meta.get("envelopes", "ENV-TRIAL");
+  envelope.completion.archivePending.environment = "ACTUAL";
+  await f.meta.update("envelopes", "ENV-TRIAL", envelope);
+  let puts = 0;
+  f.ctx.recoveryArchive = {
+    async lookup() { return []; },
+    async put() { puts++; return "destination"; },
+    async read() { return new Uint8Array(bytes); }
+  };
+  const response = await request(makeRouter(f), "/api/recovery/envelopes/ENV-TRIAL/archive-again", { method: "POST" });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, "ARCHIVE_PENDING_ENV_MISMATCH");
+  assert.equal(puts, 0);
+});
