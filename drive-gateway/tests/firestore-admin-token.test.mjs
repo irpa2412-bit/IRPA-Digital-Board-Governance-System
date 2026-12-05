@@ -56,7 +56,13 @@ test("non-upload signing and Drive route helpers do not receive the caller token
 
 test("upload and registration-number routes use the authenticated caller token for self-profile reads", () => {
   for (const name of ["upload", "controlledDocumentUploadPolicyCheck", "uploadControlledDocument", "sendRegistrationNumber"]) {
-    const route = routeSource(name, name === "upload" ? "uploadControlledDocument" : name === "controlledDocumentUploadPolicyCheck" ? "uploadControlledDocument" : name === "uploadControlledDocument" ? "reconcileSignatureDocumentIds" : "sendRegistrationNumber");
+    const start = source.indexOf("async function " + name + "(");
+    assert.ok(start >= 0, name + " route must exist");
+    let end = source.indexOf("\nasync function ", start + 10);
+    const nextFunction = source.indexOf("\nfunction ", start + 10);
+    if (end < 0 || (nextFunction >= 0 && nextFunction < end)) end = nextFunction;
+    if (end < 0) end = source.length;
+    const route = source.slice(start, end);
     assert.ok(route.includes("claims.token"), name + " must use the verified user's ID token");
     assert.ok(!route.includes("adminToken"), name + " must not rely on an undeclared or elevated token variable");
   }
