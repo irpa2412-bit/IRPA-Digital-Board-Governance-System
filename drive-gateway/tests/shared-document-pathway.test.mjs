@@ -83,6 +83,6 @@ test("feature flag on selects v2; flag off invokes the legacy route and never re
   assert.notEqual(fallback,null);
   await assert.rejects(
     ()=>withLegacyDocumentFallback(async()=>{const error=new Error("disabled");error.status=404;throw error;},async()=>null),
-    /legacy document pathway returned no result/
+    /legacy document pathway returned no result/i
   );
 });
