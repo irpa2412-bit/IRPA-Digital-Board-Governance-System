@@ -6,20 +6,24 @@
     "affectedPortals": [
       "Grants Intelligence and Funding Opportunities Portal"
     ],
-    "reason": "Owner-authorised coordinated shared-file protection cycle for src/App.jsx. This portal independently verifies the shared navigation-shell change while preserving its own authorization, data, workflow and governance boundaries.",
+    "reason": "Executive Director-approved coordinated shared-file repair cycle for PR #1098. This portal independently verifies the shared document upload component while preserving its own authorization, data, workflow and governance boundaries.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
-      "scripts/portal-protection-smoke.mjs"
+      "scripts/portal-protection-smoke.mjs",
+      "src/components/SharedDocumentUpload.jsx"
     ],
-    "expectedEffect": "The shared application shell makes the complete Meeting Portal module set available to every identity with a Members or Employees register record, regardless of active status or selected authority. It does not change this portal's own data, workflows, permissions or role controls. The shared shell also exposes a collapsible, authenticated working-relationship support workspace across portal contexts; portal-specific permissions and mandates remain unchanged.",
+    "expectedEffect": "The shared upload component provides the additive shared Documents Pathway with explicit legacy fallback when its feature flag is off. This portal's existing identity checks, category permissions, data model, records, workflows and retention remain unchanged.",
     "prohibitedChanges": [
       "Do not change another portal's internals.",
       "Do not weaken authentication, signing, invitation, deletion or deployment controls.",
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
       "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
-      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests."
+      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
+      "Do not change scripts/portal-protection-check.mjs or any required gate.",
+      "Do not change Firestore rules, authentication, role grants, signatures, audit history, retention, existing documents, envelopes or Drive objects.",
+      "Do not bypass required checks, portal lock tests, production canaries or rollback controls."
     ],
     "lockTests": [
       "tests/fundraising-source-registry.test.mjs"
@@ -61,6 +65,14 @@
         "scripts/portal-protection-smoke.mjs"
       ],
       "reason": "Expose complete failing portal smoke diagnostics without bypassing or weakening any portal lock tests."
+    },
+    {
+      "at": "2026-12-06T18:19:15.000Z",
+      "action": "Executive Director-approved 72-hour repair-window renewal for PR #1098",
+      "files": [
+        "src/components/SharedDocumentUpload.jsx"
+      ],
+      "reason": "Verify shared Documents Pathway behavior and retain the existing legacy fallback without weakening portal-specific controls."
     }
   ],
   "activeAmendment": {
