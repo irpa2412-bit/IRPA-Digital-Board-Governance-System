@@ -39,3 +39,5 @@ Dedicated request issue: [#876 — Canary run request](https://github.com/irpa24
 - 2026-12-06T14:25:08.749Z — Grants Intelligence and Funding Opportunities Portal — RENEW Grants Intelligence and Funding Opportunities Portal Shared GlobalWorkspaceSearch relocation: owner-authorized common header change applying consistently across IRPA portals. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1099#issuecomment-7458973374 — expires 2026-12-09T14:25:08.749Z
 
 - 2026-12-06T14:25:20.079Z — Meeting Portal — RENEW Meeting Portal Shared GlobalWorkspaceSearch relocation: owner-authorized common header change applying consistently across IRPA portals. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1099#issuecomment-7458975770 — expires 2026-12-09T14:25:20.079Z
+
+- 2026-12-06T14:25:50.432Z — Invitation Portal — RENEW Invitation Portal Shared GlobalWorkspaceSearch relocation: owner-authorized common header change applying consistently across IRPA portals. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1099#issuecomment-7458983655 — expires 2026-12-09T14:25:50.432Z
