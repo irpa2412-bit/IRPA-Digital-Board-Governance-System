@@ -9,6 +9,19 @@ function contrastAuditAuthPlugin() {
     enforce: "pre",
     transform(code, id) {
       const normalized = id.split("?")[0].replaceAll("\\\\", "/");
+      if (normalized.endsWith("/src/firebase/config.js")) {
+        const target = "export const auth=getAuth(app);";
+        if (!code.includes(target)) {
+          throw new Error("Contrast audit could not locate the Firebase auth instance export.");
+        }
+        return {
+          code: code.replace(
+            target,
+            'export const auth=getAuth(app); if (typeof window !== "undefined") { try { Object.defineProperty(auth, "currentUser", { configurable: true, get: () => window.__IRPA_CONTRAST_AUDIT__?.user || null }); window.__IRPA_CONTRAST_AUTH_INSTANCE__ = true; } catch (e) { window.__IRPA_CONTRAST_AUTH_INSTANCE__ = false; } }'
+          ),
+          map: null
+        };
+      }
       if (!normalized.endsWith("/src/firebase/auth.js")) return null;
       const target = "return onAuthStateChanged(auth, callback);";
       if (!code.includes(target)) {
