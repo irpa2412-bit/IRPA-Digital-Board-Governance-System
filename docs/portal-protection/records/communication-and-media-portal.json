@@ -77,34 +77,63 @@
     }
   ],
   "activeAmendment": {
-    "id": "SHARED-APP-SHELL-2026-11-27",
-    "createdAt": "2026-11-27T17:41:34.000Z",
+    "id": "SHARED-DOCUMENT-PATHWAY-2026-12-06",
+    "createdAt": "2026-12-06T18:28:34Z",
     "affectedPortals": [
       "Communication and Media Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged.",
+    "reason": "Executive Director-approved 72-hour repair window for PR #1098; independently declare the shared upload component within this portal's protection scope.",
     "files": [
-      "src/App.jsx",
-      "scripts/meeting-portal-fixture-isolation-guard.sh",
-      "scripts/portal-protection-smoke.mjs",
-      "src/components/OrganisationalRelationshipSupport.jsx",
-      "firestore.rules",
-      "src/pages/OrganisationalWorkingRelationships.jsx",
-      "src/governance/organisationalRelationships.js",
-      "src/pages/AuthorizationWorkflow.jsx",
-      "src/firebase/authorizationWorkflow.js",
-      "src/firebase/workflowLinks.js"
+      "src/components/SharedDocumentUpload.jsx"
     ],
-    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate.",
+    "expectedEffect": "The additive shared Documents Pathway is verified for this portal. When IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS is off, the client receives the explicit 404 disabled signal and uses the existing legacy document route; no portal-specific authority or records are changed.",
     "prohibitedChanges": [
+      "Do not change another portal's internals.",
+      "Do not weaken authentication, signing, invitation, deletion or deployment controls.",
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
       "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
-      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests."
+      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
+      "Do not change scripts/portal-protection-check.mjs or any required gate.",
+      "Do not change Firestore rules, authentication, role grants, signatures, audit history, retention, existing documents, envelopes or Drive objects.",
+      "Do not bypass required checks, portal lock tests, production canaries or rollback controls."
     ],
     "lockTests": [
       "tests/communication-media-policy.test.mjs",
       "tests/social-studio-policy.test.mjs"
     ]
-  }
+  },
+  "amendmentHistory": [
+    {
+      "id": "SHARED-APP-SHELL-2026-11-27",
+      "createdAt": "2026-11-27T17:41:34.000Z",
+      "affectedPortals": [
+        "Communication and Media Portal"
+      ],
+      "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged.",
+      "files": [
+        "src/App.jsx",
+        "scripts/meeting-portal-fixture-isolation-guard.sh",
+        "scripts/portal-protection-smoke.mjs",
+        "src/components/OrganisationalRelationshipSupport.jsx",
+        "firestore.rules",
+        "src/pages/OrganisationalWorkingRelationships.jsx",
+        "src/governance/organisationalRelationships.js",
+        "src/pages/AuthorizationWorkflow.jsx",
+        "src/firebase/authorizationWorkflow.js",
+        "src/firebase/workflowLinks.js"
+      ],
+      "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate.",
+      "prohibitedChanges": [
+        "Do not alter this portal's internal source, data model, business rules or role permissions.",
+        "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
+        "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
+        "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests."
+      ],
+      "lockTests": [
+        "tests/communication-media-policy.test.mjs",
+        "tests/social-studio-policy.test.mjs"
+      ]
+    }
+  ]
 }
