@@ -27,5 +27,8 @@ function contrastAuditAuthPlugin() {
 
 export default defineConfig(({ mode }) => mergeConfig(baseConfig({ mode }), {
   plugins: [contrastAuditAuthPlugin()],
+  optimizeDeps: {
+    include: ["firebase/messaging", "xlsx", "jszip", "mammoth", "dompurify", "pptx-viewer"]
+  },
   server: { host: "127.0.0.1", port: 4173, strictPort: true }
 }));
