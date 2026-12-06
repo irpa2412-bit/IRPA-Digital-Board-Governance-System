@@ -2,9 +2,6 @@ name: Contrast baseline audit
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feat/platform-wide-contrast-standard-20261205
 
 permissions:
   contents: read
