@@ -2,6 +2,7 @@ import { getIdToken } from "firebase/auth";
 import { auth } from "./config";
 import { getGoogleDriveGatewayUrl, getTrialGoogleDriveGatewayUrl } from "./gatewayUrl";
 import { listLifecycleDocuments,uploadLifecycleDocument,downloadLifecycleDocument,transitionLifecycleDocument } from "./documentLifecycle";
+import { withLegacyDocumentFallback } from "./sharedDocumentPathwayFallback.mjs";
 
 function gateway() {
   let environment = "";
@@ -38,25 +39,31 @@ function legacyRead(documentId,mode) {
 export async function uploadSharedDocument({file,title,documentType,archiveCategory,classification,fixture=false,environment="TRIAL"}={}) {
   if(!file) throw new Error("Select a PDF file.");
   const bytes=new Uint8Array(await file.arrayBuffer());
-  try {
-    return await post("/api/shared-documents/upload",{fileName:file.name,contentType:file.type||"application/octet-stream",base64:base64(bytes),title,documentType,archiveCategory,classification,fixture,environment});
-  } catch(error) {
-    if(error.status!==404) throw error;
-    const fallback=await uploadLifecycleDocument({file,title,documentType,archiveCategory,classification});
-    return {...fallback,fallback:true,status:fallback.status||"WORKING"};
-  }
+  return withLegacyDocumentFallback(
+    ()=>post("/api/shared-documents/upload",{fileName:file.name,contentType:file.type||"application/octet-stream",base64:base64(bytes),title,documentType,archiveCategory,classification,fixture,environment}),
+    async()=>{
+      const fallback=await uploadLifecycleDocument({file,title,documentType,archiveCategory,classification});
+      return {...fallback,fallback:true,status:fallback.status||"WORKING"};
+    }
+  );
 }
 export async function listSharedDocuments() {
-  try { return await post("/api/shared-documents/list",{}); }
-  catch(error) { if(error.status!==404) throw error; return {...await listLifecycleDocuments(),fallback:true}; }
+  return withLegacyDocumentFallback(
+    ()=>post("/api/shared-documents/list",{}),
+    async()=>({...await listLifecycleDocuments(),fallback:true})
+  );
 }
 export async function openSharedDocument(documentId) {
-  try { return await post("/api/shared-documents/open",{documentId}); }
-  catch(error) { if(error.status!==404) throw error; return legacyRead(documentId,"inline"); }
+  return withLegacyDocumentFallback(
+    ()=>post("/api/shared-documents/open",{documentId}),
+    ()=>legacyRead(documentId,"inline")
+  );
 }
 export async function downloadSharedDocument(documentId) {
-  try { return await post("/api/shared-documents/download",{documentId}); }
-  catch(error) { if(error.status!==404) throw error; return legacyRead(documentId,"download"); }
+  return withLegacyDocumentFallback(
+    ()=>post("/api/shared-documents/download",{documentId}),
+    ()=>legacyRead(documentId,"download")
+  );
 }
 export async function sendSharedDocumentToSignature(documentId) {
   try { return await post("/api/shared-documents/send-to-signature",{documentId}); }
