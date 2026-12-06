@@ -54,7 +54,7 @@ export default function SharedDocumentUpload({onUploaded}) {
         <div className="form-field"><label>PDF file (maximum 10 MB)</label><input type="file" accept="application/pdf,.pdf" onChange={e=>setFile(e.target.files?.[0]||null)} required /></div>
       </div>
       <div className="form-actions"><button type="submit" disabled={busy||!file}>{busy?"Uploading…":"Upload with shared pathway"}</button><button type="button" className="secondary-button" onClick={refresh} disabled={busy}>Refresh list</button></div>
-      {result&&<div className="success-message action-feedback" role="status">{result.fallback?"Saved using the existing upload route (automatic fallback).":"Stored successfully"} · {result.documentId||result.id||"Document registered"}{result.sha256?" · SHA-256 "+result.sha256:""}{result.duplicateHashWarning?" · Duplicate hash warning":""}{result.requestId?" · Request "+result.requestId:""}</div>}
+      {result&&<div className="success-message action-feedback" role="status" aria-live="polite">{result.fallback?"Saved using the existing upload route (automatic fallback).":"Stored successfully"} · {result.documentId||result.id||"Document registered"}{result.sha256?" · SHA-256 "+result.sha256:""}{result.duplicateHashWarning?" · Duplicate hash warning":""}{result.requestId?" · Request "+result.requestId:""}</div>}
     </form>
     {notice&&<div className="success-message action-feedback" role="status">{notice}</div>}
     {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
