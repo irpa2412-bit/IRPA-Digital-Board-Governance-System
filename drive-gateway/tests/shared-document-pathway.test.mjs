@@ -12,7 +12,12 @@ test("role x category matrix: profile owners can upload ordinary categories only
     [identity("EMPLOYEE",["Procurement"]),{classification:"Internal",archiveCategory:"Procurement Documents",documentType:"Procurement"},true],
     [identity("EMPLOYEE",["Research"]),{classification:"Confidential",archiveCategory:"Research Documents",documentType:"Research Archive"},true],
     [identity("MEMBER",["Administrator"]),{classification:"Restricted",archiveCategory:"Administrator Documents",documentType:"Administrator"},true],
-    [identity("ADMINISTRATOR"),{classification:"Restricted",archiveCategory:"Administrator Documents",documentType:"Administrator"},true]
+    [identity("ADMINISTRATOR"),{classification:"Restricted",archiveCategory:"Administrator Documents",documentType:"Administrator"},true],
+    [identity("EMPLOYEE",["  fInAnCe  "]),{classification:"Internal",archiveCategory:"Finance Documents",documentType:"Finance"},true],
+    [identity("EMPLOYEE",[" finance officer "]),{classification:"Internal",archiveCategory:"Finance Documents",documentType:"Finance"},false],
+    [identity("EMPLOYEE",["Procurement Officer"]),{classification:"Internal",archiveCategory:"Procurement Documents",documentType:"Procurement"},false],
+    [identity("EMPLOYEE",["Researcher"]),{classification:"Confidential",archiveCategory:"Research Documents",documentType:"Research Archive"},false],
+    [identity("EMPLOYEE",["Administrator Assistant"]),{classification:"Internal",archiveCategory:"Administrator Documents",documentType:"Administrator"},false]
   ];
   for(const [who,input,expected] of cases) assert.equal(authorizeSharedDocumentCategory(who,input).allowed,expected,JSON.stringify({who,input}));
 });
@@ -48,4 +53,14 @@ test("post-Drive verification failure retains object and marks record uploadFail
   assert.equal(body.code,"DRIVE_HASH_MISMATCH");
   assert.equal(body.driveObjectRetained,true);
   assert.ok(calls.updates.some(x=>x.fs.status?.stringValue==="uploadFailed"));
+});
+
+test("feature flag on routes through v2; flag off returns a 404 fallback signal, never null",async()=>{
+  const route=createSharedDocumentPathway({json:(body,status)=>new Response(JSON.stringify(body),{status}),corsHeaders:()=>({})});
+  const request=new Request("https://worker/api/shared-documents/upload",{method:"GET"});
+  const enabled=await route(request,{IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true"},"/api/shared-documents/upload");
+  assert.ok(enabled instanceof Response); assert.equal(enabled.status,405);
+  const disabled=await route(request,{},"/api/shared-documents/upload");
+  assert.ok(disabled instanceof Response); assert.equal(disabled.status,404);
+  assert.equal((await disabled.json()).code,"SHARED_DOCUMENT_PATHWAY_DISABLED");
 });
