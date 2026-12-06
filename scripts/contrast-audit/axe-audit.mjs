@@ -25,7 +25,7 @@ const report = {
     attempted: true,
     identity: "irpa2412@gmail.com (synthetic test identity; no credential sign-in)",
     role: "Administrator",
-    method: "Dedicated test-only Vite plugin replaces observeAuthState and exposes the synthetic user through the served Firebase auth.currentUser getter. Firestore, Storage, and gateway responses are synthetic browser fixtures.",
+    method: "Dedicated test-only Vite plugin replaces observeAuthState and rewrites direct app-module auth.currentUser reads to the synthetic user. The Firebase SDK auth object and production source files remain unchanged. Firestore, Storage, and gateway responses are synthetic browser fixtures.",
     patchApplied: false,
     sourceAuthConsumersPatched: false
   },
