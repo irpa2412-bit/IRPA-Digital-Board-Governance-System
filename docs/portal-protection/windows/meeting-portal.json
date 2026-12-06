@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "portal": "Meeting Portal",
   "status": "open",
-  "openedAt": "2026-12-01T07:41:00.902Z",
-  "lastActivityAt": "2026-12-01T07:41:00.902Z",
+  "openedAt": "2026-12-06T14:25:20.079Z",
+  "lastActivityAt": "2026-12-06T14:25:20.079Z",
   "inactivityCloseHours": 72,
   "emergency": false,
   "reason": "Owner-authorised coordinated shared-file protection cycle for src/App.jsx and the shared OrganisationalRelationshipSupport component. Independently verify this portal's navigation and security invariants; preserve all portal-specific controls. The Meeting Portal fixture isolation guard and its regression test are updated only to recognize the complete, independently protected cross-portal relationship-support integration; Meeting Portal business logic remains unchanged.",
@@ -152,6 +152,17 @@
       "at": "2026-12-01T07:41:00.902Z",
       "action": "owner-authorized-renewal",
       "description": "Owner-authorized 72-hour repair-window renewal for PR #1037: restore explicit role selection in the shared application shell. Existing scope and portal-specific controls remain unchanged; no security rules, roles, revocations, signatures or audit records are modified."
+    },
+    {
+      "at": "2026-12-06T14:25:20.079Z",
+      "expiresAt": "2026-12-09T14:25:20.079Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal Shared GlobalWorkspaceSearch relocation: owner-authorized common header change applying consistently across IRPA portals.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1099#issuecomment-7458975770",
+      "command": "renew",
+      "reason": "Shared GlobalWorkspaceSearch relocation: owner-authorized common header change applying consistently across IRPA portals.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "baseline": {
@@ -160,6 +171,6 @@
   },
   "durationHours": 72,
   "warningHours": 12,
-  "expiresAt": "2026-12-04T07:41:00.902Z",
+  "expiresAt": "2026-12-09T14:25:20.079Z",
   "emergencyExpiresAt": null
 }
