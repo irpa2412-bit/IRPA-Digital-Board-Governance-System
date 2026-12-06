@@ -88,7 +88,24 @@ try {
 
   await page.route(/firestore\.googleapis\.com/, async route => {
     const pathname = decodeURIComponent(new URL(route.request().url()).pathname);
-    if (pathname.endsWith("/documents/adminProfiles/contrast-audit-user")) {
+    if (pathname.includes(":batchGet")) {
+      const adminDoc = {
+        name: "projects/irpa-digital-board-governance/databases/(default)/documents/adminProfiles/contrast-audit-user",
+        fields: {
+          uid: { stringValue: "contrast-audit-user" }, email: { stringValue: "irpa2412@gmail.com" },
+          name: { stringValue: "IRPA Contrast Audit Fixture" }, role: { stringValue: "Administrator" },
+          roles: { arrayValue: { values: [{ stringValue: "Administrator" }] } },
+          active: { booleanValue: true }, status: { stringValue: "Active" },
+          fixture: { booleanValue: true }, environment: { stringValue: "TRIAL" }
+        },
+        createTime: new Date().toISOString(), updateTime: new Date().toISOString()
+      };
+      const requested = route.request().postDataJSON()?.documents || [];
+      const response = requested.map(name => name.endsWith("/adminProfiles/contrast-audit-user")
+        ? { found: adminDoc, readTime: new Date().toISOString() }
+        : { missing: name, readTime: new Date().toISOString() });
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(response) });
+    } else if (pathname.endsWith("/documents/adminProfiles/contrast-audit-user")) {
       const doc = {
         name: "projects/irpa-digital-board-governance/databases/(default)/documents/adminProfiles/contrast-audit-user",
         fields: {
