@@ -28,7 +28,7 @@ const report = {
     method: "Dedicated test-only Vite plugin replaces observeAuthState in the served /src/firebase/auth.js module response. Firestore admin profile and all other responses are synthetic browser fixtures.",
     patchApplied: false
   },
-  portalModules, screensReached: [], screensNotReached: [], violations: [], errors: [],
+  portalModules, screensReached: [], screensNotReached: [], violations: [], errors: [], navigationRecoveries: [], navigationDiagnostics: [],
   notMeasured: [
     "Department Portal Builder instances are Firestore-record-defined; the audit supplies an empty synthetic portalDefinitions collection, so dynamically registered department portals are not represented.",
     "Manual review of images, gradients, overlays, alpha compositing, focus/hover states, dynamic data and PDF previews is not performed by axe."
@@ -50,16 +50,31 @@ try {
   const loginPage = await loginContext.newPage();
   await loginPage.addInitScript(() => { window.__IRPA_CONTRAST_AUDIT__ = { enabled: true, fixtureOnly: true }; });
   await loginPage.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
-  await loginPage.waitForTimeout(900);
-  if (await loginPage.locator(".auth-screen").count()) {
-    await loginPage.screenshot({ path: path.join(shotDir, "00-sign-in.png"), fullPage: true, timeout: 15000 });
+  let signInReady = false;
+  try {
+    await loginPage.locator(".auth-screen").waitFor({ state: "visible", timeout: 10000 });
+    signInReady = true;
+  } catch {}
+  if (signInReady) {
+    await loginPage.screenshot({ path: path.join(shotDir, "00-sign-in.png"), fullPage: false, timeout: 15000 });
     report.screensReached.push({ screen: "Sign-in entry", route: "/", screenshot: "screenshots/00-sign-in.png", mode: "unauthenticated" });
     await runAxe(loginPage, "/");
-  } else report.screensNotReached.push({ screen: "Sign-in entry", route: "/", reason: "Unauthenticated entry did not render .auth-screen." });
+  } else {
+    const rootText = (await loginPage.locator("#root").innerText({ timeout: 3000 }).catch(() => "")).trim();
+    report.screensNotReached.push({ screen: "Sign-in entry", route: "/", reason: "Unauthenticated entry did not render a visible .auth-screen within 10 seconds. Root text: " + rootText.slice(0, 350) });
+  }
   await loginContext.close();
 
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
+  page.on("framenavigated", frame => {
+    if (frame === page.mainFrame()) report.navigationDiagnostics.push({ type: "main-frame-navigation", url: frame.url() });
+  });
+  page.on("pageerror", error => report.navigationDiagnostics.push({ type: "page-error", message: String(error.message || error).slice(0, 500) }));
+  page.on("crash", () => report.navigationDiagnostics.push({ type: "page-crash", url: page.url() }));
+  page.on("console", message => {
+    if (message.type() === "error") report.navigationDiagnostics.push({ type: "console-error", message: message.text().slice(0, 400) });
+  });
   await page.addInitScript(({ portalNames }) => {
     const now = new Date().toISOString();
     const user = {
@@ -144,30 +159,69 @@ try {
     throw new Error(reason);
   }
   if (!report.authStub.patchApplied) report.errors.push("App shell rendered without the expected Vite auth-observer marker.");
-  await page.screenshot({ path: path.join(shotDir, "001-Dashboard.png"), fullPage: true, timeout: 15000 });
+  await page.screenshot({ path: path.join(shotDir, "001-Dashboard.png"), fullPage: false, timeout: 12000 });
   report.screensReached.push({ screen: "Dashboard", route: "portal:Dashboard", screenshot: "screenshots/001-Dashboard.png", mode: "synthetic-admin" });
   await runAxe(page, "Dashboard");
+
+  const dispatchModule = async module => page.evaluate(name =>
+    window.dispatchEvent(new CustomEvent("irpa:navigate", { detail: { module: name } })), module);
+  const waitForModule = async (module, timeout = 8000) => page.waitForFunction(name =>
+    Array.from(document.querySelectorAll("[data-active-portal-content]"))
+      .some(el => el.getAttribute("data-active-portal-content") === name),
+    module, { timeout }
+  );
+  const recoverAndRetry = async (module, originalError) => {
+    report.navigationRecoveries.push({ module, reason: String(originalError.message || originalError).slice(0, 350), fromUrl: page.url() });
+    await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
+    await page.locator(".app-shell").waitFor({ state: "visible", timeout: 20000 });
+    const patched = await page.evaluate(() => window.__IRPA_CONTRAST_AUTH_OBSERVER__ === true);
+    if (!patched) throw new Error("After page reload, the test-only auth observer marker was absent.");
+    await dispatchModule(module);
+    await waitForModule(module, 10000);
+  };
 
   let index = 1;
   for (const module of portalModules) {
     if (module === "Dashboard") continue;
     index++;
     try {
-      await page.evaluate(name => window.dispatchEvent(new CustomEvent("irpa:navigate", { detail: { module: name } })), module);
-      await page.waitForFunction(name => Array.from(document.querySelectorAll("[data-active-portal-content]"))
-        .some(el => el.getAttribute("data-active-portal-content") === name), module, { timeout: 15000 });
-      await page.waitForTimeout(450);
+      try {
+        await dispatchModule(module);
+        await waitForModule(module, 8000);
+      } catch (firstError) {
+        const message = String(firstError.message || firstError);
+        if (/Execution context was destroyed|frame was detached|Target closed|crash/i.test(message)) {
+          await recoverAndRetry(module, firstError);
+        } else if (/Timeout/i.test(message)) {
+          await page.waitForTimeout(300);
+          await dispatchModule(module);
+          await waitForModule(module, 6000);
+        } else {
+          throw firstError;
+        }
+      }
+      await page.waitForTimeout(350);
       if (await page.locator("[data-irpa-field-gate]").count()) {
         report.screensNotReached.push({ screen: module, route: "portal:" + module, reason: "FieldEntryDataGate remained visible with the synthetic TRIAL verification fixture." });
         continue;
       }
       const safe = module.replace(/[^a-z0-9_-]+/gi, "-").slice(0, 64) || "portal";
-      const shot = "screenshots/" + String(index).padStart(3, "0") + "-" + safe + ".png";
-      await page.screenshot({ path: path.join(shotDir, shot), fullPage: true, timeout: 15000 }).catch(e => report.errors.push("Screenshot " + module + ": " + e.message));
+      const filename = String(index).padStart(3, "0") + "-" + safe + ".png";
+      const shot = "screenshots/" + filename;
+      await page.screenshot({ path: path.join(shotDir, filename), fullPage: false, timeout: 12000 })
+        .catch(e => report.errors.push("Screenshot " + module + ": " + e.message));
       report.screensReached.push({ screen: module, route: "portal:" + module, screenshot: shot, mode: "synthetic-admin" });
       await runAxe(page, module);
+      await page.evaluate(() => window.scrollTo(0, 0)).catch(() => {});
     } catch (e) {
-      report.screensNotReached.push({ screen: module, route: "portal:" + module, reason: "SPA navigation or screen render failed: " + String(e.message || e).slice(0, 500) });
+      const livePortal = await page.locator("[data-active-portal-content]").first().getAttribute("data-active-portal-content").catch(() => "");
+      const diagnostic = report.navigationDiagnostics.slice(-6).map(x => x.type + ": " + (x.message || x.url || "")).join("; ");
+      report.screensNotReached.push({
+        screen: module, route: "portal:" + module,
+        reason: "SPA navigation/render failed after retry. " + String(e.message || e).slice(0, 350)
+          + (livePortal ? " Active portal remained " + livePortal + "." : "")
+          + (diagnostic ? " Recent browser diagnostics: " + diagnostic : "")
+      });
     }
   }
   await context.close();
