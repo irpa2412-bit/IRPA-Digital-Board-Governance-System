@@ -45,21 +45,28 @@ async function runAxe(page, screen) {
   });
 }
 async function mockGateway(page) {
-  await page.route(/irpa-google-drive-gateway\\.irpa-governance\\.workers\\.dev/, async route => {
+  await page.route(url => url.includes("irpa-google-drive-gateway"), async route => {
+    const requestHeaders = route.request().headers();
     const headers = {
       "access-control-allow-origin": "http://127.0.0.1:4173",
-      "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
-      "access-control-allow-headers": "authorization,content-type,x-requested-with",
-      "access-control-max-age": "86400"
+      "access-control-allow-credentials": "true",
+      "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+      "access-control-allow-headers": requestHeaders["access-control-request-headers"] || "authorization,content-type",
+      "access-control-expose-headers": "content-type",
+      "access-control-max-age": "86400",
+      "vary": "Origin"
     };
     if (route.request().method() === "OPTIONS") {
       await route.fulfill({ status: 204, headers, body: "" });
     } else {
-      await route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify({ ok: true, status: "ok", environment: "TRIAL", fixture: true }) });
+      const health = new URL(route.request().url()).pathname.endsWith("/health");
+      const body = health
+        ? { ok: true, status: "ok", environment: "TRIAL", fixture: true }
+        : { ok: true, data: [], items: [], records: [], result: [], environment: "TRIAL", fixture: true };
+      await route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify(body) });
     }
   });
-}
-let browser;
+}let browser;
 try {
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const loginContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
