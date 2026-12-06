@@ -36,12 +36,14 @@ export function canUpload(identity,{classification="Internal",documentType="Admi
   if(!CLASSIFICATIONS.includes(c))return{allowed:false,reason:"Invalid classification."};
   if(!t||!a)return{allowed:false,reason:"Document type and archive category are required."};
   if((t==="Research Archive"||a==="Research Documents")&&c==="Public")return{allowed:false,reason:"Research Archive documents cannot be classified as Public."};
-  const roleSet=identity.roles.map(upper);
-  if(c==="Restricted"&&identity.actorType!=="ADMINISTRATOR"&&!roleSet.includes("RESTRICTED_DOCUMENT_UPLOAD"))return{allowed:false,reason:"Restricted document upload permission is required."};
-  if((t==="Administrator"||a==="Administrator Documents")&&identity.actorType!=="ADMINISTRATOR"&&!roleSet.includes("ADMINISTRATOR_DOCUMENT_UPLOAD"))return{allowed:false,reason:"Administrator document upload permission is required."};
-  if(a==="Finance Documents"&&identity.actorType!=="ADMINISTRATOR"&&!identity.roles.some(r=>/finance/i.test(r))&&!/finance/i.test(identity.department))return{allowed:false,reason:"Finance document upload authority is required."};
-  if(a==="Procurement Documents"&&identity.actorType!=="ADMINISTRATOR"&&!identity.roles.some(r=>/procurement/i.test(r))&&!/procurement/i.test(identity.department))return{allowed:false,reason:"Procurement document upload authority is required."};
-  if((t==="Research Archive"||a==="Research Documents")&&identity.actorType!=="ADMINISTRATOR"&&!identity.roles.some(r=>/research/i.test(r))&&!/research/i.test(identity.department))return{allowed:false,reason:"Research Archive upload authority is required."};
+  const roleSet=new Set((Array.isArray(identity?.roles)?identity.roles:[]).map(role=>normalize(role).toLowerCase()));
+  if(identity?.actorType==="ADMINISTRATOR")roleSet.add("administrator");
+  const hasAnyRole=allowed=>allowed.some(role=>roleSet.has(role));
+  if(c==="Restricted"&&!hasAnyRole(["administrator","restricted","restricted_document_upload"]))return{allowed:false,reason:"Restricted document upload permission is required."};
+  if((t==="Administrator"||a==="Administrator Documents")&&!hasAnyRole(["administrator","administrator_document_upload"]))return{allowed:false,reason:"Administrator document upload permission is required."};
+  if(a==="Finance Documents"&&!hasAnyRole(["finance","administrator"]))return{allowed:false,reason:"Finance document upload authority is required."};
+  if(a==="Procurement Documents"&&!hasAnyRole(["procurement","administrator"]))return{allowed:false,reason:"Procurement document upload authority is required."};
+  if((t==="Research Archive"||a==="Research Documents")&&!hasAnyRole(["research","administrator"]))return{allowed:false,reason:"Research Archive upload authority is required."};
   return{allowed:true};
 }
 export function canRead(identity,doc) {
