@@ -13,7 +13,6 @@ export const DOCUMENT_FORMAT_REQUIREMENTS = {
   Other: ["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","application/vnd.oasis.opendocument.text","application/vnd.oasis.opendocument.spreadsheet","application/vnd.oasis.opendocument.presentation","application/rtf","text/plain","text/csv","text/tab-separated-values","text/markdown","text/html","application/xhtml+xml","application/epub+zip","application/json","application/xml","text/xml","image/png","image/jpeg","image/webp","image/svg+xml"]
 };
 const normalize = v => String(v ?? "").trim();
-const upper = v => normalize(v).toUpperCase();
 const list = v => Array.isArray(v) ? v.map(normalize).filter(Boolean) : [];
 export function resolveIdentity({uid,email,member,employee,admin,signatureProfile}={}) {
   if (!normalize(uid)) throw new Error("Authenticated user UID is required.");
