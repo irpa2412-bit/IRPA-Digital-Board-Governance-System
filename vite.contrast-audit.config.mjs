@@ -17,7 +17,7 @@ function contrastAuditAuthPlugin() {
         return {
           code: code.replace(
             target,
-            'export const auth=getAuth(app); if (typeof window !== "undefined") { try { Object.defineProperty(auth, "currentUser", { configurable: true, get: () => window.__IRPA_CONTRAST_AUDIT__?.user || null }); window.__IRPA_CONTRAST_AUTH_INSTANCE__ = true; } catch (e) { window.__IRPA_CONTRAST_AUTH_INSTANCE__ = false; } }'
+            'export const auth=getAuth(app); if (typeof window !== "undefined") { try { Object.defineProperty(auth, "currentUser", { configurable: true, get: () => window.__IRPA_CONTRAST_AUDIT__?.user || null }); window.__IRPA_CONTRAST_AUTH_INSTANCE__ = auth.currentUser === window.__IRPA_CONTRAST_AUDIT__?.user; } catch (e) { window.__IRPA_CONTRAST_AUTH_INSTANCE__ = false; } }'
           ),
           map: null
         };
