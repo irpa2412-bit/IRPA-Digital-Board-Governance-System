@@ -27,7 +27,7 @@ const report = {
     role: "Administrator",
     method: "Dedicated test-only Vite plugin replaces observeAuthState and exposes the synthetic user through the served Firebase auth.currentUser getter. Firestore, Storage, and gateway responses are synthetic browser fixtures.",
     patchApplied: false,
-    authInstancePatched: false
+    sourceAuthConsumersPatched: false
   },
   portalModules, screensReached: [], screensNotReached: [], violations: [], errors: [], navigationRecoveries: [], navigationDiagnostics: [],
   notMeasured: [
@@ -164,11 +164,7 @@ try {
 
   await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
   report.authStub.patchApplied = await page.evaluate(() => window.__IRPA_CONTRAST_AUTH_OBSERVER__ === true);
-  report.authStub.authInstancePatched = await page.evaluate(() =>
-    window.__IRPA_CONTRAST_AUTH_INSTANCE__ === true
-    && window.__IRPA_CONTRAST_AUDIT__?.user
-    && window.__IRPA_CONTRAST_AUDIT__.user === window.__IRPA_CONTRAST_AUDIT__?.user
-  );
+  report.authStub.sourceAuthConsumersPatched = await page.evaluate(() => window.__IRPA_CONTRAST_AUTH_CONSUMERS__ === true);
   try {
     await page.locator(".app-shell").waitFor({ state: "visible", timeout: 20000 });
   } catch {
@@ -297,7 +293,7 @@ const md = [
   "- color-contrast violation instances: **" + report.colorContrastViolationCount + "**",
   "- color-contrast affected nodes: **" + report.colorContrastNodeCount + "**",
   "- Test-only auth observer substituted: **" + report.authStub.patchApplied + "**",
-  "- Synthetic Firebase auth.currentUser exposed: **" + report.authStub.authInstancePatched + "**",
+  "- Direct app-module auth.currentUser reads use the synthetic user: **" + report.authStub.sourceAuthConsumersPatched + "**",
   "", "## Fixture and route model", "", report.authStub.method, "", report.routeModel, "",
   "The synthetic administrator uses a test-only identity and one synthetic active adminProfiles document. All other Firestore and Storage responses are empty/absent fixtures. No real credentials or production records are used.",
   "", "## Screens reached", "", "| Screen | SPA route | Result | Screenshot |", "|---|---|---|---|", ...reachedRows,
