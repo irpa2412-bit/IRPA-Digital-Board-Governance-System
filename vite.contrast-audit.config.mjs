@@ -8,7 +8,7 @@ function contrastAuditAuthPlugin() {
     name: "irpa-contrast-audit-auth-fixture",
     enforce: "pre",
     transform(code, id) {
-      const normalized = id.split("?")[0].replaceAll("\\\\", "/");
+      const normalized = id.split("?")[0];
       if (normalized.endsWith("/src/firebase/auth.js")) {
         const target = "return onAuthStateChanged(auth, callback);";
         if (!code.includes(target)) {
@@ -25,10 +25,10 @@ function contrastAuditAuthPlugin() {
       // App modules that read auth.currentUser directly need the same synthetic
       // identity as the observer. Do not override Firebase Auth's internal
       // currentUser property: Firebase SDK lifecycle methods require a real UserImpl.
-      if (normalized.includes("/src/") && !normalized.endsWith("/src/firebase/config.js") && /\\bauth\\.currentUser\\b/.test(code)) {
+      if (normalized.includes("/src/") && !normalized.endsWith("/src/firebase/config.js") && /\bauth\.currentUser\b/.test(code)) {
         return {
-          code: "window.__IRPA_CONTRAST_AUTH_CONSUMERS__ = true;\\n" + code.replace(
-            /\\bauth\\.currentUser\\b/g,
+          code: "window.__IRPA_CONTRAST_AUTH_CONSUMERS__ = true; " + code.replace(
+            /\bauth\.currentUser\b/g,
             "(window.__IRPA_CONTRAST_AUDIT__?.user || auth.currentUser)"
           ),
           map: null
