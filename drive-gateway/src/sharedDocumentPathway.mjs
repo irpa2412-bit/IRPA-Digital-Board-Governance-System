@@ -23,8 +23,8 @@ const toBase64 = bytes => {
 };
 const normalizeRole = role => clean(role).toLowerCase();
 const CATEGORY_ROLE_ALLOWLIST = Object.freeze({
-  restricted: ["restricted", "administrator"],
-  administrator: ["administrator"],
+  restricted: ["restricted", "restricted_document_upload", "administrator"],
+  administrator: ["administrator", "administrator_document_upload"],
   finance: ["finance", "administrator"],
   procurement: ["procurement", "administrator"],
   research: ["research", "administrator"]
