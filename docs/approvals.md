@@ -29,3 +29,5 @@ Scope is limited to this one workflow's owner-comment canary trigger and its tex
 Dedicated request issue: [#876 — Canary run request](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/issues/876), locked. Workflow must enforce comment action `created`, issue number `876`, owner login `irpa2412-bit`, owner numeric ID `319164319`, and exact body `RUN CANARY`; edited comments must not trigger.
 
 - 2026-12-06T14:23:40.886Z — Board Members Portal — RENEW Board Members Portal Shared GlobalWorkspaceSearch relocation: owner-authorized common header change applying consistently across IRPA portals. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1099#issuecomment-7458953546 — expires 2026-12-09T14:23:40.886Z
+
+- 2026-12-06T14:23:53.529Z — Members and Employees Portal — RENEW Members and Employees Portal Shared GlobalWorkspaceSearch relocation: owner-authorized common header change applying consistently across IRPA portals. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1099#issuecomment-7458956061 — expires 2026-12-09T14:23:53.529Z
