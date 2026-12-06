@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-01T07:41:00.902Z",
-  "expiresAt": "2026-12-04T07:41:00.902Z",
-  "lastActivityAt": "2026-12-01T07:41:00.902Z",
+  "openedAt": "2026-12-06T14:24:45.801Z",
+  "expiresAt": "2026-12-09T14:24:45.801Z",
+  "lastActivityAt": "2026-12-06T14:24:45.801Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised coordinated shared-file protection cycle for src/App.jsx and the shared OrganisationalRelationshipSupport component. Independently verify this portal's navigation and security invariants; preserve all portal-specific controls.",
@@ -43,6 +43,17 @@
       "at": "2026-12-01T07:41:00.902Z",
       "action": "owner-authorized-renewal",
       "description": "Owner-authorized 72-hour repair-window renewal for PR #1037: restore explicit role selection in the shared application shell. Existing scope and portal-specific controls remain unchanged; no security rules, roles, revocations, signatures or audit records are modified."
+    },
+    {
+      "at": "2026-12-06T14:24:45.801Z",
+      "expiresAt": "2026-12-09T14:24:45.801Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Communication and Media Portal Shared GlobalWorkspaceSearch relocation: owner-authorized common header change applying consistently across IRPA portals.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1099#issuecomment-7458968411",
+      "command": "renew",
+      "reason": "Shared GlobalWorkspaceSearch relocation: owner-authorized common header change applying consistently across IRPA portals.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "emergencyExpiresAt": null
