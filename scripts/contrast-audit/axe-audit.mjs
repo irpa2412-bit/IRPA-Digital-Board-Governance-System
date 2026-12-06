@@ -25,8 +25,9 @@ const report = {
     attempted: true,
     identity: "irpa2412@gmail.com (synthetic test identity; no credential sign-in)",
     role: "Administrator",
-    method: "Dedicated test-only Vite plugin replaces observeAuthState in the served /src/firebase/auth.js module response. Firestore admin profile and all other responses are synthetic browser fixtures.",
-    patchApplied: false
+    method: "Dedicated test-only Vite plugin replaces observeAuthState and exposes the synthetic user through the served Firebase auth.currentUser getter. Firestore, Storage, and gateway responses are synthetic browser fixtures.",
+    patchApplied: false,
+    authInstancePatched: false
   },
   portalModules, screensReached: [], screensNotReached: [], violations: [], errors: [], navigationRecoveries: [], navigationDiagnostics: [],
   notMeasured: [
@@ -43,11 +44,27 @@ async function runAxe(page, screen) {
     targets: v.nodes.slice(0, 50).map(n => ({ target: n.target, summary: n.failureSummary }))
   });
 }
+async function mockGateway(page) {
+  await page.route(/irpa-google-drive-gateway\\.irpa-governance\\.workers\\.dev/, async route => {
+    const headers = {
+      "access-control-allow-origin": "http://127.0.0.1:4173",
+      "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
+      "access-control-allow-headers": "authorization,content-type,x-requested-with",
+      "access-control-max-age": "86400"
+    };
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers, body: "" });
+    } else {
+      await route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify({ ok: true, status: "ok", environment: "TRIAL", fixture: true }) });
+    }
+  });
+}
 let browser;
 try {
   browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
   const loginContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
   const loginPage = await loginContext.newPage();
+  await mockGateway(loginPage);
   await loginPage.addInitScript(() => { window.__IRPA_CONTRAST_AUDIT__ = { enabled: true, fixtureOnly: true }; });
   await loginPage.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
   let signInReady = false;
@@ -67,6 +84,7 @@ try {
 
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
   const page = await context.newPage();
+  await mockGateway(page);
   page.on("framenavigated", frame => {
     if (frame === page.mainFrame()) report.navigationDiagnostics.push({ type: "main-frame-navigation", url: frame.url() });
   });
@@ -146,6 +164,11 @@ try {
 
   await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 20000 });
   report.authStub.patchApplied = await page.evaluate(() => window.__IRPA_CONTRAST_AUTH_OBSERVER__ === true);
+  report.authStub.authInstancePatched = await page.evaluate(() =>
+    window.__IRPA_CONTRAST_AUTH_INSTANCE__ === true
+    && window.__IRPA_CONTRAST_AUDIT__?.user
+    && window.__IRPA_CONTRAST_AUDIT__.user === window.__IRPA_CONTRAST_AUDIT__?.user
+  );
   try {
     await page.locator(".app-shell").waitFor({ state: "visible", timeout: 20000 });
   } catch {
@@ -274,6 +297,7 @@ const md = [
   "- color-contrast violation instances: **" + report.colorContrastViolationCount + "**",
   "- color-contrast affected nodes: **" + report.colorContrastNodeCount + "**",
   "- Test-only auth observer substituted: **" + report.authStub.patchApplied + "**",
+  "- Synthetic Firebase auth.currentUser exposed: **" + report.authStub.authInstancePatched + "**",
   "", "## Fixture and route model", "", report.authStub.method, "", report.routeModel, "",
   "The synthetic administrator uses a test-only identity and one synthetic active adminProfiles document. All other Firestore and Storage responses are empty/absent fixtures. No real credentials or production records are used.",
   "", "## Screens reached", "", "| Screen | SPA route | Result | Screenshot |", "|---|---|---|---|", ...reachedRows,
