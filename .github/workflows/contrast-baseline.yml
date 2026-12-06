@@ -36,19 +36,19 @@ jobs:
         continue-on-error: true
         run: npm run build
 
-      - name: Start local preview
+      - name: Start test-only Vite development server
         if: steps.build.outcome == 'success'
         run: |
-          (npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/contrast-preview.log 2>&1 &)
+          (npx vite --config vite.contrast-audit.config.mjs --host 127.0.0.1 --port 4173 --strictPort > /tmp/contrast-preview.log 2>&1 &)
           for i in $(seq 1 60); do
             if curl --silent --fail http://127.0.0.1:4173/ >/dev/null; then
-              echo "Local preview is ready."
+              echo "Test-only Vite development server is ready."
               exit 0
             fi
             sleep 2
           done
           cat /tmp/contrast-preview.log
-          echo "Preview did not become ready; axe audit will record the failure."
+          echo "Vite development server did not become ready; axe audit will record the failure."
           exit 0
 
       - name: Measure token-pair contrast
@@ -65,13 +65,13 @@ jobs:
           CONTRAST_AUDIT_URL: http://127.0.0.1:4173
         run: node scripts/contrast-audit/axe-audit.mjs
 
-      - name: Record build result
+      - name: Record build and Vite result
         if: always()
         run: |
           mkdir -p docs/contrast-baseline
           printf '# Build status\n\nBuild step outcome: **%s**\n\n' '${{ steps.build.outcome }}' > docs/contrast-baseline/build-status.md
           if [ -f /tmp/contrast-preview.log ]; then
-            printf 'Preview log tail:\n\n' >> docs/contrast-baseline/build-status.md
+            printf 'Vite server log tail:\n\n' >> docs/contrast-baseline/build-status.md
             tail -n 40 /tmp/contrast-preview.log >> docs/contrast-baseline/build-status.md
           fi
 
