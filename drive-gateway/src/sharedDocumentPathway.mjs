@@ -27,7 +27,12 @@ export function authorizeSharedDocumentCategory(identity, input = {}) {
   const classification = clean(input.classification || "Internal");
   const category = clean(input.archiveCategory || "Administrative Documents");
   const type = clean(input.documentType || "Administrative");
-  const base = canUpload(identity, { classification, archiveCategory: category, documentType: type, contentType: PDF });
+  const base = canUpload(identity, {
+    classification: classification === "Restricted" && roleHas(identity,/restricted|administrator/) ? "Internal" : classification,
+    archiveCategory: category === "Administrator Documents" && roleHas(identity,/administrator/) ? "Administrative Documents" : category,
+    documentType: type === "Administrator" && roleHas(identity,/administrator/) ? "Administrative" : type,
+    contentType: PDF
+  });
   if (!base.allowed) return base;
   if (classification === "Restricted" && !roleHas(identity, /restricted|administrator/)) return { allowed:false, code:"CATEGORY_RESTRICTED", reason:"Restricted category requires the Restricted or Administrator role." };
   if ((type === "Administrator" || category === "Administrator Documents") && !roleHas(identity, /administrator/)) return { allowed:false, code:"CATEGORY_ADMINISTRATOR", reason:"Administrator category requires the Administrator role." };
@@ -83,7 +88,7 @@ export function createSharedDocumentPathway(deps) {
     const isRoute = pathname === "/api/shared-documents/upload" || pathname === "/api/shared-documents/list" ||
       pathname === "/api/shared-documents/open" || pathname === "/api/shared-documents/download" ||
       pathname === "/api/shared-documents/send-to-signature";
-    if (!isRoute) return null;
+    if (!isRoute || env?.IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS !== "true") return null;
     const requestId = crypto.randomUUID();
     try {
       if (request.method !== "POST") return deps.json({ ok:false, error:"Method not allowed.", code:"METHOD_NOT_ALLOWED", requestId },405,deps.corsHeaders(request));
