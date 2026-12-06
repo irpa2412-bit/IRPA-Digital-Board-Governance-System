@@ -61,6 +61,16 @@
         "scripts/portal-protection-smoke.mjs"
       ],
       "reason": "Expose complete failing portal smoke diagnostics without bypassing or weakening any portal lock tests."
+    },
+    {
+      "at": "2026-12-06T14:25:50.432Z",
+      "expiresAt": "2026-12-09T14:25:50.432Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Invitation Portal Shared GlobalWorkspaceSearch relocation: owner-authorized common header change applying consistently across IRPA portals.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1099#issuecomment-7458983655",
+      "command": "renew",
+      "reason": "Shared GlobalWorkspaceSearch relocation: owner-authorized common header change applying consistently across IRPA portals.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
