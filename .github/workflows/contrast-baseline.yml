@@ -2,6 +2,9 @@ name: Contrast baseline audit
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/platform-wide-contrast-standard-20261205
 
 permissions:
   contents: read
@@ -27,6 +30,9 @@ jobs:
 
       - name: Install browser audit dependencies
         run: npm install --no-save playwright axe-core
+
+      - name: Syntax-check audit harness and test-only Vite config
+        run: node --check scripts/contrast-audit/axe-audit.mjs && node --check scripts/contrast-audit/static-scan.mjs && node --check vite.contrast-audit.config.mjs
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
