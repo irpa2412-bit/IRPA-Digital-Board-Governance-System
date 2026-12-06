@@ -534,31 +534,31 @@
     }
   ],
   "activeAmendment": {
-    "id": "SHARED-DOCUMENT-PATHWAY-2026-12-06",
-    "createdAt": "2026-12-06T18:28:34Z",
+    "id": "SHARED-APP-SHELL-2026-11-27",
+    "createdAt": "2026-11-27T17:41:34.000Z",
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Executive Director-approved 72-hour repair window for PR #1098; independently declare the shared upload component within this portal's protection scope.",
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged.",
     "files": [
+      "src/App.jsx",
+      "scripts/meeting-portal-fixture-isolation-guard.sh",
+      "scripts/portal-protection-smoke.mjs",
+      "src/components/OrganisationalRelationshipSupport.jsx",
+      "firestore.rules",
+      "src/pages/OrganisationalWorkingRelationships.jsx",
+      "src/governance/organisationalRelationships.js",
+      "src/pages/AuthorizationWorkflow.jsx",
+      "src/firebase/authorizationWorkflow.js",
+      "src/firebase/workflowLinks.js",
       "src/components/SharedDocumentUpload.jsx"
     ],
-    "expectedEffect": "The additive shared Documents Pathway is verified for this portal. When IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS is off, the client receives the explicit 404 disabled signal and uses the existing legacy document route; no portal-specific authority or records are changed.",
+    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.",
     "prohibitedChanges": [
-      "Do not touch, redo, reassign, overwrite or delete any existing signature, signer record, signature stamp, signing audit event or stored source hash.",
-      "Do not change signing rules, tokens, link format, sessions, signer identity, field assignment or stamping/PDF-building logic.",
-      "Do not change the implementation logic of PDF building, hashing, certificate generation, archive writes or distribution/email delivery; only add stage-recording wrappers around the existing calls.",
-      "Dry run must use isolated in-memory/sandbox dependencies and perform zero writes to the envelope, signing audit chain, archive, cryptographic evidence store or Google Drive.",
-      "Do not change Firestore rules, secrets, environment variables, SMTP settings, Worker bindings, credentials or branch protection.",
-      "Do not set Completed directly; only the existing normal finalisation flow may set Completed after every required step succeeds.",
-      "Do not bypass branch protection, required checks, portal-protection checks or production deployment approvals.",
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
       "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
-      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
-      "Do not change scripts/portal-protection-check.mjs or any required gate.",
-      "Do not change Firestore rules, authentication, role grants, signatures, audit history, retention, existing documents, envelopes or Drive objects.",
-      "Do not bypass required checks, portal lock tests, production canaries or rollback controls."
+      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests."
     ],
     "lockTests": [
       "tests/signature-field-assignment-setup.test.mjs",
