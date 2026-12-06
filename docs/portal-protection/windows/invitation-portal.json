@@ -5,12 +5,12 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-01T07:41:00.902Z",
-  "expiresAt": "2026-12-04T07:41:00.902Z",
-  "lastActivityAt": "2026-12-01T07:41:00.902Z",
+  "openedAt": "2026-12-06T18:19:15.000Z",
+  "expiresAt": "2026-12-09T18:19:15.000Z",
+  "lastActivityAt": "2026-12-06T18:19:15.000Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised coordinated shared-file protection cycle for src/App.jsx and the shared OrganisationalRelationshipSupport component. Independently verify this portal's navigation and security invariants; preserve all portal-specific controls.",
+  "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged.",
   "scope": [
     "src/pages/Invitations.jsx",
     "src/pages/InvitationActivation.jsx",
@@ -24,7 +24,8 @@
     "src/governance/organisationalRelationships.js",
     "src/pages/AuthorizationWorkflow.jsx",
     "src/firebase/authorizationWorkflow.js",
-    "src/firebase/workflowLinks.js"
+    "src/firebase/workflowLinks.js",
+    "src/components/SharedDocumentUpload.jsx"
   ],
   "activityLog": [
     {
@@ -41,6 +42,11 @@
       "at": "2026-12-01T07:41:00.902Z",
       "action": "owner-authorized-renewal",
       "description": "Owner-authorized 72-hour repair-window renewal for PR #1037: restore explicit role selection in the shared application shell. Existing scope and portal-specific controls remain unchanged; no security rules, roles, revocations, signatures or audit records are modified."
+    },
+    {
+      "at": "2026-12-06T18:19:15.000Z",
+      "action": "Executive Director-approved 72-hour renewal for PR #1098",
+      "description": "Renewed for exactly 72 hours to verify the shared document upload component and its legacy fallback. No policy gates, portal permissions, Firestore rules, records, signatures or data are weakened or changed."
     }
   ],
   "emergencyExpiresAt": null
