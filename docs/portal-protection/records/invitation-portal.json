@@ -30,8 +30,8 @@
     ]
   },
   "baseline": {
-    "commit": "c8234bdd7921756e812fa5ab98a20706e4c55d90",
-    "rollbackCommit": "c8234bdd7921756e812fa5ab98a20706e4c55d90",
+    "commit": "d594876a5dc919f27d7ac45dbbe278e4ba1fc989",
+    "rollbackCommit": "d594876a5dc919f27d7ac45dbbe278e4ba1fc989",
     "evidencePullRequest": 995
   },
   "validation": {
@@ -49,7 +49,10 @@
       "Invitation Portal portal smoke on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46057862889/job/140704635578",
       "baseline smoke for Invitation Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488550",
       "full regression for Invitation Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488952",
-      "Invitation Portal portal smoke on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488550"
+      "Invitation Portal portal smoke on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488550",
+      "baseline smoke for Invitation Portal on exact baseline d594876a5dc919f27d7ac45dbbe278e4ba1fc989: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47685398211/job/146196928940",
+      "full regression for Invitation Portal on exact baseline d594876a5dc919f27d7ac45dbbe278e4ba1fc989: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47685398211/job/146196929284",
+      "Invitation Portal portal smoke on exact baseline d594876a5dc919f27d7ac45dbbe278e4ba1fc989: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47685398211/job/146196928940"
     ],
     "behaviourDifferences": [
       "The shared application shell exposes Meeting Portal navigation to all Members/Employees register identities independent of status or selected authority; no internal portal workflow or authorization boundary is changed.",
