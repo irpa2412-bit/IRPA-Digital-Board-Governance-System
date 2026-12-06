@@ -56,7 +56,7 @@ test("search is mounted inside the shared sticky title pane below the PWA status
   assert.match(styles, /overflow:visible!important/);
   assert.match(styles, /grid-template-areas:"title authority weather" "search search search"/);
   assert.match(styles, /grid-template-areas:"title" "authority" "weather" "search"/);
-  assert.match(styles, /irpa-global-search-results\\{z-index:13000/);
+  assert.match(styles, /irpa-global-search-results\{z-index:13000/);
 });
 
 test("search supports global slash and Ctrl+K focus shortcuts", () => {
