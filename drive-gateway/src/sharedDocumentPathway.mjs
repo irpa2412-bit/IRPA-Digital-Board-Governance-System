@@ -22,24 +22,37 @@ const toBase64 = bytes => {
   return btoa(binary);
 };
 const normalizeRole = role => clean(role).toLowerCase();
-const roleHas = (identity, allowedRoles) => identity.actorType === "ADMINISTRATOR" || identity.roles.some(role => allowedRoles.includes(normalizeRole(role)));
+const CATEGORY_ROLE_ALLOWLIST = Object.freeze({
+  restricted: ["restricted", "administrator"],
+  administrator: ["administrator"],
+  finance: ["finance", "administrator"],
+  procurement: ["procurement", "administrator"],
+  research: ["research", "administrator"]
+});
+const roleHas = (identity, category) => {
+  const roles = new Set((Array.isArray(identity?.roles) ? identity.roles : []).map(normalizeRole));
+  // An active administrator profile contributes the explicit "administrator" role;
+  // it is not a blanket bypass of the category allowlist.
+  if (identity?.actorType === "ADMINISTRATOR") roles.add("administrator");
+  return (CATEGORY_ROLE_ALLOWLIST[category] ?? []).some(role => roles.has(role));
+};
 
 export function authorizeSharedDocumentCategory(identity, input = {}) {
   const classification = clean(input.classification || "Internal");
   const category = clean(input.archiveCategory || "Administrative Documents");
   const type = clean(input.documentType || "Administrative");
   const base = canUpload(identity, {
-    classification: classification === "Restricted" && roleHas(identity,["restricted","administrator"]) ? "Internal" : classification,
-    archiveCategory: category === "Administrator Documents" && roleHas(identity,["administrator"]) ? "Administrative Documents" : category,
-    documentType: type === "Administrator" && roleHas(identity,["administrator"]) ? "Administrative" : type,
+    classification: classification === "Restricted" && roleHas(identity,"restricted") ? "Internal" : classification,
+    archiveCategory: category === "Administrator Documents" && roleHas(identity,"administrator") ? "Administrative Documents" : category,
+    documentType: type === "Administrator" && roleHas(identity,"administrator") ? "Administrative" : type,
     contentType: PDF
   });
   if (!base.allowed) return base;
-  if (classification === "Restricted" && !roleHas(identity,["restricted","administrator"])) return { allowed:false, code:"CATEGORY_RESTRICTED", reason:"Restricted category requires the Restricted or Administrator role." };
-  if ((type === "Administrator" || category === "Administrator Documents") && !roleHas(identity,["administrator"])) return { allowed:false, code:"CATEGORY_ADMINISTRATOR", reason:"Administrator category requires the Administrator role." };
-  if (category === "Finance Documents" && !roleHas(identity,["finance","administrator"])) return { allowed:false, code:"CATEGORY_FINANCE", reason:"Finance category requires the Finance role." };
-  if (category === "Procurement Documents" && !roleHas(identity,["procurement","administrator"])) return { allowed:false, code:"CATEGORY_PROCUREMENT", reason:"Procurement category requires the Procurement role." };
-  if ((type === "Research Archive" || category === "Research Documents") && !roleHas(identity,["research","administrator"])) return { allowed:false, code:"CATEGORY_RESEARCH", reason:"Research category requires the Research role." };
+  if (classification === "Restricted" && !roleHas(identity,"restricted")) return { allowed:false, code:"CATEGORY_RESTRICTED", reason:"Restricted category requires the Restricted or Administrator role." };
+  if ((type === "Administrator" || category === "Administrator Documents") && !roleHas(identity,"administrator")) return { allowed:false, code:"CATEGORY_ADMINISTRATOR", reason:"Administrator category requires the Administrator role." };
+  if (category === "Finance Documents" && !roleHas(identity,"finance")) return { allowed:false, code:"CATEGORY_FINANCE", reason:"Finance category requires the Finance role." };
+  if (category === "Procurement Documents" && !roleHas(identity,"procurement")) return { allowed:false, code:"CATEGORY_PROCUREMENT", reason:"Procurement category requires the Procurement role." };
+  if ((type === "Research Archive" || category === "Research Documents") && !roleHas(identity,"research")) return { allowed:false, code:"CATEGORY_RESEARCH", reason:"Research category requires the Research role." };
   return { allowed:true };
 }
 
