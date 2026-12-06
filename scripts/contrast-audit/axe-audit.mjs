@@ -45,7 +45,7 @@ async function runAxe(page, screen) {
   });
 }
 async function mockGateway(page) {
-  await page.route(url => url.includes("irpa-google-drive-gateway"), async route => {
+  await page.route(url => String(url).includes("irpa-google-drive-gateway"), async route => {
     const requestHeaders = route.request().headers();
     const headers = {
       "access-control-allow-origin": "http://127.0.0.1:4173",
