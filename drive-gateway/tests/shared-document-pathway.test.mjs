@@ -45,7 +45,7 @@ test("post-Drive verification failure retains object and marks record uploadFail
   const route=createSharedDocumentPathway(deps);
   const bytes=new TextEncoder().encode("%PDF-1.4\nfixture");
   const req=new Request("https://worker/api/shared-documents/upload",{method:"POST",headers:{Authorization:"Bearer test"},body:JSON.stringify({base64:btoa(String.fromCharCode(...bytes)),contentType:"application/pdf",fileName:"fixture.pdf",archiveCategory:"Administrative Documents",documentType:"Administrative",classification:"Internal"})});
-  const response=await route(req,{},new URL(req.url).pathname);
+  const response=await route(req,{IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true"},new URL(req.url).pathname);
   const body=await response.json();
   assert.equal(response.status,502);
   assert.equal(calls.driveWritten,true);
