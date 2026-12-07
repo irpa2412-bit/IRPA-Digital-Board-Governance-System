@@ -60,6 +60,9 @@ jobs:
     name: Deploy and verify the isolated fixture canary
     needs: preflight
     if: needs.preflight.outputs.current_v2 == 'false' && needs.preflight.outputs.current_canary_count == '0'
+    permissions:
+      contents: read
+      deployments: write
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 30
