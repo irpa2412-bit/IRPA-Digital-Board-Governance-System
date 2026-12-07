@@ -36,7 +36,7 @@ test("all three production deploy workflows explicitly keep document V2 disabled
   assert.match(gateway, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"false"/);
   assert.match(gateway, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:\s*""/);
   assert.match(gateway, /--var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
-  assert.match(gateway, /command: >-\\s+deploy --keep-vars/);
+  assert.match(gateway, /command: >-\s+deploy --keep-vars/);
   assert.match(gateway, /--var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:/);
   assert.doesNotMatch(gateway, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:true/);
 
