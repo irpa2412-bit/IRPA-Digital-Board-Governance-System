@@ -25,8 +25,6 @@ export async function verifyHealth({
       if (health?.storageProvider !== "Google Drive") throw new Error("Health response storage provider mismatch.");
       if (health?.documentPathwayV2Enabled !== false) throw new Error("Document V2 must be disabled in the standard production deployment.");
       if (health?.documentPathwayV2CanaryCount !== 0) throw new Error("Document V2 canary UID count must be zero in the standard production deployment.");
-      if (health?.documentPathwayV2Enabled !== false) throw new Error("Document V2 must be disabled in the standard production deployment.");
-      if (health?.documentPathwayV2CanaryCount !== 0) throw new Error("Document V2 canary UID count must be zero in the standard production deployment.");
       if (health?.commit !== expectedCommit) {
         throw new Error(`Commit mismatch: expected ${expectedCommit}; received ${String(health?.commit)}.`);
       }
