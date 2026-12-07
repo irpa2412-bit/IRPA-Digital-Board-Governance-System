@@ -64,5 +64,7 @@ test("all three production deploy workflows explicitly keep document V2 disabled
   assert.match(canaryWorkflow, /Empty the canary allowlist automatically after any failure/);
   assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
   assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:/);
+  assert.equal(canaryWorkflow.includes("\\${"), false);
+  assert.equal(canaryWorkflow.includes("\\`"), false);
   assert.doesNotMatch(canaryWorkflow, /send-to-signature/);
 });
