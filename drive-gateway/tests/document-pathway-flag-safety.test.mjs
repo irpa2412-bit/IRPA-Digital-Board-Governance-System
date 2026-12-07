@@ -100,3 +100,21 @@ test("canary deploy preserves existing vars and resets the allowlist after succe
   assert.match(canaryWorkflow, /documentPathwayV2Enabled !== false/);
   assert.match(canaryWorkflow, /documentPathwayV2CanaryCount !== 0/);
 });
+
+test("every non-canary Cloudflare deployment workflow keeps document V2 disabled", () => {
+  const workflowDir = new URL("../../.github/workflows/", import.meta.url);
+  const deploymentFiles = fs.readdirSync(workflowDir)
+    .filter(name => name.startsWith("cloudflare-") &&
+      (name.includes("deploy") || name.includes("no-secret-sync")) &&
+      name !== "cloudflare-document-pathway-canary.yml")
+    .sort();
+  assert.deepEqual(deploymentFiles, [
+    "cloudflare-gateway-deploy.yml",
+    "cloudflare-pages-deploy.yml",
+    "cloudflare-production-gateway-no-secret-sync.yml"
+  ]);
+  for (const name of deploymentFiles) {
+    const source = fs.readFileSync(new URL(name, workflowDir), "utf8");
+    assert.doesNotMatch(source, /(?:IRPA_|VITE_)DOCUMENT_PATHWAY_V2_DOCUMENTS\\s*[:=]\\s*["']?true/i, name);
+  }
+});
