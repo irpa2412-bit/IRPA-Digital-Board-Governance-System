@@ -1,0 +1,72 @@
+name: Meeting Portal Isolation Rerun on Main
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/meeting-portal-isolation-main-rerun.yml"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: meeting-portal-main-isolation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  isolated-meeting-browser:
+    name: isolated-meeting-browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout current main snapshot
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Test Meeting isolation guard and policy
+        run: node --test tests/meeting-isolation-guard.test.mjs tests/meeting-category-policy.test.mjs tests/meeting-quorum-reconciliation.test.mjs tests/invitation-removal-policy.test.mjs
+      - name: Install isolated Playwright runner
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_PREFIX="$RUNNER_TEMP/irpa-playwright"
+          mkdir -p "$PLAYWRIGHT_PREFIX"
+          npm install --prefix "$PLAYWRIGHT_PREFIX" --no-save --package-lock=false playwright@1.56.1
+          mkdir -p node_modules node_modules/.bin
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/playwright" node_modules/playwright
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" node_modules/.bin/playwright
+          "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Assert runtime source isolation on main
+        env:
+          EVENT_NAME: push
+        run: bash scripts/meeting-portal-fixture-isolation-guard.sh
+      - name: Start isolated Vite fixture
+        run: |
+          set -euo pipefail
+          npm exec vite -- --config vite.meeting-fixture.config.js --host 127.0.0.1 --port 4179 > "$RUNNER_TEMP/meeting-fixture.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/meeting-fixture.pid"
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:4179/tests/fixtures/meeting-portal-fixture.html >/dev/null; then
+              echo "ISOLATED_FIXTURE_READY=true"
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/meeting-fixture.log"
+          exit 1
+      - name: Run Meeting Portal browser regression at four viewport sizes
+        run: node tests/meeting-portal-browser.test.mjs
+      - name: Upload fixture server diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: meeting-portal-main-isolation-diagnostics
+          path: ${{ runner.temp }}/meeting-fixture.log
