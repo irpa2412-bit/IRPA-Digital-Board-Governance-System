@@ -34,6 +34,7 @@ test("all three production deploy workflows explicitly keep document V2 disabled
   const frontend = fs.readFileSync(new URL(".github/workflows/cloudflare-pages-deploy.yml", root), "utf8");
   const noSecretHealth = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
   const healthVerifier = fs.readFileSync(new URL("drive-gateway/scripts/verify-production-health.mjs", root), "utf8");
+  const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
 
   assert.match(gateway, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"false"/);
   assert.match(gateway, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:\s*""/);
@@ -54,4 +55,14 @@ test("all three production deploy workflows explicitly keep document V2 disabled
   assert.match(noSecretHealth, /health\.documentPathwayV2CanaryCount === 0/);
   assert.match(healthVerifier, /health\?\.documentPathwayV2Enabled !== false/);
   assert.match(healthVerifier, /health\?\.documentPathwayV2CanaryCount !== 0/);
+  // The only V2-on path is a manual, protected, one-fixture-UID canary.
+  assert.match(canaryWorkflow, /workflow_dispatch:/);
+  assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:true/);
+  assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:zz-test-profile-owner/);
+  assert.match(canaryWorkflow, /steps\.health\.outputs\.document_pathway_v2 == 'true'/);
+  assert.match(canaryWorkflow, /steps\.health\.outputs\.canary_count == '1'/);
+  assert.match(canaryWorkflow, /Empty the canary allowlist automatically after any failure/);
+  assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
+  assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:/);
+  assert.doesNotMatch(canaryWorkflow, /send-to-signature/);
 });
