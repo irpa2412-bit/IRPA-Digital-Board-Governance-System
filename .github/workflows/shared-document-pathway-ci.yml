@@ -1,0 +1,64 @@
+name: Shared Document Pathway CI
+
+on:
+  pull_request:
+    branches: [main, integration/collective-portals-20261009]
+    paths:
+      - "drive-gateway/src/**"
+      - "drive-gateway/tests/**"
+      - "drive-gateway/package*.json"
+      - "src/firebase/sharedDocumentPathway.js"
+      - "src/components/SharedDocumentUpload.jsx"
+      - "src/pages/DocumentLifecycleModule.jsx"
+      - "package*.json"
+      - ".github/workflows/shared-document-pathway-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  shared-document-pathway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            drive-gateway/package-lock.json
+      - name: Install application dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Worker dependencies
+        working-directory: drive-gateway
+        run: npm ci --no-audit --no-fund
+      - name: Load every Worker module
+        working-directory: drive-gateway
+        run: |
+          node --input-type=module <<'NODE'
+          import { readdir } from "node:fs/promises";
+          import { pathToFileURL } from "node:url";
+          import { resolve } from "node:path";
+          const root = resolve("src");
+          const files = [];
+          async function walk(dir) {
+            for (const entry of await readdir(dir, { withFileTypes: true })) {
+              const path = resolve(dir, entry.name);
+              if (entry.isDirectory()) await walk(path);
+              else if (/\.(mjs|js)$/.test(entry.name)) files.push(path);
+            }
+          }
+          await walk(root);
+          for (const file of files) await import(pathToFileURL(file).href);
+          console.log("Loaded "+files.length+" Worker modules.");
+          NODE
+      - name: Shared pathway contract tests
+        working-directory: drive-gateway
+        run: node --test tests/shared-document-pathway.test.mjs
+      - name: Existing Worker regression suite
+        working-directory: drive-gateway
+        run: npm test
+      - name: Build web bundle
+        run: npm run build

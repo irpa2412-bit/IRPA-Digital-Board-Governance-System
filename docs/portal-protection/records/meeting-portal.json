@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Meeting Portal"
     ],
-    "reason": "Owner-authorised Meeting Portal universal-access and meeting-scoped authority repair. The shared application shell and seven-owner protection cycle are handled in the merged security base; this record covers the Meeting Portal implementation, its isolation guard, and regression tests.",
+    "reason": "Executive Director-approved coordinated shared-file repair cycle for PR #1098. This portal independently verifies the shared document upload component while preserving its own authorization, data, workflow and governance boundaries.",
     "files": [
       ".github/workflows/meeting-portal-fixture-browser.yml",
       "docs/portal-protection/records/meeting-portal.json",
@@ -46,9 +46,10 @@
       "tests/meeting-portal-browser.test.mjs",
       "tests/meeting-quorum-reconciliation.test.mjs",
       "tests/meeting-room-authorization-boundary.test.mjs",
-      "tests/meeting-working-documents-security.test.mjs"
+      "tests/meeting-working-documents-security.test.mjs",
+      "src/components/SharedDocumentUpload.jsx"
     ],
-    "expectedEffect": "Every IRPA member or employee identity can access the complete Meeting Portal and initiate/register meetings regardless of status, title, department, membership/employment category, invitation or participant listing. Access to an ongoing meeting, meeting-specific leadership, live-room admission, voting, quorum, resolutions, formal approvals and Board-restricted records remain governed by their existing meeting-specific controls. The shared shell also exposes a collapsible, authenticated working-relationship support workspace across portal contexts; portal-specific permissions and mandates remain unchanged.",
+    "expectedEffect": "The shared upload component provides the additive shared Documents Pathway with explicit legacy fallback when its feature flag is off. This portal's existing identity checks, category permissions, data model, records, workflows and retention remain unchanged.",
     "prohibitedChanges": [
       "Do not create portal-wide meeting leadership roles.",
       "Do not allow Meeting Administrator to chair, vote, establish quorum, approve resolutions or approve minutes by virtue of that role.",
@@ -59,7 +60,10 @@
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
       "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
-      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests."
+      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
+      "Do not change scripts/portal-protection-check.mjs or any required gate.",
+      "Do not change Firestore rules, authentication, role grants, signatures, audit history, retention, existing documents, envelopes or Drive objects.",
+      "Do not bypass required checks, portal lock tests, production canaries or rollback controls."
     ],
     "lockTests": [
       "tests/meeting-portal-protection.test.mjs",
@@ -72,9 +76,9 @@
     "emergency": false
   },
   "baseline": {
-    "commit": "494812a1339afcacfa6b47807c1b7e7b0503563a",
-    "rollbackCommit": "494812a1339afcacfa6b47807c1b7e7b0503563a",
-    "evidencePullRequest": 1009
+    "commit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "rollbackCommit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "evidencePullRequest": 1098
   },
   "validation": {
     "baselineSmoke": "PASS",
@@ -92,31 +96,9 @@
     ],
     "evidence": [
       "Owner's exact conditional approval is recorded in PR #845 issue comment 7068716176.",
-      "Baseline smoke executed from exact pre-change base SHA 5fa8d46deeeb96c3172a1798411c18f57991855d: PR #849 run 44948792716, job 136982110084. npm run test:protected-portals reported PASS for all seven registered portals, including Meeting Portal.",
-      "Meeting Portal baseline smoke evidence: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/44948792716/job/136982110084",
-      "Full regression executed from exact pre-change base SHA 5fa8d46deeeb96c3172a1798411c18f57991855d: PR #849 run 44948792716, job 136982110196. npm run test:all FAILED: tests/workflow-production-deploy-policy.test.mjs — production Firebase CLI rules and Worker deployments require explicit owner dispatch approval (8 passed, 1 failed).",
-      "Full regression failure evidence: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/44948792716/job/136982110196",
-      "Baseline smoke and full regression were rerun after PR #846 was merged, both on the exact PR #845 base SHA 7f285df5437f96a58e4fcf9e7d2a85b8a9ee112c. Run 44952176019: baseline-protection-smoke job 136992981056 reported all seven registered portals PASS; baseline-full-regression job 136992981099 checked out the same SHA, ran npm run test:all inside the Firestore emulator, and exited successfully (code 0).",
-      "Baseline smoke PASS for Meeting Portal on exact baseline 7f285df5437f96a58e4fcf9e7d2a85b8a9ee112c: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/44952176019/job/136992981056",
-      "Full regression PASS on exact baseline 7f285df5437f96a58e4fcf9e7d2a85b8a9ee112c: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/44952176019/job/136992981099; npm run test:all completed in the Firestore emulator with exit code 0.",
-      "Meeting Portal portal smoke PASS on exact baseline 7f285df5437f96a58e4fcf9e7d2a85b8a9ee112c: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/44952176019/job/136992981056",
-      "Baseline smoke PASS on exact pre-change PR #955 base SHA 331201cb3c626cc96cd006fe8263bf69bafea9b1: run 45385986460, job 138416884257 checked out that SHA and ran npm run test:protected-portals for all seven registered portals.",
-      "Baseline smoke evidence on exact PR #955 base 331201cb3c626cc96cd006fe8263bf69bafea9b1: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45385986460/job/138416884257",
-      "Full regression PASS on exact PR #955 base 331201cb3c626cc96cd006fe8263bf69bafea9b1: run 45385986460, job 138416884498 checked out that SHA and completed npm run test:all in the Firestore emulator successfully.",
-      "Full regression evidence on exact PR #955 base 331201cb3c626cc96cd006fe8263bf69bafea9b1: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45385986460/job/138416884498",
-      "Meeting Portal portal smoke PASS on exact PR #955 base 331201cb3c626cc96cd006fe8263bf69bafea9b1: run 45385986460 job 138416884257 checked out the exact baseline and executed npm run test:protected-portals, which reported PASS for all seven registered portals including Meeting Portal. https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45385986460/job/138416884257",
-      "baseline smoke for Meeting Portal on exact baseline 84c26f3e500323a175332689d535e417247b7b78: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46045884745/job/140664929338",
-      "full regression for Meeting Portal on exact baseline 84c26f3e500323a175332689d535e417247b7b78: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46045884745/job/140664928992",
-      "Meeting Portal portal smoke on exact baseline 84c26f3e500323a175332689d535e417247b7b78: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46045884745/job/140664929338",
-      "baseline smoke for Meeting Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46057862889/job/140704635578",
-      "full regression for Meeting Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46057862889/job/140704635848",
-      "Meeting Portal portal smoke on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46057862889/job/140704635578",
-      "baseline smoke for Meeting Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488550",
-      "full regression for Meeting Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488952",
-      "Meeting Portal portal smoke on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488550",
-      "Baseline smoke PASS on exact PR #1009 pre-change base 494812a1339afcacfa6b47807c1b7e7b0503563a: run 46065345848, job 140729546651 checked out the exact baseline and completed the registered protected-portal smoke successfully. https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46065345848/job/140729546651",
-      "Full regression PASS on exact PR #1009 pre-change base 494812a1339afcacfa6b47807c1b7e7b0503563a: run 46065345848, job 140729546755 checked out the exact baseline and completed the full root regression suite in the Firestore emulator successfully. https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46065345848/job/140729546755",
-      "Meeting Portal portal smoke PASS on exact PR #1009 pre-change base 494812a1339afcacfa6b47807c1b7e7b0503563a: run 46065345848, job 140729546651 completed the registered protected-portal smoke successfully. https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46065345848/job/140729546651"
+      "baseline smoke for Meeting Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801",
+      "full regression for Meeting Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320468",
+      "Meeting Portal portal smoke on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801"
     ]
   },
   "renewals": [
@@ -182,6 +164,14 @@
         "scripts/portal-protection-smoke.mjs"
       ],
       "reason": "Expose complete failing portal smoke diagnostics without bypassing or weakening any portal lock tests."
+    },
+    {
+      "at": "2026-12-06T18:19:15.000Z",
+      "action": "Executive Director-approved 72-hour repair-window renewal for PR #1098",
+      "files": [
+        "src/components/SharedDocumentUpload.jsx"
+      ],
+      "reason": "Verify shared Documents Pathway behavior and retain the existing legacy fallback without weakening portal-specific controls."
     }
   ],
   "attendanceCallableAudit": {
@@ -330,7 +320,7 @@
     "affectedPortals": [
       "Meeting Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. Its fixture-isolation allowlist is extended for this complete cross-portal integration only; the isolated Meeting Portal browser regression remains mandatory.",
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. Its fixture-isolation allowlist is extended for this complete cross-portal integration only; the isolated Meeting Portal browser regression remains mandatory. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -342,9 +332,10 @@
       "src/governance/organisationalRelationships.js",
       "src/pages/AuthorizationWorkflow.jsx",
       "src/firebase/authorizationWorkflow.js",
-      "src/firebase/workflowLinks.js"
+      "src/firebase/workflowLinks.js",
+      "src/components/SharedDocumentUpload.jsx"
     ],
-    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate.",
+    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.",
     "prohibitedChanges": [
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
@@ -354,5 +345,38 @@
     "lockTests": [
       "tests/meeting-portal-protection.test.mjs"
     ]
-  }
+  },
+  "amendmentHistory": [
+    {
+      "id": "SHARED-APP-SHELL-2026-11-27",
+      "createdAt": "2026-11-27T17:41:34.000Z",
+      "affectedPortals": [
+        "Meeting Portal"
+      ],
+      "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. Its fixture-isolation allowlist is extended for this complete cross-portal integration only; the isolated Meeting Portal browser regression remains mandatory.",
+      "files": [
+        "src/App.jsx",
+        "scripts/meeting-portal-fixture-isolation-guard.sh",
+        "scripts/portal-protection-smoke.mjs",
+        "src/components/OrganisationalRelationshipSupport.jsx",
+        "tests/meeting-isolation-guard.test.mjs",
+        "firestore.rules",
+        "src/pages/OrganisationalWorkingRelationships.jsx",
+        "src/governance/organisationalRelationships.js",
+        "src/pages/AuthorizationWorkflow.jsx",
+        "src/firebase/authorizationWorkflow.js",
+        "src/firebase/workflowLinks.js"
+      ],
+      "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate.",
+      "prohibitedChanges": [
+        "Do not alter this portal's internal source, data model, business rules or role permissions.",
+        "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
+        "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
+        "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests."
+      ],
+      "lockTests": [
+        "tests/meeting-portal-protection.test.mjs"
+      ]
+    }
+  ]
 }

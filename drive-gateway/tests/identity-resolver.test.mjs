@@ -45,6 +45,29 @@ test("shared resolver accepts only active personal signature profile and ignores
   ]) assert.equal(canUpload(identity,item).allowed,false);
 });
 
+test("document upload roles are trimmed, lowercased and matched exactly without department or substring grants",()=>{
+  const employee=(role="",department="")=>resolveIdentity({uid:"u1",employee:{status:"Active",role,department}});
+  const allowed=(identity,input)=>canUpload(identity,input).allowed;
+  const finance={documentType:"Finance",archiveCategory:"Finance Documents",classification:"Internal"};
+  const procurement={documentType:"Procurement",archiveCategory:"Procurement Documents",classification:"Internal"};
+  const research={documentType:"Research Archive",archiveCategory:"Research Documents",classification:"Confidential"};
+  const administrator={documentType:"Administrator",archiveCategory:"Administrator Documents",classification:"Internal"};
+  assert.equal(allowed(employee("  fInAnCe  "),finance),true);
+  assert.equal(allowed(employee(" Finance Officer "),finance),false);
+  assert.equal(allowed(employee(""),finance),false);
+  assert.equal(allowed(employee("Finance", "Finance"),procurement),false);
+  assert.equal(allowed(employee("  PROCUREMENT  "),procurement),true);
+  assert.equal(allowed(employee("Procurement Officer"),procurement),false);
+  assert.equal(allowed(employee("", "Procurement"),procurement),false);
+  assert.equal(allowed(employee("  rEsEaRcH  "),research),true);
+  assert.equal(allowed(employee("Researcher"),research),false);
+  assert.equal(allowed(employee("", "Research"),research),false);
+  assert.equal(allowed(employee("  aDmInIsTrAtOr  "),administrator),true);
+  assert.equal(allowed(employee("Administrator Assistant"),administrator),false);
+  assert.equal(allowed(employee("ADMINISTRATOR_DOCUMENT_UPLOAD"),administrator),true);
+  assert.equal(allowed(resolveIdentity({uid:"u1",admin:{active:true}}),finance),true);
+});
+
 test("shared resolver rejects inactive and unknown personal identities",async()=>{
   for(const personal of [null,firestore({status:"Inactive"})]){
     const deps=dependencies({personal});

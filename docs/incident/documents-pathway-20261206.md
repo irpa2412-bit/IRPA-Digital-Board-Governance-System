@@ -1,0 +1,61 @@
+# Documents Pathway — incident and release evidence
+
+**Evidence date:** 2026-12-07  
+**PR:** [#1098](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1098)  
+**Branch:** `rebuild/shared-documents-pathway`  
+**Current head at report creation:** `0f31ee8b60c1415817a510cde07030040612465e`  
+**Main baseline:** `bc7104b4d2f57de9f61543d779e9b93ab9a47ab2`
+
+## 1. Recorded CI failures and repairs
+
+| Failure | Root cause established from logs | Repair |
+|---|---|---|
+| Research Officer upload to Research Archive returned 403 instead of 201 | Firestore role-array values in the test identity were not unwrapped; the role was interpreted as `[object Object]`. | Explicit Firestore value unwrapping in `documentPolicy.mjs`; Research Officer accepted only with the exact Research department. |
+| Finance Officer finance upload and finance spreadsheet/PDF format checks failed | The policy did not recognize the exact occupational title in its own department. A broad title grant would violate the exact-role test. | Finance Officer accepted only with exact Finance department; department alone and substring/near-match titles remain denied. |
+| Research Archive format checks failed | Same Firestore role-array decoding issue and missing exact occupational-title handling. | Same parser correction and exact Research title + department condition. |
+| Exact-role regression test initially failed after first role edit | Initial edit granted Finance Officer too broadly without requiring the matching department. | Tightened to exact title plus exact department; no loose regex or department-only authority. |
+
+Relevant implementation commits: `def41aa89456581e4b324c50e25e1b09ec33689f`, `ce3e7fc6cb31faa4fbe8ab176b17cee6f507eff9`, `bb13e906824625ee16a151798c05e4b9e53361e8`.
+
+The corrected code tests passed on head `bb13e906...`:
+- [Shared Document Pathway CI](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787211395) — PASS
+- [Document Lifecycle Module Verification](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787211953) — PASS
+- [PDF E-Signature Tests](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787211986) — PASS
+- [Portal protection guard-only checks](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787211443) — PASS
+
+These runs are evidence for that prior head only. The later merge of main and refreshed record commit require final-head CI revalidation.
+
+## 2. Current-main baseline evidence
+
+After merging the workflow automation PR, main advanced to `bc7104b4d2f57de9f61543d779e9b93ab9a47ab2`. The old records referenced baseline `d594876...` and evidence PR #995, so the protection checker correctly rejected the stale baseline.
+
+Fresh baseline run on PR #1098 base `bc7104b4...`:
+- [Meeting Portal Isolated Browser Regression / baseline run](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921)
+- Baseline smoke job 146522320801 — PASS
+- Full regression job 146522320468 — PASS
+- Isolated Meeting Portal browser job 146522320883 — FAIL because the PR changes files outside the Meeting Portal fixture-isolation allowlist, including other portal records/windows, shared Gateway files and the shared uploader.
+
+All seven Change Records were refreshed to baseline/rollback commit `bc7104b4...`, evidence PR #1098, and the two successful job links above. The policy gate must still be rerun on the refreshed record commit.
+
+## 3. Merge automation
+
+- [PR #1100](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1100) installed `.github/workflows/merge-pr-1098-when-green.yml` on main (merge commit `bc7104b4d2f57de9f61543d779e9b93ab9a47ab2`).
+- It uses `workflow_run`, verifies the exact PR head and the three active main ruleset checks, then calls GitHub's ordinary squash-merge API. It does not force or bypass branch protection.
+- GitHub rejected the first merge attempts with HTTP 405 because strict required checks required the PR branch to include the latest main commit. This was corrected by a normal two-parent merge commit, force=false, with an expected-head lease.
+- [PR #1101](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1101) strengthens the automation to also require the document pathway tests and Meeting Portal isolation gate before merging. It remains open pending its own protected checks.
+
+The active main ruleset requires `security-baseline`, `integrity`, and `Readability Checker and Independent Verifier`; it also requires pull requests and resolved review threads, allows squash, and has no bypass actors. No rule was changed.
+
+## 4. Deployment and production fixture status
+
+**NOT RUN.** PR #1098 has not merged. No production Gateway or web deployment was initiated by this task. The existing Gateway production workflow records the active Worker version and has a health-check rollback; the frontend workflow records the build identity. Both use the protected production environment.
+
+No post-deploy cross-portal regression/data-canary workflow has been installed. No `zz-test-profile-owner` production identity was created, and no `ZZ-TEST-DOC-2026-12-07` document was uploaded, listed, opened or downloaded. No restricted-category production request was sent. The prior incident evidence did not identify a provisioned production fixture account or verified production provisioning credential path; the owner authorization permits additive fixture creation, but a safe provisioning runner/credential path has not yet been verified.
+
+No Firestore rules were changed. No existing Firestore/Drive records or documents were deleted or overwritten. The Court envelope `IRPA-ENV-2026-54530056` was not accessed.
+
+## 5. Release decision
+
+**NOT RELEASED.** The baseline smoke and full regression jobs pass, but the Meeting Portal isolation gate fails on the combined PR scope. The required main-branch checks must also pass on the final head. The isolation gate and `scripts/portal-protection-check.mjs` were not edited or weakened.
+
+Repair windows are recorded to expire at **2026-12-09 18:19:15 UTC**. Merge and deployment remain blocked until the policy conflict is resolved without bypassing the gate, all final-head required checks pass, and the protected production deployment plus post-deploy canary/rollback sequence is verified.
