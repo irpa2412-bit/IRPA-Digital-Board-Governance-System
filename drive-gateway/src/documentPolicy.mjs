@@ -38,10 +38,11 @@ export function canUpload(identity,{classification="Internal",documentType="Admi
   const roleSet=new Set((Array.isArray(identity?.roles)?identity.roles:[]).map(role=>normalize(role).toLowerCase()));
   if(identity?.actorType==="ADMINISTRATOR")roleSet.add("administrator");
   const hasAnyRole=allowed=>allowed.some(role=>roleSet.has(role));
-  // Explicit occupational titles are accepted by the document lifecycle policy;
-  // the shared v2 pathway retains its narrower canonical-role allowlist.
-  const hasFinanceAuthority=hasAnyRole(["finance","finance officer","administrator"]);
-  const hasResearchAuthority=hasAnyRole(["research","research officer","administrator"]);
+  // Canonical roles work independently. Occupational titles are accepted only
+  // with their exact corresponding department; department membership alone never grants access.
+  const department=normalize(identity?.department).toLowerCase();
+  const hasFinanceAuthority=hasAnyRole(["finance","administrator"])||(roleSet.has("finance officer")&&department==="finance");
+  const hasResearchAuthority=hasAnyRole(["research","administrator"])||(roleSet.has("research officer")&&department==="research, statistics and knowledge");
   if(c==="Restricted"&&!hasAnyRole(["administrator","restricted","restricted_document_upload"]))return{allowed:false,reason:"Restricted document upload permission is required."};
   if((t==="Administrator"||a==="Administrator Documents")&&!hasAnyRole(["administrator","administrator_document_upload"]))return{allowed:false,reason:"Administrator document upload permission is required."};
   if(a==="Finance Documents"&&!hasFinanceAuthority)return{allowed:false,reason:"Finance document upload authority is required."};
