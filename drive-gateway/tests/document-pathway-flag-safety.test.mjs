@@ -148,5 +148,6 @@ test("protected Gateway deployment keeps production environment and minimum depl
   const root = new URL("../../.github/workflows/cloudflare-gateway-deploy.yml", import.meta.url);
   const source = fs.readFileSync(root, "utf8");
   const deployJob = source.slice(source.indexOf("  deploy:"));
-  assert.ok(deployJob.includes("    permissions:\n      contents: read\n      deployments: write\n    environment: production"));
+  assert.ok(deployJob.includes("    permissions:\n      contents: read\n      deployments: write"));
+  assert.ok(deployJob.includes("    environment: production"));
 });
