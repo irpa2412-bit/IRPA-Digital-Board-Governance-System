@@ -13,8 +13,10 @@ export const DOCUMENT_FORMAT_REQUIREMENTS = {
   Other: ["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","application/vnd.oasis.opendocument.text","application/vnd.oasis.opendocument.spreadsheet","application/vnd.oasis.opendocument.presentation","application/rtf","text/plain","text/csv","text/tab-separated-values","text/markdown","text/html","application/xhtml+xml","application/epub+zip","application/json","application/xml","text/xml","image/png","image/jpeg","image/webp","image/svg+xml"]
 };
 const normalize = v => String(v ?? "").trim();
-const upper = v => normalize(v).toUpperCase();
-const list = v => Array.isArray(v) ? v.map(normalize).filter(Boolean) : [];
+const unwrapFirestoreValue = value => value && typeof value === "object"
+  ? value.stringValue ?? value.integerValue ?? value.doubleValue ?? value.booleanValue ?? value
+  : value;
+const list = v => Array.isArray(v) ? v.map(item => normalize(unwrapFirestoreValue(item))).filter(Boolean) : [];
 export function resolveIdentity({uid,email,member,employee,admin,signatureProfile}={}) {
   if (!normalize(uid)) throw new Error("Authenticated user UID is required.");
   const activeAdmin = Boolean(admin?.active === true);
@@ -36,12 +38,19 @@ export function canUpload(identity,{classification="Internal",documentType="Admi
   if(!CLASSIFICATIONS.includes(c))return{allowed:false,reason:"Invalid classification."};
   if(!t||!a)return{allowed:false,reason:"Document type and archive category are required."};
   if((t==="Research Archive"||a==="Research Documents")&&c==="Public")return{allowed:false,reason:"Research Archive documents cannot be classified as Public."};
-  const roleSet=identity.roles.map(upper);
-  if(c==="Restricted"&&identity.actorType!=="ADMINISTRATOR"&&!roleSet.includes("RESTRICTED_DOCUMENT_UPLOAD"))return{allowed:false,reason:"Restricted document upload permission is required."};
-  if((t==="Administrator"||a==="Administrator Documents")&&identity.actorType!=="ADMINISTRATOR"&&!roleSet.includes("ADMINISTRATOR_DOCUMENT_UPLOAD"))return{allowed:false,reason:"Administrator document upload permission is required."};
-  if(a==="Finance Documents"&&identity.actorType!=="ADMINISTRATOR"&&!identity.roles.some(r=>/finance/i.test(r))&&!/finance/i.test(identity.department))return{allowed:false,reason:"Finance document upload authority is required."};
-  if(a==="Procurement Documents"&&identity.actorType!=="ADMINISTRATOR"&&!identity.roles.some(r=>/procurement/i.test(r))&&!/procurement/i.test(identity.department))return{allowed:false,reason:"Procurement document upload authority is required."};
-  if((t==="Research Archive"||a==="Research Documents")&&identity.actorType!=="ADMINISTRATOR"&&!identity.roles.some(r=>/research/i.test(r))&&!/research/i.test(identity.department))return{allowed:false,reason:"Research Archive upload authority is required."};
+  const roleSet=new Set((Array.isArray(identity?.roles)?identity.roles:[]).map(role=>normalize(role).toLowerCase()));
+  if(identity?.actorType==="ADMINISTRATOR")roleSet.add("administrator");
+  const hasAnyRole=allowed=>allowed.some(role=>roleSet.has(role));
+  // Canonical roles work independently. Occupational titles are accepted only
+  // with their exact corresponding department; department membership alone never grants access.
+  const department=normalize(identity?.department).toLowerCase();
+  const hasFinanceAuthority=hasAnyRole(["finance","administrator"])||(roleSet.has("finance officer")&&department==="finance");
+  const hasResearchAuthority=hasAnyRole(["research","administrator"])||(roleSet.has("research officer")&&department==="research, statistics and knowledge");
+  if(c==="Restricted"&&!hasAnyRole(["administrator","restricted","restricted_document_upload"]))return{allowed:false,reason:"Restricted document upload permission is required."};
+  if((t==="Administrator"||a==="Administrator Documents")&&!hasAnyRole(["administrator","administrator_document_upload"]))return{allowed:false,reason:"Administrator document upload permission is required."};
+  if(a==="Finance Documents"&&!hasFinanceAuthority)return{allowed:false,reason:"Finance document upload authority is required."};
+  if(a==="Procurement Documents"&&!hasAnyRole(["procurement","administrator"]))return{allowed:false,reason:"Procurement document upload authority is required."};
+  if((t==="Research Archive"||a==="Research Documents")&&!hasResearchAuthority)return{allowed:false,reason:"Research Archive upload authority is required."};
   return{allowed:true};
 }
 export function canRead(identity,doc) {

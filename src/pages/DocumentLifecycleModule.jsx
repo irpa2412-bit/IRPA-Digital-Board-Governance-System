@@ -7,6 +7,7 @@ import SignaturePlatform from "./SignaturePlatform";
 import DocumentReader from "../components/DocumentReader";
 import DocumentTranslationWorkspace from "../components/DocumentTranslationWorkspace";
 import { listLifecycleDocuments,uploadLifecycleDocument,downloadLifecycleDocument,transitionLifecycleDocument,completeLifecycleSignature,shareLifecycleDocument,hideLifecyclePdfFromProfile } from "../firebase/documentLifecycle";
+import SharedDocumentUpload from "../components/SharedDocumentUpload";
 
 const collection=(...args)=>runSignatureFirestore({operation:"collection",collectionPath:String(args[1]||"unknown"),screen:"Document Lifecycle / Translation Requests",userType:"logged-in document owner"},()=>firestoreCollection(...args));
 const query=(ref,...constraints)=>runSignatureFirestore({operation:"query",target:ref,screen:"Document Lifecycle / Translation Requests",userType:"logged-in document owner"},()=>firestoreQuery(ref,...constraints));
@@ -62,7 +63,7 @@ export default function DocumentLifecycleModule({profile,employee,admin=false}){
     <button type="button" onClick={()=>setUploadOpen(v=>!v)}>{uploadOpen?"Close Upload":"Upload Document"}</button>
    </div>
   </div>
-  {uploadOpen&&<form className="panel" onSubmit={upload} style={{marginBottom:14}}>
+  {uploadOpen&&(import.meta.env.VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS==="true"?<SharedDocumentUpload onUploaded={()=>{setUploadOpen(false);load();}}/>:<form className="panel" onSubmit={upload} style={{marginBottom:14}}>
    <div className="form-grid">
     <div className="form-field"><label>Document Title</label><input value={title} onChange={e=>setTitle(e.target.value)} required/></div>
     <div className="form-field"><label>Document Type</label><select value={documentType} onChange={e=>{const value=e.target.value;setDocumentType(value);if(value==="Research Archive"){setArchiveCategory("Research Documents");setClassification("Confidential");}else if(value==="Policy and Strategic Plan"){setArchiveCategory("Policies and Strategic Plans");setClassification("Confidential");}else if(["Research Documents","Policies and Strategic Plans"].includes(archiveCategory)){setArchiveCategory("Administrative Documents");}}} required><option value="">Select</option>{TYPES.map(x=><option key={x} value={x} disabled={x==="Research Archive"&&!researchArchiveAccess}>{x}{x==="Research Archive"?" — Research personnel only":x==="Policy and Strategic Plan"?" — Confidential governance archive":""}</option>)}</select></div>
@@ -72,7 +73,7 @@ export default function DocumentLifecycleModule({profile,employee,admin=false}){
     <div className="form-field"><label>Document File</label><input type="file" accept={formatAccept(documentType)} onChange={e=>setFile(e.target.files?.[0]||null)} required/><small style={{display:"block",marginTop:5,opacity:.78}}>Required format(s) for {documentType||"the selected document type"}: {documentType?formatLabel(documentType):"select a document type first"}</small>{file&&<small style={{display:"block",marginTop:4}}>Selected: {file.name} ({file.type||"format not identified"})</small>}</div>
    </div>
    <div className="form-actions"><button type="submit" disabled={busy||!file}>{busy?"Uploading…":"Upload to Working Archive"}</button></div>
-  </form>}
+  </form>)}
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}{error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   <div className="panel" style={{marginTop:12}}>
    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:12}}>{[["MY_WORK","My Documents"],["DEPARTMENT","Department"],["SHARED","Shared With Me"],["SIGNATURE","Signing"],["POST","Post-Signature Work"],["FINAL","Final Archive"]].map(([id,label])=><button key={id} type="button" className={tab===id?"":"secondary-button"} onClick={()=>setTab(id)}>{label}</button>)}</div>
