@@ -75,3 +75,10 @@ This section supersedes the earlier provisional status statements above.
 - No Firestore rules were changed; no existing data, documents, envelopes, or Drive files were deleted or overwritten; Court envelope `IRPA-ENV-2026-54530056` was not accessed.
 
 **Release remains NOT VERIFIED.** The mixed-scope isolation failure and unresolved exact-baseline evidence prevent claiming all required gates passed. Production release evidence remains absent.
+
+
+## 7. Verification against current main — 2026-12-07
+
+A subsequent read of all seven Change Records on current `main` confirms that each now records baseline and rollback commit `bc7104b4d2f57de9f61543d779e9b93ab9a47ab2`, with baseline smoke and full regression marked PASS. This corrects the earlier pre-merge gate-run snapshot: the stale-`d594876...` rejection occurred on the earlier PR verification revision; the records are now refreshed in merged main. The historical failed gate runs were not rerun on the merged main commit, so current-main gate success is not asserted.
+
+The production Gateway workflow `.github/workflows/cloudflare-production-gateway.yml` is **workflow_dispatch only**. The frontend workflow supports push and workflow_dispatch, but a push-triggered run was not found for merge commit `3086b146...`. The merge commit therefore did not itself provide evidence of either production deployment. The current Gateway and frontend deployment workflows must be dispatched explicitly on `main` and complete their protected `production` environment approval and deployment/health checks before versions can be recorded.
