@@ -5,11 +5,15 @@ import { verifyHealth } from "../scripts/verify-production-health.mjs";
 const good = () => new Response(JSON.stringify({
   ok: true,
   storageProvider: "Google Drive",
+  documentPathwayV2Enabled: false,
+  documentPathwayV2CanaryCount: 0,
   commit: "new-commit",
 }), { status: 200, headers: { "content-type": "application/json" } });
 const stale = () => new Response(JSON.stringify({
   ok: true,
   storageProvider: "Google Drive",
+  documentPathwayV2Enabled: false,
+  documentPathwayV2CanaryCount: 0,
   commit: "old-commit",
 }), { status: 200, headers: { "content-type": "application/json" } });
 
@@ -44,4 +48,25 @@ test("fails only after the retry window is exhausted", async () => {
     onAttempt: () => {},
   }), /failed after 4 attempts over 12000ms/);
   assert.equal(calls, 4);
+});
+
+test("rejects a non-empty V2 canary state during a standard production deployment", async () => {
+  let calls = 0;
+  const enabledCanary = () => new Response(JSON.stringify({
+    ok: true,
+    storageProvider: "Google Drive",
+    documentPathwayV2Enabled: true,
+    documentPathwayV2CanaryCount: 1,
+    commit: "new-commit",
+  }), { status: 200, headers: { "content-type": "application/json" } });
+  await assert.rejects(() => verifyHealth({
+    expectedCommit: "new-commit",
+    timeoutMs: 0,
+    intervalMs: 1,
+    fetchImpl: async () => { calls += 1; return enabledCanary(); },
+    sleepImpl: async () => {},
+    now: () => 0,
+    onAttempt: () => {},
+  }), /Document V2 must be disabled/);
+  assert.equal(calls, 1);
 });
