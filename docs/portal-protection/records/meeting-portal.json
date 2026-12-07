@@ -76,9 +76,9 @@
     "emergency": false
   },
   "baseline": {
-    "commit": "d594876a5dc919f27d7ac45dbbe278e4ba1fc989",
-    "rollbackCommit": "d594876a5dc919f27d7ac45dbbe278e4ba1fc989",
-    "evidencePullRequest": 1009
+    "commit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "rollbackCommit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "evidencePullRequest": 1098
   },
   "validation": {
     "baselineSmoke": "PASS",
@@ -96,34 +96,9 @@
     ],
     "evidence": [
       "Owner's exact conditional approval is recorded in PR #845 issue comment 7068716176.",
-      "Baseline smoke executed from exact pre-change base SHA 5fa8d46deeeb96c3172a1798411c18f57991855d: PR #849 run 44948792716, job 136982110084. npm run test:protected-portals reported PASS for all seven registered portals, including Meeting Portal.",
-      "Meeting Portal baseline smoke evidence: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/44948792716/job/136982110084",
-      "Full regression executed from exact pre-change base SHA 5fa8d46deeeb96c3172a1798411c18f57991855d: PR #849 run 44948792716, job 136982110196. npm run test:all FAILED: tests/workflow-production-deploy-policy.test.mjs — production Firebase CLI rules and Worker deployments require explicit owner dispatch approval (8 passed, 1 failed).",
-      "Full regression failure evidence: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/44948792716/job/136982110196",
-      "Baseline smoke and full regression were rerun after PR #846 was merged, both on the exact PR #845 base SHA 7f285df5437f96a58e4fcf9e7d2a85b8a9ee112c. Run 44952176019: baseline-protection-smoke job 136992981056 reported all seven registered portals PASS; baseline-full-regression job 136992981099 checked out the same SHA, ran npm run test:all inside the Firestore emulator, and exited successfully (code 0).",
-      "Baseline smoke PASS for Meeting Portal on exact baseline 7f285df5437f96a58e4fcf9e7d2a85b8a9ee112c: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/44952176019/job/136992981056",
-      "Full regression PASS on exact baseline 7f285df5437f96a58e4fcf9e7d2a85b8a9ee112c: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/44952176019/job/136992981099; npm run test:all completed in the Firestore emulator with exit code 0.",
-      "Meeting Portal portal smoke PASS on exact baseline 7f285df5437f96a58e4fcf9e7d2a85b8a9ee112c: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/44952176019/job/136992981056",
-      "Baseline smoke PASS on exact pre-change PR #955 base SHA 331201cb3c626cc96cd006fe8263bf69bafea9b1: run 45385986460, job 138416884257 checked out that SHA and ran npm run test:protected-portals for all seven registered portals.",
-      "Baseline smoke evidence on exact PR #955 base 331201cb3c626cc96cd006fe8263bf69bafea9b1: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45385986460/job/138416884257",
-      "Full regression PASS on exact PR #955 base 331201cb3c626cc96cd006fe8263bf69bafea9b1: run 45385986460, job 138416884498 checked out that SHA and completed npm run test:all in the Firestore emulator successfully.",
-      "Full regression evidence on exact PR #955 base 331201cb3c626cc96cd006fe8263bf69bafea9b1: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45385986460/job/138416884498",
-      "Meeting Portal portal smoke PASS on exact PR #955 base 331201cb3c626cc96cd006fe8263bf69bafea9b1: run 45385986460 job 138416884257 checked out the exact baseline and executed npm run test:protected-portals, which reported PASS for all seven registered portals including Meeting Portal. https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45385986460/job/138416884257",
-      "baseline smoke for Meeting Portal on exact baseline 84c26f3e500323a175332689d535e417247b7b78: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46045884745/job/140664929338",
-      "full regression for Meeting Portal on exact baseline 84c26f3e500323a175332689d535e417247b7b78: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46045884745/job/140664928992",
-      "Meeting Portal portal smoke on exact baseline 84c26f3e500323a175332689d535e417247b7b78: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46045884745/job/140664929338",
-      "baseline smoke for Meeting Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46057862889/job/140704635578",
-      "full regression for Meeting Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46057862889/job/140704635848",
-      "Meeting Portal portal smoke on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46057862889/job/140704635578",
-      "baseline smoke for Meeting Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488550",
-      "full regression for Meeting Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488952",
-      "Meeting Portal portal smoke on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488550",
-      "Baseline smoke PASS on exact PR #1009 pre-change base 494812a1339afcacfa6b47807c1b7e7b0503563a: run 46065345848, job 140729546651 checked out the exact baseline and completed the registered protected-portal smoke successfully. https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46065345848/job/140729546651",
-      "Full regression PASS on exact PR #1009 pre-change base 494812a1339afcacfa6b47807c1b7e7b0503563a: run 46065345848, job 140729546755 checked out the exact baseline and completed the full root regression suite in the Firestore emulator successfully. https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46065345848/job/140729546755",
-      "Meeting Portal portal smoke PASS on exact PR #1009 pre-change base 494812a1339afcacfa6b47807c1b7e7b0503563a: run 46065345848, job 140729546651 completed the registered protected-portal smoke successfully. https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46065345848/job/140729546651",
-      "baseline smoke for Meeting Portal on exact baseline d594876a5dc919f27d7ac45dbbe278e4ba1fc989: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47686485430/job/146199065258",
-      "full regression for Meeting Portal on exact baseline d594876a5dc919f27d7ac45dbbe278e4ba1fc989: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47686485430/job/146199065084",
-      "Meeting Portal portal smoke on exact baseline d594876a5dc919f27d7ac45dbbe278e4ba1fc989: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47686485430/job/146199065258"
+      "baseline smoke for Meeting Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801",
+      "full regression for Meeting Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320468",
+      "Meeting Portal portal smoke on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801"
     ]
   },
   "renewals": [

@@ -126,9 +126,9 @@
     ]
   },
   "baseline": {
-    "commit": "d594876a5dc919f27d7ac45dbbe278e4ba1fc989",
-    "rollbackCommit": "d594876a5dc919f27d7ac45dbbe278e4ba1fc989",
-    "evidencePullRequest": 995
+    "commit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "rollbackCommit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "evidencePullRequest": 1098
   },
   "validation": {
     "baselineSmoke": "PASS",
@@ -137,25 +137,12 @@
     },
     "fullRegression": "PASS",
     "evidence": [
-      "baseline smoke PASS — run 45039296254, job 137259916753, baseline commit 25ddcc6d8f89b6a4103c37a254fbd2af0c26febe — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45039296254/job/137259916753",
-      "full regression PASS — run 45039296254, job 137259917115, npm run test:all executed inside Firestore emulator, baseline commit 25ddcc6d8f89b6a4103c37a254fbd2af0c26febe — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45039296254/job/137259917115",
-      "Signature Portal portal smoke PASS — run 45039296254, job 137259917010, baseline commit 25ddcc6d8f89b6a4103c37a254fbd2af0c26febe — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/45039296254/job/137259917010",
       "PR-head owner panel GET-only guard PASS — run 45039296254, job 137259917010, code-bearing PR head 09a13716cc64f42a033eac662d40a3406b6ad45b",
       "PR-head Gateway no-mutation regression PASS — run 45039296254, job 137259917010, code-bearing PR head 09a13716cc64f42a033eac662d40a3406b6ad45b",
       "Initial evidence attempt FAIL — run 45038527520, job 137257570674: 15 subtests in tests/meeting-category-firestore-rules.test.cjs failed to initialise because Firestore emulator host/port was not started. Corrected workflow now starts the Firestore emulator; complete rerun 45039296254 job 137259917115 PASS.",
-      "Earlier uncorrected attempt run 45038527520: baseline smoke PASS (job 137257570878); Signature Portal smoke PASS (job 137257570841); full regression FAIL (job 137257570674). This failed attempt is retained for transparency.",
-      "baseline smoke for Signature Portal on exact baseline 84c26f3e500323a175332689d535e417247b7b78: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46045884745/job/140664929338",
-      "full regression for Signature Portal on exact baseline 84c26f3e500323a175332689d535e417247b7b78: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46045884745/job/140664928992",
-      "Signature Portal portal smoke on exact baseline 84c26f3e500323a175332689d535e417247b7b78: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46045884745/job/140664929338",
-      "baseline smoke for Signature Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46057862889/job/140704635578",
-      "full regression for Signature Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46057862889/job/140704635848",
-      "Signature Portal portal smoke on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46057862889/job/140704635578",
-      "baseline smoke for Signature Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488550",
-      "full regression for Signature Portal on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488952",
-      "Signature Portal portal smoke on exact baseline c8234bdd7921756e812fa5ab98a20706e4c55d90: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/46060508563/job/140713488550",
-      "baseline smoke for Signature Portal on exact baseline d594876a5dc919f27d7ac45dbbe278e4ba1fc989: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47686485430/job/146199065258",
-      "full regression for Signature Portal on exact baseline d594876a5dc919f27d7ac45dbbe278e4ba1fc989: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47686485430/job/146199065084",
-      "Signature Portal portal smoke on exact baseline d594876a5dc919f27d7ac45dbbe278e4ba1fc989: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47686485430/job/146199065258"
+      "baseline smoke for Signature Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801",
+      "full regression for Signature Portal on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320468",
+      "Signature Portal portal smoke on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801"
     ],
     "behaviourDifferences": [
       "Owner-facing, read-only recovery assessment panel is mounted in Signature Portal.",
