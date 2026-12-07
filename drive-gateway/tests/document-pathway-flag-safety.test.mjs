@@ -143,3 +143,10 @@ test("canary production job has only the permissions needed for checkout and dep
   const canaryJob = source.slice(source.indexOf("  canary:"));
   assert.ok(canaryJob.includes("    permissions:\n      contents: read\n      deployments: write\n    environment: production"));
 });
+
+test("protected Gateway deployment keeps production environment and minimum deployment permission", () => {
+  const root = new URL("../../.github/workflows/cloudflare-gateway-deploy.yml", import.meta.url);
+  const source = fs.readFileSync(root, "utf8");
+  const deployJob = source.slice(source.indexOf("  deploy:"));
+  assert.ok(deployJob.includes("    permissions:\\n      contents: read\\n      deployments: write\\n    environment: production"));
+});
