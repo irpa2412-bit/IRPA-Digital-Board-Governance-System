@@ -152,7 +152,7 @@ guardTest("archive-backed Signature Portal PDF palette repair is explicitly pair
 });
 
 guardTest("source-isolation guard accepts the protected main push path without requiring a PR diff", () => {
-  assert.doesNotMatch(workflow, /^\\s*push:/m);
+  assert.match(workflow, /^push:\n\\s+branches: \\[main\\]/m);
   assert.match(guard, /const isMainPush = eventName === "push" && process\.env\.GITHUB_REF === "refs\/heads\/main"/);
   assert.match(guard, /if \(!isMainPush && eventName !== "workflow_dispatch"/);
 });
