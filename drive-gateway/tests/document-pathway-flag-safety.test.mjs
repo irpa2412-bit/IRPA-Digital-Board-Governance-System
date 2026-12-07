@@ -68,3 +68,24 @@ test("all three production deploy workflows explicitly keep document V2 disabled
   assert.equal(canaryWorkflow.includes("\\`"), false);
   assert.doesNotMatch(canaryWorkflow, /send-to-signature/);
 });
+
+
+test("Gateway health exposes only the V2 boolean and numeric canary count", () => {
+  const root = new URL("../../", import.meta.url);
+  const gatewaySource = fs.readFileSync(new URL("drive-gateway/src/index.js", root), "utf8");
+  const healthStart = gatewaySource.indexOf('if (url.pathname === "/health")');
+  assert.notEqual(healthStart, -1);
+  const healthEnd = gatewaySource.indexOf('if (url.pathname === "/oauth/start"', healthStart);
+  const health = gatewaySource.slice(healthStart, healthEnd);
+  assert.match(health, /documentPathwayV2Enabled:\s*documentPathwayFlags\(env\)\.enabled/);
+  assert.match(health, /documentPathwayV2CanaryCount:\s*documentPathwayFlags\(env\)\.canaryCount/);
+  assert.doesNotMatch(health, /canaryUids|CANARY_UIDS|uidAllowlist/i);
+});
+
+test("fixture operations are skipped unless live health proves V2=true and exactly one canary", () => {
+  const root = new URL("../../", import.meta.url);
+  const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
+  const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
+  assert.match(canaryWorkflow, /id: fixture[\s\S]*?if: steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.canary_count == '1'/);
+  assert.match(noSecretSync, /id: document-fixture-canary[\s\S]*?if: steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.canary_count == '1'/);
+});
