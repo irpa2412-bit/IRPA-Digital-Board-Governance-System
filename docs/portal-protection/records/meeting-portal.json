@@ -391,6 +391,12 @@
       "purpose": "Re-run Meeting Portal isolated browser regression against post-flag-safety current main",
       "trigger": "Pull request synchronized after main advanced to flag-safety merge commit 33c4ab3c24b2515398ad0c65db3e6478602340aa",
       "scope": "Additive verification request only; no source, policy, permissions, roles, Firestore rules, or baseline changes."
+    },
+    {
+      "requestedAt": "2026-12-07T10:40:00Z",
+      "purpose": "Owner-directed Meeting Portal isolated browser and source-isolation verification on post-flag-safety current main",
+      "trigger": "Existing Meeting Portal pull_request path filter",
+      "scope": "Documentation-only trigger after flag-safety deployment and Gateway health verification. No Meeting Portal source, shared upload interface, policy, permissions, roles, Firestore rules, or baseline evidence changes."
     }
   ]
 }
