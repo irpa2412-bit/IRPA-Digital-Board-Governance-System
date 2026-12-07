@@ -2,7 +2,7 @@ name: Meeting Cloudflare Migration Tests
 
 on:
   push:
-    branches: ["migrate-meeting-portal-cloudflare-20261010"]
+    branches: ["main", "migrate-meeting-portal-cloudflare-20261010"]
     paths:
       - "drive-gateway/**"
       - "infra/livekit/**"
