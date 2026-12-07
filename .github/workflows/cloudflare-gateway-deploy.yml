@@ -247,7 +247,10 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: drive-gateway
-          command: deploy --keep-vars --var GIT_SHA:${{ github.sha }} --var ESIGN_MODULE_ENABLED:true --var CLOUDFLARE_AUTH_FUNCTIONS_ENABLED:true --var IRPA_PRODUCTION_CUTOVER:true --var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false --var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:
+          command: >-
+            deploy --keep-vars --var GIT_SHA:${{ github.sha }} --var ESIGN_MODULE_ENABLED:true
+            --var CLOUDFLARE_AUTH_FUNCTIONS_ENABLED:true --var IRPA_PRODUCTION_CUTOVER:true
+            --var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false --var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:
 
       - name: Record production Worker deployment ID and version
         id: production-worker-version
