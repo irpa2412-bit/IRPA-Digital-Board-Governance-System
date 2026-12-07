@@ -17,6 +17,10 @@ permissions:
 
 jobs:
   deploy:
+    # Deployment-record permission does not bypass the protected production environment.
+    permissions:
+      contents: read
+      deployments: write
     # Production Worker credentials and deployment require protected Environment approval.
     environment: production
     runs-on: ubuntu-latest
