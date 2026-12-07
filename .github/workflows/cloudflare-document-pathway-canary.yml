@@ -16,8 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      current_v2: \${{ steps.health.outputs.current_v2 }}
-      current_canary_count: \${{ steps.health.outputs.current_canary_count }}
+      current_v2: ${{ steps.health.outputs.current_v2 }}
+      current_canary_count: ${{ steps.health.outputs.current_canary_count }}
     steps:
       - name: Read current production Gateway health
         id: health
@@ -81,8 +81,8 @@ jobs:
       - name: Verify current production Worker version
         id: previous
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         shell: bash
         run: |
           set -euo pipefail
@@ -96,16 +96,16 @@ jobs:
           const deployment = data.result?.deployments?.[0];
           const version = deployment?.versions?.find(v => Number(v.percentage) === 100)?.version_id;
           if (!data.success || !deployment?.id || !version) throw new Error("ACTIVE_WORKER_VERSION_NOT_VERIFIED");
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, \`version_id=\${version}\n\`);
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, \`### Gateway version before canary\n- Version ID: \${version}\n- Deployment ID: \${deployment.id}\n\`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `version_id=${version}\n`);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Gateway version before canary\n- Version ID: ${version}\n- Deployment ID: ${deployment.id}\n`);
           console.log(JSON.stringify({previousVersionId:version}));
           NODE
 
       - name: Deploy V2 for the sole fixture UID
         id: deploy
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          GIT_SHA: \${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GIT_SHA: ${{ github.sha }}
         working-directory: drive-gateway
         shell: bash
         run: |
@@ -118,7 +118,7 @@ jobs:
       - name: Verify health exposes only V2 state and numeric canary count
         id: health
         env:
-          GIT_SHA: \${{ github.sha }}
+          GIT_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -136,7 +136,7 @@ jobs:
           }
           fs.appendFileSync(process.env.GITHUB_OUTPUT, "document_pathway_v2=true\ncanary_count=1\n");
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            \`### Live canary health\n- HTTP 200\n- Commit: \${health.commit}\n- V2 enabled: true\n- Canary UID count: 1\n- UID values are not returned by the health endpoint.\n\`);
+            `### Live canary health\n- HTTP 200\n- Commit: ${health.commit}\n- V2 enabled: true\n- Canary UID count: 1\n- UID values are not returned by the health endpoint.\n`);
           console.log(JSON.stringify({ok:true,commit:health.commit,documentPathwayV2Enabled:true,documentPathwayV2CanaryCount:1}));
           NODE
 
@@ -144,13 +144,13 @@ jobs:
         id: fixture
         if: steps.health.outcome == 'success' && steps.health.outputs.document_pathway_v2 == 'true' && steps.health.outputs.canary_count == '1'
         env:
-          FIREBASE_SERVICE_ACCOUNT: \${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
           FIREBASE_WEB_API_KEY: "AIzaSyC2aMdxHD14nMnGiRyf4mSL1ixXdzBoOtE"
           GATEWAY_URL: "https://irpa-google-drive-gateway.irpa-governance.workers.dev"
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "\${FIREBASE_SERVICE_ACCOUNT:-}" ]]; then
+          if [[ -z "${FIREBASE_SERVICE_ACCOUNT:-}" ]]; then
             echo "::error::Missing FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE."
             exit 1
           fi
@@ -272,8 +272,8 @@ jobs:
       - name: Empty the canary allowlist automatically after any failure
         if: failure() && steps.deploy.outcome != 'skipped'
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          GIT_SHA: \${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GIT_SHA: ${{ github.sha }}
         working-directory: drive-gateway
         shell: bash
         run: |
