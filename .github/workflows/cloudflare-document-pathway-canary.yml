@@ -1,6 +1,10 @@
 name: IRPA Documents Pathway — one-UID production canary
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cloudflare-document-pathway-canary.yml"
   workflow_dispatch:
 
 permissions:
@@ -110,7 +114,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npx wrangler deploy --config wrangler.toml --name irpa-google-drive-gateway \
+          npx wrangler deploy --keep-vars --config wrangler.toml --name irpa-google-drive-gateway \
             --var "GIT_SHA:$GIT_SHA" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:true" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:zz-test-profile-owner"
@@ -269,8 +273,39 @@ jobs:
           });
           NODE
 
+      - name: Reset V2 and empty canary allowlist after successful fixture verification
+        id: success_reset
+        if: success() && steps.fixture.outcome == 'success'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GIT_SHA: ${{ github.sha }}
+        working-directory: drive-gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler deploy --keep-vars --config wrangler.toml --name irpa-google-drive-gateway \
+            --var "GIT_SHA:$GIT_SHA" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"
+          curl --fail --silent --show-error --max-time 15 \
+            https://irpa-google-drive-gateway.irpa-governance.workers.dev/health \
+            -o /tmp/health-success-reset.json
+          node <<'NODE'
+          const fs = require("node:fs");
+          const health = JSON.parse(fs.readFileSync("/tmp/health-success-reset.json", "utf8"));
+          if (health.ok !== true || health.environment === "staging" ||
+              health.commit !== process.env.GIT_SHA ||
+              health.documentPathwayV2Enabled !== false ||
+              health.documentPathwayV2CanaryCount !== 0) {
+            throw new Error("SUCCESS_CANARY_RESET_HEALTH_VERIFICATION_FAILED");
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            "### Successful canary safety reset\n- V2 enabled: false\n- Canary UID count: 0\n");
+          console.log(JSON.stringify({ok:true,documentPathwayV2Enabled:false,documentPathwayV2CanaryCount:0}));
+          NODE
+
       - name: Empty the canary allowlist automatically after any failure
-        if: failure() && steps.deploy.outcome != 'skipped'
+        if: always() && steps.deploy.outcome != 'skipped' && steps.success_reset.outcome != 'success'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           GIT_SHA: ${{ github.sha }}
@@ -280,7 +315,7 @@ jobs:
           set -euo pipefail
           deployed=0
           for attempt in 1 2 3; do
-            if npx wrangler deploy --config wrangler.toml --name irpa-google-drive-gateway \
+            if npx wrangler deploy --keep-vars --config wrangler.toml --name irpa-google-drive-gateway \
               --var "GIT_SHA:$GIT_SHA" \
               --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false" \
               --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"; then
