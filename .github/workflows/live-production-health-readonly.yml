@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/live-production-health-readonly.yml"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -31,7 +32,7 @@ jobs:
           frontend_status="$(curl --silent --show-error --max-time 20 -o /tmp/frontend-health.json -w '%{http_code}' https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/__irpa_health || true)"
           echo "GATEWAY_STATUS=$gateway_status" >> "$GITHUB_ENV"
           echo "FRONTEND_STATUS=$frontend_status" >> "$GITHUB_ENV"
-          node <<'NODE'
+          GATEWAY_STATUS="$gateway_status" FRONTEND_STATUS="$frontend_status" node <<'NODE'
           const fs = require("fs");
           function read(path) { try { return JSON.parse(fs.readFileSync(path, "utf8")); } catch { return null; } }
           function pick(obj, keys) {
@@ -65,4 +66,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/incident/live-health-20261207.md
           git commit -m "docs: record live production health snapshot" || { echo "No report changes to commit."; exit 0; }
-          git push origin HEAD:main
+          report_branch="incident/live-health-snapshot-${GITHUB_RUN_ID}"
+          git push origin "HEAD:refs/heads/${report_branch}"
+          echo "LIVE_HEALTH_REPORT_BRANCH=${report_branch}" >> "$GITHUB_STEP_SUMMARY"
