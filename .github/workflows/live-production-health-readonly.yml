@@ -45,8 +45,8 @@ jobs:
           const frontend = read("/tmp/frontend-health.json");
           const gatewayVersion = scalar(pick(gateway, ["versionId","version_id","version","buildId","build_id","commit","gitSha","GIT_SHA"]));
           const frontendVersion = scalar(pick(frontend, ["versionId","version_id","version","buildId","build_id","commit","gitSha","buildCommit"]));
-          const flag = pick(gateway, ["documentPathwayV2","irpaDocumentPathwayV2Documents","IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS","v2Enabled"]);
-          const canary = pick(gateway, ["canaryCount","documentPathwayV2CanaryCount","canary_count"]);
+          const flag = pick(gateway, ["documentPathwayV2Enabled","documentPathwayV2","irpaDocumentPathwayV2Documents","IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS","v2Enabled"]);
+          const canary = pick(gateway, ["documentPathwayV2CanaryCount","canaryCount","canary_count"]);
           const boolFlag = typeof flag === "boolean" ? String(flag) : (typeof flag === "string" ? flag : "NOT_EXPOSED");
           const numericCanary = Number.isInteger(canary) && canary >= 0 ? String(canary) : "NOT_EXPOSED";
           const gatewayOk = process.env.GATEWAY_STATUS === "200";
