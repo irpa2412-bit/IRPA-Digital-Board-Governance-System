@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { authorizeSharedDocumentCategory, createSharedDocumentPathway } from "../src/sharedDocumentPathway.mjs";
 import { withLegacyDocumentFallback } from "../../src/firebase/sharedDocumentPathwayFallback.mjs";
 
-const testEnv = Object.freeze({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true"});
+const testEnv = Object.freeze({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"u1"});
 const identity=(actorType="PERSONAL_PROFILE",roles=[],department="")=>({uid:"u1",email:"u@example.invalid",actorType,roles,department,unit:""});
 test("role x category matrix: profile owners can upload ordinary categories only",()=>{
   const cases=[
