@@ -580,3 +580,10 @@ guardTest("baseline evidence jobs execute protected smoke and full regression on
   assert.ok(workflow.includes("baseline-protection-smoke:"));
   assert.ok(workflow.includes("baseline-full-regression:") && workflow.includes("BASELINE_SOURCE_SHA="));
 });
+
+
+guardTest("manual dispatch remains available for a read-only current-main isolation rerun", () => {
+  assert.match(workflow, /workflow_dispatch:\s*\{\}/);
+  assert.match(guard, /eventName !== "workflow_dispatch"/);
+  assert.match(guard, /const baseRef = process\.env\.GITHUB_BASE_REF\?\.trim\(\) \|\| "main"/);
+});
