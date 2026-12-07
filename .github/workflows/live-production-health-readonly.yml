@@ -1,0 +1,68 @@
+name: Live Production Health (Read Only)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/live-production-health-readonly.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: live-production-health-readonly
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Read live Gateway and frontend health endpoints
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p docs/incident
+          gateway_status="$(curl --silent --show-error --max-time 20 -o /tmp/gateway-health.json -w '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health || true)"
+          frontend_status="$(curl --silent --show-error --max-time 20 -o /tmp/frontend-health.json -w '%{http_code}' https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/__irpa_health || true)"
+          echo "GATEWAY_STATUS=$gateway_status" >> "$GITHUB_ENV"
+          echo "FRONTEND_STATUS=$frontend_status" >> "$GITHUB_ENV"
+          node <<'NODE'
+          const fs = require("fs");
+          function read(path) { try { return JSON.parse(fs.readFileSync(path, "utf8")); } catch { return null; } }
+          function pick(obj, keys) {
+            if (!obj || typeof obj !== "object") return null;
+            for (const key of keys) if (obj[key] !== undefined && obj[key] !== null) return obj[key];
+            return null;
+          }
+          function scalar(value) { return ["string","number","boolean"].includes(typeof value) ? String(value) : null; }
+          const gateway = read("/tmp/gateway-health.json");
+          const frontend = read("/tmp/frontend-health.json");
+          const gatewayVersion = scalar(pick(gateway, ["versionId","version_id","version","buildId","build_id","commit","gitSha","GIT_SHA"]));
+          const frontendVersion = scalar(pick(frontend, ["versionId","version_id","version","buildId","build_id","commit","gitSha","buildCommit"]));
+          const flag = pick(gateway, ["documentPathwayV2","irpaDocumentPathwayV2Documents","IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS","v2Enabled"]);
+          const canary = pick(gateway, ["canaryCount","documentPathwayV2CanaryCount","canary_count"]);
+          const boolFlag = typeof flag === "boolean" ? String(flag) : (typeof flag === "string" ? flag : "NOT_EXPOSED");
+          const numericCanary = Number.isInteger(canary) && canary >= 0 ? String(canary) : "NOT_EXPOSED";
+          const gatewayOk = process.env.GATEWAY_STATUS === "200";
+          const frontendOk = process.env.FRONTEND_STATUS === "200";
+          const report = [
+            "# Live production health — 2026-12-07", "",
+            "Read-only GET requests. No production configuration or application data was changed by this workflow.", "",
+            "| Endpoint | HTTP status | Health payload status | Build/version ID | V2 flag | Canary count |",
+            "|---|---:|---|---|---|---:|",
+            "| Gateway /health | "+process.env.GATEWAY_STATUS+" | "+(gatewayOk ? String(pick(gateway,["ok","success"]) ?? "NOT_EXPOSED") : "UNAVAILABLE")+" | "+(gatewayVersion ?? "NOT_EXPOSED")+" | "+boolFlag+" | "+numericCanary+" |",
+            "| Frontend /__irpa_health | "+process.env.FRONTEND_STATUS+" | "+(frontendOk ? String(pick(frontend,["ok","success"]) ?? "NOT_EXPOSED") : "UNAVAILABLE")+" | "+(frontendVersion ?? "NOT_EXPOSED")+" | N/A | N/A |",
+            "", "No UIDs, tokens, secrets, response bodies, or personal data are recorded.", ""
+          ].join("\n");
+          fs.writeFileSync("docs/incident/live-health-20261207.md", report);
+          NODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/incident/live-health-20261207.md
+          git commit -m "docs: record live production health snapshot" || { echo "No report changes to commit."; exit 0; }
+          git push origin HEAD:main
