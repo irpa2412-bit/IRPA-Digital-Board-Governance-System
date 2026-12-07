@@ -61,9 +61,9 @@ jobs:
             "", "No UIDs, tokens, secrets, response bodies, or personal data are recorded.", ""
           ].join("\n");
           const target = "docs/incident/live-health-20261207.md";
-const outputPath = fs.existsSync(target) ? `docs/incident/live-health-20261207-run-${process.env.GITHUB_RUN_ID}.md` : target;
-fs.writeFileSync(outputPath, report, { flag: "wx" });
-fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Report path: ${outputPath}\\n`);
+          const outputPath = fs.existsSync(target) ? `docs/incident/live-health-20261207-run-${process.env.GITHUB_RUN_ID}.md` : target;
+          fs.writeFileSync(outputPath, report, { flag: "wx" });
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Report path: ${outputPath}\n`);
           NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
