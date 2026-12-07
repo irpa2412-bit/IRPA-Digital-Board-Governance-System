@@ -125,3 +125,14 @@ test("canary cleanup also runs when the job is cancelled before successful reset
   const canaryWorkflow = fs.readFileSync(root, "utf8");
   assert.match(canaryWorkflow, /if: always\(\) && steps\.deploy\.outcome != 'skipped' && steps\.success_reset\.outcome != 'success'/);
 });
+
+test("the sole workflow allowed to set V2=true is the one-UID fixture canary", () => {
+  const workflowDir = new URL("../../.github/workflows/", import.meta.url);
+  const v2OnWorkflows = fs.readdirSync(workflowDir)
+    .filter(name => name.endsWith(".yml"))
+    .filter(name => /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS\\s*:\\s*"?true/i.test(
+      fs.readFileSync(new URL(name, workflowDir), "utf8")
+    ))
+    .sort();
+  assert.deepEqual(v2OnWorkflows, ["cloudflare-document-pathway-canary.yml"]);
+});
