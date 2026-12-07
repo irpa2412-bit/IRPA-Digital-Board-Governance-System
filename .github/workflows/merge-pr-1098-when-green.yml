@@ -6,6 +6,11 @@ on:
       - IRPA Security Baseline Gate
       - Firebase Functions Entrypoint Integrity Test
       - IRPA-DBGS Readability Release Gate
+      - Shared Document Pathway CI
+      - Document Lifecycle Module Verification
+      - PDF E-Signature Tests
+      - Portal protection guard-only checks
+      - Meeting Portal Isolated Browser Regression
     types: [completed]
     branches:
       - rebuild/shared-documents-pathway
@@ -66,6 +71,23 @@ jobs:
             conclusion="$(jq -r --arg name "$required" '[.check_runs[] | select(.name == $name)] | sort_by(.completed_at // .started_at // .created_at) | last | .conclusion // empty' <<<"$checks")"
             if [[ "$conclusion" != "success" ]]; then
               echo "Required check '$required' is not successful (conclusion: ${conclusion:-pending}); refusing to merge."
+              exit 0
+            fi
+          done
+
+          # The repository ruleset lists three required contexts. Also require the
+          # task-specific document tests and the Meeting Portal isolation gate;
+          # none may be skipped or failed before this owner-authorized merge.
+          workflow_runs="$(gh api "repos/$repo/actions/runs?head_sha=$head_sha&per_page=100")"
+          for required_workflow in \
+            "Shared Document Pathway CI" \
+            "Document Lifecycle Module Verification" \
+            "PDF E-Signature Tests" \
+            "Portal protection guard-only checks" \
+            "Meeting Portal Isolated Browser Regression"; do
+            conclusion="$(jq -r --arg name "$required_workflow" '[.workflow_runs[] | select(.name == $name)] | sort_by(.created_at) | last | .conclusion // empty' <<<"$workflow_runs")"
+            if [[ "$conclusion" != "success" ]]; then
+              echo "Required task/policy workflow '$required_workflow' is not successful (conclusion: ${conclusion:-pending}); refusing to merge."
               exit 0
             fi
           done
