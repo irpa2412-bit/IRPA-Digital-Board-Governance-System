@@ -130,7 +130,7 @@ test("the sole workflow allowed to set V2=true is the one-UID fixture canary", (
   const workflowDir = new URL("../../.github/workflows/", import.meta.url);
   const v2OnWorkflows = fs.readdirSync(workflowDir)
     .filter(name => name.endsWith(".yml"))
-    .filter(name => /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS\\s*:\\s*"?true/i.test(
+    .filter(name => /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS\s*:\s*"?true/i.test(
       fs.readFileSync(new URL(name, workflowDir), "utf8")
     ))
     .sort();
