@@ -41,6 +41,7 @@ on:
       - "vite.meeting-fixture.config.js"
       - "scripts/meeting-portal-fixture-isolation-guard.sh"
       - ".github/workflows/meeting-portal-fixture-browser.yml"
+  # Allows a read-only regression rerun against the current main snapshot.
   workflow_dispatch: {}
 concurrency:
   group: meeting-portal-browser-${{ github.event.pull_request.number || github.ref }}
