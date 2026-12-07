@@ -118,3 +118,9 @@ test("every non-canary Cloudflare deployment workflow keeps document V2 disabled
     assert.doesNotMatch(source, /(?:IRPA_|VITE_)DOCUMENT_PATHWAY_V2_DOCUMENTS\s*[:=]\s*["']?true/i, name);
   }
 });
+
+test("canary cleanup also runs when the job is cancelled before successful reset", () => {
+  const root = new URL("../../.github/workflows/cloudflare-document-pathway-canary.yml", import.meta.url);
+  const canaryWorkflow = fs.readFileSync(root, "utf8");
+  assert.match(canaryWorkflow, /if: always\\(\\) && steps\\.deploy\\.outcome != 'skipped' && steps\\.success_reset\\.outcome != 'success'/);
+});
