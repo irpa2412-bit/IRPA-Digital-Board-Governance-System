@@ -1,5 +1,7 @@
 name: Meeting Portal Isolated Browser Regression
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main, security/member-role-array-emulator-proof]
     paths:
