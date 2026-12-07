@@ -385,6 +385,12 @@
       "purpose": "Owner-directed current-main Meeting Portal isolated browser regression",
       "trigger": "Existing pull_request path filter",
       "scope": "Documentation-only trigger; no Meeting Portal implementation, permissions, roles, records, retention, Firestore rules, or baseline evidence changes."
+    },
+    {
+      "requestedAt": "2026-12-07T10:22:00Z",
+      "purpose": "Re-run Meeting Portal isolated browser regression against post-flag-safety current main",
+      "trigger": "Pull request synchronized after main advanced to flag-safety merge commit 33c4ab3c24b2515398ad0c65db3e6478602340aa",
+      "scope": "Additive verification request only; no source, policy, permissions, roles, Firestore rules, or baseline changes."
     }
   ]
 }
