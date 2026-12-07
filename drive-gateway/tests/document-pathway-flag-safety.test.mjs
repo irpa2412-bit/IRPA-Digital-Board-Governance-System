@@ -136,3 +136,10 @@ test("the sole workflow allowed to set V2=true is the one-UID fixture canary", (
     .sort();
   assert.deepEqual(v2OnWorkflows, ["cloudflare-document-pathway-canary.yml"]);
 });
+
+test("canary production job has only the permissions needed for checkout and deployment tracking", () => {
+  const root = new URL("../../.github/workflows/cloudflare-document-pathway-canary.yml", import.meta.url);
+  const source = fs.readFileSync(root, "utf8");
+  const canaryJob = source.slice(source.indexOf("  canary:"));
+  assert.ok(canaryJob.includes("    permissions:\\n      contents: read\\n      deployments: write\\n    environment: production"));
+});
