@@ -1,4 +1,5 @@
 import { resolveIdentity, canRead, canUpload } from "./documentPolicy.mjs";
+import { documentPathwayFlags } from "./documentPathwayFlags.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const PDF = "application/pdf";
@@ -109,13 +110,17 @@ export function createSharedDocumentPathway(deps) {
       pathname === "/api/shared-documents/open" || pathname === "/api/shared-documents/download" ||
       pathname === "/api/shared-documents/send-to-signature";
     if (!isRoute) return null;
-    // A disabled v2 route returns 404 so the existing client pathway invokes its legacy fallback.
-    if (env?.IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS !== "true") return deps.json({ ok:false, error:"Shared document pathway is disabled; use the existing document pathway.", code:"SHARED_DOCUMENT_PATHWAY_DISABLED" },404,deps.corsHeaders(request));
+    // A disabled or non-canary request returns 404 so the existing client pathway invokes its legacy fallback.
+    const pathwayFlags = documentPathwayFlags(env);
+    if (!pathwayFlags.enabled) return deps.json({ ok:false, error:"Shared document pathway is disabled; use the existing document pathway.", code:"SHARED_DOCUMENT_PATHWAY_DISABLED" },404,deps.corsHeaders(request));
     const requestId = crypto.randomUUID();
     try {
       if (request.method !== "POST") return deps.json({ ok:false, error:"Method not allowed.", code:"METHOD_NOT_ALLOWED", requestId },405,deps.corsHeaders(request));
       const claims = await deps.authenticateFirebaseRequest(request,env);
       const identity = await identityFor(deps,env,claims);
+      if (!pathwayFlags.allowsUid(identity.uid)) {
+        return deps.json({ ok:false, error:"This identity is not enabled for the shared document canary; use the existing document pathway.", code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY" },404,deps.corsHeaders(request));
+      }
       const body = await request.json().catch(() => ({}));
       const adminToken = await deps.getFirestoreAdminAccessToken(env);
 

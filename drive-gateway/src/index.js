@@ -38,6 +38,7 @@ import { signatureDraftOwnershipAllowed, validateSignatureDraftRecipients } from
 import { runCleanup } from "./upload.mjs";
 import { createDocumentLifecycleRouter } from "./documentLifecycle.mjs";
 import { createSharedDocumentPathway } from "./sharedDocumentPathway.mjs";
+import { documentPathwayFlags } from "./documentPathwayFlags.mjs";
 import { resolveActivatedIdentity } from "./identityResolver.mjs";
 import { canProvisionSignatureProfileFolder } from "./signatureProfileAuthorization.mjs";
 import { canReadSignatureAsset, canReadFirestoreSignatureAsset, canUploadSignedDocument } from "./signatureAssetAuthorization.mjs";
@@ -459,7 +460,10 @@ export default {
           storageProvider: "Google Drive",
           version: String(env.GIT_SHA || "unknown"),
           commit: String(env.GIT_SHA || "unknown"),
-          firebaseProjectId: String(env.FIREBASE_PROJECT_ID || "unconfigured")
+          firebaseProjectId: String(env.FIREBASE_PROJECT_ID || "unconfigured"),
+          environment: String(env.IRPA_ENVIRONMENT || env.IRPA_WORKER_ENVIRONMENT || "production"),
+          documentPathwayV2Enabled: documentPathwayFlags(env).enabled,
+          documentPathwayV2CanaryCount: documentPathwayFlags(env).canaryCount
         };
         if (env.IRPA_ENVIRONMENT === "staging") {
           health.environment = "staging";
