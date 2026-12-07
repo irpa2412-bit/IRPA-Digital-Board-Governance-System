@@ -378,5 +378,13 @@
         "tests/meeting-portal-protection.test.mjs"
       ]
     }
+  ],
+  "verificationRequests": [
+    {
+      "requestedAt": "2026-12-07T10:20:00Z",
+      "purpose": "Owner-directed current-main Meeting Portal isolated browser regression",
+      "trigger": "Existing pull_request path filter",
+      "scope": "Documentation-only trigger; no Meeting Portal implementation, permissions, roles, records, retention, Firestore rules, or baseline evidence changes."
+    }
   ]
 }
