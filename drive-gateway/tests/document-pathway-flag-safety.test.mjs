@@ -141,5 +141,5 @@ test("canary production job has only the permissions needed for checkout and dep
   const root = new URL("../../.github/workflows/cloudflare-document-pathway-canary.yml", import.meta.url);
   const source = fs.readFileSync(root, "utf8");
   const canaryJob = source.slice(source.indexOf("  canary:"));
-  assert.ok(canaryJob.includes("    permissions:\\n      contents: read\\n      deployments: write\\n    environment: production"));
+  assert.ok(canaryJob.includes("    permissions:\n      contents: read\n      deployments: write\n    environment: production"));
 });
