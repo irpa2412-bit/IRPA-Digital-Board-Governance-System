@@ -89,3 +89,14 @@ test("fixture operations are skipped unless live health proves V2=true and exact
   assert.match(canaryWorkflow, /id: fixture[\s\S]*?if: steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.canary_count == '1'/);
   assert.match(noSecretSync, /id: document-fixture-canary[\s\S]*?if: steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.canary_count == '1'/);
 });
+
+test("canary deploy preserves existing vars and resets the allowlist after successful fixture verification", () => {
+  const root = new URL("../../", import.meta.url);
+  const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
+  assert.match(canaryWorkflow, /push:\\s*\\n\\s+branches: \\[main\\]/);
+  assert.equal((canaryWorkflow.match(/npx wrangler deploy --keep-vars --config wrangler\\.toml/g) || []).length, 3);
+  assert.match(canaryWorkflow, /Reset V2 and empty canary allowlist after successful fixture verification/);
+  assert.match(canaryWorkflow, /if: success\\(\\) && steps\\.fixture\\.outcome == 'success'/);
+  assert.match(canaryWorkflow, /documentPathwayV2Enabled !== false/);
+  assert.match(canaryWorkflow, /documentPathwayV2CanaryCount !== 0/);
+});
