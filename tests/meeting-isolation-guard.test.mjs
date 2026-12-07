@@ -152,7 +152,7 @@ guardTest("archive-backed Signature Portal PDF palette repair is explicitly pair
 });
 
 guardTest("source-isolation guard accepts the protected main push path without requiring a PR diff", () => {
-  assert.match(workflow, /^push:\n\\s+branches: \\[main\\]/m);
+  assert.match(workflow, /^push:\n\s+branches: \[main\]/m);
   assert.match(guard, /const isMainPush = eventName === "push" && process\.env\.GITHUB_REF === "refs\/heads\/main"/);
   assert.match(guard, /if \(!isMainPush && eventName !== "workflow_dispatch"/);
 });
@@ -171,7 +171,6 @@ guardTest("touch-responsive signature palette assignment is narrowly allowlisted
 });
 
 guardTest("Meeting Portal fixture runs on every repair branch and all Meeting Portal source paths", () => {
-  assert.doesNotMatch(workflow, /^\\s*push:/m);
   for (const path of [
     "docs/portal-protection/repair-window.json",
     "src/pages/MeetingRoom.jsx",
@@ -224,7 +223,6 @@ guardTest("workflow delegates its source-isolation gate to the extracted guard s
 guardTest("only stale runs for the same pull request are cancelled", () => {
   assert.ok(workflow.includes("group: meeting-portal-browser-${{ github.event.pull_request.number || github.ref }}"));
   assert.ok(workflow.includes("cancel-in-progress: false"));
-  assert.doesNotMatch(workflow, /^\\s*push:/m);
 });
 
 guardTest("parallel portal window amendments preserve existing meeting and historical change records", () => {
