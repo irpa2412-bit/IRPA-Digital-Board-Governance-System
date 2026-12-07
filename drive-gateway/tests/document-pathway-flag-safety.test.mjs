@@ -110,6 +110,7 @@ test("every non-canary Cloudflare deployment workflow keeps document V2 disabled
     .sort();
   assert.deepEqual(deploymentFiles, [
     "cloudflare-gateway-deploy.yml",
+    "cloudflare-interpreter-deploy.yml",
     "cloudflare-pages-deploy.yml",
     "cloudflare-production-gateway-no-secret-sync.yml"
   ]);
