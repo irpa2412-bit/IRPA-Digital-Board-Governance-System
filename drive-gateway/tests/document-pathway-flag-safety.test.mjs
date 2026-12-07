@@ -115,6 +115,6 @@ test("every non-canary Cloudflare deployment workflow keeps document V2 disabled
   ]);
   for (const name of deploymentFiles) {
     const source = fs.readFileSync(new URL(name, workflowDir), "utf8");
-    assert.doesNotMatch(source, /(?:IRPA_|VITE_)DOCUMENT_PATHWAY_V2_DOCUMENTS\\s*[:=]\\s*["']?true/i, name);
+    assert.doesNotMatch(source, /(?:IRPA_|VITE_)DOCUMENT_PATHWAY_V2_DOCUMENTS\s*[:=]\s*["']?true/i, name);
   }
 });
