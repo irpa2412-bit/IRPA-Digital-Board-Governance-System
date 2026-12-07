@@ -32,10 +32,13 @@ test("all three production deploy workflows explicitly keep document V2 disabled
   const gateway = fs.readFileSync(new URL(".github/workflows/cloudflare-gateway-deploy.yml", root), "utf8");
   const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
   const frontend = fs.readFileSync(new URL(".github/workflows/cloudflare-pages-deploy.yml", root), "utf8");
+  const noSecretHealth = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
+  const healthVerifier = fs.readFileSync(new URL("drive-gateway/scripts/verify-production-health.mjs", root), "utf8");
 
   assert.match(gateway, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"false"/);
   assert.match(gateway, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:\s*""/);
   assert.match(gateway, /--var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
+  assert.match(gateway, /command: >-\s+deploy --keep-vars/);
   assert.match(gateway, /--var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:/);
   assert.doesNotMatch(gateway, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:true/);
 
@@ -47,4 +50,8 @@ test("all three production deploy workflows explicitly keep document V2 disabled
 
   assert.match(frontend, /VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"false"/);
   assert.doesNotMatch(frontend, /VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"true"/);
+  assert.match(noSecretHealth, /health\.documentPathwayV2Enabled === false/);
+  assert.match(noSecretHealth, /health\.documentPathwayV2CanaryCount === 0/);
+  assert.match(healthVerifier, /health\?\.documentPathwayV2Enabled !== false/);
+  assert.match(healthVerifier, /health\?\.documentPathwayV2CanaryCount !== 0/);
 });
