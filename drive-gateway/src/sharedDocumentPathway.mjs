@@ -34,7 +34,13 @@ const roleHas = (identity, category) => {
   // An active administrator profile contributes the explicit "administrator" role;
   // it is not a blanket bypass of the category allowlist.
   if (identity?.actorType === "ADMINISTRATOR") roles.add("administrator");
-  return (CATEGORY_ROLE_ALLOWLIST[category] ?? []).some(role => roles.has(role));
+  const canonical = (CATEGORY_ROLE_ALLOWLIST[category] ?? []).some(role => roles.has(role));
+  if (canonical) return true;
+  // Occupational titles require the exact corresponding department; a department alone is never authority.
+  const department = clean(identity?.department).toLowerCase();
+  if (category === "finance") return roles.has("finance officer") && department === "finance";
+  if (category === "research") return roles.has("research officer") && department === "research, statistics and knowledge";
+  return false;
 };
 
 export function authorizeSharedDocumentCategory(identity, input = {}) {
