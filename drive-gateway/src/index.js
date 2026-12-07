@@ -37,6 +37,8 @@ import { normalizeGatewayAuthority, gatewayAuthorityCandidates, resolveGatewayAu
 import { signatureDraftOwnershipAllowed, validateSignatureDraftRecipients } from "./signatureDraftPolicy.mjs";
 import { runCleanup } from "./upload.mjs";
 import { createDocumentLifecycleRouter } from "./documentLifecycle.mjs";
+import { createSharedDocumentPathway } from "./sharedDocumentPathway.mjs";
+import { documentPathwayFlags } from "./documentPathwayFlags.mjs";
 import { resolveActivatedIdentity } from "./identityResolver.mjs";
 import { canProvisionSignatureProfileFolder } from "./signatureProfileAuthorization.mjs";
 import { canReadSignatureAsset, canReadFirestoreSignatureAsset, canUploadSignedDocument } from "./signatureAssetAuthorization.mjs";
@@ -116,6 +118,23 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   firestoreDocumentToPlain,
   commitDocumentAndAudit: commitFirestoreDocumentAndAudit,
   recordLifecycleFailure: recordDocumentLifecycleFailure,
+  json,
+  corsHeaders
+});
+
+const sharedDocumentPathwayRouter = createSharedDocumentPathway({
+  authenticateFirebaseRequest,
+  resolveActivatedIdentity,
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getInstitutionalProfileForUser,
+  getFirestoreDocumentsByEmail,
+  getFirestoreDocumentsByField,
+  getDriveAccessToken,
+  findOrCreateFolder,
+  updateFirestoreDocument,
+  commitDocumentAndAudit: commitFirestoreDocumentAndAudit,
+  firestoreDocumentToPlain,
   json,
   corsHeaders
 });
@@ -441,7 +460,10 @@ export default {
           storageProvider: "Google Drive",
           version: String(env.GIT_SHA || "unknown"),
           commit: String(env.GIT_SHA || "unknown"),
-          firebaseProjectId: String(env.FIREBASE_PROJECT_ID || "unconfigured")
+          firebaseProjectId: String(env.FIREBASE_PROJECT_ID || "unconfigured"),
+          environment: String(env.IRPA_ENVIRONMENT || env.IRPA_WORKER_ENVIRONMENT || "production"),
+          documentPathwayV2Enabled: documentPathwayFlags(env).enabled,
+          documentPathwayV2CanaryCount: documentPathwayFlags(env).canaryCount
         };
         if (env.IRPA_ENVIRONMENT === "staging") {
           health.environment = "staging";
@@ -501,6 +523,11 @@ export default {
       if (pathname.startsWith("/api/communications/")) {
         const communicationsResponse = await communicationsSiteRouter(request, env);
         if (communicationsResponse) return communicationsResponse;
+      }
+
+      if (pathname.startsWith("/api/shared-documents/")) {
+        const sharedDocumentResponse = await sharedDocumentPathwayRouter(request, env, pathname);
+        if (sharedDocumentResponse) return sharedDocumentResponse;
       }
 
       if (pathname.startsWith("/api/document-lifecycle/")) {

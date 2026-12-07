@@ -1,0 +1,100 @@
+name: Merge PR 1098 when all protected checks are green
+
+on:
+  workflow_run:
+    workflows:
+      - IRPA Security Baseline Gate
+      - Firebase Functions Entrypoint Integrity Test
+      - IRPA-DBGS Readability Release Gate
+      - Shared Document Pathway CI
+      - Document Lifecycle Module Verification
+      - PDF E-Signature Tests
+      - Portal protection guard-only checks
+      - Meeting Portal Isolated Browser Regression
+    types: [completed]
+    branches:
+      - rebuild/shared-documents-pathway
+
+permissions:
+  actions: read
+  checks: read
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: merge-pr-1098-when-green
+  cancel-in-progress: false
+
+jobs:
+  verify-and-squash-merge:
+    if: github.event.workflow_run.head_branch == 'rebuild/shared-documents-pathway'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report a failed required workflow with log excerpt
+        if: github.event.workflow_run.conclusion != 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_NAME: ${{ github.event.workflow_run.name }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          set -euo pipefail
+          excerpt="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --log-failed 2>&1 | tail -n 45 || true)"
+          body="$(printf 'Required workflow **%s** completed with **%s**.\n\nRun: %s\n\n```text\n%s\n```' "$RUN_NAME" "$CONCLUSION" "$RUN_URL" "$excerpt")"
+          gh pr comment 1098 --repo "$GITHUB_REPOSITORY" --body "$body"
+
+      - name: Merge only after every branch-protection check succeeds
+        if: github.event.workflow_run.conclusion == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          pr="$(gh api "repos/$repo/pulls/1098")"
+          state="$(jq -r '.state' <<<"$pr")"
+          head_ref="$(jq -r '.head.ref' <<<"$pr")"
+          head_sha="$(jq -r '.head.sha' <<<"$pr")"
+          if [[ "$state" != "open" || "$head_ref" != "rebuild/shared-documents-pathway" ]]; then
+            echo "PR #1098 is no longer the expected open pull request; no merge attempted."
+            exit 0
+          fi
+          if [[ "$head_sha" != "$EVENT_SHA" ]]; then
+            echo "The completed workflow belongs to a superseded commit; no merge attempted."
+            exit 0
+          fi
+
+          checks="$(gh api "repos/$repo/commits/$head_sha/check-runs?per_page=100")"
+          for required in security-baseline integrity "Readability Checker and Independent Verifier"; do
+            conclusion="$(jq -r --arg name "$required" '[.check_runs[] | select(.name == $name)] | sort_by(.completed_at // .started_at // .created_at) | last | .conclusion // empty' <<<"$checks")"
+            if [[ "$conclusion" != "success" ]]; then
+              echo "Required check '$required' is not successful (conclusion: ${conclusion:-pending}); refusing to merge."
+              exit 0
+            fi
+          done
+
+          # The repository ruleset lists three required contexts. Also require the
+          # task-specific document tests and the Meeting Portal isolation gate;
+          # none may be skipped or failed before this owner-authorized merge.
+          workflow_runs="$(gh api "repos/$repo/actions/runs?head_sha=$head_sha&per_page=100")"
+          for required_workflow in \
+            "Shared Document Pathway CI" \
+            "Document Lifecycle Module Verification" \
+            "PDF E-Signature Tests" \
+            "Portal protection guard-only checks" \
+            "Meeting Portal Isolated Browser Regression"; do
+            conclusion="$(jq -r --arg name "$required_workflow" '[.workflow_runs[] | select(.name == $name)] | sort_by(.created_at) | last | .conclusion // empty' <<<"$workflow_runs")"
+            if [[ "$conclusion" != "success" ]]; then
+              echo "Required task/policy workflow '$required_workflow' is not successful (conclusion: ${conclusion:-pending}); refusing to merge."
+              exit 0
+            fi
+          done
+
+          # GitHub's active main-branch ruleset remains authoritative. This API
+          # request does not bypass protection; GitHub rejects it if any other
+          # required check, review/thread rule, or branch rule is unsatisfied.
+          gh api --method PUT "repos/$repo/pulls/1098/merge" \
+            -f sha="$head_sha" \
+            -f merge_method=squash

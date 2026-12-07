@@ -23,10 +23,12 @@ export async function verifyHealth({
       const health = await response.json();
       if (health?.ok !== true) throw new Error("Health response did not report ok:true.");
       if (health?.storageProvider !== "Google Drive") throw new Error("Health response storage provider mismatch.");
+      if (health?.documentPathwayV2Enabled !== false) throw new Error("Document V2 must be disabled in the standard production deployment.");
+      if (health?.documentPathwayV2CanaryCount !== 0) throw new Error("Document V2 canary UID count must be zero in the standard production deployment.");
       if (health?.commit !== expectedCommit) {
         throw new Error(`Commit mismatch: expected ${expectedCommit}; received ${String(health?.commit)}.`);
       }
-      onAttempt(attempt, `verified commit ${health.commit}`);
+      onAttempt(attempt, `verified commit ${health.commit}; document V2=false; canary UID count=0`);
       return { attempts: attempt, commit: health.commit };
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);

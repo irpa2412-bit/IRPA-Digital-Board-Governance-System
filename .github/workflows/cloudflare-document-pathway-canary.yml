@@ -1,0 +1,306 @@
+name: IRPA Documents Pathway — one-UID production canary
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-production-gateway
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Verify safe pre-canary production state
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      current_v2: ${{ steps.health.outputs.current_v2 }}
+      current_canary_count: ${{ steps.health.outputs.current_canary_count }}
+    steps:
+      - name: Read current production Gateway health
+        id: health
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 15 \
+            https://irpa-google-drive-gateway.irpa-governance.workers.dev/health \
+            -o /tmp/health.json
+          node <<'NODE'
+          const fs = require("node:fs");
+          const health = JSON.parse(fs.readFileSync("/tmp/health.json", "utf8"));
+          if (health.ok !== true || health.environment === "staging" ||
+              health.documentPathwayV2Enabled !== false ||
+              health.documentPathwayV2CanaryCount !== 0) {
+            throw new Error("PRE_CANARY_STATE_NOT_SAFE: expected V2=false and canary count=0");
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "current_v2=false\ncurrent_canary_count=0\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            "### Pre-canary production health\n- HTTP 200\n- V2 enabled: false\n- Canary UID count: 0\n");
+          console.log(JSON.stringify({ok:true,documentPathwayV2Enabled:false,documentPathwayV2CanaryCount:0}));
+          NODE
+      - name: Show the single-fixture canary target
+        shell: bash
+        run: |
+          {
+            echo "### Protected canary target"
+            echo "- Target V2 enabled: true"
+            echo "- Target canary UID count: 1"
+            echo "- Sole UID: zz-test-profile-owner"
+            echo "- All other identities remain on the legacy route."
+            echo "- Any failed deployment or fixture assertion resets V2=false and empties the UID allowlist."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  canary:
+    name: Deploy and verify the isolated fixture canary
+    needs: preflight
+    if: needs.preflight.outputs.current_v2 == 'false' && needs.preflight.outputs.current_canary_count == '0'
+    environment: production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact main revision
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: drive-gateway/package-lock.json
+
+      - name: Install locked Gateway dependencies
+        working-directory: drive-gateway
+        run: npm ci
+
+      - name: Run Gateway tests before production canary
+        working-directory: drive-gateway
+        run: npm test
+
+      - name: Verify current production Worker version
+        id: previous
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments" \
+            -o /tmp/deployments.json
+          node <<'NODE'
+          const fs = require("node:fs");
+          const data = JSON.parse(fs.readFileSync("/tmp/deployments.json", "utf8"));
+          const deployment = data.result?.deployments?.[0];
+          const version = deployment?.versions?.find(v => Number(v.percentage) === 100)?.version_id;
+          if (!data.success || !deployment?.id || !version) throw new Error("ACTIVE_WORKER_VERSION_NOT_VERIFIED");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `version_id=${version}\n`);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Gateway version before canary\n- Version ID: ${version}\n- Deployment ID: ${deployment.id}\n`);
+          console.log(JSON.stringify({previousVersionId:version}));
+          NODE
+
+      - name: Deploy V2 for the sole fixture UID
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GIT_SHA: ${{ github.sha }}
+        working-directory: drive-gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx wrangler deploy --config wrangler.toml --name irpa-google-drive-gateway \
+            --var "GIT_SHA:$GIT_SHA" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:true" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:zz-test-profile-owner"
+
+      - name: Verify health exposes only V2 state and numeric canary count
+        id: health
+        env:
+          GIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 15 \
+            https://irpa-google-drive-gateway.irpa-governance.workers.dev/health \
+            -o /tmp/health.json
+          node <<'NODE'
+          const fs = require("node:fs");
+          const health = JSON.parse(fs.readFileSync("/tmp/health.json", "utf8"));
+          if (health.ok !== true || health.environment === "staging" ||
+              health.commit !== process.env.GIT_SHA ||
+              health.documentPathwayV2Enabled !== true ||
+              health.documentPathwayV2CanaryCount !== 1) {
+            throw new Error("CANARY_HEALTH_MISMATCH: expected exact commit, V2=true, canary count=1");
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "document_pathway_v2=true\ncanary_count=1\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            `### Live canary health\n- HTTP 200\n- Commit: ${health.commit}\n- V2 enabled: true\n- Canary UID count: 1\n- UID values are not returned by the health endpoint.\n`);
+          console.log(JSON.stringify({ok:true,commit:health.commit,documentPathwayV2Enabled:true,documentPathwayV2CanaryCount:1}));
+          NODE
+
+      - name: Create additive TRIAL fixture and verify upload/list/open/download/restricted refusal
+        id: fixture
+        if: steps.health.outcome == 'success' && steps.health.outputs.document_pathway_v2 == 'true' && steps.health.outputs.canary_count == '1'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          FIREBASE_WEB_API_KEY: "AIzaSyC2aMdxHD14nMnGiRyf4mSL1ixXdzBoOtE"
+          GATEWAY_URL: "https://irpa-google-drive-gateway.irpa-governance.workers.dev"
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${FIREBASE_SERVICE_ACCOUNT:-}" ]]; then
+            echo "::error::Missing FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE."
+            exit 1
+          fi
+          npm --prefix functions install --omit=dev --no-audit --no-fund
+          NODE_PATH="$GITHUB_WORKSPACE/functions/node_modules" node <<'NODE'
+          const crypto = require("node:crypto");
+          const fs = require("node:fs");
+          const { initializeApp, cert } = require("firebase-admin/app");
+          const { getAuth } = require("firebase-admin/auth");
+          const { getFirestore, FieldValue } = require("firebase-admin/firestore");
+          const projectId = "irpa-digital-board-governance";
+          const uid = "zz-test-profile-owner";
+          const email = "zz-test-profile-owner@example.invalid";
+          const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+          if (serviceAccount.project_id !== projectId) throw new Error("FIREBASE_SERVICE_ACCOUNT_PROJECT_MISMATCH");
+          if (!process.env.FIREBASE_WEB_API_KEY) throw new Error("FIREBASE_WEB_API_KEY_MISSING");
+          initializeApp({credential:cert(serviceAccount),projectId});
+          const auth = getAuth();
+          const db = getFirestore();
+          const gateway = process.env.GATEWAY_URL.replace(/\/+$/, "");
+          const apiKey = process.env.FIREBASE_WEB_API_KEY;
+          const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
+          async function request(path, token, body) {
+            const response = await fetch(gateway + path, {
+              method:"POST",
+              headers:{"Content-Type":"application/json",...(token?{Authorization:"Bearer "+token}:{})},
+              body:JSON.stringify(body)
+            });
+            return {status:response.status,result:await response.json().catch(()=>({}))};
+          }
+          async function main() {
+            let user;
+            try { user = await auth.getUser(uid); }
+            catch (error) {
+              if (error.code !== "auth/user-not-found") throw error;
+              user = await auth.createUser({
+                uid,email,emailVerified:true,disabled:false,
+                displayName:"IRPA document pathway test fixture"
+              });
+            }
+            if (user.email !== email || user.disabled) throw new Error("FIXTURE_AUTH_ACCOUNT_CONFLICT_OR_DISABLED");
+            const profileRef = db.collection("signatureProfiles").doc(uid);
+            const profileSnap = await profileRef.get();
+            if (profileSnap.exists) {
+              const profile = profileSnap.data();
+              if (profile.fixture !== true || profile.active !== true ||
+                  profile.environment !== "TRIAL" || profile.uid !== uid || profile.email !== email) {
+                throw new Error("FIXTURE_PROFILE_CONFLICT; existing profile was not overwritten");
+              }
+            } else {
+              await profileRef.create({
+                uid,email,displayName:"IRPA document pathway test fixture",profileType:"PERSONAL",
+                status:"Active",registrationStatus:"Active",active:true,accountActivated:true,
+                fixture:true,environment:"TRIAL",createdAt:FieldValue.serverTimestamp()
+              });
+            }
+            const customToken = await auth.createCustomToken(uid);
+            const signIn = await fetch(
+              "https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key="+encodeURIComponent(apiKey),
+              {method:"POST",headers:{"Content-Type":"application/json"},
+               body:JSON.stringify({token:customToken,returnSecureToken:true})}
+            );
+            const signedIn = await signIn.json().catch(()=>({}));
+            if (!signIn.ok || !signedIn.idToken) throw new Error("FIREBASE_CUSTOM_TOKEN_EXCHANGE_FAILED_HTTP_"+signIn.status);
+            const token = signedIn.idToken;
+            const date = new Date().toISOString().slice(0,10);
+            const fileName = "ZZ-TEST-DOC-"+date+".pdf";
+            const pdf = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 0/Kids[]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n","utf8");
+            const upload = await request("/api/shared-documents/upload",token,{
+              fileName,contentType:"application/pdf",base64:pdf.toString("base64"),
+              title:fileName,documentType:"Administrative",archiveCategory:"Administrative Documents",
+              classification:"Internal",fixture:true,environment:"TRIAL"
+            });
+            if (upload.status !== 200 || upload.result.ok !== true ||
+                upload.result.status !== "stored" || upload.result.fixture !== true ||
+                !upload.result.documentId || !upload.result.sha256) {
+              throw new Error("FIXTURE_UPLOAD_FAILED_HTTP_"+upload.status+"_"+String(upload.result.code||"UNKNOWN"));
+            }
+            const documentId = upload.result.documentId;
+            const listed = await request("/api/shared-documents/list",token,{});
+            if (listed.status !== 200 ||
+                !(listed.result.documents||[]).some(d=>d.documentId===documentId&&d.fixture===true&&d.environment==="TRIAL")) {
+              throw new Error("FIXTURE_LIST_VERIFICATION_FAILED_HTTP_"+listed.status);
+            }
+            for (const action of ["open","download"]) {
+              const read = await request("/api/shared-documents/"+action,token,{documentId});
+              if (read.status !== 200 || read.result.sha256 !== upload.result.sha256 ||
+                  sha256(Buffer.from(read.result.base64||"","base64")) !== upload.result.sha256) {
+                throw new Error("FIXTURE_"+action.toUpperCase()+"_VERIFICATION_FAILED_HTTP_"+read.status);
+              }
+            }
+            const restricted = await request("/api/shared-documents/upload",token,{
+              fileName:"ZZ-TEST-DOC-RESTRICTED-"+date+".pdf",contentType:"application/pdf",
+              base64:pdf.toString("base64"),title:"Restricted category refusal test",
+              documentType:"Administrative",archiveCategory:"Administrative Documents",
+              classification:"Restricted",fixture:true,environment:"TRIAL"
+            });
+            if (restricted.status !== 403) throw new Error("RESTRICTED_CATEGORY_NOT_REFUSED_HTTP_"+restricted.status);
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,[
+              "### Documents Pathway fixture result",
+              "- Result: PASS",
+              "- Fixture UID: "+uid,
+              "- File: "+fileName,
+              "- Document ID: "+documentId,
+              "- Upload/list/open/download: PASS",
+              "- Restricted category refusal: PASS (HTTP 403)",
+              "- Record markers: fixture=true, environment=TRIAL",
+              "- Court envelope: not accessed; no signature hand-off was attempted."
+            ].join("\n")+"\n");
+            console.log("DOCUMENT_PATHWAY_FIXTURE_CANARY=PASS");
+            console.log("FIXTURE_DOCUMENT_ID="+documentId);
+          }
+          main().catch(error=>{
+            console.error("DOCUMENT_PATHWAY_FIXTURE_CANARY=FAIL "+String(error?.message||error));
+            process.exit(1);
+          });
+          NODE
+
+      - name: Empty the canary allowlist automatically after any failure
+        if: failure() && steps.deploy.outcome != 'skipped'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GIT_SHA: ${{ github.sha }}
+        working-directory: drive-gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          deployed=0
+          for attempt in 1 2 3; do
+            if npx wrangler deploy --config wrangler.toml --name irpa-google-drive-gateway \
+              --var "GIT_SHA:$GIT_SHA" \
+              --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false" \
+              --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"; then
+              deployed=1
+              break
+            fi
+            sleep 5
+          done
+          test "$deployed" = "1"
+          curl --fail --silent --show-error --max-time 15 \
+            https://irpa-google-drive-gateway.irpa-governance.workers.dev/health \
+            -o /tmp/health-reset.json
+          node <<'NODE'
+          const fs = require("node:fs");
+          const health = JSON.parse(fs.readFileSync("/tmp/health-reset.json", "utf8"));
+          if (health.ok !== true || health.documentPathwayV2Enabled !== false ||
+              health.documentPathwayV2CanaryCount !== 0) {
+            throw new Error("CANARY_RESET_HEALTH_VERIFICATION_FAILED");
+          }
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            "### Automatic canary safety reset\n- V2 enabled: false\n- Canary UID count: 0\n");
+          console.log(JSON.stringify({documentPathwayV2Enabled:false,documentPathwayV2CanaryCount:0}));
+          NODE
