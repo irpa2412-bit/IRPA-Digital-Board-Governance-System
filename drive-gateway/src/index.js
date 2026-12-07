@@ -1,5 +1,4 @@
 import { createLocalJWKSet, jwtVerify } from "jose";
-import { documentPathwayFlags } from "./documentPathwayFlags.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_CONTENT_TYPES = new Set([
