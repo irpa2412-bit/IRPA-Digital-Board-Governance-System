@@ -5,7 +5,11 @@ export default defineConfig({
   testMatch: ["authenticated-governance-regression.spec.mjs", "upload-production-bundle.spec.mjs", "signature-coordinate-leave.spec.mjs", "signature-recovery-pwa.spec.mjs", "startup-crash-authenticated.spec.mjs", "authority-selection-gate.spec.mjs"],
   timeout: 120000,
   expect: { timeout: 30000 },
-  reporter: "list",
+  reporter: [
+    ["list"],
+    ["html", { outputFolder: "playwright-report", open: "never" }],
+    ["json", { outputFile: "test-results/results.json" }]
+  ],
   use: {
     baseURL: "http://127.0.0.1:4174",
     browserName: "chromium",

@@ -1,0 +1,82 @@
+name: PR 1143 Main-Base Browser Baseline
+
+on:
+  push:
+    branches:
+      - feature/native-docx-signing-20261208
+    paths:
+      - ".github/workflows/docx-main-baseline.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr1143-main-base-browser-baseline
+  cancel-in-progress: true
+
+jobs:
+  main-base-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GCLOUD_PROJECT: demo-irpa-dgbs
+      MAIN_BASE_SHA: 4abee69c33a3ad6809eff660b9a7d29fef04c665
+      PR_HEAD_SHA: ad012bbd8ef9cc13b6cea18b78181ee3cd2fd818
+    steps:
+      - name: Checkout exact PR base commit from main
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.MAIN_BASE_SHA }}
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install locked application dependencies from main
+        run: npm ci
+      - name: Set up Node.js 20 for Functions fixture dependencies
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Install locked Firebase Admin SDK
+        run: npm ci --prefix functions --omit=dev --no-audit --no-fund
+      - name: Restore Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Use the same diagnostic Playwright reporter as the PR run
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin "$PR_HEAD_SHA"
+          git show FETCH_HEAD:playwright.authenticated-governance.config.mjs > playwright.authenticated-governance.config.mjs
+      - name: Install isolated Playwright runner and Chromium
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_PREFIX="$RUNNER_TEMP/irpa-playwright"
+          mkdir -p "$PLAYWRIGHT_PREFIX"
+          npm install --prefix "$PLAYWRIGHT_PREFIX" --no-save --package-lock=false @playwright/test@1.56.1
+          mkdir -p node_modules/@playwright node_modules/.bin
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/@playwright/test" node_modules/@playwright/test
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/playwright" node_modules/playwright
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" node_modules/.bin/playwright
+          "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run identical authenticated browser suite against main base
+        run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs --repeat-each=3 --workers=1"
+      - name: Upload main-base HTML report, traces and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr1143-main-base-browser-evidence
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
