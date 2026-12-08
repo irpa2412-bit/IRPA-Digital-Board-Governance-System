@@ -36,11 +36,13 @@ test("search roller has responsive styling, visible focus and readable text", ()
 });
 
 test("search is mounted in the sticky global navigation bar between clock and selector", () => {
-  const roller = app.indexOf('className="desktop-webapp-navigation-roller"');
-  const search = app.indexOf("<GlobalWorkspaceSearch modules={modules} onNavigate={onNavigate}/>", roller);
-  const selector = app.indexOf('<select aria-label="Navigate to a sub-portal within the current portal"', roller);
-  assert.ok(roller >= 0 && search > roller && selector > search);
-  const rollerMarkup = app.slice(roller, app.indexOf("\n", roller));
+  const rollerStart = app.indexOf("function WebAppNavigationRoller(");
+  const rollerEnd = app.indexOf("\n\nimport ", rollerStart);
+  assert.ok(rollerStart >= 0 && rollerEnd > rollerStart, "Could not isolate the shared navigation roller component");
+  const rollerMarkup = app.slice(rollerStart, rollerEnd);
+  const search = rollerMarkup.indexOf("<GlobalWorkspaceSearch modules={modules} onNavigate={onNavigate}/>");
+  const selector = rollerMarkup.indexOf('<select aria-label="Navigate to a sub-portal within the current portal"');
+  assert.ok(search >= 0 && selector > search, "Search must remain between the live clock and portal selector");
   assert.ok(!rollerMarkup.includes("webapp-navigation-roller-kicker"));
   assert.ok(!rollerMarkup.includes("<strong>{label}</strong>"));
   assert.ok(app.includes("onClick={()=>choose(item)}"));
