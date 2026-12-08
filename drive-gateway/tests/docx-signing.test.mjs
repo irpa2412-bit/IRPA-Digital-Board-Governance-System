@@ -96,3 +96,32 @@ test("records signer, version, previous and resulting hashes for an immutable DO
   assert.equal(event.prevHash, original.sha256);
   assert.equal(event.newHash, original.sha256);
 });
+
+async function richFixture() {
+  const bytes = await fixture('<w:r><w:t>First page</w:t></w:r><w:r><w:br w:type="page"/></w:r><w:r><w:t>Second page</w:t></w:r>');
+  const zip = await JSZip.loadAsync(bytes);
+  zip.file("[Content_Types].xml", CT.replace("</Types>", '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>'));
+  zip.file("word/header1.xml", '<?xml version="1.0"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>[[INITIAL:</w:t></w:r><w:r><w:t>Secretary]]</w:t></w:r></w:p></w:hdr>');
+  zip.file("word/footer1.xml", '<?xml version="1.0"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>IRPA footer</w:t></w:r></w:p></w:ftr>');
+  zip.file("word/_rels/header1.xml.rels", DOC_RELS);
+  zip.file("word/_rels/footer1.xml.rels", DOC_RELS);
+  zip.file("word/_rels/document.xml.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>');
+  zip.file("word/media/existing.png", png);
+  const document = await zip.file("word/document.xml").async("string");
+  zip.file("word/document.xml", document.replace("<w:sectPr/>", '<w:sectPr><w:headerReference w:type="default" r:id="rId2"/><w:footerReference w:type="default" r:id="rId3"/></w:sectPr>').replace('<w:body>', '<w:body xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'));
+  return zip.generateAsync({ type: "uint8array" });
+}
+
+test("scans and signs a split-run anchor in a header while preserving footer and other package parts", async () => {
+  const bytes = await richFixture();
+  const anchors = await inspectDocxAnchors(bytes);
+  assert.ok(anchors.some(anchor => anchor.part === "word/header1.xml" && anchor.tag === "[[INITIAL:Secretary]]"));
+  const result = await applyDocxSignature(bytes, { tag: "[[INITIAL:Secretary]]", signaturePng: png, signerName: "Secretary Name", serverTime: "2026-12-08T17:00:00+03:00" });
+  const zip = await JSZip.loadAsync(result.bytes);
+  assert.match(await zip.file("word/header1.xml").async("string"), /w:drawing/);
+  assert.match(await zip.file("word/footer1.xml").async("string"), /IRPA footer/);
+  assert.ok(zip.file("word/media/existing.png"));
+  assert.ok(zip.file("word/media/" + result.mediaPath.split("/").pop()));
+  assert.match(await zip.file("word/document.xml").async("string"), /w:br w:type="page"/);
+  assert.equal((await validateDocxPackage(result.bytes)).valid, true);
+});
