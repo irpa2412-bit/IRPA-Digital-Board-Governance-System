@@ -147,8 +147,8 @@ jobs:
           const deployment = data.result?.deployments?.[0];
           const version = deployment?.versions?.find(v => Number(v.percentage) === 100)?.version_id;
           if (!data.success || !version) throw new Error("PREVIOUS_FRONTEND_WORKER_VERSION_NOT_VERIFIED");
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "version_id=" + version + "\\n");
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Frontend Worker before deployment\\n- Version ID: " + version + "\\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "version_id=" + version + "\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Frontend Worker before deployment\n- Version ID: " + version + "\n");
           console.log(JSON.stringify({previousFrontendVersionId: version}));
           NODE
       - name: Deploy frontend as an isolated Cloudflare Worker with static assets
@@ -173,7 +173,7 @@ jobs:
           const deployment = data.result?.deployments?.[0];
           const version = deployment?.versions?.find(v => Number(v.percentage) === 100)?.version_id;
           if (!data.success || !version) throw new Error("DEPLOYED_FRONTEND_WORKER_VERSION_NOT_VERIFIED");
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Frontend Worker after deployment\\n- Version ID: " + version + "\\n- Commit: " + process.env.GITHUB_SHA + "\\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Frontend Worker after deployment\n- Version ID: " + version + "\n- Commit: " + process.env.GITHUB_SHA + "\n");
           console.log(JSON.stringify({deployedFrontendVersionId: version, commit: process.env.GITHUB_SHA}));
           NODE
       - name: Verify live Gateway CORS for the production frontend
