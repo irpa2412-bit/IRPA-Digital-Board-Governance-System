@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/cloudflare-document-pathway-canary.yml"
+      - "docs/incident/requests/document-pathway-canary-request-2026-12-08.json"
   workflow_dispatch:
 
 permissions:
@@ -23,6 +24,21 @@ jobs:
       current_v2: ${{ steps.health.outputs.current_v2 }}
       current_canary_count: ${{ steps.health.outputs.current_canary_count }}
     steps:
+      - name: Validate the committed fixture-only canary request
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("node:fs");
+          const request = JSON.parse(fs.readFileSync("docs/incident/requests/document-pathway-canary-request-2026-12-08.json", "utf8"));
+          if (request.requestId !== "IRPA-DOCUMENTS-PATHWAY-FIXTURE-2026-12-08" ||
+              request.mode !== "fixture-only" || request.fixtureOnly !== true ||
+              request.realUserActivation !== false || request.allowlistCount !== 1 ||
+              request.requireHealthReset !== true) {
+            throw new Error("CANARY_REQUEST_FILE_INVALID_OR_NOT_FIXTURE_ONLY");
+          }
+          console.log(JSON.stringify({requestValid:true,mode:"fixture-only",realUserActivation:false,allowlistCount:1,requireHealthReset:true}));
+          NODE
       - name: Read current production Gateway health
         id: health
         shell: bash
