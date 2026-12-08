@@ -528,6 +528,21 @@ test("emergency retrieval rejects a non-owner explicitly",async()=>{
   assert.match(body.requestId,/^[0-9a-f-]{36}$/i);
 });
 
+test("emergency retrieval rejects an authenticated administrator who is not the envelope owner",async()=>{
+  const f=await fixture();
+  const router=createSignatureRecoveryRouter({
+    authenticateFirebaseRequest:async()=>({user_id:"admin-1",admin:true,token:"test"}),
+    getFirestoreDocument:async()=>null,buildContext:()=>f.ctx,
+    json:(data,status=200,headers={})=>new Response(JSON.stringify(data),{status,headers}),
+    corsHeaders:()=>({})
+  });
+  const response=await router(new Request("https://gateway.test/api/recovery/envelopes/ENV-REC-1/emergency-retrieval",{method:"POST"}),{}, "/api/recovery/envelopes/ENV-REC-1/emergency-retrieval");
+  assert.equal(response.status,403);
+  const body=await response.json();
+  assert.equal(body.code,"NOT_OWNER");
+  assert.equal(body.error,"This envelope belongs to another owner.");
+});
+
 test("emergency retrieval returns stage log and SHA-256 without changing envelope or using a new timestamp",async()=>{
   const f=await fixture({stampCount:12});
   const before=await f.ctx.meta.get("envelopes","ENV-REC-1");
