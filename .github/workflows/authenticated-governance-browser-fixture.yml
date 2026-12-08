@@ -30,7 +30,7 @@ on:
       - "firebase.emulator.test.json"
       - "firestore.rules"
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: authenticated-cross-portal-fixture-${{ github.ref }}
@@ -104,7 +104,36 @@ jobs:
         run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/upload-production-bundle.spec.mjs --workers=1"
       - name: Authenticate against isolated Firebase Auth and Firestore emulators; run full suite three times at mobile, tablet and desktop sizes
         run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs --repeat-each=3 --workers=1"
-      - name: Upload browser evidence on failure
+      - name: Write concise authenticated-browser failure summary
+        if: failure()
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const input = "test-results/results.json";
+          const output = "docs/test-evidence/authenticated-browser-failures.md";
+          if (!fs.existsSync(input)) {
+            fs.mkdirSync("docs/test-evidence", { recursive: true });
+            fs.writeFileSync(output, "# Authenticated browser failures\n\nJSON report was not produced. Inspect the attached Playwright HTML report and traces.\n");
+            process.exit(0);
+          }
+          const report = JSON.parse(fs.readFileSync(input, "utf8"));
+          const rows = [];
+          const walk = (suite, parents = []) => {
+            for (const spec of suite.specs || []) for (const test of spec.tests || []) {
+              if (test.status !== "unexpected" && test.status !== "failed" && test.status !== "timedOut") continue;
+              const result = (test.results || []).findLast(r => r.status === "failed" || r.status === "timedOut") || (test.results || []).at(-1) || {};
+              const error = result.error || result.errors?.[0] || {};
+              rows.push({ name: [...parents, spec.title].join(" › "), location: spec.file + ":" + spec.line, message: error.message || result.status || test.status || "No assertion message recorded" });
+            }
+            for (const child of suite.suites || []) walk(child, [...parents, child.title].filter(Boolean));
+          };
+          for (const suite of report.suites || []) walk(suite);
+          fs.mkdirSync("docs/test-evidence", { recursive: true });
+          const body = ["# Authenticated browser failure summary", "", "Generated from the Playwright JSON report. Assertion messages include the failed locator or request when Playwright provided it.", "", ...(rows.length ? rows.flatMap((r, i) => [`## ${i + 1}. ${r.name}`, `- Test: \`${r.location}\``, `- Assertion / selector / request: ${r.message.replace(/\n/g, " ")}`, ""]) : ["No failed tests were present in the JSON report."])];
+          fs.writeFileSync(output, body.join("\n") + "\n");
+          NODE
+      - name: Upload HTML report, traces, screenshots and failure summary
         if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -112,4 +141,26 @@ jobs:
           path: |
             test-results/
             playwright-report/
-          if-no-files-found: ignore
+            docs/test-evidence/authenticated-browser-failures.md
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Commit failure summary to the PR branch
+        if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          git fetch origin "$PR_BRANCH"
+          git worktree add "$RUNNER_TEMP/failure-summary" "origin/$PR_BRANCH"
+          mkdir -p "$RUNNER_TEMP/failure-summary/docs/test-evidence"
+          cp docs/test-evidence/authenticated-browser-failures.md "$RUNNER_TEMP/failure-summary/docs/test-evidence/"
+          cd "$RUNNER_TEMP/failure-summary"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/test-evidence/authenticated-browser-failures.md
+          if ! git diff --cached --quiet; then
+            git commit -m "test: record authenticated browser failures"
+            git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$PR_BRANCH"
+          fi
