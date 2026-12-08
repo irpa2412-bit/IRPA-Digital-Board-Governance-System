@@ -463,7 +463,8 @@ export default {
           firebaseProjectId: String(env.FIREBASE_PROJECT_ID || "unconfigured"),
           environment: String(env.IRPA_ENVIRONMENT || env.IRPA_WORKER_ENVIRONMENT || "production"),
           documentPathwayV2Enabled: documentPathwayFlags(env).enabled,
-          documentPathwayV2CanaryCount: documentPathwayFlags(env).canaryCount
+          documentPathwayV2CanaryCount: documentPathwayFlags(env).canaryCount,
+          documentPathwayV2Mode: documentPathwayFlags(env).mode
         };
         if (env.IRPA_ENVIRONMENT === "staging") {
           health.environment = "staging";
