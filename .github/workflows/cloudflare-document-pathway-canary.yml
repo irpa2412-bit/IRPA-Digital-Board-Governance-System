@@ -51,8 +51,8 @@ jobs:
             echo "### Protected canary target"
             echo "- Target V2 enabled: true"
             echo "- Target canary UID count: 1"
-            echo "- Sole UID: zz-test-profile-owner"
-            echo "- All other identities remain on the legacy route."
+            echo "- Sole canary identity: the dedicated profile-owner fixture (identifier withheld from logs)."
+            echo "- The non-canary member fixture must receive a V2 404 and remain on the legacy lifecycle route."
             echo "- Any failed deployment or fixture assertion resets V2=false and empties the UID allowlist."
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -214,6 +214,36 @@ jobs:
                 fixture:true,environment:"TRIAL",createdAt:FieldValue.serverTimestamp()
               });
             }
+            const nonCanaryUid = "zz-test-member-noncanary";
+            const nonCanaryEmail = "zz-test-member-noncanary@example.invalid";
+            let nonCanaryUser;
+            try { nonCanaryUser = await auth.getUser(nonCanaryUid); }
+            catch (error) {
+              if (error.code !== "auth/user-not-found") throw error;
+              nonCanaryUser = await auth.createUser({
+                uid:nonCanaryUid,email:nonCanaryEmail,emailVerified:true,disabled:false,
+                displayName:"IRPA non-canary legacy-route test fixture"
+              });
+            }
+            if (nonCanaryUser.email !== nonCanaryEmail || nonCanaryUser.disabled) {
+              throw new Error("NONCANARY_AUTH_ACCOUNT_CONFLICT_OR_DISABLED");
+            }
+            const memberRef = db.collection("members").doc(nonCanaryUid);
+            const memberSnap = await memberRef.get();
+            if (memberSnap.exists) {
+              const member = memberSnap.data();
+              if (member.uid !== nonCanaryUid || member.email !== nonCanaryEmail ||
+                  member.fixture !== true || member.recordOrigin !== "TRIAL" ||
+                  member.status !== "Active" || member.registrationStatus !== "Activated") {
+                throw new Error("NONCANARY_MEMBER_PROFILE_CONFLICT; existing profile was not overwritten");
+              }
+            } else {
+              await memberRef.create({
+                uid:nonCanaryUid,email:nonCanaryEmail,status:"Active",
+                registrationStatus:"Activated",fixture:true,recordOrigin:"TRIAL",
+                createdAt:FieldValue.serverTimestamp()
+              });
+            }
             const customToken = await auth.createCustomToken(uid);
             const signIn = await fetch(
               "https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key="+encodeURIComponent(apiKey),
@@ -223,6 +253,17 @@ jobs:
             const signedIn = await signIn.json().catch(()=>({}));
             if (!signIn.ok || !signedIn.idToken) throw new Error("FIREBASE_CUSTOM_TOKEN_EXCHANGE_FAILED_HTTP_"+signIn.status);
             const token = signedIn.idToken;
+            const nonCanaryCustomToken = await auth.createCustomToken(nonCanaryUid);
+            const nonCanarySignIn = await fetch(
+              "https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key="+encodeURIComponent(apiKey),
+              {method:"POST",headers:{"Content-Type":"application/json"},
+               body:JSON.stringify({token:nonCanaryCustomToken,returnSecureToken:true})}
+            );
+            const nonCanarySignedIn = await nonCanarySignIn.json().catch(()=>({}));
+            if (!nonCanarySignIn.ok || !nonCanarySignedIn.idToken) {
+              throw new Error("NONCANARY_CUSTOM_TOKEN_EXCHANGE_FAILED_HTTP_"+nonCanarySignIn.status);
+            }
+            const nonCanaryToken = nonCanarySignedIn.idToken;
             const date = new Date().toISOString().slice(0,10);
             const fileName = "ZZ-TEST-DOC-"+date+".pdf";
             const pdf = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Count 0/Kids[]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n","utf8");
@@ -256,19 +297,64 @@ jobs:
               classification:"Restricted",fixture:true,environment:"TRIAL"
             });
             if (restricted.status !== 403) throw new Error("RESTRICTED_CATEGORY_NOT_REFUSED_HTTP_"+restricted.status);
+            const categoryCases = [
+              {code:"CATEGORY_RESTRICTED",documentType:"Other",archiveCategory:"Administrative Documents",classification:"Restricted"},
+              {code:"CATEGORY_ADMINISTRATOR",documentType:"Administrator",archiveCategory:"Administrator Documents",classification:"Internal"},
+              {code:"CATEGORY_FINANCE",documentType:"Finance",archiveCategory:"Finance Documents",classification:"Internal"},
+              {code:"CATEGORY_PROCUREMENT",documentType:"Procurement",archiveCategory:"Procurement Documents",classification:"Internal"},
+              {code:"CATEGORY_RESEARCH",documentType:"Research Archive",archiveCategory:"Research Documents",classification:"Confidential"}
+            ];
+            const refusalResults = [];
+            for (const item of categoryCases) {
+              const denied = await request("/api/document-lifecycle/upload",token,{
+                fileName:"ZZ-TEST-DOC-"+date+"-"+item.code+".pdf",
+                contentType:"application/pdf",base64:pdf.toString("base64"),
+                title:"Category refusal fixture",...item,fixture:true,recordOrigin:"TRIAL"
+              });
+              if (denied.status !== 403 || denied.result.code !== item.code || !denied.result.requestId) {
+                throw new Error(item.code+"_REFUSAL_MISMATCH_HTTP_"+denied.status+"_CODE_"+String(denied.result.code||"MISSING"));
+              }
+              refusalResults.push({code:item.code,status:denied.status,requestId:denied.result.requestId});
+            }
+            const nonCanaryV2 = await request("/api/shared-documents/upload",nonCanaryToken,{
+              fileName:"ZZ-TEST-DOC-"+date+"-NONCANARY.pdf",contentType:"application/pdf",
+              base64:pdf.toString("base64"),title:"Non-canary route probe",
+              documentType:"Other",archiveCategory:"Administrative Documents",
+              classification:"Internal",fixture:true,environment:"TRIAL"
+            });
+            if (nonCanaryV2.status !== 404 ||
+                nonCanaryV2.result.code !== "SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY") {
+              throw new Error("NONCANARY_V2_ROUTE_NOT_REFUSED_HTTP_"+nonCanaryV2.status);
+            }
+            const nonCanaryLegacy = await request("/api/document-lifecycle/upload",nonCanaryToken,{
+              fileName:"ZZ-TEST-DOC-"+date+"-NONCANARY-LEGACY.pdf",
+              contentType:"application/pdf",base64:pdf.toString("base64"),
+              title:"Non-canary legacy route refusal probe",documentType:"Research Archive",
+              archiveCategory:"Research Documents",classification:"Confidential",
+              fixture:true,recordOrigin:"TRIAL"
+            });
+            if (nonCanaryLegacy.status !== 403 ||
+                nonCanaryLegacy.result.code !== "CATEGORY_RESEARCH" ||
+                !nonCanaryLegacy.result.requestId) {
+              throw new Error("NONCANARY_LEGACY_ROUTE_MISMATCH_HTTP_"+nonCanaryLegacy.status);
+            }
             fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,[
               "### Documents Pathway fixture result",
               "- Result: PASS",
-              "- Fixture UID: "+uid,
-              "- File: "+fileName,
-              "- Document ID: "+documentId,
-              "- Upload/list/open/download: PASS",
-              "- Restricted category refusal: PASS (HTTP 403)",
-              "- Record markers: fixture=true, environment=TRIAL",
-              "- Court envelope: not accessed; no signature hand-off was attempted."
+              "- Fixture upload/list/open/download: PASS",
+              "- Fixture upload HTTP: "+upload.status,
+              "- Fixture request ID: "+upload.result.requestId,
+              "- Fixture SHA-256: "+upload.result.sha256,
+              "- Shared-route restricted refusal: PASS (HTTP "+restricted.status+")",
+              ...refusalResults.map(item=>"- "+item.code+": PASS (HTTP "+item.status+", request "+item.requestId+")"),
+              "- Non-canary V2 route: PASS (HTTP "+nonCanaryV2.status+", SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY)",
+              "- Non-canary legacy lifecycle route: PASS (HTTP "+nonCanaryLegacy.status+", CATEGORY_RESEARCH, request "+nonCanaryLegacy.result.requestId+")",
+              "- Fixture markers: fixture=true, recordOrigin/environment=TRIAL",
+              "- No fixture UID, access token or document ID is emitted."
             ].join("\n")+"\n");
             console.log("DOCUMENT_PATHWAY_FIXTURE_CANARY=PASS");
-            console.log("FIXTURE_DOCUMENT_ID="+documentId);
+            console.log("DOCUMENT_PATHWAY_FIXTURE_SHA256="+upload.result.sha256);
+            console.log("DOCUMENT_PATHWAY_FIXTURE_REQUEST_ID="+upload.result.requestId);
           }
           main().catch(error=>{
             console.error("DOCUMENT_PATHWAY_FIXTURE_CANARY=FAIL "+String(error?.message||error));
