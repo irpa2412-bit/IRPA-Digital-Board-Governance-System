@@ -513,3 +513,119 @@ test("primary administrator custom claim signs in and reaches every registered p
   expect(completedExternalRequests, "primary-admin emulator fixture must not complete external/production requests").toEqual([]);
   expect(pageErrors, "primary-admin portal sweep must not produce uncaught runtime errors").toEqual([]);
 });
+
+
+// Documents pathway canary UI coverage uses the actual portal entry points.
+async function signInDocumentsFixture(page) {
+  await page.setViewportSize({width:1440,height:900});
+  await page.addInitScript(() => {
+    sessionStorage.setItem("irpaDataEnvironment","TRIAL");
+    sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
+    sessionStorage.setItem("irpaActualDataAccessVerified","false");
+  });
+  await page.goto("/?adminModule=Documents");
+  await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
+  await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
+  await page.getByRole("button",{name:"Sign In Securely"}).click();
+  await expect(page.locator(".topbar h2")).toContainText("Documents",{timeout:45000});
+  await expect(page.locator(".document-lifecycle-module h2")).toHaveText("Documents Workspace",{timeout:45000});
+  const fieldGate=page.locator("[data-irpa-field-gate]");
+  if(await fieldGate.count()){
+    await fieldGate.getByRole("radio",{name:/Documents, correspondence and files/}).check();
+    await fieldGate.getByRole("radio",{name:/Trial data/}).check();
+    await fieldGate.getByRole("button",{name:"Confirm environment and continue"}).click();
+    await expect(fieldGate).toHaveCount(0);
+  }
+}
+
+async function exerciseDocumentsV2Fallback(page, scenario) {
+  const sharedCalls = [];
+  const legacyCalls = [];
+  await page.route("**/api/shared-documents/list", async route => route.fulfill({
+    status:404,contentType:"application/json",
+    body:JSON.stringify({ok:false,code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY"})
+  }));
+  await page.route("**/api/shared-documents/upload", async route => {
+    sharedCalls.push(route.request().postDataJSON());
+    await route.fulfill({status:404,contentType:"application/json",
+      body:JSON.stringify({ok:false,code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY"})});
+  });
+  await page.route("**/api/document-lifecycle/list", async route => route.fulfill({
+    status:200,contentType:"application/json",body:JSON.stringify({ok:true,documents:[]})
+  }));
+  await page.route("**/api/document-lifecycle/upload", async route => {
+    legacyCalls.push(route.request().postDataJSON());
+    await route.fulfill({status:201,contentType:"application/json",
+      body:JSON.stringify({ok:true,documentId:"LIFE-BROWSER-FIXTURE",reference:"IRPA-DOC-BROWSER",status:"WORKING",requestId:"browser-fixture-request"})});
+  });
+  await signInDocumentsFixture(page);
+  const moduleHeader=page.locator(".document-lifecycle-module > .panel");
+  await moduleHeader.getByRole("button",{name:"Upload Document",exact:true}).click();
+  await expect(page.locator(".shared-document-pathway")).toBeVisible({timeout:15000});
+  const form=page.locator(".shared-document-pathway form");
+  await form.locator("input").nth(0).fill("Documents pathway browser fixture");
+  await form.locator("select").nth(0).selectOption(scenario.documentType);
+  await form.locator("select").nth(1).selectOption(scenario.archiveCategory);
+  await form.locator("select").nth(2).selectOption(scenario.classification);
+  await form.locator('input[type="file"]').setInputFiles({
+    name:"ZZ-TEST-DOC-browser.pdf",mimeType:"application/pdf",
+    buffer:Buffer.from("%PDF-1.4\\n1 0 obj<</Type/Catalog>>endobj\\n%%EOF\\n")
+  });
+  await form.getByRole("button",{name:"Upload with shared pathway"}).click();
+  await expect.poll(()=>sharedCalls.length,{timeout:20000}).toBe(1);
+  await expect.poll(()=>legacyCalls.length,{timeout:20000}).toBe(1);
+  expect(legacyCalls[0].documentType).toBe(scenario.documentType);
+  expect(legacyCalls[0].archiveCategory).toBe(scenario.archiveCategory);
+  expect(legacyCalls[0].classification).toBe(scenario.classification);
+  expect(legacyCalls[0].recordOrigin).toBe("TRIAL");
+}
+
+test("Documents portal Document Lifecycle upload falls back to the legacy route for a non-canary identity",async({page})=>{
+  await exerciseDocumentsV2Fallback(page,{documentType:"Other",archiveCategory:"Administrative Documents",classification:"Internal"});
+});
+
+test("Documents portal Research Archive selection falls back to the legacy route for a non-canary identity",async({page})=>{
+  await exerciseDocumentsV2Fallback(page,{documentType:"Research Archive",archiveCategory:"Research Documents",classification:"Confidential"});
+});
+
+test("Policies and Strategic Plans portal uses its actual legacy controlled-upload entry point",async({page})=>{
+  const legacyCalls=[];
+  const sharedCalls=[];
+  await page.route("**/api/shared-documents/upload",async route=>{
+    sharedCalls.push(route.request().postDataJSON());
+    await route.fulfill({status:404,contentType:"application/json",body:JSON.stringify({ok:false,code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY"})});
+  });
+  await page.route("**/api/document-lifecycle/list",async route=>route.fulfill({
+    status:200,contentType:"application/json",body:JSON.stringify({ok:true,documents:[]})
+  }));
+  await page.route("**/api/document-lifecycle/upload",async route=>{
+    legacyCalls.push(route.request().postDataJSON());
+    await route.fulfill({status:201,contentType:"application/json",body:JSON.stringify({ok:true,documentId:"POLICY-BROWSER-FIXTURE",status:"WORKING"})});
+  });
+  await signInDocumentsFixture(page);
+  await page.getByRole("button",{name:"Policies and Strategic Plan Portal",exact:true}).click();
+  await expect(page.locator(".policies-strategic-plan-portal h2")).toHaveText("Policies and Strategic Plan Portal",{timeout:30000});
+  const header=page.locator(".policies-strategic-plan-portal > .panel").first();
+  await header.getByRole("button",{name:"Upload Document",exact:true}).click();
+  const policyGate=page.locator("[data-irpa-field-gate]");
+  if(await policyGate.count()){
+    await policyGate.getByRole("radio",{name:/Documents, correspondence and files/}).check();
+    await policyGate.getByRole("radio",{name:/Trial data/}).check();
+    await policyGate.getByRole("button",{name:"Confirm environment and continue"}).click();
+    await expect(policyGate).toHaveCount(0);
+  }
+  const form=page.locator(".policies-strategic-plan-portal form");
+  await expect(form.getByRole("heading",{name:"Upload a Policy or Strategic Plan"})).toBeVisible();
+  await form.locator("#irpa-policy-kind").selectOption("Strategic Plan");
+  await form.locator("#irpa-policy-title").selectOption("IRPA Strategic Plan");
+  await form.locator("#irpa-policy-file").setInputFiles({
+    name:"ZZ-TEST-POLICY-browser.pdf",mimeType:"application/pdf",
+    buffer:Buffer.from("%PDF-1.4\\n1 0 obj<</Type/Catalog>>endobj\\n%%EOF\\n")
+  });
+  await form.getByRole("button",{name:"Upload Working Document"}).click();
+  await expect.poll(()=>legacyCalls.length,{timeout:20000}).toBe(1);
+  expect(sharedCalls).toHaveLength(0);
+  expect(legacyCalls[0].documentType).toBe("Policy and Strategic Plan");
+  expect(legacyCalls[0].archiveCategory).toBe("Policies and Strategic Plans");
+  expect(legacyCalls[0].classification).toBe("Confidential");
+});

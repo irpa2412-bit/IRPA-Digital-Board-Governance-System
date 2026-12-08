@@ -204,6 +204,7 @@ export function createDocumentLifecycleRouter(deps) {
 
     if(pathname==="/api/document-lifecycle/upload"&&method==="POST"){
       const data=await request.json();
+      const requestId=crypto.randomUUID();
       const bytes=bytesFromBase64(data.base64);
       const fileName=cleanName(data.fileName||"document");
       const contentType=clean(data.contentType);
@@ -223,7 +224,7 @@ export function createDocumentLifecycleRouter(deps) {
         policy={allowed:true};
       }else{
         policy=canUpload(identity,{...data,contentType});
-        if(!policy.allowed)return deps.json({ok:false,error:policy.reason},403,deps.corsHeaders(request));
+        if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_UPLOAD_FORBIDDEN",requestId},403,deps.corsHeaders(request));
       }
       const classification=clean(parentDocument?.classification||data.classification||"Internal");
       const category=clean(parentDocument?.archiveCategory||data.archiveCategory||"Administrative Documents");
@@ -275,7 +276,7 @@ export function createDocumentLifecycleRouter(deps) {
         if(failureAuditStatus==="FAILED") throw new Error("Document upload failed and storage rollback "+rollbackStatus.toLowerCase()+"; failure audit could not be persisted: "+(error?.message||String(error)));
         throw error;
       }
-      return deps.json({ok:true,documentId,reference,archivePath:archive.archivePath,fileId:uploaded.id,fileName,sha256:hash,status:"WORKING"},201,deps.corsHeaders(request));
+      return deps.json({ok:true,documentId,reference,archivePath:archive.archivePath,fileId:uploaded.id,fileName,sha256:hash,status:"WORKING",requestId},201,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/profile-hide"&&method==="POST"){
