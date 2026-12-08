@@ -68,17 +68,21 @@ test("active personal signature profile can upload ordinary documents but cannot
   const ordinary=await router(req("/api/document-lifecycle/upload",{fileName:"ordinary.pdf",contentType:"application/pdf",base64:btoa("test"),title:"Ordinary",documentType:"Other",archiveCategory:"Administrative Documents",classification:"Internal"}),env);
   assert.equal(ordinary.status,201);
   const forbidden=[
-    {title:"Restricted",documentType:"Other",archiveCategory:"Administrative Documents",classification:"Restricted"},
-    {title:"Administrator",documentType:"Administrator",archiveCategory:"Administrator Documents",classification:"Internal"},
-    {title:"Finance",documentType:"Finance",archiveCategory:"Finance Documents",classification:"Internal"},
-    {title:"Procurement",documentType:"Procurement",archiveCategory:"Procurement Documents",classification:"Internal"},
-    {title:"Research",documentType:"Research Archive",archiveCategory:"Research Documents",classification:"Confidential"}
+    {title:"Restricted",documentType:"Other",archiveCategory:"Administrative Documents",classification:"Restricted",code:"CATEGORY_RESTRICTED"},
+    {title:"Administrator",documentType:"Administrator",archiveCategory:"Administrator Documents",classification:"Internal",code:"CATEGORY_ADMINISTRATOR"},
+    {title:"Finance",documentType:"Finance",archiveCategory:"Finance Documents",classification:"Internal",code:"CATEGORY_FINANCE"},
+    {title:"Procurement",documentType:"Procurement",archiveCategory:"Procurement Documents",classification:"Internal",code:"CATEGORY_PROCUREMENT"},
+    {title:"Research",documentType:"Research Archive",archiveCategory:"Research Documents",classification:"Confidential",code:"CATEGORY_RESEARCH"}
   ];
   for(const item of forbidden){
     const response=await router(req("/api/document-lifecycle/upload",{...item,fileName:"blocked.pdf",contentType:"application/pdf",base64:btoa("test")}),env);
     assert.equal(response.status,403,item.title+" category must be refused");
+    const result=await response.json();
+    assert.equal(result.code,item.code,item.title+" refusal code must be stable");
+    assert.match(result.requestId,/^[0-9a-f-]{36}$/i,item.title+" refusal must expose a request ID");
   }
   assert.equal(state.writes.filter(write=>write.path.startsWith("documents/")).length,1);
+  assert.equal(state.deletedFiles.length,0);
 });
 test("inactive personal signature profile is refused",async()=>{
   const state={docs:{},writes:[],deletedFiles:[],profileOwner:true,profileOwnerStatus:"Inactive"};
