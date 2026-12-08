@@ -4,7 +4,7 @@ import JSZip from "jszip";
 import mammoth from "mammoth";
 import {
   applyDocxSignature, assertDocxUpload, inspectDocxAnchors,
-  validateDocxAnchorMap, validateDocxPackage
+  validateDocxAnchorMap, validateDocxPackage, createDocxOriginalIntegrity, verifyDocxVersionIntegrity, createDocxVersionEvidence
 } from "../src/docxSigning.mjs";
 
 const CT = '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
@@ -65,4 +65,34 @@ test("refuses a missing anchor without mutating the original bytes", async () =>
   await assert.rejects(() => applyDocxSignature(bytes, { tag: "[[SIGN:Secretary]]", signaturePng: png, signerName: "A. Signer", serverTime: "2026-12-08T17:00:00+03:00" }), /Missing signature anchor/);
   const after = await crypto.subtle.digest("SHA-256", bytes);
   assert.deepEqual(new Uint8Array(after), new Uint8Array(before));
+});
+
+test("date anchors are stamped with server time without adding a media relationship", async () => {
+  const bytes = await fixture('<w:r><w:t>[[DATE:Secretary]]</w:t></w:r>');
+  const result = await applyDocxSignature(bytes, { tag: "[[DATE:Secretary]]", signerName: "Secretary Name", serverTime: "2026-12-08T17:00:00+03:00" });
+  const zip = await JSZip.loadAsync(result.bytes);
+  const xml = await zip.file("word/document.xml").async("string");
+  assert.match(xml, /2026-12-08T17:00:00\+03:00/);
+  assert.equal(result.mediaPath, null);
+});
+
+test("creates original integrity metadata and refuses a tampered current version", async () => {
+  const bytes = await fixture();
+  const original = await createDocxOriginalIntegrity(bytes);
+  assert.equal(original.byteLength, bytes.byteLength);
+  assert.equal(original.sha256.length, 64);
+  assert.deepEqual(await verifyDocxVersionIntegrity(bytes, { newHash: original.sha256 }), { valid: true, sha256: original.sha256 });
+  const changed = new Uint8Array(bytes);
+  changed[changed.length - 1] ^= 1;
+  await assert.rejects(() => verifyDocxVersionIntegrity(changed, { newHash: original.sha256 }), error => error.code === "DOCX_TAMPER_DETECTED");
+});
+
+test("records signer, version, previous and resulting hashes for an immutable DOCX version", async () => {
+  const bytes = await fixture();
+  const original = await createDocxOriginalIntegrity(bytes);
+  const event = await createDocxVersionEvidence(bytes, { docVersion: 2, prevHash: original.sha256, signerId: "S1", signerName: "A. Signer", serverTime: "2026-12-08T17:00:00+03:00", ip: "203.0.113.10" });
+  assert.equal(event.type, "docx.version.signed");
+  assert.equal(event.docVersion, 2);
+  assert.equal(event.prevHash, original.sha256);
+  assert.equal(event.newHash, original.sha256);
 });
