@@ -223,13 +223,14 @@
     {
       "path": "src/App.jsx",
       "portals": [
-        "Invitation Portal",
-        "Grants Intelligence and Funding Opportunities Portal",
-        "Signature Portal",
         "Board Members Portal",
-        "Members and Employees Portal",
         "Communication and Media Portal",
-        "Meeting Portal"
+        "GIS Mapping",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Invitation Portal",
+        "Meeting Portal",
+        "Members and Employees Portal",
+        "Signature Portal"
       ],
       "class": "shared"
     },
@@ -249,13 +250,14 @@
     {
       "path": "src/firebase/auth.js",
       "portals": [
-        "Invitation Portal",
-        "Grants Intelligence and Funding Opportunities Portal",
-        "Signature Portal",
         "Board Members Portal",
-        "Members and Employees Portal",
         "Communication and Media Portal",
-        "Meeting Portal"
+        "GIS Mapping",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Invitation Portal",
+        "Meeting Portal",
+        "Members and Employees Portal",
+        "Signature Portal"
       ],
       "class": "shared"
     },
@@ -275,13 +277,14 @@
     {
       "path": "src/styles/",
       "portals": [
-        "Invitation Portal",
-        "Grants Intelligence and Funding Opportunities Portal",
-        "Signature Portal",
         "Board Members Portal",
-        "Members and Employees Portal",
         "Communication and Media Portal",
-        "Meeting Portal"
+        "GIS Mapping",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Invitation Portal",
+        "Meeting Portal",
+        "Members and Employees Portal",
+        "Signature Portal"
       ],
       "class": "shared"
     },
