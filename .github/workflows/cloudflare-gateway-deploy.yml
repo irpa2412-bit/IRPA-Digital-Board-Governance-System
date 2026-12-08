@@ -415,7 +415,7 @@ jobs:
           echo "$headers" | grep -i '^access-control-allow-headers:' | grep -qi 'content-type'
           echo "$headers" | grep -i '^access-control-allow-headers:' | grep -qi 'authorization'
 
-      - name: Roll back Gateway and frontend V2 if any production gate fails
+      - name: Rollback Gateway and frontend V2 if any production gate fails
         if: failure()
         working-directory: drive-gateway
         env:
