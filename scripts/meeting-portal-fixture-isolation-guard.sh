@@ -572,7 +572,8 @@ const unexpected = changed.filter(path =>
   !(path === "drive-gateway/tests/esign-storage-multipart.test.mjs" && signatureGatewayIntegration) &&
   !(grantAssistantPersistence && ["src/pages/GrantIntelligencePortal.jsx", "src/styles/app.css"].includes(path)) &&
   !(signatureEmailLinkSessionRepair && changed.includes(path)) &&
-  !(emailSigningRebuildIntegration && (emailSigningRebuildPaths.has(path) || path.startsWith("drive-gateway/src/emailSigning/")))
+  !(emailSigningRebuildIntegration && (emailSigningRebuildPaths.has(path) || path.startsWith("drive-gateway/src/emailSigning/"))) &&
+  !(contrastStandardRepair && contrastStandardRepairPaths.has(path))
 );
 if (unexpected.length) {
   console.error("Unexpected files changed outside the isolated meeting repair:", unexpected);
