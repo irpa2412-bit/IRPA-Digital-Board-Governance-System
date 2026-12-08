@@ -9,7 +9,7 @@ test("Signature Portal has a dedicated browser-side DOCX renderer", () => {
   assert.match(portal, /import \{renderAsync as renderDocxAsync\} from"docx-preview"/);
   assert.match(portal, /documentContentType/);
   const picker = documentData.slice(documentData.indexOf("export async function getControlledDocumentsForSigning"), documentData.indexOf("export async function getEmployeePaymentRequests"));
-  assert.match(picker, /application\/vnd\.openxml-formats-officedocument\.wordprocessingml\.document/);
+  assert.ok(picker.includes("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
   assert.match(picker, /application\\/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document/);
   assert.match(portal, /const isDocx=.*application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document/);
   assert.match(portal, /await renderDocxAsync\(bytes,docxBodyRef\.current,docxStyleRef\.current/);
