@@ -10,6 +10,7 @@ on:
       - "tests/fixtures/signature-envelope-content-harness.*"
       - "tests/signature-envelope-content.playwright.mjs"
       - "tests/signature-explicit-confirmation.test.mjs"
+      - "tests/signature-recovery-health-ux.test.mjs"
       - "tests/signature-palette-visibility.playwright.mjs"
       - ".github/workflows/signature-palette-visibility.yml"
   push:
