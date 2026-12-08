@@ -607,6 +607,13 @@ test("Policies and Strategic Plans portal uses its actual legacy controlled-uplo
   await expect(page.locator(".policies-strategic-plan-portal h2")).toHaveText("Policies and Strategic Plan Portal",{timeout:30000});
   const header=page.locator(".policies-strategic-plan-portal > .panel").first();
   await header.getByRole("button",{name:"Upload Document",exact:true}).click();
+  const policyGate=page.locator("[data-irpa-field-gate]");
+  if(await policyGate.count()){
+    await policyGate.getByRole("radio",{name:/Documents, correspondence and files/}).check();
+    await policyGate.getByRole("radio",{name:/Trial data/}).check();
+    await policyGate.getByRole("button",{name:"Confirm environment and continue"}).click();
+    await expect(policyGate).toHaveCount(0);
+  }
   const form=page.locator(".policies-strategic-plan-portal form");
   await expect(form.getByRole("heading",{name:"Upload a Policy or Strategic Plan"})).toBeVisible();
   await form.locator("#irpa-policy-kind").selectOption("Strategic Plan");
