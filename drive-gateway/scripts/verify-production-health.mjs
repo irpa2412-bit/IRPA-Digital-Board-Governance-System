@@ -21,6 +21,7 @@ export async function verifyHealth({
       const response = await fetchImpl(url, { headers: { accept: "application/json" } });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const health = await response.json();
+      onAttempt(attempt, `observed HTTP=${response.status}, commit=${String(health?.commit)}, V2=${String(health?.documentPathwayV2Enabled)}, mode=${String(health?.documentPathwayV2Mode)}, canaryCount=${String(health?.documentPathwayV2CanaryCount)}; expected commit=${expectedCommit}, V2=true, mode=all-users, canaryCount=0`);
       if (health?.ok !== true) throw new Error("Health response did not report ok:true.");
       if (health?.storageProvider !== "Google Drive") throw new Error("Health response storage provider mismatch.");
       if (health?.documentPathwayV2Enabled !== true) throw new Error("Document V2 must be enabled for the all-users production release.");
@@ -29,7 +30,6 @@ export async function verifyHealth({
       if (health?.commit !== expectedCommit) {
         throw new Error(`Commit mismatch: expected ${expectedCommit}; received ${String(health?.commit)}.`);
       }
-      onAttempt(attempt, `observed commit=${health.commit}, V2=${health.documentPathwayV2Enabled}, mode=${health.documentPathwayV2Mode}, canaryCount=${health.documentPathwayV2CanaryCount}; expected commit=${expectedCommit}, V2=true, mode=all-users, canaryCount=0`);
       return { attempts: attempt, commit: health.commit };
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
