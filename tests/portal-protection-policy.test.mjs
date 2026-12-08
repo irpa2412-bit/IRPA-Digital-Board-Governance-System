@@ -11,7 +11,14 @@ test("meeting fixture isolation guard remains non-protection source but is regis
   assert.ok(registry.portals["Meeting Portal"].paths.includes(guard));
   const shared = registry.shared.find(entry => entry.path === guard);
   assert.ok(shared, "cross-portal guard integration must be registered as shared");
-  assert.deepEqual([...shared.portals].sort(), Object.keys(registry.portals).sort());
+  const sevenGuardOwners = Object.keys(registry.portals).filter(name => name !== "GIS Mapping").sort();
+  assert.deepEqual([...shared.portals].sort(), sevenGuardOwners);
+  const gisWindow = JSON.parse(fs.readFileSync(new URL("../docs/portal-protection/windows/gis-mapping.json", import.meta.url), "utf8"));
+  assert.deepEqual(
+    registry.shared.filter(entry => entry.portals.includes("GIS Mapping")).map(entry => entry.path).sort(),
+    ["src/App.jsx", "src/firebase/auth.js", "src/styles/tokens.css"]
+  );
+  assert.equal(gisWindow.scope.includes(guard), false, "GIS Mapping must not own or authorize edits to the Meeting Portal guard");
 });
 test("PR base fetch preserves ancestry for the three-dot changed-file comparison", () => {
   assert.ok(protectionCheckerSource.includes('execFileSync("git", ["fetch", "origin", base], { stdio: "inherit" });'));
