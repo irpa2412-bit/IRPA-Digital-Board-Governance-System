@@ -3,8 +3,23 @@ import assert from "node:assert/strict";
 import { authorizeSharedDocumentCategory, createSharedDocumentPathway } from "../src/sharedDocumentPathway.mjs";
 import { withLegacyDocumentFallback } from "../../src/firebase/sharedDocumentPathwayFallback.mjs";
 
-const testEnv = Object.freeze({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"u1"});
+const testEnv = Object.freeze({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:""});
 const identity=(actorType="PERSONAL_PROFILE",roles=[],department="")=>({uid:"u1",email:"u@example.invalid",actorType,roles,department,unit:""});
+test("explicit all-users mode allows every activated identity only with an empty canary list", async () => {
+  const { documentPathwayFlags } = await import("../src/documentPathwayFlags.mjs");
+  const allUsers = documentPathwayFlags({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:""});
+  assert.equal(allUsers.mode,"all-users");
+  assert.equal(allUsers.canaryCount,0);
+  assert.equal(allUsers.allowsUid("profile-owner-a"),true);
+  assert.equal(allUsers.allowsUid("profile-owner-b"),true);
+  const malformed = documentPathwayFlags({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"uid-a"});
+  assert.equal(malformed.mode,"misconfigured");
+  assert.equal(malformed.allowsUid("uid-a"),false);
+  const noMode = documentPathwayFlags({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:""});
+  assert.equal(noMode.mode,"misconfigured");
+  assert.equal(noMode.allowsUid("any-user"),false);
+});
+
 test("role x category matrix: profile owners can upload ordinary categories only",()=>{
   const cases=[
     [identity(),{classification:"Internal",archiveCategory:"Administrative Documents",documentType:"Administrative"},true],
