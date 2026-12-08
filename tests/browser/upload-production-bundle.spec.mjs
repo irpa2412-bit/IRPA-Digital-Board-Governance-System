@@ -1,4 +1,3 @@
-/* global sessionStorage */
 import { test, expect } from "@playwright/test";
 
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
