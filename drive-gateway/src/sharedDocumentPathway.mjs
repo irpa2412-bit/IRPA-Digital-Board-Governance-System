@@ -119,7 +119,7 @@ export function createSharedDocumentPathway(deps) {
       const claims = await deps.authenticateFirebaseRequest(request,env);
       const identity = await identityFor(deps,env,claims);
       if (!pathwayFlags.allowsUid(identity.uid)) {
-        return deps.json({ ok:false, error:"This identity is not enabled for the shared document canary; use the existing document pathway.", code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY" },404,deps.corsHeaders(request));
+        return deps.json({ ok:false, error:"This identity is not enabled for the shared document pathway; use the existing document pathway.", code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY" },404,deps.corsHeaders(request));
       }
       const body = await request.json().catch(() => ({}));
       const adminToken = await deps.getFirestoreAdminAccessToken(env);
