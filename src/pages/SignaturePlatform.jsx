@@ -11,7 +11,6 @@ import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import SignatureFieldConfirmationPad from"../components/SignatureFieldConfirmationPad";
 import{trimSignatureCanvas}from"../utils/signatureImageCanvas.mjs";
 import SignatureImagePreview from"../components/SignatureImagePreview.jsx";
-import DocxSignerPreview from"../components/DocxSignerPreview.jsx";
 import SignaturePathwaySelfTest from"../components/SignaturePathwaySelfTest";
 import{readWorkflowContext}from"../firebase/workflowLinks";
 import{renderPdfPageToCanvas,describePdfPageError}from"../utils/pdfPageRendering.mjs";
@@ -20,6 +19,23 @@ import*as pdfjsLib from"pdfjs-dist";
 import pdfWorker from"pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
+
+export default function DocxSignerPreview({bytes}) {
+ const host=useRef(null),[error,setError]=useState("");
+ useEffect(()=>{let alive=true;const node=host.current;if(!node||!bytes)return;
+  node.replaceChildren();setError("");
+  renderAsync(bytes,node,undefined,{className:"irpa-docx-preview",inWrapper:true,ignoreWidth:false,ignoreHeight:false,breakPages:true,experimental:false})
+   .catch(reason=>{if(alive)setError(reason?.message||"The Word document could not be rendered.");});
+  return()=>{alive=false;node.replaceChildren();};
+ },[bytes]);
+ return <div className="panel mobile-signing-panel" style={{marginBottom:18}}>
+  <strong>Document you are signing</strong>
+  <div role="note" className="auth-message" style={{margin:"10px 0"}}>Layout may differ slightly from Microsoft Word.</div>
+  {error&&<div role="alert" className="error-message">{error}</div>}
+  <div ref={host} style={{maxWidth:"100%",overflowX:"auto",background:"var(--surface)",padding:8}}/>
+ </div>;
+}
+
 
 const TYPES=["Signature","Initials","Date","Name","Title","Text","Number","Comment","Remarks","Checkbox"];const TYPE_LABELS={Signature:"Signature",Initials:"Initials",Date:"Date & Time",Name:"Name",Title:"Title",Text:"Text",Number:"Number",Comment:"Comment",Remarks:"Remarks",Checkbox:"Checkbox"};
 const COLORS={Signature:"#6d5dfc",Initials:"#7c3aed",Date:"#0891b2",Name:"#2563eb",Title:"#1d4ed8",Text:"#0f766e",Number:"#db2777",Comment:"#0284c7",Remarks:"#ea580c",Checkbox:"#b45309"};
