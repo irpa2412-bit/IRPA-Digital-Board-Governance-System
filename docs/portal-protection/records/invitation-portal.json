@@ -67,6 +67,16 @@
         "src/components/SharedDocumentUpload.jsx"
       ],
       "reason": "Verify shared Documents Pathway behavior and retain the existing legacy fallback without weakening portal-specific controls."
+    },
+    {
+      "at": "2026-12-08T04:34:51.766Z",
+      "expiresAt": "2026-12-11T04:34:51.766Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Invitation Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1125#issuecomment-7506047115",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
@@ -131,5 +141,11 @@
         "tests/meeting-invitation-resend-quorum.test.mjs"
       ]
     }
-  ]
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:17:00Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }

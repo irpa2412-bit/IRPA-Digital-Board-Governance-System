@@ -67,6 +67,16 @@
         "src/components/SharedDocumentUpload.jsx"
       ],
       "reason": "Verify shared Documents Pathway behavior and retain the existing legacy fallback without weakening portal-specific controls."
+    },
+    {
+      "at": "2026-12-08T04:34:49.883Z",
+      "expiresAt": "2026-12-11T04:34:49.883Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Grants Intelligence and Funding Opportunities Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1124#issuecomment-7506046632",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
@@ -131,5 +141,12 @@
         "tests/fundraising-source-registry.test.mjs"
       ]
     }
-  ]
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:16:30Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true,
+    "command": "RENEW Grants Intelligence and Funding Opportunities Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries."
+  }
 }

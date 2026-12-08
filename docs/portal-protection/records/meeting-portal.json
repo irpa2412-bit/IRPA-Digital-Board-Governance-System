@@ -172,6 +172,16 @@
         "src/components/SharedDocumentUpload.jsx"
       ],
       "reason": "Verify shared Documents Pathway behavior and retain the existing legacy fallback without weakening portal-specific controls."
+    },
+    {
+      "at": "2026-12-08T04:34:57.774Z",
+      "expiresAt": "2026-12-11T04:34:57.774Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1126#issuecomment-7506047523",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null
     }
   ],
   "attendanceCallableAudit": {
@@ -398,5 +408,11 @@
       "trigger": "Existing Meeting Portal pull_request path filter",
       "scope": "Documentation-only trigger after flag-safety deployment and Gateway health verification. No Meeting Portal source, shared upload interface, policy, permissions, roles, Firestore rules, or baseline evidence changes."
     }
-  ]
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:18:30Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }
