@@ -167,5 +167,11 @@
   "durationHours": 72,
   "warningHours": 12,
   "expiresAt": "2026-12-09T18:19:15.000Z",
-  "emergencyExpiresAt": null
+  "emergencyExpiresAt": null,
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:18:30Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }
