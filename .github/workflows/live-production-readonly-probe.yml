@@ -1,0 +1,115 @@
+name: Live Production Read-only Probe
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/live-production-readonly-probe.yml"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: live-production-readonly-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Probe production endpoints and read-only smoke checks
+        id: probe
+        shell: bash
+        env:
+          GATEWAY: https://irpa-google-drive-gateway.irpa-governance.workers.dev
+          FRONTEND: https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev
+        run: |
+          set -uo pipefail
+          mkdir -p probe
+          get_status() {
+            local url="$1" out="$2"
+            curl --silent --show-error --max-time 25 -o "$out" -w '%{http_code}' "$url" 2>/dev/null || echo "000"
+          }
+          gateway_status="$(get_status "$GATEWAY/health" probe/gateway.json)"
+          frontend_status="$(get_status "$FRONTEND/__irpa_health" probe/frontend.json)"
+          # Unauthenticated requests must be rejected before any document is read.
+          auth_status="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$GATEWAY/api/documents/probe-reference-000/pdf" 2>/dev/null || echo 000)"
+          protected_status="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$GATEWAY/api/envelopes/probe-reference-000/status" 2>/dev/null || echo 000)"
+          cors_status="$(curl -sS --max-time 20 -X OPTIONS -H 'Origin: https://irpa-digital-board-governance-frontend.pages.dev' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization,content-type' -o /dev/null -w '%{http_code}' "$GATEWAY/api/documents/probe-reference-000/pdf" 2>/dev/null || echo 000)"
+          cors_origin="$(curl -sS --max-time 20 -X OPTIONS -H 'Origin: https://irpa-digital-board-governance-frontend.pages.dev' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization,content-type' -D - -o /dev/null "$GATEWAY/api/documents/probe-reference-000/pdf" 2>/dev/null | awk 'BEGIN{IGNORECASE=1} /^access-control-allow-origin:/{gsub("\r","");print $2;exit}')"
+          # A deliberately well-formed, non-existent synthetic reference must reach the auth gate (401),
+          # while a malformed reference must not be treated as a valid document reference (404).
+          malformed_ref_status="$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' "$GATEWAY/api/documents/x/pdf" 2>/dev/null || echo 000)"
+          node - <<'NODE' > probe/values.env
+          const fs=require('fs');
+          function read(p){try{return JSON.parse(fs.readFileSync(p,'utf8'))}catch{return {}}}
+          const g=read('probe/gateway.json'), f=read('probe/frontend.json');
+          function pick(o,ks){for(const k of ks)if(o[k]!==undefined&&o[k]!==null)return o[k];return 'NOT_EXPOSED'}
+          function scalar(v){return ['string','number','boolean'].includes(typeof v)?String(v):'NOT_EXPOSED'}
+          console.log('GATEWAY_VERSION='+scalar(pick(g,['versionId','version_id','version','buildId','build_id','commit','gitSha','GIT_SHA'])));
+          console.log('V2_FLAG='+scalar(pick(g,['documentPathwayV2Enabled','documentPathwayV2','irpaDocumentPathwayV2Documents','IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS','v2Enabled'])));
+          const n=pick(g,['documentPathwayV2CanaryCount','canaryCount','canary_count']);
+          console.log('CANARY_COUNT='+(Number.isInteger(n)&&n>=0?String(n):'NOT_EXPOSED'));
+          console.log('FRONTEND_VERSION='+scalar(pick(f,['versionId','version_id','version','buildId','build_id','commit','gitSha','buildCommit'])));
+          NODE
+          {
+            echo "GATEWAY_HTTP=$gateway_status"
+            echo "FRONTEND_HTTP=$frontend_status"
+            echo "AUTH_HTTP=$auth_status"
+            echo "PROTECTED_HTTP=$protected_status"
+            echo "CORS_HTTP=$cors_status"
+            echo "CORS_ALLOW_ORIGIN=${cors_origin:-NOT_EXPOSED}"
+            echo "MALFORMED_REF_HTTP=$malformed_ref_status"
+            cat probe/values.env
+          } >> "$GITHUB_OUTPUT"
+          cat >> "$GITHUB_STEP_SUMMARY" <<EOF
+          ## Live production read-only probe
+          | Check | Observed |
+          |---|---|
+          | Gateway health HTTP | $gateway_status |
+          | Frontend health HTTP | $frontend_status |
+          | Gateway version/build | $(grep '^GATEWAY_VERSION=' probe/values.env | cut -d= -f2-) |
+          | V2 flag | $(grep '^V2_FLAG=' probe/values.env | cut -d= -f2-) |
+          | Canary count | $(grep '^CANARY_COUNT=' probe/values.env | cut -d= -f2-) |
+          | Unauthenticated document PDF route | $auth_status (expected 401) |
+          | Unauthenticated protected envelope route | $protected_status (expected 401) |
+          | CORS preflight | $cors_status; allow-origin=${cors_origin:-NOT_EXPOSED} |
+          | Malformed document reference | $malformed_ref_status (expected 404) |
+          EOF
+      - name: Post sanitized observed values to PR
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GATEWAY_HTTP: ${{ steps.probe.outputs.GATEWAY_HTTP }}
+          FRONTEND_HTTP: ${{ steps.probe.outputs.FRONTEND_HTTP }}
+          AUTH_HTTP: ${{ steps.probe.outputs.AUTH_HTTP }}
+          PROTECTED_HTTP: ${{ steps.probe.outputs.PROTECTED_HTTP }}
+          CORS_HTTP: ${{ steps.probe.outputs.CORS_HTTP }}
+          CORS_ALLOW_ORIGIN: ${{ steps.probe.outputs.CORS_ALLOW_ORIGIN }}
+          MALFORMED_REF_HTTP: ${{ steps.probe.outputs.MALFORMED_REF_HTTP }}
+          GATEWAY_VERSION: ${{ steps.probe.outputs.GATEWAY_VERSION }}
+          V2_FLAG: ${{ steps.probe.outputs.V2_FLAG }}
+          CANARY_COUNT: ${{ steps.probe.outputs.CANARY_COUNT }}
+        run: |
+          body="$(cat <<EOF
+          ## Live production probe (read-only)
+          | Field | Observed |
+          |---|---|
+          | Gateway HTTP | ${GATEWAY_HTTP:-NOT_RECORDED} |
+          | Frontend HTTP | ${FRONTEND_HTTP:-NOT_RECORDED} |
+          | Gateway build/version | ${GATEWAY_VERSION:-NOT_RECORDED} |
+          | V2 flag | ${V2_FLAG:-NOT_RECORDED} |
+          | Canary count | ${CANARY_COUNT:-NOT_RECORDED} |
+          | Unauthenticated document route | ${AUTH_HTTP:-NOT_RECORDED} (expected 401) |
+          | Protected envelope route | ${PROTECTED_HTTP:-NOT_RECORDED} (expected 401) |
+          | CORS preflight | ${CORS_HTTP:-NOT_RECORDED}; allow-origin=${CORS_ALLOW_ORIGIN:-NOT_RECORDED} |
+          | Malformed document reference | ${MALFORMED_REF_HTTP:-NOT_RECORDED} (expected 404) |
+          
+          The document-reference checks validate route shape and authentication gating only; they do not read or disclose a real document.
+          EOF
+          )"
+          gh api "repos/$REPOSITORY/issues/$PR_NUMBER/comments" -f body="$body"
