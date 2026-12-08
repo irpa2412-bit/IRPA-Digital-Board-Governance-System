@@ -232,3 +232,46 @@ export async function applyDocxSignature(input, { tag, signaturePng, signerName,
   await validateDocxPackage(output);
   return { bytes: output, part: anchor.part, mediaPath, relationshipId: rId, tag };
 }
+
+
+export async function hashDocxBytes(input) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
+}
+
+export async function createDocxOriginalIntegrity(input) {
+  const bytes = input instanceof Uint8Array ? new Uint8Array(input) : new Uint8Array(input);
+  await validateDocxPackage(bytes);
+  return { sha256: await hashDocxBytes(bytes), byteLength: bytes.byteLength, immutable: true };
+}
+
+export async function verifyDocxVersionIntegrity(input, lastAuditEvent) {
+  const expected = String(lastAuditEvent?.newHash || lastAuditEvent?.sha256 || "").toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(expected)) fail("The last DOCX audit event has no valid SHA-256 hash.");
+  const actual = await hashDocxBytes(input);
+  if (actual !== expected) {
+    const error = new Error("DOCX integrity check failed: stored bytes do not match the last audit hash.");
+    error.code = "DOCX_TAMPER_DETECTED";
+    throw error;
+  }
+  return { valid: true, sha256: actual };
+}
+
+export async function createDocxVersionEvidence(input, { docVersion, prevHash, signerId, signerName, serverTime, ip = null }) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  const newHash = await hashDocxBytes(bytes);
+  if (!Number.isInteger(Number(docVersion)) || Number(docVersion) < 1) fail("A positive DOCX version number is required.");
+  if (!/^[0-9a-f]{64}$/i.test(String(prevHash || "")) && prevHash !== "GENESIS") fail("A valid previous DOCX hash is required.");
+  return {
+    type: "docx.version.signed",
+    docVersion: Number(docVersion),
+    prevHash,
+    newHash,
+    signerId: String(signerId || ""),
+    signerName: String(signerName || ""),
+    serverTime: String(serverTime || ""),
+    ip: ip || null,
+    byteLength: bytes.byteLength
+  };
+}
