@@ -1,3 +1,4 @@
+/* global sessionStorage */
 import { test, expect } from "@playwright/test";
 
 
