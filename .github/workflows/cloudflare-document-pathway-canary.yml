@@ -124,6 +124,16 @@ jobs:
           console.log(JSON.stringify({previousVersionId:version}));
           NODE
 
+      - name: Mask fixture identifiers in subsequent workflow logs
+        env:
+          FIXTURE_IDENTIFIERS: "zz-test-profile-owner zz-test-member-noncanary"
+        shell: bash
+        run: |
+          set -euo pipefail
+          for identifier in $FIXTURE_IDENTIFIERS; do
+            echo "::add-mask::$identifier"
+          done
+
       - name: Deploy V2 for the sole fixture UID
         id: deploy
         env:
