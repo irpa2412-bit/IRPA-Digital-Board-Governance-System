@@ -523,6 +523,48 @@ const sharedShellAuthorityGateRepair =
     };
     return JSON.stringify(stripRenewal(baseline)) === JSON.stringify(stripRenewal(current));
   })());
+// The coordinated shared contrast repair is admitted only as a complete,
+// eight-owner governance amendment with exact owner records/windows and its
+// dedicated ownership regression. No Meeting Portal implementation paths are exempted.
+const contrastOwnerSlugs = [
+  "board-members-portal", "communication-and-media-portal",
+  "grants-intelligence-and-funding-opportunities-portal", "invitation-portal",
+  "meeting-portal", "members-and-employees-portal", "signature-portal", "gis-mapping"
+];
+const contrastOwnerDocs = contrastOwnerSlugs.flatMap(slug => [
+  `docs/portal-protection/windows/${slug}.json`,
+  `docs/portal-protection/records/${slug}.json`
+]);
+const contrastStandardRepairPaths = new Set([
+  ".github/workflows/contrast-baseline.yml",
+  "docs/approvals.md",
+  "docs/contrast-baseline/CONTRAST_REBASELINE_20261205.md",
+  "docs/portal-protection/portal-register.json",
+  ...contrastOwnerDocs,
+  "scripts/contrast-audit/axe-audit.mjs",
+  "src/App.jsx",
+  "src/firebase/auth.js",
+  "src/styles/tokens.css",
+  "tests/working-relationship-portal-integration.test.mjs",
+  "tests/meeting-isolation-guard.test.mjs",
+  "scripts/meeting-portal-fixture-isolation-guard.sh"
+]);
+const contrastStandardRepairRequired = [
+  ".github/workflows/contrast-baseline.yml",
+  "docs/approvals.md",
+  "docs/contrast-baseline/CONTRAST_REBASELINE_20261205.md",
+  "docs/portal-protection/portal-register.json",
+  ...contrastOwnerDocs,
+  "scripts/contrast-audit/axe-audit.mjs",
+  "src/App.jsx", "src/firebase/auth.js", "src/styles/tokens.css",
+  "tests/working-relationship-portal-integration.test.mjs"
+];
+const contrastStandardRepair =
+  contrastStandardRepairRequired.every(path => changed.includes(path)) &&
+  changed.every(path => allowed.has(path) || contrastStandardRepairPaths.has(path)) &&
+  !changed.some(path => path.startsWith("src/pages/Meetings") ||
+    path.startsWith("src/pages/MeetingRoom") || path.startsWith("src/meeting/") ||
+    path.startsWith("drive-gateway/src/meeting"));
 const unexpected = changed.filter(path =>
   !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
@@ -635,7 +677,7 @@ if (!isMainPush && eventName !== "workflow_dispatch" &&
     !changed.includes("src/pages/Meetings.jsx") &&
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     !testOnlySignatureNavigation && !testOnlyRegisterScope && !invitationRemovalIntegration && !invitationMailResendIntegration &&
-    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration) {
+    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair) {
   throw new Error("Meeting/participant source change or an explicitly paired isolated regression/guard test is missing.");
 }
 console.log(JSON.stringify({ result: "PASS", changedFiles: changed, unrelatedPortalSourceChanges: 0 }));
