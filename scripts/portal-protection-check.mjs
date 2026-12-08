@@ -54,27 +54,73 @@ export function classifyProtectionOnlyChange(changedFiles, approval = null) {
   };
 }
 
+export async function findOwnerMaintenanceApprovalForEvent({
+  event,
+  repository,
+  token,
+  api = "https://api.github.com",
+  fetchImpl = fetch
+}) {
+  if (!token || !repository || !event) return null;
+  const headers = { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" };
+  const repoResponse = await fetchImpl(`${api}/repos/${repository}`, { headers });
+  if (!repoResponse.ok) return null;
+  const ownerLogin = (await repoResponse.json()).owner?.login;
+  if (!ownerLogin) return null;
+
+  let pullNumbers = [];
+  const pullNumber = event.pull_request?.number;
+  if (pullNumber) {
+    pullNumbers = [Number(pullNumber)];
+  } else if (event.ref === "refs/heads/main" && /^[0-9a-f]{40}$/i.test(String(event.after ?? ""))) {
+    // A push payload has no pull_request object. Resolve the merged PR associated
+    // with the exact pushed commit, then independently confirm it was merged into main.
+    const commitResponse = await fetchImpl(
+      `${api}/repos/${repository}/commits/${event.after}/pulls?per_page=100`,
+      { headers }
+    );
+    if (!commitResponse.ok) return null;
+    const associatedPulls = await commitResponse.json();
+    for (const candidate of associatedPulls) {
+      if (!Number.isInteger(Number(candidate.number))) continue;
+      const detailResponse = await fetchImpl(
+        `${api}/repos/${repository}/pulls/${Number(candidate.number)}`,
+        { headers }
+      );
+      if (!detailResponse.ok) continue;
+      const detail = await detailResponse.json();
+      if (detail.merged_at && detail.base?.ref === "main") pullNumbers.push(Number(detail.number));
+    }
+  } else {
+    return null;
+  }
+
+  for (const number of [...new Set(pullNumbers)]) {
+    const commentsResponse = await fetchImpl(
+      `${api}/repos/${repository}/issues/${number}/comments?per_page=100`,
+      { headers }
+    );
+    if (!commentsResponse.ok) continue;
+    const comments = await commentsResponse.json();
+    const ownerComment = comments.find(comment =>
+      comment.user?.login === ownerLogin && String(comment.body ?? "").includes(MAINTENANCE_APPROVAL_QUOTE)
+    );
+    if (ownerComment) return { authorLogin: ownerComment.user.login, ownerLogin, body: ownerComment.body };
+  }
+  return null;
+}
+
 async function findOwnerMaintenanceApproval() {
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
   const repository = process.env.GITHUB_REPOSITORY;
   const eventPath = process.env.GITHUB_EVENT_PATH;
   if (!token || !repository || !eventPath || !fs.existsSync(eventPath)) return null;
-  const event = readJson(eventPath);
-  const pullNumber = event.pull_request?.number;
-  if (!pullNumber) return null;
-  const api = process.env.GITHUB_API_URL || "https://api.github.com";
-  const headers = { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28" };
-  const [repoResponse, commentsResponse] = await Promise.all([
-    fetch(`${api}/repos/${repository}`, { headers }),
-    fetch(`${api}/repos/${repository}/issues/${pullNumber}/comments?per_page=100`, { headers })
-  ]);
-  if (!repoResponse.ok || !commentsResponse.ok) return null;
-  const ownerLogin = (await repoResponse.json()).owner?.login;
-  const comments = await commentsResponse.json();
-  const ownerComment = comments.find(comment =>
-    comment.user?.login === ownerLogin && String(comment.body ?? "").includes(MAINTENANCE_APPROVAL_QUOTE)
-  );
-  return ownerComment ? { authorLogin: ownerComment.user.login, ownerLogin, body: ownerComment.body } : null;
+  return findOwnerMaintenanceApprovalForEvent({
+    event: readJson(eventPath),
+    repository,
+    token,
+    api: process.env.GITHUB_API_URL || "https://api.github.com"
+  });
 }
 
 export function newPortalWarningUntil(entry) {
