@@ -161,5 +161,11 @@
     "Do not change Firestore rules, secrets, environment variables, SMTP settings, Worker bindings, credentials or branch protection.",
     "Do not set Completed directly; only the existing normal finalisation flow may set Completed after every required step succeeds.",
     "Do not bypass branch protection, required checks, portal-protection checks or production deployment approvals."
-  ]
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:19:00Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }
