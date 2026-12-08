@@ -171,7 +171,8 @@ jobs:
               ESIGN_MODULE_ENABLED: "true",
               CLOUDFLARE_AUTH_FUNCTIONS_ENABLED: "true",
               IRPA_PRODUCTION_CUTOVER: "true",
-              IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS: "false",
+              IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true",
+              IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS: "true",
               IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS: "",
               SMTP_HOST: "mail.irpa.or.tz",
               SMTP_PORT: "465",
@@ -208,8 +209,9 @@ jobs:
           if (c.vars?.ESIGN_MODULE_ENABLED !== "true") throw new Error("Production e-signature flag is not exactly true. Deployment blocked.");
           if (c.vars?.CLOUDFLARE_AUTH_FUNCTIONS_ENABLED !== "true") throw new Error("Production Cloudflare authentication cutover flag is not exactly true. Deployment blocked.");
           if (c.vars?.IRPA_PRODUCTION_CUTOVER !== "true") throw new Error("Explicit production cutover marker is missing. Deployment blocked.");
-          if (c.vars?.IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS !== "false") throw new Error("Shared document V2 must remain disabled in this production release.");
-          if (c.vars?.IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS !== "") throw new Error("Shared document canary UID allowlist must be empty in this production release.");
+          if (c.vars?.IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS !== "true") throw new Error("Shared document V2 must be explicitly enabled for this approved all-users release.");
+          if (c.vars?.IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS !== "true") throw new Error("Shared document V2 all-users mode must be explicitly enabled.");
+          if (c.vars?.IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS !== "") throw new Error("Shared document canary UID allowlist must be empty in all-users mode.");
           if (c.vars?.IRPA_STAGING_CRYPTO_TEST_MODE === "true") throw new Error("Staging-only signing-token return mode is forbidden in production. Deployment blocked.");
           const kv = Array.isArray(c.kv_namespaces) ? c.kv_namespaces : [];
           if (kv.length !== 1 || kv[0]?.binding !== "DRIVE_KV" || !/^[a-f0-9]{32}$/.test(String(kv[0]?.id || ""))) {
@@ -254,7 +256,7 @@ jobs:
           command: >-
             deploy --keep-vars --var GIT_SHA:${{ github.sha }} --var ESIGN_MODULE_ENABLED:true
             --var CLOUDFLARE_AUTH_FUNCTIONS_ENABLED:true --var IRPA_PRODUCTION_CUTOVER:true
-            --var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false --var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:
+            --var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:true --var IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:true --var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:
 
       - name: Record production Worker deployment ID and version
         id: production-worker-version
@@ -341,7 +343,7 @@ jobs:
           echo "$headers" | grep -i '^access-control-allow-headers:' | grep -qi 'authorization'
 
       - name: Roll back Worker immediately if production gate fails
-        if: failure() && steps.verify-production-gateway.outcome == 'failure' && env.PRODUCTION_WORKER_ROLLBACK_VERSION != ''
+        if: failure() && env.PRODUCTION_WORKER_ROLLBACK_VERSION != ''
         working-directory: drive-gateway
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -350,7 +352,8 @@ jobs:
           set -euo pipefail
           echo "Rolling production Worker back to $PRODUCTION_WORKER_ROLLBACK_VERSION"
           npx wrangler versions deploy "$PRODUCTION_WORKER_ROLLBACK_VERSION" --name irpa-google-drive-gateway
-          curl --fail --silent --show-error --retry 5 --retry-delay 2             https://irpa-google-drive-gateway.irpa-governance.workers.dev/health
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 https://irpa-google-drive-gateway.irpa-governance.workers.dev/health -o /tmp/rollback-health.json
+          node -e 'const h=require("/tmp/rollback-health.json");if(h.ok!==true||h.documentPathwayV2Enabled!==false||h.documentPathwayV2CanaryCount!==0)process.exit(1);console.log(JSON.stringify({rollbackV2:h.documentPathwayV2Enabled,rollbackCanaryCount:h.documentPathwayV2CanaryCount}));'
           echo
 
       - name: Verify migrated authentication runtime is live
