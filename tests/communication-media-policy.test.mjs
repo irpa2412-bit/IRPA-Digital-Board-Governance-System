@@ -439,7 +439,9 @@ test("production Worker deployments stamp and verify the exact deployed commit",
  assert.ok(gatewayDeploy.includes("--var GIT_SHA:${{ github.sha }}"));
  const healthVerifier=read("../drive-gateway/scripts/verify-production-health.mjs");
  assert.ok(gatewayDeploy.includes("scripts/verify-production-health.mjs"));
- assert.ok(gatewayDeploy.includes("if: failure() && env.PRODUCTION_WORKER_ROLLBACK_VERSION != ''"), "any failure after rollback-version capture must restore the Gateway Worker");
+ assert.ok(gatewayDeploy.includes("if: failure()"), "any production gate failure must trigger rollback");
+ assert.ok(gatewayDeploy.includes('--var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false"'), "Gateway rollback must explicitly disable V2");
+ assert.ok(gatewayDeploy.includes("VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS=false"), "Gateway rollback must rebuild the frontend with V2 disabled");
  assert.ok(healthVerifier.includes("timeoutMs = 300_000"));
  assert.ok(healthVerifier.includes("intervalMs = 15_000"));
  assert.ok(healthVerifier.includes("health?.commit !== expectedCommit"));
