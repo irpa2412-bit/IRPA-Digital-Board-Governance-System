@@ -688,7 +688,7 @@ test("recovery queue reads Firestore signatureEnvelopes and filters non-admin ow
     return null;
   };
   f.ctx.firestore={
-    list:async collection=>collection==="signatureEnvelopes"?[candidate,other]:[],
+    listOwned:async(collection,ownerUid)=>collection==="signatureEnvelopes"?[candidate,other].filter(row=>row.ownerUid===ownerUid):[],
     get:async(collection,id)=>collection==="signatureEnvelopes"&&id===envelopeId?candidate:collection==="documents"&&id===document.id?document:null
   };
   const queue=await getRecoveryQueue(f.ctx,{uid:f.user.uid},{recordAccess:false});
