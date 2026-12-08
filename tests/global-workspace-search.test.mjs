@@ -46,14 +46,17 @@ test("search roller has responsive styling, visible focus and readable text", ()
   assert.doesNotMatch(styles, /font-size:\s*(?:[0-9]|1[01])px/);
 });
 
-test("search is placed in the persistent blue top header, outside the weather/dashboard heading row", () => {
-  const mount = app.indexOf('<div className="topbar-search-row"><GlobalWorkspaceSearch');
-  const heading = app.indexOf('<div className="topbar-heading-row">', mount);
-  assert.ok(mount >= 0 && heading > mount, "search must be a sibling row before the title/weather row");
-  assert.match(app, /\.topbar-search-row/);
-  assert.match(styles, /color:#e8f4ff/);
-  assert.match(styles, /\.irpa-global-search-mobile-toggle/);
-  assert.doesNotMatch(app.slice(heading, app.indexOf('</header>', heading)), /<GlobalWorkspaceSearch/);
+test("search is mounted inside the shared sticky title pane below the PWA status/install strip", () => {
+  const heading = app.indexOf('<div className="topbar-heading-row">');
+  const search = app.indexOf('<GlobalWorkspaceSearch modules={modules} onNavigate={requestDataGate}/>', heading);
+  const authority = app.indexOf('<div className="topbar-access-category">', heading);
+  assert.ok(heading >= 0 && search > heading && authority > search, "search must be inside the shared title pane after the title and before access metadata");
+  assert.doesNotMatch(app, /topbar-search-row/);
+  assert.match(styles, /position:sticky!important;top:0!important;z-index:12000!important/);
+  assert.match(styles, /overflow:visible!important/);
+  assert.match(styles, /grid-template-areas:"title authority weather" "search search search"/);
+  assert.match(styles, /grid-template-areas:"title" "authority" "weather" "search"/);
+  assert.match(styles, /irpa-global-search-results\{z-index:13000/);
 });
 
 test("search supports global slash and Ctrl+K focus shortcuts", () => {
