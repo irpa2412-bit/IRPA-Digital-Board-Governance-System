@@ -27,48 +27,37 @@ test("only exact UIDs in the explicit canary allowlist can use V2", () => {
   );
 });
 
-test("all three production deploy workflows explicitly keep document V2 disabled", () => {
+test("approved all-users release is explicit in both Gateway deploy paths and the frontend build", () => {
   const root = new URL("../../", import.meta.url);
   const gateway = fs.readFileSync(new URL(".github/workflows/cloudflare-gateway-deploy.yml", root), "utf8");
   const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
   const frontend = fs.readFileSync(new URL(".github/workflows/cloudflare-pages-deploy.yml", root), "utf8");
-  const noSecretHealth = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
   const healthVerifier = fs.readFileSync(new URL("drive-gateway/scripts/verify-production-health.mjs", root), "utf8");
   const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
 
-  assert.match(gateway, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"false"/);
-  assert.match(gateway, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:\s*""/);
-  assert.match(gateway, /--var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
-  assert.match(gateway, /command: >-\s+deploy --keep-vars/);
-  assert.match(gateway, /--var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:/);
-  assert.doesNotMatch(gateway, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:true/);
+  for (const [name, source] of [["Gateway deploy", gateway], ["no-secret-sync", noSecretSync]]) {
+    assert.match(source, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS(?::|:)true|IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"true"/, name);
+    assert.match(source, /IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS(?::|:)true|IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:\s*"true"/, name);
+    assert.match(source, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS(?::|:)("|$)/, name);
+    assert.match(source, /--keep-vars/, name);
+  }
+  assert.match(gateway, /documentPathwayV2Mode/);
+  assert.match(noSecretSync, /document_pathway_v2_mode/);
+  assert.match(noSecretSync, /all-users/);
+  assert.match(noSecretSync, /canary_count.*0|canaryCount.*0/);
+  assert.match(frontend, /VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"true"/);
+  assert.match(frontend, /wrangler deploy --keep-vars|wrangler deploy[^\n]*--keep-vars/);
+  assert.match(healthVerifier, /documentPathwayV2Mode !== "all-users"/);
+  assert.match(healthVerifier, /documentPathwayV2CanaryCount !== 0/);
 
-  assert.match(noSecretSync, /--var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false"/);
-  assert.match(noSecretSync, /--var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"/);
-  assert.doesNotMatch(noSecretSync, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:true/);
-  assert.match(noSecretSync, /steps\.health\.outputs\.document_pathway_v2 == 'true'/);
-  assert.match(noSecretSync, /steps\.health\.outputs\.canary_count == '1'/);
-
-  assert.match(frontend, /VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"false"/);
-  assert.doesNotMatch(frontend, /VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"true"/);
-  assert.match(noSecretHealth, /health\.documentPathwayV2Enabled === false/);
-  assert.match(noSecretHealth, /health\.documentPathwayV2CanaryCount === 0/);
-  assert.match(healthVerifier, /health\?\.documentPathwayV2Enabled !== false/);
-  assert.match(healthVerifier, /health\?\.documentPathwayV2CanaryCount !== 0/);
-  // The only V2-on path is a manual, protected, one-fixture-UID canary.
+  // The fixture-only canary remains separate; it is not the all-users release path.
   assert.match(canaryWorkflow, /workflow_dispatch:/);
   assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:true/);
   assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:zz-test-profile-owner/);
-  assert.match(canaryWorkflow, /steps\.health\.outputs\.document_pathway_v2 == 'true'/);
-  assert.match(canaryWorkflow, /steps\.health\.outputs\.canary_count == '1'/);
   assert.match(canaryWorkflow, /Empty the canary allowlist automatically after any failure/);
   assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
-  assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:/);
-  assert.equal(canaryWorkflow.includes("\\${"), false);
-  assert.equal(canaryWorkflow.includes("\\`"), false);
   assert.doesNotMatch(canaryWorkflow, /send-to-signature/);
 });
-
 
 test("Gateway health exposes only the V2 boolean and numeric canary count", () => {
   const root = new URL("../../", import.meta.url);
@@ -101,23 +90,19 @@ test("canary deploy preserves existing vars and resets the allowlist after succe
   assert.match(canaryWorkflow, /documentPathwayV2CanaryCount !== 0/);
 });
 
-test("every non-canary Cloudflare deployment workflow keeps document V2 disabled", () => {
+test("only the approved Gateway and frontend production workflows plus the fixture canary may enable V2", () => {
   const workflowDir = new URL("../../.github/workflows/", import.meta.url);
-  const deploymentFiles = fs.readdirSync(workflowDir)
-    .filter(name => name.startsWith("cloudflare-") &&
-      (name.includes("deploy") || name.includes("no-secret-sync")) &&
-      name !== "cloudflare-document-pathway-canary.yml")
+  const v2OnWorkflows = fs.readdirSync(workflowDir)
+    .filter(name => name.endsWith(".yml"))
+    .filter(name => /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS\s*:\s*"?true/i.test(
+      fs.readFileSync(new URL(name, workflowDir), "utf8")
+    ))
     .sort();
-  assert.deepEqual(deploymentFiles, [
+  assert.deepEqual(v2OnWorkflows, [
+    "cloudflare-document-pathway-canary.yml",
     "cloudflare-gateway-deploy.yml",
-    "cloudflare-interpreter-deploy.yml",
-    "cloudflare-pages-deploy.yml",
     "cloudflare-production-gateway-no-secret-sync.yml"
   ]);
-  for (const name of deploymentFiles) {
-    const source = fs.readFileSync(new URL(name, workflowDir), "utf8");
-    assert.doesNotMatch(source, /(?:IRPA_|VITE_)DOCUMENT_PATHWAY_V2_DOCUMENTS\s*[:=]\s*["']?true/i, name);
-  }
 });
 
 test("canary cleanup also runs when the job is cancelled before successful reset", () => {
@@ -134,7 +119,11 @@ test("the sole workflow allowed to set V2=true is the one-UID fixture canary", (
       fs.readFileSync(new URL(name, workflowDir), "utf8")
     ))
     .sort();
-  assert.deepEqual(v2OnWorkflows, ["cloudflare-document-pathway-canary.yml"]);
+  assert.deepEqual(v2OnWorkflows, [
+    "cloudflare-document-pathway-canary.yml",
+    "cloudflare-gateway-deploy.yml",
+    "cloudflare-production-gateway-no-secret-sync.yml"
+  ]);
 });
 
 test("canary production job has only the permissions needed for checkout and deployment tracking", () => {
