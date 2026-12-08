@@ -3,8 +3,25 @@ import assert from "node:assert/strict";
 import { authorizeSharedDocumentCategory, createSharedDocumentPathway } from "../src/sharedDocumentPathway.mjs";
 import { withLegacyDocumentFallback } from "../../src/firebase/sharedDocumentPathwayFallback.mjs";
 
-const testEnv = Object.freeze({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"u1"});
+const testEnv = Object.freeze({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:""});
 const identity=(actorType="PERSONAL_PROFILE",roles=[],department="")=>({uid:"u1",email:"u@example.invalid",actorType,roles,department,unit:""});
+test("explicit all-users mode allows every activated identity only with an empty canary list", async () => {
+  const { documentPathwayFlags } = await import("../src/documentPathwayFlags.mjs");
+  const allUsers = documentPathwayFlags({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:""});
+  assert.equal(allUsers.mode,"all-users");
+  assert.equal(allUsers.canaryCount,0);
+  assert.equal(allUsers.allowsUid("profile-owner-a"),true);
+  assert.equal(allUsers.allowsUid("profile-owner-b"),true);
+  assert.equal(allUsers.allowsUid(""),false);
+  assert.equal(allUsers.allowsUid("   "),false);
+  const malformed = documentPathwayFlags({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"uid-a"});
+  assert.equal(malformed.mode,"misconfigured");
+  assert.equal(malformed.allowsUid("uid-a"),false);
+  const noMode = documentPathwayFlags({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:""});
+  assert.equal(noMode.mode,"misconfigured");
+  assert.equal(noMode.allowsUid("any-user"),false);
+});
+
 test("role x category matrix: profile owners can upload ordinary categories only",()=>{
   const cases=[
     [identity(),{classification:"Internal",archiveCategory:"Administrative Documents",documentType:"Administrative"},true],
@@ -85,4 +102,29 @@ test("feature flag on selects v2; flag off invokes the legacy route and never re
     ()=>withLegacyDocumentFallback(async()=>{const error=new Error("disabled");error.status=404;throw error;},async()=>null),
     /legacy document pathway returned no result/i
   );
+});
+
+test("all-users eligibility does not grant restricted-category authorization", async () => {
+  const { documentPathwayFlags } = await import("../src/documentPathwayFlags.mjs");
+  const flags = documentPathwayFlags({
+    IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true",
+    IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS: "true",
+    IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS: ""
+  });
+  const profileOwner = identity("PERSONAL_PROFILE", []);
+  assert.equal(flags.mode, "all-users");
+  assert.equal(flags.allowsUid(profileOwner.uid), true);
+
+  const restrictedCategories = [
+    { input: { classification: "Restricted", archiveCategory: "Administrative Documents", documentType: "Administrative" }, code: "CATEGORY_RESTRICTED" },
+    { input: { classification: "Internal", archiveCategory: "Administrator Documents", documentType: "Administrator" }, code: "CATEGORY_ADMINISTRATOR" },
+    { input: { classification: "Internal", archiveCategory: "Finance Documents", documentType: "Finance" }, code: "CATEGORY_FINANCE" },
+    { input: { classification: "Internal", archiveCategory: "Procurement Documents", documentType: "Procurement" }, code: "CATEGORY_PROCUREMENT" },
+    { input: { classification: "Confidential", archiveCategory: "Research Documents", documentType: "Research Archive" }, code: "CATEGORY_RESEARCH" }
+  ];
+  for (const item of restrictedCategories) {
+    const result = authorizeSharedDocumentCategory(profileOwner, item.input);
+    assert.equal(result.allowed, false, JSON.stringify(item.input));
+    assert.equal(result.code, item.code, JSON.stringify(item.input));
+  }
 });

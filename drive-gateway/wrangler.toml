@@ -24,6 +24,9 @@ IRPA_PRODUCTION_CUTOVER = "true"
 IRPA_WORKER_NAME = "irpa-google-drive-gateway"
 IRPA_WORKER_ENVIRONMENT = "production"
 IRPA_ENVIRONMENT = "production"
+IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS = "true"
+IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS = "true"
+IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS = ""
 
 [[kv_namespaces]]
 binding = "DRIVE_KV"
