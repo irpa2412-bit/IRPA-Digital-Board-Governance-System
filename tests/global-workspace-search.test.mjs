@@ -53,8 +53,8 @@ test("search is mounted in the sticky global navigation bar between clock and se
 test("shared hero spans the content width independently of the compact search pane", () => {
   assert.ok(layoutCss.includes(".main-area>main.content-area"));
   assert.ok(styles.includes("width:100%!important"));
-  assert.ok(heroCss.includes("max-width:none!important"));
-  assert.ok(heroCss.includes("minmax(280px,360px)!important"));
+  assert.ok(styles.includes("max-width:none!important"));
+  assert.ok(styles.includes("minmax(280px,360px)!important"));
   assert.ok(styles.includes("title weather authority"));
   const heroStart = app.indexOf('<div className="topbar-heading-row">');
   const heroEnd = app.indexOf("</header>", heroStart);
