@@ -513,3 +513,81 @@ test("primary administrator custom claim signs in and reaches every registered p
   expect(completedExternalRequests, "primary-admin emulator fixture must not complete external/production requests").toEqual([]);
   expect(pageErrors, "primary-admin portal sweep must not produce uncaught runtime errors").toEqual([]);
 });
+
+
+// Documents pathway canary UI coverage: V2 404s for a non-canary identity,
+// then the unchanged legacy lifecycle route receives the upload.
+async function exerciseDocumentsLegacyFallback(page, scenario) {
+  const sharedCalls = [];
+  const legacyCalls = [];
+  await page.route("**/api/shared-documents/list", async route => route.fulfill({
+    status: 404, contentType: "application/json",
+    body: JSON.stringify({ok:false,code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY"})
+  }));
+  await page.route("**/api/shared-documents/upload", async route => {
+    sharedCalls.push(route.request().postDataJSON());
+    await route.fulfill({
+      status: 404, contentType: "application/json",
+      body: JSON.stringify({ok:false,code:"SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY"})
+    });
+  });
+  await page.route("**/api/document-lifecycle/list", async route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ok:true,documents:[]})
+  }));
+  await page.route("**/api/document-lifecycle/upload", async route => {
+    legacyCalls.push(route.request().postDataJSON());
+    await route.fulfill({
+      status: 201, contentType: "application/json",
+      body: JSON.stringify({ok:true,documentId:"LIFE-BROWSER-FIXTURE",reference:"IRPA-DOC-BROWSER",status:"WORKING",requestId:"browser-fixture-request"})
+    });
+  });
+
+  await page.setViewportSize({width:1440,height:900});
+  await page.addInitScript(() => {
+    sessionStorage.setItem("irpaDataEnvironment","TRIAL");
+    sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
+    sessionStorage.setItem("irpaActualDataAccessVerified","false");
+  });
+  await page.goto("/?adminModule=Documents");
+  await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
+  await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
+  await page.getByRole("button",{name:"Sign In Securely"}).click();
+  await expect(page.locator(".topbar h2")).toContainText("Documents",{timeout:45000});
+  await expect(page.getByText("Documents Workspace")).toBeVisible({timeout:30000});
+  const fieldGate=page.locator("[data-irpa-field-gate]");
+  if(await fieldGate.count()){
+    await fieldGate.getByRole("radio",{name:/Documents, correspondence and files/}).check();
+    await fieldGate.getByRole("radio",{name:/Trial data/}).check();
+    await fieldGate.getByRole("button",{name:"Confirm environment and continue"}).click();
+    await expect(fieldGate).toHaveCount(0);
+  }
+  await page.getByRole("button",{name:"Upload Document",exact:true}).click();
+  await expect(page.getByText("Shared document upload")).toBeVisible({timeout:15000});
+  const form=page.locator(".shared-document-pathway form");
+  await form.locator("input").nth(0).fill("Documents pathway browser fixture");
+  await form.locator("select").nth(0).selectOption(scenario.documentType);
+  await form.locator("select").nth(1).selectOption(scenario.archiveCategory);
+  await form.locator("select").nth(2).selectOption(scenario.classification);
+  await form.locator('input[type="file"]').setInputFiles({
+    name:"ZZ-TEST-DOC-browser.pdf",mimeType:"application/pdf",
+    buffer:Buffer.from("%PDF-1.4\\n1 0 obj<</Type/Catalog>>endobj\\n%%EOF\\n")
+  });
+  await form.getByRole("button",{name:"Upload with shared pathway"}).click();
+  await expect.poll(()=>sharedCalls.length,{timeout:20000}).toBe(1);
+  await expect.poll(()=>legacyCalls.length,{timeout:20000}).toBe(1);
+  expect(legacyCalls[0].documentType).toBe(scenario.documentType);
+  expect(legacyCalls[0].archiveCategory).toBe(scenario.archiveCategory);
+  expect(legacyCalls[0].classification).toBe(scenario.classification);
+  expect(legacyCalls[0].recordOrigin).toBe("TRIAL");
+  await expect(page.locator(".shared-document-pathway")).toHaveCount(0);
+}
+
+for (const scenario of [
+  {label:"Document Lifecycle upload",documentType:"Other",archiveCategory:"Administrative Documents",classification:"Internal"},
+  {label:"Policies and Strategic Plans",documentType:"Policy and Strategic Plan",archiveCategory:"Policies and Strategic Plans",classification:"Confidential"},
+  {label:"Research Archive",documentType:"Research Archive",archiveCategory:"Research Documents",classification:"Confidential"}
+]) {
+  test("Documents portal "+scenario.label+" uses the legacy route after a non-canary V2 404",async({page})=>{
+    await exerciseDocumentsLegacyFallback(page,scenario);
+  });
+}
