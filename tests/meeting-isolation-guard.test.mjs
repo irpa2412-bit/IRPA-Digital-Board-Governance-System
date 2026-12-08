@@ -587,9 +587,12 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
   assert.match(guard, /const contrastStandardRepair =/);
   assert.match(guard, /contrastStandardRepair && contrastStandardRepairPaths\.has\(path\)/);
   assert.match(guard, /!contrastStandardRepair/);
+  assert.match(guard, /"gis-mapping"/, "GIS Mapping must be included as the eighth contrast owner");
+  assert.match(guard, /const contrastOwnerDocs = contrastOwnerSlugs\.flatMap\(slug => \[/);
+  assert.match(guard, /\`docs\/portal-protection\/windows\/\$\{slug\}\.json\`/);
+  assert.match(guard, /\`docs\/portal-protection\/records\/\$\{slug\}\.json\`/);
+  assert.match(guard, /\.\.\.contrastOwnerDocs/);
   for (const path of [
-    "docs/portal-protection/records/gis-mapping.json",
-    "docs/portal-protection/windows/gis-mapping.json",
     "src/App.jsx", "src/firebase/auth.js", "src/styles/tokens.css",
     "tests/working-relationship-portal-integration.test.mjs"
   ]) assert.ok(guard.includes(`"${path}"`) || guard.includes("`" + path + "`"), `missing contrast repair path: ${path}`);
