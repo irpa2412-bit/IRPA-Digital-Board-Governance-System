@@ -398,5 +398,11 @@
       "trigger": "Existing Meeting Portal pull_request path filter",
       "scope": "Documentation-only trigger after flag-safety deployment and Gateway health verification. No Meeting Portal source, shared upload interface, policy, permissions, roles, Firestore rules, or baseline evidence changes."
     }
-  ]
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:18:30Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }
