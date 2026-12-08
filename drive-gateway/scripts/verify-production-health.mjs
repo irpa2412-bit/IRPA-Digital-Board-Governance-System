@@ -3,8 +3,8 @@ import { pathToFileURL } from "node:url";
 export async function verifyHealth({
   fetchImpl = fetch,
   expectedCommit = process.env.EXPECTED_WORKER_COMMIT,
-  timeoutMs = 180_000,
-  intervalMs = 5_000,
+  timeoutMs = 300_000,
+  intervalMs = 15_000,
   sleepImpl = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   now = () => Date.now(),
   onAttempt = (attempt, detail) => console.log(`Health attempt ${attempt}: ${detail}`),
@@ -23,12 +23,13 @@ export async function verifyHealth({
       const health = await response.json();
       if (health?.ok !== true) throw new Error("Health response did not report ok:true.");
       if (health?.storageProvider !== "Google Drive") throw new Error("Health response storage provider mismatch.");
-      if (health?.documentPathwayV2Enabled !== false) throw new Error("Document V2 must be disabled in the standard production deployment.");
-      if (health?.documentPathwayV2CanaryCount !== 0) throw new Error("Document V2 canary UID count must be zero in the standard production deployment.");
+      if (health?.documentPathwayV2Enabled !== true) throw new Error("Document V2 must be enabled for the all-users production release.");
+      if (health?.documentPathwayV2Mode !== "all-users") throw new Error("Document V2 mode must be exactly all-users.");
+      if (health?.documentPathwayV2CanaryCount !== 0) throw new Error("Document V2 canary UID count must be zero in all-users mode.");
       if (health?.commit !== expectedCommit) {
         throw new Error(`Commit mismatch: expected ${expectedCommit}; received ${String(health?.commit)}.`);
       }
-      onAttempt(attempt, `verified commit ${health.commit}; document V2=false; canary UID count=0`);
+      onAttempt(attempt, `observed commit=${health.commit}, V2=${health.documentPathwayV2Enabled}, mode=${health.documentPathwayV2Mode}, canaryCount=${health.documentPathwayV2CanaryCount}; expected commit=${expectedCommit}, V2=true, mode=all-users, canaryCount=0`);
       return { attempts: attempt, commit: health.commit };
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
