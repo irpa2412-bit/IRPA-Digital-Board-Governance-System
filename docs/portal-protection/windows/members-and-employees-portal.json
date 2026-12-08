@@ -29,6 +29,7 @@
     "docs/portal-protection/records/members-and-employees-portal.json",
     "docs/portal-protection/windows/members-and-employees-portal.json",
     "src/components/SharedDocumentUpload.jsx",
+    "src/styles/portal-readability-standard.css",
     "src/firebase/auth.js",
     "src/styles/tokens.css"
   ],
