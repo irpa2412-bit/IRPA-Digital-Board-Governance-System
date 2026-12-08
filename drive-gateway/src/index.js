@@ -4176,14 +4176,43 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
 async function recordDocumentLifecycleFailure(env, claims, documentId, action, details = {}) {
   const firebaseToken = await getFirestoreAdminAccessToken(env);
   const base = `projects/${getFirebaseProjectId(env)}/databases/(default)/documents`;
+  let failureRecordId = null;
+  let failureRecordStatus = "NOT_PROVIDED";
+  if (details.failureRecordFields && action === "UPLOAD") {
+    const recordResponse = await fetch(`https://firestore.googleapis.com/v1/${base}/documents?documentId=${encodeURIComponent(String(documentId))}`, {
+      method: "POST",
+      headers: {"Authorization": `Bearer ${firebaseToken}`, "Content-Type": "application/json"},
+      body: JSON.stringify({fields: details.failureRecordFields})
+    });
+    if (recordResponse.ok) {
+      failureRecordId = String(documentId);
+      failureRecordStatus = "CREATED";
+    } else if (recordResponse.status === 409) {
+      // Never patch or replace an existing document record; retain a separate append-only failure sidecar.
+      const sidecarId = `upload-failure-${Date.now()}-${crypto.randomUUID().slice(0, 12)}`;
+      const sidecarResponse = await fetch(`https://firestore.googleapis.com/v1/${base}/documentUploadFailures?documentId=${encodeURIComponent(sidecarId)}`, {
+        method: "POST",
+        headers: {"Authorization": `Bearer ${firebaseToken}`, "Content-Type": "application/json"},
+        body: JSON.stringify({fields: details.failureRecordFields})
+      });
+      if (!sidecarResponse.ok) throw new Error(`Unable to append document upload failure sidecar (HTTP ${sidecarResponse.status}).`);
+      failureRecordId = sidecarId;
+      failureRecordStatus = "SIDECAR_CREATED_EXISTING_RECORD_PRESERVED";
+    } else {
+      throw new Error(`Unable to create uploadFailed document record (HTTP ${recordResponse.status}).`);
+    }
+  }
   const auditId = `lifecycle-failure-${Date.now()}-${crypto.randomUUID().slice(0, 12)}`;
+  const auditDetails = Object.fromEntries(Object.entries(details).filter(([key]) => key !== "failureRecordFields"));
+  auditDetails.failureRecordStatus = failureRecordStatus;
+  auditDetails.failureRecordId = failureRecordId || "";
   const auditFields = {
     action: {stringValue: `DOCUMENT_LIFECYCLE_${action}_FAILED`},
     collection: {stringValue: "documents"},
     recordId: {stringValue: String(documentId || "")},
     actorUid: {stringValue: String(claims?.user_id || "")},
     actorEmail: claims?.email ? {stringValue: String(claims.email)} : {nullValue: null},
-    details: {mapValue: {fields: Object.fromEntries(Object.entries(details).map(([key, value]) => [key, value == null ? {nullValue: null} : {stringValue: String(value).slice(0, 1000)}]))}},
+    details: {mapValue: {fields: Object.fromEntries(Object.entries(auditDetails).map(([key, value]) => [key, value == null ? {nullValue: null} : {stringValue: String(value).slice(0, 1000)}]))}},
     createdAt: {timestampValue: new Date().toISOString()}
   };
   const response = await fetch(`https://firestore.googleapis.com/v1/${base}/audit?documentId=${encodeURIComponent(auditId)}`, {
@@ -4192,7 +4221,7 @@ async function recordDocumentLifecycleFailure(env, claims, documentId, action, d
     body: JSON.stringify({fields: auditFields})
   });
   if (!response.ok) throw new Error(`Unable to persist the document lifecycle failure audit event (HTTP ${response.status}).`);
-  return {auditId};
+  return {auditId, failureRecordId, failureRecordStatus};
 }
 
 async function updateFirestoreDocument(env, path, firebaseToken, fields, updateMask) {

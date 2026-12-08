@@ -182,22 +182,31 @@ test("multipart body uses real CRLF separators and preserves binary payload",()=
   assert.equal(decoded.includes("\\r\\n"),false);
 });
 
-test("upload rolls back Drive file when atomic document/audit commit fails",async()=>{
+test("upload failure preserves Drive object and appends retryable uploadFailed metadata",async()=>{
   const state={docs:{},writes:[],deletedFiles:[],failAudit:true};
   const router=createDocumentLifecycleRouter(makeDeps(state));
-  await assert.rejects(
-    router(req("/api/document-lifecycle/upload",{fileName:"test.pdf",contentType:"application/pdf",base64:btoa("test"),title:"Test document",documentType:"Other",archiveCategory:"Administrative Documents",classification:"Internal"}),env),
-    /simulated atomic document\/audit commit failure/
-  );
+  const failure=await router(req("/api/document-lifecycle/upload",{fileName:"test.pdf",contentType:"application/pdf",base64:btoa("test"),title:"Test document",documentType:"Other",archiveCategory:"Administrative Documents",classification:"Internal"}),env).then(()=>null,error=>error);
+  assert.ok(failure instanceof Error);
+  assert.equal(failure.status,500);
+  assert.equal(failure.code,"DOCUMENT_UPLOAD_FAILED");
+  assert.ok(failure.requestId);
   assert.deepEqual(state.writes,[]);
-  assert.deepEqual(state.deletedFiles,["/drive/v3/files/drive-upload-1"]);
+  assert.deepEqual(state.deletedFiles,[]);
   assert.equal(state.failureEvents.length,1);
   assert.match(state.failureEvents[0].documentId,/^LIFE-/);
   assert.equal(state.failureEvents[0].actorUid,"emp-1");
   assert.equal(state.failureEvents[0].action,"UPLOAD");
-  assert.equal(state.failureEvents[0].details.failureReason,"simulated atomic document/audit commit failure");
   assert.equal(state.failureEvents[0].details.driveFileId,"drive-upload-1");
-  assert.equal(state.failureEvents[0].details.rollbackStatus,"SUCCEEDED");
+  assert.equal(state.failureEvents[0].details.driveObjectPreserved,true);
+  assert.equal(state.failureEvents[0].details.retryAllowed,true);
+  const fields=state.failureEvents[0].details.failureRecordFields;
+  assert.equal(fields.uploadFailed.booleanValue,true);
+  assert.equal(fields.status.stringValue,"uploadFailed");
+  assert.equal(fields.uploadErrorCode.stringValue,"DOCUMENT_UPLOAD_FAILED");
+  assert.equal(fields.uploadRequestId.stringValue,failure.requestId);
+  assert.equal(fields.fileId.stringValue,"drive-upload-1");
+  assert.equal(fields.fileSize.integerValue,"4");
+  assert.equal(fields.sha256.stringValue,"9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08");
 });
 
 test("Research Officer can upload a Research Archive record into Research Documents",async()=>{
