@@ -1,6 +1,11 @@
 name: Authenticated Cross-Portal Browser Fixture
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/browser/**"
+      - ".github/workflows/authenticated-governance-browser-fixture.yml"
   pull_request:
     paths:
       - "src/styles/portal-readability-standard.css"
