@@ -16,7 +16,7 @@ export default defineConfig({
   webServer: {
     command: "npm run build && npm run preview -- --host 127.0.0.1 --port 4174 --strictPort",
     url: "http://127.0.0.1:4174/",
-    env: { VITE_USE_FIREBASE_EMULATORS: "true" },
+    env: { VITE_USE_FIREBASE_EMULATORS: "true", VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true" },
     reuseExistingServer: false,
     timeout: 180000
   }
