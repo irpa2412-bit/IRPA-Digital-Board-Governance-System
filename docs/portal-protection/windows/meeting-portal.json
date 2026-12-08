@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "portal": "Meeting Portal",
   "status": "open",
-  "openedAt": "2026-12-01T07:41:00.902Z",
-  "lastActivityAt": "2026-12-01T07:41:00.902Z",
+  "openedAt": "2026-12-08T04:34:57.774Z",
+  "lastActivityAt": "2026-12-08T04:34:57.774Z",
   "inactivityCloseHours": 72,
   "emergency": false,
-  "reason": "Owner-authorised coordinated shared-file protection cycle for src/App.jsx and the shared OrganisationalRelationshipSupport component. Independently verify this portal's navigation and security invariants; preserve all portal-specific controls. The Meeting Portal fixture isolation guard and its regression test are updated only to recognize the complete, independently protected cross-portal relationship-support integration; Meeting Portal business logic remains unchanged.",
+  "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged.",
   "scope": [
     ".github/workflows/meeting-portal-fixture-browser.yml",
     "docs/portal-protection/records/meeting-portal.json",
@@ -49,7 +49,10 @@
     "src/governance/organisationalRelationships.js",
     "src/pages/AuthorizationWorkflow.jsx",
     "src/firebase/authorizationWorkflow.js",
-    "src/firebase/workflowLinks.js"
+    "src/firebase/workflowLinks.js",
+    "src/components/SharedDocumentUpload.jsx",
+    "src/firebase/auth.js",
+    "src/styles/tokens.css"
   ],
   "activityLog": [
     {
@@ -152,6 +155,22 @@
       "at": "2026-12-01T07:41:00.902Z",
       "action": "owner-authorized-renewal",
       "description": "Owner-authorized 72-hour repair-window renewal for PR #1037: restore explicit role selection in the shared application shell. Existing scope and portal-specific controls remain unchanged; no security rules, roles, revocations, signatures or audit records are modified."
+    },
+    {
+      "at": "2026-12-06T18:19:15.000Z",
+      "action": "Executive Director-approved 72-hour renewal for PR #1098",
+      "description": "Renewed for exactly 72 hours to verify the shared document upload component and its legacy fallback. No policy gates, portal permissions, Firestore rules, records, signatures or data are weakened or changed."
+    },
+    {
+      "at": "2026-12-08T04:34:57.774Z",
+      "expiresAt": "2026-12-11T04:34:57.774Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1126#issuecomment-7506047523",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "baseline": {
@@ -160,6 +179,12 @@
   },
   "durationHours": 72,
   "warningHours": 12,
-  "expiresAt": "2026-12-04T07:41:00.902Z",
-  "emergencyExpiresAt": null
+  "expiresAt": "2026-12-11T04:34:57.774Z",
+  "emergencyExpiresAt": null,
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:18:30Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }

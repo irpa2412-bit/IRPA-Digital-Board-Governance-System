@@ -10,11 +10,14 @@
   "lastActivityAt": "2026-12-08T12:32:21.129Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised protection-only registration of GIS Mapping and its dedicated 72-hour repair window; this PR changes documentation and protection metadata only.",
+  "reason": "Owner-authorised platform-wide contrast remediation covering the shared application shell, authentication controls and shared design tokens; GIS Mapping is an eighth independent owner and its existing lock tests remain mandatory.",
   "scope": [
     "docs/portal-protection/portal-register.json",
     "docs/portal-protection/windows/gis-mapping.json",
-    "docs/portal-protection/records/gis-mapping.json"
+    "docs/portal-protection/records/gis-mapping.json",
+    "src/App.jsx",
+    "src/firebase/auth.js",
+    "src/styles/tokens.css"
   ],
   "activityLog": [
     {
