@@ -108,5 +108,5 @@ test("GIS Mapping is an independently protected owner of only its approved contr
   assert.ok(gisWindow.scope.includes(path),`GIS repair window omits ${path}`);
   assert.ok(gisRecord.declaration.files.includes(path),`GIS Change Record omits ${path}`);
  }
- assert.deepEqual(gisRecord.declaration.lockTests,["tests/gis-mapping-portal.test.mjs","tests/gis-plot-extractor.test.mjs","tests/gis-plot-extractor-files.test.mjs","tests/gis-workspace-integration.test.mjs"]);
+ assert.deepEqual(portalRegister.portals["GIS Mapping"].lockTests,["tests/gis-mapping-portal.test.mjs","tests/gis-plot-extractor.test.mjs","tests/gis-plot-extractor-files.test.mjs","tests/gis-workspace-integration.test.mjs"]);
 });
