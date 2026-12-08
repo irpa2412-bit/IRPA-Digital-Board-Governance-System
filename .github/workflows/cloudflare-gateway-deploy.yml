@@ -298,6 +298,28 @@ jobs:
           npm install
           npm run build
 
+      - name: Recheck rollback state immediately before Gateway deployment
+        env:
+          GIT_SHA: \${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          status="$(curl --silent --show-error --max-time 10 --output /tmp/gateway-predeploy-health.json --write-out '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health)"
+          test "$status" = "200"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const h = JSON.parse(fs.readFileSync("/tmp/gateway-predeploy-health.json", "utf8"));
+          if (h.ok !== true || h.environment === "staging" || !h.commit) throw new Error("GATEWAY_PREDEPLOY_HEALTH_INVALID");
+          if (h.commit === process.env.GIT_SHA && h.documentPathwayV2Enabled === false) {
+            throw new Error("RELEASE_ALREADY_ROLLED_BACK; refusing queued Gateway re-enable.");
+          }
+          if (h.commit === process.env.GIT_SHA &&
+              (h.documentPathwayV2Enabled !== true || h.documentPathwayV2Mode !== "all-users" || h.documentPathwayV2CanaryCount !== 0)) {
+            throw new Error("GATEWAY_PREDEPLOY_STATE_MISMATCH");
+          }
+          console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},expected:{commit:process.env.GIT_SHA,V2:true,mode:"all-users",canaryCount:0},action:"proceed"}));
+          NODE
+
       - name: Deploy production Worker — authorized cutover
         uses: cloudflare/wrangler-action@v3
         with:
