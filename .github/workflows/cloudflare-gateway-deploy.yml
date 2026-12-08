@@ -56,7 +56,7 @@ jobs:
             throw new Error("DOCUMENT_PATHWAY_RELEASE_CONFIG_INVALID");
           }
           fs.appendFileSync(process.env.GITHUB_OUTPUT,
-            "documents_v2=true\nmode=all-users\ncanary_uids=\nfrontend_v2=true\n");
+            "documents_v2=true\nmode=all-users\nall_users=true\ncanary_uids=\nfrontend_v2=true\n");
           console.log("Validated release config: Gateway V2=true, mode=all-users, canaryCount=0; frontend V2=true.");
           NODE
 
@@ -283,7 +283,7 @@ jobs:
           command: >-
             deploy --keep-vars --var GIT_SHA:${{ github.sha }} --var ESIGN_MODULE_ENABLED:true
             --var CLOUDFLARE_AUTH_FUNCTIONS_ENABLED:true --var IRPA_PRODUCTION_CUTOVER:true
-            --var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:${{ steps.pathway.outputs.documents_v2 }} --var IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:true --var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:${{ steps.pathway.outputs.canary_uids }}
+            --var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:${{ steps.pathway.outputs.documents_v2 }} --var IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:${{ steps.pathway.outputs.all_users }} --var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:${{ steps.pathway.outputs.canary_uids }}
 
       - name: Record production Worker deployment ID and version
         id: production-worker-version
