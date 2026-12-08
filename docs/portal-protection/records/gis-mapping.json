@@ -5,18 +5,24 @@
     "affectedPortals": [
       "GIS Mapping"
     ],
-    "reason": "Owner-authorised protection-only registration of GIS Mapping in the portal register, with a dedicated repair window and Change Record. No portal runtime files are changed by this PR.",
+    "reason": "Owner-authorised platform-wide contrast remediation. GIS Mapping is an eighth independent owner of the shared application shell, authentication controls and shared design tokens; its dedicated lock tests and exact baseline evidence remain mandatory.",
     "files": [
       "docs/portal-protection/portal-register.json",
       "docs/portal-protection/windows/gis-mapping.json",
-      "docs/portal-protection/records/gis-mapping.json"
+      "docs/portal-protection/records/gis-mapping.json",
+      "src/App.jsx",
+      "src/firebase/auth.js",
+      "src/styles/tokens.css"
     ],
-    "expectedEffect": "GIS Mapping source paths and its four existing GIS regression suites become an independently registered, protected portal with a dedicated 72-hour repair window and Change Record.",
+    "expectedEffect": "Apply the approved shared contrast-token corrections and explicit sign-in labels without changing GIS-specific source, data, map behaviour, permissions, Worker routes or Firestore rules. The synthetic audit identity remains build-scoped to the contrast workflow only.",
     "prohibitedChanges": [
       "Do not change GIS Mapping or any other portal source files in this PR.",
       "Do not change Worker routes, Firestore rules, deployment workflows, the protection policy or guard script.",
       "Do not alter another portal's register entry, window, Change Record, lock tests or permissions.",
-      "Do not merge or deploy this PR as part of this maintenance authorization."
+      "Do not merge or deploy this PR as part of this maintenance authorization.",
+      "Do not change GIS-specific runtime source, map data, GIS permissions, Worker routes or Firestore rules.",
+      "Do not introduce a synthetic identity, test credential or audit fixture into production builds.",
+      "Do not weaken any portal lock test, security gate or production deployment control."
     ]
   },
   "repairWindow": {
@@ -25,24 +31,43 @@
     "emergency": false
   },
   "baseline": {
-    "commit": "8845482f7433a012784b3bdc8bc93fbd5752c84a",
-    "rollbackCommit": "8845482f7433a012784b3bdc8bc93fbd5752c84a"
+    "commit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "rollbackCommit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
+    "evidencePullRequest": 1098
   },
   "validation": {
-    "baselineSmoke": "NOT_RUN — protection-only registration; no runtime files changed",
+    "baselineSmoke": "PASS",
     "portalSmoke": {
-      "GIS Mapping": "NOT_RUN — no GIS runtime files changed"
+      "GIS Mapping": "PASS"
     },
     "dependentSmoke": {},
-    "fullRegression": "NOT_RUN — protection-only registration; no runtime files changed",
-    "evidence": [],
+    "fullRegression": "PASS",
+    "evidence": [
+      "baseline smoke for GIS Mapping on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801",
+      "full regression for GIS Mapping on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320468",
+      "GIS Mapping portal smoke on exact baseline bc7104b4d2f57de9f61543d779e9b93ab9a47ab2: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/47787727921/job/146522320801"
+    ],
     "behaviourDifferences": [
-      "Protection metadata only: GIS Mapping is added to the portal register with its own window and Change Record; no runtime behaviour changes."
+      "The shared light-theme and blue-theme semantic token values improve text and placeholder contrast across shared application surfaces.",
+      "The sign-in email and password controls receive explicit programmatic labels; no sign-in, authentication or authorization decision changes.",
+      "The synthetic Administrator identity is enabled only in the contrast audit build and is not present in production builds."
     ]
   },
   "closure": {
     "closedAt": "",
     "updatedBaselineCommit": ""
   },
-  "portal": "GIS Mapping"
+  "portal": "GIS Mapping",
+  "renewals": [
+    {
+      "at": "2026-12-08T12:32:21.129Z",
+      "expiresAt": "2026-12-11T12:32:21.129Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1097#issuecomment-7517020553",
+      "command": "renew",
+      "reason": "platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized.",
+      "prNumber": null
+    }
+  ]
 }

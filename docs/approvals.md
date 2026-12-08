@@ -53,3 +53,5 @@ main
 main
 main
 main
+
+- 2026-12-08T12:32:21.129Z — GIS Mapping — RENEW GIS Mapping platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1097#issuecomment-7517020553 — expires 2026-12-11T12:32:21.129Z

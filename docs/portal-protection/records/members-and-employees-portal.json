@@ -6,14 +6,16 @@
     "affectedPortals": [
       "Members and Employees Portal"
     ],
-    "reason": "Executive Director-approved coordinated shared-file repair cycle for PR #1098. This portal independently verifies the shared document upload component while preserving its own authorization, data, workflow and governance boundaries.",
+    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
       "scripts/portal-protection-smoke.mjs",
-      "src/components/SharedDocumentUpload.jsx"
+      "src/components/SharedDocumentUpload.jsx",
+      "src/firebase/auth.js",
+      "src/styles/tokens.css"
     ],
-    "expectedEffect": "The shared upload component provides the additive shared Documents Pathway with explicit legacy fallback when its feature flag is off. This portal's existing identity checks, category permissions, data model, records, workflows and retention remain unchanged.",
+    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged.",
     "prohibitedChanges": [
       "Do not change another portal's internals.",
       "Do not weaken authentication, signing, invitation, deletion or deployment controls.",
@@ -23,7 +25,10 @@
       "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
       "Do not change scripts/portal-protection-check.mjs or any required gate.",
       "Do not change Firestore rules, authentication, role grants, signatures, audit history, retention, existing documents, envelopes or Drive objects.",
-      "Do not bypass required checks, portal lock tests, production canaries or rollback controls."
+      "Do not bypass required checks, portal lock tests, production canaries or rollback controls.",
+      "Do not alter portal-specific authorization, permissions, data models or business workflows.",
+      "Do not introduce a synthetic identity or audit fixture into production builds.",
+      "Do not weaken portal lock tests, security gates or production deployment controls."
     ],
     "lockTests": [
       "tests/org-structure-authority.test.mjs",
@@ -49,7 +54,10 @@
     "behaviourDifferences": [
       "The shared application shell exposes Meeting Portal navigation to all Members/Employees register identities independent of status or selected authority; no internal portal workflow or authorization boundary is changed.",
       "The cross-portal browser fixture isolation guard is a shared validation dependency and changes no runtime portal behavior.",
-      "A shared authenticated-shell panel exposes the independent working-relationship and reporting workflow across all portal contexts; it does not modify portal-specific authority, permissions or business logic."
+      "A shared authenticated-shell panel exposes the independent working-relationship and reporting workflow across all portal contexts; it does not modify portal-specific authority, permissions or business logic.",
+      "Shared light-theme and blue-theme semantic token values improve text and placeholder contrast.",
+      "Sign-in email and password controls receive explicit programmatic labels without changing authentication decisions.",
+      "Synthetic Administrator identity is enabled only in the contrast audit workflow build, never in production."
     ]
   },
   "renewals": [
