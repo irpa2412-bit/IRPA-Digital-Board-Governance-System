@@ -83,6 +83,8 @@ jobs:
           )"
           echo "PRODUCTION_WORKER_ROLLBACK_VERSION=$rollback"
           echo "PRODUCTION_WORKER_ROLLBACK_VERSION=$rollback" >> "$GITHUB_ENV"
+          echo "### Production Gateway Worker before deployment" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Version ID: $rollback" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Recover existing production bindings and prepare ESIGN_DO safely
         env:
