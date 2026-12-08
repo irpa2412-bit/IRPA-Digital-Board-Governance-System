@@ -586,5 +586,11 @@
         "tests/signature-firestore-diagnostics.test.mjs"
       ]
     }
-  ]
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:19:00Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }
