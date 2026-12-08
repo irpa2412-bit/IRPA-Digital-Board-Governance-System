@@ -75,7 +75,7 @@ export async function validateDocxPackage(input, { mammothConvertToHtml } = {}) 
       parser.parse(xml);
     }
     if (RELS_PART.test(name)) {
-      const source = name === "_rels/.rels" ? "" : name.replace(/\/\_rels\/([^/]+)\.rels$/, "/$1");
+      const source = name === "_rels/.rels" ? "" : name.replace(/\/_rels\/[^/]+\.rels$/, "/");
       const xml = await zip.file(name).async("string");
       const rel = /<Relationship\b([^>]*)\/?\s*>/g;
       let match;
@@ -127,3 +127,106 @@ export function validateDocxAnchorMap(anchors, mapping) {
 }
 
 export { escapeXml };
+
+
+function relationshipPartFor(part) {
+  const slash = part.lastIndexOf("/");
+  const dir = slash >= 0 ? part.slice(0, slash + 1) : "";
+  const file = part.slice(slash + 1);
+  return `${dir}_rels/${file}.rels`;
+}
+
+function makeDrawing(rId, docPrId) {
+  return `<w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="1905000" cy="476250"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:docPr id="${docPrId}" name="IRPA signer mark ${docPrId}"/><wp:cNvGraphicFramePr><a:graphicFrameLocks noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="${docPrId}" name="Signature ${docPrId}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="${rId}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1905000" cy="476250"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+}
+
+function replaceAnchorInParagraph(paragraph, tag, drawing, signerName, serverTime) {
+  const re = /<w:t\\b[^>]*>([\\s\\S]*?)<\\/w:t>/g;
+  const nodes = [];
+  let match;
+  while ((match = re.exec(paragraph))) nodes.push({ start: match.index, end: re.lastIndex, openEnd: paragraph.indexOf(">", match.index) + 1, text: decodeXml(match[1]) });
+  const combined = nodes.map(node => node.text).join("");
+  const start = combined.indexOf(tag);
+  if (start < 0 || combined.indexOf(tag, start + tag.length) >= 0) return null;
+  const finish = start + tag.length;
+  let offset = 0, inserted = false;
+  const edits = [];
+  for (const node of nodes) {
+    const nodeStart = offset, nodeEnd = offset + node.text.length;
+    const overlapStart = Math.max(start, nodeStart), overlapEnd = Math.min(finish, nodeEnd);
+    let nextText = node.text;
+    if (overlapStart < overlapEnd) {
+      const localStart = overlapStart - nodeStart, localEnd = overlapEnd - nodeStart;
+      nextText = node.text.slice(0, localStart) + node.text.slice(localEnd);
+    }
+    let insert = "";
+    if (!inserted && start >= nodeStart && start <= nodeEnd) {
+      insert = drawing + `<w:r><w:t xml:space="preserve"> ${escapeXml(signerName)} — ${escapeXml(serverTime)}</w:t></w:r>`;
+      inserted = true;
+    }
+    const original = paragraph.slice(node.start, node.end);
+    const open = original.slice(0, node.openEnd - node.start);
+    const close = "</w:t>";
+    const replacement = open + escapeXml(nextText) + close + insert;
+    edits.push({ start: node.start, end: node.end, replacement });
+    offset = nodeEnd;
+  }
+  if (!inserted) return null;
+  let output = paragraph;
+  for (const edit of edits.reverse()) output = output.slice(0, edit.start) + edit.replacement + output.slice(edit.end);
+  return output;
+}
+
+/**
+ * Apply exactly one mapped signature anchor. This function is deliberately
+ * single-event: the caller must persist the returned immutable version and
+ * append its hash to the existing envelope audit before accepting another signer.
+ */
+export async function applyDocxSignature(input, { tag, signaturePng, signerName, serverTime }) {
+  if (typeof tag !== "string" || !/^\\[\\[(SIGN|INITIAL):[^\\]\\r\\n]+\\]\\]$/.test(tag)) fail("A valid SIGN or INITIAL anchor is required.");
+  if (!signaturePng || !(signaturePng instanceof Uint8Array) || signaturePng.byteLength < 8 || signaturePng[0] !== 0x89 || signaturePng[1] !== 0x50) fail("A valid PNG signature image is required.");
+  if (!String(signerName || "").trim() || !String(serverTime || "").trim()) fail("Signer name and server time are required.");
+  const anchors = await inspectDocxAnchors(input);
+  const matches = anchors.filter(anchor => anchor.tag === tag);
+  if (matches.length !== 1) fail(matches.length ? `Duplicate signature anchor: ${tag}` : `Missing signature anchor: ${tag}`);
+  const anchor = matches[0];
+  const zip = await JSZip.loadAsync(input, { checkCRC32: true });
+  const partFile = zip.file(anchor.part);
+  let xml = await partFile.async("string");
+  const paragraphRe = /<w:p\\b[\\s\\S]*?<\\/w:p>/g;
+  let paragraph, found = false;
+  xml = xml.replace(paragraphRe, value => {
+    if (found) return value;
+    const changed = replaceAnchorInParagraph(value, tag, "", signerName, serverTime);
+    if (changed) { found = true; return changed; }
+    return value;
+  });
+  if (!found) fail(`Unable to safely locate anchor in ${anchor.part}`);
+  const rootOpen = xml.match(/<w:document\\b[^>]*>|<w:hdr\\b[^>]*>|<w:ftr\\b[^>]*>/);
+  if (!rootOpen) fail(`Unsupported Word XML root in ${anchor.part}`);
+  let root = rootOpen[0];
+  for (const [prefix, uri] of [["wp","http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"],["a","http://schemas.openxmlformats.org/drawingml/2006/main"],["pic","http://schemas.openxmlformats.org/drawingml/2006/picture"],["r","http://schemas.openxmlformats.org/officeDocument/2006/relationships"]]) {
+    if (!new RegExp(`xmlns:${prefix}\\s*=`).test(root)) root = root.slice(0, -1) + ` xmlns:${prefix}="${uri}">`;
+  }
+  xml = xml.replace(rootOpen[0], root);
+  zip.file(anchor.part, xml);
+
+  const mediaName = `irpa-signature-${crypto.randomUUID()}.png`;
+  const mediaPath = `word/media/${mediaName}`;
+  zip.file(mediaPath, signaturePng, { binary: true });
+  const relsPath = relationshipPartFor(anchor.part);
+  let rels = zip.file(relsPath) ? await zip.file(relsPath).async("string") : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>';
+  const ids = [...rels.matchAll(/Id="rId(\\d+)"/g)].map(item => Number(item[1]));
+  const rId = `rId${Math.max(0, ...ids) + 1}`;
+  rels = rels.replace("</Relationships>", `<Relationship Id="${rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${mediaName}"/></Relationships>`);
+  zip.file(relsPath, rels);
+
+  let types = await zip.file("[Content_Types].xml").async("string");
+  if (!/<Default\\b[^>]*Extension=["']png["']/i.test(types)) {
+    types = types.replace("</Types>", '<Default Extension="png" ContentType="image/png"/></Types>');
+    zip.file("[Content_Types].xml", types);
+  }
+  const output = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE", compressionOptions: { level: 6 } });
+  await validateDocxPackage(output);
+  return { bytes: output, part: anchor.part, mediaPath, relationshipId: rId, tag };
+}
