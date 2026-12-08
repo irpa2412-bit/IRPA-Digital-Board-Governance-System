@@ -101,3 +101,27 @@ test("feature flag on selects v2; flag off invokes the legacy route and never re
     /legacy document pathway returned no result/i
   );
 });
+
+test("all-users eligibility does not grant restricted-category authorization", async () => {
+  const { documentPathwayFlags } = await import("../src/documentPathwayFlags.mjs");
+  const flags = documentPathwayFlags({
+    IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true",
+    IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS: "true",
+    IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS: ""
+  });
+  const profileOwner = identity("PERSONAL_PROFILE", []);
+  assert.equal(flags.mode, "all-users");
+  assert.equal(flags.allowsUid(profileOwner.uid), true);
+
+  const restrictedCategories = [
+    { classification: "Restricted", archiveCategory: "Administrative Documents", documentType: "Administrative" },
+    { classification: "Internal", archiveCategory: "Administrator Documents", documentType: "Administrator" },
+    { classification: "Internal", archiveCategory: "Finance Documents", documentType: "Finance" },
+    { classification: "Internal", archiveCategory: "Procurement Documents", documentType: "Procurement" },
+    { classification: "Confidential", archiveCategory: "Research Documents", documentType: "Research Archive" }
+  ];
+  for (const input of restrictedCategories) {
+    const result = authorizeSharedDocumentCategory(profileOwner, input);
+    assert.equal(result.allowed, false, JSON.stringify(input));
+  }
+});
