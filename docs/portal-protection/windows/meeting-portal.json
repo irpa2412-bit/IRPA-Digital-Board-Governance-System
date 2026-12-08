@@ -182,6 +182,13 @@
       "files": [
         "src/pages/SignaturePlatform.jsx"
       ]
+    },
+    {
+      "at": "2026-12-08T20:46:00Z",
+      "action": "owner-approval-evidence-recorded",
+      "description": "Repository owner posted the exact Guard-core (#853) classification-only approval quote on PR #1149; the PR changes only the bounded per-portal protection window and Change Record files. No portal source, Worker route, Firestore rule or deployment workflow is changed.",
+      "prNumber": 1149,
+      "commentId": 7530736991
     }
   ],
   "baseline": {
