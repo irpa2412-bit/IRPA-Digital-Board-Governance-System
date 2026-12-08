@@ -16,7 +16,8 @@ export function documentPathwayFlags(env = {}) {
     enabled,
     mode,
     canaryCount: canaryUids.length,
-    allowsUid: uid => mode === "all-users" ||
-      (mode === "canary" && canaryUids.includes(String(uid || "")))
+    allowsUid: uid => mode === "all-users"
+      ? Boolean(String(uid || "").trim())
+      : mode === "canary" && canaryUids.includes(String(uid || "").trim())
   };
 }
