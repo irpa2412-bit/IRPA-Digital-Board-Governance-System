@@ -24,6 +24,10 @@ jobs:
       current_v2: ${{ steps.health.outputs.current_v2 }}
       current_canary_count: ${{ steps.health.outputs.current_canary_count }}
     steps:
+      - name: Checkout exact main revision for request and health validation
+        uses: actions/checkout@v4
+        with:
+          ref: main
       - name: Validate the committed fixture-only canary request
         shell: bash
         run: |
