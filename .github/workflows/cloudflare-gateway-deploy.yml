@@ -62,7 +62,7 @@ jobs:
 
       - name: Refuse to re-enable a release already rolled back
         env:
-          GIT_SHA: \${{ github.sha }}
+          GIT_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -300,7 +300,7 @@ jobs:
 
       - name: Recheck rollback state immediately before Gateway deployment
         env:
-          GIT_SHA: \${{ github.sha }}
+          GIT_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -419,9 +419,9 @@ jobs:
         if: failure()
         working-directory: drive-gateway
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          GIT_SHA: \${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GIT_SHA: ${{ github.sha }}
         shell: bash
         run: |
           set -euo pipefail
