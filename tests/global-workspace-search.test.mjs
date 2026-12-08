@@ -41,6 +41,10 @@ test("search is mounted in the sticky global navigation bar between clock and se
   const search = app.indexOf("<GlobalWorkspaceSearch modules={modules} onNavigate={onNavigate}/>", roller);
   const selector = app.indexOf('<select aria-label="Navigate to a sub-portal within the current portal"', roller);
   assert.ok(roller >= 0 && search > roller && selector > search);
+  const rollerMarkup = app.slice(app.indexOf("function WebAppNavigationRoller"), app.indexOf("function GlobalWorkspaceSearch"));
+  assert.ok(!rollerMarkup.includes("webapp-navigation-roller-kicker"));
+  assert.ok(!rollerMarkup.includes("<strong>{label}</strong>"));
+  assert.ok(app.includes("onClick={()=>choose(item)}"));
   assert.ok(app.includes('placeholder="Find a portal or profile..." aria-label="Find a portal or profile"'));
   assert.ok(!app.includes("SEARCH WORKSPACE · / OR CTRL+K"));
   assert.ok(styles.includes("min-width:180px;min-height:40px;flex:1 1 auto"));
