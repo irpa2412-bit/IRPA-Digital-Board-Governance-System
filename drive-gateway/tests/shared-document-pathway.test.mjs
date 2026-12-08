@@ -12,6 +12,8 @@ test("explicit all-users mode allows every activated identity only with an empty
   assert.equal(allUsers.canaryCount,0);
   assert.equal(allUsers.allowsUid("profile-owner-a"),true);
   assert.equal(allUsers.allowsUid("profile-owner-b"),true);
+  assert.equal(allUsers.allowsUid(""),false);
+  assert.equal(allUsers.allowsUid("   "),false);
   const malformed = documentPathwayFlags({IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:"true",IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:"true",IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"uid-a"});
   assert.equal(malformed.mode,"misconfigured");
   assert.equal(malformed.allowsUid("uid-a"),false);
