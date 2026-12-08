@@ -50,7 +50,9 @@
       "src/components/SharedDocumentUpload.jsx",
       "src/styles/portal-readability-standard.css",
       "src/firebase/auth.js",
-      "src/styles/tokens.css"
+      "src/styles/tokens.css",
+      "src/pages/SignaturePlatform.jsx",
+      "src/firebase/signaturePlatform.js"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility.",
     "prohibitedChanges": [
@@ -337,12 +339,12 @@
     "policyCorrectionPullRequest": 959
   },
   "activeAmendment": {
-    "id": "SHARED-APP-SHELL-2026-11-27",
-    "createdAt": "2026-11-27T17:41:34.000Z",
+    "id": "SIGNATURE-DOCX-PREVIEW-2026-12-08",
+    "createdAt": "2026-12-08T20:44:00Z",
     "affectedPortals": [
       "Meeting Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. Its fixture-isolation allowlist is extended for this complete cross-portal integration only; the isolated Meeting Portal browser regression remains mandatory. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged.",
+    "reason": "Owner-authorised bounded shared-source repair for PR #1147. The Signature Portal distinguishes DOCX from PDF in the shared SignaturePlatform viewer and client service, routes DOCX to its browser-side renderer, and blocks DOCX envelope creation before any envelope is written. The Meeting Portal's meeting-specific workflows, records, permissions, appointments, voting, quorum and retention behavior remain unchanged.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -355,17 +357,21 @@
       "src/pages/AuthorizationWorkflow.jsx",
       "src/firebase/authorizationWorkflow.js",
       "src/firebase/workflowLinks.js",
-      "src/components/SharedDocumentUpload.jsx"
+      "src/components/SharedDocumentUpload.jsx",
+      "src/pages/SignaturePlatform.jsx",
+      "src/firebase/signaturePlatform.js"
     ],
-    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.",
+    "expectedEffect": "DOCX files are no longer passed to PDF.js. PDF handling remains unchanged. DOCX preview is explicitly read-only; the shared client service rejects DOCX envelope creation before envelope writes, and the authenticated Cloudflare Gateway independently enforces the same rejection. Native Word anchor mapping, signature application, immutable version storage and audit finalisation remain out of scope. No existing envelope, signer assignment, document archive, signature, audit event or meeting record is modified.",
     "prohibitedChanges": [
-      "Do not alter this portal's internal source, data model, business rules or role permissions.",
-      "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
-      "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
-      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests."
+      "Do not change Meeting Portal pages, routes, records, permissions, authority, voting, quorum, retention or business rules.",
+      "Do not modify existing envelopes, signer assignments, signatures, signing tokens, audit events, archives or source documents.",
+      "Do not enable DOCX envelope creation or claim native Word signing is complete.",
+      "Do not change PDF rendering, PDF signing, hashing, certificates, archive distribution, Firestore rules, secrets or production credentials.",
+      "Do not weaken authentication, authorization, portal protection, required checks or deployment controls."
     ],
     "lockTests": [
-      "tests/meeting-portal-protection.test.mjs"
+      "tests/meeting-portal-protection.test.mjs",
+      "tests/meeting-isolation-guard.test.mjs"
     ]
   },
   "amendmentHistory": [
@@ -398,6 +404,29 @@
       ],
       "lockTests": [
         "tests/meeting-portal-protection.test.mjs"
+      ]
+    },
+    {
+      "id": "SIGNATURE-DOCX-PREVIEW-2026-12-08",
+      "createdAt": "2026-12-08T20:44:00Z",
+      "affectedPortals": [
+        "Meeting Portal"
+      ],
+      "reason": "Owner-authorised bounded shared-source repair for PR #1147. The Signature Portal distinguishes DOCX from PDF at the document viewer boundary and routes DOCX to its browser-side renderer. The Meeting Portal's meeting-specific pages, routes, records, permissions, appointments, voting, quorum and retention behavior remain unchanged.",
+      "files": [
+        "src/pages/SignaturePlatform.jsx"
+      ],
+      "expectedEffect": "DOCX files are no longer passed to PDF.js. PDF handling remains unchanged. DOCX preview is explicitly read-only and envelope creation is blocked until native Word anchor mapping, signature application, immutable version storage and audit finalisation are connected. No existing envelope, signer assignment, document archive, signature, audit event or meeting record is modified.",
+      "prohibitedChanges": [
+        "Do not change Meeting Portal pages, routes, records, permissions, authority, voting, quorum, retention or business rules.",
+        "Do not modify existing envelopes, signer assignments, signatures, signing tokens, audit events, archives or source documents.",
+        "Do not enable DOCX envelope creation or claim native Word signing is complete.",
+        "Do not change PDF rendering, PDF signing, hashing, certificates, archive distribution, Firestore rules, secrets or production credentials.",
+        "Do not weaken authentication, authorization, portal protection, required checks or deployment controls."
+      ],
+      "lockTests": [
+        "tests/meeting-portal-protection.test.mjs",
+        "tests/meeting-isolation-guard.test.mjs"
       ]
     }
   ],
