@@ -46,7 +46,7 @@ test("rejects duplicate and missing signer mappings", async () => {
 test("inserts a signature image and relationship, then validates the resulting OOXML package", async () => {
   const bytes = await fixture();
   const result = await applyDocxSignature(bytes, { tag: "[[SIGN:Chairperson]]", signaturePng: png, signerName: "A. Signer", serverTime: "2026-12-08T17:00:00+03:00" });
-  const checked = await validateDocxPackage(result.bytes, { mammothConvertToHtml: options => mammoth.convertToHtml(options) });
+  const checked = await validateDocxPackage(result.bytes, { mammothConvertToHtml: options => mammoth.convertToHtml({ buffer: Buffer.from(options.arrayBuffer) }) });
   assert.equal(checked.valid, true);
   assert.equal(checked.anchors.length, 0);
   const zip = await JSZip.loadAsync(result.bytes);
