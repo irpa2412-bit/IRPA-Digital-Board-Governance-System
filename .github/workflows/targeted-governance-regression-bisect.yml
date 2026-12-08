@@ -1,0 +1,145 @@
+name: Targeted Governance Regression Bisect
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - diagnostics/targeted-governance-bisect-20261208
+    paths:
+      - ".github/workflows/targeted-governance-regression-bisect.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  targeted:
+    name: Targeted tests at ${{ matrix.label }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: last-known-pass-9cb570b8
+            commit: 9cb570b85da3c598c8d6d88e1f4f12b51db353d9
+          - label: before-PR1140-0dc8725
+            commit: 0dc872530bfe489b91627f458f94447141edefac
+          - label: PR1140-f5675d5
+            commit: f5675d5ff012e0fc24644620557455657fbc87a1
+          - label: before-PR1142-f5675d5
+            commit: f5675d5ff012e0fc24644620557455657fbc87a1
+          - label: PR1142-4abee69
+            commit: 4abee69c33a3ad6809eff660b9a7d29fef04c665
+          - label: current-main
+            commit: 4abee69c33a3ad6809eff660b9a7d29fef04c665
+    env:
+      GCLOUD_PROJECT: demo-irpa-dgbs
+      PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
+    steps:
+      - name: Checkout matrix commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.commit }}
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Set up Node.js 20 for emulator fixture dependencies
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Install locked Firebase Admin SDK for fixture seeding
+        run: npm ci --prefix functions --omit=dev --no-audit --no-fund
+      - name: Restore Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Playwright runner and Chromium
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_PREFIX="$RUNNER_TEMP/irpa-playwright"
+          mkdir -p "$PLAYWRIGHT_PREFIX"
+          npm install --prefix "$PLAYWRIGHT_PREFIX" --no-save --package-lock=false @playwright/test@1.56.1
+          mkdir -p node_modules/@playwright node_modules/.bin
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/@playwright/test" node_modules/@playwright/test
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/playwright" node_modules/playwright
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" node_modules/.bin/playwright
+          "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run only the authority, mobile/tablet regression and tablet readability cases
+        id: targeted
+        continue-on-error: true
+        run: |
+          mkdir -p test-results
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/authority-selection-gate.spec.mjs tests/browser/authenticated-governance-regression.spec.mjs --grep 'exact two-role account|multi-role administrator identity|authenticated fundraising and governance portal regression at (mobile|tablet) size|all registered portal workspaces retain readability at tablet size' --repeat-each=1 --workers=1 --timeout=60000 --reporter=list,json"
+      - name: Write assertion, selector and screenshot evidence to job summary
+        if: always()
+        env:
+          TARGETED_OUTCOME: ${{ steps.targeted.outcome }}
+          MATRIX_LABEL: ${{ matrix.label }}
+          MATRIX_COMMIT: ${{ matrix.commit }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const summary = process.env.GITHUB_STEP_SUMMARY;
+          const label = process.env.MATRIX_LABEL;
+          const commit = process.env.MATRIX_COMMIT;
+          const outcome = process.env.TARGETED_OUTCOME;
+          let report;
+          try { report = JSON.parse(fs.readFileSync("test-results/results.json", "utf8")); } catch {}
+          const lines = [
+            `## Targeted regression: ${label}`,
+            `- Commit: \`${commit}\``,
+            `- Step outcome: **${outcome}**`,
+            ""
+          ];
+          const failures = [];
+          const walk = suite => {
+            for (const spec of suite.specs || []) for (const test of spec.tests || []) {
+              for (const result of test.results || []) if (result.status === "failed" || result.status === "timedOut") {
+                failures.push({ title: spec.title, file: spec.file, line: spec.line, result });
+              }
+            }
+            for (const child of suite.suites || []) walk(child);
+          };
+          for (const suite of report?.suites || []) walk(suite);
+          if (!failures.length) lines.push("No failed/timed-out Playwright cases were recorded.");
+          for (const failure of failures) {
+            const error = failure.result.error || {};
+            const message = error.message || error.stack || "No assertion message recorded.";
+            const selector = (message.match(/locator\(([^\n]+)\)|getByRole\(([^\n]+)\)|getByText\(([^\n]+)\)/) || []).slice(1).filter(Boolean).join(" ");
+            lines.push(
+              `### ${failure.title}`,
+              `- Test source: \`${failure.file}:${failure.line}\``,
+              `- Assertion: \`${String(message).replace(/\n/g, " ").slice(0, 1800)}\``,
+              `- Failing selector (when present in Playwright call log): \`${selector || "See assertion/call log above"}\``
+            );
+            const shots = (failure.result.attachments || []).filter(a => a.name === "screenshot" && a.path);
+            if (shots.length) for (const shot of shots) lines.push(`- Screenshot artifact: \`${shot.path}\``);
+            else lines.push("- Screenshot: no screenshot attachment recorded.");
+            lines.push("");
+          }
+          fs.appendFileSync(summary, lines.join("\n") + "\n");
+          NODE
+      - name: Upload targeted screenshots and Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: targeted-governance-${{ matrix.label }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+      - name: Fail the job when a targeted case fails
+        if: steps.targeted.outcome == 'failure'
+        run: exit 1
