@@ -60,6 +60,41 @@ jobs:
           console.log("Validated shared release config: frontend V2=true; Gateway V2=true, mode=all-users, canaryCount=0.");
           NODE
 
+      - name: Wait for Gateway all-users health before frontend release
+        id: gateway-preflight
+        env:
+          GIT_SHA: \${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 300))
+          attempt=0
+          while (( SECONDS < deadline )); do
+            attempt=$((attempt + 1))
+            status="$(curl --silent --show-error --max-time 10 --output "$RUNNER_TEMP/gateway-release-health.json" --write-out '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health 2>/dev/null || true)"
+            if [[ "$status" == "200" ]]; then
+              result="$(node -e '
+                const h=require(process.argv[1]);
+                if(h.ok!==true||h.environment==="staging")process.exit(2);
+                if(h.commit===process.env.GIT_SHA&&h.documentPathwayV2Enabled===false)process.exit(3);
+                if(h.commit===process.env.GIT_SHA&&h.documentPathwayV2Enabled===true&&h.documentPathwayV2Mode==="all-users"&&h.documentPathwayV2CanaryCount===0)process.exit(0);
+                process.exit(1);
+              ' "$RUNNER_TEMP/gateway-release-health.json" 2>/dev/null && echo ready || echo wait || true)"
+              if [[ "$result" == "ready" ]]; then
+                node -e 'const h=require(process.argv[1]);console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},expected:{commit:process.env.GIT_SHA,V2:true,mode:"all-users",canaryCount:0}}));' "$RUNNER_TEMP/gateway-release-health.json"
+                exit 0
+              fi
+              if node -e 'const h=require(process.argv[1]);if(h.commit===process.env.GIT_SHA&&h.documentPathwayV2Enabled===false)process.exit(0);process.exit(1);' "$RUNNER_TEMP/gateway-release-health.json" 2>/dev/null; then
+                echo "FAIL: Gateway release commit is already rolled back; frontend deployment is stopped."
+                exit 1
+              fi
+            fi
+            echo "Gateway health attempt $attempt: HTTP $status; waiting for expected commit=$GIT_SHA, V2=true, mode=all-users, canaryCount=0."
+            sleep 15
+          done
+          echo "FAIL: Gateway did not reach the expected all-users health state within 5 minutes."
+          exit 1
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -317,6 +352,22 @@ jobs:
           restored_build="$(sed -nE 's/.*<meta[[:space:]]+name=["\x27]irpa-build-version["\x27][[:space:]]+content=["\x27]([^"\x27]+)["\x27].*/\1/p' "$RUNNER_TEMP/frontend-rollback.html" | head -n 1)"
           test "$restored_build" = "$PREVIOUS_FRONTEND_BUILD_COMMIT" || { echo "FAIL: frontend rollback restored build $restored_build, expected $PREVIOUS_FRONTEND_BUILD_COMMIT." >&2; exit 1; }
           node -e 'const h=require(process.argv[1]);if(h.ok!==true||h.service!=="IRPA-DBGS frontend static assets")process.exit(1);console.log("PASS: frontend rollback restored the previous V2-disabled build and healthy Worker.");' "$RUNNER_TEMP/frontend-rollback-health.json"
+      - name: Disable Gateway V2 if any frontend release gate fails
+        if: failure()
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GIT_SHA: \${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd drive-gateway
+          npx --yes wrangler deploy --keep-vars --config wrangler.toml --name irpa-google-drive-gateway \
+            --var "GIT_SHA:$GIT_SHA" --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:false" --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 \
+            https://irpa-google-drive-gateway.irpa-governance.workers.dev/health -o "$RUNNER_TEMP/gateway-rollback-health.json"
+          node -e 'const h=require(process.argv[1]);if(h.ok!==true||h.commit!==process.env.GIT_SHA||h.documentPathwayV2Enabled!==false||h.documentPathwayV2CanaryCount!==0)process.exit(1);console.log(JSON.stringify({gatewayRollback:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount}}));' "$RUNNER_TEMP/gateway-rollback-health.json"
       - name: Publish migration boundary
         run: |
           echo "Cloudflare Pages hosts the frontend. Firebase Authentication and Firestore remain the authoritative identity/data services during this safe migration."
