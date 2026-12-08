@@ -1,0 +1,10 @@
+{
+  "gateway": {
+    "documentsV2": true,
+    "mode": "all-users",
+    "canaryUids": []
+  },
+  "frontend": {
+    "documentsV2": true
+  }
+}
