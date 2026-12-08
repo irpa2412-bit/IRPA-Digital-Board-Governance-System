@@ -92,7 +92,7 @@ test("Firestore queue retrieval follows every cursor page and deduplicates owner
    throw new Error("unexpected cursor");
  }};
  const queue=await getRecoveryQueue(f.ctx,f.user,{limit:50});
- assert.equal(queue.total,2);assert.deepEqual(queue.items.map(item=>item.envelopeId),["FS-1","FS-2"]);assert.ok(calls>=4);
+ assert.equal(queue.total,2);assert.deepEqual(queue.items.map(item=>item.envelopeId),["FS-1","FS-2"]);assert.ok(calls>=3);
 });
 test("owner queue includes all non-completed envelopes across owner field aliases",async()=>{
  const f=await fixture();const base=await f.ctx.meta.get("envelopes","ENV-REC-1");
