@@ -279,7 +279,6 @@
       "portals": [
         "Board Members Portal",
         "Communication and Media Portal",
-        "GIS Mapping",
         "Grants Intelligence and Funding Opportunities Portal",
         "Invitation Portal",
         "Meeting Portal",
@@ -365,13 +364,14 @@
     {
       "path": "scripts/meeting-portal-fixture-isolation-guard.sh",
       "portals": [
-        "Invitation Portal",
-        "Grants Intelligence and Funding Opportunities Portal",
-        "Signature Portal",
         "Board Members Portal",
-        "Members and Employees Portal",
         "Communication and Media Portal",
-        "Meeting Portal"
+        "GIS Mapping",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Invitation Portal",
+        "Meeting Portal",
+        "Members and Employees Portal",
+        "Signature Portal"
       ],
       "class": "shared"
     },
@@ -437,6 +437,20 @@
         "Members and Employees Portal",
         "Communication and Media Portal",
         "Meeting Portal"
+      ],
+      "class": "shared"
+    },
+    {
+      "path": "src/styles/tokens.css",
+      "portals": [
+        "Board Members Portal",
+        "Communication and Media Portal",
+        "GIS Mapping",
+        "Grants Intelligence and Funding Opportunities Portal",
+        "Invitation Portal",
+        "Meeting Portal",
+        "Members and Employees Portal",
+        "Signature Portal"
       ],
       "class": "shared"
     }
