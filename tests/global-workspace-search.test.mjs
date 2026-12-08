@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const layoutCss = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
 const heroCss = readFileSync(new URL("../src/styles/shared-header-hero.css", import.meta.url), "utf8");
-const stylesMatch = app.match(/const GLOBAL_WORKSPACE_SEARCH_STYLES = ("(?:\\.|[^"\\])*");/);
-const styles = stylesMatch ? JSON.parse(stylesMatch[1]) : "";
+const styleSource = app.slice(app.indexOf("const GLOBAL_WORKSPACE_SEARCH_STYLES = "), app.indexOf("\n\nfunction GlobalWorkspaceSearch"));
+const styles = [...styleSource.matchAll(/"((?:\\.|[^"\\])*)"/g)].map(match => JSON.parse("\"" + match[1] + "\"")).join("");
 
 test("global search is mounted in the shared authenticated workspace shell", () => {
   assert.match(app, /function GlobalWorkspaceSearch\(/);
@@ -41,7 +41,7 @@ test("live suggestion roller supports accessible combobox, listbox and keyboard 
 });
 
 test("search roller has responsive styling, visible focus and readable text", () => {
-  assert.ok(stylesMatch, "shared search styles are not embedded in the approved application shell");
+  assert.ok(styleSource.length > 0, "shared search styles are not embedded in the approved application shell");
   assert.match(styles, /\.irpa-global-search-results/);
   assert.match(styles, /:focus-within/);
   assert.match(styles, /@media\(max-width:760px\)/);
