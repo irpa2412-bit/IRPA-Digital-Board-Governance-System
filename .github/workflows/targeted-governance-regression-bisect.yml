@@ -31,7 +31,7 @@ jobs:
           - label: PR1142-4abee69
             commit: 4abee69c33a3ad6809eff660b9a7d29fef04c665
           - label: fixed-main-pr1142
-            commit: a09f886673e18e4d9a359219f2cb75b0a9f806e8
+            commit: c70324adafd4b6f77e197dda056bb1ff4def8d70
     env:
       GCLOUD_PROJECT: demo-irpa-dgbs
       PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
