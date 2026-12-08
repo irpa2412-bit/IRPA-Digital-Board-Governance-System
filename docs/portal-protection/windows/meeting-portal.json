@@ -3,10 +3,10 @@
   "portal": "Meeting Portal",
   "status": "open",
   "openedAt": "2026-12-08T04:34:57.774Z",
-  "lastActivityAt": "2026-12-08T04:34:57.774Z",
+  "lastActivityAt": "2026-12-08T20:36:00Z",
   "inactivityCloseHours": 72,
   "emergency": false,
-  "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged.",
+  "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged. Narrow owner-authorised amendment for PR #1147: validate the Signature Portal DOCX preview branch in the shared SignaturePlatform module only; the Meeting Portal's meeting routes, records, permissions, authority and business behavior remain unchanged. Existing portal-specific protections remain in force.",
   "scope": [
     ".github/workflows/meeting-portal-fixture-browser.yml",
     "docs/portal-protection/records/meeting-portal.json",
@@ -53,7 +53,8 @@
     "src/components/SharedDocumentUpload.jsx",
     "src/styles/portal-readability-standard.css",
     "src/firebase/auth.js",
-    "src/styles/tokens.css"
+    "src/styles/tokens.css",
+    "src/pages/SignaturePlatform.jsx"
   ],
   "activityLog": [
     {
@@ -172,6 +173,15 @@
       "reason": "documents pathway rebuild, canary verification and rollout",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-08T20:36:00Z",
+      "action": "owner-authorised shared SignaturePlatform scope extension",
+      "description": "PR #1147 repairs DOCX-versus-PDF rendering in the Signature Portal. The shared SignaturePlatform source is covered for independent owner lock tests; no Meeting Portal meeting workflow, route, record, permission, authority or data behavior is changed.",
+      "prNumber": 1147,
+      "files": [
+        "src/pages/SignaturePlatform.jsx"
+      ]
     }
   ],
   "baseline": {
