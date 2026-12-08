@@ -319,6 +319,16 @@
         "src/components/SharedDocumentUpload.jsx"
       ],
       "reason": "Verify shared Documents Pathway behavior and retain the existing legacy fallback without weakening portal-specific controls."
+    },
+    {
+      "at": "2026-12-08T04:34:01.916Z",
+      "expiresAt": "2026-12-11T04:34:01.916Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1128#issuecomment-7506032213",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null
     }
   ],
   "repairWindow": {
@@ -586,5 +596,17 @@
         "tests/signature-firestore-diagnostics.test.mjs"
       ]
     }
-  ]
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:19:00Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  },
+  "renewalCiTrigger": {
+    "recordedAt": "2026-12-08T07:32:00+03:00",
+    "purpose": "Owner-authored additive Change Record update to trigger the unchanged required CI after the renewal workflow's bot-authored commits.",
+    "renewalCommand": "RENEW Signature Portal documents pathway rebuild, canary verification and rollout",
+    "requiredChecksUnchanged": true
+  }
 }
