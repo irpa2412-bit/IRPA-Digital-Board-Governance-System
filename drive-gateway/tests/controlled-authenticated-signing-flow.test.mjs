@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PDFDocument, PDFName } from "pdf-lib";
-import { chainEvents, declineSigning, getSigningPdf, openSigning, sign, verifySigningPdf } from "../src/signing.mjs";
+import { chainEvents, createEnvelope, declineSigning, getSigningPdf, openSigning, sign, verifySigningPdf } from "../src/signing.mjs";
 import { route } from "../src/router.mjs";
 import { sha256Hex } from "../src/util.mjs";
 
@@ -437,4 +437,30 @@ test("later signer cannot retrieve another signer's saved signature through the 
   assert.deepEqual(opened.appliedFields,[]);
   assert.equal(JSON.stringify(opened).includes(SIGNATURE_PNG),false);
   assert.equal(opened.fields.some(field=>field.fieldId==="future-signature"),false);
+});
+
+
+test("Gateway refuses DOCX envelope creation before any signer invitation or envelope mutation", async () => {
+  const fixture = await makeFixture({ signerUid: "member-uid", signerEmail: "member@example.org", secondSigner: false });
+  const originalGet = fixture.ctx.meta.get.bind(fixture.ctx.meta);
+  fixture.ctx.meta.get = async (collection, id) => {
+    const value = await originalGet(collection, id);
+    if (collection === "documents" && value) {
+      return { ...value, fileName: "controlled-test.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
+    }
+    return value;
+  };
+  fixture.ctx.sendInvitation = async () => { throw new Error("No invitation should be sent for DOCX."); };
+  await assert.rejects(
+    () => createEnvelope(fixture.ctx, { uid: "owner-user", email: "owner@example.org", name: "Document Owner" }, {
+      documentId: "DOC-TEST123",
+      signingMode: "Sequential",
+      signers: [{ email: "signer@example.org", name: "Test Signer", identityType: "email-link" }],
+      fields: [],
+      archives: []
+    }),
+    error => error.status === 415 && /DOCX preview is read-only/.test(error.message)
+  );
+  const current = await fixture.ctx.meta.get("envelopes", fixture.envelope.id);
+  assert.equal(current.status, "Sent");
 });
