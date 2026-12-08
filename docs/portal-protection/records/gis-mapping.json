@@ -44,5 +44,17 @@
     "closedAt": "",
     "updatedBaselineCommit": ""
   },
-  "portal": "GIS Mapping"
+  "portal": "GIS Mapping",
+  "renewals": [
+    {
+      "at": "2026-12-08T12:32:21.129Z",
+      "expiresAt": "2026-12-11T12:32:21.129Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1097#issuecomment-7517020553",
+      "command": "renew",
+      "reason": "platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized.",
+      "prNumber": null
+    }
+  ]
 }
