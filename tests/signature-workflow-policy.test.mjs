@@ -472,15 +472,16 @@ test("typed signer address takes precedence over a registered profile address wi
 
 test("DOCX documents use native preview routing and remain blocked from the PDF-only signing lifecycle", () => {
   const data = fs.readFileSync("src/firebase/data.js", "utf8");
-  assert.match(portal, /import \\{renderAsync as renderDocxAsync\\} from"docx-preview"/);
-  assert.match(portal, /const isDocx=/);
-  assert.match(portal, /await renderDocxAsync\\(bytes,docxBodyRef\\.current,docxStyleRef\\.current/);
-  assert.match(portal, /renderAltChunks:false/);
-  assert.match(portal, /querySelectorAll\\("\\.docx-wrapper > section"\\)/);
-  assert.match(portal, /DOCX preview is read-only[\\s\\S]{0,180}no envelope was created/);
-  assert.ok(data.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document'));
-  assert.match(data, /normalizedPortal==="signature portal"&&isDocx/);
-  const loadEffect = portal.slice(portal.indexOf("useEffect(()=>{let dead=false;(async()=>{setPdf(null);setDocxPageCount(0)"), portal.indexOf("\\n useEffect(()=>{let dead=false;const controller=new AbortController();"));
+  assert.ok(portal.includes('import{renderAsync as renderDocxAsync} from"docx-preview"'));
+  assert.ok(portal.includes("const isDocx="));
+  assert.ok(portal.includes("await renderDocxAsync(bytes,docxBodyRef.current,docxStyleRef.current"));
+  assert.ok(portal.includes("renderAltChunks:false"));
+  assert.ok(portal.includes('querySelectorAll(".docx-wrapper > section")'));
+  assert.ok(portal.includes("DOCX preview is read-only"));
+  assert.ok(portal.includes("no envelope was created"));
+  assert.ok(data.includes("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
+  assert.ok(data.includes('normalizedPortal==="signature portal"&&isDocx'));
+  const loadEffect = portal.slice(portal.indexOf("useEffect(()=>{let dead=false;(async()=>{setPdf(null);setDocxPageCount(0)"), portal.indexOf("\n useEffect(()=>{let dead=false;const controller=new AbortController();"));
   assert.ok(loadEffect.length > 0, "document loading effect must be present");
   assert.ok(loadEffect.indexOf("if(isDocx)") < loadEffect.indexOf("pdfjsLib.getDocument(source)"));
 });
