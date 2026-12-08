@@ -63,7 +63,12 @@ test("all seven protected portals register and authorize every shared relationsh
   assert.ok(entry,`shared dependency not registered: ${path}`);
   const actualOwners = [...entry.portals].sort();
   const withGis = [...expectedOwners, "GIS Mapping"].sort();
-  const allowed = path === "scripts/meeting-portal-fixture-isolation-guard.sh"
+  const gisSharedOwnerPaths = new Set([
+    "src/App.jsx",
+    "src/firebase/auth.js",
+    "src/styles/tokens.css"
+  ]);
+  const allowed = path === "scripts/meeting-portal-fixture-isolation-guard.sh" || gisSharedOwnerPaths.has(path)
     ? [expectedOwners, withGis]
     : [expectedOwners];
   assert.ok(
@@ -91,3 +96,17 @@ test("ambiguous Research Director title remains unresolved and cannot grant rese
  assert.doesNotMatch(app,/RESEARCH_AUTHORITY_ROLES=\[[^;]*"Research Director"/);
  assert.doesNotMatch(read("../src/firebase/authorizationWorkflow.js"),/"Research Director"/);
 });;
+
+test("GIS Mapping is an independently protected owner of only its approved contrast shared paths",()=>{
+ const paths=["src/App.jsx","src/firebase/auth.js","src/styles/tokens.css"];
+ const gisWindow=JSON.parse(read("../docs/portal-protection/windows/gis-mapping.json"));
+ const gisRecord=JSON.parse(read("../docs/portal-protection/records/gis-mapping.json"));
+ for(const path of paths){
+  const entry=portalRegister.shared.find(item=>item.path===path);
+  assert.ok(entry,`shared path not registered: ${path}`);
+  assert.ok(entry.portals.includes("GIS Mapping"),`GIS Mapping is not registered for ${path}`);
+  assert.ok(gisWindow.scope.includes(path),`GIS repair window omits ${path}`);
+  assert.ok(gisRecord.declaration.files.includes(path),`GIS Change Record omits ${path}`);
+ }
+ assert.deepEqual(gisRecord.declaration.lockTests,["tests/gis-mapping-portal.test.mjs","tests/gis-plot-extractor.test.mjs","tests/gis-plot-extractor-files.test.mjs","tests/gis-workspace-integration.test.mjs"]);
+});
