@@ -27,30 +27,38 @@ test("only exact UIDs in the explicit canary allowlist can use V2", () => {
   );
 });
 
-test("approved all-users release is explicit in both Gateway deploy paths and the frontend build", () => {
+test("all three production workflows consume and validate the single all-users release config", () => {
   const root = new URL("../../", import.meta.url);
+  const config = JSON.parse(fs.readFileSync(new URL("config/documents-pathway-release.json", root), "utf8"));
+  assert.deepEqual(config, {
+    gateway: { documentsV2: true, mode: "all-users", canaryUids: [] },
+    frontend: { documentsV2: true }
+  });
   const gateway = fs.readFileSync(new URL(".github/workflows/cloudflare-gateway-deploy.yml", root), "utf8");
   const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
   const frontend = fs.readFileSync(new URL(".github/workflows/cloudflare-pages-deploy.yml", root), "utf8");
   const healthVerifier = fs.readFileSync(new URL("drive-gateway/scripts/verify-production-health.mjs", root), "utf8");
   const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
 
-  for (const [name, source] of [["Gateway deploy", gateway], ["no-secret-sync", noSecretSync]]) {
-    assert.match(source, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS(?::|:)true|IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"true"/, name);
-    assert.match(source, /IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS(?::|:)true|IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:\s*"true"/, name);
-    assert.match(source, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS(?::|:)("|$)/, name);
-    assert.match(source, /--keep-vars/, name);
+  for (const [name, source] of [["Gateway deploy", gateway], ["no-secret-sync", noSecretSync], ["frontend deploy", frontend]]) {
+    assert.match(source, /config\/documents-pathway-release\.json/, name);
+    assert.match(source, /DOCUMENT_PATHWAY_RELEASE_CONFIG_INVALID|DOCUMENT_PATHWAY_RELEASE_CONFIG|documentsV2/, name);
   }
-  assert.match(gateway, /documentPathwayV2Mode/);
+  for (const [name, source] of [["Gateway deploy", gateway], ["no-secret-sync", noSecretSync]]) {
+    assert.match(source, /--keep-vars/, name);
+    assert.match(source, /steps\.pathway\.outputs\.documents_v2/, name);
+    assert.match(source, /steps\.pathway\.outputs\.canary_uids/, name);
+    assert.match(source, /IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:true|IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:\$\{\{ steps\.pathway\.outputs\.all_users \}\}/, name);
+  }
+  assert.match(gateway, /steps\.pathway\.outputs\.mode/);
   assert.match(noSecretSync, /document_pathway_v2_mode/);
   assert.match(noSecretSync, /all-users/);
   assert.match(noSecretSync, /canary_count.*0|canaryCount.*0/);
-  assert.match(frontend, /VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS:\s*"true"/);
+  assert.match(frontend, /steps\.pathway\.outputs\.frontend_v2/);
   assert.match(frontend, /wrangler deploy --keep-vars|wrangler deploy[^\n]*--keep-vars/);
   assert.match(healthVerifier, /documentPathwayV2Mode !== "all-users"/);
   assert.match(healthVerifier, /documentPathwayV2CanaryCount !== 0/);
 
-  // The fixture-only canary remains separate; it is not the all-users release path.
   assert.match(canaryWorkflow, /workflow_dispatch:/);
   assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:true/);
   assert.match(canaryWorkflow, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:zz-test-profile-owner/);
