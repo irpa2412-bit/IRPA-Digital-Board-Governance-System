@@ -62,7 +62,7 @@ test("all seven protected portals register and authorize every shared relationsh
   const entry=portalRegister.shared.find(item=>item.path===path);
   assert.ok(entry,`shared dependency not registered: ${path}`);
   const actualOwners = [...entry.portals].sort();
-  const allowed = path === "src/App.jsx" || path === "scripts/meeting-portal-fixture-isolation-guard.sh"
+  const allowed = path === "src/App.jsx"
     ? [[...expectedOwners, "GIS Mapping"].sort()]
     : [expectedOwners];
   assert.ok(
