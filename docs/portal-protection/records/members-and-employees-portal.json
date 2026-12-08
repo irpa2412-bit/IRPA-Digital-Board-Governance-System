@@ -142,5 +142,11 @@
         "tests/job-description-intranet-workflow.test.mjs"
       ]
     }
-  ]
+  ],
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:18:50Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true
+  }
 }
