@@ -368,3 +368,73 @@ test("merged PR baseline evidence is revalidated when GitHub omits historical pu
   assert.ok(protectionCheckerSource.includes("pull.base?.sha === record.baseline.commit"));
   assert.ok(protectionCheckerSource.includes("commits.some(commit => commit.sha === run.head_sha)"));
 });
+
+
+const pushHead = "a".repeat(40);
+const pushEvent = { ref: "refs/heads/main", after: pushHead };
+function githubJson(value, status = 200) {
+  return new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
+}
+function approvalFetch({ comments = [{ user: { login: "irpa2412-bit" }, body: MAINTENANCE_APPROVAL_QUOTE }],
+                         associatedPulls = [{ number: 853 }],
+                         pull = { number: 853, merged_at: "2026-12-08T00:00:00Z", base: { ref: "main" } } } = {}) {
+  return async url => {
+    if (url.endsWith("/repos/irpa2412-bit/IRPA-Digital-Board-Governance-System")) {
+      return githubJson({ owner: { login: "irpa2412-bit" } });
+    }
+    if (url.includes("/commits/") && url.endsWith("/pulls?per_page=100")) return githubJson(associatedPulls);
+    if (url.endsWith("/pulls/853")) return githubJson(pull);
+    if (url.endsWith("/issues/853/comments?per_page=100")) return githubJson(comments);
+    throw new Error("Unexpected GitHub API request: " + url);
+  };
+}
+
+test("main push resolves its merged PR and passes with exact repository-owner approval", async () => {
+  const approval = await findOwnerMaintenanceApprovalForEvent({
+    event: pushEvent, repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token", fetchImpl: approvalFetch()
+  });
+  assert.equal(approval?.authorLogin, "irpa2412-bit");
+  assert.equal(approval?.ownerLogin, "irpa2412-bit");
+  const result = classifyProtectionOnlyChange(sevenPortalProtectionFiles, approval);
+  assert.equal(result.ok, true);
+});
+
+test("main push fails when its merged PR has no exact owner approval comment", async () => {
+  const approval = await findOwnerMaintenanceApprovalForEvent({
+    event: pushEvent, repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token", fetchImpl: approvalFetch({ comments: [] })
+  });
+  assert.equal(approval, null);
+  assert.equal(classifyProtectionOnlyChange(sevenPortalProtectionFiles, approval).ok, false);
+});
+
+test("main push fails when the exact approval quotation is posted by a non-owner", async () => {
+  const approval = await findOwnerMaintenanceApprovalForEvent({
+    event: pushEvent, repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token",
+    fetchImpl: approvalFetch({ comments: [{ user: { login: "another-account" }, body: MAINTENANCE_APPROVAL_QUOTE }] })
+  });
+  assert.equal(approval, null);
+  assert.equal(classifyProtectionOnlyChange(sevenPortalProtectionFiles, approval).ok, false);
+});
+
+test("main push with a portal SOURCE file fails even when the merged PR has owner approval", async () => {
+  const approval = await findOwnerMaintenanceApprovalForEvent({
+    event: pushEvent, repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token", fetchImpl: approvalFetch()
+  });
+  const changed = ["docs/portal-protection/windows/signature-portal.json", "src/pages/GatewaySigningPortal.jsx"];
+  const result = classifyProtectionOnlyChange(changed, approval);
+  assert.equal(result.eligible, false);
+  assert.equal(result.ok, false);
+});
+
+test("direct push with no merged PR associated with its commit fails closed", async () => {
+  const approval = await findOwnerMaintenanceApprovalForEvent({
+    event: pushEvent, repository: "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+    token: "test-token", fetchImpl: approvalFetch({ associatedPulls: [] })
+  });
+  assert.equal(approval, null);
+  assert.equal(classifyProtectionOnlyChange(sevenPortalProtectionFiles, approval).ok, false);
+});
