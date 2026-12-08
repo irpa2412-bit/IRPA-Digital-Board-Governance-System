@@ -150,10 +150,10 @@ jobs:
           const deployment = data.result?.deployments?.[0];
           const version = deployment?.versions?.find(v => Number(v.percentage) === 100)?.version_id;
           if (!data.success || !version) throw new Error("PREVIOUS_FRONTEND_WORKER_VERSION_NOT_VERIFIED");
-          const previousBuild = fs.readFileSync(process.env.RUNNER_TEMP + "/frontend-before.html", "utf8").match(/<meta\\s+name=["']irpa-build-version["']\\s+content=["']([^"']+)["']/i)?.[1];
+          const previousBuild = fs.readFileSync(process.env.RUNNER_TEMP + "/frontend-before.html", "utf8").match(/<meta\s+name=["']irpa-build-version["']\s+content=["']([^"']+)["']/i)?.[1];
           if (!previousBuild) throw new Error("PREVIOUS_FRONTEND_BUILD_ID_NOT_VERIFIED");
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "version_id=" + version + "\\nbuild_commit=" + previousBuild + "\\n");
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Frontend Worker before deployment\\n- Version ID: " + version + "\\n- Build commit: " + previousBuild + "\\n");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "version_id=" + version + "\nbuild_commit=" + previousBuild + "\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Frontend Worker before deployment\n- Version ID: " + version + "\n- Build commit: " + previousBuild + "\n");
           console.log(JSON.stringify({previousFrontendVersionId: version}));
           NODE
       - name: Deploy frontend as an isolated Cloudflare Worker with static assets
