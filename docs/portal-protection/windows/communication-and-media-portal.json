@@ -28,6 +28,7 @@
     "src/firebase/authorizationWorkflow.js",
     "src/firebase/workflowLinks.js",
     "src/components/SharedDocumentUpload.jsx",
+    "src/styles/portal-readability-standard.css",
     "src/firebase/auth.js",
     "src/styles/tokens.css"
   ],
