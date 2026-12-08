@@ -4,6 +4,8 @@ on:
     paths:
       - "drive-gateway/**"
       - "src/pages/SignaturePlatform.jsx"
+      - "src/firebase/data.js"
+      - "tests/signature-docx-preview-regression.test.mjs"
       - ".github/workflows/signature-docx-e2e.yml"
   workflow_dispatch:
 permissions:
