@@ -3,10 +3,14 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const portal = fs.readFileSync("src/pages/SignaturePlatform.jsx", "utf8");
+const documentData = fs.readFileSync("src/firebase/data.js", "utf8");
 
 test("Signature Portal has a dedicated browser-side DOCX renderer", () => {
   assert.match(portal, /import \{renderAsync as renderDocxAsync\} from"docx-preview"/);
   assert.match(portal, /documentContentType/);
+  const picker = documentData.slice(documentData.indexOf("export async function getControlledDocumentsForSigning"), documentData.indexOf("export async function getEmployeePaymentRequests"));
+  assert.match(picker, /normalizedPortal==="signature portal"&&isDocx/);
+  assert.match(picker, /application\\/vnd\\.openxmlformats-officedocument\\.wordprocessingml\\.document/);
   assert.match(portal, /const isDocx=.*application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document/);
   assert.match(portal, /await renderDocxAsync\(bytes,docxBodyRef\.current,docxStyleRef\.current/);
   assert.match(portal, /renderAltChunks:false/);
