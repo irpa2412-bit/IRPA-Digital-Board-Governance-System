@@ -86,6 +86,8 @@ test("fixture checks require the exact expected mode and UID count for their rel
   const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
   assert.match(canaryWorkflow, /id: fixture[\s\S]*?if: steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.canary_count == '1'/);
   assert.match(noSecretSync, /id: document-fixture-canary[\s\S]*?if: steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.document_pathway_v2_mode == 'all-users' && steps\.health\.outputs\.canary_count == '0'/);
+  assert.match(noSecretSync, /Five category refusals|restricted-administrative/);
+  assert.doesNotMatch(noSecretSync, /shared-documents\/send-to-signature/);
 });
 
 test("canary deploy preserves existing vars and resets the allowlist after successful fixture verification", () => {
@@ -99,17 +101,18 @@ test("canary deploy preserves existing vars and resets the allowlist after succe
   assert.match(canaryWorkflow, /documentPathwayV2CanaryCount !== 0/);
 });
 
-test("only the approved Gateway and frontend production workflows plus the fixture canary may enable V2", () => {
+test("V2 deployment settings are confined to the two Gateway deploys, frontend deploy and fixture canary", () => {
   const workflowDir = new URL("../../.github/workflows/", import.meta.url);
-  const v2OnWorkflows = fs.readdirSync(workflowDir)
+  const pathwayWorkflows = fs.readdirSync(workflowDir)
     .filter(name => name.endsWith(".yml"))
-    .filter(name => /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS\s*:\s*"?true/i.test(
+    .filter(name => /IRPA_DOCUMENT_PATHWAY_V2_|VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS|documents-pathway-release\.json/.test(
       fs.readFileSync(new URL(name, workflowDir), "utf8")
     ))
     .sort();
-  assert.deepEqual(v2OnWorkflows, [
+  assert.deepEqual(pathwayWorkflows, [
     "cloudflare-document-pathway-canary.yml",
     "cloudflare-gateway-deploy.yml",
+    "cloudflare-pages-deploy.yml",
     "cloudflare-production-gateway-no-secret-sync.yml"
   ]);
 });
