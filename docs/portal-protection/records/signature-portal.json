@@ -602,5 +602,11 @@
     "proposedDurationHours": 72,
     "status": "pending owner confirmation",
     "applyOnlyAfterChatConfirmation": true
+  },
+  "renewalCiTrigger": {
+    "recordedAt": "2026-12-08T07:32:00+03:00",
+    "purpose": "Owner-authored additive Change Record update to trigger the unchanged required CI after the renewal workflow's bot-authored commits.",
+    "renewalCommand": "RENEW Signature Portal documents pathway rebuild, canary verification and rollout",
+    "requiredChecksUnchanged": true
   }
 }
