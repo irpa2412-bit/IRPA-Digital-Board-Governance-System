@@ -472,7 +472,7 @@ test("typed signer address takes precedence over a registered profile address wi
 
 test("DOCX documents use native preview routing and remain blocked from the PDF-only signing lifecycle", () => {
   const data = fs.readFileSync("src/firebase/data.js", "utf8");
-  assert.ok(portal.includes('import{renderAsync as renderDocxAsync} from"docx-preview"'));
+  assert.ok(portal.includes('import {renderAsync as renderDocxAsync} from"docx-preview"'));
   assert.ok(portal.includes("const isDocx="));
   assert.ok(portal.includes("await renderDocxAsync(bytes,docxBodyRef.current,docxStyleRef.current"));
   assert.ok(portal.includes("renderAltChunks:false"));
