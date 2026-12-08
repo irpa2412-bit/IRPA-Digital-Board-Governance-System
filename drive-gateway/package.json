@@ -9,7 +9,8 @@
   },
   "devDependencies": {
     "wrangler": "^4.0.0",
-    "miniflare": "5.20260917.0-alpha"
+    "miniflare": "5.20260917.0-alpha",
+    "mammoth": "^1.11.0"
   },
   "dependencies": {
     "pdf-lib": "^1.17.1",
