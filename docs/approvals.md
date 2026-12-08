@@ -28,6 +28,9 @@ Scope is limited to this one workflow's owner-comment canary trigger and its tex
 
 Dedicated request issue: [#876 — Canary run request](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/issues/876), locked. Workflow must enforce comment action `created`, issue number `876`, owner login `irpa2412-bit`, owner numeric ID `319164319`, and exact body `RUN CANARY`; edited comments must not trigger.
 
+draft/renew-members-and-employees-portal-20261208
+- 2026-12-08T04:34:54.507Z — Members and Employees Portal — RENEW Members and Employees Portal documents pathway rebuild, canary verification and rollout — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1127#issuecomment-7506048008 — expires 2026-12-11T04:34:54.507Z
+
 draft/renew-meeting-portal-20261208
 - 2026-12-08T04:34:57.774Z — Meeting Portal — RENEW Meeting Portal documents pathway rebuild, canary verification and rollout — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1126#issuecomment-7506047523 — expires 2026-12-11T04:34:57.774Z
 
@@ -41,6 +44,7 @@ draft/renew-communication-and-media-portal-20261208
 - 2026-12-08T04:34:54.128Z — Communication and Media Portal — RENEW Communication and Media Portal documents pathway rebuild, canary verification and rollout — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1123#issuecomment-7506046114 — expires 2026-12-11T04:34:54.128Z
 
 - 2026-12-08T04:34:46.738Z — Board Members Portal — RENEW Board Members Portal documents pathway rebuild, canary verification and rollout — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1122#issuecomment-7506045706 — expires 2026-12-11T04:34:46.738Z
+main
 main
 main
 main
