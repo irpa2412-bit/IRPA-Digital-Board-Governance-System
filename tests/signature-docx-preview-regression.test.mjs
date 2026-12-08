@@ -10,7 +10,7 @@ test("Signature Portal has a dedicated browser-side DOCX renderer", () => {
   assert.match(portal, /const isDocx=.*application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document/);
   assert.match(portal, /await renderDocxAsync\(bytes,docxBodyRef\.current,docxStyleRef\.current/);
   assert.match(portal, /renderAltChunks:false/);
-  assert.match(portal, /querySelectorAll\("\.irpa-docx-wrapper > \.irpa-docx"\)/);
+  assert.match(portal, /querySelectorAll\("\.irpa-docx-wrapper > section"\)/);
 });
 
 test("DOCX files never enter the PDF.js loading path", () => {
