@@ -116,14 +116,15 @@ test("all-users eligibility does not grant restricted-category authorization", a
   assert.equal(flags.allowsUid(profileOwner.uid), true);
 
   const restrictedCategories = [
-    { classification: "Restricted", archiveCategory: "Administrative Documents", documentType: "Administrative" },
-    { classification: "Internal", archiveCategory: "Administrator Documents", documentType: "Administrator" },
-    { classification: "Internal", archiveCategory: "Finance Documents", documentType: "Finance" },
-    { classification: "Internal", archiveCategory: "Procurement Documents", documentType: "Procurement" },
-    { classification: "Confidential", archiveCategory: "Research Documents", documentType: "Research Archive" }
+    { input: { classification: "Restricted", archiveCategory: "Administrative Documents", documentType: "Administrative" }, code: "CATEGORY_RESTRICTED" },
+    { input: { classification: "Internal", archiveCategory: "Administrator Documents", documentType: "Administrator" }, code: "CATEGORY_ADMINISTRATOR" },
+    { input: { classification: "Internal", archiveCategory: "Finance Documents", documentType: "Finance" }, code: "CATEGORY_FINANCE" },
+    { input: { classification: "Internal", archiveCategory: "Procurement Documents", documentType: "Procurement" }, code: "CATEGORY_PROCUREMENT" },
+    { input: { classification: "Confidential", archiveCategory: "Research Documents", documentType: "Research Archive" }, code: "CATEGORY_RESEARCH" }
   ];
-  for (const input of restrictedCategories) {
-    const result = authorizeSharedDocumentCategory(profileOwner, input);
-    assert.equal(result.allowed, false, JSON.stringify(input));
+  for (const item of restrictedCategories) {
+    const result = authorizeSharedDocumentCategory(profileOwner, item.input);
+    assert.equal(result.allowed, false, JSON.stringify(item.input));
+    assert.equal(result.code, item.code, JSON.stringify(item.input));
   }
 });
