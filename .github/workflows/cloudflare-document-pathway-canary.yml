@@ -159,23 +159,45 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --max-time 15 \
-            https://irpa-google-drive-gateway.irpa-governance.workers.dev/health \
-            -o /tmp/health.json
-          node <<'NODE'
+          for attempt in $(seq 1 21); do
+            : > /tmp/health.json
+            status="$(curl --silent --show-error --max-time 15 -o /tmp/health.json -w '%{http_code}' \
+              https://irpa-google-drive-gateway.irpa-governance.workers.dev/health 2>/dev/null || true)"
+            if observation="$(HTTP_STATUS="$status" ATTEMPT="$attempt" node <<'NODE'
           const fs = require("node:fs");
-          const health = JSON.parse(fs.readFileSync("/tmp/health.json", "utf8"));
-          if (health.ok !== true || health.environment === "staging" ||
-              health.commit !== process.env.GIT_SHA ||
-              health.documentPathwayV2Enabled !== true ||
-              health.documentPathwayV2CanaryCount !== 1) {
-            throw new Error("CANARY_HEALTH_MISMATCH: expected exact commit, V2=true, canary count=1");
-          }
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "document_pathway_v2=true\ncanary_count=1\n");
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            `### Live canary health\n- HTTP 200\n- Commit: ${health.commit}\n- V2 enabled: true\n- Canary UID count: 1\n- UID values are not returned by the health endpoint.\n`);
-          console.log(JSON.stringify({ok:true,commit:health.commit,documentPathwayV2Enabled:true,documentPathwayV2CanaryCount:1}));
+          let health = {};
+          try { health = JSON.parse(fs.readFileSync("/tmp/health.json", "utf8")); } catch {}
+          const observed = {
+            http: process.env.HTTP_STATUS,
+            ok: health.ok ?? "NOT_EXPOSED",
+            commit: health.commit ?? "NOT_EXPOSED",
+            environment: health.environment ?? "NOT_EXPOSED",
+            v2: health.documentPathwayV2Enabled ?? "NOT_EXPOSED",
+            canaryCount: health.documentPathwayV2CanaryCount ?? "NOT_EXPOSED"
+          };
+          console.log(JSON.stringify({
+            attempt: Number(process.env.ATTEMPT),
+            observed,
+            expected: {http: "200", ok: true, commit: process.env.GIT_SHA, environment: "not staging", v2: true, canaryCount: 1}
+          }));
+          if (observed.http !== "200" || observed.ok !== true || observed.environment === "staging" ||
+              observed.commit !== process.env.GIT_SHA ||
+              observed.v2 !== true || observed.canaryCount !== 1) process.exit(1);
           NODE
+            )"; then
+              echo "$observation"
+              fs_output="document_pathway_v2=true
+          canary_count=1"
+              printf '%s\n' "$fs_output" >> "$GITHUB_OUTPUT"
+              printf '### Live canary health\n- HTTP 200\n- Commit: %s\n- V2 enabled: true\n- Canary UID count: 1\n- Health matched all required values on attempt %s.\n- UID values are not returned by the health endpoint.\n' "$GIT_SHA" "$attempt" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            else
+              echo "CANARY_HEALTH_WAIT attempt=$attempt $observation"
+            fi
+            if [ "$attempt" -lt 21 ]; then sleep 15; fi
+          done
+          echo "::error::CANARY_HEALTH_MISMATCH_AFTER_5_MINUTES: expected HTTP 200, exact commit, V2=true, canary count=1"
+          exit 1
 
       - name: Create additive TRIAL fixture and verify upload/list/open/download/restricted refusal
         id: fixture
