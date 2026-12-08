@@ -6,15 +6,17 @@
     "affectedPortals": [
       "Invitation Portal"
     ],
-    "reason": "Owner-authorised presentation-only contrast remediation using the shared portal readability standard, scoped to the seven registered portal owners. GIS Mapping remains separately excluded pending reconciliation of its owner-registration regression contract.",
+    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
       "scripts/portal-protection-smoke.mjs",
       "src/components/SharedDocumentUpload.jsx",
-      "src/styles/portal-readability-standard.css"
+      "src/styles/portal-readability-standard.css",
+      "src/firebase/auth.js",
+      "src/styles/tokens.css"
     ],
-    "expectedEffect": "Load the shared readability stylesheet for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. No routing, authorization, data, business workflow or GIS Mapping source behaviour changes.",
+    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility.",
     "prohibitedChanges": [
       "Do not change another portal's internals.",
       "Do not weaken authentication, signing, invitation, deletion or deployment controls.",
@@ -27,7 +29,9 @@
       "Do not bypass required checks, portal lock tests, production canaries or rollback controls.",
       "Do not alter authentication, authorization, portal routing, data models or business workflows.",
       "Do not apply this stylesheet to GIS Mapping until its independent ownership contract is reconciled.",
-      "Do not weaken portal lock tests, security gates or production deployment controls."
+      "Do not weaken portal lock tests, security gates or production deployment controls.",
+      "Do not alter portal-specific authorization, permissions, data models or business workflows.",
+      "Do not introduce a synthetic identity or audit fixture into production builds."
     ],
     "lockTests": [
       "tests/meeting-invitation-resend-quorum.test.mjs"
@@ -53,7 +57,10 @@
       "The shared application shell exposes Meeting Portal navigation to all Members/Employees register identities independent of status or selected authority; no internal portal workflow or authorization boundary is changed.",
       "The cross-portal browser fixture isolation guard is a shared validation dependency and changes no runtime portal behavior.",
       "A shared authenticated-shell panel exposes the independent working-relationship and reporting workflow across all portal contexts; it does not modify portal-specific authority, permissions or business logic.",
-      "Presentation-only readability stylesheet will be loaded for registered non-GIS portal pages; no workflow or data behaviour is changed."
+      "Presentation-only readability stylesheet will be loaded for registered non-GIS portal pages; no workflow or data behaviour is changed.",
+      "Shared light-theme and blue-theme semantic token values improve text and placeholder contrast.",
+      "Sign-in email and password controls receive explicit programmatic labels without changing authentication decisions.",
+      "Synthetic Administrator identity is enabled only in the contrast audit workflow build, never in production."
     ]
   },
   "renewals": [

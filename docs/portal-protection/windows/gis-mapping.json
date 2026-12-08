@@ -5,22 +5,36 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-05T04:28:03Z",
-  "expiresAt": "2026-12-08T04:28:03Z",
-  "lastActivityAt": "2026-12-05T04:28:03Z",
+  "openedAt": "2026-12-08T12:32:21.129Z",
+  "expiresAt": "2026-12-11T12:32:21.129Z",
+  "lastActivityAt": "2026-12-08T12:32:21.129Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised protection-only registration of GIS Mapping and its dedicated 72-hour repair window; this PR changes documentation and protection metadata only.",
+  "reason": "Owner-authorised platform-wide contrast remediation covering the shared application shell, authentication controls and shared design tokens; GIS Mapping is an eighth independent owner and its existing lock tests remain mandatory.",
   "scope": [
     "docs/portal-protection/portal-register.json",
     "docs/portal-protection/windows/gis-mapping.json",
-    "docs/portal-protection/records/gis-mapping.json"
+    "docs/portal-protection/records/gis-mapping.json",
+    "src/App.jsx",
+    "src/firebase/auth.js",
+    "src/styles/tokens.css"
   ],
   "activityLog": [
     {
       "at": "2026-12-05T04:28:03Z",
       "action": "owner-approved-opening",
       "description": "Exact maintenance approval quote posted by repository owner irpa2412-bit on PR #1086; this single PR authorization opens the 72-hour GIS Mapping repair window."
+    },
+    {
+      "at": "2026-12-08T12:32:21.129Z",
+      "expiresAt": "2026-12-11T12:32:21.129Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1097#issuecomment-7517020553",
+      "command": "renew",
+      "reason": "platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "emergencyExpiresAt": null

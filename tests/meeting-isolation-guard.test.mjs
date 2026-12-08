@@ -580,3 +580,22 @@ guardTest("baseline evidence jobs execute protected smoke and full regression on
   assert.ok(workflow.includes("baseline-protection-smoke:"));
   assert.ok(workflow.includes("baseline-full-regression:") && workflow.includes("BASELINE_SOURCE_SHA="));
 });
+
+guardTest("shared contrast repair is admitted only with all eight owner records, exact shared paths and ownership regression", () => {
+  assert.match(guard, /const contrastOwnerSlugs = \[/);
+  assert.match(guard, /const contrastStandardRepairRequired = \[/);
+  assert.match(guard, /const contrastStandardRepair =/);
+  assert.match(guard, /contrastStandardRepair && contrastStandardRepairPaths\.has\(path\)/);
+  assert.match(guard, /!contrastStandardRepair/);
+  assert.match(guard, /"gis-mapping"/, "GIS Mapping must be included as the eighth contrast owner");
+  assert.match(guard, /const contrastOwnerDocs = contrastOwnerSlugs\.flatMap\(slug => \[/);
+  assert.match(guard, /\`docs\/portal-protection\/windows\/\$\{slug\}\.json\`/);
+  assert.match(guard, /\`docs\/portal-protection\/records\/\$\{slug\}\.json\`/);
+  assert.match(guard, /\.\.\.contrastOwnerDocs/);
+  for (const path of [
+    "src/App.jsx", "src/firebase/auth.js", "src/styles/tokens.css",
+    "tests/working-relationship-portal-integration.test.mjs"
+  ]) assert.ok(guard.includes(`"${path}"`) || guard.includes("`" + path + "`"), `missing contrast repair path: ${path}`);
+  assert.match(guard, /path\.startsWith\("src\/pages\/Meetings"\)/);
+  assert.match(guard, /path\.startsWith\("drive-gateway\/src\/meeting"\)/);
+});

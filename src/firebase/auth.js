@@ -394,6 +394,25 @@ export async function inviteRegisteredPerson({record,recordType,role,memberType}
 // Invitation delivery is handled by the server-side dedicated invitation-token workflow.
 // Password-reset email remains available only through sendPasswordReset() for self-service recovery.
 export function observeAuthState(callback) {
+  // CI-only visual audit fixture. The flag is injected solely into the
+  // contrast-baseline build; normal development and production builds use
+  // Firebase Authentication without a synthetic identity.
+  if (import.meta.env.VITE_CONTRAST_AUDIT_FIXTURE === "true") {
+    const token = "contrast-audit-fixture-token";
+    const user = {
+      uid: "contrast-audit-user",
+      email: "contrast-audit@example.invalid",
+      emailVerified: true,
+      displayName: "Contrast Audit Fixture",
+      getIdToken: async () => token,
+      getIdTokenResult: async () => ({
+        token,
+        claims: { admin: true, irpaRoles: ["Administrator"] }
+      })
+    };
+    queueMicrotask(() => callback(user));
+    return () => {};
+  }
   return onAuthStateChanged(auth, callback);
 }
 
