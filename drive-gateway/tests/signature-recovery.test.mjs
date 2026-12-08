@@ -699,3 +699,24 @@ test("recovery queue reads Firestore signatureEnvelopes and filters non-admin ow
   assert.equal(evidence.auditChain.status,"NOT_HASH_CHAINED");
   assert.equal(evidence.summary.unverifiable,1);
 });
+
+
+test("evidence assessment route is owner-only while administrator recovery queue access is unchanged",async()=>{
+ const f=await fixture();
+ const json=(body,status=200,headers={})=>new Response(JSON.stringify(body),{status,headers});
+ const adminRouter=createSignatureRecoveryRouter({
+  authenticateFirebaseRequest:async()=>({user_id:"admin-1",token:"admin-token"}),
+  getFirestoreDocument:async()=>({fields:{active:{booleanValue:true}}}),
+  buildContext:()=>f.ctx,json,corsHeaders:()=>({})
+ });
+ const denied=await adminRouter(new Request("https://worker.test/api/recovery/envelopes/ENV-REC-1/evidence"),{}, "/api/recovery/envelopes/ENV-REC-1/evidence");
+ assert.equal(denied.status,403);
+ const ownerRouter=createSignatureRecoveryRouter({
+  authenticateFirebaseRequest:async()=>({user_id:"owner-1",token:"owner-token"}),
+  getFirestoreDocument:async()=>null,buildContext:()=>f.ctx,json,corsHeaders:()=>({})
+ });
+ const allowed=await ownerRouter(new Request("https://worker.test/api/recovery/envelopes/ENV-REC-1/evidence"),{}, "/api/recovery/envelopes/ENV-REC-1/evidence");
+ assert.equal(allowed.status,200);
+ assert.equal((await allowed.json()).envelopeId,"ENV-REC-1");
+ assert.equal((await getRecoveryQueue(f.ctx,{uid:"admin-1",isAdmin:true})).total,1);
+});

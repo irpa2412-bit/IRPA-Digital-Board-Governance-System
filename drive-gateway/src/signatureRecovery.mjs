@@ -8,6 +8,7 @@ import { buildSignedPdf, MAX_PDF_BYTES } from "./pdf.mjs";
 import { verifyCertificateInput, verifyCertificatePageText, extractPdfText } from "./recoveryCertificateVerifier.mjs";
 
 const isOwner=(envelope,user)=>Boolean(user?.uid)&&(envelope.createdBy===user.uid||envelope.createdByUid===user.uid||envelope.ownerUid===user.uid||envelope.senderUid===user.uid||user.isAdmin===true);
+const isEnvelopeOwnerOnly=(envelope,user)=>Boolean(user?.uid)&&[envelope?.createdBy,envelope?.createdByUid,envelope?.ownerUid,envelope?.senderUid].some(value=>value!=null&&String(value)===String(user.uid));
 async function validChain(events){
   if(!Array.isArray(events))return false;
   let previous="GENESIS";
@@ -110,11 +111,11 @@ async function appendRecoveryAccessEvent(ctx,user,id,type,details={}){
   const eventId="recovery-"+id+"-"+Date.parse(at)+"-"+randomHex(8);
   await ctx.meta.create("recoveryAccessEvents",eventId,{envelopeId:id,envelopeCollection:current.__collection,type,actor:user.uid,at,...details});
 }
-async function loadOwnedIncompleteEnvelope(ctx,user,id){
+async function loadOwnedIncompleteEnvelope(ctx,user,id,{ownerOnly=false}={}){
   if(!user?.uid)throw new HttpError(401,"Authentication required.");
   const envelope=await getRecoveryEnvelope(ctx,id);
   if(!envelope)throw new HttpError(404,"Recovery record not found.");
-  if(!isOwner(envelope,user))throw new HttpError(403,"This envelope belongs to another owner.");
+  if(!(ownerOnly?isEnvelopeOwnerOnly(envelope,user):isOwner(envelope,user)))throw new HttpError(403,"This envelope belongs to another owner.");
   if(envelope.status==="Completed")throw new HttpError(409,"Completed envelopes do not require recovery assessment.");
   return envelope;
 }
@@ -124,8 +125,8 @@ async function loadOwnedFailedEnvelope(ctx,user,id){
   if(!await validChain(envelope.events))throw new HttpError(409,"The signing audit chain failed verification; recovery is blocked.");
   return envelope;
 }
-export async function assessRecoveryEvidence(ctx,user,id,{recordAccess=true}={}){
-  const envelope=await loadOwnedIncompleteEnvelope(ctx,user,id);
+export async function assessRecoveryEvidence(ctx,user,id,{recordAccess=true,ownerOnly=false}={}){
+  const envelope=await loadOwnedIncompleteEnvelope(ctx,user,id,{ownerOnly});
   const events=Array.isArray(envelope.events)?envelope.events:[];
   const modernEnvelope=envelope.__collection==="signatureEnvelopes";
   const auditChainStatus=modernEnvelope&&events.length===0?"NOT_HASH_CHAINED":events.length===0?"NO_EVENTS":(await validChain(events)?"VERIFIED":"FAILED");
@@ -536,8 +537,8 @@ export function createSignatureRecoveryRouter({authenticateFirebaseRequest,getFi
         const result=ctx.env?.IRPA_DOCUMENT_RECOVERY_V2==="true"
           ? await (await import("./documentRecoveryV2.mjs")).runDocumentRecoveryV2(ctx,user,"evidence",decodeURIComponent(evidence[1]))
           : url.searchParams.get("diagnostic")==="1"
-            ? await assessRecoveryEvidence(ctx,user,decodeURIComponent(evidence[1]),{recordAccess:false})
-            : await assessRecoveryEvidence(ctx,user,decodeURIComponent(evidence[1]));
+            ? await assessRecoveryEvidence(ctx,user,decodeURIComponent(evidence[1]),{recordAccess:false,ownerOnly:true})
+            : await assessRecoveryEvidence(ctx,user,decodeURIComponent(evidence[1]),{ownerOnly:true});
         return json(result,200,corsHeaders(request));
       }
       const completedCopy=pathname.match(/^\/api\/recovery\/envelopes\/([A-Za-z0-9_-]{3,64})\/completed-copy\.pdf$/);

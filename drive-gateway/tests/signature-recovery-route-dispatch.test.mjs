@@ -72,7 +72,16 @@ test("recovery dispatch repair changes only its seven approved files relative to
 
 test("isolated recovery router uses the shared bounded GET evidence matcher", async () => {
   const recovery = await readFile(new URL("../src/signatureRecovery.mjs", import.meta.url), "utf8");
-  assert.match(recovery, /import \{ matchRecoveryEvidenceRoute \} from "\.\/esignPathPolicy\.mjs"/);
+  assert.match(recovery, /assessRecoveryEvidence\(ctx,user,decodeURIComponent\(evidence\[1\]\),\{ownerOnly:true\}\)/);
   assert.match(recovery, /matchRecoveryEvidenceRoute\(request\.method,pathname\)/);
-  assert.match(recovery, /assessRecoveryEvidence\(ctx,user,decodeURIComponent\(evidence\[1\]\)\)/);
+  assert.match(recovery, /assessRecoveryEvidence\(ctx,user,decodeURIComponent\(evidence\[1\]\),\{recordAccess:false,ownerOnly:true\}\)/);
+});
+
+
+test("main evidence route opts into the strict route-scoped owner predicate", async()=>{
+ const router=await readFile(new URL("../src/router.mjs",import.meta.url),"utf8");
+ const recovery=await readFile(new URL("../src/signatureRecovery.mjs",import.meta.url),"utf8");
+ assert.match(router,/assessRecoveryEvidence\(ctx,u,g\[1\],\{ownerOnly:true\}\)/);
+ assert.match(recovery,/const isOwner=.*user\.isAdmin===true/);
+ assert.match(recovery,/const isEnvelopeOwnerOnly=/);
 });
