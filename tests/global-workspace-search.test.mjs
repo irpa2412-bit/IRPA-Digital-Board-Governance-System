@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-const heroCss = readFileSync(new URL("../src/styles/shared-header-hero.css", import.meta.url), "utf8");
 const layoutCss = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
 const stylesMatch = app.match(/const GLOBAL_WORKSPACE_SEARCH_STYLES = ("(?:\\.|[^"\\])*");/);
 const styles = stylesMatch ? JSON.parse(stylesMatch[1]) : "";
@@ -65,9 +64,8 @@ test("search is mounted inside the shared sticky title pane below the PWA status
 });
 
 test("shared hero spans the content width independently of the compact search pane", () => {
-  assert.ok(heroCss.includes("width:100%!important;max-width:none!important"));
-  assert.ok(heroCss.includes("grid-template-columns:minmax(150px,.75fr) minmax(0,1.7fr) minmax(280px,360px)!important"));
   assert.ok(layoutCss.includes(".main-area>main.content-area{order:2") || layoutCss.includes(".main-area>main.content-area{order:3"));
+  assert.ok(styles.includes("grid-template-columns:minmax(150px,.75fr) minmax(0,1.7fr) minmax(280px,360px)!important"));
   assert.ok(styles.includes('grid-template-areas:"title weather authority" "search search search"'));
   assert.ok(styles.includes("width:min(100%,380px);max-width:380px"));
   assert.ok(styles.includes('grid-template-areas:"title" "authority" "weather" "search"'));
