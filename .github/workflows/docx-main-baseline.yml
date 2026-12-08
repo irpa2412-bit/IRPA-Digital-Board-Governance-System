@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pr1143-main-base-browser-baseline
+  cancel-in-progress: true
+
 jobs:
   main-base-browser:
     runs-on: ubuntu-24.04
@@ -17,7 +21,7 @@ jobs:
     env:
       GCLOUD_PROJECT: demo-irpa-dgbs
       MAIN_BASE_SHA: 4abee69c33a3ad6809eff660b9a7d29fef04c665
-      PR_HEAD_SHA: a068a53a93c755f38d259eaee4a5ea1f3645c8b4
+      PR_HEAD_SHA: ad012bbd8ef9cc13b6cea18b78181ee3cd2fd818
     steps:
       - name: Checkout exact PR base commit from main
         uses: actions/checkout@v4
