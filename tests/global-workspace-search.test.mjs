@@ -56,6 +56,7 @@ test("shared hero spans the content width independently of the compact search pa
   assert.ok(styles.includes("max-width:none!important"));
   assert.ok(styles.includes("minmax(280px,360px)!important"));
   assert.ok(styles.includes("title weather authority"));
+  assert.ok(styles.includes("grid-template-columns:minmax(0,1fr)!important"));
   const heroStart = app.indexOf('<div className="topbar-heading-row">');
   const heroEnd = app.indexOf("</header>", heroStart);
   assert.ok(!app.slice(heroStart,heroEnd).includes("<GlobalWorkspaceSearch"));
