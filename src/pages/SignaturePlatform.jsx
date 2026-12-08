@@ -20,7 +20,7 @@ import pdfWorker from"pdfjs-dist/build/pdf.worker.min.mjs?url";
 
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
 
-export default function DocxSignerPreview({bytes}) {
+function DocxSignerPreview({bytes}) {
  const host=useRef(null),[error,setError]=useState("");
  useEffect(()=>{let alive=true;const node=host.current;if(!node||!bytes)return;
   node.replaceChildren();setError("");
