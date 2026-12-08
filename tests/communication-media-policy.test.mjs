@@ -439,9 +439,9 @@ test("production Worker deployments stamp and verify the exact deployed commit",
  assert.ok(gatewayDeploy.includes("--var GIT_SHA:${{ github.sha }}"));
  const healthVerifier=read("../drive-gateway/scripts/verify-production-health.mjs");
  assert.ok(gatewayDeploy.includes("scripts/verify-production-health.mjs"));
- assert.ok(gatewayDeploy.includes("steps.verify-production-gateway.outcome == 'failure'"));
- assert.ok(healthVerifier.includes("timeoutMs = 180_000"));
- assert.ok(healthVerifier.includes("intervalMs = 5_000"));
+ assert.ok(gatewayDeploy.includes("if: failure() && env.PRODUCTION_WORKER_ROLLBACK_VERSION != ''"), "any failure after rollback-version capture must restore the Gateway Worker");
+ assert.ok(healthVerifier.includes("timeoutMs = 300_000"));
+ assert.ok(healthVerifier.includes("intervalMs = 15_000"));
  assert.ok(healthVerifier.includes("health?.commit !== expectedCommit"));
  assert.ok(dispatchDeploy.includes('--var "GIT_SHA:${GIT_SHA}"'));
  assert.ok(dispatchDeploy.includes("health.commit === process.env.GIT_SHA"), "health verification must compare the returned commit to GIT_SHA");
