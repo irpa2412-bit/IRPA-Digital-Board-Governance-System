@@ -5,7 +5,8 @@ import { verifyHealth } from "../scripts/verify-production-health.mjs";
 const good = () => new Response(JSON.stringify({
   ok: true,
   storageProvider: "Google Drive",
-  documentPathwayV2Enabled: false,
+  documentPathwayV2Enabled: true,
+  documentPathwayV2Mode: "all-users",
   documentPathwayV2CanaryCount: 0,
   commit: "new-commit",
 }), { status: 200, headers: { "content-type": "application/json" } });
@@ -22,8 +23,8 @@ test("retries stale health commit and succeeds when the new Worker propagates", 
   let slept = 0;
   const result = await verifyHealth({
     expectedCommit: "new-commit",
-    timeoutMs: 180_000,
-    intervalMs: 5_000,
+    timeoutMs: 300_000,
+    intervalMs: 15_000,
     fetchImpl: async () => (++calls < 3 ? stale() : good()),
     sleepImpl: async (ms) => { slept += ms; },
     now: () => slept,
@@ -32,7 +33,7 @@ test("retries stale health commit and succeeds when the new Worker propagates", 
   assert.equal(calls, 3);
   assert.equal(result.attempts, 3);
   assert.equal(result.commit, "new-commit");
-  assert.equal(slept, 10_000);
+  assert.equal(slept, 30_000);
 });
 
 test("fails only after the retry window is exhausted", async () => {
@@ -50,12 +51,13 @@ test("fails only after the retry window is exhausted", async () => {
   assert.equal(calls, 4);
 });
 
-test("rejects a non-empty V2 canary state during a standard production deployment", async () => {
+test("rejects canary mode or non-empty allowlist during the all-users production deployment", async () => {
   let calls = 0;
   const enabledCanary = () => new Response(JSON.stringify({
     ok: true,
     storageProvider: "Google Drive",
     documentPathwayV2Enabled: true,
+    documentPathwayV2Mode: "canary",
     documentPathwayV2CanaryCount: 1,
     commit: "new-commit",
   }), { status: 200, headers: { "content-type": "application/json" } });
@@ -67,6 +69,6 @@ test("rejects a non-empty V2 canary state during a standard production deploymen
     sleepImpl: async () => {},
     now: () => 0,
     onAttempt: () => {},
-  }), /Document V2 must be disabled/);
+  }), /Document V2 mode must be exactly all-users/);
   assert.equal(calls, 1);
 });
