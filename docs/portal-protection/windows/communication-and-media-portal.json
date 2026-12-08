@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-06T18:19:15.000Z",
-  "expiresAt": "2026-12-09T18:19:15.000Z",
-  "lastActivityAt": "2026-12-06T18:19:15.000Z",
+  "openedAt": "2026-12-08T04:34:54.128Z",
+  "expiresAt": "2026-12-11T04:34:54.128Z",
+  "lastActivityAt": "2026-12-08T04:34:54.128Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged.",
@@ -49,6 +49,17 @@
       "at": "2026-12-06T18:19:15.000Z",
       "action": "Executive Director-approved 72-hour renewal for PR #1098",
       "description": "Renewed for exactly 72 hours to verify the shared document upload component and its legacy fallback. No policy gates, portal permissions, Firestore rules, records, signatures or data are weakened or changed."
+    },
+    {
+      "at": "2026-12-08T04:34:54.128Z",
+      "expiresAt": "2026-12-11T04:34:54.128Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Communication and Media Portal documents pathway rebuild, canary verification and rollout",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1123#issuecomment-7506046114",
+      "command": "renew",
+      "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "emergencyExpiresAt": null,
