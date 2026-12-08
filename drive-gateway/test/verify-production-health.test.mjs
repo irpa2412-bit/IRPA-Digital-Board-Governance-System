@@ -72,3 +72,20 @@ test("rejects canary mode or non-empty allowlist during the all-users production
   }), /Document V2 mode must be exactly all-users/);
   assert.equal(calls, 1);
 });
+
+test("prints observed and expected health values on every successful HTTP response", async () => {
+  const details = [];
+  const result = await verifyHealth({
+    expectedCommit: "new-commit",
+    timeoutMs: 30_000,
+    intervalMs: 15_000,
+    fetchImpl: async () => good(),
+    sleepImpl: async () => {},
+    now: () => 0,
+    onAttempt: (_attempt, detail) => details.push(detail),
+  });
+  assert.equal(result.commit, "new-commit");
+  assert.equal(details.length, 1);
+  assert.match(details[0], /observed HTTP=200, commit=new-commit, V2=true, mode=all-users, canaryCount=0/);
+  assert.match(details[0], /expected commit=new-commit, V2=true, mode=all-users, canaryCount=0/);
+});
