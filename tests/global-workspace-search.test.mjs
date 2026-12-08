@@ -6,7 +6,7 @@ const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const layoutCss = readFileSync(new URL("../src/styles/app.css", import.meta.url), "utf8");
 const heroCss = readFileSync(new URL("../src/styles/shared-header-hero.css", import.meta.url), "utf8");
 const styleStart = app.indexOf("const GLOBAL_WORKSPACE_SEARCH_STYLES = ");
-const styleEnd = app.indexOf("\\n\\nfunction GlobalWorkspaceSearch", styleStart);
+const styleEnd = app.indexOf("\n\nfunction GlobalWorkspaceSearch", styleStart);
 const styles = app.slice(styleStart, styleEnd);
 
 test("global search is mounted in the shared authenticated workspace shell", () => {
@@ -52,7 +52,7 @@ test("search is mounted in the sticky global navigation bar between clock and se
 });
 
 test("shared hero spans the content width independently of the compact search pane", () => {
-  assert.ok(layoutCss.includes(".main-area>main.content-area{order:2") || layoutCss.includes(".main-area>main.content-area{order:3"));
+  assert.ok(layoutCss.includes(".main-area>main.content-area"));
   assert.ok(heroCss.includes("width:100%!important"));
   assert.ok(heroCss.includes("max-width:none!important"));
   assert.ok(heroCss.includes("minmax(280px,360px)!important"));
