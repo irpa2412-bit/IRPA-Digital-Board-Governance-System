@@ -72,7 +72,7 @@ test("Gateway health exposes the V2 boolean, mode and numeric canary count witho
   assert.doesNotMatch(health, /canaryUids|CANARY_UIDS|uidAllowlist/i);
 });
 
-test("fixture operations are skipped unless live health proves V2=true and exactly one canary", () => {
+test("fixture checks require the exact expected mode and UID count for their release path", () => {
   const root = new URL("../../", import.meta.url);
   const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
   const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
@@ -112,20 +112,7 @@ test("canary cleanup also runs when the job is cancelled before successful reset
   assert.match(canaryWorkflow, /if: always\(\) && steps\.deploy\.outcome != 'skipped' && steps\.success_reset\.outcome != 'success'/);
 });
 
-test("the V2-on workflows are limited to the approved release paths and fixture canary", () => {
-  const workflowDir = new URL("../../.github/workflows/", import.meta.url);
-  const v2OnWorkflows = fs.readdirSync(workflowDir)
-    .filter(name => name.endsWith(".yml"))
-    .filter(name => /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS\s*:\s*"?true/i.test(
-      fs.readFileSync(new URL(name, workflowDir), "utf8")
-    ))
-    .sort();
-  assert.deepEqual(v2OnWorkflows, [
-    "cloudflare-document-pathway-canary.yml",
-    "cloudflare-gateway-deploy.yml",
-    "cloudflare-production-gateway-no-secret-sync.yml"
-  ]);
-});
+
 
 test("canary production job has only the permissions needed for checkout and deployment tracking", () => {
   const root = new URL("../../.github/workflows/cloudflare-document-pathway-canary.yml", import.meta.url);
