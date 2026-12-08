@@ -51,5 +51,12 @@
       "description": "Renewed for exactly 72 hours to verify the shared document upload component and its legacy fallback. No policy gates, portal permissions, Firestore rules, records, signatures or data are weakened or changed."
     }
   ],
-  "emergencyExpiresAt": null
+  "emergencyExpiresAt": null,
+  "pendingRenewalProposal": {
+    "preparedAt": "2026-12-08T04:16:30Z",
+    "proposedDurationHours": 72,
+    "status": "pending owner confirmation",
+    "applyOnlyAfterChatConfirmation": true,
+    "command": "RENEW Communication and Media Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries."
+  }
 }
