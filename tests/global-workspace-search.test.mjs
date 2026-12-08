@@ -54,10 +54,10 @@ test("search is mounted inside the shared sticky title pane below the PWA status
   assert.doesNotMatch(app, /topbar-search-row/);
   assert.match(styles, /position:sticky!important;top:0!important;z-index:12000!important/);
   assert.match(styles, /overflow:visible!important/);
-  assert.match(styles, /grid-template-columns:minmax\(180px,1fr\) minmax\(280px,360px\) minmax\(200px,280px\)/);
-  assert.match(styles, /topbar-access-category\{grid-area:authority;width:100%;min-width:0/);
-  assert.match(styles, /irpa-global-search\{grid-area:search;display:flex;width:100%;max-width:380px/);
-  assert.match(styles, /grid-template-areas:"title authority weather" "search search search"/);
+  assert.match(styles, /width:100%!important;max-width:none!important/);
+  assert.match(styles, /grid-template-areas:"title weather authority" "search search search"/);
+  assert.match(styles, /irpa-global-search\{grid-area:search;display:flex;justify-self:start;align-self:start;width:min\(100%,380px\);max-width:380px/);
+  assert.doesNotMatch(styles, /grid-template-columns:minmax\(180px,1fr\) minmax\(280px,360px\)/);
   assert.match(styles, /grid-template-areas:"title" "authority" "weather" "search"/);
   assert.match(styles, /irpa-global-search-results\{z-index:13000/);
 });
