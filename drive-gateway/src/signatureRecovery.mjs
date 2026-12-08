@@ -26,7 +26,7 @@ async function listAllFirestoreOwned(ctx,collection,uid,admin){
   if(typeof ctx.firestore?.listOwnedPage==="function"){
     const records=new Map();let cursors={},pages=0,hasMore=true;
     while(hasMore){
-      if(++pages>200)throw Object.assign(new Error("Recovery pagination safety limit reached."),{code:"RECOVERY_PAGE_LIMIT"});
+      if(++pages>50)throw Object.assign(new Error("Recovery pagination safety limit reached."),{code:"RECOVERY_PAGE_LIMIT"});
       const page=await ctx.firestore.listOwnedPage(collection,uid,{admin,limit:50,cursors});
       for(const row of page?.items||[])if(row?.id)records.set(String(row.id),row);
       const next=page?.cursors||{};
