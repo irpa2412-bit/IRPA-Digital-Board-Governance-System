@@ -41,6 +41,9 @@ test("all three production workflows consume and validate the single all-users r
   const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
 
   for (const [name, source] of [["Gateway deploy", gateway], ["no-secret-sync", noSecretSync], ["frontend deploy", frontend]]) {
+    assert.doesNotMatch(source, /\\\$\{\{/, name + " must not escape GitHub Actions expressions");
+  }
+  for (const [name, source] of [["Gateway deploy", gateway], ["no-secret-sync", noSecretSync], ["frontend deploy", frontend]]) {
     assert.match(source, /config\/documents-pathway-release\.json/, name);
     assert.match(source, /DOCUMENT_PATHWAY_RELEASE_CONFIG_INVALID|DOCUMENT_PATHWAY_RELEASE_CONFIG|documentsV2/, name);
   }
