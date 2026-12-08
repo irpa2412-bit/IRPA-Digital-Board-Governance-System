@@ -187,7 +187,7 @@ export async function createEnvelope(ctx,user,body){
   const doc=ID_RE.test(String(body?.documentId||""))&&await ctx.meta.get("documents",body.documentId);
   if(!doc||doc.status!=="Stored"||(doc.ownerUid!==user.uid&&!user.isAdmin))throw new HttpError(403,"You are not authorized for this document.");
   const sourceMime=String(doc.contentType||doc.mimeType||doc.documentContentType||"").toLowerCase(),sourceName=String(doc.fileName||doc.name||"");
-  if(sourceMime==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||/\\.docx$/i.test(sourceName))throw new HttpError(415,"DOCX preview is read-only. Native Word anchor mapping and signature finalisation are not enabled; no signing envelope was created.");
+  if(sourceMime==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||sourceName.toLowerCase().endsWith(".docx"))throw new HttpError(415,"DOCX preview is read-only. Native Word anchor mapping and signature finalisation are not enabled; no signing envelope was created.");
   if(sourceMime&&sourceMime!=="application/pdf")throw new HttpError(415,"This signing lifecycle accepts PDF documents only.");
   const archives=parseArchiveSelection(body.archives),input=body.signers,signingMode=String(body?.signingMode||"Sequential");
   if(!["Sequential","Parallel"].includes(signingMode))throw new HttpError(400,"Unsupported signing mode.");
