@@ -45,6 +45,21 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Read and validate shared document pathway release config
+        id: pathway
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("node:fs");
+          const c = JSON.parse(fs.readFileSync("config/documents-pathway-release.json", "utf8"));
+          if (c.gateway?.documentsV2 !== true || c.gateway?.mode !== "all-users" ||
+              !Array.isArray(c.gateway?.canaryUids) || c.gateway.canaryUids.length !== 0 ||
+              c.frontend?.documentsV2 !== true) throw new Error("DOCUMENT_PATHWAY_RELEASE_CONFIG_INVALID");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "frontend_v2=true\n");
+          console.log("Validated shared release config: frontend V2=true; Gateway V2=true, mode=all-users, canaryCount=0.");
+          NODE
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -58,7 +73,7 @@ jobs:
       - name: Build production application
         env:
           VITE_BUILD_COMMIT: ${{ github.sha }}
-          VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: "false"
+          VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: ${{ steps.pathway.outputs.frontend_v2 }}
           VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
           VITE_GOOGLE_DRIVE_GATEWAY_URL: ${{ secrets.VITE_GOOGLE_DRIVE_GATEWAY_URL }}
           VITE_GATEWAY_ORIGIN: ${{ secrets.VITE_GATEWAY_ORIGIN || 'https://irpa-google-drive-gateway.irpa-governance.workers.dev' }}
@@ -116,11 +131,51 @@ jobs:
             -H "Accept: application/json" \
             https://api.cloudflare.com/client/v4/user/tokens/verify > "$RUNNER_TEMP/cf-token.json"
           node -e 'const x=require(process.argv[1]); if(!x.success) process.exit(1);' "$RUNNER_TEMP/cf-token.json"
-      - name: Deploy frontend as an isolated Cloudflare Worker with static assets
+      - name: Record current frontend Worker version for rollback
+        id: frontend-previous
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler deploy --config wrangler.jsonc
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/irpa-digital-board-governance-frontend/deployments"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url" > "$RUNNER_TEMP/frontend-before.json"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const data = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/frontend-before.json", "utf8"));
+          const deployment = data.result?.deployments?.[0];
+          const version = deployment?.versions?.find(v => Number(v.percentage) === 100)?.version_id;
+          if (!data.success || !version) throw new Error("PREVIOUS_FRONTEND_WORKER_VERSION_NOT_VERIFIED");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "version_id=" + version + "\\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Frontend Worker before deployment\\n- Version ID: " + version + "\\n");
+          console.log(JSON.stringify({previousFrontendVersionId: version}));
+          NODE
+      - name: Deploy frontend as an isolated Cloudflare Worker with static assets
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler deploy --keep-vars --config wrangler.jsonc
+      - name: Record deployed frontend Worker version
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/irpa-digital-board-governance-frontend/deployments"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url" > "$RUNNER_TEMP/frontend-after.json"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const data = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/frontend-after.json", "utf8"));
+          const deployment = data.result?.deployments?.[0];
+          const version = deployment?.versions?.find(v => Number(v.percentage) === 100)?.version_id;
+          if (!data.success || !version) throw new Error("DEPLOYED_FRONTEND_WORKER_VERSION_NOT_VERIFIED");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Frontend Worker after deployment\\n- Version ID: " + version + "\\n- Commit: " + process.env.GITHUB_SHA + "\\n");
+          console.log(JSON.stringify({deployedFrontendVersionId: version, commit: process.env.GITHUB_SHA}));
+          NODE
       - name: Verify live Gateway CORS for the production frontend
         run: |
           set -euo pipefail
@@ -231,6 +286,28 @@ jobs:
             exit 1
           }
           echo "PASS: Cloudflare frontend endpoint, deployed build identity, static assets and Worker health."
+      - name: Roll back frontend Worker if a post-deploy check fails
+        if: failure() && steps.frontend-previous.outputs.version_id != '' && steps.deploy.outcome != 'skipped'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIOUS_FRONTEND_VERSION_ID: ${{ steps.frontend-previous.outputs.version_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/irpa-digital-board-governance-frontend/deployments"
+          payload="$(node -e 'process.stdout.write(JSON.stringify({strategy:"percentage",versions:[{version_id:process.env.PREVIOUS_FRONTEND_VERSION_ID,percentage:100}],annotations:{"workers/message":"Automatic rollback after failed frontend production checks"}}))')"
+          curl --fail --silent --show-error -X POST "$url" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload" > "$RUNNER_TEMP/frontend-rollback.json"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const result = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/frontend-rollback.json", "utf8"));
+          if (!result.success || result.result?.versions?.[0]?.version_id !== process.env.PREVIOUS_FRONTEND_VERSION_ID) {
+            throw new Error("FRONTEND_WORKER_ROLLBACK_VERSION_NOT_CONFIRMED");
+          }
+          console.log(JSON.stringify({rollbackFrontendVersionId: result.result.versions[0].version_id}));
+          NODE
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 20             "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/__irpa_health" > "$RUNNER_TEMP/frontend-rollback-health.json"
+          node -e 'const h=require(process.argv[1]);if(h.ok!==true||h.service!=="IRPA-DBGS frontend static assets")process.exit(1);console.log("PASS: frontend rollback health is healthy.");' "$RUNNER_TEMP/frontend-rollback-health.json"
       - name: Publish migration boundary
         run: |
           echo "Cloudflare Pages hosts the frontend. Firebase Authentication and Firestore remain the authoritative identity/data services during this safe migration."
