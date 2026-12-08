@@ -3,7 +3,7 @@
   "portal": "Meeting Portal",
   "status": "open",
   "openedAt": "2026-12-08T04:34:57.774Z",
-  "lastActivityAt": "2026-12-08T20:36:00Z",
+  "lastActivityAt": "2026-12-08T20:57:15Z",
   "inactivityCloseHours": 72,
   "emergency": false,
   "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged. Narrow owner-authorised amendment for PR #1147: validate the Signature Portal DOCX preview branch in the shared SignaturePlatform module only; the Meeting Portal's meeting routes, records, permissions, authority and business behavior remain unchanged. Existing portal-specific protections remain in force.",
@@ -54,7 +54,8 @@
     "src/styles/portal-readability-standard.css",
     "src/firebase/auth.js",
     "src/styles/tokens.css",
-    "src/pages/SignaturePlatform.jsx"
+    "src/pages/SignaturePlatform.jsx",
+    "src/firebase/signaturePlatform.js"
   ],
   "activityLog": [
     {
@@ -181,6 +182,15 @@
       "prNumber": 1147,
       "files": [
         "src/pages/SignaturePlatform.jsx"
+      ]
+    },
+    {
+      "at": "2026-12-08T20:57:15Z",
+      "action": "owner-authorised shared SignaturePlatform client-service scope extension",
+      "description": "PR #1147 also changes the shared client service to reject DOCX envelope creation before envelope writes. Added src/firebase/signaturePlatform.js to the Meeting Portal's protected shared-source scope; meeting-specific workflows remain unchanged.",
+      "prNumber": 1147,
+      "files": [
+        "src/firebase/signaturePlatform.js"
       ]
     }
   ],
