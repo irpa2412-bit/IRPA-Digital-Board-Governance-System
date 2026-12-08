@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/live-production-health-readonly.yml"
+      - "docs/incident/live-health-request.json"
   workflow_dispatch:
 
 permissions:
@@ -32,6 +32,9 @@ jobs:
           frontend_status="$(curl --silent --show-error --max-time 20 -o /tmp/frontend-health.json -w '%{http_code}' https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/__irpa_health || true)"
           echo "GATEWAY_STATUS=$gateway_status" >> "$GITHUB_ENV"
           echo "FRONTEND_STATUS=$frontend_status" >> "$GITHUB_ENV"
+          REPORT_DATE="$(date -u +%Y-%m-%d)"
+          REPORT_PATH="docs/incident/live-health-${REPORT_DATE}.md"
+          export REPORT_DATE REPORT_PATH
           GATEWAY_STATUS="$gateway_status" FRONTEND_STATUS="$frontend_status" node <<'NODE'
           const fs = require("fs");
           function read(path) { try { return JSON.parse(fs.readFileSync(path, "utf8")); } catch { return null; } }
@@ -52,7 +55,7 @@ jobs:
           const gatewayOk = process.env.GATEWAY_STATUS === "200";
           const frontendOk = process.env.FRONTEND_STATUS === "200";
           const report = [
-            "# Live production health — 2026-12-07", "",
+            "# Live production health — "+process.env.REPORT_DATE, "",
             "Read-only GET requests. No production configuration or application data was changed by this workflow.", "",
             "| Endpoint | HTTP status | Health payload status | Build/version ID | V2 flag | Canary count |",
             "|---|---:|---|---|---|---:|",
@@ -60,14 +63,13 @@ jobs:
             "| Frontend /__irpa_health | "+process.env.FRONTEND_STATUS+" | "+(frontendOk ? String(pick(frontend,["ok","success"]) ?? "NOT_EXPOSED") : "UNAVAILABLE")+" | "+(frontendVersion ?? "NOT_EXPOSED")+" | N/A | N/A |",
             "", "No UIDs, tokens, secrets, response bodies, or personal data are recorded.", ""
           ].join("\n");
-          const target = "docs/incident/live-health-20261207.md";
-          const outputPath = fs.existsSync(target) ? `docs/incident/live-health-20261207-run-${process.env.GITHUB_RUN_ID}.md` : target;
+          const outputPath = process.env.REPORT_PATH;
           fs.writeFileSync(outputPath, report, { flag: "wx" });
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `Report path: ${outputPath}\n`);
           NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/incident/live-health-20261207*.md
+          git add "$REPORT_PATH"
           git commit -m "docs: record live production health snapshot" || { echo "No report changes to commit."; exit 0; }
           report_branch="incident/live-health-snapshot-${GITHUB_RUN_ID}"
           git push origin "HEAD:refs/heads/${report_branch}"
