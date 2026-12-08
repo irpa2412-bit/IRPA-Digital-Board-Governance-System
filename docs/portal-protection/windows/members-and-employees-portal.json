@@ -28,7 +28,8 @@
     "src/firebase/workflowLinks.js",
     "docs/portal-protection/records/members-and-employees-portal.json",
     "docs/portal-protection/windows/members-and-employees-portal.json",
-    "src/components/SharedDocumentUpload.jsx"
+    "src/components/SharedDocumentUpload.jsx",
+    "src/styles/portal-readability-standard.css"
   ],
   "activityLog": [
     {
