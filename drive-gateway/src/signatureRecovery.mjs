@@ -43,13 +43,14 @@ export async function getRecoveryQueue(ctx,user,{limit=25,offset=0}={}){
   if(!user?.uid)throw new HttpError(401,"Authentication required.");
   const safeLimit=Math.max(1,Math.min(50,limit==null?25:(Number.isInteger(Number(limit))?Number(limit):25)));
   const safeOffset=Math.max(0,Math.min(10000,Number.isInteger(Number(offset))?Number(offset):0));
+  const sourceOutcomes={durableObject:[],firestore:[]};
   const sourceState={durableObject:"not-configured",firestore:"not-configured"};
   const byId=new Map();
   const readSource=async(source,collection,reader,priority)=>{
     try{
       const rows=await reader();
       if(rows===null)return;
-      sourceState[source]="available";
+      sourceOutcomes[source].push(true);
       for(const row of rows||[]){
         if(!row?.id)continue;
         const key=collection+"/"+row.id;
@@ -57,7 +58,7 @@ export async function getRecoveryQueue(ctx,user,{limit=25,offset=0}={}){
         if(!current||priority>=current.priority)byId.set(key,{...row,__collection:collection,__source:source,priority});
       }
     }catch(error){
-      sourceState[source]="unavailable";
+      sourceOutcomes[source].push(false);
       sourceState[source+"Code"]=String(error?.code||"READ_FAILED").replace(/[^A-Z0-9_-]/gi,"").slice(0,48);
     }
   };
@@ -71,14 +72,18 @@ export async function getRecoveryQueue(ctx,user,{limit=25,offset=0}={}){
     for(const collection of ["envelopes","signatureEnvelopes"])reads.push(readSource("firestore",collection,()=>listAllFirestoreOwned(ctx,collection,user.uid,user.isAdmin===true),2));
   }
   await Promise.all(reads);
-  if(sourceState.durableObject==="unavailable"&&sourceState.firestore==="unavailable"){
+  for(const source of ["durableObject","firestore"]){
+    const outcomes=sourceOutcomes[source];
+    if(outcomes.length)sourceState[source]=outcomes.every(Boolean)?"available":outcomes.some(Boolean)?"partial":"unavailable";
+  }
+  if(!sourceOutcomes.durableObject.includes(true)&&!sourceOutcomes.firestore.includes(true)){
     const error=new HttpError(503,"Recovery records are temporarily unavailable from all configured retrieval sources.");
     error.code="RECOVERY_SOURCES_UNAVAILABLE";throw error;
   }
   const eligible=[...byId.values()].filter(row=>row.status!=="Completed"&&isOwner(row,user))
     .sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
   const page=eligible.slice(safeOffset,safeOffset+safeLimit);
-  return {ok:true,total:eligible.length,limit:safeLimit,offset:safeOffset,partial:sourceState.durableObject==="unavailable"||sourceState.firestore==="unavailable",
+  return {ok:true,total:eligible.length,limit:safeLimit,offset:safeOffset,partial:sourceState.durableObject==="unavailable"||sourceState.durableObject==="partial"||sourceState.firestore==="unavailable"||sourceState.firestore==="partial",
     sources:{durableObject:sourceState.durableObject,firestore:sourceState.firestore},items:page.map(e=>({
     collection:e.__collection,envelopeId:e.id,documentId:e.documentId,title:e.title||"",status:e.status,
     failedAt:e.completionFailure?.failedAt||null,stage:e.completionFailure?.stage||"NOT_RECORDED",
