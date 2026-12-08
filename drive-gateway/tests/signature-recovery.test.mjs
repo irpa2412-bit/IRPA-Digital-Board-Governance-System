@@ -36,7 +36,7 @@ test("recovery queue is owner-scoped and paginated",async()=>{
   const f=await fixture();
   assert.equal((await getRecoveryQueue(f.ctx,f.user)).total,1);
   assert.equal((await f.ctx.meta.get("envelopes","ENV-REC-1")).events.at(-1).type,"signer.signed");
-  assert.equal((await f.ctx.meta.list("recoveryAccessEvents")).at(-1).type,"recovery.queue.viewed");
+  assert.equal((await f.ctx.meta.list("recoveryAccessEvents")).length,0,"queue retrieval must not write access events");
   assert.equal((await getRecoveryQueue(f.ctx,f.other)).total,0);
   await assert.rejects(()=>assessRecoveryEvidence(f.ctx,f.other,"ENV-REC-1"),{status:403});
 });
@@ -60,6 +60,39 @@ test("recovery queue uses owner-scoped Firestore reads and rechecks ownership",a
     {collection:"envelopes",uid:f.user.uid,options:{admin:false}},
     {collection:"signatureEnvelopes",uid:f.user.uid,options:{admin:false}}
   ]);
+});
+test("queue isolates archive-source failures and returns records from the healthy source",async()=>{
+ const f=await fixture();const base=await f.ctx.meta.get("envelopes","ENV-REC-1");
+ f.ctx.meta.list=async()=>{throw Object.assign(new Error("DO unavailable"),{code:"DO_UNAVAILABLE"});};
+ f.ctx.firestore={listOwned:async(collection,uid)=>collection==="envelopes"?[{...base,id:"FS-ONLY",ownerUid:uid,status:"Sent"}]:[]};
+ const queue=await getRecoveryQueue(f.ctx,f.user);
+ assert.equal(queue.total,1);assert.equal(queue.items[0].envelopeId,"FS-ONLY");
+ assert.equal(queue.partial,true);assert.deepEqual(queue.sources,{durableObject:"unavailable",firestore:"available"});
+});
+test("queue falls back to Durable Object records when Firestore retrieval fails",async()=>{
+ const f=await fixture();f.ctx.firestore={listOwned:async()=>{throw Object.assign(new Error("Firestore unavailable"),{code:"FIRESTORE_RECOVERY_QUERY_FAILED"});}};
+ const queue=await getRecoveryQueue(f.ctx,f.user);
+ assert.equal(queue.total,1);assert.equal(queue.items[0].envelopeId,"ENV-REC-1");assert.equal(queue.partial,true);
+});
+test("queue fails with a bounded service error only when every configured source fails",async()=>{
+ const f=await fixture();f.ctx.meta.list=async()=>{throw new Error("DO unavailable");};
+ f.ctx.firestore={listOwned:async()=>{throw new Error("Firestore unavailable");}};
+ await assert.rejects(()=>getRecoveryQueue(f.ctx,f.user),error=>error.status===503&&error.code==="RECOVERY_SOURCES_UNAVAILABLE");
+});
+test("Firestore queue retrieval follows every cursor page and deduplicates owner aliases",async()=>{
+ const f=await fixture();f.ctx.meta.list=async()=>[];
+ const first={id:"FS-1",ownerUid:f.user.uid,status:"Sent",updatedAt:"2026-12-08T10:00:00Z"};
+ const second={id:"FS-2",createdBy:f.user.uid,status:"Signing",updatedAt:"2026-12-08T09:00:00Z"};
+ let calls=0;
+ f.ctx.firestore={async listOwnedPage(collection,uid,{cursors}={}){
+   calls++;
+   if(collection!=="envelopes")return{items:[],cursors:{},hasMore:false};
+   if(!cursors.createdBy)return{items:[first],cursors:{createdBy:"cursor-1"},hasMore:true};
+   if(cursors.createdBy==="cursor-1")return{items:[second],cursors:{},hasMore:false};
+   throw new Error("unexpected cursor");
+ }};
+ const queue=await getRecoveryQueue(f.ctx,f.user,{limit:50});
+ assert.equal(queue.total,2);assert.deepEqual(queue.items.map(item=>item.envelopeId),["FS-1","FS-2"]);assert.ok(calls>=4);
 });
 test("owner queue includes all non-completed envelopes across owner field aliases",async()=>{
  const f=await fixture();const base=await f.ctx.meta.get("envelopes","ENV-REC-1");
@@ -110,7 +143,7 @@ test("queue, evidence assessment and preview leave envelope, signer, field and s
   assert.deepEqual(after,before);
   const accessEvents=await f.ctx.meta.list("recoveryAccessEvents");
   assert.deepEqual(accessEvents.map(event=>event.type).sort(),[
-    "recovery.evidence.assessed","recovery.evidence.assessed","recovery.preview.generated","recovery.queue.viewed"
+    "recovery.evidence.assessed","recovery.evidence.assessed","recovery.preview.generated"
   ]);
 });
 
