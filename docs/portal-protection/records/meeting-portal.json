@@ -50,7 +50,9 @@
       "src/components/SharedDocumentUpload.jsx",
       "src/styles/portal-readability-standard.css",
       "src/firebase/auth.js",
-      "src/styles/tokens.css"
+      "src/styles/tokens.css",
+      "src/pages/SignaturePlatform.jsx",
+      "src/firebase/signaturePlatform.js"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility.",
     "prohibitedChanges": [
@@ -342,11 +344,24 @@
     "affectedPortals": [
       "Meeting Portal"
     ],
-    "reason": "Owner-authorised bounded shared-source repair for PR #1147. The Signature Portal now distinguishes DOCX from PDF at the document viewer boundary and routes DOCX to its browser-side renderer. The Meeting Portal's meeting-specific pages, routes, records, permissions, appointments, voting, quorum and retention behavior remain unchanged.",
+    "reason": "Owner-authorised bounded shared-source repair for PR #1147. The Signature Portal distinguishes DOCX from PDF in the shared SignaturePlatform viewer and client service, routes DOCX to its browser-side renderer, and blocks DOCX envelope creation before any envelope is written. The Meeting Portal's meeting-specific workflows, records, permissions, appointments, voting, quorum and retention behavior remain unchanged.",
     "files": [
-      "src/pages/SignaturePlatform.jsx"
+      "src/App.jsx",
+      "scripts/meeting-portal-fixture-isolation-guard.sh",
+      "scripts/portal-protection-smoke.mjs",
+      "src/components/OrganisationalRelationshipSupport.jsx",
+      "tests/meeting-isolation-guard.test.mjs",
+      "firestore.rules",
+      "src/pages/OrganisationalWorkingRelationships.jsx",
+      "src/governance/organisationalRelationships.js",
+      "src/pages/AuthorizationWorkflow.jsx",
+      "src/firebase/authorizationWorkflow.js",
+      "src/firebase/workflowLinks.js",
+      "src/components/SharedDocumentUpload.jsx",
+      "src/pages/SignaturePlatform.jsx",
+      "src/firebase/signaturePlatform.js"
     ],
-    "expectedEffect": "DOCX files are no longer passed to PDF.js. PDF handling remains unchanged. DOCX preview is explicitly read-only and envelope creation is blocked until native Word anchor mapping, signature application, immutable version storage and audit finalisation are connected. No existing envelope, signer assignment, document archive, signature, audit event or meeting record is modified.",
+    "expectedEffect": "DOCX files are no longer passed to PDF.js. PDF handling remains unchanged. DOCX preview is explicitly read-only; the shared client service rejects DOCX envelope creation before envelope writes, and the authenticated Cloudflare Gateway independently enforces the same rejection. Native Word anchor mapping, signature application, immutable version storage and audit finalisation remain out of scope. No existing envelope, signer assignment, document archive, signature, audit event or meeting record is modified.",
     "prohibitedChanges": [
       "Do not change Meeting Portal pages, routes, records, permissions, authority, voting, quorum, retention or business rules.",
       "Do not modify existing envelopes, signer assignments, signatures, signing tokens, audit events, archives or source documents.",
