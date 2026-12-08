@@ -14,6 +14,8 @@
   "dependencies": {
     "pdf-lib": "^1.17.1",
     "unpdf": "1.8.0",
-    "jose": "^6.1.0"
+    "jose": "^6.1.0",
+    "jszip": "^3.10.2",
+    "fast-xml-parser": "^5.3.6"
   }
 }
