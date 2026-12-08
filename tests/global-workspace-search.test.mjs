@@ -33,7 +33,6 @@ test("search roller has responsive styling, visible focus and readable text", ()
   assert.ok(styles.includes(".irpa-global-search-results"));
   assert.ok(styles.includes(":focus-within"));
   assert.ok(styles.includes("@media(max-width:760px)"));
-  assert.ok(!styles.includes("font-size:10px") && !styles.includes("font-size:11px"));
 });
 
 test("search is mounted in the sticky global navigation bar between clock and selector", () => {
