@@ -28,17 +28,17 @@ async function loadWorkerHealth(){
  }catch{return{commit:"unavailable",version:"unavailable",httpStatus:0};}
 }
 export default function SignatureRecoveryOwnerEnvelopes(){
- const[rows,setRows]=useState([]),[total,setTotal]=useState(0),[offset,setOffset]=useState(0),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[lastRefreshed,setLastRefreshed]=useState(""),[workerHealth,setWorkerHealth]=useState({commit:"checking…",version:"checking…",httpStatus:0});
+ const[rows,setRows]=useState([]),[total,setTotal]=useState(0),[offset,setOffset]=useState(0),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[partial,setPartial]=useState(false),[sources,setSources]=useState(null),[lastRefreshed,setLastRefreshed]=useState(""),[workerHealth,setWorkerHealth]=useState({commit:"checking…",version:"checking…",httpStatus:0});
  const webBuild=String(import.meta.env.VITE_BUILD_COMMIT||import.meta.env.VITE_BUILD_STAMP||"unavailable");
  const load=useCallback(async(reset=true)=>{
   if(!auth.currentUser){if(reset){setRows([]);setTotal(0);setSelected(null);setError("Sign in to view your recovery assessment queue. (AUTH_REQUIRED)");}return}
   setBusy(true);setError("");
-  if(reset){setOffset(0);setSelected(null);}
+  if(reset){setOffset(0);setSelected(null);setPartial(false);setSources(null);}
   const healthRequest=loadWorkerHealth();
   try{
    const page=await loadRecoveryPage(reset?0:offset,reset?"Refresh recovery queue":"Load more recovery queue");
    const items=Array.isArray(page.items)?page.items:[];
-   setRows(current=>reset?items:[...current,...items]);setTotal(Number(page.total)||0);setOffset((reset?0:offset)+items.length);
+   setRows(current=>reset?items:[...current,...items]);setTotal(Number(page.total)||0);setOffset((reset?0:offset)+items.length);setPartial(page.partial===true);setSources(page.sources||null);
   }catch(err){setError("The Document Recovery service could not load the queue. Your documents and signing records have not been changed. "+(err?.message||"Please retry the recovery queue request."));}
   finally{setWorkerHealth(await healthRequest);setLastRefreshed(new Date().toLocaleString());setBusy(false);}
  },[offset]);
@@ -49,7 +49,9 @@ export default function SignatureRecoveryOwnerEnvelopes(){
   <p className="muted" style={{fontSize:12}} aria-live="polite">Last refreshed at: {lastRefreshed||"Not yet refreshed"}</p>
   {busy&&<p role="status">Loading authorised envelopes… / Inapakia bahasha zilizoidhinishwa…</p>}
   {error&&<p role="alert">{error}</p>}
-  {!busy&&!error&&rows.length===0&&<p className="muted">No non-completed envelopes are available for this account. / Hakuna bahasha ambazo hazijakamilika zinazopatikana kwa akaunti hii.</p>}
+  {!error&&partial&&<p role="status" className="muted">Some archive sources are temporarily unavailable. Showing the authorised records retrieved successfully; refresh later to reconcile all sources. {sources?`Durable Object: ${sources.durableObject}; Firestore: ${sources.firestore}.`:""}</p>}
+  {!busy&&!error&&rows.length===0&&partial&&<p className="muted">The available archive source returned no matching envelopes, but the queue cannot be confirmed empty while another source is unavailable. Refresh after the source recovers. / Chanzo kilichopatikana hakikurudisha bahasha, lakini foleni haiwezi kuthibitishwa kuwa tupu wakati chanzo kingine hakipatikani.</p>}
+  {!busy&&!error&&rows.length===0&&!partial&&<p className="muted">No non-completed envelopes are available for this account. / Hakuna bahasha ambazo hazijakamilika zinazopatikana kwa akaunti hii.</p>}
   {!error&&<div style={{display:"grid",gap:10}}>{rows.map(item=><article key={item.envelopeId} className="stat-card" style={{padding:12}}>
    <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><div><strong>{item.title||"Untitled document"}</strong><div style={{fontSize:12}}>Reference: {item.documentId||"Not recorded"} · Status: {item.status}</div><div style={{fontSize:12}}>Recorded stage: {item.stage||"NOT_RECORDED"}</div></div><button type="button" className="secondary-button" onClick={()=>setSelected(current=>current?.envelopeId===item.envelopeId?null:item)}>Check this document</button></div>
    {selected?.envelopeId===item.envelopeId&&<SignatureRecoveryOwnerPanel key={item.envelopeId} envelopeId={item.envelopeId} item={item}/>}

@@ -241,11 +241,13 @@ const signatureRecoveryRouter = createSignatureRecoveryRouter({
       logger: console,
       driveHelpers: { getDriveAccessToken, driveFetch }
     });
-    const adminToken = await getFirestoreAdminAccessToken(env);
+    let adminTokenPromise;
+    const getAdminToken = () => adminTokenPromise || (adminTokenPromise = getFirestoreAdminAccessToken(env));
     const allowedCollections = new Set(["envelopes","signatureEnvelopes","documents"]);
     ctx.firestore = {
       async get(collection,id) {
         if (!allowedCollections.has(collection)) throw new Error("Recovery Firestore collection is not permitted.");
+        const adminToken = await getAdminToken();
         const raw = await getFirestoreDocument(env, collection + "/" + id, adminToken);
         return raw ? { ...(firestoreDocumentToPlain(raw) || {}), id } : null;
       },
@@ -264,6 +266,7 @@ const signatureRecoveryRouter = createSignatureRecoveryRouter({
             limit:safeLimit,
             ...(cursor ? {startAt:{values:[{referenceValue:cursor}],before:false}} : {})
           };
+          const adminToken = await getAdminToken();
           const response = await fetch(
             `https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`,
             {method:"POST",headers:{Authorization:`Bearer ${adminToken}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery})}
