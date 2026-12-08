@@ -141,14 +141,19 @@ jobs:
           set -euo pipefail
           url="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/irpa-digital-board-governance-frontend/deployments"
           curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$url" > "$RUNNER_TEMP/frontend-before.json"
+          curl --fail --silent --show-error --max-time 20 "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/?__irpa_before=$GITHUB_SHA" -o "$RUNNER_TEMP/frontend-before.html"
+          previous_build="$(sed -nE 's/.*<meta[[:space:]]+name=["\x27]irpa-build-version["\x27][[:space:]]+content=["\x27]([^"\x27]+)["\x27].*/\1/p' "$RUNNER_TEMP/frontend-before.html" | head -n 1)"
+          test -n "$previous_build"
           node <<'NODE'
           const fs = require("node:fs");
           const data = JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP + "/frontend-before.json", "utf8"));
           const deployment = data.result?.deployments?.[0];
           const version = deployment?.versions?.find(v => Number(v.percentage) === 100)?.version_id;
           if (!data.success || !version) throw new Error("PREVIOUS_FRONTEND_WORKER_VERSION_NOT_VERIFIED");
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "version_id=" + version + "\n");
-          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Frontend Worker before deployment\n- Version ID: " + version + "\n");
+          const previousBuild = fs.readFileSync(process.env.RUNNER_TEMP + "/frontend-before.html", "utf8").match(/<meta\\s+name=["']irpa-build-version["']\\s+content=["']([^"']+)["']/i)?.[1];
+          if (!previousBuild) throw new Error("PREVIOUS_FRONTEND_BUILD_ID_NOT_VERIFIED");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, "version_id=" + version + "\\nbuild_commit=" + previousBuild + "\\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Frontend Worker before deployment\\n- Version ID: " + version + "\\n- Build commit: " + previousBuild + "\\n");
           console.log(JSON.stringify({previousFrontendVersionId: version}));
           NODE
       - name: Deploy frontend as an isolated Cloudflare Worker with static assets
@@ -292,6 +297,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PREVIOUS_FRONTEND_VERSION_ID: ${{ steps.frontend-previous.outputs.version_id }}
+          PREVIOUS_FRONTEND_BUILD_COMMIT: ${{ steps.frontend-previous.outputs.build_commit }}
         shell: bash
         run: |
           set -euo pipefail
@@ -307,7 +313,10 @@ jobs:
           console.log(JSON.stringify({rollbackFrontendVersionId: result.result.versions[0].version_id}));
           NODE
           curl --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 20             "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/__irpa_health" > "$RUNNER_TEMP/frontend-rollback-health.json"
-          node -e 'const h=require(process.argv[1]);if(h.ok!==true||h.service!=="IRPA-DBGS frontend static assets")process.exit(1);console.log("PASS: frontend rollback health is healthy.");' "$RUNNER_TEMP/frontend-rollback-health.json"
+          curl --fail --silent --show-error --retry 5 --retry-delay 2 --max-time 20             "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/?__irpa_rollback=$GITHUB_SHA" -o "$RUNNER_TEMP/frontend-rollback.html"
+          restored_build="$(sed -nE 's/.*<meta[[:space:]]+name=["\x27]irpa-build-version["\x27][[:space:]]+content=["\x27]([^"\x27]+)["\x27].*/\1/p' "$RUNNER_TEMP/frontend-rollback.html" | head -n 1)"
+          test "$restored_build" = "$PREVIOUS_FRONTEND_BUILD_COMMIT" || { echo "FAIL: frontend rollback restored build $restored_build, expected $PREVIOUS_FRONTEND_BUILD_COMMIT." >&2; exit 1; }
+          node -e 'const h=require(process.argv[1]);if(h.ok!==true||h.service!=="IRPA-DBGS frontend static assets")process.exit(1);console.log("PASS: frontend rollback restored the previous V2-disabled build and healthy Worker.");' "$RUNNER_TEMP/frontend-rollback-health.json"
       - name: Publish migration boundary
         run: |
           echo "Cloudflare Pages hosts the frontend. Firebase Authentication and Firestore remain the authoritative identity/data services during this safe migration."
