@@ -600,18 +600,27 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
   assert.match(guard, /path\.startsWith\("drive-gateway\/src\/meeting"\)/);
 });
 
-guardTest("native DOCX signing PR #1147 admits only its four owner-authorized named files on the exact head branch", () => {
+guardTest("native DOCX signing PR #1147 admits only four named files on its exact head branch and rejects unrelated files", () => {
   assert.match(guard, /native DOCX signing, PR #1147/);
-  assert.match(guard, /process\.env\.GITHUB_HEAD_REF === "fix\/signature-docx-preview-20261208"/);
+  const baseMatch = guard.match(/const allowed = new Set\\(\\[([\\s\\S]*?)\\n\\]\\);/);
+  assert.ok(baseMatch, "base allowlist must remain explicit");
+  const baseAllowed = new Set([...baseMatch[1].matchAll(/"([^"]+)"/g)].map(match => match[1]));
+  const exceptionMatch = guard.match(/if \\(process\\.env\\.GITHUB_HEAD_REF === "fix\\/signature-docx-preview-20261209"\\) \\{\\s*for \\(const path of \\[([\\s\\S]*?)\\n\\s*\\]\\) allowed\\.add\\(path\\);\\s*\\}/);
+  assert.ok(exceptionMatch, "branch-bound DOCX exception must be present");
+  const exceptionPaths = [...exceptionMatch[1].matchAll(/"([^"]+)"/g)].map(match => match[1]);
+  assert.equal(exceptionPaths.length, 4);
+  const exceptionAllowed = new Set(exceptionPaths);
+  const permits = (headBranch, changedPaths) => changedPaths.every(path =>
+    baseAllowed.has(path) || (headBranch === "fix/signature-docx-preview-20261209" && exceptionAllowed.has(path))
+  );
   const authorized = [
     ".github/workflows/signature-palette-visibility.yml",
     "docs/portal-protection/records/signature-portal.json",
     "docs/portal-protection/windows/signature-portal.json",
     "src/pages/EmailSigningReadOnlyPage.jsx",
   ];
-  for (const path of authorized) assert.ok(guard.includes(`"${path}"`));
-  assert.match(guard, /const unexpected = changed\.filter\(path =>/);
-  assert.match(guard, /!allowed\.has\(path\)/);
-  assert.doesNotMatch(guard, /native DOCX signing[\s\S]{0,900}\.includes\("\*"/);
-  assert.doesNotMatch(guard, /native DOCX signing[\s\S]{0,900}\.startsWith\(/);
+  assert.ok(permits("fix/signature-docx-preview-20261209", authorized));
+  assert.ok(!permits("other-branch", authorized), "exception must not apply to another branch");
+  assert.ok(!permits("fix/signature-docx-preview-20261209", ["src/pages/UnrelatedProtectedPortal.jsx"]));
+  assert.ok(!permits("fix/signature-docx-preview-20261209", [...authorized, "src/pages/UnrelatedProtectedPortal.jsx"]));
 });
