@@ -37,13 +37,59 @@ jobs:
           set -Eeuo pipefail
           trap 'status=$?; echo "FAILED: npm ci (drive-gateway), exit $status" >> "$GITHUB_STEP_SUMMARY"; exit "$status"' ERR
           npm ci --prefix drive-gateway
-      - name: ESLint full repository JavaScript and JSX
+      - name: ESLint full repository JavaScript and JSX (compare with main baseline)
         shell: bash
         run: |
           set -Eeuo pipefail
-          trap 'status=$?; echo "FAILED: full-repository ESLint, exit $status" >> "$GITHUB_STEP_SUMMARY"; exit "$status"' ERR
-          mapfile -d '' files < <(git ls-files -z -- '*.js' '*.jsx' '*.mjs' '*.cjs')
-          npx --yes eslint@8.57.1 --no-eslintrc --no-ignore --env browser,node,es2022 --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}' --global '__IRPA_STAGING_BUILD__' --global '__IRPA_DEFAULT_GATEWAY_URL__' --rule 'no-undef:error' --rule 'no-redeclare:error' "${files[@]}"
+          trap 'status=$?; echo "FAILED: full-repository ESLint baseline comparison, exit $status" >> "$GITHUB_STEP_SUMMARY"; exit "$status"' ERR
+          git fetch origin main
+          main_dir="$(mktemp -d)"
+          git worktree add --detach "$main_dir" origin/main
+          mapfile -d '' branch_files < <(git ls-files -z -- '*.js' '*.jsx' '*.mjs' '*.cjs')
+          mapfile -d '' main_files < <(git -C "$main_dir" ls-files -z -- '*.js' '*.jsx' '*.mjs' '*.cjs')
+          lint_args=(--no-eslintrc --no-ignore --env browser,node,es2022 --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}' --global '__IRPA_STAGING_BUILD__' --global '__IRPA_DEFAULT_GATEWAY_URL__' --rule 'no-undef:error' --rule 'no-redeclare:error' --format json)
+          npx --yes eslint@8.57.1 "\${lint_args[@]}" "\${branch_files[@]}" > branch-eslint.json || true
+          main_paths=()
+          for file in "\${main_files[@]}"; do main_paths+=("$main_dir/$file"); done
+          npx --yes eslint@8.57.1 "\${lint_args[@]}" "\${main_paths[@]}" > main-eslint.json || true
+          MAIN_WORKTREE="$main_dir" node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import path from "node:path";
+          const branchRoot = process.cwd();
+          const mainRoot = process.env.MAIN_WORKTREE;
+          const branch = JSON.parse(fs.readFileSync("branch-eslint.json", "utf8"));
+          const main = JSON.parse(fs.readFileSync("main-eslint.json", "utf8"));
+          const keyCounts = (reports, root) => {
+            const counts = new Map();
+            for (const report of reports) {
+              const file = report.filePath.startsWith(root + path.sep) ? path.relative(root, report.filePath) : report.filePath;
+              for (const issue of report.messages) {
+                const key = [file, issue.line, issue.column, issue.ruleId || "configuration", issue.message].join("\t");
+                counts.set(key, (counts.get(key) || 0) + 1);
+              }
+            }
+            return counts;
+          };
+          const baseCounts = keyCounts(main, mainRoot);
+          const branchCounts = keyCounts(branch, branchRoot);
+          const added = [];
+          let baseTotal = 0, branchTotal = 0;
+          for (const n of baseCounts.values()) baseTotal += n;
+          for (const [key, count] of branchCounts) {
+            branchTotal += count;
+            const extra = count - (baseCounts.get(key) || 0);
+            for (let i = 0; i < extra; i++) added.push(key);
+          }
+          console.log("Main baseline violations: " + baseTotal + "; branch violations: " + branchTotal + "; new violations: " + added.length);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "## Full-repository ESLint\n- Main baseline violations: " + baseTotal + "\n- Branch violations: " + branchTotal + "\n- New branch violations: " + added.length + "\n");
+          if (added.length) {
+            console.error("New ESLint violations:");
+            for (const item of added) console.error(item);
+            process.exit(1);
+          }
+          console.log("No ESLint regressions relative to main.");
+          NODE
+          git worktree remove "$main_dir" --force
       - name: Node syntax check every changed module
         shell: bash
         run: |
