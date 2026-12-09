@@ -6,6 +6,7 @@ import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmat
 import {getMySignatureProfile} from "../firebase/signaturePlatform.js";
 import {auth} from "../firebase/config.js";
 import * as pdfjsLib from "pdfjs-dist";
+import {renderAsync as renderDocxAsync} from "docx-preview";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
 
@@ -16,7 +17,7 @@ const fieldColors={Signature:"#6d5dfc",Initials:"#7c3aed",Date:"#0891b2",Name:"#
 
 export default function EmailSigningReadOnlyPage({token}){
  const [record,setRecord]=useState(null),[signingToken,setSigningToken]=useState(""),[sessionActive,setSessionActive]=useState(false),[sessionOpening,setSessionOpening]=useState(false),[activeRoleAssignmentIndex,setActiveRoleAssignmentIndex]=useState(0);
- const [pdfDocument,setPdfDocument]=useState(null),[pageCount,setPageCount]=useState(0),[pageNum,setPageNum]=useState(1);
+ const [pdfDocument,setPdfDocument]=useState(null),[pageCount,setPageCount]=useState(0),[pageNum,setPageNum]=useState(1),[docxPageCount,setDocxPageCount]=useState(0),[docxAnchors,setDocxAnchors]=useState([]),[docxSignatureDataUrl,setDocxSignatureDataUrl]=useState("");
  const [pageSize,setPageSize]=useState({width:760,height:980}),[viewerWidth,setViewerWidth]=useState(760),[pageRendered,setPageRendered]=useState(false);
  const [error,setError]=useState(""),[pageError,setPageError]=useState(""),[loading,setLoading]=useState(true);
  const [submitting,setSubmitting]=useState(false),[revoking,setRevoking]=useState(false),[success,setSuccess]=useState("");
@@ -25,7 +26,7 @@ export default function EmailSigningReadOnlyPage({token}){
  const [showSigningPane,setShowSigningPane]=useState(false);
  const [typedSignature,setTypedSignature]=useState(""),[consent,setConsent]=useState(false),[reviewMode,setReviewMode]=useState(false);
  const [signingClosed,setSigningClosed]=useState(false),[revoked,setRevoked]=useState(false),[finalizationFailed,setFinalizationFailed]=useState(false),[completedDocument,setCompletedDocument]=useState(false),[leftSession,setLeftSession]=useState(false),[copySent,setCopySent]=useState(false);
- const pageCanvasRef=useRef(null),pageHostRef=useRef(null),signatureCanvasRef=useRef(null),drawingRef=useRef(false);
+ const pageCanvasRef=useRef(null),pageHostRef=useRef(null),signatureCanvasRef=useRef(null),drawingRef=useRef(false),docxBodyRef=useRef(null),docxStyleRef=useRef(null);
 
  useEffect(()=>{
   let cancelled=false,loadedPdf=null;
@@ -48,19 +49,32 @@ export default function EmailSigningReadOnlyPage({token}){
     }
     setSigningToken("");setSessionActive(false);
     const fields=Array.isArray(metadata.fields)?metadata.fields:[];
-    setSavedProfile(matchedProfile);setRecord({title:metadata.title||"Controlled document",ownerName:metadata.ownerName||"Document owner",expiresAt:metadata.linkExpiresAt||"",fields,canSign:metadata.canSign===true,ownerDeclaredParticulars:metadata.ownerDeclaredParticulars||{},signer:metadata.signer||{}});
+    setSavedProfile(matchedProfile);setRecord({title:metadata.title||"Controlled document",documentType:metadata.documentType||"pdf",fileName:metadata.fileName||"document.pdf",docxAnchors:metadata.docxAnchors||[],ownerName:metadata.ownerName||"Document owner",expiresAt:metadata.linkExpiresAt||"",fields,canSign:metadata.canSign===true,ownerDeclaredParticulars:metadata.ownerDeclaredParticulars||{},signer:metadata.signer||{}});
     setDeclarations({name:"",occupation:"",capacity:""});
     const initialFieldValues={};for(const field of fields){if(field.type==="Name")initialFieldValues[field.fieldId]=metadata.ownerDeclaredParticulars?.name||metadata.signer?.name||"";else if(field.type==="Title")initialFieldValues[field.fieldId]=metadata.ownerDeclaredParticulars?.title||metadata.signer?.title||"";}setFieldValues(initialFieldValues);
     const firstAssignedField=fields.find(field=>["Signature","Initials"].includes(field.type))||fields.find(field=>Number(field.roleAssignmentIndex||0)===0)||fields[0];setActiveRoleAssignmentIndex(Number(firstAssignedField?.roleAssignmentIndex||0));setSelectedFieldId(firstAssignedField?.fieldId||"");
-    const response=await fetch(gateway+"/api/sign/email/pdf",{headers:{"x-signing-token":activeToken},cache:"no-store",credentials:"omit"});
-    if(!response.ok)throw new Error("The controlled PDF could not be retrieved. Do not sign a document you cannot inspect.");
-    if(!String(response.headers.get("content-type")||"").toLowerCase().includes("application/pdf"))throw new Error("The signing service did not return a PDF. Signing has been stopped.");
-    const bytes=new Uint8Array(await response.arrayBuffer());
-    if(cancelled)return;
-    if(bytes.length<5||String.fromCharCode(...bytes.subarray(0,5))!=="%PDF-")throw new Error("The controlled document response is not a valid PDF.");
-    loadedPdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
-    if(cancelled){await loadedPdf.destroy();return;}
-    setPdfDocument(loadedPdf);setPageCount(loadedPdf.numPages);setPageNum(Number(firstAssignedField?.page||1));
+    if(metadata.documentType==="docx"){
+     const response=await fetch(gateway+"/api/sign/email/docx",{headers:{"x-signing-token":activeToken},cache:"no-store",credentials:"omit"});
+     if(!response.ok)throw new Error("The controlled Word document could not be retrieved. Do not sign a document you cannot inspect.");
+     if(!String(response.headers.get("content-type")||"").toLowerCase().includes("wordprocessingml.document"))throw new Error("The signing service did not return a Word document. Signing has been stopped.");
+     const bytes=new Uint8Array(await response.arrayBuffer());
+     if(bytes.length<4||bytes[0]!==0x50||bytes[1]!==0x4b)throw new Error("The controlled document response is not a valid DOCX package.");
+     if(!docxBodyRef.current||!docxStyleRef.current)throw new Error("The Word preview container is unavailable.");
+     docxBodyRef.current.innerHTML="";
+     await renderDocxAsync(bytes,docxBodyRef.current,docxStyleRef.current,{inWrapper:true,breakPages:true,renderHeaders:true,renderFooters:true,ignoreLastRenderedPageBreak:false,renderAltChunks:false});
+     const pages=docxBodyRef.current.querySelectorAll(".docx-wrapper > section");
+     if(!pages.length)throw new Error("The Word renderer did not produce any document pages.");
+     setDocxPageCount(pages.length);setPageCount(pages.length);setDocxAnchors(Array.isArray(metadata.docxAnchors)?metadata.docxAnchors:[]);setPageNum(1);setPageRendered(true);
+    }else{
+     const response=await fetch(gateway+"/api/sign/email/pdf",{headers:{"x-signing-token":activeToken},cache:"no-store",credentials:"omit"});
+     if(!response.ok)throw new Error("The controlled PDF could not be retrieved. Do not sign a document you cannot inspect.");
+     if(!String(response.headers.get("content-type")||"").toLowerCase().includes("application/pdf"))throw new Error("The signing service did not return a PDF. Signing has been stopped.");
+     const bytes=new Uint8Array(await response.arrayBuffer());
+     if(bytes.length<5||String.fromCharCode(...bytes.subarray(0,5))!=="%PDF-")throw new Error("The controlled document response is not a valid PDF.");
+     loadedPdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
+     if(cancelled){await loadedPdf.destroy();return;}
+     setPdfDocument(loadedPdf);setPageCount(loadedPdf.numPages);setPageNum(Number(firstAssignedField?.page||1));
+    }
    }catch(e){if(!cancelled)setError(e?.message||NEUTRAL);}
    finally{if(!cancelled)setLoading(false);}
   })();
@@ -109,7 +123,10 @@ export default function EmailSigningReadOnlyPage({token}){
   const image=new Image();image.onload=()=>{const scale=Math.min(canvas.width/image.width,canvas.height/image.height),w=image.width*scale,h=image.height*scale;context.drawImage(image,(canvas.width-w)/2,(canvas.height-h)/2,w,h);};image.src=mark;
  },[selectedFieldId,signatureMarks,record]);
 
+ const isDocx=record?.documentType==="docx";
+ const documentPageCount=isDocx?docxPageCount:pageCount;
  const fields=record?.fields||[];
+ const docxSignatureRequired=isDocx&&docxAnchors.some(anchor=>anchor.kind!=="DATE");
  const selectedField=fields.find(field=>field.fieldId===selectedFieldId)||null;
  const roleAssignments=Array.isArray(record?.signer?.roleAssignments)&&record.signer.roleAssignments.length?record.signer.roleAssignments:[{role:"Signing responsibility",capacity:"",occupation:""}];
  const assignmentFields=fields.filter(field=>Number(field.roleAssignmentIndex||0)===activeRoleAssignmentIndex);
@@ -126,7 +143,7 @@ export default function EmailSigningReadOnlyPage({token}){
  const incomplete=fields.filter(field=>field.required&&!complete(field));
  const requiredFields=fields.filter(field=>field.required);
  const completedRequiredCount=requiredFields.length-incomplete.length;
- const canReview=Boolean(record)&&Boolean(pdfDocument);
+ const canReview=Boolean(record)&&(isDocx?docxPageCount>0:Boolean(pdfDocument));
  const setDeclaration=(key,value)=>setDeclarations(current=>({...current,[key]:value}));
  function focusRequiredField(field){if(!field)return;setActiveRoleAssignmentIndex(Number(field.roleAssignmentIndex||0));setSelectedFieldId(field.fieldId);setError("");const targetPage=Number(field.page||1);if(targetPage!==pageNum){setPageRendered(false);setPageNum(targetPage);}else pageHostRef.current?.querySelector(`[data-signing-field-id="${CSS.escape(field.fieldId)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});}
 
