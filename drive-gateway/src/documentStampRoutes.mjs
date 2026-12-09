@@ -36,6 +36,9 @@ async function stampDocument(request, ctx, user, documentId) {
   const currentBytes = await ctx.storage.get(document.primaryStorageId);
   if (!currentBytes) throw new HttpError(502, "The stored document bytes are missing.");
   const existingOriginalId = document.stampOriginalStorageId || null;
+  if (!existingOriginalId && document.hash && await sha256(currentBytes) !== String(document.hash).toLowerCase()) {
+    throw new HttpError(409, "The stored document failed SHA-256 verification before stamping.");
+  }
   const originalBytes = existingOriginalId ? await ctx.storage.get(existingOriginalId) : currentBytes;
   if (!originalBytes) throw new HttpError(502, "The preserved original document bytes are missing.");
   const originalHash = await sha256(originalBytes);
