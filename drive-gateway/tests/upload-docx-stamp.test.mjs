@@ -13,7 +13,7 @@ async function docxFixture(){
 }
 function setup(){
   const meta=memoryMeta(),storage=memoryStorage();
-  const ctx=makeContext({env:{IRPA_ENVIRONMENT:"test",DRIVE_MOCK:"true"},meta,storage,verifyUser:async()=>ed,logger:{error(){}}});
+  const ctx=makeContext({env:{IRPA_ENVIRONMENT:"test",DRIVE_MOCK:"true"},meta,storage,verifyUser:async()=>ed,now:()=>new Date("2026-12-09T05:00:00.000Z"),logger:{error(){}}});
   return{ctx,meta,storage};
 }
 async function upload(ctx,name,bytes,mime){
