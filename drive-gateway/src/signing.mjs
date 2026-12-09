@@ -188,7 +188,7 @@ export async function inspectDocxDocument(ctx,user,{documentId}={}) {
   const doc=await ctx.meta.get("documents",documentId);
   if(!doc||doc.status!=="Stored"||(doc.ownerUid!==user?.uid&&user?.isAdmin!==true))throw new HttpError(403,"You are not authorized for this document.");
   const mime=String(doc.contentType||doc.mimeType||doc.documentContentType||"").toLowerCase();
-  if(mime!=="application/vnd.openxmlformats-officedocument.wordprocessingml.document"&&!/\\.docx$/i.test(String(doc.fileName||doc.name||"")))throw new HttpError(415,"Only a stored .docx document can be inspected.");
+  if(mime!=="application/vnd.openxmlformats-officedocument.wordprocessingml.document"&&!/\.docx$/i.test(String(doc.fileName||doc.name||"")))throw new HttpError(415,"Only a stored .docx document can be inspected.");
   const bytes=await ctx.storage.get(doc.primaryStorageId);
   if(!(bytes instanceof Uint8Array)||!bytes.length)throw new HttpError(409,"The stored DOCX is unavailable.");
   const {validateDocxPackage,hashDocxBytes}=await loadDocxTools();
