@@ -173,7 +173,7 @@ const allowed = new Set([
   "src/pages/CommunicationMediaStudio.jsx",
   "tests/communication-media-policy.test.mjs",
 ]);
-// Owner-authorized, branch-bound exception for native DOCX signing, PR #1147.
+// Owner authorisation: "native DOCX signing, PR #1147". Exact named paths only; no wildcards.
 // Only these named files are admitted; all other changed paths remain rejected.
 if (process.env.GITHUB_HEAD_REF === "fix/signature-docx-preview-20261208") {
   for (const path of [

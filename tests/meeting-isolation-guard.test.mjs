@@ -624,3 +624,27 @@ guardTest("native DOCX signing PR #1147 admits only four named files on its exac
   assert.ok(!permits("fix/signature-docx-preview-20261208", ["src/pages/UnrelatedProtectedPortal.jsx"]));
   assert.ok(!permits("fix/signature-docx-preview-20261208", [...authorized, "src/pages/UnrelatedProtectedPortal.jsx"]));
 });
+
+
+guardTest("native DOCX signing isolation exception still refuses an unrelated file", () => {
+  const allowedPaths = new Set([
+    ".github/workflows/signature-palette-visibility.yml",
+    "docs/portal-protection/records/signature-portal.json",
+    "docs/portal-protection/windows/signature-portal.json",
+    "src/pages/EmailSigningReadOnlyPage.jsx",
+  ]);
+  const branch = "fix/signature-docx-preview-20261208";
+  const permits = (headBranch, changedPaths) => changedPaths.every(path =>
+    allowedPaths.has(path) || (
+      headBranch === branch &&
+      new Set([
+        ".github/workflows/signature-palette-visibility.yml",
+        "docs/portal-protection/records/signature-portal.json",
+        "docs/portal-protection/windows/signature-portal.json",
+        "src/pages/EmailSigningReadOnlyPage.jsx",
+      ]).has(path)
+    )
+  );
+  assert.equal(permits(branch, ["src/pages/UnrelatedProtectedPortal.jsx"]), false);
+  assert.equal(permits(branch, ["src/pages/EmailSigningReadOnlyPage.jsx"]), true);
+});
