@@ -477,7 +477,7 @@ test("DOCX documents use native preview routing and remain blocked from the PDF-
   assert.ok(portal.includes("await renderDocxAsync(bytes,docxBodyRef.current,docxStyleRef.current"));
   assert.ok(portal.includes("renderAltChunks:false"));
   assert.ok(portal.includes('querySelectorAll(".docx-wrapper > section")'));
-  assert.ok(portal.includes("DOCX preview is read-only"));
+  assert.ok(portal.includes("if(isDocxEnvelope){")&&portal.includes("docxAnchorMap")&&portal.includes("createSignatureEnvelope")&&portal.includes('if(!isDocxEnvelope&&ownerSigningEnabled&&!fields.some(f=>f?.type==="Signature"&&f.required!==false&&f.signerUid===documentOwner.uid))'));
   assert.ok(portal.includes("no envelope was created"));
   assert.ok(data.includes("application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
   assert.ok(data.includes('normalizedPortal==="signature portal"&&isDocx'));
