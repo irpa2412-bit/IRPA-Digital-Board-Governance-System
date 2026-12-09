@@ -81,7 +81,10 @@ export async function stampDocx(input, stampImage, placement = {}) {
   const paragraphs = [...xml.matchAll(/<w:p\b[\s\S]*?<\/w:p>/g)];
   if (!paragraphs.length) throw new Error("DOCX document has no paragraph for stamp placement.");
   const requested = Number(placement.paragraphIndex ?? paragraphs.length - 1);
+  const stampWidth = Number(placement.width ?? 120);
+  const stampHeight = Number(placement.height ?? 48);
   if (!Number.isInteger(requested) || requested < 0 || requested >= paragraphs.length) throw new Error("Stamp placement references a missing DOCX paragraph.");
+  if (![stampWidth, stampHeight].every(Number.isFinite) || stampWidth <= 0 || stampHeight <= 0) throw new Error("DOCX stamp placement dimensions must be positive finite numbers.");
   const relsPath = "word/_rels/document.xml.rels";
   let rels = zip.file(relsPath)
     ? await zip.file(relsPath).async("string")
@@ -109,7 +112,7 @@ export async function stampDocx(input, stampImage, placement = {}) {
   let paragraphIndex = 0;
   xml = xml.replace(/<w:p\b[\s\S]*?<\/w:p>/g, paragraph => {
     if (paragraphIndex++ !== requested) return paragraph;
-    return paragraph.replace("</w:p>", drawingXml(rId, requested + 1, Number(placement.width ?? 120), Number(placement.height ?? 48)) + "</w:p>");
+    return paragraph.replace("</w:p>", drawingXml(rId, requested + 1, stampWidth, stampHeight) + "</w:p>");
   });
   zip.file("word/document.xml", xml);
   let types = await zip.file("[Content_Types].xml").async("string");
