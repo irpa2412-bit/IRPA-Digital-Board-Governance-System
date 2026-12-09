@@ -1,6 +1,7 @@
 import { PDFDocument } from "pdf-lib";
 import JSZip from "jszip";
 import { validateDocxPackage } from "./docxSigning.mjs";
+import { getPdfFieldBox } from "./pdf.mjs";
 
 const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -45,10 +46,11 @@ export async function stampPdf(input, stampImage, placement = {}) {
   if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > pages.length) throw new Error("Stamp placement references a missing PDF page.");
   const page = pages[pageNumber - 1];
   const { width: pageWidth, height: pageHeight } = page.getSize();
-  const x = Number(placement.x ?? 36);
-  const y = Number(placement.y ?? 36);
-  const width = Number(placement.width ?? 120);
-  const height = Number(placement.height ?? 48);
+  const fieldBox = placement.field ? getPdfFieldBox(page, placement.field) : null;
+  const x = Number(fieldBox?.x ?? placement.x ?? 36);
+  const y = Number(fieldBox?.y ?? placement.y ?? 36);
+  const width = Number(fieldBox?.width ?? placement.width ?? 120);
+  const height = Number(fieldBox?.height ?? placement.height ?? 48);
   if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0 || x < 0 || y < 0 || x + width > pageWidth || y + height > pageHeight) {
     throw new Error("Stamp placement is outside the selected PDF page.");
   }
@@ -98,7 +100,7 @@ export async function stampDocx(input, stampImage, placement = {}) {
     ["pic", "http://schemas.openxmlformats.org/drawingml/2006/picture"],
     ["r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships"]
   ];
-  for (const [prefix, uri] of namespaces) if (!new RegExp("xmlns:" + prefix + "\\s*=").test(updatedRoot)) updatedRoot = updatedRoot.slice(0, -1) + ' xmlns:' + prefix + '="' + uri + '">';
+  if (!types.toLowerCase().includes('extension="${image.extension}"')) {
   xml = xml.replace(root, updatedRoot);
   let paragraphIndex = 0;
   xml = xml.replace(/<w:p\b[\s\S]*?<\/w:p>/g, paragraph => {
@@ -107,7 +109,7 @@ export async function stampDocx(input, stampImage, placement = {}) {
   });
   zip.file("word/document.xml", xml);
   let types = await zip.file("[Content_Types].xml").async("string");
-  if (!new RegExp('<Default\\b[^>]*Extension=["\\']' + image.extension + '["\\']', "i").test(types)) {
+  if (!types.toLowerCase().includes('extension="${image.extension}"')) {
     types = types.replace("</Types>", '<Default Extension="' + image.extension + '" ContentType="' + image.contentType + '"/></Types>');
     zip.file("[Content_Types].xml", types);
   }
