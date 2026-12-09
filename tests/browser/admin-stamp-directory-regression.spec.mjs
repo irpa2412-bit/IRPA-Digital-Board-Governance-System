@@ -36,7 +36,11 @@ async function confirmPersonnelTrialGate(page) {
 }
 
 async function selectStampFile(page) {
-  await page.locator('input[type="file"][accept*="image/png"]').setInputFiles({
+  const input = page.locator('input[type="file"][accept*="image/png"]');
+  const chooserPromise = page.waitForEvent("filechooser");
+  await input.click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles({
     name: "fixture-ed-stamp.png",
     mimeType: "image/png",
     buffer: stampPng
@@ -117,8 +121,9 @@ test("administrative directory loads Employee HR and Board Member categories wit
   const category = directory.locator("select").first();
   const individual = directory.locator("select").nth(2);
   await expect(category).toHaveValue("EMPLOYEE");
-  await expect(individual.locator("option").first()).toHaveText("Select a person");
+  await expect(individual.getByRole("option", { name: /IRPA Startup Staff Fixture/ })).toHaveCount(1);
+  await expect(page.getByRole("alert")).not.toContainText(/Invalid query|Missing or insufficient permissions/i);
   await category.selectOption("BOARD_MEMBER");
-  await expect(individual.locator("option").first()).toHaveText("Select a person");
-  await expect(page.getByRole("alert")).not.toContainText("Invalid query. You cannot use more than one '!=' filter.");
+  await expect(individual.getByRole("option", { name: /IRPA Startup Board Member Fixture/ })).toHaveCount(1);
+  await expect(page.getByRole("alert")).not.toContainText(/Invalid query|Missing or insufficient permissions/i);
 });
