@@ -1,0 +1,51 @@
+name: ci-failure-digest
+
+on:
+  workflow_run:
+    types:
+      - completed
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+jobs:
+  digest:
+    if: github.event.workflow_run.head_branch == 'fix/signature-docx-preview-20261208' && github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Collect failed-job logs and update the single PR digest comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          BRANCH: fix/signature-docx-preview-20261208
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          run_json="$(gh run view "$RUN_ID" --repo "$REPOSITORY" --json jobs,name,url,headSha)"
+          pr_number="$(gh pr list --repo "$REPOSITORY" --head "$BRANCH" --state open --json number --jq '.[0].number')"
+          if [[ -z "$pr_number" || "$pr_number" == "null" ]]; then
+            echo "No open PR found for $BRANCH" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          failed_log="$(gh run view "$RUN_ID" --repo "$REPOSITORY" --log-failed 2>&1 || true)"
+          digest="<!-- irpa-docx-failure-digest -->"$'\n'"## CI failure digest"$'\n'"Run: https://github.com/$REPOSITORY/actions/runs/$RUN_ID"$'\n'
+          mapfile -t failed_jobs < <(printf '%s' "$run_json" | jq -r '.jobs[] | select(.conclusion == "failure") | .name')
+          for job in "${failed_jobs[@]}"; do
+            job_log="$(printf '%s\n' "$failed_log" | awk -F '\t' -v name="$job" '$1 == name { sub(/^[^\t]*\t[^\t]*\t?/, ""); print }')"
+            if [[ -z "$job_log" ]]; then job_log="$failed_log"; fi
+            error_line="$(printf '%s\n' "$job_log" | grep -m1 -E '##\[error\]|not ok [0-9]+|AssertionError|SyntaxError|Error:|ERR_[A-Z_]+' || true)"
+            [[ -n "$error_line" ]] || error_line="No explicit error marker; inspect failed job log."
+            location="$(printf '%s\n' "$job_log" | grep -Eo '([A-Za-z0-9_./-]+\.(mjs|jsx|js|cjs|json|yml|yaml):[0-9]+(:[0-9]+)?)' | head -n1 || true)"
+            [[ -n "$location" ]] || location="file/line not identified in failed log"
+            digest+=$'\n'"### $job"$'\n'"- First error: ${error_line:0:700}"$'\n'"- File/line: $location"$'\n'
+          done
+          comment_id="$(gh api --paginate "repos/$REPOSITORY/issues/$pr_number/comments" --jq '.[] | select((.body // "") | contains("<!-- irpa-docx-failure-digest -->")) | .id' | tail -n1)"
+          if [[ -n "$comment_id" ]]; then
+            gh api "repos/$REPOSITORY/issues/comments/$comment_id" -X PATCH -f body="$digest" >/dev/null
+          else
+            gh api "repos/$REPOSITORY/issues/$pr_number/comments" -X POST -f body="$digest" >/dev/null
+          fi
+          printf '%s\n' "$digest" >> "$GITHUB_STEP_SUMMARY"
