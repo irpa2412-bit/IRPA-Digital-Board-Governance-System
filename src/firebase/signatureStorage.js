@@ -433,7 +433,8 @@ export async function resendFailedGatewaySignatureInvitations(envelopeId) {
 }
 
 export async function createGatewaySignatureEnvelope({envelope,sourceBytes}={}) {
-  if (!envelope?.id || !sourceBytes?.length) throw new Error("The Signature Portal envelope and controlled PDF are required for Gateway signing.");
+  if (!envelope?.id || !sourceBytes?.length) throw new Error("The Signature Portal envelope and controlled document are required for Gateway signing.");
+  const isDocx=String(envelope.documentContentType||"").toLowerCase()==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||/\.docx$/i.test(String(envelope.documentFileName||""));
   if (!auth.currentUser || envelope.ownerUid !== auth.currentUser.uid || envelope.senderUid !== auth.currentUser.uid) {
     throw new Error("Only the authenticated document owner can connect this signing workflow to the Gateway.");
   }
@@ -464,9 +465,7 @@ export async function createGatewaySignatureEnvelope({envelope,sourceBytes}={}) 
     throw new Error("A signing field is assigned to a view-only, optional, or unknown signer. Correct the field assignments before Gateway activation.");
   }
   const bytes = sourceBytes instanceof Uint8Array ? sourceBytes : new Uint8Array(sourceBytes);
-  if (bytes.length < 8 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
-    throw new Error("The Gateway signing source must be the controlled PDF.");
-  }
+  if (isDocx) { if (!String(envelope.documentFileName||"").toLowerCase().endsWith(".docx")) throw new Error("The controlled Word source must retain its .docx filename."); } else if (bytes.length < 8 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") { throw new Error("The Gateway signing source must be the controlled PDF."); }
   const documentId = ("DOC-" + String(envelope.id)).replace(/[^A-Za-z0-9_-]/g, "-").slice(0, 64);
   const title = String(envelope.title || envelope.documentReference || "IRPA Signing Document").trim().slice(0, 180);
   const classification = ["Public","Internal","Restricted","Confidential"].includes(envelope.documentClassification) ? envelope.documentClassification : "Restricted";
@@ -476,7 +475,7 @@ export async function createGatewaySignatureEnvelope({envelope,sourceBytes}={}) 
     archiveType.includes("legal") || archiveType.includes("contract") ? "legal-contracts" :
     archiveType.includes("board") || archiveType.includes("governance") ? "board-governance" : "administrative-documents";
   const expectedHash = await sha256HexBytes(bytes);
-  const existingResponse = await gatewayAuthenticatedRequest("/api/documents/" + encodeURIComponent(documentId) + "/pdf");
+  const existingResponse = await gatewayAuthenticatedRequest("/api/documents/" + encodeURIComponent(documentId) + (isDocx?"/docx":"/pdf"));
   if (existingResponse.ok) {
     const existingBytes = new Uint8Array(await existingResponse.arrayBuffer());
     if (await sha256HexBytes(existingBytes) !== expectedHash) {
@@ -488,7 +487,7 @@ export async function createGatewaySignatureEnvelope({envelope,sourceBytes}={}) 
     form.append("title", title);
     form.append("classification", classification);
     form.append("archives", archiveKey);
-    form.append("file", new Blob([bytes], {type:"application/pdf"}), documentId + ".pdf");
+    form.append("file", new Blob([bytes], {type:isDocx?"application/vnd.openxmlformats-officedocument.wordprocessingml.document":"application/pdf"}), isDocx?String(envelope.documentFileName):documentId+".pdf");
     const uploadResponse = await gatewayAuthenticatedRequest("/api/documents", {method:"POST",body:form,contentType:null});
     const uploadData = await uploadResponse.json().catch(() => ({}));
     if (!uploadResponse.ok || uploadData.ok === false) throw new Error(uploadData.error || "The controlled PDF could not be registered in the authenticated Gateway.");
@@ -523,6 +522,8 @@ export async function createGatewaySignatureEnvelope({envelope,sourceBytes}={}) 
       }
     }
   }
+  const docxAnchorMap=isDocx?Object.fromEntries(Object.entries(envelope.docxAnchorMap||{}).map(([tag,uid])=>[tag,signerAssignmentByKey.get(String(uid||"").trim().toLowerCase())]).filter(([,signerId])=>Boolean(signerId))):undefined;
+  if(isDocx&&Object.keys(docxAnchorMap||{}).length!==Object.keys(envelope.docxAnchorMap||{}).length)throw new Error("Every Word anchor must map to an assigned action signer.");
   const payload = {
     externalReference:envelope.id,
     documentId,
@@ -543,7 +544,8 @@ export async function createGatewaySignatureEnvelope({envelope,sourceBytes}={}) 
         order:envelope.signingMode === "Parallel" ? 1 : index + 1
       };
     }),
-    fields
+    fields,
+    ...(isDocx?{docxAnchorMap}:{})
   };
   const response = await gatewayAuthenticatedRequest("/api/envelopes", {method:"POST",body:JSON.stringify(payload)});
   const result = await response.json().catch(() => ({}));
