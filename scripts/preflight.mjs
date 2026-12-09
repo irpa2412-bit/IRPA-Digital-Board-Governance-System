@@ -43,7 +43,8 @@ run("Portal protection policy", "node", ["scripts/portal-protection-check.mjs"])
 run("Workflow Git identity enforcement", "node", ["scripts/check-workflow-git-identity.mjs"]);
 run("Install actionlint", "go", ["install", "github.com/rhysd/actionlint/cmd/actionlint@v1.7.7"]);
 const goBin = process.env.GOBIN || path.join(process.env.GOPATH || path.join(process.env.HOME || "", "go"), "bin");
-const workflowFiles = fs.readdirSync(".github/workflows").filter((name) => /\\.ya?ml$/i.test(name)).map((name) => path.join(".github/workflows", name));\nrun("actionlint all workflows", path.join(goBin, "actionlint"), ["-color", ...workflowFiles]);
+const workflowFiles = fs.readdirSync(".github/workflows").filter((name) => /\\.ya?ml$/i.test(name)).map((name) => path.join(".github/workflows", name));
+run("actionlint all workflows", path.join(goBin, "actionlint"), ["-color", ...workflowFiles]);
 const failed = results.filter((item) => item.code !== 0);
 console.log(`\nPreflight summary: ${results.length - failed.length}/${results.length} checks passed; ${failed.length} failed.`);
 if (failed.length) {
