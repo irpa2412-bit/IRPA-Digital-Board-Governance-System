@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 test("recovery health request does not send a non-safelisted Cache-Control request header", async () => {
   const source = await readFile(new URL("../src/pages/SignatureRecoveryOwnerEnvelopes.jsx", import.meta.url), "utf8");
   const health = source.slice(source.indexOf("async function loadWorkerHealth"), source.indexOf("export default function SignatureRecoveryOwnerEnvelopes"));
-  assert.match(health, /headers:\{Accept:"application\\/json"\}/);
+  assert.match(health, /headers:\{Accept:"application\/json"\}/);
   assert.match(health, /cache:"no-store"/);
   assert.doesNotMatch(health, /headers:\{[^}]*Cache-Control/i);
 });
