@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { makeContext, route } from "../src/router.mjs";
+import { isEsignPath } from "../src/esignPathPolicy.mjs";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 import { sha256 } from "../src/stampCore.mjs";
 import { PDFDocument } from "pdf-lib";
@@ -30,6 +31,28 @@ const paths = [
   ["/api/admin-profile/stamp-image", "GET"],
   ["/api/admin-profile/remove-stamp-image", "POST"]
 ];
+
+test("every production canary stamp route passes the Worker e-sign dispatch gate", () => {
+  const canaryRoutes = [
+    ["/api/admin-profile/upload-stamp-image", "POST"],
+    ["/api/admin-profile/stamp-image", "GET"],
+    ["/api/admin-profile/disable-stamp-image", "POST"],
+    ["/api/admin-profile/remove-stamp-image", "POST"],
+    ["/api/documents/CANARY-DOC/stamp", "POST"],
+    ["/api/documents/CANARY-DOC/remove-stamp", "POST"],
+    ["/api/documents/CANARY-DOC/cleanup-fixture", "POST"]
+  ];
+  for (const [path, method] of canaryRoutes) {
+    assert.equal(isEsignPath(path), true, `Worker dispatch gate excludes ${method} ${path}`);
+  }
+  assert.deepEqual(paths.map(([path, method]) => [path, method]), [
+    ["/api/admin-profile/upload-stamp-image", "POST"],
+    ["/api/admin-profile/disable-stamp-image", "POST"],
+    ["/api/admin-profile/stamp-image", "GET"],
+    ["/api/admin-profile/remove-stamp-image", "POST"]
+  ]);
+});
+
 async function seed(state) {
   const bytes = png();
   const stored = await state.storage.put({ path: "seed.png", bytes, contentType: "image/png", metadata: {} });
