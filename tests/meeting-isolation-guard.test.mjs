@@ -614,7 +614,7 @@ guardTest("native DOCX signing PR #1147 admits only named files on its exact hea
   const listEnd = exceptionBlock.indexOf("]) allowed.add(path);", listStart);
   assert.ok(listStart >= 0 && listEnd > listStart, "explicit exception path list must be present");
   const exceptionPaths = [...exceptionBlock.slice(listStart, listEnd).matchAll(/"([^"]+)"/g)].map(match => match[1]);
-  const expected = [".github/workflows/signature-palette-visibility.yml","docs/portal-protection/records/signature-portal.json","docs/portal-protection/windows/signature-portal.json","src/pages/EmailSigningReadOnlyPage.jsx","drive-gateway/src/docxSigning.mjs","drive-gateway/tests/docx-signing.test.mjs",".github/workflows/signature-docx-e2e.yml","tests/email-signing-review-navigation.test.mjs","tests/signature-field-assignment-setup.test.mjs",".github/workflows/ci-failure-digest.yml",".github/workflows/verify-docx-branch.yml"];
+  const expected = [".github/workflows/signature-palette-visibility.yml","docs/portal-protection/records/signature-portal.json","docs/portal-protection/windows/signature-portal.json","src/pages/EmailSigningReadOnlyPage.jsx","drive-gateway/src/docxSigning.mjs","drive-gateway/tests/docx-signing.test.mjs",".github/workflows/signature-docx-e2e.yml","tests/email-signing-review-navigation.test.mjs","tests/signature-field-assignment-setup.test.mjs"];
   assert.deepEqual(exceptionPaths, expected);
   const exceptionAllowed = new Set(exceptionPaths);
   const permits = (headBranch, changedPaths) => changedPaths.every(path =>
