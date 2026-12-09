@@ -489,6 +489,7 @@ test("Gateway inspects owned DOCX anchors and creates a signer-mapped DOCX envel
   assert.equal(envelope.docxVersion, 0);
   assert.equal(envelope.docxVersions[0].immutable, true);
   assert.equal(envelope.docxAnchorMap["[[SIGN:Chairperson]]"], "S1");
+  assert.ok(envelope.events.some(event => event.type === "docx.version.original_stored" && event.sha256 === docxHash && event.docVersion === 0));
   assert.equal(createdResult.invitations[0].status, "Sent");
   const signed = await sign(fixture.ctx, {
     token: createdResult.tokens[0],
