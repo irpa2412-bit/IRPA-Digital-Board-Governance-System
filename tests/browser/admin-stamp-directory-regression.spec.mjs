@@ -80,10 +80,12 @@ test("ED stamp upload shows progress, sends the authenticated request, refreshes
   });
 
   await signInAsExecutiveDirector(page);
+  // Resolve the personnel environment gate before choosing the file; confirming it can remount
+  // the portal and clear the file input's React state if it is deferred until after upload starts.
+  await confirmPersonnelTrialGate(page);
   await selectStampFile(page);
   const upload = page.getByRole("button", { name: "Upload / Replace" });
   await upload.click();
-  await confirmPersonnelTrialGate(page);
   await expect(page.getByText("Uploading stamp image…", { exact: true })).toBeVisible();
   await expect(upload).toHaveText("Uploading…");
   await expect(page.getByText("Stamp image uploaded, stored and enabled. Preview refreshed.", { exact: true })).toBeVisible({ timeout: 15000 });
