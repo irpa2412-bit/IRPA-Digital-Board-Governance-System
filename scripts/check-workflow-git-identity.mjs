@@ -5,7 +5,7 @@ const workflowDir = path.resolve(".github/workflows");
 const files = fs.readdirSync(workflowDir).filter((name) => /\.ya?ml$/i.test(name));
 const failures = [];
 const actionRef = "uses: ./.github/actions/git-identity";
-const commandPattern = /\bgit\s+(?:commit|push)\b|\bgit\s+-C\s+\S+\s+(?:commit|push)\b|\bgit\s+tag\s+-a\b/;
+const commandPattern = /\bgit\s+(?:commit(?:-tree)?|push)\b|\bgit\s+-C\s+\S+\s+(?:commit(?:-tree)?|push)\b|\bgit\s+tag\s+-a\b/;
 
 for (const file of files) {
   const source = fs.readFileSync(path.join(workflowDir, file), "utf8");
