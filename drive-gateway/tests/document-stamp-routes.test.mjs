@@ -52,7 +52,7 @@ function context(user, meta = memoryMeta(), storage = memoryStorage()) {
 }
 async function call(ctx, method, path, body) {
   const init = { method, headers: {} };
-  if (body instanceof FormData) init.body = body;
+  if (body instanceof FormData || body instanceof Uint8Array) init.body = body;
   else if (body !== undefined) { init.headers["content-type"] = "application/json"; init.body = JSON.stringify(body); }
   return route(new Request("https://gateway.test" + path, init), ctx);
 }
