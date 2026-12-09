@@ -5,7 +5,6 @@ import{getIdToken}from"firebase/auth";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/personnelArchiveStorage";
-import{shouldShowAdministrativeProfileRecord}from"../utils/administrativeProfileDirectoryPolicy.mjs";
 
 const EMPLOYEE_DOCS=["Application","Curriculum Vitae","Academic / Professional Qualifications","Shortlisting Assessment","Interview Results","Selection Justification","Appointment Approval","Appointment Letter","Signed Employment Contract","Performance Appraisal","Leave Record","Disciplinary Record","Official Correspondence","Training / Professional Development","Resignation / Termination","Handover / Clearance","Other Employment Record"];
 const BOARD_DOCS=["Nomination / Appointment","Acceptance of Appointment","Professional Profile / CV","Qualifications","Board Tenure / Renewal","Conflict-of-Interest Declaration","Confidentiality Undertaking","Board Induction / Orientation","Attendance / Participation","Resignation / Replacement","Other Board Record"];
@@ -25,22 +24,41 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
  const permitted=canEmployee||canBoard;
  const stampApi=async(action,{method="POST",body=null,contentType="application/octet-stream"}={})=>{
-   if(!auth.currentUser)throw new Error("Authentication is required.");
-   const token=await getIdToken(auth.currentUser);
+   if(!auth.currentUser)throw new Error("Authentication is missing. Sign in again before managing the Executive Director stamp.");
+   let token;
+   try{token=await getIdToken(auth.currentUser);}catch{throw new Error("Your authentication token could not be refreshed. Sign in again and retry.");}
+   if(!token)throw new Error("Your authentication token is missing. Sign in again and retry.");
    const response=await fetch(getGoogleDriveGatewayUrl()+"/api/admin-profile/"+action,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{})},body});
-   if(!response.ok){const failure=await response.json().catch(()=>({}));throw new Error(failure.error||failure.message||("Stamp image request failed (HTTP "+response.status+")."));}
+   if(!response.ok){const failure=await response.json().catch(()=>({}));const error=new Error(failure.error||failure.message||("Stamp image request failed (HTTP "+response.status+")."));error.status=response.status;throw error;}
    return response;
  };
  async function loadStampImage(){
-   setStampError("");setStampMessage("");
-   try{const response=await stampApi("stamp-image",{method:"GET"});const blob=await response.blob(),url=URL.createObjectURL(blob);setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return url;});setStampEnabled(response.headers.get("x-irpa-stamp-enabled")==="true");setStampExists(true);setStampMessage("Stored Executive Director stamp image loaded.");}
-   catch(error){setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);setStampError(error?.message||"Unable to retrieve the stored stamp image.");}
+   setStampError("");
+   try{const response=await stampApi("stamp-image",{method:"GET"});const blob=await response.blob(),url=URL.createObjectURL(blob);setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return url;});setStampEnabled(response.headers.get("x-irpa-stamp-enabled")==="true");setStampExists(true);return true;}
+   catch(error){setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);if(error?.status!==404)setStampError(error?.message||"Unable to retrieve the stored stamp image.");return false;}
  }
  async function manageStamp(action){
-   setStampBusy(true);setStampError("");setStampMessage("");
-   try{if(action==="upload"){if(!stampFile)throw new Error("Choose a PNG or JPEG image first.");const response=await stampApi("upload-stamp-image",{body:stampFile,contentType:stampFile.type});const result=await response.json().catch(()=>({}));setStampMessage(result.enabled===true?"Stamp image uploaded and enabled.":"Stamp image uploaded.");setStampFile(null);}
-   else{const response=await stampApi(action+"-stamp-image");await response.json().catch(()=>({}));setStampMessage(action==="disable"?"Executive Director stamp image disabled.":"Executive Director stamp image removed.");if(action==="remove"){setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);}if(action==="disable")setStampEnabled(false);}
-   if(action==="upload")await loadStampImage();}catch(error){setStampError(error?.message||"The stamp image operation was refused.");}finally{setStampBusy(false);}
+   setStampBusy(true);setStampError("");setStampMessage(action==="upload"?"Uploading stamp image…":"");
+   try{
+     if(action==="upload"){
+       if(!stampFile)throw new Error("Choose a PNG or JPEG image first.");
+       setStampMessage("Uploading stamp image…");
+       const response=await stampApi("upload-stamp-image",{body:stampFile,contentType:stampFile.type});
+       const result=await response.json().catch(()=>({}));
+       if(result.ok!==true||result.enabled!==true)throw new Error(result.error||"The Gateway did not confirm that the stamp image was stored and enabled.");
+       setStampFile(null);
+       const refreshed=await loadStampImage();
+       if(!refreshed)throw new Error("Upload succeeded, but the stored stamp preview could not be refreshed. Use View stored image and check the displayed error.");
+       setStampMessage("Stamp image uploaded, stored and enabled. Preview refreshed.");
+     }else{
+       const response=await stampApi(action+"-stamp-image");
+       const result=await response.json().catch(()=>({}));
+       if(result.ok!==true)throw new Error(result.error||"The Gateway did not confirm the stamp image change.");
+       if(action==="remove"){setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);setStampMessage("Executive Director stamp image removed.");}
+       if(action==="disable"){setStampEnabled(false);await loadStampImage();setStampMessage("Executive Director stamp image disabled.");}
+     }
+   }catch(error){setStampError(error?.message||"The stamp image operation was refused.");setStampMessage("");}
+   finally{setStampBusy(false);}
  }
  useEffect(()=>{if(isExecutive)loadStampImage();else{setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);}},[isExecutive]);
  const sourceRecords=selectedType==="EMPLOYEE"?employees:members;
@@ -59,12 +77,10 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      const [e,m]=await Promise.all([canEmployee?getDocs(collection(db,"employees")):Promise.resolve({docs:[]}),canBoard?getDocs(collection(db,"members")):Promise.resolve({docs:[]})]);
      setEmployees(e.docs.map(d=>({id:d.id,...d.data()})));
      setMembers(m.docs.map(d=>({id:d.id,...d.data()})));
-     // Firestore permits only one != filter in this query. Email and category visibility are applied client-side.
-     const profileFilters=[where("subjectUid","!=",uid)];
+     const profileFilters=[where("subjectUid","!=",uid),where("subjectEmail","!=",clean(auth.currentUser?.email).toLowerCase())];
      const q=canEmployee&&canBoard?query(collection(db,"administrativeProfiles"),...profileFilters):query(collection(db,"administrativeProfiles"),...profileFilters,where("recordType","==",canBoard?"BOARD_MEMBER":"EMPLOYEE"));
      const p=await getDocs(q);
-     const visibility={uid,email:clean(auth.currentUser?.email).toLowerCase(),canEmployee,canBoard};
-     setProfiles(p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>shouldShowAdministrativeProfileRecord(x,visibility)));
+     setProfiles(p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>clean(x.subjectUid)!==uid&&clean(x.subjectRecordId)!==uid&&((x.recordType==="EMPLOYEE"&&canEmployee)||(x.recordType==="BOARD_MEMBER"&&canBoard))));
    }catch(e){setError(e?.message||"Unable to load administrative personnel registers.");}
  }
  useEffect(()=>{if(canBoard&&!canEmployee)setSelectedType("BOARD_MEMBER");else if(canEmployee&&!canBoard)setSelectedType("EMPLOYEE");},[canEmployee,canBoard]);
@@ -159,8 +175,8 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  return <div className="page members-personnel-page">
   <div className="page-header"><div><span className="eyebrow">RESTRICTED INSTITUTIONAL RECORDS</span><h1>Administrative Profiles &amp; Archives</h1><p>Separate administrative records. Existing member and employee workspaces are not modified by this module.</p></div></div>
   {isExecutive&&<div className="panel"><div className="panel-header"><div><h2>Executive Director electronic stamp</h2><span>Manage the institutional stamp image used by document stamping.</span></div></div>
-   <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" onChange={e=>setStampFile(e.target.files?.[0]||null)}/><small>Image type is verified by the Gateway from its file signature.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div></div>
-   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button type="button" onClick={()=>manageStamp("upload")} disabled={stampBusy||!stampFile}>{stampBusy?"Processing…":"Upload / Replace"}</button><button type="button" className="secondary-button" onClick={loadStampImage} disabled={stampBusy}>View stored image</button><button type="button" className="secondary-button" onClick={()=>manageStamp("disable")} disabled={stampBusy||!stampExists||!stampEnabled}>Disable stamp</button><button type="button" className="secondary-button" onClick={()=>manageStamp("remove")} disabled={stampBusy||!stampExists}>Remove stamp</button></div>
+   <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" onChange={e=>{setStampFile(e.target.files?.[0]||null);setStampError("");setStampMessage(e.target.files?.[0]?"Ready to upload: "+e.target.files[0].name:"");}}/><small>Image type is verified by the Gateway from its file signature.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div></div>
+   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button type="button" onClick={()=>manageStamp("upload")} disabled={stampBusy||!stampFile}>{stampBusy?(stampFile?"Uploading…":"Processing…"):"Upload / Replace"}</button><button type="button" className="secondary-button" onClick={loadStampImage} disabled={stampBusy}>View stored image</button><button type="button" className="secondary-button" onClick={()=>manageStamp("disable")} disabled={stampBusy||!stampExists||!stampEnabled}>Disable stamp</button><button type="button" className="secondary-button" onClick={()=>manageStamp("remove")} disabled={stampBusy||!stampExists}>Remove stamp</button></div>
    {stampPreview&&<div style={{marginTop:14}}><img src={stampPreview} alt="Stored Executive Director stamp" style={{display:"block",maxWidth:260,maxHeight:160,objectFit:"contain",border:"1px solid var(--border-color, #ccc)",padding:8,borderRadius:8}}/></div>}
    {stampError&&<div className="error-message action-feedback" role="alert">{stampError}</div>}{stampMessage&&<div className="success-message action-feedback" role="status">{stampMessage}</div>}
   </div>}

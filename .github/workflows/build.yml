@@ -64,6 +64,8 @@ jobs:
         run: node --test tests/pwa-install-offline.test.mjs
       - name: PCU governance engine unit tests
         run: npm run test:pcu-engine
+      - name: Executive Director stamp upload UI and Gateway route regression
+        run: node --test tests/admin-stamp-upload-ui.test.mjs
       - name: Upload runtime regression test
         run: node --test tests/upload-circular-import-runtime.test.mjs
       - name: Upload dependency circular-import gate
