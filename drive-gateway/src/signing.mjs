@@ -8,6 +8,7 @@ import {
 import {distributeCompletedSignatureDocument,distributeCompletedPersonalCopies,getSignatureDistributionSummary,retryFailedSignatureDistributions} from "./signatureDistribution.mjs";
 import {recordFinalisationStage} from "./finalisationStages.mjs";
 import {SIGNATURE_FIELD_COORDINATE_SPACE,normalizeSignatureField} from "../../src/utils/signatureFieldCoordinates.mjs";
+import {inspectDocxAnchors,validateDocxAnchorMap,validateDocxPackage,applyDocxSignature,hashDocxBytes,verifyDocxVersionIntegrity,createDocxVersionEvidence} from "./docxSigning.mjs";
 export async function chainEvents(events,e){const body={...e,prevHash:events.length?events.at(-1).hash:"GENESIS"};return[...events,{...body,hash:await sha256Hex(canonicalJson(body))}]}
 export async function verifyChain(events){if(!Array.isArray(events))return false;let p="GENESIS";for(const e of events){const {hash,...b}=e;if(b.prevHash!==p||await sha256Hex(canonicalJson(b))!==hash)return false;p=hash}return true}
 async function mutate(ctx,id,fn){for(let i=0;i<5;i++){const c=await ctx.meta.get("envelopes",id);if(!c)throw new HttpError(404,"Envelope not found.");if(!await verifyChain(c.events))throw new HttpError(409,"Signing audit chain failed verification.");const {patch,result}=await fn(c);if(!patch)return result;try{await ctx.meta.update("envelopes",id,patch,{ifVersion:c._v});return result}catch(e){if(!(e instanceof VersionConflict))throw e}}throw new HttpError(409,"Please retry.")}
@@ -187,8 +188,8 @@ export async function createEnvelope(ctx,user,body){
   const doc=ID_RE.test(String(body?.documentId||""))&&await ctx.meta.get("documents",body.documentId);
   if(!doc||doc.status!=="Stored"||(doc.ownerUid!==user.uid&&!user.isAdmin))throw new HttpError(403,"You are not authorized for this document.");
   const sourceMime=String(doc.contentType||doc.mimeType||doc.documentContentType||"").toLowerCase(),sourceName=String(doc.fileName||doc.name||"");
-  if(sourceMime==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||sourceName.toLowerCase().endsWith(".docx"))throw new HttpError(415,"DOCX preview is read-only. Native Word anchor mapping and signature finalisation are not enabled; no signing envelope was created.");
-  if(sourceMime&&sourceMime!=="application/pdf")throw new HttpError(415,"This signing lifecycle accepts PDF documents only.");
+  const isDocx=sourceMime==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||sourceName.toLowerCase().endsWith(".docx");
+  if(sourceMime&&sourceMime!=="application/pdf"&&!isDocx)throw new HttpError(415,"This signing lifecycle accepts PDF and DOCX documents only.");
   const archives=parseArchiveSelection(body.archives),input=body.signers,signingMode=String(body?.signingMode||"Sequential");
   if(!["Sequential","Parallel"].includes(signingMode))throw new HttpError(400,"Unsupported signing mode.");
   if(!Array.isArray(input)||input.length<1)throw new HttpError(400,"Provide at least one signer.");
@@ -197,7 +198,7 @@ export async function createEnvelope(ctx,user,body){
   // Email-link possession is transaction-scoped mailbox control, not an authority-register lookup.
   const sourceBytes=await ctx.storage.get(doc.primaryStorageId);
   if(!sourceBytes)throw new HttpError(409,"The stored document failed its integrity check.");
-  await verifySourceDocumentIntegrity(sourceBytes,{},doc);
+  if(isDocx){await validateDocxPackage(sourceBytes);if(await hashDocxBytes(sourceBytes)!==String(doc.hash||doc.sha256||""))throw new HttpError(409,"The stored DOCX failed its integrity check.");}else await verifySourceDocumentIntegrity(sourceBytes,{},doc);
   const externalReference=String(body?.externalReference||"").trim();
   if(externalReference&&!ID_RE.test(externalReference))throw new HttpError(400,"Invalid external envelope reference.");
   const resolvedDataEnvironment=externalReference&&ctx.resolveEnvelopeDataEnvironment?await ctx.resolveEnvelopeDataEnvironment(externalReference,user.uid):null;
@@ -222,6 +223,7 @@ export async function createEnvelope(ctx,user,body){
     signers.push({id:signerId,email,emailHash:issued?.record.emailHash||null,profileUid:profileUid||null,name:validateName(s?.name||email),title:cleanText(s?.title||"",160),declaredParticulars:{name:cleanText(s?.name||"",160),title:cleanText(s?.title||"",160),occupation:cleanText(s?.occupation||s?.capacity||"",160),capacity:cleanText(s?.capacity||"",160)},roleAssignments:(Array.isArray(s?.roleAssignments)?s.roleAssignments:[{role:s?.role||"Signer",title:s?.title||"",capacity:s?.capacity||"",occupation:s?.occupation||""}]).slice(0,12).map(item=>({role:cleanText(item?.role||"Signer",120),title:cleanText(item?.title||s?.title||"",160),capacity:cleanText(item?.capacity||"",160),occupation:cleanText(item?.occupation||"",160)})),order:Number.isInteger(s?.order)&&s.order>0?s.order:i+1,uid,status:"Pending",identityType:emailLink?"email-link":uid?"account":"legacy-token",tokenHash:issued?.record.tokenHash||await sha256Hex(secret),invitation:"Pending",...(issued?{emailLinkStatus:"issued",emailLinkAttemptCount:0,emailLinkOpenCount:0,emailLinkIpAttempts:{}}:{})});
   }
   const fields=validateEnvelopeFields(body?.fields,signers);
+  let docxAnchorMap=null;if(isDocx){const anchors=await inspectDocxAnchors(sourceBytes);docxAnchorMap=body?.docxAnchorMap&&typeof body.docxAnchorMap==="object"?body.docxAnchorMap:{};validateDocxAnchorMap(anchors,docxAnchorMap);for(const [tag,signerId] of Object.entries(docxAnchorMap)){if(!signers.some(signer=>signer.id===signerId))throw new HttpError(400,"A Word anchor is mapped to an unknown signer.");}for(const signer of signers){if(!Object.values(docxAnchorMap).includes(signer.id))throw new HttpError(400,"Every required signer must be mapped to at least one Word anchor.");}}
   const ownerPreSignEmail=String(body?.ownerPreSignEmail||"").trim().toLowerCase();
   const ownerPreSignSignerId=String(body?.ownerPreSignSignerId||"").trim();
   let ownerPreSignSigner=null,ownerPreSignIndex=-1;
@@ -247,7 +249,7 @@ export async function createEnvelope(ctx,user,body){
     }
   }
   const sourceHash=doc.sha256||doc.hash||await sha256Hex(sourceBytes),sourceSize=doc.fileSize??doc.byteLength??doc.size??sourceBytes.byteLength;
-  const e={id,dataEnvironment,environmentRecordedAt:ctx.now().toISOString(),emailSigningModule,externalReference:externalReference||null,documentId:doc.id,documentHash:sourceHash,sha256:sourceHash,byteLength:sourceSize,documentSize:sourceSize,title:doc.title,fileName:doc.fileName,classification:doc.classification,ownerName:String(user.name||user.email||"IRPA Document Owner"),ownerEmail:String(user.email||"").trim().toLowerCase(),createdByEmail:String(user.email||"").trim().toLowerCase(),createdBy:user.uid,status:"Sent",signingMode,signers,fields,archiveTargets:archives,createdAt:ctx.now().toISOString(),expiresAt:new Date(ctx.now().getTime()+ctx.config.ttlDays*86400000).toISOString(),events:[],completion:null};
+  const e={id,dataEnvironment,environmentRecordedAt:ctx.now().toISOString(),emailSigningModule,externalReference:externalReference||null,documentId:doc.id,documentHash:sourceHash,sha256:sourceHash,byteLength:sourceSize,documentSize:sourceSize,title:doc.title,fileName:doc.fileName,classification:doc.classification,...(isDocx?{documentType:"docx",docxAnchorMap,docxCurrentStorageId:doc.primaryStorageId,docxHash:sourceHash,docxVersion:0,docxVersions:[{docVersion:0,storageId:doc.primaryStorageId,sha256:sourceHash,createdAt:ctx.now().toISOString(),immutable:true}]}:{}),ownerName:String(user.name||user.email||"IRPA Document Owner"),ownerEmail:String(user.email||"").trim().toLowerCase(),createdByEmail:String(user.email||"").trim().toLowerCase(),createdBy:user.uid,status:"Sent",signingMode,signers,fields,archiveTargets:archives,createdAt:ctx.now().toISOString(),expiresAt:new Date(ctx.now().getTime()+ctx.config.ttlDays*86400000).toISOString(),events:[],completion:null};
   for(const signer of e.signers){if(signer.identityType==="email-link"){delete signer.tokenExpiresAt;delete signer.emailLinkExpiresAt;}else{const ttlDays=ctx.config.ttlDays||14;signer.tokenExpiresAt=new Date(ctx.now().getTime()+ttlDays*86400000).toISOString();}}
   e.events=await chainEvents([],{type:"envelope.created",at:e.createdAt,actor:user.uid,documentHash:sourceHash,signerCount:signers.length});
   let reservationKey=null;
