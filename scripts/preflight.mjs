@@ -38,6 +38,14 @@ run("Full-repository ESLint (including tests and scripts)", "npx", ["--yes", "--
 for (const file of testFiles) run(`Node syntax check: ${file}`, "node", ["--check", file]);
 run("Unit tests: complete root suite", "npm", ["run", "test:all"]);
 run("Unit tests: PCU engine", "npm", ["run", "test:pcu-engine"]);
+const packageScripts = JSON.parse(fs.readFileSync("package.json", "utf8")).scripts || {};
+for (const name of Object.keys(packageScripts).filter((item) => item.startsWith("test:") && item !== "test:all" && item !== "test:pcu-engine")) {
+  if (["test:meeting-category", "test:finance-policy", "test:security-rules"].includes(name)) {
+    run(`Unit tests: ${name} (Firestore emulator)`, "npx", ["firebase", "emulators:exec", "--only", "firestore", "--project", "demo-irpa-dgbs", `npm run ${name}`]);
+  } else {
+    run(`Unit tests: ${name}`, "npm", ["run", name]);
+  }
+}
 run("Unit tests: Cloudflare Gateway", "npm", ["test", "--prefix", "drive-gateway"]);
 run("Portal protection policy", "node", ["scripts/portal-protection-check.mjs"]);
 run("Workflow Git identity enforcement", "node", ["scripts/check-workflow-git-identity.mjs"]);
