@@ -522,7 +522,7 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
     const at=ctx.now().toISOString();
     let docxPatch={},docxVersionEvent=null;
     if(cur.documentType==="docx"){
-      const {verifyDocxVersionIntegrity,applyDocxSignature,hashDocxBytes,createDocxVersionEvidence}=await loadDocxTools();
+      const {verifyDocxVersionIntegrity,validateDocxPackage,applyDocxSignature,hashDocxBytes,createDocxVersionEvidence}=await loadDocxTools();
       const currentBytes=await ctx.storage.get(cur.docxCurrentStorageId);
       if(!currentBytes)throw new HttpError(409,"The current immutable DOCX version is unavailable.");
       const previousHash=String(cur.docxHash||"");
