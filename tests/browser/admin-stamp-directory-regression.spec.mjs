@@ -61,7 +61,7 @@ test("ED stamp upload shows progress, sends the authenticated request, refreshes
       });
     }
     if (url.pathname.endsWith("/upload-stamp-image") && request.method() === "POST") {
-      expect(request.headers().authorization).toMatch(/^Bearer\\s+.+/);
+      expect(request.headers().authorization).toMatch(/^Bearer\s+.+/);
       expect(request.headers()["content-type"]).toContain("image/png");
       expect((await request.postDataBuffer())?.length).toBeGreaterThan(0);
       await new Promise(resolve => setTimeout(resolve, 500));
@@ -96,7 +96,7 @@ test("ED stamp upload displays a visible error when the Gateway refuses the uplo
     }
     if (url.pathname.endsWith("/upload-stamp-image") && request.method() === "POST") {
       postCalls += 1;
-      expect(request.headers().authorization).toMatch(/^Bearer\\s+.+/);
+      expect(request.headers().authorization).toMatch(/^Bearer\s+.+/);
       return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Fixture upload refused by Gateway." }) });
     }
     return route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
