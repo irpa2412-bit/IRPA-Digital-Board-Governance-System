@@ -111,7 +111,7 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
           if (attempt === 2) throw new Error(`Document upload completed, but the document could not be saved to the IRPA controlled-document register: ${error?.message || "Firestore registration failed."}`);
         }
       }
-      const doc = {...pendingDocument.doc, id: documentId};
+      const documentRecord = {...pendingDocument.doc, id: documentId};
       setUploadReport({documentId,driveFileId:pendingDocument.driveFileId||pendingDocument.doc.fileId||"Unavailable",destination:pendingDocument.doc.archivePath||pendingDocument.doc.archiveCategory||"Unavailable",origin:persistedRecordOrigin,steps:[["Drive file created","PASS"],["Archive destination assigned","PASS"],["Firestore documents record created and verified","PASS"],["Archive registry link stored","PASS"]]});
       setGeneratedReference(pendingDocument.documentReference);
       setMessage(`Document saved successfully. System reference ${pendingDocument.documentReference} is now registered in the IRPA controlled-document register.`);
@@ -123,7 +123,7 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
       setArchiveCategory("");
       setClassification("Public");
       fileInputRef.current?.form?.reset?.();
-      onUploaded?.(doc);
+      onUploaded?.(documentRecord);
     } catch (x) {
       setUploadReport({documentId:pendingDocument.documentId||"Unavailable",driveFileId:pendingDocument.driveFileId||pendingDocument.doc.fileId||"Unavailable",destination:pendingDocument.doc.archivePath||pendingDocument.doc.archiveCategory||"Unavailable",origin:persistedOrigin(pendingDocument.documentPayload),steps:[["Drive file created","PASS"],["Archive destination assigned","PASS"],["Firestore documents record created and verified","FAIL: "+(x.message||"unknown error")],["Archive registry link stored","FAIL: Firestore record not verified"]]});
       setError(x.message || "Unable to save document.");
