@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope.",
+    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. The bounded DOCX preview amendment also covers the shared SignaturePlatform client service, which rejects DOCX envelope creation before envelope writes; native Word signing remains disabled.",
     "files": [
       "docs/portal-protection/records/signature-portal.json",
       "docs/portal-protection/windows/signature-portal.json",
@@ -37,7 +37,8 @@
       "src/components/SharedDocumentUpload.jsx",
       "src/styles/portal-readability-standard.css",
       "src/firebase/auth.js",
-      "src/styles/tokens.css"
+      "src/styles/tokens.css",
+      "src/firebase/signaturePlatform.js"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility.",
     "prohibitedChanges": [
@@ -130,6 +131,10 @@
       {
         "path": "docs/signature-recovery/finalisation-recovery-change-record-2026-11-22.md",
         "expectedEffect": "Appends the owner-authorised automatic email-link distribution repair decision and records that existing manual backup and recovery controls remain unchanged."
+      },
+      {
+        "path": "src/firebase/signaturePlatform.js",
+        "expectedEffect": "Reject DOCX envelope creation before any envelope or invitation write; preserve the existing PDF signing lifecycle and keep native Word signing disabled."
       }
     ]
   },
