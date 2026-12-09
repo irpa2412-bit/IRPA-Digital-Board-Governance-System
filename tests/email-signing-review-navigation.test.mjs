@@ -13,7 +13,7 @@ test("email-link signer can enter full-document review before every assigned fie
   assert.doesNotMatch(page, /if\(incomplete\.length\)\{setError\("Complete every responsibility and its assigned fields before final review/);
   assert.match(page, /const incomplete=fields\.filter\(field=>field\.required&&!complete\(field\)\)/);
   assert.match(page, /const canReview=Boolean\(record\)&&Boolean\(pdfDocument\)/);
-  assert.match(page, /const canReviewDocx=Boolean\\(record\\)&&record\\.documentType==="docx"&&docxPageCount>0/);
+  assert.ok(page.includes('const canReviewDocx=Boolean(record)&&record.documentType==="docx"&&docxPageCount>0;'));
   assert.doesNotMatch(page, /const canReview=Boolean\(record\)&&pageRendered/);
   assert.match(page, /if\(record\.documentType==="docx"\?docxPageCount<=0:!pdfDocument\)\{setError\("The controlled document is not ready for review/);
   assert.match(page, /Previous page/);
