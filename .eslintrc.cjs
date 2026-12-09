@@ -26,6 +26,11 @@ module.exports = {
     {
       files: ["tests/browser/**/*.{js,mjs,cjs,jsx}"],
       env: { browser: true },
+      globals: {
+        navigator: "readonly",
+        caches: "readonly",
+        sessionStorage: "readonly",
+      },
     },
   ],
 };
