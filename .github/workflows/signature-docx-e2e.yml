@@ -7,9 +7,16 @@ on:
       - ".github/workflows/signature-docx-e2e.yml"
   workflow_dispatch:
 permissions:
+  pull-requests: read
+  issues: read
+  actions: read
   contents: read
 jobs:
+  repo-preflight:
+    uses: ./.github/workflows/preflight.yml
+    secrets: inherit
   signature-docx-e2e:
+    needs: repo-preflight
     name: signature-docx-e2e
     runs-on: ubuntu-latest
     timeout-minutes: 15
