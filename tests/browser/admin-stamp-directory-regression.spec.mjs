@@ -129,5 +129,5 @@ test("administrative directory loads Employee HR and Board Member categories wit
   await expect(page.locator('[role="alert"]').filter({ hasText: /Invalid query|Missing or insufficient permissions/i })).toHaveCount(0);
   await category.selectOption("BOARD_MEMBER");
   await expect(individual.getByRole("option", { name: /IRPA Startup Board Member Fixture/ })).toHaveCount(1);
-  await expect(page.getByRole("alert")).not.toContainText(/Invalid query|Missing or insufficient permissions/i);
+  await expect(page.locator('[role="alert"]').filter({ hasText: /Invalid query|Missing or insufficient permissions/i })).toHaveCount(0);
 });
