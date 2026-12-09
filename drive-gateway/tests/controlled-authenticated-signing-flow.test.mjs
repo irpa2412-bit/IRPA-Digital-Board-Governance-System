@@ -469,7 +469,8 @@ test("Gateway inspects owned DOCX anchors and creates a signer-mapped DOCX envel
     }
     return originalUpdate(collection, id, patch, options);
   };
-  fixture.ctx.storage.get = async id => id === "original-1" ? docx : null;
+  const originalStorageGet = fixture.ctx.storage.get.bind(fixture.ctx.storage);
+  fixture.ctx.storage.get = async id => id === "original-1" ? docx : originalStorageGet(id);
   const owner = { uid: "owner-user", email: "owner@example.org", name: "Document Owner" };
   const inspected = await inspectDocxDocument(fixture.ctx, owner, { documentId: "DOC-TEST123" });
   assert.equal(inspected.sha256, docxHash);
@@ -477,7 +478,7 @@ test("Gateway inspects owned DOCX anchors and creates a signer-mapped DOCX envel
   const createdResult = await createEnvelope(fixture.ctx, owner, {
     documentId: "DOC-TEST123",
     signingMode: "Sequential",
-    signers: [{ email: "signer@example.org", name: "Test Signer", identityType: "email-link" }],
+    signers: [{ uid: "member-uid", email: "signer@example.org", name: "Test Signer", identityType: "account" }],
     docxAnchorMap: { "[[SIGN:Chairperson]]": "S1" },
     fields: [],
     archives: ["board-governance"]
@@ -489,4 +490,21 @@ test("Gateway inspects owned DOCX anchors and creates a signer-mapped DOCX envel
   assert.equal(envelope.docxVersions[0].immutable, true);
   assert.equal(envelope.docxAnchorMap["[[SIGN:Chairperson]]"], "S1");
   assert.equal(createdResult.invitations[0].status, "Sent");
+  const signed = await sign(fixture.ctx, {
+    token: createdResult.tokens[0],
+    signature: { type: "drawn", value: SIGNATURE_PNG },
+    consent: true,
+    declarations: { name: "Test Signer" },
+    user: { uid: "member-uid", email: "signer@example.org" }
+  });
+  assert.equal(signed.status, "Completed");
+  const completed = created.get(createdResult.envelopeId);
+  assert.equal(completed.status, "Completed");
+  assert.equal(completed.docxVersion, 1);
+  assert.equal(completed.docxVersions.length, 2);
+  assert.equal(completed.docxVersions[1].prevHash, docxHash);
+  assert.match(completed.docxVersions[1].sha256, /^[a-f0-9]{64}$/);
+  assert.ok(completed.events.some(event => event.type === "docx.version.signed" && event.prevHash === docxHash && event.newHash === completed.docxHash));
+  assert.equal(await sha256Hex(await fixture.ctx.storage.get(completed.completion.primaryStorageId)), completed.completion.finalHash);
+  assert.equal(completed.events.at(-1).type, "envelope.completed");
 });

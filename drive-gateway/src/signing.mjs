@@ -472,6 +472,7 @@ async function inviteNextPosition(ctx,id){
 async function finalizeDocxEnvelope(ctx,id){
   const {verifyDocxVersionIntegrity,validateDocxPackage,hashDocxBytes}=await loadDocxTools();
   const envelope=await ctx.meta.get("envelopes",id);if(!envelope)throw new HttpError(404,"Envelope not found.");
+  await resolveEnvelopeFinalisationEnvironment(ctx,envelope);
   if(envelope.status==="Completed")return{ok:true,completed:true,status:"Completed",completion:envelope.completion};
   if(!Array.isArray(envelope.signers)||envelope.signers.some(signer=>signer.status!=="Signed"))throw new HttpError(409,"Every required signer must sign before DOCX completion.");
   if(!await verifyChain(envelope.events))throw new HttpError(409,"Signing audit chain failed verification.");
@@ -532,9 +533,10 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
       if(!mapped.length)throw new HttpError(409,"This signer has no mapped Word anchor.");
       let nextBytes=currentBytes;
       for(const [tag] of mapped){let png;if(!tag.startsWith("[[DATE:")){const match=String(sig.value||"").match(/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/);if(!match)throw new HttpError(400,"A PNG signature specimen is required for mapped Word signature or initials anchors.");png=Uint8Array.from(atob(match[1]),character=>character.charCodeAt(0));}nextBytes=(await applyDocxSignature(nextBytes,{tag,signaturePng:png,signerName:declared.name,serverTime:at})).bytes;}
+      await validateDocxPackage(nextBytes);
       const docVersion=Number(cur.docxVersion||0)+1,newHash=await hashDocxBytes(nextBytes);
       const versionPath="IRPA Governance System/Signature Portal/DOCX Versions/"+cleanSegment(cur.dataEnvironment,24)+"/"+cleanSegment(cur.id,64)+"/v"+docVersion+"-"+newHash+".docx";
-      const storedVersion=await ctx.storage.put({path:versionPath,bytes:nextBytes,contentType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",metadata:{envelopeId:cur.id,documentId:cur.documentId,docVersion,prevHash:previousHash,newHash,immutable:"true"}});
+      const storedVersion=await ctx.storage.put({path:versionPath,bytes:nextBytes,contentType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",metadata:{envelopeId:cur.id,documentId:cur.documentId,docVersion,prevHash:previousHash,newHash,immutable:true}});
       docxVersionEvent=await createDocxVersionEvidence(nextBytes,{docVersion,prevHash:previousHash,signerId:s.id,signerName:declared.name,serverTime:at,ip});
       docxPatch={docxCurrentStorageId:storedVersion.id,docxHash:newHash,docxVersion,docxVersions:[...(cur.docxVersions||[]),{docVersion,storageId:storedVersion.id,sha256:newHash,prevHash:previousHash,createdAt:at,immutable:true}]};
     }
