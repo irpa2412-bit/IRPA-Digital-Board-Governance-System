@@ -71,7 +71,7 @@ async function main() {
     return { email: fixtureEmail, password: fixturePassword, uid: fixtureUser.uid };
   };
 
-  await createMemberFixture({
+  const boardFixture = await createMemberFixture({
     email: "irpa-startup-board@example.test",
     displayName: "IRPA Startup Board Member Fixture",
     roles: ["Board Member"],
@@ -83,7 +83,7 @@ async function main() {
     roles: ["Executive Director"],
     employeeRoles: ["Executive Director"]
   });
-  await createMemberFixture({
+  const staffFixture = await createMemberFixture({
     email: "irpa-startup-staff@example.test",
     displayName: "IRPA Startup Staff Fixture",
     roles: ["Programme Officer"],
