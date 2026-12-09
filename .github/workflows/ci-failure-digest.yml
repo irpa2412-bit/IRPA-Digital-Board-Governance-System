@@ -2,6 +2,30 @@ name: ci-failure-digest
 
 on:
   workflow_run:
+    workflows:
+      - "IRPA Security Baseline Gate"
+      - "Firebase Functions Entrypoint Integrity Test"
+      - "Authentication and Identity Parity Tests"
+      - "Meeting Cloudflare Migration Tests"
+      - "PDF E-Signature Tests"
+      - "Production Promotion Gate"
+      - "Signature DOCX end-to-end"
+      - "Authenticated Cross-Portal Browser Fixture"
+      - "Cloudflare E-Signature Runtime Tests"
+      - "Signature Envelope Refresh and Delivery Regression"
+      - "Shared Document Pathway CI"
+      - "IRPA-DBGS Readability Release Gate"
+      - "Signature security regression"
+      - "Firebase-free governance migration checks"
+      - "Signature Portal Migration Build Test"
+      - "Communication Website Integration Verification"
+      - "Meeting Portal Isolated Browser Regression"
+      - "Authorization Functions Integration Gate"
+      - "Signature PDF Page Diagnostics"
+      - "IRPA Release Build"
+      - "Portal protection guard-only checks"
+      - "Readability CI"
+      - "email-signing-contract"
     types:
       - completed
 
