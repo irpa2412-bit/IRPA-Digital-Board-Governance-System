@@ -107,7 +107,8 @@ test("each signer needs an assigned field and fields cannot reference unknown si
 
 test("owner-signing mode requires a PDF Signature field or a mapped DOCX SIGN tag for the owner",()=>{
   assert.ok(createValidation.includes('const ownerHasWordSignature=Object.entries(docxAnchorMap||{}).some(([tag,uid])=>tag.startsWith("[[SIGN:")&&uid===documentOwner.uid)'));
-  assert.ok(createValidation.includes('ownerSigningEnabled&&(isDocxEnvelope?!ownerHasWordSignature:!fields.some(f=>f?.type==="Signature"&&f.required!==false&&f.signerUid===documentOwner.uid))'));
+  assert.ok(createValidation.includes('if(!isDocxEnvelope){\n      if(ownerSigningEnabled&&!fields.some(f=>f?.type==="Signature"&&f.required!==false&&f.signerUid===documentOwner.uid))'));
+  assert.ok(createValidation.includes('else if(ownerSigningEnabled&&!ownerHasWordSignature)'));
 });
 
 test("four visible-page rotations preserve non-zero field geometry and all signer metadata through save/reload",()=>{
