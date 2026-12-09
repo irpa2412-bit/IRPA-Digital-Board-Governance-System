@@ -26,17 +26,18 @@ async function signInAsExecutiveDirector(page) {
   await page.getByRole("button", { name: "Administrative Profiles & Archives", exact: true }).click();
   // The portal contains several headings with the module name; the stamp panel is the unique readiness target.
   await expect(page.getByRole("heading", { name: "Executive Director electronic stamp", exact: true })).toBeVisible({ timeout: 45000 });
+  // Resolve the portal's required environment modal before any stamp or directory interaction.
+  await confirmPersonnelTrialGate(page);
 }
 
 async function confirmPersonnelTrialGate(page) {
-  const gate = page.locator("[data-irpa-field-gate]");
-  if (await gate.count()) {
-    await expect(gate).toBeVisible();
-    await gate.getByRole("radio", { name: /Members, employees and personnel/ }).check();
-    await gate.getByRole("radio", { name: /Trial data — testing and demonstrations/ }).check();
-    await gate.getByRole("button", { name: "Confirm environment and continue" }).click();
-    await expect(gate).toHaveCount(0);
-  }
+  // This is an accessible modal dialog, not an element marked data-irpa-field-gate.
+  const gate = page.getByRole("dialog", { name: "Confirm this portal’s data environment" });
+  await expect(gate).toBeVisible({ timeout: 15000 });
+  await gate.getByRole("radio", { name: "Members, employees and personnel" }).check();
+  await gate.getByRole("radio", { name: "Trial data — testing and demonstrations" }).check();
+  await gate.getByRole("button", { name: "Confirm environment and continue" }).click();
+  await expect(gate).toHaveCount(0);
 }
 
 async function selectStampFile(page) {
@@ -80,9 +81,6 @@ test("ED stamp upload shows progress, sends the authenticated request, refreshes
   });
 
   await signInAsExecutiveDirector(page);
-  // Resolve the personnel environment gate before choosing the file; confirming it can remount
-  // the portal and clear the file input's React state if it is deferred until after upload starts.
-  await confirmPersonnelTrialGate(page);
   await selectStampFile(page);
   const upload = page.getByRole("button", { name: "Upload / Replace" });
   await upload.click();
@@ -115,7 +113,6 @@ test("ED stamp upload displays a visible error when the Gateway refuses the uplo
   await signInAsExecutiveDirector(page);
   await selectStampFile(page);
   await page.getByRole("button", { name: "Upload / Replace" }).click();
-  await confirmPersonnelTrialGate(page);
   await expect(page.getByText("Fixture upload refused by Gateway.", { exact: true })).toBeVisible({ timeout: 15000 });
   expect(postCalls).toBe(1);
 });
