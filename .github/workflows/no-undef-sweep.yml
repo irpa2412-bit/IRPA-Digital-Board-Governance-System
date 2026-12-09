@@ -75,12 +75,14 @@ jobs:
             cat undef-eslint.txt
             echo '~~~'
           } > docs-undef-report.md
-          echo "status=$status" >> "$GITHUB_OUTPUT"
-          echo "hits=$hits" >> "$GITHUB_OUTPUT"
-          echo "undef_hits=$undef_hits" >> "$GITHUB_OUTPUT"
-          echo "use_before_hits=$use_before_hits" >> "$GITHUB_OUTPUT"
-          echo "shadow_hits=$shadow_hits" >> "$GITHUB_OUTPUT"
-          echo "firestore_shadow_hits=$firestore_shadow_hits" >> "$GITHUB_OUTPUT"
+          {
+            echo "status=$status"
+            echo "hits=$hits"
+            echo "undef_hits=$undef_hits"
+            echo "use_before_hits=$use_before_hits"
+            echo "shadow_hits=$shadow_hits"
+            echo "firestore_shadow_hits=$firestore_shadow_hits"
+          } >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/git-identity
       - name: Commit diagnostic report to branch
         if: always() && github.event_name != 'pull_request' && !contains(github.event.head_commit.message, 'docs(diagnostics):')
@@ -91,7 +93,7 @@ jobs:
           git add docs/diagnostics/undef-report.md
           if ! git diff --cached --quiet -- docs/diagnostics/undef-report.md; then
             git commit -m "docs(diagnostics): record undefined-name sweep"
-            git push origin HEAD:${GITHUB_REF_NAME}
+            git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Enforce zero undefined names, use-before-define, and Firestore shadowing
         if: always()
