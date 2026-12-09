@@ -65,6 +65,22 @@ guardTest("Signature Gateway integration must include its portal bridge and auth
   assert.match(guard, /!signatureGatewayIntegration/);
 });
 
+guardTest("DOCX preview repair admits only paired Signature Portal and recovery-test paths", () => {
+  assert.match(guard, /const signatureDocxPreviewRepairPaths = new Set\\(\\[/);
+  assert.match(guard, /const signatureDocxPreviewRepair =/);
+  for (const path of [
+    "src/pages/SignaturePlatform.jsx",
+    "src/firebase/signaturePlatform.js",
+    "drive-gateway/src/signing.mjs",
+    "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs",
+    "tests/signature-workflow-policy.test.mjs",
+    "docs/portal-protection/records/signature-portal.json",
+    "docs/portal-protection/windows/signature-portal.json"
+  ]) assert.ok(guard.includes(`"${path}"`), `missing DOCX repair pairing: ${path}`);
+  assert.match(guard, /!signatureDocxPreviewRepair/);
+  assert.match(guard, /path.startsWith\\("src\\/pages\\/Meetings"\\)/);
+});
+
 guardTest("Signature Gateway isolation does not exempt unrelated staging admin reset workflows", () => {
   assert.match(guard, /!allowed\.has\(path\).*signatureGatewayIntegration/);
   assert.doesNotMatch(guard, /staging-admin-reset-fixture\.yml/);
