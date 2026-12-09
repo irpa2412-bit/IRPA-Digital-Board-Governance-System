@@ -430,6 +430,25 @@ async function inviteNextPosition(ctx,id){
   return{status:"no-pending-position",failures:[]};
 }
 
+async function finalizeDocxEnvelope(ctx,id){
+  const envelope=await ctx.meta.get("envelopes",id);if(!envelope)throw new HttpError(404,"Envelope not found.");
+  if(envelope.status==="Completed")return{ok:true,completed:true,status:"Completed",completion:envelope.completion};
+  if(!Array.isArray(envelope.signers)||envelope.signers.some(signer=>signer.status!=="Signed"))throw new HttpError(409,"Every required signer must sign before DOCX completion.");
+  if(!await verifyChain(envelope.events))throw new HttpError(409,"Signing audit chain failed verification.");
+  const bytes=await ctx.storage.get(envelope.docxCurrentStorageId);if(!bytes)throw new HttpError(409,"The current immutable DOCX version is unavailable.");
+  const last=[...(envelope.events||[])].reverse().find(event=>event.type==="docx.version.signed");await verifyDocxVersionIntegrity(bytes,last||{newHash:envelope.docxHash});await validateDocxPackage(bytes);
+  const finalHash=await hashDocxBytes(bytes),fileName=String(envelope.fileName||"document.docx").replace(/\.docx$/i,"")+"-signed-"+finalHash.slice(0,12)+".docx";
+  const path="IRPA Governance System/Completed Signed Documents/"+cleanSegment(envelope.dataEnvironment,24)+"/"+cleanSegment(envelope.documentId,64)+"/"+cleanSegment(fileName,140);
+  const stored=await ctx.storage.put({path,bytes,contentType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",metadata:{envelopeId:id,documentId:envelope.documentId,finalHash,state:"Authoritative Completed DOCX",archive:"completed-signed-authoritative"}});
+  const cryptoRequired=["staging","production"].includes(ctx.env?.IRPA_ENVIRONMENT)||(ctx.env?.DRIVE_MOCK==="false"&&ctx.allowReturnTokens!==true);
+  if(cryptoRequired&&!ctx.crypto?.keyProvider)throw new Error("Cryptographic signer key custody is not configured.");
+  const cryptoResult=ctx.crypto?.keyProvider?await sealAndPersist({meta:ctx.meta,storage:ctx.storage,keyProvider:ctx.crypto.keyProvider,envelope:{...envelope,chainHead:envelope.events.at(-1).hash},document:{id:envelope.documentId,bytes}}):null;
+  if(cryptoRequired&&(!cryptoResult?.sealed||cryptoResult.documentHash!==finalHash||cryptoResult.evidenceIds?.length!==envelope.signers.length))throw new Error("Cryptographic evidence does not bind every authenticated signer to the completed DOCX.");
+  let events=envelope.events;for(const event of cryptoResult?.auditEvents||[])events=await chainEvents(events,event);
+  const completedAt=ctx.now().toISOString(),completion={finalHash,fileName,completedAt,primaryStorageId:stored.id,files:[{kind:"authoritative",id:stored.id,path}],cryptographicEvidenceIds:cryptoResult?.evidenceIds||[],signerEvidence:(cryptoResult?.evidence||[]).map(item=>({signerId:item.signerId,evidenceId:item.evidenceId,identityType:item.signerIdentityType||"firebase-uid"})),documentType:"docx"};
+  const current=await ctx.meta.get("envelopes",id);await ctx.meta.update("envelopes",id,{status:"Completed",completion,events:await chainEvents(events,{type:"envelope.completed",at:completedAt,finalHash,documentType:"docx",fileCount:1,cryptographicEvidenceCount:completion.cryptographicEvidenceIds.length})},{ifVersion:current._v});
+  return{ok:true,completed:true,status:"Completed",completion};
+}
 export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[],signatureConfirmed=false,consent,declarations={},ip,userAgent,user}){
   if(consent!==true)throw new HttpError(400,"Consent to sign electronically is required.");
   if(signatureConfirmed!==true&&Array.isArray(fieldApplications)&&fieldApplications.length>0)throw new HttpError(400,"A signature field cannot be applied without an explicit Confirm action.");
@@ -460,6 +479,27 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
     if(s.status==="Signed")return{patch:null,result:{idempotent:true,status:cur.status}};
     if(!can(cur,s))throw new HttpError(409,"It is not yet your turn to sign.");
     const at=ctx.now().toISOString();
+    let docxPatch={},docxVersionEvent=null;
+    if(cur.documentType==="docx"){
+      const currentBytes=await ctx.storage.get(cur.docxCurrentStorageId);
+      if(!currentBytes)throw new HttpError(409,"The current immutable DOCX version is unavailable.");
+      const previousHash=String(cur.docxHash||"");
+      const lastDocxEvent=[...cur.events].reverse().find(event=>event.type==="docx.version.signed");
+      const verified=await verifyDocxVersionIntegrity(currentBytes,lastDocxEvent||{newHash:previousHash});
+      if(verified.sha256!==previousHash)throw new HttpError(409,"DOCX integrity check failed before signing.");
+      const mapped=Object.entries(cur.docxAnchorMap||{}).filter(([,assignedSignerId])=>assignedSignerId===s.id);
+      if(!mapped.length)throw new HttpError(409,"This signer has no mapped Word anchor.");
+      const match=String(sig.value||"").match(/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/);
+      if(!match)throw new HttpError(400,"A PNG signature specimen is required for mapped Word anchors.");
+      const png=Uint8Array.from(atob(match[1]),character=>character.charCodeAt(0));
+      let nextBytes=currentBytes;
+      for(const [tag] of mapped)nextBytes=(await applyDocxSignature(nextBytes,{tag,signaturePng:png,signerName:declared.name,serverTime:at})).bytes;
+      const docVersion=Number(cur.docxVersion||0)+1,newHash=await hashDocxBytes(nextBytes);
+      const versionPath="IRPA Governance System/Signature Portal/DOCX Versions/"+cleanSegment(cur.dataEnvironment,24)+"/"+cleanSegment(cur.id,64)+"/v"+docVersion+"-"+newHash+".docx";
+      const storedVersion=await ctx.storage.put({path:versionPath,bytes:nextBytes,contentType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",metadata:{envelopeId:cur.id,documentId:cur.documentId,docVersion,prevHash:previousHash,newHash,immutable:"true"}});
+      docxVersionEvent=await createDocxVersionEvidence(nextBytes,{docVersion,prevHash:previousHash,signerId:s.id,signerName:declared.name,serverTime:at,ip});
+      docxPatch={docxCurrentStorageId:storedVersion.id,docxHash:newHash,docxVersion,docxVersions:[...(cur.docxVersions||[]),{docVersion,storageId:storedVersion.id,sha256:newHash,prevHash:previousHash,createdAt:at,immutable:true}]};
+    }
     const signedFieldValues={...checkedFieldValues};
     for(const field of cur.fields||[]){
       const assignedToSigner=field.signerId===s.id||(!field.signerId&&s.uid&&field.signerUid===s.uid);
@@ -472,12 +512,13 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
     s.authorityVerification=null;s.ip=ip||null;s.userAgent=cleanText(userAgent||"",200)||null;
     const last=cur.signers.every(x=>x.status==="Signed");
     let events=cur.events;
+    if(docxVersionEvent)events=await chainEvents(events,docxVersionEvent);
     for(const assignment of roleAssignmentEvidence){
       events=await chainEvents(events,{type:"signer.role_assignment.completed",signerId:s.id,at,roleAssignmentIndex:assignment.roleAssignmentIndex,role:assignment.role,capacity:assignment.capacity,fieldIds:assignment.fieldIds,signatureFieldHashes:assignment.signatureFieldHashes});
     }
     if(s.identityType==="email-link")events=await chainEvents(events,{type:"signer.name_match_assessed",signerId:s.id,at,method:signerNameMatch.method,version:signerNameMatch.version,matched:signerNameMatch.matched,matchStatus:signerNameMatch.matched?"MATCHED":"VARIANCE_RECORDED",assignedName:String(s.name||s.declaredParticulars?.name||""),presentedName:declared.name,accessIp:ip||null,userAgent:s.userAgent||null});
     events=await chainEvents(events,{type:"signer.signed",signerId:s.id,at,ip:ip||null,signatureType:sig.type,signatureHash:await sha256Hex(sig.value),identityType:s.identityType,roleAssignments:s.roleAssignments||[],roleAssignmentEvidence,signerDeclarations:declared,signerNameMatch:s.signerNameMatch||null,declarationDiscrepancy:s.declarationDiscrepancy});
-    return{patch:{signers:cur.signers,status:last?"Completing":"InProgress",events},result:{idempotent:false,winner:last,status:last?"Completing":"InProgress"}};
+    return{patch:{...docxPatch,signers:cur.signers,status:last?"Completing":"InProgress",events},result:{idempotent:false,winner:last,status:last?"Completing":"InProgress"}};
   });
   if(out.idempotent)return{ok:true,idempotent:true,status:out.status,completed:out.status==="Completed"};
   if(!out.winner){
@@ -492,7 +533,7 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
     const nextInvitations=await inviteNextPosition(ctx,e0.id);
     return{ok:true,status:"InProgress",completed:false,nextInvitations};
   }
-  const done=await finalizeEnvelope(ctx,e0.id);
+  const done=e0.documentType==="docx"?await finalizeDocxEnvelope(ctx,e0.id):await finalizeEnvelope(ctx,e0.id);
   return done.completed?{ok:true,status:"Completed",completed:true,distribution:done.distribution||null}:{ok:true,status:"CompletionFailed",completed:false};
 }
 export async function declineSigning(ctx,{token,reason,ip,user}){const{env,signer}=await load(ctx,token);active(ctx,env,signer);assertSignerAuthentication(signer,user);await mutate(ctx,env.id,async cur=>{const s=cur.signers.find(x=>x.id===signer.id);if(s.status!=="Pending")throw new HttpError(409,"This envelope can no longer be declined.");const at=ctx.now().toISOString();const emailLink=s.identityType==="email-link";s.status="Declined";if(emailLink){s.emailLinkTokenHistory=[...(s.emailLinkTokenHistory||[]),{tokenHash:s.tokenHash,status:"revoked_by_signer",revokedAt:at}].slice(-10);s.emailLinkStatus="revoked";s.emailLinkSessionStatus="revoked";s.emailLinkSessionHash=null;s.emailLinkSessions=(Array.isArray(s.emailLinkSessions)?s.emailLinkSessions:[]).map(session=>({...session,status:"revoked",revokedAt:at}));}return{patch:{signers:cur.signers,status:"Declined",events:await chainEvents(cur.events,{type:emailLink?"email_link.revoked_by_signer":"signer.declined",signerId:s.id,at,ip:ip||null,reason:cleanText(reason||"",300),identityType:s.identityType||"firebase-uid"})}}});return{ok:true,status:"Declined",revoked:signer.identityType==="email-link"}}
