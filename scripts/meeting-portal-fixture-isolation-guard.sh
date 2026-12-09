@@ -597,7 +597,8 @@ const unexpected = changed.filter(path =>
   !(grantAssistantPersistence && ["src/pages/GrantIntelligencePortal.jsx", "src/styles/app.css"].includes(path)) &&
   !(signatureEmailLinkSessionRepair && changed.includes(path)) &&
   !(emailSigningRebuildIntegration && (emailSigningRebuildPaths.has(path) || path.startsWith("drive-gateway/src/emailSigning/"))) &&
-  !(contrastStandardRepair && contrastStandardRepairPaths.has(path))
+  !(contrastStandardRepair && contrastStandardRepairPaths.has(path)) &&
+  !(signatureDocxPreviewRepair && signatureDocxPreviewRepairPaths.has(path))
 );
 if (unexpected.length) {
   console.error("Unexpected files changed outside the isolated meeting repair:", unexpected);
