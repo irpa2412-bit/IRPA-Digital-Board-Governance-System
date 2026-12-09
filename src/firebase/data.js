@@ -7,6 +7,7 @@ import { canAccessMeetingCategory, MEETING_CATEGORIES } from "./meetingPolicy.js
 import { listLifecycleDocuments } from "./documentLifecycle.js";
 import { reconcileRegisteredIdentityUidsViaGateway } from "./registeredIdentityReconciliation";
 import { listMeetingInviteeDirectory as listMeetingInviteeDirectoryViaGateway } from "./meetingGatewayApi";
+import { runSignatureFirestore } from "./signatureFirestoreDiagnostics.js";
 
 const uniqueInductionValues=(values)=>[...new Set(values.flatMap(v=>Array.isArray(v)?v:String(v||"").split(",")).map(v=>String(v||"").trim()).filter(Boolean))];
 
