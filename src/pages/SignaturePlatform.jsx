@@ -733,6 +733,8 @@ export default function SignaturePlatform({signerOnly=false,signingEnvelopeId=nu
 }
  async function saveAndClosePreparation(){
   if(busy)return;
+  const selectedSigningFileName=String(selectedDoc?.fileName||selectedDoc?.name||initiatedDocument?.fileName||initiatedDocument?.name||"");
+  const selectedSigningContentType=String(selectedDoc?.contentType||selectedDoc?.mimeType||initiatedDocument?.contentType||initiatedDocument?.mimeType||"").toLowerCase();
   setBusy(true);setMessage("Saving the current signing preparation as an inactive draft…");
   try{
     const orderedRecipients=recipients.filter(r=>r.uid!==documentOwner.uid).map((r,i)=>({...r,routingOrder:signingMode==="Sequential"?i+(ownerSigningEnabled?2:1):r.routingOrder||1}));
