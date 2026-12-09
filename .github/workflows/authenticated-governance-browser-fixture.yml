@@ -30,6 +30,9 @@ on:
       - "firebase.emulator.test.json"
       - "firestore.rules"
 permissions:
+  pull-requests: read
+  issues: read
+  actions: read
   contents: write
 
 concurrency:
@@ -37,7 +40,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  repo-preflight:
+    uses: ./.github/workflows/preflight.yml
+    secrets: inherit
   authenticated-browser:
+    needs: repo-preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
