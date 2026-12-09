@@ -24,8 +24,8 @@ async function signInAsExecutiveDirector(page) {
   // Authority selection deliberately opens the Dashboard; follow the real portal navigation.
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible({ timeout: 45000 });
   await page.getByRole("button", { name: "Administrative Profiles & Archives", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Administrative Profiles & Archives" })).toBeVisible({ timeout: 45000 });
-  await expect(page.getByRole("heading", { name: "Executive Director electronic stamp" })).toBeVisible();
+  // The portal contains several headings with the module name; the stamp panel is the unique readiness target.
+  await expect(page.getByRole("heading", { name: "Executive Director electronic stamp", exact: true })).toBeVisible({ timeout: 45000 });
 }
 
 async function confirmPersonnelTrialGate(page) {
