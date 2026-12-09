@@ -565,6 +565,30 @@ const contrastStandardRepair =
   !changed.some(path => path.startsWith("src/pages/Meetings") ||
     path.startsWith("src/pages/MeetingRoom") || path.startsWith("src/meeting/") ||
     path.startsWith("drive-gateway/src/meeting"));
+// PR #1147 is a Signature Portal DOCX-preview repair. Permit its narrowly paired
+// recovery-test hygiene and Signature Portal ownership evidence without broadening
+// Meeting Portal implementation scope. Meeting-specific source paths remain forbidden.
+const signatureDocxPreviewRepairPaths = new Set([
+  ".github/workflows/signature-docx-e2e.yml",
+  "docs/portal-protection/records/signature-portal.json",
+  "docs/portal-protection/windows/signature-portal.json",
+  "tests/browser/signature-recovery-pwa.spec.mjs",
+  "tests/browser/upload-production-bundle.spec.mjs",
+  "tests/signature-recovery-health-ux.test.mjs",
+  ".github/workflows/fundraising-responsive-smoke.yml"
+]);
+const signatureDocxPreviewRepair =
+  changed.includes("src/pages/SignaturePlatform.jsx") &&
+  changed.includes("src/firebase/signaturePlatform.js") &&
+  changed.includes("drive-gateway/src/signing.mjs") &&
+  changed.includes("drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs") &&
+  changed.includes("tests/signature-workflow-policy.test.mjs") &&
+  changed.includes("docs/portal-protection/records/signature-portal.json") &&
+  changed.includes("docs/portal-protection/windows/signature-portal.json") &&
+  changed.every(path => allowed.has(path) || signatureDocxPreviewRepairPaths.has(path)) &&
+  !changed.some(path => path.startsWith("src/pages/Meetings") ||
+    path.startsWith("src/pages/MeetingRoom") || path.startsWith("src/meeting/") ||
+    path.startsWith("drive-gateway/src/meeting"));
 const unexpected = changed.filter(path =>
   !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
