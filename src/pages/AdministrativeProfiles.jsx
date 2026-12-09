@@ -1,6 +1,8 @@
 import React,{useEffect,useMemo,useState}from"react";
 import{addDoc,collection,doc,getDoc,getDocs,query,serverTimestamp,setDoc,where}from"firebase/firestore";
 import{auth,db}from"../firebase/config";
+import{getIdToken}from"firebase/auth";
+import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/personnelArchiveStorage";
 
@@ -14,13 +16,32 @@ const safeId=v=>clean(v).replace(/[^A-Za-z0-9_-]/g,"-").slice(0,100);
 function roleValues(...values){return values.flatMap(v=>Array.isArray(v)?v:clean(v).split(",")).map(clean).filter(Boolean);}
 function activeRecord(r){return ["Active","Activated","Registered"].includes(clean(r?.status))||["Active","Activated","Registered"].includes(clean(r?.employmentStatus))||clean(r?.registrationStatus)==="Activated";}
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
- const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[profiles,setProfiles]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState("");
+ const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[profiles,setProfiles]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState("");
  const uid=auth.currentUser?.uid||user?.uid||"";
  const roles=roleValues(selectedAuthority,profile?.role,profile?.roles,profile?.assignedRoles,employee?.role,employee?.roles,employee?.assignedRoles);
  const isExecutive=roles.includes("Executive Director");
  const canEmployee=admin||isExecutive||roles.some(r=>["Director Finance and Administration","Director of Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"].includes(r));
  const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
  const permitted=canEmployee||canBoard;
+ const stampApi=async(action,{method="POST",body=null,contentType="application/octet-stream"}={})=>{
+   if(!auth.currentUser)throw new Error("Authentication is required.");
+   const token=await getIdToken(auth.currentUser);
+   const response=await fetch(getGoogleDriveGatewayUrl()+"/api/admin-profile/"+action,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{})},body});
+   if(!response.ok){const failure=await response.json().catch(()=>({}));throw new Error(failure.error||failure.message||("Stamp image request failed (HTTP "+response.status+")."));}
+   return response;
+ };
+ async function loadStampImage(){
+   setStampError("");setStampMessage("");
+   try{const response=await stampApi("stamp-image",{method:"GET"});const blob=await response.blob(),url=URL.createObjectURL(blob);setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return url;});setStampEnabled(response.headers.get("x-irpa-stamp-enabled")==="true");setStampExists(true);setStampMessage("Stored Executive Director stamp image loaded.");}
+   catch(error){setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);setStampError(error?.message||"Unable to retrieve the stored stamp image.");}
+ }
+ async function manageStamp(action){
+   setStampBusy(true);setStampError("");setStampMessage("");
+   try{if(action==="upload"){if(!stampFile)throw new Error("Choose a PNG or JPEG image first.");const response=await stampApi("upload-stamp-image",{body:stampFile,contentType:stampFile.type});const result=await response.json().catch(()=>({}));setStampMessage(result.enabled===true?"Stamp image uploaded and enabled.":"Stamp image uploaded.");setStampFile(null);}
+   else{const response=await stampApi(action+"-stamp-image");await response.json().catch(()=>({}));setStampMessage(action==="disable"?"Executive Director stamp image disabled.":"Executive Director stamp image removed.");if(action==="remove"){setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);}if(action==="disable")setStampEnabled(false);}
+   if(action==="upload")await loadStampImage();}catch(error){setStampError(error?.message||"The stamp image operation was refused.");}finally{setStampBusy(false);}
+ }
+ useEffect(()=>{if(isExecutive)loadStampImage();else{setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);}},[isExecutive]);
  const sourceRecords=selectedType==="EMPLOYEE"?employees:members;
  const availableRecords=useMemo(()=>sourceRecords.filter(r=>{
    const isBoard=r.boardMember===true||r.role==="Board Member"||Boolean(r.boardPosition);
@@ -134,6 +155,12 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  if(!permitted)return <div className="page"><div className="panel"><h1>Administrative Profiles &amp; Archives</h1><p>This workspace is restricted to designated HR records custodians, the Board Secretary, Executive Director and system administrators.</p></div></div>;
  return <div className="page members-personnel-page">
   <div className="page-header"><div><span className="eyebrow">RESTRICTED INSTITUTIONAL RECORDS</span><h1>Administrative Profiles &amp; Archives</h1><p>Separate administrative records. Existing member and employee workspaces are not modified by this module.</p></div></div>
+  {isExecutive&&<div className="panel"><div className="panel-header"><div><h2>Executive Director electronic stamp</h2><span>Manage the institutional stamp image used by document stamping.</span></div></div>
+   <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" onChange={e=>setStampFile(e.target.files?.[0]||null)}/><small>Image type is verified by the Gateway from its file signature.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div></div>
+   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button type="button" onClick={()=>manageStamp("upload")} disabled={stampBusy||!stampFile}>{stampBusy?"Processing…":"Upload / Replace"}</button><button type="button" className="secondary-button" onClick={loadStampImage} disabled={stampBusy}>View stored image</button><button type="button" className="secondary-button" onClick={()=>manageStamp("disable")} disabled={stampBusy||!stampExists||!stampEnabled}>Disable stamp</button><button type="button" className="secondary-button" onClick={()=>manageStamp("remove")} disabled={stampBusy||!stampExists}>Remove stamp</button></div>
+   {stampPreview&&<div style={{marginTop:14}}><img src={stampPreview} alt="Stored Executive Director stamp" style={{display:"block",maxWidth:260,maxHeight:160,objectFit:"contain",border:"1px solid var(--border-color, #ccc)",padding:8,borderRadius:8}}/></div>}
+   {stampError&&<div className="error-message action-feedback" role="alert">{stampError}</div>}{stampMessage&&<div className="success-message action-feedback" role="status">{stampMessage}</div>}
+  </div>}
   <div className="panel"><div className="panel-header"><div><h2>Administrative record directory</h2><span>Profile owners are excluded from their own administrative records and archives.</span></div></div>
    <div className="form-grid"><div className="form-field"><label>Record category</label><select value={selectedType} onChange={e=>{setSelectedType(e.target.value);setSelectedRecord("");setSelectedProfile(null);setDocuments([])}}><option value="EMPLOYEE" disabled={!canEmployee}>Employee HR records</option><option value="BOARD_MEMBER" disabled={!canBoard}>Board Member records</option></select></div><div className="form-field"><label>Search register</label><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name, number, designation or email"/></div><div className="form-field"><label>Individual</label><select value={selectedRecord} onChange={e=>{setSelectedRecord(e.target.value);const r=availableRecords.find(x=>x.id===e.target.value);if(r)chooseRecord(r)}}><option value="">Select a person</option>{availableRecords.map(r=><option key={r.id} value={r.id}>{clean(r.name)||"Unnamed"} · {clean(selectedType==="EMPLOYEE"?r.employeeNumber:r.memberNumber)||r.id} · {clean(r.role||r.boardPosition)}</option>)}</select></div></div>
    {selectedProfile&&<div className="auth-message" style={{marginTop:12}}><strong>{selectedProfile.recordType==="BOARD_MEMBER"?"BOARD MEMBER ARCHIVE":"EMPLOYEE HR ARCHIVE"}</strong><span style={{display:"block"}}>Registered Firebase UID: <strong>{selectedProfile.subjectUid||"UID NOT VERIFIED"}</strong></span><span style={{display:"block"}}>Records custodian: {selectedProfile.custodian}. Archive status: {selectedProfile.archiveStatus||"Not yet provisioned"}.</span></div>}
