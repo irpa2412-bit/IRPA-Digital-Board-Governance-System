@@ -81,6 +81,7 @@ jobs:
           echo "use_before_hits=$use_before_hits" >> "$GITHUB_OUTPUT"
           echo "shadow_hits=$shadow_hits" >> "$GITHUB_OUTPUT"
           echo "firestore_shadow_hits=$firestore_shadow_hits" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/git-identity
       - name: Commit diagnostic report to branch
         if: always() && github.event_name != 'pull_request' && !contains(github.event.head_commit.message, 'docs(diagnostics):')
         shell: bash
@@ -89,8 +90,6 @@ jobs:
           cp docs-undef-report.md docs/diagnostics/undef-report.md
           git add docs/diagnostics/undef-report.md
           if ! git diff --cached --quiet -- docs/diagnostics/undef-report.md; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "docs(diagnostics): record undefined-name sweep"
             git push origin HEAD:${GITHUB_REF_NAME}
           fi
