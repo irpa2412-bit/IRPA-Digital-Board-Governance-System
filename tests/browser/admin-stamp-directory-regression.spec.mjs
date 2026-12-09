@@ -16,11 +16,14 @@ async function signInAsExecutiveDirector(page) {
   await page.locator('.auth-card input[type="password"]').fill(fixture.password);
   await page.getByRole("button", { name: "Sign In Securely" }).click();
   const authority = page.locator(".authority-capacity-gate");
-  if (await authority.count()) {
-    await authority.getByRole("radio", { name: /Executive Director/ }).click();
-    await authority.getByRole("button", { name: "Enter Authorized Pathway" }).click();
-  }
-  await expect(page.getByRole("heading", { name: "Administrative Profiles & Archives" })).toBeVisible({ timeout: 45000 });
+  const workspaceHeading = page.getByRole("heading", { name: "Administrative Profiles & Archives" });
+  // Firebase sign-in resolves before the multi-role authority dialog is mounted.
+  // Wait for that dialog instead of sampling count() during the render gap.
+  await expect(authority).toBeVisible({ timeout: 45000 });
+  await authority.getByRole("radio", { name: /Executive Director/ }).click();
+  await authority.getByRole("button", { name: "Enter Authorized Pathway" }).click();
+  await expect(authority).toHaveCount(0);
+  await expect(workspaceHeading).toBeVisible({ timeout: 45000 });
   await expect(page.getByRole("heading", { name: "Executive Director electronic stamp" })).toBeVisible();
 }
 
