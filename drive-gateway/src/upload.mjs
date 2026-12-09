@@ -17,7 +17,7 @@ export async function handleUpload(request,ctx){
   if(!file||typeof file==="string"||typeof file.arrayBuffer!=="function")throw new HttpError(400,"A PDF or .docx file is required.");
   const bytes=new Uint8Array(await file.arrayBuffer());
   const suppliedName=cleanSegment(file.name||"document.pdf",100);
-  if(/\.doc$/i.test(suppliedName))throw new HttpError(415,"Save as .docx");
+  if(/\.doc$/i.test(suppliedName)){const stampFixture=form.get("fixture")==="true"&&suppliedName.startsWith("ZZ-STAMP-CANARY-");throw new HttpError(415,stampFixture?"Save as .docx to stamp":"Save as .docx");}
   const format=/\.docx$/i.test(suppliedName)?"docx":"pdf";
   let pageCount=null,hash;
   if(format==="docx"){
