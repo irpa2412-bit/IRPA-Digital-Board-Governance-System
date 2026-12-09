@@ -3,9 +3,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const page = await readFile(new URL("../src/pages/AdministrativeProfiles.jsx", import.meta.url), "utf8");
+const gatewayRoutes = await readFile(new URL("../drive-gateway/src/stampProfileRoutes.mjs", import.meta.url), "utf8");
+const dispatchPolicy = await readFile(new URL("../drive-gateway/src/esignPathPolicy.mjs", import.meta.url), "utf8");
 
 test("Executive Director stamp upload uses the registered Gateway route and reports progress", () => {
   assert.match(page, /stampApi\("upload-stamp-image"/);
+  assert.match(gatewayRoutes, /\["\\/api\\/admin-profile\\/upload-stamp-image", "upload"\]/);
+  assert.match(dispatchPolicy, /admin-profile\\\\\/(?:upload-stamp-image\|disable-stamp-image\|stamp-image\|remove-stamp-image)/);
   assert.match(page, /\/api\/admin-profile\/"\+action/);
   assert.match(page, /Uploading stamp image…/);
   assert.match(page, /stampBusy\?\(stampFile\?"Uploading…"/);
