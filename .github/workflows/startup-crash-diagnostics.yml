@@ -16,10 +16,17 @@ on:
   workflow_dispatch:
 
 permissions:
+  pull-requests: read
+  issues: read
+  actions: read
   contents: read
 
 jobs:
+  repo-preflight:
+    uses: ./.github/workflows/preflight.yml
+    secrets: inherit
   startup-diagnostics:
+    needs: repo-preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
