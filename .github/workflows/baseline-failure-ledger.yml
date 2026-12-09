@@ -8,12 +8,11 @@ permissions:
   checks: read
   contents: read
   issues: write
-  pull-requests: read
+  pull-requests: write
 jobs:
   baseline-ledger:
     name: Report-only baseline ledger
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - name: Compare failing checks on this PR with the main baseline
         uses: actions/github-script@v7
