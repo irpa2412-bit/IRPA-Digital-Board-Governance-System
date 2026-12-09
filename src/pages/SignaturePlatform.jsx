@@ -682,7 +682,9 @@ export default function SignaturePlatform({signerOnly=false,signingEnvelopeId=nu
     if(!title.trim())throw new Error("Enter an envelope title before creating the draft.");
     if(!documentId||!documentUrl)throw new Error("Select a controlled PDF or Word document before creating the draft envelope.");
     const ownerHasWordSignature=Object.entries(docxAnchorMap||{}).some(([tag,uid])=>tag.startsWith("[[SIGN:")&&uid===documentOwner.uid);
-    if(ownerSigningEnabled&&(isDocxEnvelope?!ownerHasWordSignature:!fields.some(f=>f?.type==="Signature"&&f.required!==false&&f.signerUid===documentOwner.uid)))throw new Error(isDocxEnvelope?"Map a [[SIGN:Role]] Word tag to the document owner before requiring owner signing.":"Explicitly assign a required Signature field to the document owner before creating the envelope.");
+    if(!isDocxEnvelope){
+      if(ownerSigningEnabled&&!fields.some(f=>f?.type==="Signature"&&f.required!==false&&f.signerUid===documentOwner.uid))throw new Error("Explicitly assign a required Signature field to the document owner before creating the envelope.");
+    }else if(ownerSigningEnabled&&!ownerHasWordSignature)throw new Error("Map a [[SIGN:Role]] Word tag to the document owner before requiring owner signing.");
     const orderedRecipients=recipients.filter(r=>r.uid!==documentOwner.uid).map((r,i)=>({...r,routingOrder:signingMode==="Sequential"?i+(ownerSigningEnabled?2:1):r.routingOrder||1}));
     const seenSignerUids=new Set([documentOwner.uid]);
     const duplicateRecipients=[];
