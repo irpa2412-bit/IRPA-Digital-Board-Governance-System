@@ -113,3 +113,17 @@ test("legacy .doc is refused with the exact conversion message", async () => {
   assert.equal(response.status, 415);
   assert.equal((await response.json()).error, "Save as .docx to stamp");
 });
+
+test("ED can clean only marked stamp-canary fixture documents and their audit/storage records",async()=>{
+  const state=setup(ed);
+  const original=await pdfFixture();
+  const stored=await state.storage.put({path:"fixture/ZZ-STAMP-CANARY-cleanup.pdf",bytes:original,contentType:"application/pdf",metadata:{}});
+  await state.meta.create("documents","DOC-CANARY-CLEANUP",{id:"DOC-CANARY-CLEANUP",status:"Stored",ownerUid:ed.uid,fileName:"ZZ-STAMP-CANARY-cleanup.pdf",fixture:true,primaryStorageId:stored.id,archives:[{id:stored.id}]});
+  await state.meta.create("stampAudit","AUDIT-CANARY-CLEANUP",{documentId:"DOC-CANARY-CLEANUP",action:"STAMP"});
+  const response=await request(state.ctx,"/api/documents/DOC-CANARY-CLEANUP/cleanup-fixture");
+  assert.equal(response.status,200);
+  assert.equal((await response.json()).cleaned,true);
+  assert.equal(await state.meta.get("documents","DOC-CANARY-CLEANUP"),null);
+  assert.equal(await state.meta.get("stampAudit","AUDIT-CANARY-CLEANUP"),null);
+  assert.equal(await state.storage.get(stored.id),null);
+});
