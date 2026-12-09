@@ -611,7 +611,7 @@ guardTest("native DOCX signing PR #1147 admits only four named files on its exac
   assert.equal(exceptionPaths.length, 4);
   const exceptionAllowed = new Set(exceptionPaths);
   const permits = (headBranch, changedPaths) => changedPaths.every(path =>
-    baseAllowed.has(path) || (headBranch === "fix/signature-docx-preview-20261209" && exceptionAllowed.has(path))
+    baseAllowed.has(path) || (headBranch === "fix/signature-docx-preview-20261208" && exceptionAllowed.has(path))
   );
   const authorized = [
     ".github/workflows/signature-palette-visibility.yml",
@@ -619,8 +619,8 @@ guardTest("native DOCX signing PR #1147 admits only four named files on its exac
     "docs/portal-protection/windows/signature-portal.json",
     "src/pages/EmailSigningReadOnlyPage.jsx",
   ];
-  assert.ok(permits("fix/signature-docx-preview-20261209", authorized));
+  assert.ok(permits("fix/signature-docx-preview-20261208", authorized));
   assert.ok(!permits("other-branch", authorized), "exception must not apply to another branch");
-  assert.ok(!permits("fix/signature-docx-preview-20261209", ["src/pages/UnrelatedProtectedPortal.jsx"]));
-  assert.ok(!permits("fix/signature-docx-preview-20261209", [...authorized, "src/pages/UnrelatedProtectedPortal.jsx"]));
+  assert.ok(!permits("fix/signature-docx-preview-20261208", ["src/pages/UnrelatedProtectedPortal.jsx"]));
+  assert.ok(!permits("fix/signature-docx-preview-20261208", [...authorized, "src/pages/UnrelatedProtectedPortal.jsx"]));
 });
