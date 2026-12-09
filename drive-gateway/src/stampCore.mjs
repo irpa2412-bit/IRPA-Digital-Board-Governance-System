@@ -109,7 +109,7 @@ export async function stampDocx(input, stampImage, placement = {}) {
   });
   zip.file("word/document.xml", xml);
   let types = await zip.file("[Content_Types].xml").async("string");
-  if (!types.toLowerCase().includes('extension="${image.extension}"')) {
+  if (!types.toLowerCase().includes('extension="' + image.extension + '"')) {
     types = types.replace("</Types>", '<Default Extension="' + image.extension + '" ContentType="' + image.contentType + '"/></Types>');
     zip.file("[Content_Types].xml", types);
   }
