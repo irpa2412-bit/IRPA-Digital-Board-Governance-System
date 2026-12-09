@@ -53,14 +53,13 @@ jobs:
         run: npm ci --prefix desktop --no-audit --no-fund
       - name: Verify build workflow isolation policy
         run: node --test tests/offline-build-workflow-policy.test.mjs
+      - uses: ./.github/actions/git-identity
       - name: Commit generated desktop lockfile to the PR branch
         if: github.event_name == 'pull_request'
         shell: pwsh
         env:
           BRANCH_NAME: ${{ github.event.pull_request.head.ref }}
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add desktop/package-lock.json
           git diff --cached --quiet
           if ($LASTEXITCODE -ne 0) {
