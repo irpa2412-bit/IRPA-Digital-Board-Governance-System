@@ -110,7 +110,7 @@ test("Executive Director can upload, view, replace, disable and remove the stamp
   for (const audit of documentAudits) {
     assert.equal(audit.user.uid, ed.uid);
     assert.equal(audit.documentId, "DOC-123");
-    assert.match(audit.timestampEAT, /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2} EAT$/);
+    assert.match(audit.timestampEAT, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} EAT$/);
     assert.match(audit.sha256Before, /^[a-f0-9]{64}$/);
     assert.match(audit.sha256After, /^[a-f0-9]{64}$/);
   }
