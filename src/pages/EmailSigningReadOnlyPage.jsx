@@ -49,7 +49,7 @@ export default function EmailSigningReadOnlyPage({token}){
     }
     setSigningToken("");setSessionActive(false);
     const fields=Array.isArray(metadata.fields)?metadata.fields:[];
-    setSavedProfile(matchedProfile);setRecord({title:metadata.title||"Controlled document",documentType:metadata.documentType||"pdf",fileName:metadata.fileName||"document.pdf",docxAnchors:metadata.docxAnchors||[],ownerName:metadata.ownerName||"Document owner",expiresAt:metadata.linkExpiresAt||"",fields,canSign:metadata.canSign===true,ownerDeclaredParticulars:metadata.ownerDeclaredParticulars||{},signer:metadata.signer||{}});
+    setSavedProfile(matchedProfile);setRecord({envelopeId:metadata.envelopeId,title:metadata.title||"Controlled document",documentType:metadata.documentType||"pdf",fileName:metadata.fileName||"document.pdf",docxAnchors:metadata.docxAnchors||[],ownerName:metadata.ownerName||"Document owner",expiresAt:metadata.linkExpiresAt||"",fields,canSign:metadata.canSign===true,ownerDeclaredParticulars:metadata.ownerDeclaredParticulars||{},signer:metadata.signer||{}});
     setDeclarations({name:"",occupation:"",capacity:""});
     const initialFieldValues={};for(const field of fields){if(field.type==="Name")initialFieldValues[field.fieldId]=metadata.ownerDeclaredParticulars?.name||metadata.signer?.name||"";else if(field.type==="Title")initialFieldValues[field.fieldId]=metadata.ownerDeclaredParticulars?.title||metadata.signer?.title||"";}setFieldValues(initialFieldValues);
     const firstAssignedField=fields.find(field=>["Signature","Initials"].includes(field.type))||fields.find(field=>Number(field.roleAssignmentIndex||0)===0)||fields[0];setActiveRoleAssignmentIndex(Number(firstAssignedField?.roleAssignmentIndex||0));setSelectedFieldId(firstAssignedField?.fieldId||"");
@@ -144,6 +144,7 @@ export default function EmailSigningReadOnlyPage({token}){
  const requiredFields=fields.filter(field=>field.required);
  const completedRequiredCount=requiredFields.length-incomplete.length;
  const canReview=Boolean(record)&&Boolean(pdfDocument);
+ const canReviewDocx=Boolean(record)&&record.documentType==="docx"&&docxPageCount>0;
  const setDeclaration=(key,value)=>setDeclarations(current=>({...current,[key]:value}));
  function focusRequiredField(field){if(!field)return;setActiveRoleAssignmentIndex(Number(field.roleAssignmentIndex||0));setSelectedFieldId(field.fieldId);setError("");const targetPage=Number(field.page||1);if(targetPage!==pageNum){setPageRendered(false);setPageNum(targetPage);}else pageHostRef.current?.querySelector(`[data-signing-field-id="${CSS.escape(field.fieldId)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});}
 
@@ -168,7 +169,7 @@ export default function EmailSigningReadOnlyPage({token}){
  function clearPad(){const canvas=signatureCanvasRef.current;if(canvas)canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);setSignatureMarks(current=>{const next={...current};delete next[selectedFieldId];return next;});setFieldApplications(current=>current.filter(item=>item.fieldId!==selectedFieldId));}
  function enterReview(){
   if(!record){setError("The signing assignment is unavailable.");return;}
-  if(!pdfDocument){setError("The controlled document is not ready for review.");return;}
+  if(record.documentType==="docx"?docxPageCount<=0:!pdfDocument){setError("The controlled document is not ready for review.");return;}
   setError("");setReviewMode(true);if(pageNum!==1){setPageRendered(false);setPageNum(1);}
  }
  async function openDocumentToSign(){
@@ -197,7 +198,8 @@ export default function EmailSigningReadOnlyPage({token}){
   const gateway=getGoogleDriveGatewayUrl(),activeToken=signingToken||token;
   const signature=fieldApplications.length?{type:"field-applications",value:"confirmed"}:signatureValue?{type:"drawn",value:signatureValue}:{type:"typed",value:typedSignature.trim()||declarations.name.trim()};
   try{
-   const response=await fetch(gateway+"/api/sign/submit",{method:"POST",headers:{"content-type":"application/json","x-signing-token":activeToken},credentials:"omit",cache:"no-store",body:JSON.stringify({token:activeToken,signature,fieldValues,fieldApplications,signatureConfirmed:true,declarations,consent:true})});
+   const signPath=record?.documentType==="docx"?"/api/docx/envelopes/"+encodeURIComponent(record.envelopeId)+"/sign":"/api/sign/submit";
+   const response=await fetch(gateway+signPath,{method:"POST",headers:{"content-type":"application/json","x-signing-token":activeToken},credentials:"omit",cache:"no-store",body:JSON.stringify({token:activeToken,signature,fieldValues,fieldApplications,signatureConfirmed:true,declarations,consent:true})});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok===false)throw new Error(result.error||"The signing action could not be completed.");
    setSigningClosed(true);
@@ -293,7 +295,7 @@ export default function EmailSigningReadOnlyPage({token}){
     {!signatureFields.length&&(savedProfile||showSigningPane)&&<label style={{display:"block",margin:"14px 0"}}>Typed signature<input style={inputStyle} disabled={signingClosed} value={typedSignature} onChange={e=>setTypedSignature(e.target.value)} placeholder="Type your full name as your signature"/></label>}
     <label style={{display:"flex",gap:9,alignItems:"flex-start",margin:"18px 0"}}><input type="checkbox" checked={consent} disabled={signingClosed} onChange={e=>setConsent(e.target.checked)}/><span>I have reviewed the complete document, understand its contents and the marked signature location(s), and consent to apply my electronic signature.</span></label>
     {!record.canSign&&<p role="status">Your assignment is waiting for the preceding action. You may review the document, but cannot submit yet.</p>}
-    {!reviewMode&&!signingClosed&&<button type="button" disabled={!canReview||!pdfDocument||Boolean(pageError)} onClick={enterReview} style={{...buttonStyle,opacity:(!canReview||!pdfDocument||Boolean(pageError))?0.5:1}}>Review complete document and signature placement</button>}
+    {!reviewMode&&!signingClosed&&<button type="button" disabled={!(canReview||canReviewDocx)||(!canReviewDocx&&!pdfDocument)||Boolean(pageError)} onClick={enterReview} style={{...buttonStyle,opacity:(!(canReview||canReviewDocx)||(!canReviewDocx&&!pdfDocument)||Boolean(pageError))?0.5:1}}>Review complete document and signature placement</button>}
     {reviewMode&&!signingClosed&&<section style={{marginTop:16,padding:12,border:"2px solid #174a78",borderRadius:8}}>
      <h2 style={{fontSize:18,marginTop:0}}>Final review — signature not yet submitted</h2>
      <p style={{fontSize:13}}>Navigate through every page above. Confirm that the complete document is correct and that each stamp appears at the intended location. Changes to assigned fields update this preview. Your signature has not been submitted yet.</p>
