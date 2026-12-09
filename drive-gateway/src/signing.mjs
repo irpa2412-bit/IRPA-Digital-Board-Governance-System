@@ -538,7 +538,7 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
       const versionPath="IRPA Governance System/Signature Portal/DOCX Versions/"+cleanSegment(cur.dataEnvironment,24)+"/"+cleanSegment(cur.id,64)+"/v"+docVersion+"-"+newHash+".docx";
       const storedVersion=await ctx.storage.put({path:versionPath,bytes:nextBytes,contentType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",metadata:{envelopeId:cur.id,documentId:cur.documentId,docVersion,prevHash:previousHash,newHash,immutable:true}});
       docxVersionEvent=await createDocxVersionEvidence(nextBytes,{docVersion,prevHash:previousHash,signerId:s.id,signerName:declared.name,serverTime:at,ip});
-      docxPatch={docxCurrentStorageId:storedVersion.id,docxHash:newHash,docxVersion,docxVersions:[...(cur.docxVersions||[]),{docVersion,storageId:storedVersion.id,sha256:newHash,prevHash:previousHash,createdAt:at,immutable:true}]};
+      docxPatch={docxCurrentStorageId:storedVersion.id,docxHash:newHash,docxVersion:docVersion,docxVersions:[...(cur.docxVersions||[]),{docVersion,storageId:storedVersion.id,sha256:newHash,prevHash:previousHash,createdAt:at,immutable:true}]};
     }
     const signedFieldValues={...checkedFieldValues};
     for(const field of cur.fields||[]){
