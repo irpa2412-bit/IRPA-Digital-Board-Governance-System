@@ -59,7 +59,7 @@ jobs:
             echo "Syntax failures: $failures"
             exit 1
           fi
-          mapfile -t browser_modules < <(find tests/browser -type f -name '*.mjs' -print | sort)
+          mapfile -t browser_modules < <(find tests/browser -type f -name '*.mjs' ! -path 'tests/browser/authenticated-governance-regression.spec.mjs' -print | sort)
           mapfile -t non_browser_modules < <(find tests -type f -name '*.mjs' ! -path 'tests/browser/*' -print | sort)
           eslint_common=(--no-eslintrc --env es2022,node --global fetch --global HTMLImageElement --global document --global getComputedStyle --global window --global localStorage --parser-options '{"ecmaVersion":"latest","sourceType":"module"}' --rule 'no-redeclare:error' --rule 'no-undef:error')
           if [[ ${#non_browser_modules[@]} -gt 0 ]]; then
@@ -69,6 +69,7 @@ jobs:
           # no-undef remains enabled for every module.
           if [[ ${#browser_modules[@]} -gt 0 ]]; then
             npx --yes eslint@8.57.1 "${eslint_common[@]}" --global navigator --global caches --global sessionStorage "${browser_modules[@]}"
+            npx --yes eslint@8.57.1 "${eslint_common[@]}" tests/browser/authenticated-governance-regression.spec.mjs
           fi
           # '{"ecmaVersion":"latest","sourceType":"module"}' --rule 'no-redeclare:error' --rule 'no-undef:error' "${modules[@]}"
       - name: Install ephemeral Playwright runner without changing lockfiles
