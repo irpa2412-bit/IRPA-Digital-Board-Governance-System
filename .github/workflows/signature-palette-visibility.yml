@@ -59,7 +59,18 @@ jobs:
             echo "Syntax failures: $failures"
             exit 1
           fi
-          npx --yes eslint@8.57.1 --no-eslintrc --env es2022,node --global fetch --global HTMLImageElement --global document --global getComputedStyle --global window --global localStorage --parser-options '{"ecmaVersion":"latest","sourceType":"module"}' --rule 'no-redeclare:error' --rule 'no-undef:error' "${modules[@]}"
+          mapfile -t browser_modules < <(find tests/browser -type f -name '*.mjs' -print | sort)
+          mapfile -t non_browser_modules < <(find tests -type f -name '*.mjs' ! -path 'tests/browser/*' -print | sort)
+          eslint_common=(--no-eslintrc --env es2022,node --global fetch --global HTMLImageElement --global document --global getComputedStyle --global window --global localStorage --parser-options '{"ecmaVersion":"latest","sourceType":"module"}' --rule 'no-redeclare:error' --rule 'no-undef:error')
+          if [[ ${#non_browser_modules[@]} -gt 0 ]]; then
+            npx --yes eslint@8.57.1 "${eslint_common[@]}" "${non_browser_modules[@]}"
+          fi
+          # Browser test modules get only the browser globals they actually use;
+          # no-undef remains enabled for every module.
+          if [[ ${#browser_modules[@]} -gt 0 ]]; then
+            npx --yes eslint@8.57.1 "${eslint_common[@]}" --global navigator --global caches --global sessionStorage "${browser_modules[@]}"
+          fi
+          # '{"ecmaVersion":"latest","sourceType":"module"}' --rule 'no-redeclare:error' --rule 'no-undef:error' "${modules[@]}"
       - name: Install ephemeral Playwright runner without changing lockfiles
         run: npm install --no-save --package-lock=false playwright
       - name: Install Chromium for desktop and mobile viewport emulation

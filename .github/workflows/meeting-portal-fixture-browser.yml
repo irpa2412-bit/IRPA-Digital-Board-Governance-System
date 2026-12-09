@@ -169,6 +169,8 @@ jobs:
               test -n "$mode" && test -n "$blob"
               git update-index --cacheinfo "$mode,$blob,$path"
             done
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             tree="$(git write-tree)"
             synthetic_head="$(printf '%s\n' 'Temporary Meeting Portal isolation comparison; Signature Portal policy records remain independently gated.' | git commit-tree "$tree" -p HEAD)"
             unset GIT_INDEX_FILE
