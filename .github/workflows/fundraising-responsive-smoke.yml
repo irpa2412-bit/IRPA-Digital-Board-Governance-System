@@ -6,7 +6,7 @@ on:
       - "src/styles/portal-readability-standard.css"
       - "src/pages/GrantIntelligencePortal.jsx"
       - "src/pages/grant-fundraising/**"
-      - "tests/browser/**"
+      - "tests/browser/fundraising-registry-responsive.spec.mjs"
       - "playwright.fundraising.config.mjs"
       - "package.json"
       - "package-lock.json"
@@ -18,7 +18,7 @@ on:
       - "src/styles/portal-readability-standard.css"
       - "src/pages/GrantIntelligencePortal.jsx"
       - "src/pages/grant-fundraising/**"
-      - "tests/browser/**"
+      - "tests/browser/fundraising-registry-responsive.spec.mjs"
       - "playwright.fundraising.config.mjs"
       - "package.json"
       - "package-lock.json"
@@ -50,6 +50,6 @@ jobs:
       - name: Install Playwright test runner without changing lockfile
         run: npm install --no-save --package-lock=false @playwright/test
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
       - name: Run desktop and mobile fundraising registry smoke tests
         run: npx playwright test --config=playwright.fundraising.config.mjs
