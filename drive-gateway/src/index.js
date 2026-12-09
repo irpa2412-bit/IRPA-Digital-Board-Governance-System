@@ -755,8 +755,12 @@ export default {
               const admin = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, adminToken);
               const member = await getFirestoreDocument(env, `members/${claims.user_id}`, adminToken);
               const employee = await getFirestoreDocument(env, `employees/${claims.user_id}`, adminToken);
-              const ownerProfile = firestoreDocumentToPlain(member || employee || admin) || {};
-              const adminData=firestoreDocumentToPlain(admin)||{};return {uid:claims.user_id,email:claims.email||"",name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
+              const memberData=firestoreDocumentToPlain(member)||{};
+              const employeeData=firestoreDocumentToPlain(employee)||{};
+              const adminData=firestoreDocumentToPlain(admin)||{};
+              const ownerProfile={...adminData,...memberData,...employeeData};
+              const roleValues=[adminData,memberData,employeeData].flatMap(record=>[record.role,record.roles,record.assignedRoles]).flatMap(value=>Array.isArray(value)?value:typeof value==="string"?value.split(","):[]).map(value=>String(value||"").trim()).filter(Boolean);
+              return {uid:claims.user_id,email:claims.email||"",name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,role:ownerProfile.role||"",roles:[...new Set(roleValues)],assignedRoles:[...new Set(roleValues)],isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
             },
             sendInvitationAudit: async details => {
               const message=buildSigningInvitationAuditMessage(details);

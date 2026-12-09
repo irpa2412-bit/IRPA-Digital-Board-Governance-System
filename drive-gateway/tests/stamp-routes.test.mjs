@@ -1,0 +1,115 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { PDFDocument } from "pdf-lib";
+import { makeContext, route } from "../src/router.mjs";
+import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
+import { sha256 } from "../src/stampCore.mjs";
+
+const ed = { uid: "stamp-route-ed", role: "Executive Director", roles: ["Executive Director"] };
+const nonEd = { uid: "stamp-route-secretary", role: "Board Secretary", roles: ["Board Secretary"] };
+
+function pngFixture() {
+  return new Uint8Array(Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL+WQAAAABJRU5ErkJggg==",
+    "base64"
+  ));
+}
+async function pdfFixture() {
+  const pdf = await PDFDocument.create();
+  pdf.addPage([300, 300]);
+  return pdf.save();
+}
+function setup(user) {
+  const meta = memoryMeta();
+  const storage = memoryStorage();
+  const ctx = makeContext({
+    env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
+    meta, storage, verifyUser: async () => user,
+    now: () => new Date("2026-12-09T05:00:00.000Z"),
+    logger: { error() {} }
+  });
+  return { ctx, meta, storage };
+}
+async function request(ctx, path, body = {}) {
+  return route(new Request("https://gateway.test" + path, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
+  }), ctx);
+}
+async function seed({ meta, storage }, bytes) {
+  const original = await storage.put({
+    path: "documents/DOC-123.pdf", bytes, contentType: "application/pdf", metadata: {}
+  });
+  const image = await storage.put({
+    path: "stamp.png", bytes: pngFixture(), contentType: "image/png", metadata: {}
+  });
+  await meta.create("stampAssets", "executive-director", {
+    storageId: image.id, contentType: "image/png", enabled: true
+  });
+  await meta.create("documents", "DOC-123", {
+    id: "DOC-123", status: "Stored", ownerUid: ed.uid, fileName: "minutes.pdf",
+    primaryStorageId: original.id, hash: await sha256(bytes)
+  });
+}
+
+test("Executive Director can stamp and remove; both actions write hash-attributed audits", async () => {
+  const state = setup(ed);
+  const original = await pdfFixture();
+  await seed(state, original);
+
+  const stamped = await request(state.ctx, "/api/documents/DOC-123/stamp", {
+    placement: { page: 1, x: 20, y: 20, width: 50, height: 30 }
+  });
+  assert.equal(stamped.status, 200);
+  const stampBody = await stamped.json();
+  assert.equal(stampBody.ok, true);
+  const stampedRecord = await state.meta.get("documents", "DOC-123");
+  assert.notEqual(stampedRecord.hash, await sha256(original));
+  assert.ok(stampedRecord.stampOriginalStorageId);
+
+  const removed = await request(state.ctx, "/api/documents/DOC-123/remove-stamp");
+  assert.equal(removed.status, 200);
+  assert.equal((await removed.json()).verified, true);
+  const restored = await state.meta.get("documents", "DOC-123");
+  assert.equal(restored.hash, await sha256(original));
+  assert.deepEqual(await state.storage.get(restored.primaryStorageId), original);
+
+  const audits = await state.meta.list("stampAudit");
+  assert.equal(audits.length, 2);
+  assert.deepEqual(audits.map(row => row.action).sort(), ["REMOVE_STAMP", "STAMP"]);
+  for (const audit of audits) {
+    assert.equal(audit.user.uid, ed.uid);
+    assert.equal(audit.documentId, "DOC-123");
+    assert.match(audit.timestampEAT, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} EAT$/);
+    assert.match(audit.sha256Before, /^[a-f0-9]{64}$/);
+    assert.match(audit.sha256After, /^[a-f0-9]{64}$/);
+  }
+});
+
+test("non-Executive-Director is refused on stamp and remove routes", async () => {
+  const state = setup(nonEd);
+  for (const path of [
+    "/api/documents/DOC-123/stamp",
+    "/api/documents/DOC-123/remove-stamp"
+  ]) {
+    const response = await request(state.ctx, path);
+    assert.equal(response.status, 403, path);
+  }
+});
+
+test("legacy .doc is refused with the exact conversion message", async () => {
+  const state = setup(ed);
+  const original = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+  const stored = await state.storage.put({
+    path: "documents/DOC-123.doc", bytes: original, contentType: "application/msword", metadata: {}
+  });
+  await state.meta.create("stampAssets", "executive-director", {
+    storageId: "unused-stamp", enabled: true
+  });
+  await state.meta.create("documents", "DOC-123", {
+    id: "DOC-123", status: "Stored", ownerUid: ed.uid, fileName: "minutes.doc",
+    primaryStorageId: stored.id, hash: await sha256(original)
+  });
+  const response = await request(state.ctx, "/api/documents/DOC-123/stamp");
+  assert.equal(response.status, 415);
+  assert.equal((await response.json()).error, "Save as .docx to stamp");
+});
