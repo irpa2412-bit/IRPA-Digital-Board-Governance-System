@@ -7,10 +7,10 @@
   "warningHours": 12,
   "openedAt": "2026-12-08T04:34:01.916Z",
   "expiresAt": "2026-12-11T04:34:01.916Z",
-  "lastActivityAt": "2026-12-09T03:17:51Z",
+  "lastActivityAt": "2026-12-08T04:34:01.916Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged. Owner-authorised bounded amendment for PR #1147: the shared SignaturePlatform client service rejects DOCX envelope creation before any envelope write; PDF signing and all other Signature Portal workflows remain unchanged.",
+  "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged.",
   "scope": [
     "src/pages/SignaturePlatform.jsx",
     "src/pages/SignaturePlatformWithUpload.jsx",
@@ -53,9 +53,7 @@
     "src/components/SharedDocumentUpload.jsx",
     "src/styles/portal-readability-standard.css",
     "src/firebase/auth.js",
-    "src/styles/tokens.css",
-    "src/firebase/signaturePlatform.js",
-    "drive-gateway/src/docxSigning.mjs"
+    "src/styles/tokens.css"
   ],
   "activityLog": [
     {
@@ -166,28 +164,6 @@
       "reason": "documents pathway rebuild, canary verification and rollout",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
-    },
-    {
-      "at": "2026-12-09T03:17:51Z",
-      "action": "owner-authorised shared SignaturePlatform client-service scope extension",
-      "description": "PR #1147 changes src/firebase/signaturePlatform.js to reject DOCX envelope creation before envelope or invitation writes. Added the shared service to the Signature Portal's own protection scope; PDF signing and existing records remain unchanged.",
-      "prNumber": 1147,
-      "files": [
-        "src/firebase/signaturePlatform.js"
-      ]
-    },
-    {
-      "at": "2026-12-09T06:01:35Z",
-      "action": "native DOCX signing, PR #1147",
-      "description": "Owner-authorised 72-hour Signature Portal-only native DOCX signing scope. Adds tag-to-signer mapping and immutable version/hash-chain evidence; PDF signing, Gateway authorization, existing records and other portals remain unchanged.",
-      "prNumber": 1147,
-      "files": [
-        "src/pages/SignaturePlatform.jsx",
-        "drive-gateway/src/docxSigning.mjs",
-        "drive-gateway/src/signing.mjs",
-        "drive-gateway/src/router.mjs",
-        "drive-gateway/src/index.js"
-      ]
     }
   ],
   "emergencyExpiresAt": null,

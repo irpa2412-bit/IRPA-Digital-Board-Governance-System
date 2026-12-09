@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. The bounded DOCX preview amendment also covers the shared SignaturePlatform client service, which rejects DOCX envelope creation before envelope writes; native Word signing remains disabled. Owner-authorised native DOCX signing amendment for PR #1147 is limited to the Signature Portal UI and the listed authenticated Worker signing modules; existing PDF signing and all other portal behavior remain unchanged.",
+    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope.",
     "files": [
       "docs/portal-protection/records/signature-portal.json",
       "docs/portal-protection/windows/signature-portal.json",
@@ -37,11 +37,9 @@
       "src/components/SharedDocumentUpload.jsx",
       "src/styles/portal-readability-standard.css",
       "src/firebase/auth.js",
-      "src/styles/tokens.css",
-      "src/firebase/signaturePlatform.js",
-      "drive-gateway/src/docxSigning.mjs"
+      "src/styles/tokens.css"
     ],
-    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. Native DOCX anchors are explicitly mapped to existing envelope signer IDs; each signing mutation verifies the preceding immutable version hash and stores a new version with chained SHA-256 evidence.",
+    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility.",
     "prohibitedChanges": [
       "Do not touch, redo, reassign, overwrite or delete any existing signature, signer record, signature stamp, signing audit event or stored source hash.",
       "Do not change signing rules, tokens, link format, sessions, signer identity, field assignment or stamping/PDF-building logic.",
@@ -61,10 +59,7 @@
       "Do not apply this stylesheet to GIS Mapping until its independent ownership contract is reconciled.",
       "Do not weaken portal lock tests, security gates or production deployment controls.",
       "Do not alter portal-specific authorization, permissions, data models or business workflows.",
-      "Do not introduce a synthetic identity or audit fixture into production builds.",
-      "Do not change existing PDF signing routes or behavior.",
-      "Do not change Firestore rules, Gateway authorization, existing envelopes, signer assignments or profiles.",
-      "Do not modify any other portal's source files or workflow behavior."
+      "Do not introduce a synthetic identity or audit fixture into production builds."
     ],
     "lockTests": [
       "tests/signature-field-assignment-setup.test.mjs",
@@ -135,10 +130,6 @@
       {
         "path": "docs/signature-recovery/finalisation-recovery-change-record-2026-11-22.md",
         "expectedEffect": "Appends the owner-authorised automatic email-link distribution repair decision and records that existing manual backup and recovery controls remain unchanged."
-      },
-      {
-        "path": "src/firebase/signaturePlatform.js",
-        "expectedEffect": "Reject DOCX envelope creation before any envelope or invitation write; preserve the existing PDF signing lifecycle and keep native Word signing disabled."
       }
     ]
   },
@@ -575,6 +566,18 @@
         "No Firestore rules, Gateway authorization, existing envelopes, signers, profiles or unrelated portal files are changed.",
         "No existing signature, signer record, audit event, stored source hash, or archived object is overwritten or deleted.",
         "All DOCX mutations occur only after authenticated signer validation and stored-hash verification."
+      ],
+      "files": [
+        "src/pages/SignaturePlatform.jsx",
+        "drive-gateway/src/docxSigning.mjs",
+        "drive-gateway/src/signing.mjs",
+        "drive-gateway/src/router.mjs",
+        "drive-gateway/src/index.js"
+      ],
+      "workerRoutes": [
+        "GET /api/documents/:documentId/docx",
+        "GET /api/envelopes/:envelopeId/completed-document.docx",
+        "POST /api/envelopes"
       ]
     }
   ],
