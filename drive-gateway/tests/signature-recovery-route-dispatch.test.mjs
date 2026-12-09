@@ -76,3 +76,31 @@ test("isolated recovery router uses the shared bounded GET evidence matcher", as
   assert.match(recovery, /matchRecoveryEvidenceRoute\(request\.method,pathname\)/);
   assert.match(recovery, /assessRecoveryEvidence\(ctx,user,decodeURIComponent\(evidence\[1\]\)\)/);
 });
+
+
+test("production stamp canary paths are admitted by the top-level Worker dispatcher", async () => {
+  const canary = await readFile(new URL("../scripts/stamp-production-canary.cjs", import.meta.url), "utf8");
+  const profileRoutes = await readFile(new URL("../src/stampProfileRoutes.mjs", import.meta.url), "utf8");
+  const documentRoutes = await readFile(new URL("../src/stampRoutes.mjs", import.meta.url), "utf8");
+  const expected = [
+    ["/api/admin-profile/upload-stamp-image", "POST"],
+    ["/api/admin-profile/disable-stamp-image", "POST"],
+    ["/api/admin-profile/stamp-image", "GET"],
+    ["/api/admin-profile/remove-stamp-image", "POST"],
+    ["/api/documents/ZZ-CANARY-123/stamp", "POST"],
+    ["/api/documents/ZZ-CANARY-123/remove-stamp", "POST"],
+    ["/api/documents/ZZ-CANARY-123/cleanup-fixture", "POST"],
+    ["/api/documents", "POST"]
+  ];
+  for (const [path, method] of expected) {
+    assert.equal(isEsignPath(path), true, "top-level Worker must dispatch " + method + " " + path);
+  }
+  for (const path of expected.slice(0, 4).map(([path]) => path)) {
+    assert.match(profileRoutes, new RegExp(path.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")));
+  }
+  assert.match(documentRoutes, /\\/stamp\\|remove-stamp\\|cleanup-fixture/);
+  assert.match(canary, /upload-stamp-image/);
+  assert.match(canary, /remove-stamp-image/);
+  assert.match(canary, /disable-stamp-image/);
+  assert.match(canary, /cleanup-fixture/);
+});
