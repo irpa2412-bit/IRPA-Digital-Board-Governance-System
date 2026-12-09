@@ -101,7 +101,7 @@ export async function stampDocx(input, stampImage, placement = {}) {
     ["r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships"]
   ];
   for (const [prefix, uri] of namespaces) {
-    if (!new RegExp("xmlns:" + prefix + "\\\\s*=").test(updatedRoot)) {
+    if (!new RegExp("xmlns:" + prefix + "\\s*=").test(updatedRoot)) {
       updatedRoot = updatedRoot.slice(0, -1) + ' xmlns:' + prefix + '="' + uri + '">';
     }
   }
