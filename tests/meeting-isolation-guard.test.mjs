@@ -602,10 +602,10 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
 
 guardTest("native DOCX signing PR #1147 admits only four named files on its exact head branch and rejects unrelated files", () => {
   assert.match(guard, /native DOCX signing, PR #1147/);
-  const baseMatch = guard.match(/const allowed = new Set\\(\\[([\\s\\S]*?)\\n\\]\\);/);
+  const baseMatch = guard.match(/const allowed = new Set\(\[([\s\S]*?)\n\]\);/);
   assert.ok(baseMatch, "base allowlist must remain explicit");
   const baseAllowed = new Set([...baseMatch[1].matchAll(/"([^"]+)"/g)].map(match => match[1]));
-  const exceptionMatch = guard.match(/if \\(process\\.env\\.GITHUB_HEAD_REF === "fix\\/signature-docx-preview-20261209"\\) \\{\\s*for \\(const path of \\[([\\s\\S]*?)\\n\\s*\\]\\) allowed\\.add\\(path\\);\\s*\\}/);
+  const exceptionMatch = guard.match(/if \(process\.env\.GITHUB_HEAD_REF === "fix\/signature-docx-preview-20261208"\) \{\s*for \(const path of \[([\s\S]*?)\n\s*\]\) allowed\.add\(path\);\s*\}/);
   assert.ok(exceptionMatch, "branch-bound DOCX exception must be present");
   const exceptionPaths = [...exceptionMatch[1].matchAll(/"([^"]+)"/g)].map(match => match[1]);
   assert.equal(exceptionPaths.length, 4);
