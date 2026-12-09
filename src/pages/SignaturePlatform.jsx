@@ -86,15 +86,15 @@ function InkCapture({label="Sign directly on this device",onUse,onSave,replaceme
     setEmpty(false);
     canvasRef.current.setPointerCapture?.(e.pointerId);
   };
-  const move=e=>{
+  function move(e){
     if(!drawing.current)return;
     e.preventDefault();
     const p=point(e);
     const ctx=canvasRef.current.getContext("2d");
     ctx.lineTo(p.x,p.y);
     ctx.stroke();
-  };
-  const end=()=>{drawing.current=false};
+  }
+  function end(){drawing.current=false}
   const clear=()=>{
     const c=canvasRef.current;
     const ctx=c.getContext("2d");
@@ -162,8 +162,8 @@ function FieldBox({field,selected,onSelect,onMove,onResize,onDelete,zoom,recipie
  const move=e=>{if(!drag.current)return;const d=drag.current;onMove(field.fieldId,clamp(d.fx+((e.clientX-d.sx)/d.w)*100,0,100-field.width),clamp(d.fy+((e.clientY-d.sy)/d.h)*100,0,100-field.height));};
  const end=()=>{drag.current=null;window.removeEventListener("pointermove",move);};
  const startResize=e=>{e.preventDefault();e.stopPropagation();onSelect(field.fieldId);const r=ref.current?.parentElement?.getBoundingClientRect();if(!r)return;resize.current={sx:e.clientX,sy:e.clientY,fw:field.width,fh:field.height,w:r.width,h:r.height};window.addEventListener("pointermove",resizeMove);window.addEventListener("pointerup",resizeEnd,{once:true});};
- const resizeMove=e=>{if(!resize.current)return;const d=resize.current;onResize(field.fieldId,clamp(d.fw+((e.clientX-d.sx)/d.w)*100,3,100-field.x),clamp(d.fh+((e.clientY-d.sy)/d.h)*100,3,100-field.y));};
- const resizeEnd=()=>{resize.current=null;window.removeEventListener("pointermove",resizeMove);};
+ function resizeMove(e){if(!resize.current)return;const d=resize.current;onResize(field.fieldId,clamp(d.fw+((e.clientX-d.sx)/d.w)*100,3,100-field.x),clamp(d.fh+((e.clientY-d.sy)/d.h)*100,3,100-field.y));}
+ function resizeEnd(){resize.current=null;window.removeEventListener("pointermove",resizeMove);}
  const c=COLORS[field.type]||COLORS.Text;const active=!!activeAssigneeUid&&field.signerUid===activeAssigneeUid;
  return <div ref={ref} onPointerDown={startMove} onClick={e=>{e.stopPropagation();onSelect(field.fieldId)}} style={{position:"absolute",left:`${field.x}%`,top:`${field.y}%`,width:`${field.width}%`,height:`${field.height}%`,boxSizing:"border-box",border:`3px ${active?"solid":selected?"solid":"dashed"} ${active?"#16a34a":c}`,background:active?"rgba(22,163,74,.16)":`${c}18`,borderRadius:5,cursor:"move",zIndex:selected?30:20,userSelect:"none",minWidth:22,minHeight:18}}>
    <div style={{height:"100%",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontSize:Math.max(9,11*zoom),fontWeight:700,color:c,overflow:"hidden",whiteSpace:"nowrap",padding:"2px 18px 2px 5px",boxSizing:"border-box"}}><span>{TYPE_LABELS[field.type]||field.type}{field.required?" *":""}</span><small style={{fontSize:Math.max(7,8*zoom),opacity:.85,overflow:"hidden",textOverflow:"ellipsis",maxWidth:"100%"}}>{recipients.find(r=>r.uid===field.signerUid)?.name||"Unassigned"} · {(recipients.find(r=>r.uid===field.signerUid)?.roleAssignments||[])[Number(field.roleAssignmentIndex||0)]?.role||recipients.find(r=>r.uid===field.signerUid)?.role||field.responsibility||"Review"}</small></div>
