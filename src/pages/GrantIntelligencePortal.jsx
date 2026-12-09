@@ -299,19 +299,19 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
      .slice(0,8);
  },[currentOpportunityRecords,smartKeywords]);
  async function runFundraisingSearch(searchQuery=fundraisingQuery, searchMode=fundraisingMode){
-   const query=text(searchQuery);
-   if(query.length<2){setFundraisingSearchError("Enter at least two characters, such as rangeland restoration, livestock markets, women-led enterprises, CSR or digital governance.");return;}
+   const searchTerm=text(searchQuery);
+   if(searchTerm.length<2){setFundraisingSearchError("Enter at least two characters, such as rangeland restoration, livestock markets, women-led enterprises, CSR or digital governance.");return;}
    const workerUrl=String(import.meta.env.VITE_GRANT_CRAWLER_WORKER_URL||"https://irpa-grant-crawler-production.irpa-governance.workers.dev").replace(/\/+$/,"");
    const token=await auth.currentUser?.getIdToken(true);
    if(!token){setFundraisingSearchError("Sign in to search fundraising sources.");return;}
    setFundraisingSearchBusy(true);setFundraisingSearchError("");setFundraisingSearchMeta(null);
    try{
-     const response=await fetch(workerUrl+"/fundraising/search",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({query,mode:searchMode,pillar:pillar==="all"?"":pillar,theme:theme==="all"?"":theme}),signal:AbortSignal.timeout(35000)});
+     const response=await fetch(workerUrl+"/fundraising/search",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({searchTerm,mode:searchMode,pillar:pillar==="all"?"":pillar,theme:theme==="all"?"":theme}),signal:AbortSignal.timeout(35000)});
      const data=await response.json().catch(()=>({}));
      if(!response.ok)throw new Error(data.error||"Fundraising research search failed ("+response.status+").");
      setFundraisingResults(Array.isArray(data.items)?data.items:[]);
      setFundraisingSearchMeta({providers:data.providers||[],resultCount:Number(data.resultCount||0),errors:Array.isArray(data.errors)?data.errors:[]});
-   }catch(err){setFundraisingSearchError(err?.name==="TimeoutError"?"The live search exceeded 35 seconds. Try a more specific query.":err?.message||"Fundraising search failed.");}
+   }catch(err){setFundraisingSearchError(err?.name==="TimeoutError"?"The live search exceeded 35 seconds. Try a more specific searchTerm.":err?.message||"Fundraising search failed.");}
    finally{setFundraisingSearchBusy(false);}
  }
  function useFundraisingLeadInAssistant(lead){
@@ -605,7 +605,7 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
           const label=typeof source==="string"?source:(source.label||source.name||source.url);
           return <div key={url||label||index} style={{fontSize:12,overflowWrap:"anywhere"}}>{url&&/^https:\/\//i.test(url)?<a href={url} target="_blank" rel="noreferrer" style={{color:"#8bd3e6",textDecoration:"underline"}}>{label}</a>:<span>{label}</span>}</div>;
         })}</div></div>}
-        {!!(provision.queries||[]).length&&<div><strong style={{fontSize:12}}>Parallel search queries</strong><ul style={{margin:"5px 0 0",paddingLeft:20}}>{provision.queries.map(query=><li key={query} style={{fontSize:12,marginBottom:3}}>{query}</li>)}</ul></div>}
+        {!!(provision.queries||[]).length&&<div><strong style={{fontSize:12}}>Parallel search queries</strong><ul style={{margin:"5px 0 0",paddingLeft:20}}>{provision.queries.map(searchText=><li key={searchText} style={{fontSize:12,marginBottom:3}} >{searchText}</li>)}</ul></div>}
        </div>
       </details>;
      })}
@@ -707,7 +707,7 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
    <div style={{...styles.muted,borderLeft:"3px solid #b78b3d",padding:"8px 12px"}}><strong>Governance control:</strong> saved drafts remain drafts in the IRPA workspace. Saving does not submit an application, approve expenditure, authorize a commitment, or replace IRPA's formal internal review and approval procedures.</div>
   </section>}
 
-  <FundraisingSourceRegistry onResearchSource={(source)=>{const query=source.name+" CSR ESG funding partnership";setFundraisingQuery(query);setFundraisingMode("corporate_support");runFundraisingSearch(query,"corporate_support");}} />
+  <FundraisingSourceRegistry onResearchSource={(source)=>{const searchPhrase=source.name+" CSR ESG funding partnership";setFundraisingQuery(searchPhrase);setFundraisingMode("corporate_support");runFundraisingSearch(searchPhrase,"corporate_support");}} />
   <section style={{...styles.card,display:"grid",gap:12,borderColor:"#4e8b91"}} aria-labelledby="grant-fundraising-search-heading">
    <div><div style={styles.eyebrow}>FUNDRAISING INTELLIGENCE · LIVE PUBLIC-WEB SEARCH</div><h2 id="grant-fundraising-search-heading" style={{margin:"5px 0",fontSize:20}}>Research funding, donors and partnership leads</h2><p style={{...styles.muted,margin:0}}>Search live public indexes for grants, rolling opportunities, deadline-based calls, corporate social responsibility (CSR), sponsorship, philanthropy, partnerships, fellowships and in-kind support. Results are research leads—not verified offers or proof of eligibility.</p></div>
    <form onSubmit={e=>{e.preventDefault();runFundraisingSearch();}} style={{display:"grid",gridTemplateColumns:"minmax(0,1fr)",gap:9}}>
