@@ -109,7 +109,7 @@ jobs:
           retention-days: 30
       - name: Publish or replace offline-app-v1 pre-release assets
         if: inputs.publish_release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v2.6.2
         with:
           tag_name: offline-app-v1
           name: offline-app-v1
