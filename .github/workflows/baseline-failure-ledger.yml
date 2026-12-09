@@ -1,0 +1,96 @@
+name: Main Baseline Failure Ledger
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  actions: read
+  checks: read
+  contents: read
+  issues: write
+  pull-requests: read
+jobs:
+  baseline-ledger:
+    name: Report-only baseline ledger
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Compare failing checks on this PR with the main baseline
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("node:fs");
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const isPr = context.eventName === "pull_request";
+            const headSha = isPr ? context.payload.pull_request.head.sha : context.sha;
+            const baseSha = isPr ? context.payload.pull_request.base.sha : context.sha;
+            async function failures(ref) {
+              const response = await github.rest.checks.listForRef({ owner, repo, ref, per_page: 100 });
+              const failed = response.data.check_runs.filter((check) =>
+                ["failure", "timed_out", "action_required"].includes(check.conclusion)
+              );
+              const records = [];
+              for (const check of failed) {
+                let annotations = [];
+                try {
+                  const result = await github.rest.checks.listAnnotations({ owner, repo, check_run_id: check.id, per_page: 100 });
+                  annotations = result.data.map((item) => ({
+                    path: item.path,
+                    line: item.start_line,
+                    message: item.message || item.title || "Failure annotation",
+                  }));
+                } catch (error) {
+                  annotations = [{ message: "Annotations unavailable: " + error.message }];
+                }
+                records.push({ name: check.name, conclusion: check.conclusion, url: check.html_url, annotations });
+              }
+              return records;
+            }
+            const [prFailures, mainFailures] = await Promise.all([
+              failures(headSha),
+              isPr ? failures(baseSha) : failures(headSha),
+            ]);
+            const render = (items) => items.length
+              ? items.map((item) => `- **${item.name}** (${item.conclusion}) — ${item.url}${item.annotations.length ? "\n" + item.annotations.map((a) => `  - ${a.path || ""}${a.line ? ":" + a.line : ""} ${a.message}`).join("\n") : ""}`).join("\n")
+              : "- None reported by GitHub Checks API at collection time.";
+            const report = [
+              "# Main baseline failure ledger",
+              "",
+              `- PR/head SHA: ${headSha}`,
+              `- Main/base SHA: ${baseSha}`,
+              "",
+              "## failing on this PR",
+              render(prFailures),
+              "",
+              "## already failing on main",
+              render(mainFailures),
+              "",
+              "_Report-only evidence. This ledger does not alter, suppress, or downgrade any check._",
+            ].join("\n");
+            fs.writeFileSync("baseline-failure-ledger.md", report);
+            core.summary.addRaw(report).write();
+            if (isPr) {
+              const marker = "<!-- irpa-main-baseline-failure-ledger -->";
+              const body = marker + "\n" + report;
+              const comments = await github.paginate(github.rest.issues.listComments, {
+                owner, repo, issue_number: context.issue.number, per_page: 100,
+              });
+              const existing = comments.find((comment) =>
+                comment.user?.type === "Bot" && comment.body?.includes(marker)
+              );
+              if (existing) {
+                await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+              } else {
+                await github.rest.issues.createComment({ owner, repo, issue_number: context.issue.number, body });
+              }
+            }
+      - name: Upload baseline failure ledger
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-failure-ledger-${{ github.run_id }}
+          path: baseline-failure-ledger.md
+          if-no-files-found: warn
+          retention-days: 30
