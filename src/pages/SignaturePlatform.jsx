@@ -679,10 +679,10 @@ export default function SignaturePlatform({signerOnly=false,signingEnvelopeId=nu
   if(busy)return;
   setMessage("Create Draft Envelope clicked. Checking the document and required fields…");setBusy(true);
   try{
-    if(isDocxEnvelope)throw new Error("DOCX preview is read-only; no envelope was created.");
     if(!title.trim())throw new Error("Enter an envelope title before creating the draft.");
-    if(!documentId||!documentUrl)throw new Error("Select a controlled PDF before creating the draft envelope.");
-    if(ownerSigningEnabled&&!fields.some(f=>f?.type==="Signature"&&f.required!==false&&f.signerUid===documentOwner.uid))throw new Error("Explicitly assign a required Signature field to the document owner before creating the envelope.");
+    if(!documentId||!documentUrl)throw new Error("Select a controlled PDF or Word document before creating the draft envelope.");
+    const ownerHasWordSignature=Object.entries(docxAnchorMap||{}).some(([tag,uid])=>tag.startsWith("[[SIGN:")&&uid===documentOwner.uid);
+    if(ownerSigningEnabled&&(isDocxEnvelope?!ownerHasWordSignature:!fields.some(f=>f?.type==="Signature"&&f.required!==false&&f.signerUid===documentOwner.uid)))throw new Error(isDocxEnvelope?"Map a [[SIGN:Role]] Word tag to the document owner before requiring owner signing.":"Explicitly assign a required Signature field to the document owner before creating the envelope.");
     const orderedRecipients=recipients.filter(r=>r.uid!==documentOwner.uid).map((r,i)=>({...r,routingOrder:signingMode==="Sequential"?i+(ownerSigningEnabled?2:1):r.routingOrder||1}));
     const seenSignerUids=new Set([documentOwner.uid]);
     const duplicateRecipients=[];
@@ -701,6 +701,7 @@ export default function SignaturePlatform({signerOnly=false,signingEnvelopeId=nu
       if(!Object.keys(docxAnchorMap||{}).length)throw new Error("No Word signature tags were detected. Add [[SIGN:Role]], [[DATE:Role]] or [[INITIAL:Role]] tags to the .docx.");
       if(Object.values(docxAnchorMap).some(uid=>!signerUids.has(String(uid||""))))throw new Error("Every Word tag must be mapped to the document owner or an assigned signer.");
       if(unmapped.length)throw new Error("Map at least one Word tag to every required signer: "+unmapped.map(person=>person.name||person.email).join(", ")+".");
+      if(ownerSigningEnabled&&!ownerHasWordSignature)throw new Error("Map a [[SIGN:Role]] Word tag to the document owner before requiring owner signing.");
     }else{
       const recipientsWithoutFields=orderedRecipients.filter(recipient=>!fields.some(field=>String(field.signerUid||"")===String(recipient.uid||"")));
       if(recipientsWithoutFields.length){

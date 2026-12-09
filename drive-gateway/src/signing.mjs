@@ -254,7 +254,7 @@ export async function createEnvelope(ctx,user,body){
     }
     const firstOrder=Math.min(...signers.map(signer=>signer.order));
     if(!ownerPreSignSigner||ownerPreSignSigner.order!==firstOrder)throw new HttpError(400,"The document owner must be the first signing participant.");
-    if(!fields.some(field=>field.signerId===ownerPreSignSigner.id&&field.type==="Signature"&&field.required===true))throw new HttpError(400,"The document owner must have a required Signature field before invitations can be deferred.");
+    if(isDocx?!Object.entries(docxAnchorMap||{}).some(([tag,signerId])=>tag.startsWith("[[SIGN:")&&signerId===ownerPreSignSigner.id):!fields.some(field=>field.signerId===ownerPreSignSigner.id&&field.type==="Signature"&&field.required===true))throw new HttpError(400,isDocx?"The document owner must have a mapped [[SIGN:Role]] Word tag before invitations can be deferred.":"The document owner must have a required Signature field before invitations can be deferred.");
   }
   for(const signer of signers){
     const assignments=Array.isArray(signer.roleAssignments)&&signer.roleAssignments.length?signer.roleAssignments:[{role:"Signer"}];

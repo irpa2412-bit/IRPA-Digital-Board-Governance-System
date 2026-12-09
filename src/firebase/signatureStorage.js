@@ -511,7 +511,8 @@ export async function createGatewaySignatureEnvelope({envelope,sourceBytes}={}) 
   if(envelope.ownerSigningEnabled===true){
     if(!ownerSigner)throw new Error("The authenticated document owner must be included as an action signer for portal-first signing.");
     const ownerSignerId="S"+String(ordered.indexOf(ownerSigner)+1);
-    if(!fields.some(field=>field.signerId===ownerSignerId&&field.type==="Signature"&&field.required===true))throw new Error("Assign a required Signature field to the document owner before starting the workflow.");
+    const ownerHasWordTag=isDocx&&Object.entries(docxAnchorMap||{}).some(([tag,signerId])=>tag.startsWith("[[SIGN:")&&signerId===ownerSignerId);
+    if(!(isDocx?ownerHasWordTag:fields.some(field=>field.signerId===ownerSignerId&&field.type==="Signature"&&field.required===true)))throw new Error(isDocx?"Map a required [[SIGN:Role]] Word tag to the document owner before starting the workflow.":"Assign a required Signature field to the document owner before starting the workflow.");
   }
   for(const [index,recipient] of ordered.entries()){
     const signerId="S"+String(index+1);
@@ -547,7 +548,7 @@ export async function createGatewaySignatureEnvelope({envelope,sourceBytes}={}) 
     fields,
     ...(isDocx?{docxAnchorMap}:{})
   };
-  const response = await gatewayAuthenticatedRequest("/api/envelopes", {method:"POST",body:JSON.stringify(payload)});
+  const response = await gatewayAuthenticatedRequest(isDocx?"/api/docx/envelopes":"/api/envelopes", {method:"POST",body:JSON.stringify(payload)});
   const result = await response.json().catch(() => ({}));
   if (!response.ok || result.ok === false || !result.envelopeId) {
     throw new Error(result.error || "The authenticated Gateway signing envelope was not created.");
