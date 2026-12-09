@@ -190,6 +190,7 @@ export async function createEnvelope(ctx,user,body){
   const sourceMime=String(doc.contentType||doc.mimeType||doc.documentContentType||"").toLowerCase(),sourceName=String(doc.fileName||doc.name||"");
   const isDocx=sourceMime==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||sourceName.toLowerCase().endsWith(".docx");
   if(sourceMime&&sourceMime!=="application/pdf"&&!isDocx)throw new HttpError(415,"This signing lifecycle accepts PDF and DOCX documents only.");
+  if(isDocx)throw new HttpError(415,"DOCX preview is read-only until native Word signing is implemented.");
   const archives=parseArchiveSelection(body.archives),input=body.signers,signingMode=String(body?.signingMode||"Sequential");
   if(!["Sequential","Parallel"].includes(signingMode))throw new HttpError(400,"Unsupported signing mode.");
   if(!Array.isArray(input)||input.length<1)throw new HttpError(400,"Provide at least one signer.");
