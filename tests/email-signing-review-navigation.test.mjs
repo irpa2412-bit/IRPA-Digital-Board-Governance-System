@@ -6,17 +6,19 @@ const page = readFileSync("src/pages/EmailSigningReadOnlyPage.jsx", "utf8");
 const gateway = readFileSync("drive-gateway/src/signing.mjs", "utf8");
 
 test("email-link signer can enter full-document review before every assigned field is complete", () => {
-  assert.match(page, /disabled=\{!canReview\|\|!pdfDocument\|\|Boolean\(pageError\)\}/);
+  assert.ok(page.includes('disabled={!(canReview||canReviewDocx)||(!canReviewDocx&&!pdfDocument)||Boolean(pageError)}'));
   assert.doesNotMatch(page, /disabled=\{!canReview\|\|!pdfDocument\|\|Boolean\(pageError\)\|\|incomplete\.length>0\}/);
-  assert.match(page, /opacity:\(!canReview\|\|!pdfDocument\|\|Boolean\(pageError\)\)\?0\.5:1/);
+  assert.ok(page.includes('opacity:(!(canReview||canReviewDocx)||(!canReviewDocx&&!pdfDocument)||Boolean(pageError))?0.5:1'));
   assert.doesNotMatch(page, /opacity:\(!canReview\|\|!pdfDocument\|\|Boolean\(pageError\)\|\|incomplete\.length>0/);
   assert.doesNotMatch(page, /if\(incomplete\.length\)\{setError\("Complete every responsibility and its assigned fields before final review/);
   assert.match(page, /const incomplete=fields\.filter\(field=>field\.required&&!complete\(field\)\)/);
   assert.match(page, /const canReview=Boolean\(record\)&&Boolean\(pdfDocument\)/);
+  assert.match(page, /const canReviewDocx=Boolean\\(record\\)&&record\\.documentType==="docx"&&docxPageCount>0/);
   assert.doesNotMatch(page, /const canReview=Boolean\(record\)&&pageRendered/);
-  assert.match(page, /if\(!pdfDocument\)\{setError\("The controlled document is not ready for review/);
+  assert.match(page, /if\(record\.documentType==="docx"\?docxPageCount<=0:!pdfDocument\)\{setError\("The controlled document is not ready for review/);
   assert.match(page, /Previous page/);
   assert.match(page, /Next page/);
+  assert.ok(page.includes('const signPath=record?.documentType==="docx"?"/api/docx/envelopes/"+encodeURIComponent(record.envelopeId)+"/sign":"/api/sign/submit";'));
 });
 
 test("email-link Submit remains visible in review and gated by required fields, consent, and signing order", () => {
