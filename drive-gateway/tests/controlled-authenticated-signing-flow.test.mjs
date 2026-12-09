@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PDFDocument, PDFName } from "pdf-lib";
-import { chainEvents, createEnvelope, declineSigning, getSigningPdf, openSigning, sign, verifySigningPdf } from "../src/signing.mjs";
+import JSZip from "jszip";
+import { chainEvents, createEnvelope, declineSigning, getSigningPdf, inspectDocxDocument, openSigning, sign, verifySigningPdf } from "../src/signing.mjs";
 import { route } from "../src/router.mjs";
 import { sha256Hex } from "../src/util.mjs";
 
@@ -440,27 +441,52 @@ test("later signer cannot retrieve another signer's saved signature through the 
 });
 
 
-test("Gateway refuses DOCX envelope creation before any signer invitation or envelope mutation", async () => {
+test("Gateway inspects owned DOCX anchors and creates a signer-mapped DOCX envelope", async () => {
   const fixture = await makeFixture({ signerUid: "member-uid", signerEmail: "member@example.org", secondSigner: false });
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  zip.file("_rels/.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  zip.file("word/_rels/document.xml.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>');
+  zip.file("word/document.xml", '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>[[SIGN:Chairperson]]</w:t></w:r></w:p><w:sectPr/></w:body></w:document>');
+  const docx = await zip.generateAsync({ type: "uint8array" });
+  const docxHash = await sha256Hex(docx);
   const originalGet = fixture.ctx.meta.get.bind(fixture.ctx.meta);
+  const originalUpdate = fixture.ctx.meta.update.bind(fixture.ctx.meta);
+  const created = new Map();
   fixture.ctx.meta.get = async (collection, id) => {
+    if (collection === "envelopes" && created.has(id)) return structuredClone(created.get(id));
     const value = await originalGet(collection, id);
-    if (collection === "documents" && value) {
-      return { ...value, fileName: "controlled-test.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" };
-    }
+    if (collection === "documents" && value) return { ...value, fileName: "controlled-test.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", hash: docxHash, sha256: docxHash };
     return value;
   };
-  fixture.ctx.sendInvitation = async () => { throw new Error("No invitation should be sent for DOCX."); };
-  await assert.rejects(
-    () => createEnvelope(fixture.ctx, { uid: "owner-user", email: "owner@example.org", name: "Document Owner" }, {
-      documentId: "DOC-TEST123",
-      signingMode: "Sequential",
-      signers: [{ email: "signer@example.org", name: "Test Signer", identityType: "email-link" }],
-      fields: [],
-      archives: []
-    }),
-    error => error.status === 415 && /DOCX preview is read-only/.test(error.message)
-  );
-  const current = await fixture.ctx.meta.get("envelopes", fixture.envelope.id);
-  assert.equal(current.status, "Sent");
+  fixture.ctx.meta.create = async (collection, id, value) => { created.set(id, structuredClone({ ...value, _v: 1 })); };
+  fixture.ctx.meta.update = async (collection, id, patch, options = {}) => {
+    if (collection === "envelopes" && created.has(id)) {
+      const current = created.get(id);
+      if (options.ifVersion != null && current._v !== options.ifVersion) throw new Error("unexpected version conflict");
+      created.set(id, { ...current, ...structuredClone(patch), _v: current._v + 1 });
+      return;
+    }
+    return originalUpdate(collection, id, patch, options);
+  };
+  fixture.ctx.storage.get = async id => id === "original-1" ? docx : null;
+  const owner = { uid: "owner-user", email: "owner@example.org", name: "Document Owner" };
+  const inspected = await inspectDocxDocument(fixture.ctx, owner, { documentId: "DOC-TEST123" });
+  assert.equal(inspected.sha256, docxHash);
+  assert.deepEqual(inspected.anchors.map(anchor => anchor.tag), ["[[SIGN:Chairperson]]"]);
+  const createdResult = await createEnvelope(fixture.ctx, owner, {
+    documentId: "DOC-TEST123",
+    signingMode: "Sequential",
+    signers: [{ email: "signer@example.org", name: "Test Signer", identityType: "email-link" }],
+    docxAnchorMap: { "[[SIGN:Chairperson]]": "S1" },
+    fields: [],
+    archives: ["board-governance"]
+  });
+  const envelope = created.get(createdResult.envelopeId);
+  assert.equal(envelope.documentType, "docx");
+  assert.equal(envelope.docxHash, docxHash);
+  assert.equal(envelope.docxVersion, 0);
+  assert.equal(envelope.docxVersions[0].immutable, true);
+  assert.equal(envelope.docxAnchorMap["[[SIGN:Chairperson]]"], "S1");
+  assert.equal(createdResult.invitations[0].status, "Sent");
 });
