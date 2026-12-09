@@ -100,7 +100,7 @@ export async function stampDocx(input, stampImage, placement = {}) {
     ["pic", "http://schemas.openxmlformats.org/drawingml/2006/picture"],
     ["r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships"]
   ];
-  if (!types.toLowerCase().includes('extension="${image.extension}"')) {
+  if (!types.toLowerCase().includes('extension="' + image.extension + '"')) {
   xml = xml.replace(root, updatedRoot);
   let paragraphIndex = 0;
   xml = xml.replace(/<w:p\b[\s\S]*?<\/w:p>/g, paragraph => {
