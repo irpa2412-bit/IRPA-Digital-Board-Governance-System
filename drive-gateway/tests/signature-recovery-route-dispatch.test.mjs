@@ -95,10 +95,12 @@ test("production stamp canary paths are admitted by the top-level Worker dispatc
   for (const [path, method] of expected) {
     assert.equal(isEsignPath(path), true, "top-level Worker must dispatch " + method + " " + path);
   }
-  for (const path of expected.slice(0, 4).map(([path]) => path)) {
-    assert.match(profileRoutes, new RegExp(path.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&")));
+  for (const [path, method] of expected.slice(0, 4)) {
+    assert.ok(profileRoutes.includes('["' + path + '"'), "profile router must register " + method + " " + path);
   }
-  assert.match(documentRoutes, /\\/stamp\\|remove-stamp\\|cleanup-fixture/);
+  assert.match(profileRoutes, /const expected = action === "get" \? "GET" : "POST"/);
+  assert.match(documentRoutes, /\\(stamp\\|remove-stamp\\|cleanup-fixture\\)\\/\$\/);
+  assert.match(documentRoutes, /if\\(request\\.method!=="POST"\\)/);
   assert.match(canary, /upload-stamp-image/);
   assert.match(canary, /remove-stamp-image/);
   assert.match(canary, /disable-stamp-image/);
