@@ -129,7 +129,7 @@ async function removeStamp(ctx, user, documentId) {
 
 export async function routeStampRequest(request, ctx) {
   const { pathname } = new URL(request.url);
-  const match = pathname.match(/^\\/api\\/documents\\/([A-Za-z0-9_-]{3,64})\\/(stamp|remove-stamp)$/);
+  const match = pathname.match(/^\/api\/documents\/([A-Za-z0-9_-]{3,64})\/(stamp|remove-stamp)$/);
   if (!match) return null;
   if (request.method !== "POST") throw new HttpError(405, "Method not allowed.");
   const user = requireExecutiveDirector(await requireUser(request, ctx));
