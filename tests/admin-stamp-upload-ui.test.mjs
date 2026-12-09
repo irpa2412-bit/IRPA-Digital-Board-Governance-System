@@ -8,7 +8,7 @@ const dispatchPolicy = await readFile(new URL("../drive-gateway/src/esignPathPol
 
 test("Executive Director stamp upload uses the registered Gateway route and reports progress", () => {
   assert.match(page, /stampApi\("upload-stamp-image"/);
-  assert.match(gatewayRoutes, /\["\\/api\\/admin-profile\\/upload-stamp-image", "upload"\]/);
+  assert.ok(gatewayRoutes.includes('["/api/admin-profile/upload-stamp-image", "upload"]'));
   assert.ok(dispatchPolicy.includes("upload-stamp-image") && dispatchPolicy.includes("disable-stamp-image") && dispatchPolicy.includes("stamp-image") && dispatchPolicy.includes("remove-stamp-image"));
   assert.match(page, /\/api\/admin-profile\/"\+action/);
   assert.match(page, /Uploading stamp image…/);
