@@ -46,12 +46,19 @@ concurrency:
   group: meeting-portal-browser-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 permissions:
+  pull-requests: read
+  issues: read
+  actions: read
   contents: read
 jobs:
+  repo-preflight:
+    uses: ./.github/workflows/preflight.yml
+    secrets: inherit
 
   # Evidence jobs deliberately check out pull_request.base.sha, never the PR head.
   # Push a fresh PR revision after main advances so the evidence event captures the new base SHA.
   baseline-protection-smoke:
+    needs: repo-preflight
     name: baseline-protection-smoke-${{ github.event.pull_request.base.sha }}
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
@@ -75,6 +82,7 @@ jobs:
         run: npm run test:protected-portals
 
   baseline-full-regression:
+    needs: repo-preflight
     name: baseline-full-regression-${{ github.event.pull_request.base.sha }}
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -119,6 +127,7 @@ jobs:
         run: npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "npm run test:all"
 
   isolated-meeting-browser:
+    needs: repo-preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
