@@ -24,7 +24,7 @@ async function docx(){const z=new JSZip();z.file("[Content_Types].xml",'<?xml ve
 async function upload(name,bytes,mime){const form=new FormData();form.set("file",new Blob([bytes],{type:mime}),name);form.set("documentId","DOC-STAMP-CANARY-"+suffix+(name.endsWith(".docx")?"-DOCX":"-PDF"));form.set("title","Stamp production fixture");form.set("classification","Internal");form.set("archives","administrative-documents");form.set("fixture","true");const r=await fetch(gateway+"/api/documents",{method:"POST",headers:{Authorization:"Bearer "+edToken},body:form});const j=await r.json();if(r.status!==201||!j.ok||!j.fixture||j.sha256!==sha(bytes))throw Error("UPLOAD_"+name+"_HTTP_"+r.status+"_"+(j.error||"FAILED"));docIds.push(j.documentId);return{id:j.documentId,hash:j.sha256};}
 async function main(){
  healthBefore=await health();workerBefore=await worker();
- if(!healthBefore.commit.startsWith("d44b92e"))throw Error("STAMP_COMMIT_NOT_LIVE");
+ if(healthBefore.commit!==process.env.GITHUB_SHA)throw Error("WORKER_COMMIT_DOES_NOT_MATCH_CHECKED_OUT_MAIN");
  edCreated=await ensure(edUid,edEmail,"ED");nonEdCreated=await ensure(nonEdUid,nonEdEmail,"NON_ED");
  const admin=db.collection("adminProfiles").doc(edUid),snap=await admin.get();adminExisted=snap.exists;adminBefore=snap.exists?snap.data():null;
  if(adminExisted&&!adminBefore.fixture&&!adminBefore.stampCanaryFixture)throw Error("ED_FIXTURE_PROFILE_CONFLICT");
