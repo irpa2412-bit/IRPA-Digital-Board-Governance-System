@@ -441,6 +441,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+      - uses: ./.github/actions/git-identity
       - name: Commit complete upload-cycle diagnostic report
         if: always() && !contains(github.event.head_commit.message, '[upload-report]')
         shell: bash
@@ -479,8 +480,6 @@ jobs:
             echo "## Madge exit code"
             cat /tmp/madge-exit-code.txt 2>/dev/null || echo "Madge exit code unavailable."
           } > docs/diagnostics/upload-cycle-report.md
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/diagnostics/upload-cycle-report.md
           if git diff --cached --quiet; then
             echo "Diagnostic report is unchanged; no commit required."
