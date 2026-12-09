@@ -14,8 +14,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  actions: read
+  contents: read
+  issues: read
+  pull-requests: read
+
 jobs:
+  repo-preflight:
+    uses: ./.github/workflows/preflight.yml
+    secrets: inherit
   test:
+    needs: repo-preflight
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
