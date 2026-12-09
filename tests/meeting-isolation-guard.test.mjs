@@ -78,6 +78,7 @@ guardTest("DOCX preview repair admits only paired Signature Portal and recovery-
     "docs/portal-protection/windows/signature-portal.json"
   ]) assert.ok(guard.includes(`"${path}"`), `missing DOCX repair pairing: ${path}`);
   assert.match(guard, /!signatureDocxPreviewRepair/);
+  assert.match(guard, /signatureDocxPreviewRepair && signatureDocxPreviewRepairPaths\.has\(path\)/);
   assert.ok(guard.includes('path.startsWith("src/pages/Meetings")'));
 });
 
