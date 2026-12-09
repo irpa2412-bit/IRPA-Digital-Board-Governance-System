@@ -2,6 +2,7 @@ import { PDFDocument } from "pdf-lib";
 import JSZip from "jszip";
 import { validateDocxPackage } from "./docxSigning.mjs";
 import { getPdfFieldBox } from "./pdf.mjs";
+import { HttpError } from "./util.mjs";
 
 const OLE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -18,15 +19,11 @@ export async function sha256(bytes) {
 export function detectFormat(input, filename = "") {
   const bytes = asBytes(input);
   if (has(bytes, OLE) || /\.doc$/i.test(String(filename))) {
-    const error = new Error("Save as .docx to stamp");
-    error.status = 415;
-    throw error;
+    throw new HttpError(415, "Save as .docx to stamp");
   }
   if (bytes.length >= 5 && text(bytes.subarray(0, 5)) === "%PDF-") return "pdf";
   if (bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b) return "docx";
-  const error = new Error("Only PDF and DOCX documents can be stamped.");
-  error.status = 415;
-  throw error;
+  throw new HttpError(415, "Only PDF and DOCX documents can be stamped.");
 }
 
 function imageKind(input) {

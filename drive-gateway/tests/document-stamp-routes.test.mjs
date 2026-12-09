@@ -71,10 +71,10 @@ test("Executive Director can upload, view, replace, disable and remove the stamp
 
   const upload = new FormData();
   upload.append("file", new Blob([pngFixture()], { type: "image/png" }), "stamp.png");
-  const uploaded = await call(ctx, "POST", "/api/stamp-image", upload);
-  assert.equal(uploaded.status, 201);
+  const uploaded = await call(ctx, "POST", "/api/admin-profile/upload-stamp-image", pngFixture());
+  assert.equal(uploaded.status, 200);
 
-  const viewed = await call(ctx, "GET", "/api/stamp-image");
+  const viewed = await call(ctx, "GET", "/api/admin-profile/stamp-image");
   assert.equal(viewed.status, 200);
   assert.equal(viewed.headers.get("content-type"), "image/png");
 
@@ -97,21 +97,22 @@ test("Executive Director can upload, view, replace, disable and remove the stamp
 
   const replacement = new FormData();
   replacement.append("file", new Blob([pngFixture()], { type: "image/png" }), "replacement.png");
-  assert.equal((await call(ctx, "PUT", "/api/stamp-image", replacement)).status, 200);
-  assert.equal((await call(ctx, "POST", "/api/stamp-image/disable")).status, 200);
+  assert.equal((await call(ctx, "POST", "/api/admin-profile/upload-stamp-image", pngFixture())).status, 200);
+  assert.equal((await call(ctx, "POST", "/api/admin-profile/disable-stamp-image")).status, 200);
   assert.equal((await call(ctx, "POST", "/api/documents/DOC-123/stamp", {})).status, 409);
-  assert.equal((await call(ctx, "DELETE", "/api/stamp-image")).status, 200);
+  assert.equal((await call(ctx, "POST", "/api/admin-profile/remove-stamp-image")).status, 200);
   assert.equal((await meta.get("stampAssets", "executive-director")), null);
 
   const audits = await meta.list("stampAudit");
-  assert.equal(audits.length, 2);
-  assert.deepEqual(audits.map(row => row.action).sort(), ["REMOVE_STAMP", "STAMP"]);
-  for (const audit of audits) {
-    assert.equal(audit.userUid, ed.uid);
+  const documentAudits = audits.filter(row => ["STAMP", "REMOVE_STAMP"].includes(row.action));
+  assert.equal(documentAudits.length, 2);
+  assert.deepEqual(documentAudits.map(row => row.action).sort(), ["REMOVE_STAMP", "STAMP"]);
+  for (const audit of documentAudits) {
+    assert.equal(audit.user.uid, ed.uid);
     assert.equal(audit.documentId, "DOC-123");
-    assert.match(audit.timestampEAT, /EAT$/);
-    assert.match(audit.beforeSha256, /^[a-f0-9]{64}$/);
-    assert.match(audit.afterSha256, /^[a-f0-9]{64}$/);
+    assert.match(audit.timestampEAT, /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2} EAT$/);
+    assert.match(audit.sha256Before, /^[a-f0-9]{64}$/);
+    assert.match(audit.sha256After, /^[a-f0-9]{64}$/);
   }
 });
 
@@ -120,11 +121,10 @@ test("every stamp and stamp-image route rejects non-Executive-Director roles wit
   const routes = [
     ["POST", "/api/documents/DOC-123/stamp", {}],
     ["POST", "/api/documents/DOC-123/remove-stamp"],
-    ["POST", "/api/stamp-image", new FormData()],
-    ["PUT", "/api/stamp-image", new FormData()],
-    ["GET", "/api/stamp-image"],
-    ["POST", "/api/stamp-image/disable"],
-    ["DELETE", "/api/stamp-image"]
+    ["POST", "/api/admin-profile/upload-stamp-image", new Uint8Array([1, 2, 3])],
+    ["POST", "/api/admin-profile/disable-stamp-image"],
+    ["GET", "/api/admin-profile/stamp-image"],
+    ["POST", "/api/admin-profile/remove-stamp-image"]
   ];
   for (const [method, path, body] of routes) {
     const response = await call(ctx, method, path, body);

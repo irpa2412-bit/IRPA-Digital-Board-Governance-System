@@ -72,7 +72,7 @@ test("Executive Director can upload, read status, disable and remove; upload/dis
   for (const audit of audits) {
     assert.equal(audit.user.uid, ed.uid);
     assert.equal(audit.documentId, "ADMIN_PROFILE");
-    assert.match(audit.timestampEAT, /^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2} EAT$/);
+    assert.match(audit.timestampEAT, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} EAT$/);
     assert.match(audit.sha256Before, /^[a-f0-9]{64}$/);
     assert.match(audit.sha256After, /^[a-f0-9]{64}$/);
   }
