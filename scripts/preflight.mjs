@@ -36,16 +36,8 @@ run("Install root dependencies for complete checks", "npm", ["ci", "--no-audit",
 run("Install Gateway dependencies for complete checks", "npm", ["ci", "--prefix", "drive-gateway", "--no-audit", "--no-fund"]);
 run("Full-repository ESLint (including tests and scripts)", "npx", ["--yes", "--package", "eslint@8.57.1", "eslint", "--no-ignore", "--ext", ".js,.mjs,.cjs,.jsx", "src", "drive-gateway", "functions", "tests", "scripts"]);
 for (const file of testFiles) run(`Node syntax check: ${file}`, "node", ["--check", file]);
-run("Unit tests: complete root suite", "npm", ["run", "test:all"]);
+run("Unit tests: complete root suite in Firestore emulator", "npx", ["firebase", "emulators:exec", "--only", "firestore", "--project", "demo-irpa-dgbs", "npm run test:all"]);
 run("Unit tests: PCU engine", "npm", ["run", "test:pcu-engine"]);
-const packageScripts = JSON.parse(fs.readFileSync("package.json", "utf8")).scripts || {};
-for (const name of Object.keys(packageScripts).filter((item) => item.startsWith("test:") && item !== "test:all" && item !== "test:pcu-engine")) {
-  if (["test:meeting-category", "test:finance-policy", "test:security-rules"].includes(name)) {
-    run(`Unit tests: ${name} (Firestore emulator)`, "npx", ["firebase", "emulators:exec", "--only", "firestore", "--project", "demo-irpa-dgbs", `npm run ${name}`]);
-  } else {
-    run(`Unit tests: ${name}`, "npm", ["run", name]);
-  }
-}
 run("Unit tests: Cloudflare Gateway", "npm", ["test", "--prefix", "drive-gateway"]);
 run("Portal protection policy", "node", ["scripts/portal-protection-check.mjs"]);
 run("Workflow Git identity enforcement", "node", ["scripts/check-workflow-git-identity.mjs"]);
