@@ -9,6 +9,7 @@ permissions:
   contents: read
   actions: read
   issues: read
+  pull-requests: read
 jobs:
   preflight:
     name: Full repository preflight
