@@ -16,7 +16,7 @@ const safeId=v=>clean(v).replace(/[^A-Za-z0-9_-]/g,"-").slice(0,100);
 function roleValues(...values){return values.flatMap(v=>Array.isArray(v)?v:clean(v).split(",")).map(clean).filter(Boolean);}
 function activeRecord(r){return ["Active","Activated","Registered"].includes(clean(r?.status))||["Active","Activated","Registered"].includes(clean(r?.employmentStatus))||clean(r?.registrationStatus)==="Activated";}
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
- const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[profiles,setProfiles]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState("");
+ const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState("");
  const uid=auth.currentUser?.uid||user?.uid||"";
  const roles=roleValues(selectedAuthority,profile?.role,profile?.roles,profile?.assignedRoles,employee?.role,employee?.roles,employee?.assignedRoles);
  const isExecutive=roles.includes("Executive Director");
@@ -78,14 +78,9 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      const [e,m]=await Promise.all([canEmployee?getDocs(collection(db,"employees")):Promise.resolve({docs:[]}),canBoard?getDocs(collection(db,"members")):Promise.resolve({docs:[]})]);
      setEmployees(e.docs.map(d=>({id:d.id,...d.data()})));
      setMembers(m.docs.map(d=>({id:d.id,...d.data()})));
-     const p=await getDocs(query(collection(db,"administrativeProfiles"),where("subjectUid","!=",uid)));
-     const currentEmail=clean(auth.currentUser?.email).toLowerCase();
-     setProfiles(p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>
-       clean(x.subjectUid)!==uid&&
-       clean(x.subjectRecordId)!==uid&&
-       clean(x.subjectEmail).toLowerCase()!==currentEmail&&
-       ((x.recordType==="EMPLOYEE"&&canEmployee)||(x.recordType==="BOARD_MEMBER"&&canBoard))
-     ));
+     // Do not list administrativeProfiles: the read rule also requires subjectEmail to differ from the caller,
+     // which cannot be combined with the subjectUid inequality in a Firestore list query.
+     // chooseRecord() reads the deterministic profile document directly so rules evaluate its full record.
    }catch(e){setError(e?.message||"Unable to load administrative personnel registers.");}
  }
  useEffect(()=>{if(canBoard&&!canEmployee)setSelectedType("BOARD_MEMBER");else if(canEmployee&&!canBoard)setSelectedType("EMPLOYEE");},[canEmployee,canBoard]);
@@ -125,7 +120,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      setForm({...blank,...Object.fromEntries(Object.keys(blank).map(k=>[k,value[k]??base[k]??blank[k]]))});
      const ds=await getDocs(query(collection(db,"administrativeProfileDocuments"),where("profileId","==",id)));
      setDocuments(ds.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>clean(b.uploadedAt).localeCompare(clean(a.uploadedAt))));
-     setProfiles(old=>[...old.filter(x=>x.id!==id),value]);
+ 
    }catch(e){setError(e?.message||"Unable to open the administrative profile.");}
    finally{setBusy(false);}
  }
