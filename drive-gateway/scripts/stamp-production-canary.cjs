@@ -33,7 +33,10 @@ async function main(){
  if(ms.exists){const m=ms.data();if(m.email!==nonEdEmail||!m.fixture||m.recordOrigin!=="TRIAL")throw Error("NON_ED_FIXTURE_PROFILE_CONFLICT");}
  else{await member.create({uid:nonEdUid,email:nonEdEmail,status:"Active",registrationStatus:"Activated",fixture:true,recordOrigin:"TRIAL"});memberCreated=true;}
  edToken=await token(edUid);const nonEdToken=await token(nonEdUid);
- const prior=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+edToken},cache:"no-store"});\n if(prior.status===200){priorStamp=Buffer.from(await prior.arrayBuffer());priorStampEnabled=prior.headers.get("x-irpa-stamp-enabled")==="true";}\n else if(prior.status!==404)throw Error("EXISTING_STAMP_IMAGE_READ_FAILED_HTTP_"+prior.status);\n const im=await call("/api/admin-profile/upload-stamp-image",{body:png(),headers:{"content-type":"image/png"}});
+ const prior=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+edToken},cache:"no-store"});
+ if(prior.status===200){priorStamp=Buffer.from(await prior.arrayBuffer());priorStampEnabled=prior.headers.get("x-irpa-stamp-enabled")==="true";}
+ else if(prior.status!==404)throw Error("EXISTING_STAMP_IMAGE_READ_FAILED_HTTP_"+prior.status);
+ const im=await call("/api/admin-profile/upload-stamp-image",{body:png(),headers:{"content-type":"image/png"}});
  if(im.status!==200||!im.json.enabled)throw Error("STAMP_IMAGE_UPLOAD_HTTP_"+im.status);asset=true;
  const p=await pdf(),w=await docx(),P=await upload("ZZ-STAMP-CANARY-"+suffix+".pdf",p,"application/pdf"),D=await upload("ZZ-STAMP-CANARY-"+suffix+".docx",w,"application/vnd.openxmlformats-officedocument.wordprocessingml.document");
  const ps=await call("/api/documents/"+P.id+"/stamp",{body:JSON.stringify({placement:{page:1,x:25,y:25,width:70,height:40}}),headers:{"content-type":"application/json"}});
