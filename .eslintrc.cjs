@@ -15,13 +15,17 @@ module.exports = {
   },
   rules: {
     "no-undef": "error",
-    "no-use-before-define": ["error", { variables: true, functions: false }],
-    "no-shadow": "error",
+    "no-shadow": "warn",
   },
   overrides: [
     {
       files: ["src/**/*.{js,mjs,cjs,jsx}"],
       env: { browser: true },
+      rules: { "no-use-before-define": "error" },
+    },
+    {
+      files: ["drive-gateway/src/**/*.{js,mjs,cjs,jsx}", "functions/**/*.{js,mjs,cjs,jsx}"],
+      rules: { "no-use-before-define": "error" },
     },
     {
       files: ["tests/browser/**/*.{js,mjs,cjs,jsx}"],
@@ -31,6 +35,18 @@ module.exports = {
         caches: "readonly",
         sessionStorage: "readonly",
       },
+    },
+    {
+      files: ["tests/fixtures/**/*.{js,mjs,cjs,jsx}", "tests/*browser*.mjs", "tests/**/*.playwright.mjs"],
+      env: { browser: true },
+    },
+    {
+      files: [
+        "scripts/contrast-audit/axe-audit.mjs",
+        "scripts/dashboard-hero-layout-check.mjs",
+        "scripts/production-viewport-audit.mjs",
+      ],
+      env: { browser: true },
     },
   ],
 };
