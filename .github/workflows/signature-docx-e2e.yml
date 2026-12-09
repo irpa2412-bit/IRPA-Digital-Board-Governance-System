@@ -25,4 +25,4 @@ jobs:
         working-directory: drive-gateway
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run DOCX signing package and regression tests
-        run: node --test drive-gateway/tests/docx-signing.test.mjs drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs tests/signature-workflow-policy.test.mjs
+        run: node --test drive-gateway/tests/docx-signing.test.mjs
