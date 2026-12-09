@@ -37,7 +37,8 @@
       "src/components/SharedDocumentUpload.jsx",
       "src/styles/portal-readability-standard.css",
       "src/firebase/auth.js",
-      "src/styles/tokens.css"
+      "src/styles/tokens.css",
+      "src/firebase/signaturePlatform.js"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility.",
     "prohibitedChanges": [
