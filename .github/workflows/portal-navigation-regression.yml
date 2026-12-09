@@ -26,6 +26,9 @@ on:
       - ".github/workflows/portal-navigation-regression.yml"
 
 permissions:
+  pull-requests: read
+  issues: read
+  actions: read
   contents: read
 
 concurrency:
@@ -33,7 +36,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  repo-preflight:
+    uses: ./.github/workflows/preflight.yml
+    secrets: inherit
   portal-navigation-regression:
+    needs: repo-preflight
     name: Portal navigation regression tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
