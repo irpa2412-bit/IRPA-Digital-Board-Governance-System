@@ -599,3 +599,19 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
   assert.match(guard, /path\.startsWith\("src\/pages\/Meetings"\)/);
   assert.match(guard, /path\.startsWith\("drive-gateway\/src\/meeting"\)/);
 });
+
+guardTest("native DOCX signing PR #1147 admits only its four owner-authorized named files on the exact head branch", () => {
+  assert.match(guard, /native DOCX signing, PR #1147/);
+  assert.match(guard, /process\.env\.GITHUB_HEAD_REF === "fix\/signature-docx-preview-20261208"/);
+  const authorized = [
+    ".github/workflows/signature-palette-visibility.yml",
+    "docs/portal-protection/records/signature-portal.json",
+    "docs/portal-protection/windows/signature-portal.json",
+    "src/pages/EmailSigningReadOnlyPage.jsx",
+  ];
+  for (const path of authorized) assert.ok(guard.includes(`"${path}"`));
+  assert.match(guard, /const unexpected = changed\.filter\(path =>/);
+  assert.match(guard, /!allowed\.has\(path\)/);
+  assert.doesNotMatch(guard, /native DOCX signing[\s\S]{0,900}\.includes\("\*"/);
+  assert.doesNotMatch(guard, /native DOCX signing[\s\S]{0,900}\.startsWith\(/);
+});

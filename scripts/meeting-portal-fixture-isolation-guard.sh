@@ -173,6 +173,16 @@ const allowed = new Set([
   "src/pages/CommunicationMediaStudio.jsx",
   "tests/communication-media-policy.test.mjs",
 ]);
+// Owner-authorized, branch-bound exception for native DOCX signing, PR #1147.
+// Only these named files are admitted; all other changed paths remain rejected.
+if (process.env.GITHUB_HEAD_REF === "fix/signature-docx-preview-20261208") {
+  for (const path of [
+    ".github/workflows/signature-palette-visibility.yml",
+    "docs/portal-protection/records/signature-portal.json",
+    "docs/portal-protection/windows/signature-portal.json",
+    "src/pages/EmailSigningReadOnlyPage.jsx",
+  ]) allowed.add(path);
+}
 // The production build flag may change only as part of the paired Signature Portal/Gateway integration.
 const signaturePathwayContractRepair =
   changed.includes("src/components/ControlledDocumentUpload.jsx") &&
