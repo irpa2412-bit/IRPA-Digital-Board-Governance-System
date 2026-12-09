@@ -53,7 +53,8 @@
     "src/components/SharedDocumentUpload.jsx",
     "src/styles/portal-readability-standard.css",
     "src/firebase/auth.js",
-    "src/styles/tokens.css"
+    "src/styles/tokens.css",
+    "src/firebase/signaturePlatform.js"
   ],
   "activityLog": [
     {
