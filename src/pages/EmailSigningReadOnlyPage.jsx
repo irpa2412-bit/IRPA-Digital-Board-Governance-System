@@ -143,7 +143,7 @@ export default function EmailSigningReadOnlyPage({token}){
  const incomplete=fields.filter(field=>field.required&&!complete(field));
  const requiredFields=fields.filter(field=>field.required);
  const completedRequiredCount=requiredFields.length-incomplete.length;
- const canReview=Boolean(record)&&(isDocx?docxPageCount>0:Boolean(pdfDocument));
+ const canReview=Boolean(record)&&Boolean(pdfDocument);
  const setDeclaration=(key,value)=>setDeclarations(current=>({...current,[key]:value}));
  function focusRequiredField(field){if(!field)return;setActiveRoleAssignmentIndex(Number(field.roleAssignmentIndex||0));setSelectedFieldId(field.fieldId);setError("");const targetPage=Number(field.page||1);if(targetPage!==pageNum){setPageRendered(false);setPageNum(targetPage);}else pageHostRef.current?.querySelector(`[data-signing-field-id="${CSS.escape(field.fieldId)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});}
 

@@ -681,7 +681,7 @@ export default function SignaturePlatform({signerOnly=false,signingEnvelopeId=nu
   try{
     if(!title.trim())throw new Error("Enter an envelope title before creating the draft.");
     if(!documentId||!documentUrl)throw new Error("Select a controlled PDF before creating the draft envelope.");
-    if(ownerSigningEnabled&&!isDocxEnvelope&&!fields.some(f=>f?.type==="Signature"&&f.required!==false&&f.signerUid===documentOwner.uid))throw new Error("Explicitly assign a required Signature field to the document owner before creating the envelope.");
+    if(ownerSigningEnabled&&!fields.some(f=>f?.type==="Signature"&&f.required!==false&&f.signerUid===documentOwner.uid))throw new Error("Explicitly assign a required Signature field to the document owner before creating the envelope.");
     const orderedRecipients=recipients.filter(r=>r.uid!==documentOwner.uid).map((r,i)=>({...r,routingOrder:signingMode==="Sequential"?i+(ownerSigningEnabled?2:1):r.routingOrder||1}));
     const seenSignerUids=new Set([documentOwner.uid]);
     const duplicateRecipients=[];
