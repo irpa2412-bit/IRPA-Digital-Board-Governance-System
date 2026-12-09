@@ -183,6 +183,20 @@ function signerPositionDetails(signers, target) {
   const index=list.findIndex(item=>item?.id===target?.id);
   return {position:index>=0?index+1:1,positionCount:list.length||1};
 }
+export async function inspectDocxDocument(ctx,user,{documentId}={}) {
+  if(!ID_RE.test(String(documentId||"")))throw new HttpError(400,"A valid document ID is required.");
+  const doc=await ctx.meta.get("documents",documentId);
+  if(!doc||doc.status!=="Stored"||(doc.ownerUid!==user?.uid&&user?.isAdmin!==true))throw new HttpError(403,"You are not authorized for this document.");
+  const mime=String(doc.contentType||doc.mimeType||doc.documentContentType||"").toLowerCase();
+  if(mime!=="application/vnd.openxmlformats-officedocument.wordprocessingml.document"&&!/\\.docx$/i.test(String(doc.fileName||doc.name||"")))throw new HttpError(415,"Only a stored .docx document can be inspected.");
+  const bytes=await ctx.storage.get(doc.primaryStorageId);
+  if(!(bytes instanceof Uint8Array)||!bytes.length)throw new HttpError(409,"The stored DOCX is unavailable.");
+  const {validateDocxPackage,hashDocxBytes}=await loadDocxTools();
+  const checked=await validateDocxPackage(bytes),hash=await hashDocxBytes(bytes);
+  if(hash!==String(doc.hash||doc.sha256||""))throw new HttpError(409,"The stored DOCX failed its integrity check.");
+  return {ok:true,documentId:doc.id,fileName:doc.fileName||doc.name||"document.docx",sha256:hash,anchors:checked.anchors};
+}
+
 export async function createEnvelope(ctx,user,body){
   if(!ctx.sendInvitation&&!ctx.allowReturnTokens)throw new HttpError(500,"Invitation transport is not configured.");
   const doc=ID_RE.test(String(body?.documentId||""))&&await ctx.meta.get("documents",body.documentId);
@@ -190,7 +204,6 @@ export async function createEnvelope(ctx,user,body){
   const sourceMime=String(doc.contentType||doc.mimeType||doc.documentContentType||"").toLowerCase(),sourceName=String(doc.fileName||doc.name||"");
   const isDocx=sourceMime==="application/vnd.openxmlformats-officedocument.wordprocessingml.document"||sourceName.toLowerCase().endsWith(".docx");
   if(sourceMime&&sourceMime!=="application/pdf"&&!isDocx)throw new HttpError(415,"This signing lifecycle accepts PDF and DOCX documents only.");
-  if(isDocx)throw new HttpError(415,"DOCX preview is read-only until native Word signing is implemented.");
   const archives=parseArchiveSelection(body.archives),input=body.signers,signingMode=String(body?.signingMode||"Sequential");
   if(!["Sequential","Parallel"].includes(signingMode))throw new HttpError(400,"Unsupported signing mode.");
   if(!Array.isArray(input)||input.length<1)throw new HttpError(400,"Provide at least one signer.");
@@ -560,6 +573,11 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
   }
   const done=e0.documentType==="docx"?await finalizeDocxEnvelope(ctx,e0.id):await finalizeEnvelope(ctx,e0.id);
   return done.completed?{ok:true,status:"Completed",completed:true,distribution:done.distribution||null}:{ok:true,status:"CompletionFailed",completed:false};
+}
+export async function signDocxEnvelope(ctx,envelopeId,payload={}) {
+  const loaded=await load(ctx,payload.token);
+  if(loaded.env.id!==envelopeId||loaded.env.documentType!=="docx")throw new HttpError(404,"DOCX signing envelope not found.");
+  return sign(ctx,payload);
 }
 export async function declineSigning(ctx,{token,reason,ip,user}){const{env,signer}=await load(ctx,token);active(ctx,env,signer);assertSignerAuthentication(signer,user);await mutate(ctx,env.id,async cur=>{const s=cur.signers.find(x=>x.id===signer.id);if(s.status!=="Pending")throw new HttpError(409,"This envelope can no longer be declined.");const at=ctx.now().toISOString();const emailLink=s.identityType==="email-link";s.status="Declined";if(emailLink){s.emailLinkTokenHistory=[...(s.emailLinkTokenHistory||[]),{tokenHash:s.tokenHash,status:"revoked_by_signer",revokedAt:at}].slice(-10);s.emailLinkStatus="revoked";s.emailLinkSessionStatus="revoked";s.emailLinkSessionHash=null;s.emailLinkSessions=(Array.isArray(s.emailLinkSessions)?s.emailLinkSessions:[]).map(session=>({...session,status:"revoked",revokedAt:at}));}return{patch:{signers:cur.signers,status:"Declined",events:await chainEvents(cur.events,{type:emailLink?"email_link.revoked_by_signer":"signer.declined",signerId:s.id,at,ip:ip||null,reason:cleanText(reason||"",300),identityType:s.identityType||"firebase-uid"})}}});return{ok:true,status:"Declined",revoked:signer.identityType==="email-link"}}
 export async function resolveEnvelopeFinalisationEnvironment(ctx,envelope){
