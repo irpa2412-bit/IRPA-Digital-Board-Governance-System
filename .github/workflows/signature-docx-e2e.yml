@@ -9,6 +9,7 @@ on:
       - "src/pages/SignaturePlatform.jsx"
       - "src/pages/EmailSigningReadOnlyPage.jsx"
       - "src/firebase/signatureStorage.js"
+      - "src/firebase/signaturePlatform.js"
       - "tests/email-signing-review-navigation.test.mjs"
       - "tests/signature-field-assignment-setup.test.mjs"
       - ".github/workflows/signature-docx-e2e.yml"

@@ -184,6 +184,8 @@ if (process.env.GITHUB_HEAD_REF === "fix/signature-docx-preview-20261208") {
     "drive-gateway/src/docxSigning.mjs",
     "drive-gateway/tests/docx-signing.test.mjs",
     ".github/workflows/signature-docx-e2e.yml",
+    "tests/email-signing-review-navigation.test.mjs",
+    "tests/signature-field-assignment-setup.test.mjs",
   ]) allowed.add(path);
 }
 // The production build flag may change only as part of the paired Signature Portal/Gateway integration.

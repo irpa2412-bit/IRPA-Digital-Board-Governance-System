@@ -447,7 +447,7 @@ test("Gateway inspects owned DOCX anchors and creates a signer-mapped DOCX envel
   zip.file("[Content_Types].xml", '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
   zip.file("_rels/.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
   zip.file("word/_rels/document.xml.rels", '<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>');
-  zip.file("word/document.xml", '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>[[SIGN:Chairperson]]</w:t></w:r></w:p><w:sectPr/></w:body></w:document>');
+  zip.file("word/document.xml", '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>[[SIGN:Chairperson]] [[DATE:Chairperson]] [[INITIAL:Chairperson]]</w:t></w:r></w:p><w:sectPr/></w:body></w:document>');
   const docx = await zip.generateAsync({ type: "uint8array" });
   const docxHash = await sha256Hex(docx);
   const originalGet = fixture.ctx.meta.get.bind(fixture.ctx.meta);
@@ -474,12 +474,12 @@ test("Gateway inspects owned DOCX anchors and creates a signer-mapped DOCX envel
   const owner = { uid: "owner-user", email: "owner@example.org", name: "Document Owner" };
   const inspected = await inspectDocxDocument(fixture.ctx, owner, { documentId: "DOC-TEST123" });
   assert.equal(inspected.sha256, docxHash);
-  assert.deepEqual(inspected.anchors.map(anchor => anchor.tag), ["[[SIGN:Chairperson]]"]);
+  assert.deepEqual(inspected.anchors.map(anchor => anchor.tag), ["[[SIGN:Chairperson]]","[[DATE:Chairperson]]","[[INITIAL:Chairperson]]"]);
   const createdResult = await createEnvelope(fixture.ctx, owner, {
     documentId: "DOC-TEST123",
     signingMode: "Sequential",
     signers: [{ uid: "member-uid", email: "signer@example.org", name: "Test Signer", identityType: "account" }],
-    docxAnchorMap: { "[[SIGN:Chairperson]]": "S1" },
+    docxAnchorMap: { "[[SIGN:Chairperson]]": "S1", "[[DATE:Chairperson]]": "S1", "[[INITIAL:Chairperson]]": "S1" },
     fields: [],
     archives: ["board-governance"]
   });
@@ -489,8 +489,21 @@ test("Gateway inspects owned DOCX anchors and creates a signer-mapped DOCX envel
   assert.equal(envelope.docxVersion, 0);
   assert.equal(envelope.docxVersions[0].immutable, true);
   assert.equal(envelope.docxAnchorMap["[[SIGN:Chairperson]]"], "S1");
+  assert.equal(envelope.docxAnchorMap["[[DATE:Chairperson]]"], "S1");
+  assert.equal(envelope.docxAnchorMap["[[INITIAL:Chairperson]]"], "S1");
   assert.ok(envelope.events.some(event => event.type === "docx.version.original_stored" && event.sha256 === docxHash && event.docVersion === 0));
   assert.equal(createdResult.invitations[0].status, "Sent");
+  const tamperedSource = new Uint8Array(docx);tamperedSource[tamperedSource.length-1]^=1;
+  fixture.ctx.storage.get = async id => id === "original-1" ? tamperedSource : originalStorageGet(id);
+  await assert.rejects(() => sign(fixture.ctx, {
+    token: createdResult.tokens[0],
+    signature: { type: "drawn", value: SIGNATURE_PNG },
+    consent: true,
+    declarations: { name: "Test Signer" },
+    user: { uid: "member-uid", email: "signer@example.org" }
+  }), error => error.status === 409 && /integrity/i.test(error.message));
+  assert.equal(created.get(createdResult.envelopeId).signers[0].status, "Pending");
+  fixture.ctx.storage.get = async id => id === "original-1" ? docx : originalStorageGet(id);
   const signed = await sign(fixture.ctx, {
     token: createdResult.tokens[0],
     signature: { type: "drawn", value: SIGNATURE_PNG },
@@ -508,4 +521,9 @@ test("Gateway inspects owned DOCX anchors and creates a signer-mapped DOCX envel
   assert.ok(completed.events.some(event => event.type === "docx.version.signed" && event.prevHash === docxHash && event.newHash === completed.docxHash));
   assert.equal(await sha256Hex(await fixture.ctx.storage.get(completed.completion.primaryStorageId)), completed.completion.finalHash);
   assert.equal(completed.events.at(-1).type, "envelope.completed");
+  const completedBytes=await fixture.ctx.storage.get(completed.docxCurrentStorageId);
+  const {inspectDocxAnchors}=await import("../src/docxSigning.mjs");
+  assert.deepEqual(await inspectDocxAnchors(completedBytes),[]);
+  const completedZip=await JSZip.loadAsync(completedBytes);
+  assert.match(await completedZip.file("word/document.xml").async("string"),/2026-10-07T17:00:00.000Z/);
 });
