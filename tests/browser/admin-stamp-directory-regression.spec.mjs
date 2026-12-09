@@ -1,0 +1,124 @@
+import { test, expect } from "@playwright/test";
+
+const fixture = {
+  email: "irpa-browser-fixture-multi-role@example.test",
+  password: "FixtureOnly-Authority-2026!"
+};
+const stampPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/9XcAAAAASUVORK5CYII=",
+  "base64"
+);
+
+async function signInAsExecutiveDirector(page) {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/?adminModule=Administrative%20Profiles%20%26%20Archives");
+  await page.locator('.auth-card input[type="email"]').fill(fixture.email);
+  await page.locator('.auth-card input[type="password"]').fill(fixture.password);
+  await page.getByRole("button", { name: "Sign In Securely" }).click();
+  const authority = page.locator(".authority-capacity-gate");
+  if (await authority.count()) {
+    await authority.getByRole("radio", { name: /Executive Director/ }).click();
+    await authority.getByRole("button", { name: "Enter Authorized Pathway" }).click();
+  }
+  await expect(page.getByRole("heading", { name: "Administrative Profiles & Archives" })).toBeVisible({ timeout: 45000 });
+  await expect(page.getByRole("heading", { name: "Executive Director electronic stamp" })).toBeVisible();
+}
+
+async function confirmPersonnelTrialGate(page) {
+  const gate = page.locator("[data-irpa-field-gate]");
+  if (await gate.count()) {
+    await expect(gate).toBeVisible();
+    await gate.getByRole("radio", { name: /Members, employees and personnel/ }).check();
+    await gate.getByRole("radio", { name: /Trial data — testing and demonstrations/ }).check();
+    await gate.getByRole("button", { name: "Confirm environment and continue" }).click();
+    await expect(gate).toHaveCount(0);
+  }
+}
+
+async function selectStampFile(page) {
+  await page.locator('input[type="file"][accept*="image/png"]').setInputFiles({
+    name: "fixture-ed-stamp.png",
+    mimeType: "image/png",
+    buffer: stampPng
+  });
+  await expect(page.getByRole("status")).toContainText("Ready to upload: fixture-ed-stamp.png");
+}
+
+test("ED stamp upload shows progress, sends the authenticated request, refreshes status and preview", async ({ page }) => {
+  let stored = false;
+  const calls = [];
+  await page.route("**/api/admin-profile/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    calls.push({ method: request.method(), path: url.pathname, headers: request.headers() });
+    if (url.pathname.endsWith("/stamp-image") && request.method() === "GET") {
+      if (!stored) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "No stored stamp image." }) });
+      return route.fulfill({
+        status: 200,
+        contentType: "image/png",
+        headers: { "x-irpa-stamp-enabled": "true" },
+        body: stampPng
+      });
+    }
+    if (url.pathname.endsWith("/upload-stamp-image") && request.method() === "POST") {
+      expect(request.headers().authorization).toMatch(/^Bearer\\s+.+/);
+      expect(request.headers()["content-type"]).toContain("image/png");
+      expect((await request.postDataBuffer())?.length).toBeGreaterThan(0);
+      await new Promise(resolve => setTimeout(resolve, 500));
+      stored = true;
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, enabled: true }) });
+    }
+    return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "Unexpected stamp route." }) });
+  });
+
+  await signInAsExecutiveDirector(page);
+  await selectStampFile(page);
+  const upload = page.getByRole("button", { name: "Upload / Replace" });
+  await upload.click();
+  await confirmPersonnelTrialGate(page);
+  await expect(page.getByRole("status")).toContainText("Uploading stamp image…");
+  await expect(upload).toHaveText("Uploading…");
+  await expect(page.getByRole("status")).toContainText("Stamp image uploaded, stored and enabled. Preview refreshed.", { timeout: 15000 });
+  const statusField = page.getByText("Stored stamp status", { exact: true }).locator("..");
+  await expect(statusField).toContainText("Enabled");
+  await expect(page.getByAltText("Stored Executive Director stamp")).toBeVisible();
+  expect(calls.map(call => call.method + " " + call.path)).toContain("POST /api/admin-profile/upload-stamp-image");
+  expect(calls.map(call => call.method + " " + call.path)).toContain("GET /api/admin-profile/stamp-image");
+});
+
+test("ED stamp upload displays a visible error when the Gateway refuses the upload", async ({ page }) => {
+  let postCalls = 0;
+  await page.route("**/api/admin-profile/**", async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname.endsWith("/stamp-image") && request.method() === "GET") {
+      return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "No stored stamp image." }) });
+    }
+    if (url.pathname.endsWith("/upload-stamp-image") && request.method() === "POST") {
+      postCalls += 1;
+      expect(request.headers().authorization).toMatch(/^Bearer\\s+.+/);
+      return route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Fixture upload refused by Gateway." }) });
+    }
+    return route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+  });
+
+  await signInAsExecutiveDirector(page);
+  await selectStampFile(page);
+  await page.getByRole("button", { name: "Upload / Replace" }).click();
+  await confirmPersonnelTrialGate(page);
+  await expect(page.getByRole("alert")).toContainText("Fixture upload refused by Gateway.", { timeout: 15000 });
+  expect(postCalls).toBe(1);
+});
+
+test("administrative directory loads Employee HR and Board Member categories without a Firestore query error", async ({ page }) => {
+  await signInAsExecutiveDirector(page);
+  const directory = page.locator(".panel").filter({ has: page.getByRole("heading", { name: "Administrative record directory" }) });
+  await expect(directory.getByText("Invalid query. You cannot use more than one '!=' filter.", { exact: false })).toHaveCount(0);
+  const category = directory.locator("select").first();
+  const individual = directory.locator("select").nth(2);
+  await expect(category).toHaveValue("EMPLOYEE");
+  await expect(individual.locator("option").first()).toHaveText("Select a person");
+  await category.selectOption("BOARD_MEMBER");
+  await expect(individual.locator("option").first()).toHaveText("Select a person");
+  await expect(page.getByRole("alert")).not.toContainText("Invalid query. You cannot use more than one '!=' filter.");
+});
