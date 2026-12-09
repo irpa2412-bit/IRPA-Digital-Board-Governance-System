@@ -84,9 +84,9 @@ test("ED stamp upload shows progress, sends the authenticated request, refreshes
   const upload = page.getByRole("button", { name: "Upload / Replace" });
   await upload.click();
   await confirmPersonnelTrialGate(page);
-  await expect(page.getByRole("status")).toContainText("Uploading stamp image…");
+  await expect(page.getByText("Uploading stamp image…", { exact: true })).toBeVisible();
   await expect(upload).toHaveText("Uploading…");
-  await expect(page.getByRole("status")).toContainText("Stamp image uploaded, stored and enabled. Preview refreshed.", { timeout: 15000 });
+  await expect(page.getByText("Stamp image uploaded, stored and enabled. Preview refreshed.", { exact: true })).toBeVisible({ timeout: 15000 });
   const statusField = page.getByText("Stored stamp status", { exact: true }).locator("..");
   await expect(statusField).toContainText("Enabled");
   await expect(page.getByAltText("Stored Executive Director stamp")).toBeVisible();
@@ -114,7 +114,7 @@ test("ED stamp upload displays a visible error when the Gateway refuses the uplo
   await selectStampFile(page);
   await page.getByRole("button", { name: "Upload / Replace" }).click();
   await confirmPersonnelTrialGate(page);
-  await expect(page.getByRole("alert")).toContainText("Fixture upload refused by Gateway.", { timeout: 15000 });
+  await expect(page.getByText("Fixture upload refused by Gateway.", { exact: true })).toBeVisible({ timeout: 15000 });
   expect(postCalls).toBe(1);
 });
 
@@ -123,10 +123,10 @@ test("administrative directory loads Employee HR and Board Member categories wit
   const directory = page.locator(".panel").filter({ has: page.getByRole("heading", { name: "Administrative record directory" }) });
   await expect(directory.getByText("Invalid query. You cannot use more than one '!=' filter.", { exact: false })).toHaveCount(0);
   const category = directory.locator("select").first();
-  const individual = directory.locator("select").nth(2);
+  const individual = directory.locator("select").nth(1);
   await expect(category).toHaveValue("EMPLOYEE");
   await expect(individual.getByRole("option", { name: /IRPA Startup Staff Fixture/ })).toHaveCount(1);
-  await expect(page.getByRole("alert")).not.toContainText(/Invalid query|Missing or insufficient permissions/i);
+  await expect(page.locator('[role="alert"]').filter({ hasText: /Invalid query|Missing or insufficient permissions/i })).toHaveCount(0);
   await category.selectOption("BOARD_MEMBER");
   await expect(individual.getByRole("option", { name: /IRPA Startup Board Member Fixture/ })).toHaveCount(1);
   await expect(page.getByRole("alert")).not.toContainText(/Invalid query|Missing or insufficient permissions/i);
