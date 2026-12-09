@@ -5,6 +5,7 @@ import{getIdToken}from"firebase/auth";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/personnelArchiveStorage";
+import{shouldShowAdministrativeProfileRecord}from"../utils/administrativeProfileDirectoryPolicy.mjs";
 
 const EMPLOYEE_DOCS=["Application","Curriculum Vitae","Academic / Professional Qualifications","Shortlisting Assessment","Interview Results","Selection Justification","Appointment Approval","Appointment Letter","Signed Employment Contract","Performance Appraisal","Leave Record","Disciplinary Record","Official Correspondence","Training / Professional Development","Resignation / Termination","Handover / Clearance","Other Employment Record"];
 const BOARD_DOCS=["Nomination / Appointment","Acceptance of Appointment","Professional Profile / CV","Qualifications","Board Tenure / Renewal","Conflict-of-Interest Declaration","Confidentiality Undertaking","Board Induction / Orientation","Attendance / Participation","Resignation / Replacement","Other Board Record"];
@@ -58,10 +59,12 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      const [e,m]=await Promise.all([canEmployee?getDocs(collection(db,"employees")):Promise.resolve({docs:[]}),canBoard?getDocs(collection(db,"members")):Promise.resolve({docs:[]})]);
      setEmployees(e.docs.map(d=>({id:d.id,...d.data()})));
      setMembers(m.docs.map(d=>({id:d.id,...d.data()})));
-     const profileFilters=[where("subjectUid","!=",uid),where("subjectEmail","!=",clean(auth.currentUser?.email).toLowerCase())];
+     // Firestore permits only one != filter in this query. Email and category visibility are applied client-side.
+     const profileFilters=[where("subjectUid","!=",uid)];
      const q=canEmployee&&canBoard?query(collection(db,"administrativeProfiles"),...profileFilters):query(collection(db,"administrativeProfiles"),...profileFilters,where("recordType","==",canBoard?"BOARD_MEMBER":"EMPLOYEE"));
      const p=await getDocs(q);
-     setProfiles(p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>clean(x.subjectUid)!==uid&&clean(x.subjectRecordId)!==uid&&((x.recordType==="EMPLOYEE"&&canEmployee)||(x.recordType==="BOARD_MEMBER"&&canBoard))));
+     const visibility={uid,email:clean(auth.currentUser?.email).toLowerCase(),canEmployee,canBoard};
+     setProfiles(p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>shouldShowAdministrativeProfileRecord(x,visibility)));
    }catch(e){setError(e?.message||"Unable to load administrative personnel registers.");}
  }
  useEffect(()=>{if(canBoard&&!canEmployee)setSelectedType("BOARD_MEMBER");else if(canEmployee&&!canBoard)setSelectedType("EMPLOYEE");},[canEmployee,canBoard]);
