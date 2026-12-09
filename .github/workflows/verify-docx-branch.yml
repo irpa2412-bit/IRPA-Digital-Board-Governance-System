@@ -48,10 +48,10 @@ jobs:
           mapfile -d '' branch_files < <(git ls-files -z -- '*.js' '*.jsx' '*.mjs' '*.cjs')
           mapfile -d '' main_files < <(git -C "$main_dir" ls-files -z -- '*.js' '*.jsx' '*.mjs' '*.cjs')
           lint_args=(--no-eslintrc --no-ignore --env browser,node,es2022 --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}' --global '__IRPA_STAGING_BUILD__' --global '__IRPA_DEFAULT_GATEWAY_URL__' --rule 'no-undef:error' --rule 'no-redeclare:error' --format json)
-          npx --yes eslint@8.57.1 "\${lint_args[@]}" "\${branch_files[@]}" > branch-eslint.json || true
+          npx --yes eslint@8.57.1 "${lint_args[@]}" "${branch_files[@]}" > branch-eslint.json || true
           main_paths=()
-          for file in "\${main_files[@]}"; do main_paths+=("$main_dir/$file"); done
-          npx --yes eslint@8.57.1 "\${lint_args[@]}" "\${main_paths[@]}" > main-eslint.json || true
+          for file in "${main_files[@]}"; do main_paths+=("$main_dir/$file"); done
+          npx --yes eslint@8.57.1 "${lint_args[@]}" "${main_paths[@]}" > main-eslint.json || true
           MAIN_WORKTREE="$main_dir" node --input-type=module <<'NODE'
           import fs from "node:fs";
           import path from "node:path";
