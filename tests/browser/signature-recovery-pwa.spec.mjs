@@ -1,4 +1,3 @@
-/* global navigator, caches */
 import { test, expect } from "@playwright/test";
 
 
