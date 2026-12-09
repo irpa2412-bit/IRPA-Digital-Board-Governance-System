@@ -66,7 +66,7 @@ guardTest("Signature Gateway integration must include its portal bridge and auth
 });
 
 guardTest("DOCX preview repair admits only paired Signature Portal and recovery-test paths", () => {
-  assert.match(guard, /const signatureDocxPreviewRepairPaths = new Set\\(\\[/);
+  assert.ok(guard.includes("const signatureDocxPreviewRepairPaths = new Set(["));
   assert.match(guard, /const signatureDocxPreviewRepair =/);
   for (const path of [
     "src/pages/SignaturePlatform.jsx",
@@ -78,7 +78,7 @@ guardTest("DOCX preview repair admits only paired Signature Portal and recovery-
     "docs/portal-protection/windows/signature-portal.json"
   ]) assert.ok(guard.includes(`"${path}"`), `missing DOCX repair pairing: ${path}`);
   assert.match(guard, /!signatureDocxPreviewRepair/);
-  assert.match(guard, /path.startsWith\\("src\\/pages\\/Meetings"\\)/);
+  assert.ok(guard.includes('path.startsWith("src/pages/Meetings")'));
 });
 
 guardTest("Signature Gateway isolation does not exempt unrelated staging admin reset workflows", () => {
