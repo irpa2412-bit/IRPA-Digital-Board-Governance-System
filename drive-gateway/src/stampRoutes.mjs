@@ -127,13 +127,25 @@ async function removeStamp(ctx, user, documentId) {
   return { ok: true, documentId, restoredSha256: restoredHash, verified: true, auditId };
 }
 
+async function cleanupFixture(ctx,user,documentId){
+  const document=await ctx.meta.get("documents",documentId);
+  if(!document||document.fixture!==true||!String(document.fileName||"").startsWith("ZZ-STAMP-CANARY-")){
+    throw new HttpError(403,"Only a marked stamp-canary fixture document may be cleaned up.");
+  }
+  const storageIds=new Set([document.primaryStorageId,document.stampOriginalStorageId,...(Array.isArray(document.archives)?document.archives.map(item=>item?.id):[])].filter(Boolean));
+  for(const id of storageIds)await ctx.storage.delete(id);
+  for(const row of await ctx.meta.list("stampAudit"))if(row.documentId===documentId)await ctx.meta.delete("stampAudit",row.id);
+  await ctx.meta.delete("documents",documentId);
+  return{ok:true,documentId,cleaned:true,removedStorageObjects:storageIds.size};
+}
+
 export async function routeStampRequest(request, ctx) {
   const { pathname } = new URL(request.url);
-  const match = pathname.match(/^\/api\/documents\/([A-Za-z0-9_-]{3,64})\/(stamp|remove-stamp)$/);
+  const match = pathname.match(/^\/api\/documents\/([A-Za-z0-9_-]{3,64})\/(stamp|remove-stamp|cleanup-fixture)$/);
   if (!match) return null;
   if (request.method !== "POST") throw new HttpError(405, "Method not allowed.");
   const user = requireExecutiveDirector(await requireUser(request, ctx));
-  return match[2] === "stamp"
-    ? Response.json(await stampDocument(request, ctx, user, match[1]))
-    : Response.json(await removeStamp(ctx, user, match[1]));
+  if(match[2]==="stamp")return Response.json(await stampDocument(request,ctx,user,match[1]));
+  if(match[2]==="remove-stamp")return Response.json(await removeStamp(ctx,user,match[1]));
+  return Response.json(await cleanupFixture(ctx,user,match[1]));
 }
