@@ -22,7 +22,7 @@ for (const file of files) {
     const previous = s > 0 ? lines.slice(stepStarts[s - 1], start).join("\n") : "";
     if (!previous.includes(actionRef)) {
       const commandLine = lines.slice(start, end).findIndex((line) => commandPattern.test(line));
-      failures.push(`${file}:${start + commandLine + 1} has git commit/push without the immediately preceding shared identity action`);
+      failures.push(`${file}:${start + commandLine + 1} has git commit/push/annotated-tag without the immediately preceding shared identity action`);
     }
   }
 }
