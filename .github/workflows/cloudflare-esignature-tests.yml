@@ -18,10 +18,17 @@ on:
   workflow_dispatch:
 
 permissions:
+  pull-requests: read
+  issues: read
+  actions: read
   contents: read
 
 jobs:
+  repo-preflight:
+    uses: ./.github/workflows/preflight.yml
+    secrets: inherit
   runtime:
+    needs: repo-preflight
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
