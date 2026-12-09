@@ -75,20 +75,20 @@ export async function getCurrentEmployeeProfile() {
     : null;
 }
 export async function getAdminProfile() { return null; }
-export async function getRecords(collection) { return clone(readStore()[collection] || []); }
+export async function getRecords(collectionName) { return clone(readStore()[collectionName] || []); }
 export async function getMyMeetingSubscriptions() { return clone(readStore().meetingSubscriptions || []); }
 export async function getAccessibleMeetingRecords() {
   const meetings = readStore().meetings || [];
   if (auth.currentUser?.uid === hostUser.uid) return clone(meetings);
   return clone(meetings.filter(meeting => String(meeting.initiatorUid || meeting.meetingHostUid || meeting.ownerUid || "") === String(auth.currentUser?.uid || "")));
 }
-export async function getRecord(collection, id) { return clone((readStore()[collection] || []).find(record => String(record.id) === String(id)) || null); }
-export async function createRecord(collection, payload) {
+export async function getRecord(collectionName, id) { return clone((readStore()[collectionName] || []).find(record => String(record.id) === String(id)) || null); }
+export async function createRecord(collectionName, payload) {
   const store = readStore();
-  const id = `TEST-${collection}-${store.nextId++}`;
+  const id = `TEST-${collectionName}-${store.nextId++}`;
   const row = { ...clone(payload), id };
-  store[collection] = [...(store[collection] || []), row];
-  if (collection === "meetings") {
+  store[collectionName] = [...(store[collectionName] || []), row];
+  if (collectionName === "meetings") {
     const baseParticipants = (payload.participants || []).map((p, i) => ({
       ...clone(p), id: `TEST-participant-${store.nextId}-${i + 1}`, meetingId: id,
       participantUid: p.uid || p.participantUid || null,
@@ -124,17 +124,17 @@ export async function createRecord(collection, payload) {
     store.meetingRecords = store.meetingRecords || [];
   }
   writeStore(store);
-  recordAction({ type: "record-create", collection, id, label: "TEST RECORD" });
+  recordAction({ type: "record-create", collectionName, id, label: "TEST RECORD" });
   return id;
 }
-export async function updateRecord(collection, id, patch) {
+export async function updateRecord(collectionName, id, patch) {
   const store = readStore();
-  store[collection] = (store[collection] || []).map(record => String(record.id) === String(id) ? { ...record, ...clone(patch) } : record);
+  store[collectionName] = (store[collectionName] || []).map(record => String(record.id) === String(id) ? { ...record, ...clone(patch) } : record);
   writeStore(store); return { id };
 }
-export async function deleteRecord(collection, id) {
+export async function deleteRecord(collectionName, id) {
   const store = readStore();
-  store[collection] = (store[collection] || []).filter(record => String(record.id) !== String(id));
+  store[collectionName] = (store[collectionName] || []).filter(record => String(record.id) !== String(id));
   writeStore(store); return { id };
 }
 export async function openVotingIssue(payload = {}) { const store = readStore(); const issue = { id: `TEST-vote-${store.nextId++}`, ...(payload || {}), status: "Open" }; store.votes.push(issue); writeStore(store); recordAction({ type: "resolution-vote-open", issueId: issue.id }); return issue; }
