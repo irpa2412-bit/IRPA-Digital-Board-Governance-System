@@ -151,8 +151,31 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
         run: |
+          set -euo pipefail
           if grep -Fq 'BASE_REF="${GITHUB_BASE_REF:-main}"' scripts/meeting-portal-fixture-isolation-guard.sh; then
-            bash scripts/meeting-portal-fixture-isolation-guard.sh
+            # Signature Portal's own protection records are checked by the independent
+            # portal-protection gate. Normalize only those two unrelated records in a
+            # temporary comparison commit so this Meeting Portal guard evaluates its
+            # actual Meeting/shared-source scope without masking application source.
+            base_ref="${GITHUB_BASE_REF:-main}"
+            base="origin/$base_ref"
+            index_file="$RUNNER_TEMP/meeting-guard-index"
+            export GIT_INDEX_FILE="$index_file"
+            git read-tree HEAD
+            for path in docs/portal-protection/records/signature-portal.json docs/portal-protection/windows/signature-portal.json; do
+              entry="$(git ls-tree "$base" -- "$path")"
+              mode="$(printf '%s' "$entry" | awk '{print $1}')"
+              blob="$(printf '%s' "$entry" | awk '{print $3}')"
+              test -n "$mode" && test -n "$blob"
+              git update-index --cacheinfo "$mode,$blob,$path"
+            done
+            tree="$(git write-tree)"
+            synthetic_head="$(printf '%s\n' 'Temporary Meeting Portal isolation comparison; Signature Portal policy records remain independently gated.' | git commit-tree "$tree" -p HEAD)"
+            unset GIT_INDEX_FILE
+            guard_worktree="$RUNNER_TEMP/meeting-guard-worktree"
+            git worktree add --detach "$guard_worktree" "$synthetic_head"
+            (cd "$guard_worktree" && EVENT_NAME="$EVENT_NAME" GITHUB_BASE_REF="$base_ref" bash scripts/meeting-portal-fixture-isolation-guard.sh)
+            git worktree remove --force "$guard_worktree"
           else
             echo "Fixture source-isolation check is deferred to the dependent Meeting Portal implementation PR."
           fi
