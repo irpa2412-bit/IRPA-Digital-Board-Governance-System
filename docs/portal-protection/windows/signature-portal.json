@@ -54,7 +54,8 @@
     "src/styles/portal-readability-standard.css",
     "src/firebase/auth.js",
     "src/styles/tokens.css",
-    "src/firebase/signaturePlatform.js"
+    "src/firebase/signaturePlatform.js",
+    "drive-gateway/src/docxSigning.mjs"
   ],
   "activityLog": [
     {
@@ -173,6 +174,19 @@
       "prNumber": 1147,
       "files": [
         "src/firebase/signaturePlatform.js"
+      ]
+    },
+    {
+      "at": "2026-12-09T06:01:35Z",
+      "action": "native DOCX signing, PR #1147",
+      "description": "Owner-authorised 72-hour Signature Portal-only native DOCX signing scope. Adds tag-to-signer mapping and immutable version/hash-chain evidence; PDF signing, Gateway authorization, existing records and other portals remain unchanged.",
+      "prNumber": 1147,
+      "files": [
+        "src/pages/SignaturePlatform.jsx",
+        "drive-gateway/src/docxSigning.mjs",
+        "drive-gateway/src/signing.mjs",
+        "drive-gateway/src/router.mjs",
+        "drive-gateway/src/index.js"
       ]
     }
   ],
