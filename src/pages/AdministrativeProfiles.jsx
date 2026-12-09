@@ -43,7 +43,8 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      if(action==="upload"){
        if(!stampFile)throw new Error("Choose a PNG or JPEG image first.");
        setStampMessage("Uploading stamp image…");
-       const response=await stampApi("upload-stamp-image",{body:stampFile,contentType:stampFile.type});
+       const stampContentType=stampFile.type||(/\.png$/i.test(stampFile.name)?"image/png":"image/jpeg");
+       const response=await stampApi("upload-stamp-image",{body:stampFile,contentType:stampContentType});
        const result=await response.json().catch(()=>({}));
        if(result.ok!==true||result.enabled!==true)throw new Error(result.error||"The Gateway did not confirm that the stamp image was stored and enabled.");
        setStampFile(null);
@@ -77,10 +78,14 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      const [e,m]=await Promise.all([canEmployee?getDocs(collection(db,"employees")):Promise.resolve({docs:[]}),canBoard?getDocs(collection(db,"members")):Promise.resolve({docs:[]})]);
      setEmployees(e.docs.map(d=>({id:d.id,...d.data()})));
      setMembers(m.docs.map(d=>({id:d.id,...d.data()})));
-     const profileFilters=[where("subjectUid","!=",uid),where("subjectEmail","!=",clean(auth.currentUser?.email).toLowerCase())];
-     const q=canEmployee&&canBoard?query(collection(db,"administrativeProfiles"),...profileFilters):query(collection(db,"administrativeProfiles"),...profileFilters,where("recordType","==",canBoard?"BOARD_MEMBER":"EMPLOYEE"));
-     const p=await getDocs(q);
-     setProfiles(p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>clean(x.subjectUid)!==uid&&clean(x.subjectRecordId)!==uid&&((x.recordType==="EMPLOYEE"&&canEmployee)||(x.recordType==="BOARD_MEMBER"&&canBoard))));
+     const p=await getDocs(query(collection(db,"administrativeProfiles"),where("subjectUid","!=",uid)));
+     const currentEmail=clean(auth.currentUser?.email).toLowerCase();
+     setProfiles(p.docs.map(d=>({id:d.id,...d.data()})).filter(x=>
+       clean(x.subjectUid)!==uid&&
+       clean(x.subjectRecordId)!==uid&&
+       clean(x.subjectEmail).toLowerCase()!==currentEmail&&
+       ((x.recordType==="EMPLOYEE"&&canEmployee)||(x.recordType==="BOARD_MEMBER"&&canBoard))
+     ));
    }catch(e){setError(e?.message||"Unable to load administrative personnel registers.");}
  }
  useEffect(()=>{if(canBoard&&!canEmployee)setSelectedType("BOARD_MEMBER");else if(canEmployee&&!canBoard)setSelectedType("EMPLOYEE");},[canEmployee,canBoard]);
@@ -175,7 +180,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  return <div className="page members-personnel-page">
   <div className="page-header"><div><span className="eyebrow">RESTRICTED INSTITUTIONAL RECORDS</span><h1>Administrative Profiles &amp; Archives</h1><p>Separate administrative records. Existing member and employee workspaces are not modified by this module.</p></div></div>
   {isExecutive&&<div className="panel"><div className="panel-header"><div><h2>Executive Director electronic stamp</h2><span>Manage the institutional stamp image used by document stamping.</span></div></div>
-   <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" onChange={e=>{setStampFile(e.target.files?.[0]||null);setStampError("");setStampMessage(e.target.files?.[0]?"Ready to upload: "+e.target.files[0].name:"");}}/><small>Image type is verified by the Gateway from its file signature.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div></div>
+   <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" data-irpa-no-gate onChange={e=>{setStampFile(e.target.files?.[0]||null);setStampError("");setStampMessage(e.target.files?.[0]?"Ready to upload: "+e.target.files[0].name:"");}}/><small>Image type is verified by the Gateway from its file signature.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div></div>
    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button type="button" onClick={()=>manageStamp("upload")} disabled={stampBusy||!stampFile}>{stampBusy?(stampFile?"Uploading…":"Processing…"):"Upload / Replace"}</button><button type="button" className="secondary-button" onClick={loadStampImage} disabled={stampBusy}>View stored image</button><button type="button" className="secondary-button" onClick={()=>manageStamp("disable")} disabled={stampBusy||!stampExists||!stampEnabled}>Disable stamp</button><button type="button" className="secondary-button" onClick={()=>manageStamp("remove")} disabled={stampBusy||!stampExists}>Remove stamp</button></div>
    {stampPreview&&<div style={{marginTop:14}}><img src={stampPreview} alt="Stored Executive Director stamp" style={{display:"block",maxWidth:260,maxHeight:160,objectFit:"contain",border:"1px solid var(--border-color, #ccc)",padding:8,borderRadius:8}}/></div>}
    {stampError&&<div className="error-message action-feedback" role="alert">{stampError}</div>}{stampMessage&&<div className="success-message action-feedback" role="status">{stampMessage}</div>}
