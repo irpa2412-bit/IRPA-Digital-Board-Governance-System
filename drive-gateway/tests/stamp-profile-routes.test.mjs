@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { makeContext, route } from "../src/router.mjs";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 import { sha256 } from "../src/stampCore.mjs";
+import { PDFDocument } from "pdf-lib";
 
 const ed = { uid: "profile-ed", role: "Executive Director", roles: ["Executive Director"] };
 const nonEd = { uid: "profile-secretary", role: "Board Secretary", roles: ["Board Secretary"] };
@@ -91,7 +92,18 @@ test("upload detects content rather than extension and refuses non-PNG/JPEG cont
 test("a disabled stored stamp is refused by the document stamping route", async () => {
   const state = setup(ed);
   await seed(state);
+  const pdf = await PDFDocument.create();
+  pdf.addPage([300, 300]);
+  const bytes = await pdf.save();
+  const stored = await state.storage.put({
+    path: "minutes.pdf", bytes, contentType: "application/pdf", metadata: {}
+  });
+  await state.meta.create("documents", "DOC-123", {
+    id: "DOC-123", status: "Stored", ownerUid: ed.uid, fileName: "minutes.pdf",
+    primaryStorageId: stored.id, hash: await sha256(bytes)
+  });
   await state.meta.update("stampAssets", "executive-director", { enabled: false });
   const response = await request(state.ctx, "/api/documents/DOC-123/stamp", "POST", new TextEncoder().encode("{}"));
-  assert.equal(response.status, 404); // The route still requires a stored document before consulting the stamp asset.
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /disabled/);
 });
