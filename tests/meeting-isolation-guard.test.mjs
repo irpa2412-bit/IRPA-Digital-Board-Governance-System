@@ -602,12 +602,18 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
 
 guardTest("native DOCX signing PR #1147 admits only named files on its exact head branch and rejects unrelated files", () => {
   assert.match(guard, /native DOCX signing, PR #1147/);
-  const baseMatch = guard.match(/const allowed = new Set\\(\\[([\\s\\S]*?)\\n\\]\\);/);
-  assert.ok(baseMatch, "base allowlist must remain explicit");
-  const baseAllowed = new Set([...baseMatch[1].matchAll(/"([^"]+)"/g)].map(match => match[1]));
-  const exceptionMatch = guard.match(/if \\(process\\.env\\.GITHUB_HEAD_REF === "fix\\/signature-docx-preview-20261208"\\) \\{\\s*for \\(const path of \\[([\\s\\S]*?)\\n\\s*\\]\\) allowed\\.add\\(path\\);\\s*\\}/);
-  assert.ok(exceptionMatch, "branch-bound DOCX exception must be present");
-  const exceptionPaths = [...exceptionMatch[1].matchAll(/"([^"]+)"/g)].map(match => match[1]);
+  const baseStart = guard.indexOf("const allowed = new Set([");
+  const baseEnd = guard.indexOf("\n]);", baseStart);
+  assert.ok(baseStart >= 0 && baseEnd > baseStart, "base allowlist must remain explicit");
+  const baseAllowed = new Set([...guard.slice(baseStart, baseEnd).matchAll(/"([^"]+)"/g)].map(match => match[1]));
+  const exceptionStart = guard.indexOf('if (process.env.GITHUB_HEAD_REF === "fix/signature-docx-preview-20261208") {');
+  const exceptionEnd = guard.indexOf("\n}", exceptionStart);
+  assert.ok(exceptionStart >= 0 && exceptionEnd > exceptionStart, "branch-bound DOCX exception must be present");
+  const exceptionBlock = guard.slice(exceptionStart, exceptionEnd);
+  const listStart = exceptionBlock.indexOf("for (const path of [");
+  const listEnd = exceptionBlock.indexOf("]) allowed.add(path);", listStart);
+  assert.ok(listStart >= 0 && listEnd > listStart, "explicit exception path list must be present");
+  const exceptionPaths = [...exceptionBlock.slice(listStart, listEnd).matchAll(/"([^"]+)"/g)].map(match => match[1]);
   const expected = [".github/workflows/signature-palette-visibility.yml","docs/portal-protection/records/signature-portal.json","docs/portal-protection/windows/signature-portal.json","src/pages/EmailSigningReadOnlyPage.jsx","drive-gateway/src/docxSigning.mjs","drive-gateway/tests/docx-signing.test.mjs",".github/workflows/signature-docx-e2e.yml"];
   assert.deepEqual(exceptionPaths, expected);
   const exceptionAllowed = new Set(exceptionPaths);

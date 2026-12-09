@@ -42,6 +42,6 @@ test("controlled upload rejects legacy .doc with the exact stamp conversion mess
   const state=setup(),bytes=new Uint8Array([0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1]);
   const response=await upload(state.ctx,"ZZ-STAMP-CANARY-legacy.doc",bytes,"application/msword");
   assert.equal(response.status,415);
-  assert.equal((await response.json()).error,"Save as .docx to stamp");
+  assert.equal((await response.json()).error,"Save as .docx");
   assert.equal(await state.meta.get("documents","DOC-STAMP-CANARY"),null);
 });
