@@ -99,8 +99,12 @@ test("production stamp canary paths are admitted by the top-level Worker dispatc
     assert.ok(profileRoutes.includes('["' + path + '"'), "profile router must register " + method + " " + path);
   }
   assert.match(profileRoutes, /const expected = action === "get" \? "GET" : "POST"/);
-  assert.match(documentRoutes, /\\(stamp\\|remove-stamp\\|cleanup-fixture\\)\\/\$\/);
-  assert.match(documentRoutes, /if\\(request\\.method!=="POST"\\)/);
+  assert.ok(documentRoutes.includes("(stamp|remove-stamp|cleanup-fixture)"), "document router must register stamp, remove-stamp and cleanup-fixture");
+  assert.ok(documentRoutes.includes('if (request.method !== "POST")'), "document stamp routes must be POST-only");
+  assert.ok(canary.includes('"/api/documents/"+P.id+"/stamp"'));
+  assert.ok(canary.includes('"/api/documents/"+D.id+"/stamp"'));
+  assert.ok(canary.includes('"/api/documents/"+P.id+"/remove-stamp"'));
+  assert.ok(canary.includes('"/api/documents/"+D.id+"/remove-stamp"'));
   assert.match(canary, /upload-stamp-image/);
   assert.match(canary, /remove-stamp-image/);
   assert.match(canary, /disable-stamp-image/);
