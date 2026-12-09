@@ -91,13 +91,13 @@ export default function GISMappingPortal({profile,employee,admin=false,selectedA
   }catch(e){setError(e?.message||"Unable to save the GPS field entry.");}
   finally{setBusy(false);}
  }
- const selectedIsVisible=Boolean(selected&&visibleEntries.some(entry=>entry.id===selected.id));
- const selectedIsEligible=selectedIsVisible&&partitionGisMapEntries([selected]).eligible.length===1;
- const selectedMap=selectedIsEligible?googleMapUrl(selected):"";
  const projects=useMemo(()=>[...new Set(entries.map(x=>clean(x.project)).filter(Boolean))].sort(),[entries]);
  const [projectFilter,setProjectFilter]=useState("All"),[dateFrom,setDateFrom]=useState(""),[dateTo,setDateTo]=useState("");
  const projectEntries=useMemo(()=>entries.filter(x=>projectFilter==="All"||x.project===projectFilter),[entries,projectFilter]);
  const visibleEntries=useMemo(()=>projectEntries.filter(x=>{const recorded=String(x.recordedAt||"").slice(0,10);return(!dateFrom&&!dateTo)||Boolean(recorded)&&(!dateFrom||recorded>=dateFrom)&&(!dateTo||recorded<=dateTo)}),[projectEntries,dateFrom,dateTo]);
+ const selectedIsVisible=Boolean(selected&&visibleEntries.some(entry=>entry.id===selected.id));
+ const selectedIsEligible=selectedIsVisible&&partitionGisMapEntries([selected]).eligible.length===1;
+ const selectedMap=selectedIsEligible?googleMapUrl(selected):"";
  const mapReadiness=useMemo(()=>{const readiness=partitionGisMapEntries(visibleEntries);const missingDates=(dateFrom||dateTo)?projectEntries.filter(x=>!String(x.recordedAt||"").trim()).map(x=>({label:[x.project,x.locationName].filter(Boolean).join(" · ")||"Unnamed GIS record",recordedAt:"",reason:"Missing recorded date; cannot evaluate the selected date filter."})):[];return {...readiness,notPlotted:[...readiness.notPlotted,...missingDates]};},[visibleEntries,projectEntries,dateFrom,dateTo]);
  const routeForVisible=useMemo(()=>googleDirectionsUrl(mapReadiness.eligible),[mapReadiness.eligible]);
  return <div className="page gis-mapping-page">
