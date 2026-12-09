@@ -4,6 +4,43 @@ const fixture = {
   email: "irpa-browser-fixture-multi-role@example.test",
   password: "FixtureOnly-Authority-2026!"
 };
+
+test.beforeEach(async ({ page }) => {
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (!url.pathname.startsWith("/api/admin-profile/")) return;
+    const headers = request.headers();
+    console.log("[ADMIN-PROFILE REQUEST]", request.method(), request.url(),
+      "Authorization:", Boolean(headers.authorization));
+  });
+  page.on("response", async response => {
+    const url = new URL(response.url());
+    if (!url.pathname.startsWith("/api/admin-profile/")) return;
+    const request = response.request();
+    const headers = request.headers();
+    let body = "";
+    try { body = (await response.text()).slice(0, 300); } catch { body = "[non-text or unreadable body]"; }
+    console.log("[ADMIN-PROFILE RESPONSE]", request.method(), response.url(),
+      "Authorization:", Boolean(headers.authorization), "status:", response.status(), "body:", body);
+  });
+  page.on("console", message => {
+    if (message.type() === "error") console.log("[BROWSER CONSOLE ERROR]", message.text());
+  });
+  page.on("pageerror", error => console.log("[BROWSER PAGEERROR]", error.stack || error.message));
+});
+
+test.afterEach(async ({ page }, testInfo) => {
+  if (testInfo.status === testInfo.expectedStatus) return;
+  try {
+    const stamp = page.locator(".panel").filter({
+      has: page.getByRole("heading", { name: "Executive Director electronic stamp", exact: true })
+    }).first();
+    console.log("[STAMP SECTION ON FAILURE]", (await stamp.innerText({ timeout: 2000 })).slice(0, 2000));
+  } catch (error) {
+    console.log("[STAMP SECTION ON FAILURE] unavailable:", error.message);
+  }
+});
+
 const stampPng = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/9XcAAAAASUVORK5CYII=",
   "base64"
