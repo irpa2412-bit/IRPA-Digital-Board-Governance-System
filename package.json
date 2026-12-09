@@ -50,7 +50,8 @@
     "test:signature-self-test": "node --test tests/signature-self-test-session-safety.test.mjs",
     "test:global-workspace-search": "node --test tests/global-workspace-search.test.mjs",
     "test:gis-portal": "node --test tests/gis-mapping-portal.test.mjs tests/gis-workspace-integration.test.mjs tests/gis-plot-extractor.test.mjs tests/gis-plot-extractor-files.test.mjs",
-    "test:spreadsheet-interop": "node --test tests/xlsx-interop-regression.test.mjs"
+    "test:spreadsheet-interop": "node --test tests/xlsx-interop-regression.test.mjs",
+    "preflight": "node scripts/preflight.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
