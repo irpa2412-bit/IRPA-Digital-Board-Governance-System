@@ -144,6 +144,7 @@ jobs:
             docs/test-evidence/authenticated-browser-failures.md
           if-no-files-found: warn
           retention-days: 14
+      - uses: ./.github/actions/git-identity
       - name: Commit failure summary to the PR branch
         if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         shell: bash
@@ -157,8 +158,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/failure-summary/docs/test-evidence"
           cp docs/test-evidence/authenticated-browser-failures.md "$RUNNER_TEMP/failure-summary/docs/test-evidence/"
           cd "$RUNNER_TEMP/failure-summary"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/test-evidence/authenticated-browser-failures.md
           if ! git diff --cached --quiet; then
             git commit -m "test: record authenticated browser failures"
