@@ -243,7 +243,7 @@ export default function EmailSigningReadOnlyPage({token}){
        })}
       </div>
      </div>
-     {pageError&&<p role="alert" style={{color:"#991b1b",background:"#fee2e2",padding:10,borderRadius:6}}>This page could not be rendered: {pageError}. Do not submit until it is visible.</p>}
+     {pageError&&<p role="alert" style={{color:"#991b1b",background:"#fee2e2",padding:10,borderRadius:6}}>This page could not be rendered: {pageError}. You may retry rendering; required field completion is tracked independently.</p>}
      {!pdfDocument&&!loading&&<p role="alert">The document preview is not currently available. You may retry loading it; signing fields remain separately tracked.</p>}
      <p style={{fontSize:12,color:"#4b5563",margin:"10px 0 0"}}>The PDF is delivered through the invited signer’s controlled Gateway session and is not published as a public file. The final signed PDF appends an IRPA signature-evidence certificate after the source document.</p>
     </section>
@@ -277,6 +277,7 @@ export default function EmailSigningReadOnlyPage({token}){
     {signingClosed&&!revoked&&<div role="status" style={{marginTop:14,padding:12,background:"#dcfce7",borderRadius:8}}><p>This signing action is closed. No further submission is available through this invitation.</p><p>{copySent?"The completed signed copy has been sent to the document owner and signing participants.":"Your signature was recorded. The final signed copy will be distributed after all required signing actions are complete."}</p><button type="button" onClick={leaveSigningSession} style={buttonStyle}>Leave</button></div>}
     {revoked&&<p role="status" style={{marginTop:14}}>The invitation is revoked and cannot be used again.</p>}
    </>}
+  <footer style={{marginTop:24,paddingTop:10,borderTop:"1px solid #d1d5db",fontSize:11,color:"#64748b"}}>IRPA signing view · Build {import.meta.env.VITE_BUILD_STAMP||"local"}</footer>
   </section>
  </main>;
 }
