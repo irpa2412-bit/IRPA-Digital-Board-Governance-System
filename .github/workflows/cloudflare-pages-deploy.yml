@@ -45,6 +45,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Read and validate shared document pathway release config
         id: pathway
         shell: bash
@@ -64,20 +66,31 @@ jobs:
         id: gateway-preflight
         env:
           GIT_SHA: ${{ github.sha }}
+          GIT_BEFORE: ${{ github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
+          # Frontend-only commits must not require an unchanged Gateway to be rebuilt with
+          # the frontend SHA. Require healthy production all-users state; retain exact SHA
+          # matching whenever Gateway source, release config, or its deploy workflow changed.
+          gateway_inputs_unchanged=false
+          if [[ -n "$GIT_BEFORE" && "$GIT_BEFORE" != "0000000000000000000000000000000000000000" ]] &&
+             git diff --quiet "$GIT_BEFORE" "$GIT_SHA" -- drive-gateway config/documents-pathway-release.json .github/workflows/cloudflare-gateway-deploy.yml; then
+            gateway_inputs_unchanged=true
+          fi
+          echo "Gateway inputs unchanged across this push: $gateway_inputs_unchanged"
           deadline=$((SECONDS + 300))
           attempt=0
           while (( SECONDS < deadline )); do
             attempt=$((attempt + 1))
             status="$(curl --silent --show-error --max-time 10 --output "$RUNNER_TEMP/gateway-release-health.json" --write-out '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health 2>/dev/null || true)"
             if [[ "$status" == "200" ]]; then
-              result="$(node -e '
+              result="$(GATEWAY_INPUTS_UNCHANGED="$gateway_inputs_unchanged" node -e '
                 const h=require(process.argv[1]);
                 if(h.ok!==true||h.environment==="staging")process.exit(2);
+                const state=h.documentPathwayV2Enabled===true&&h.documentPathwayV2Mode==="all-users"&&h.documentPathwayV2CanaryCount===0;
                 if(h.commit===process.env.GIT_SHA&&h.documentPathwayV2Enabled===false)process.exit(3);
-                if(h.commit===process.env.GIT_SHA&&h.documentPathwayV2Enabled===true&&h.documentPathwayV2Mode==="all-users"&&h.documentPathwayV2CanaryCount===0)process.exit(0);
+                if(state&&(h.commit===process.env.GIT_SHA||process.env.GATEWAY_INPUTS_UNCHANGED==="true"))process.exit(0);
                 process.exit(1);
               ' "$RUNNER_TEMP/gateway-release-health.json" 2>/dev/null && echo ready || echo wait || true)"
               if [[ "$result" == "ready" ]]; then
