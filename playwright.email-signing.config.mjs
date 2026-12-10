@@ -3,6 +3,8 @@ import { defineConfig } from "playwright/test";
 export default defineConfig({
   testDir: "./tests/browser",
   testMatch: ["email-signing-review.spec.mjs"],
+  fullyParallel: true,
+  workers: 4,
   timeout: 60000,
   expect: { timeout: 20000 },
   reporter: [["list"]],
