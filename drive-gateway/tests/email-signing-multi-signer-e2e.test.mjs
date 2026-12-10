@@ -212,7 +212,7 @@ test("consolidated email-link lifecycle: create, deliver, review, resend, revoke
     token:opened.sessionToken,
     signature:{type:"drawn",value:PNG},
     fieldApplications:[{fieldId:signatureField.fieldId,confirmed:true,page:signatureField.page,x:signatureField.x,y:signatureField.y,width:signatureField.width,height:signatureField.height,coordinateSpace:signatureField.coordinateSpace,value:PNG}],
-    fieldValues:{},signatureConfirmed:true,consent:true,declarations:{name:"External Signer"}
+    fieldValues:{"DATE-EXTERNAL":"untrusted-client-date"},signatureConfirmed:true,consent:true,declarations:{name:"External Signer"}
   });
   assert.equal(signed.status,"Completed");
   assert.equal(signed.completed,true);
