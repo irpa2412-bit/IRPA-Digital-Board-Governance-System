@@ -3,10 +3,10 @@
   "portal": "Meeting Portal",
   "status": "open",
   "openedAt": "2026-12-08T04:34:57.774Z",
-  "lastActivityAt": "2026-12-08T04:34:57.774Z",
+  "lastActivityAt": "2026-12-10T15:29:37Z",
   "inactivityCloseHours": 72,
   "emergency": false,
-  "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged.",
+  "reason": "Executive Director-authorised 72-hour shared Signature Portal PDF worker repair. The only shared application source change is the Signature Portal PDF.js worker bootstrap; Meeting Portal runtime screens, routes, data, permissions and governance remain unchanged.",
   "scope": [
     ".github/workflows/meeting-portal-fixture-browser.yml",
     "docs/portal-protection/records/meeting-portal.json",
@@ -24,16 +24,27 @@
     "scripts/portal-protection-smoke.mjs",
     "src/App.jsx",
     "src/FieldEntryDataGate.jsx",
+    "src/components/OrganisationalRelationshipSupport.jsx",
+    "src/components/SharedDocumentUpload.jsx",
+    "src/firebase/auth.js",
+    "src/firebase/authorizationWorkflow.js",
     "src/firebase/data.js",
     "src/firebase/meetingGatewayApi.js",
     "src/firebase/meetingPolicy.js",
+    "src/firebase/workflowLinks.js",
+    "src/governance/organisationalRelationships.js",
     "src/meeting/IRPADGBSMeetingRoomMedia.jsx",
     "src/meeting/MeetingAccessControl.jsx",
+    "src/pages/AuthorizationWorkflow.jsx",
     "src/pages/MeetingRoom.jsx",
     "src/pages/Meetings.jsx",
     "src/pages/OperationalGatewaysParticipants.jsx",
+    "src/pages/OrganisationalWorkingRelationships.jsx",
     "src/pages/Resolutions.jsx",
+    "src/pages/SignaturePlatform.jsx",
     "src/pages/Voting.jsx",
+    "src/styles/portal-readability-standard.css",
+    "src/styles/tokens.css",
     "tests/fixtures/mocks.js",
     "tests/meeting-category-firestore-rules.test.cjs",
     "tests/meeting-category-policy.test.mjs",
@@ -43,17 +54,7 @@
     "tests/meeting-working-documents-security.test.mjs",
     "tests/org-structure-access-preservation.test.cjs",
     "tests/policies-strategic-plan-portal.test.mjs",
-    "tests/staging-admin-access-preservation.test.cjs",
-    "src/components/OrganisationalRelationshipSupport.jsx",
-    "src/pages/OrganisationalWorkingRelationships.jsx",
-    "src/governance/organisationalRelationships.js",
-    "src/pages/AuthorizationWorkflow.jsx",
-    "src/firebase/authorizationWorkflow.js",
-    "src/firebase/workflowLinks.js",
-    "src/components/SharedDocumentUpload.jsx",
-    "src/styles/portal-readability-standard.css",
-    "src/firebase/auth.js",
-    "src/styles/tokens.css"
+    "tests/staging-admin-access-preservation.test.cjs"
   ],
   "activityLog": [
     {
@@ -172,6 +173,11 @@
       "reason": "documents pathway rebuild, canary verification and rollout",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-10T15:29:37Z",
+      "action": "owner-authorised shared Signature Portal PDF worker repair",
+      "description": "Owner authorised PR #1163 to repair the PDF.js worker bootstrap in src/pages/SignaturePlatform.jsx. Meeting Portal is a shared-file co-owner only; its runtime source, routes, data, permissions and governance are unchanged. Scope is limited to the single shared file; existing Meeting Portal protections and lock tests remain mandatory."
     }
   ],
   "baseline": {
