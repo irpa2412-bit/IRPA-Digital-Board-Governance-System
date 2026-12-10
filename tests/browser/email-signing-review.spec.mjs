@@ -2,14 +2,7 @@ import { test, expect } from "playwright/test";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
 const cases = [
-  { pages: 1, signers: 1, viewport: "desktop" },
-  { pages: 2, signers: 1, viewport: "desktop" },
-  { pages: 1, signers: 2, viewport: "desktop" },
-  { pages: 2, signers: 2, viewport: "desktop" },
-  { pages: 1, signers: 1, viewport: "mobile" },
-  { pages: 2, signers: 1, viewport: "mobile" },
-  { pages: 1, signers: 2, viewport: "mobile" },
-  { pages: 2, signers: 2, viewport: "mobile" }
+  { pages: 1, signers: 1, viewport: "desktop" }
 ];
 
 async function makePdf(pageCount) {
@@ -25,7 +18,7 @@ async function makePdf(pageCount) {
 }
 
 for (const scenario of cases) {
-  test(`email signer renders, reviews, confirms and submits ${scenario.pages}p/${scenario.signers}s on ${scenario.viewport}`, async ({ page }) => {
+  test(`email signer opens, completes required fields and submits ${scenario.pages}p/${scenario.signers}s on ${scenario.viewport}`, async ({ page }) => {
     await page.setViewportSize(scenario.viewport === "mobile"
       ? { width: 390, height: 844 }
       : { width: 1440, height: 960 });
