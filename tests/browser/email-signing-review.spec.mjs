@@ -110,6 +110,8 @@ for (const scenario of cases) {
       await expect(page.getByRole("button", { name: "Review complete document and signature placement" })).toHaveCount(0);
       await page.getByRole("button", { name: "Open document to sign" }).click();
       await expect(root).toHaveAttribute("data-session-active", "true");
+      const submit = page.getByRole("button", { name: "Submit", exact: true });
+      await expect(submit).toBeDisabled();
 
       if (scenario.pages === 2) {
         await page.getByRole("button", { name: "Next page" }).click();
@@ -133,11 +135,18 @@ for (const scenario of cases) {
       await page.mouse.up();
       await pad.getByRole("button", { name: "Confirm Signature" }).click();
       await expect(root).toHaveAttribute("data-signature-pad-open", "false");
+      await expect(submit).toBeDisabled();
 
       await page.getByPlaceholder("Enter your name (titles and middle-name variations are accepted)").fill("Fixture Signer");
+      await expect(submit).toBeDisabled();
       await page.getByLabel(/I consent to use electronic signatures/).check();
-      const submit = page.getByRole("button", { name: "Submit", exact: true });
       await expect(submit).toBeEnabled();
+      const submitBox = await submit.boundingBox();
+      if (!submitBox) throw new Error("Submit button has no measurable bounds.");
+      const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest("button")?.textContent?.trim() || "", {
+        x: submitBox.x + submitBox.width / 2, y: submitBox.y + submitBox.height / 2
+      });
+      expect(hit).toMatch(/Submit/);
       await submit.click();
       await expect(page.getByText("Submission completed. The final signed PDF is displayed below.")).toBeVisible({ timeout: 20000 });
       expect(gatewayCalls.map(call => call.path)).toContain("/api/sign/submit");
