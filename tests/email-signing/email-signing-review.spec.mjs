@@ -133,7 +133,7 @@ for (const scenario of cases) {
 
       await page.getByPlaceholder("Enter your name (titles and middle-name variations are accepted)").fill("Fixture Signer");
       await expect(submit).toBeDisabled();
-      await page.getByLabel(/I consent to use electronic signatures/).check();
+      await page.getByLabel(/I consent to apply my electronic signature/).check();
       await expect(submit).toBeEnabled();
       const submitBox = await submit.boundingBox();
       if (!submitBox) throw new Error("Submit button has no measurable bounds.");
