@@ -91,10 +91,11 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
     const assignedSigner=(envelope.signers||[]).find(x=>(x.uid&&x.uid===signer.uid)||(x.email&&x.email===signer.email));
     const signerCopy=(completion.files||[]).find(file=>(file?.kind==="signer-copy"&&file.signerId===(assignedSigner?.id||""))||(file?.kind==="owner-copy"&&clean(envelope.createdBy)===clean(signer.profileUid||signer.uid)));
     const signerArchiveUrl=signerCopy?.id?"https://drive.google.com/file/d/"+encodeURIComponent(signerCopy.id)+"/view":null;
-    const signatureRecordId="gateway-"+envelopeId+"-"+clean(signer.uid||assignedSigner?.id||signer.email);
+    const signatureRecordId="gateway-"+envelopeId+"-"+clean(signer.profileUid||signer.uid||assignedSigner?.id||signer.email);
     await updateDocument("signatures/"+signatureRecordId,{
-      envelopeId,documentId:clean(existing.documentId||envelope.documentId),
+      envelopeId,ownerUid:clean(envelope.createdBy),documentId:clean(existing.documentId||envelope.documentId),
       recordOrigin:existing.recordOrigin||"PRODUCTION",trialData:existing.trialData===true,
+      category:"Signed documents",archiveCategory:"Signed documents",
       documentReference:clean(existing.documentReference||existing.envelopeReference||envelope.externalReference),
       documentTitle:clean(existing.title||envelope.title),
       signerUid:signer.profileUid||signer.uid||null,signerId:assignedSigner?.id||null,signerIdentityType:assignedSigner?.identityType||"email-link",signerEmail:signer.email||"",signerName:signer.name||"",
@@ -104,9 +105,9 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
       ownerDeclaredParticulars:assignedSigner?.declaredParticulars||{},
       signerDeclarations:assignedSigner?.signerDeclarations||{},
       declarationDiscrepancy:assignedSigner?.declarationDiscrepancy||null,
-      signatureStatus:"Signed",status:"Signed",signedAt:signer.signedAt||timestamp,
-      signerArchiveUrl,signerArchiveFileId:signerCopy?.id||null,personalCopyStatus:signerCopy?.id?"Stored":"NotStored",copyRole:"Signer",personalCopyDeleted:false,
-      gatewayEnvelopeId:envelope.id,gatewayDocumentHash:completion.finalHash,
+      signatureStatus:"Signed",status:"Signed",completedDocumentStatus:"Completed signed",signedAt:signer.signedAt||timestamp,
+      signerArchiveUrl,completedCopyUrl:signerArchiveUrl,signerArchiveFileId:signerCopy?.id||null,driveFileId:signerCopy?.id||null,personalCopyStatus:signerCopy?.id?"Stored":"NotStored",copyRole:"Signer",personalCopyDeleted:false,
+      gatewayEnvelopeId:envelope.id,gatewayDocumentHash:completion.finalHash,signedDocumentHash:completion.finalHash,
       cryptographicEvidenceStatus:(completion.signerEvidence||[]).some(item=>item.signerId===assignedSigner?.id)?"Verified":"GatewayAuditOnly",archiveProtocol:(completion.signerEvidence||[]).some(item=>item.signerId===assignedSigner?.id)?"IRPA-GATEWAY-CRYPTOGRAPHIC-EVIDENCE-1":"IRPA-GATEWAY-AUDIT-CHAIN-1",
       immutable:true
     });
@@ -133,8 +134,11 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
     const ownerRecordId = "gateway-" + envelopeId + "-" + ownerUid;
     await updateDocument("signatures/" + ownerRecordId, {
       envelopeId,
+      ownerUid,
       documentId: clean(existing.documentId || envelope.documentId),
       recordOrigin: existing.recordOrigin || "PRODUCTION",
+      category: "Signed documents",
+      archiveCategory: "Signed documents",
       trialData: existing.trialData === true,
       documentReference: clean(existing.documentReference || existing.envelopeReference || envelope.externalReference),
       documentTitle: clean(existing.title || envelope.title),
@@ -148,13 +152,17 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
       signatureAuthorityVerificationStatus: "NotRequired",
       signatureStatus: "Owner Copy",
       status: "Completed",
+      completedDocumentStatus: "Completed signed",
       signedAt: completion.completedAt || timestamp,
       signerArchiveUrl: ownerArchiveUrl,
+      completedCopyUrl: ownerArchiveUrl,
       signerArchiveFileId: ownerCopy.id,
+      driveFileId: ownerCopy.id,
       copyRole: "Owner",
       personalCopyDeleted: false,
       gatewayEnvelopeId: envelope.id,
       gatewayDocumentHash: completion.finalHash,
+      signedDocumentHash: completion.finalHash,
       cryptographicEvidenceStatus: "NotApplicable",
       archiveProtocol: "IRPA-GATEWAY-OWNER-COPY-1",
       immutable: true
