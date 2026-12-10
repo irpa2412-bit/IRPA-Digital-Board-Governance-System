@@ -166,7 +166,7 @@ export default function EmailSigningReadOnlyPage({token}){
  async function submit(){
   if(!sessionActive||!signingToken){setError("Open the document to sign before submitting. (SESSION_REQUIRED)");return;}
   if(!declarations.name.trim()){setError("Enter your name for this document.");return;}
-  if(!consent){setError("Confirm your consent only after reviewing the document and signature placement.");return;}
+  if(!consent){setError("Confirm your consent before submitting your electronic signature.");return;}
   if(incomplete.length){setError("Complete all required assigned fields before submitting: "+incomplete.map(field=>field.placeholder||field.type+" · Page "+field.page).join(", ")+".");return;}
   if(!signatureFields.length&&typedSignature.trim().length<2){setError("Enter your typed signature before submitting.");return;}
   setSubmitting(true);setError("");setSuccess("");
