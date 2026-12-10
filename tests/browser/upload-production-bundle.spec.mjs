@@ -86,9 +86,9 @@ test("production minified bundle completes authenticated Create Drive file with 
   // This test exercises the current controlled-upload UI. Keep the fixture in
   // TRIAL so the browser test can never write to live institutional records.
   await page.addInitScript(() => {
-    sessionStorage.setItem("irpaDataEnvironment", "TRIAL");
-    sessionStorage.setItem("irpaDataEnvironmentTarget", "Authorization & Approvals");
-    sessionStorage.setItem("irpaActualDataAccessVerified", "false");
+    globalThis.sessionStorage.setItem("irpaDataEnvironment", "TRIAL");
+    globalThis.sessionStorage.setItem("irpaDataEnvironmentTarget", "Authorization & Approvals");
+    globalThis.sessionStorage.setItem("irpaActualDataAccessVerified", "false");
   });
   await page.goto("/?adminModule=Authorization%20%26%20Approvals");
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
