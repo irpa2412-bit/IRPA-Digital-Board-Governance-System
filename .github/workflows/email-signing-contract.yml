@@ -38,7 +38,7 @@ jobs:
       - name: Install Chromium for mocked email-signing browser matrix
         run: |
           npm install --no-save --package-lock=false playwright
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Reproduce and verify email-signing page/signer matrix in built app
         run: npx playwright test --config=playwright.email-signing.config.mjs
       - name: Run email signing integration regressions
