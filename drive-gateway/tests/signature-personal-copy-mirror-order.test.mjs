@@ -92,6 +92,7 @@ async function assertPersonalCopy(f, uid, expectedStatus = "Signed", recordOrigi
   assert.equal(row.gatewayDocumentHash, f.hash);
   assert.equal(row.signedDocumentHash, f.hash);
   assert.equal(row.signedAt, SIGNED_AT);
+  assert.equal(row.completedAt, SIGNED_AT);
   assert.ok(row.signerArchiveFileId, "a personal Drive copy file ID must be linked");
   assert.equal(row.driveFileId, row.signerArchiveFileId);
   assert.equal(row.completedCopyUrl, row.signerArchiveUrl);
