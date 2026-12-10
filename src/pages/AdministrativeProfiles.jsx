@@ -23,25 +23,28 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  const canEmployee=admin||isExecutive||roles.some(r=>["Director Finance and Administration","Director of Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"].includes(r));
  const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
  const permitted=canEmployee||canBoard;
- const recordStampDiagnostic=entry=>setStampDiagnostics(items=>[...items,entry].slice(-20));
  const stampApi=async(action,{method="POST",body=null,contentType="application/octet-stream"}={})=>{
    const started=performance.now();
    const url=getGoogleDriveGatewayUrl()+"/api/admin-profile/"+action;
+   const diagnosticId=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
    let authorizationSent=false;
-   const base={timestamp:new Date().toISOString(),method,url,authorizationHeaderSent:"no"};
+   const base={diagnosticId,timestamp:new Date().toISOString(),method,url,authorizationHeaderSent:"no",status:"pending",elapsedMs:0,responseBody:"",thrownError:null};
+   setStampDiagnostics(items=>[...items,base].slice(-20));
+   const updateDiagnostic=patch=>setStampDiagnostics(items=>items.map(item=>item.diagnosticId===diagnosticId?{...item,...patch}:item));
    try{
      if(!auth.currentUser)throw new Error("Authentication is missing. Sign in again before managing the Executive Director stamp.");
      let token;
      try{token=await getIdToken(auth.currentUser);}catch{throw new Error("Your authentication token could not be refreshed. Sign in again and retry.");}
      if(!token)throw new Error("Your authentication token is missing. Sign in again and retry.");
      authorizationSent=true;
+     updateDiagnostic({authorizationHeaderSent:"yes"});
      const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{})},body});
      let responseBody="";
      try{
        const type=response.headers.get("content-type")||"";
        responseBody=type.startsWith("image/")?"[binary image response; "+(response.headers.get("content-length")||"unknown")+" bytes]":(await response.clone().text()).slice(0,300);
      }catch(error){responseBody="[response body unavailable: "+String(error?.message||error).slice(0,180)+"]";}
-     recordStampDiagnostic({...base,authorizationHeaderSent:"yes",status:response.status,elapsedMs:Math.round(performance.now()-started),responseBody,thrownError:null});
+     updateDiagnostic({status:response.status,elapsedMs:Math.round(performance.now()-started),responseBody,thrownError:null});
      if(!response.ok){
        let failure={};try{failure=JSON.parse(responseBody);}catch{}
        const error=new Error(failure.error||failure.message||("Stamp image request failed (HTTP "+response.status+")."));
@@ -49,7 +52,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      }
      return response;
    }catch(error){
-     recordStampDiagnostic({...base,authorizationHeaderSent:authorizationSent?"yes":"no",status:error?.status??null,elapsedMs:Math.round(performance.now()-started),responseBody:"",thrownError:String(error?.message||error).replace(/Bearer\\s+\\S+/gi,"Bearer [REDACTED]").slice(0,300)});
+     updateDiagnostic({authorizationHeaderSent:authorizationSent?"yes":"no",status:error?.status??null,elapsedMs:Math.round(performance.now()-started),thrownError:String(error?.message||error).replace(/Bearer\\s+\\S+/gi,"Bearer [REDACTED]").slice(0,300)});
      throw error;
    }
  };
