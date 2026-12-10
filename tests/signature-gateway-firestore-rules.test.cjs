@@ -170,6 +170,7 @@ test("signing workflow does not attempt to rewrite immutable document archive me
 test("active employee document owner can atomically create and link a signature envelope without an active member record", async () => {
   await testEnv.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
+    await db.doc("systemSettings/actualDataAccess").set({enabled:true,status:"OPEN",finalTestsAttested:true});
     await db.doc("employees/employee-owner").set({
       uid:"employee-owner",employmentStatus:"Active",role:"Executive Director"
     });
