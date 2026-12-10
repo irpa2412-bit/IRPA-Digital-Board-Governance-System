@@ -222,7 +222,7 @@ export default function EmailSigningReadOnlyPage({token}){
  }
 
  if(leftSession)return <main style={{minHeight:"100vh",background:"#f3f4f6",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}><section style={{maxWidth:620,margin:"8vh auto",background:"#fff",border:"1px solid #d1d5db",borderRadius:12,padding:24,textAlign:"center"}}><h1>IRPA — Signing session closed</h1><p role="status">This signing session has ended. The signing form, temporary signature marks and invitation token have been cleared from this page.</p><p>{copySent?"The completed signed copy has been sent to the document owner and signing participants.":"Your signing action was recorded. The document owner will receive the final signed copy after all required signing actions are complete."}</p><button type="button" onClick={()=>{try{window.close();}catch{}}} style={{...buttonStyle,marginTop:12}}>Close this tab</button></section></main>;
- return <main style={{minHeight:"100vh",background:"#f3f4f6",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}>
+ return <main data-testid="email-signing-root" data-page-rendered={String(pageRendered)} data-page-count={pageCount} data-page-number={pageNum} data-review-mode={String(reviewMode)} data-session-active={String(sessionActive)} data-signature-pad-open={String(Boolean(signaturePadField))} style={{minHeight:"100vh",background:"#f3f4f6",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}>
   <section style={{maxWidth:1100,margin:"0 auto",background:"#fff",border:"1px solid #d1d5db",borderRadius:12,padding:16}}>
    <h1 style={{fontSize:20,margin:"0 0 10px"}}>IRPA — Secure document signing</h1>
    {loading&&<p role="status">Verifying the secure invitation and loading the complete controlled document…</p>}

@@ -33,6 +33,12 @@ jobs:
         run: node --test drive-gateway/tests/email-signing-contract.test.mjs
       - name: Run email signer review and submission navigation regression
         run: node --test tests/email-signing-review-navigation.test.mjs
+      - name: Install Chromium for mocked email-signing browser matrix
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Reproduce and verify email-signing page/signer matrix in built app
+        run: npx playwright test --config=playwright.email-signing.config.mjs
       - name: Run email signing integration regressions
         run: node --test drive-gateway/tests/email-signing-links.integration.test.mjs
       - name: Run three-signer email-link completion end-to-end regression
