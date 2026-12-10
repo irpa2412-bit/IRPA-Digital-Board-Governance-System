@@ -104,7 +104,7 @@ test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async (
       return route.fulfill({
         status: 200,
         contentType: "image/png",
-        headers: { "x-irpa-stamp-enabled": "true" },
+        headers: { "x-irpa-stamp-enabled": "true", "access-control-expose-headers": "x-irpa-stamp-enabled" },
         body: stampPng
       });
     }
