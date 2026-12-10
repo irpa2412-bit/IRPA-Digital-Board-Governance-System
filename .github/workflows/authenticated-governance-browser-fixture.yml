@@ -2,7 +2,7 @@ name: Authenticated Cross-Portal Browser Fixture
 
 on:
   push:
-    branches: [main, fix/ed-stamp-feedback-directory-query-20261209] # TEMP-DIAGNOSTIC
+    branches: [main]
     paths:
       - "tests/browser/**"
       - ".github/workflows/authenticated-governance-browser-fixture.yml"

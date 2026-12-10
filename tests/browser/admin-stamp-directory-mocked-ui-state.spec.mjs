@@ -92,7 +92,7 @@ async function selectStampFile(page) {
   await expect(page.getByRole("status")).toContainText("Ready to upload: fixture-ed-stamp.png");
 }
 
-test("ED stamp upload shows progress, sends the authenticated request, refreshes status and preview", async ({ page }) => {
+test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async ({ page }) => {
   let stored = false;
   const calls = [];
   await page.route("**/api/admin-profile/**", async route => {
@@ -133,7 +133,7 @@ test("ED stamp upload shows progress, sends the authenticated request, refreshes
   expect(calls.map(call => call.method + " " + call.path)).toContain("GET /api/admin-profile/stamp-image");
 });
 
-test("ED stamp upload displays a visible error when the Gateway refuses the upload", async ({ page }) => {
+test("MOCKED UI STATE ONLY: ED stamp upload displays a refusal message", async ({ page }) => {
   let postCalls = 0;
   await page.route("**/api/admin-profile/**", async route => {
     const request = route.request();

@@ -16,21 +16,42 @@ const safeId=v=>clean(v).replace(/[^A-Za-z0-9_-]/g,"-").slice(0,100);
 function roleValues(...values){return values.flatMap(v=>Array.isArray(v)?v:clean(v).split(",")).map(clean).filter(Boolean);}
 function activeRecord(r){return ["Active","Activated","Registered"].includes(clean(r?.status))||["Active","Activated","Registered"].includes(clean(r?.employmentStatus))||clean(r?.registrationStatus)==="Activated";}
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
- const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState("");
+ const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampDiagnosticsCopy,setStampDiagnosticsCopy]=useState("");
  const uid=auth.currentUser?.uid||user?.uid||"";
  const roles=roleValues(selectedAuthority,profile?.role,profile?.roles,profile?.assignedRoles,employee?.role,employee?.roles,employee?.assignedRoles);
  const isExecutive=roles.includes("Executive Director");
  const canEmployee=admin||isExecutive||roles.some(r=>["Director Finance and Administration","Director of Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"].includes(r));
  const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
  const permitted=canEmployee||canBoard;
+ const recordStampDiagnostic=entry=>setStampDiagnostics(items=>[...items,entry].slice(-20));
  const stampApi=async(action,{method="POST",body=null,contentType="application/octet-stream"}={})=>{
-   if(!auth.currentUser)throw new Error("Authentication is missing. Sign in again before managing the Executive Director stamp.");
-   let token;
-   try{token=await getIdToken(auth.currentUser);}catch{throw new Error("Your authentication token could not be refreshed. Sign in again and retry.");}
-   if(!token)throw new Error("Your authentication token is missing. Sign in again and retry.");
-   const response=await fetch(getGoogleDriveGatewayUrl()+"/api/admin-profile/"+action,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{})},body});
-   if(!response.ok){const failure=await response.json().catch(()=>({}));const error=new Error(failure.error||failure.message||("Stamp image request failed (HTTP "+response.status+")."));error.status=response.status;throw error;}
-   return response;
+   const started=performance.now();
+   const url=getGoogleDriveGatewayUrl()+"/api/admin-profile/"+action;
+   let authorizationSent=false;
+   const base={timestamp:new Date().toISOString(),method,url,authorizationHeaderSent:"no"};
+   try{
+     if(!auth.currentUser)throw new Error("Authentication is missing. Sign in again before managing the Executive Director stamp.");
+     let token;
+     try{token=await getIdToken(auth.currentUser);}catch{throw new Error("Your authentication token could not be refreshed. Sign in again and retry.");}
+     if(!token)throw new Error("Your authentication token is missing. Sign in again and retry.");
+     authorizationSent=true;
+     const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{})},body});
+     let responseBody="";
+     try{
+       const type=response.headers.get("content-type")||"";
+       responseBody=type.startsWith("image/")?"[binary image response; "+(response.headers.get("content-length")||"unknown")+" bytes]":(await response.clone().text()).slice(0,300);
+     }catch(error){responseBody="[response body unavailable: "+String(error?.message||error).slice(0,180)+"]";}
+     recordStampDiagnostic({...base,authorizationHeaderSent:"yes",status:response.status,elapsedMs:Math.round(performance.now()-started),responseBody,thrownError:null});
+     if(!response.ok){
+       let failure={};try{failure=JSON.parse(responseBody);}catch{}
+       const error=new Error(failure.error||failure.message||("Stamp image request failed (HTTP "+response.status+")."));
+       error.status=response.status;throw error;
+     }
+     return response;
+   }catch(error){
+     recordStampDiagnostic({...base,authorizationHeaderSent:authorizationSent?"yes":"no",status:error?.status??null,elapsedMs:Math.round(performance.now()-started),responseBody:"",thrownError:String(error?.message||error).replace(/Bearer\\s+\\S+/gi,"Bearer [REDACTED]").slice(0,300)});
+     throw error;
+   }
  };
  async function loadStampImage(){
    setStampError("");
@@ -177,6 +198,11 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
   {isExecutive&&<div className="panel"><div className="panel-header"><div><h2>Executive Director electronic stamp</h2><span>Manage the institutional stamp image used by document stamping.</span></div></div>
    <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" data-irpa-no-gate onChange={e=>{setStampFile(e.target.files?.[0]||null);setStampError("");setStampMessage(e.target.files?.[0]?"Ready to upload: "+e.target.files[0].name:"");}}/><small>Image type is verified by the Gateway from its file signature.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div></div>
    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button type="button" onClick={()=>manageStamp("upload")} disabled={stampBusy||!stampFile}>{stampBusy?(stampFile?"Uploading…":"Processing…"):"Upload / Replace"}</button><button type="button" className="secondary-button" onClick={loadStampImage} disabled={stampBusy}>View stored image</button><button type="button" className="secondary-button" onClick={()=>manageStamp("disable")} disabled={stampBusy||!stampExists||!stampEnabled}>Disable stamp</button><button type="button" className="secondary-button" onClick={()=>manageStamp("remove")} disabled={stampBusy||!stampExists}>Remove stamp</button></div>
+   <section aria-label="Stamp diagnostics" className="panel" style={{marginTop:14,border:"1px solid var(--border-color, #999)"}}>
+    <div className="panel-header"><div><h3>Stamp diagnostics</h3><span>Temporary Executive Director diagnostics. Authorization values are never displayed or copied.</span></div><button type="button" className="secondary-button" onClick={async()=>{try{await navigator.clipboard.writeText(JSON.stringify(stampDiagnostics,null,2));setStampDiagnosticsCopy("Diagnostics copied.");}catch(e){setStampDiagnosticsCopy("Copy failed: "+String(e?.message||e));}}} disabled={!stampDiagnostics.length}>Copy</button></div>
+    {stampDiagnostics.length? <pre aria-live="polite" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:320,overflow:"auto",fontSize:12}}>{JSON.stringify(stampDiagnostics,null,2)}</pre>:<p>No stamp requests recorded yet. Upload or retrieve the stored stamp to capture a request.</p>}
+    {stampDiagnosticsCopy&&<small role="status">{stampDiagnosticsCopy}</small>}
+   </section>
    {stampPreview&&<div style={{marginTop:14}}><img src={stampPreview} alt="Stored Executive Director stamp" style={{display:"block",maxWidth:260,maxHeight:160,objectFit:"contain",border:"1px solid var(--border-color, #ccc)",padding:8,borderRadius:8}}/></div>}
    {stampError&&<div className="error-message action-feedback" role="alert">{stampError}</div>}{stampMessage&&<div className="success-message action-feedback" role="status">{stampMessage}</div>}
   </div>}
