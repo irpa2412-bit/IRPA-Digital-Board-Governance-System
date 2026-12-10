@@ -201,7 +201,8 @@ export default function EmailSigningReadOnlyPage({token}){
   setLeftSession(true);
  }
  async function revoke(){
-  if(!record||record.signer?.status!=="Pending"||signingClosed)return;
+  if(!record)return;
+  if(signingClosed||record.signer?.status==="Signed"){setError("The Gateway does not permit revoking a signing action after your signature has been recorded. Contact the document owner; the signed record cannot be revoked from this invitation.");return;}
   if(!window.confirm("Revoke this signing request? Your signature will not be submitted, and the envelope will be marked declined."))return;
   setRevoking(true);setError("");setSuccess("");
   try{
@@ -272,7 +273,7 @@ export default function EmailSigningReadOnlyPage({token}){
      <strong>Ready-to-submit requirements</strong>
      {missingRequirements.length>0?<ul style={{margin:"8px 0",paddingLeft:20}}>{missingRequirements.map((item,index)=><li key={index}>{item}</li>)}</ul>:<p style={{margin:"8px 0"}}>All required fields, signer name and consent are complete.</p>}
      <button type="button" disabled={!canSubmit} onClick={submit} style={{...buttonStyle,background:"#166534",opacity:canSubmit?1:0.5}}>{submitting?"Submitting…":"Submit"}</button>
-     <button type="button" disabled={revoking||submitting||record.signer?.status!=="Pending"} onClick={revoke} style={{...buttonStyle,background:"#991b1b",marginLeft:8,opacity:(revoking||submitting)?0.5:1}}>{revoking?"Revoking…":"Revoke"}</button>
+     <button type="button" disabled={revoking||submitting} onClick={revoke} style={{...buttonStyle,background:"#991b1b",marginLeft:8,opacity:(revoking||submitting)?0.5:1}}>{revoking?"Revoking…":"Revoke"}</button>
     </section>
     {signingClosed&&!revoked&&<div role="status" style={{marginTop:14,padding:12,background:"#dcfce7",borderRadius:8}}><p>This signing action is closed. No further submission is available through this invitation.</p><p>{copySent?"The completed signed copy has been sent to the document owner and signing participants.":"Your signature was recorded. The final signed copy will be distributed after all required signing actions are complete."}</p><button type="button" onClick={leaveSigningSession} style={buttonStyle}>Leave</button></div>}
     {revoked&&<p role="status" style={{marginTop:14}}>The invitation is revoked and cannot be used again.</p>}
