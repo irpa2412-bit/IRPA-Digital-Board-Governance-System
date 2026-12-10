@@ -46,7 +46,7 @@ test("Signature Recovery refresh makes two fresh authenticated requests on a mob
     const manifestResponse = await fetch(manifestLink.href, { cache: "no-store" });
     if (!manifestResponse.ok) return { display: null, workerState: null };
     const manifest = await manifestResponse.json();
-    const registration = await navigator.serviceWorker.ready;
+    const registration = await globalThis.navigator.serviceWorker.ready;
     return { display: manifest.display || null, workerState: registration.active?.state || null };
   });
   expect(pwaState.display).toBe("standalone");
@@ -77,13 +77,13 @@ test("PWA worker activates the deployed build and removes the previous shell cac
   await page.goto("/");
   const result = await page.evaluate(async () => {
     const oldCache = "irpa-dbgs-shell-old-deploy-fixture";
-    await caches.open(oldCache);
-    const registration = await navigator.serviceWorker.register("/sw.js?v=new-deploy-fixture", { scope: "/", updateViaCache: "none" });
+    await globalThis.caches.open(oldCache);
+    const registration = await globalThis.navigator.serviceWorker.register("/sw.js?v=new-deploy-fixture", { scope: "/", updateViaCache: "none" });
     await registration.update();
     const deadline = Date.now() + 20000;
     while (Date.now() < deadline) {
-      const current = await navigator.serviceWorker.getRegistration("/");
-      const cacheKeys = await caches.keys();
+      const current = await globalThis.navigator.serviceWorker.getRegistration("/");
+      const cacheKeys = await globalThis.caches.keys();
       if (
         current?.active?.scriptURL.includes("new-deploy-fixture") &&
         current.active.state === "activated" &&
@@ -91,11 +91,11 @@ test("PWA worker activates the deployed build and removes the previous shell cac
       ) break;
       await new Promise(resolve => setTimeout(resolve, 100));
     }
-    const current = await navigator.serviceWorker.getRegistration("/");
+    const current = await globalThis.navigator.serviceWorker.getRegistration("/");
     return {
       activeScript: current?.active?.scriptURL || "",
-      oldCachePresent: (await caches.keys()).includes(oldCache),
-      newCachePresent: (await caches.keys()).includes("irpa-dbgs-shell-20261126-refresh-pwa-1")
+      oldCachePresent: (await globalThis.caches.keys()).includes(oldCache),
+      newCachePresent: (await globalThis.caches.keys()).includes("irpa-dbgs-shell-20261126-refresh-pwa-1")
     };
   });
   expect(result.activeScript).toContain("new-deploy-fixture");
