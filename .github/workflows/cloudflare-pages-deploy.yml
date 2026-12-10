@@ -62,7 +62,7 @@ jobs:
           console.log("Validated shared release config: frontend V2=true; Gateway V2=true, mode=all-users, canaryCount=0.");
           NODE
 
-      - name: Verify production Gateway health before frontend release
+      - name: Wait for Gateway all-users health before frontend release
         id: gateway-preflight
         env:
           GIT_SHA: ${{ github.sha }}
