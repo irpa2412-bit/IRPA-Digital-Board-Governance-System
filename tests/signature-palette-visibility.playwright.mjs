@@ -53,7 +53,7 @@ async function assertDockDoesNotCoverPdf(page,fieldTestId){
  assert.equal(await backdrop.evaluate(el=>getComputedStyle(el).position),"fixed","modal backdrop must cover the viewport");
  const backdropEdges=await backdrop.evaluate(el=>{const s=getComputedStyle(el);return [s.top,s.right,s.bottom,s.left]});
  assert.deepEqual(backdropEdges,["0px","0px","0px","0px"],"modal backdrop must cover the full viewport");
- const fieldHit=await field.evaluate(el=>{const r=el.getBoundingClientRect();const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {isField:!!top&&(top===el||el.contains(top)),blockedByModal:!!top&&Boolean(top.closest('[role="dialog"],[role="presentation]'))}});
+ const fieldHit=await field.evaluate(el=>{const r=el.getBoundingClientRect();const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {isField:!!top&&(top===el||el.contains(top)),blockedByModal:!!top&&Boolean(top.closest('[role="dialog"],[role="presentation"]'))}});
  assert.equal(fieldHit.isField,false,"modal backdrop must prevent interaction with the underlying signing field");
  assert.equal(fieldHit.blockedByModal,true,"the backdrop or dialog must receive hits instead of background controls");
  assert.equal(await dock.getByRole("button",{name:"Cancel",exact:true}).isVisible(),true,"Cancel must remain visible inside the modal");
