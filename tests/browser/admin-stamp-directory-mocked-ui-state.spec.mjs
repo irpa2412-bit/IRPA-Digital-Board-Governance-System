@@ -68,28 +68,15 @@ async function signInAsExecutiveDirector(page) {
 }
 
 async function confirmPersonnelTrialGate(page) {
-  // The personnel environment gate is conditional: some isolated fixture sessions
-  // already have a selected environment and correctly render no dialog.
-  const gate = page.getByRole("dialog", { name: "Confirm this portal’s data environment" });
+  // The gate's stable contract is its data attribute, not its accessible-name computation.
+  // A fresh isolated browser session intentionally opens it before stamp and directory actions.
+  const gate = page.locator("[data-irpa-field-gate]");
   if (await gate.count() === 0) return;
   await expect(gate).toBeVisible();
-  await gate.getByRole("radio", { name: "Members, employees and personnel" }).check();
-  await gate.getByRole("radio", { name: "Trial data — testing and demonstrations" }).check();
+  await gate.locator('input[name="irpa-data-type"][value="personnel"]').check();
+  await gate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
   await gate.getByRole("button", { name: "Confirm environment and continue" }).click();
   await expect(gate).toHaveCount(0);
-}
-
-async function selectStampFile(page) {
-  const input = page.locator('input[type="file"][accept*="image/png"]');
-  const chooserPromise = page.waitForEvent("filechooser");
-  await input.click();
-  const chooser = await chooserPromise;
-  await chooser.setFiles({
-    name: "fixture-ed-stamp.png",
-    mimeType: "image/png",
-    buffer: stampPng
-  });
-  await expect(page.getByRole("status")).toContainText("Ready to upload: fixture-ed-stamp.png");
 }
 
 test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async ({ page }) => {
