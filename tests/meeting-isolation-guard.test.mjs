@@ -611,6 +611,7 @@ guardTest("PDF worker repair isolation exception is restricted to its exact PR b
     "docs/portal-protection/records/meeting-portal.json",
     "docs/portal-protection/windows/meeting-portal.json",
     "src/pages/SignaturePlatform.jsx",
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
     "tests/browser/authenticated-governance-regression.spec.mjs",
     "tests/browser/signature-recovery-pwa.spec.mjs",
     "tests/browser/upload-production-bundle.spec.mjs",
