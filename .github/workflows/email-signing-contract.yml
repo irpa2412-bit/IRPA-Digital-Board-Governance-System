@@ -43,6 +43,8 @@ jobs:
         run: node --test drive-gateway/tests/signature-recovery.test.mjs drive-gateway/tests/production-crypto-integration.test.mjs
       - name: Run signature distribution and signer-session regressions
         run: node --test drive-gateway/tests/signature-distribution.test.mjs
+      - name: Run completed signed-document My Documents delivery regressions
+        run: node --test drive-gateway/tests/signature-personal-copy-mirror-order.test.mjs drive-gateway/tests/signature-mirror-completion.test.mjs
       - name: Run forwarded email signer name matching regressions
         run: node --test drive-gateway/tests/forwarded-email-signer-name-match.test.mjs
       - name: Install frontend dependencies
