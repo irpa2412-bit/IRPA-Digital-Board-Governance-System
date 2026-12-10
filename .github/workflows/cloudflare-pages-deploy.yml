@@ -60,39 +60,59 @@ jobs:
           console.log("Validated shared release config: frontend V2=true; Gateway V2=true, mode=all-users, canaryCount=0.");
           NODE
 
-      - name: Wait for Gateway all-users health before frontend release
+      - name: Verify production Gateway health before frontend release
         id: gateway-preflight
         env:
           GIT_SHA: ${{ github.sha }}
+          EVENT_BEFORE: ${{ github.event.before }}
         shell: bash
         run: |
           set -euo pipefail
+          # A frontend-only repair must not require redeploying an unchanged Gateway.
+          # If Gateway code or its release contract changed in this push, require the
+          # exact same-commit all-users deployment. Otherwise verify the live production
+          # Gateway is healthy and already satisfies the all-users release contract.
+          if [[ "$EVENT_BEFORE" =~ ^[0-9a-f]{40}$ ]]; then
+            changed_paths="$(git diff --name-only "$EVENT_BEFORE" "$GIT_SHA" -- drive-gateway config/documents-pathway-release.json .github/workflows/cloudflare-gateway-deploy.yml)"
+          elif git rev-parse -q --verify 'HEAD^' >/dev/null; then
+            changed_paths="$(git diff --name-only HEAD^ HEAD -- drive-gateway config/documents-pathway-release.json .github/workflows/cloudflare-gateway-deploy.yml)"
+          else
+            changed_paths="unknown"
+          fi
+          gateway_changed=false
+          [[ -z "$changed_paths" ]] || gateway_changed=true
+          echo "gateway_changed=$gateway_changed" >> "$GITHUB_OUTPUT"
+          echo "Gateway-related paths changed: $gateway_changed"
+          if [[ -n "$changed_paths" ]]; then printf '%s\n' "$changed_paths"; fi
+
           deadline=$((SECONDS + 300))
           attempt=0
           while (( SECONDS < deadline )); do
             attempt=$((attempt + 1))
             status="$(curl --silent --show-error --max-time 10 --output "$RUNNER_TEMP/gateway-release-health.json" --write-out '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health 2>/dev/null || true)"
             if [[ "$status" == "200" ]]; then
-              result="$(node -e '
-                const h=require(process.argv[1]);
-                if(h.ok!==true||h.environment==="staging")process.exit(2);
-                if(h.commit===process.env.GIT_SHA&&h.documentPathwayV2Enabled===false)process.exit(3);
-                if(h.commit===process.env.GIT_SHA&&h.documentPathwayV2Enabled===true&&h.documentPathwayV2Mode==="all-users"&&h.documentPathwayV2CanaryCount===0)process.exit(0);
-                process.exit(1);
-              ' "$RUNNER_TEMP/gateway-release-health.json" 2>/dev/null && echo ready || echo wait || true)"
-              if [[ "$result" == "ready" ]]; then
-                node -e 'const h=require(process.argv[1]);console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},expected:{commit:process.env.GIT_SHA,V2:true,mode:"all-users",canaryCount:0}}));' "$RUNNER_TEMP/gateway-release-health.json"
+              if GATEWAY_CHANGED="$gateway_changed" node - "$RUNNER_TEMP/gateway-release-health.json" <<'NODE'
+          const fs = require("node:fs");
+          const h = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (h.ok !== true || h.environment === "staging" || !h.commit) process.exit(2);
+          if (h.documentPathwayV2Enabled !== true ||
+              h.documentPathwayV2Mode !== "all-users" ||
+              h.documentPathwayV2CanaryCount !== 0) process.exit(3);
+          if (process.env.GATEWAY_CHANGED === "true" && h.commit !== process.env.GIT_SHA) process.exit(4);
+          console.log(JSON.stringify({
+            verified: {commit:h.commit,environment:h.environment,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},
+            expectedCommit: process.env.GATEWAY_CHANGED === "true" ? process.env.GIT_SHA : "existing healthy production Gateway",
+            gatewayChanged: process.env.GATEWAY_CHANGED === "true"
+          }));
+          NODE
+              then
                 exit 0
               fi
-              if node -e 'const h=require(process.argv[1]);if(h.commit===process.env.GIT_SHA&&h.documentPathwayV2Enabled===false)process.exit(0);process.exit(1);' "$RUNNER_TEMP/gateway-release-health.json" 2>/dev/null; then
-                echo "FAIL: Gateway release commit is already rolled back; frontend deployment is stopped."
-                exit 1
-              fi
             fi
-            echo "Gateway health attempt $attempt: HTTP $status; waiting for expected commit=$GIT_SHA, V2=true, mode=all-users, canaryCount=0."
+            echo "Gateway health attempt $attempt: HTTP $status; waiting for healthy production Gateway and all-users release state."
             sleep 15
           done
-          echo "FAIL: Gateway did not reach the expected all-users health state within 5 minutes."
+          echo "FAIL: Gateway did not reach the required healthy production all-users state within 5 minutes."
           exit 1
 
       - name: Setup Node.js
