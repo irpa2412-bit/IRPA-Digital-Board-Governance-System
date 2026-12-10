@@ -91,7 +91,7 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
     const assignedSigner=(envelope.signers||[]).find(x=>(x.uid&&x.uid===signer.uid)||(x.email&&x.email===signer.email));
     const signerCopy=(completion.files||[]).find(file=>(file?.kind==="signer-copy"&&file.signerId===(assignedSigner?.id||""))||(file?.kind==="owner-copy"&&clean(envelope.createdBy)===clean(signer.profileUid||signer.uid)));
     const signerArchiveUrl=signerCopy?.id?"https://drive.google.com/file/d/"+encodeURIComponent(signerCopy.id)+"/view":null;
-    const signatureRecordId="gateway-"+envelopeId+"-"+clean(signer.profileUid||signer.uid||assignedSigner?.id||signer.email);
+    const signatureRecordId="gateway-"+envelopeId+"-"+clean(signer.uid||assignedSigner?.id||signer.email);
     await updateDocument("signatures/"+signatureRecordId,{
       envelopeId,ownerUid:clean(envelope.createdBy),documentId:clean(existing.documentId||envelope.documentId),
       recordOrigin:existing.recordOrigin||"PRODUCTION",trialData:existing.trialData===true,
