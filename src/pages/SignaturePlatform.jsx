@@ -16,9 +16,9 @@ import{readWorkflowContext}from"../firebase/workflowLinks";
 import{renderPdfPageToCanvas,describePdfPageError}from"../utils/pdfPageRendering.mjs";
 import{signatureFieldFromPointer}from"../utils/signatureFieldCoordinates.mjs";
 import*as pdfjsLib from"pdfjs-dist";
-import pdfWorker from"pdfjs-dist/build/pdf.worker.min.mjs?url";
+import PdfWorker from"pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
 
-pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
+pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
 
 const TYPES=["Signature","Initials","Date","Name","Title","Text","Number","Comment","Remarks","Checkbox"];const TYPE_LABELS={Signature:"Signature",Initials:"Initials",Date:"Date & Time",Name:"Name",Title:"Title",Text:"Text",Number:"Number",Comment:"Comment",Remarks:"Remarks",Checkbox:"Checkbox"};
 const COLORS={Signature:"#6d5dfc",Initials:"#7c3aed",Date:"#0891b2",Name:"#2563eb",Title:"#1d4ed8",Text:"#0f766e",Number:"#db2777",Comment:"#0284c7",Remarks:"#ea580c",Checkbox:"#b45309"};
