@@ -127,7 +127,7 @@ test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async (
   // after the click so the gate can replay the pending upload action.
   await confirmPersonnelTrialGate(page);
   await expect(page.getByText("Uploading stamp image…", { exact: true })).toBeVisible();
-  await expect(upload).toHaveText("Uploading…");
+  await expect(page.getByRole("button", { name: "Uploading…" })).toBeVisible();
   await expect(page.getByText("Stamp image uploaded, stored and enabled. Preview refreshed.", { exact: true })).toBeVisible({ timeout: 15000 });
   const statusField = page.getByText("Stored stamp status", { exact: true }).locator("..");
   await expect(statusField).toContainText("Enabled");
