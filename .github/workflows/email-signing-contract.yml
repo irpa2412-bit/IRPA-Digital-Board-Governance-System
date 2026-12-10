@@ -33,6 +33,8 @@ jobs:
         run: node --test drive-gateway/tests/email-signing-contract.test.mjs
       - name: Run email signer review and submission navigation regression
         run: node --test tests/email-signing-review-navigation.test.mjs
+      - name: Install frontend dependencies
+        run: npm ci
       - name: Install Chromium for mocked email-signing browser matrix
         run: |
           npm install --no-save --package-lock=false playwright
@@ -51,8 +53,6 @@ jobs:
         run: node --test drive-gateway/tests/signature-distribution.test.mjs
       - name: Run forwarded email signer name matching regressions
         run: node --test drive-gateway/tests/forwarded-email-signer-name-match.test.mjs
-      - name: Install frontend dependencies
-        run: npm ci
       - name: Run Signature Pathway Self-Test session-safety regression
         run: npm run test:signature-self-test
       - name: Run seven-portal protection smoke tests
