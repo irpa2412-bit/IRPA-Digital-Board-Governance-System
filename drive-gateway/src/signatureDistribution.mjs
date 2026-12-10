@@ -27,6 +27,14 @@ function recipientsFor(envelope) {
     });
   };
   const ownerUid = envelope.createdBy || envelope.createdByUid || envelope.ownerUid || null;
+  const signers = Array.isArray(envelope.signers) ? envelope.signers : [];
+  const ownerIsOnlySigner = signers.length === 1
+    && signers[0]?.identityType === "account"
+    && Boolean(ownerUid)
+    && (signers[0]?.uid === ownerUid || signers[0]?.profileUid === ownerUid);
+  // An owner signing their own one-person envelope completes it in the portal.
+  // There is no external recipient to notify and no completion email is sent.
+  if (ownerIsOnlySigner) return recipients;
   add(
     envelope.ownerEmail || envelope.createdByEmail,
     envelope.ownerName,
@@ -34,7 +42,7 @@ function recipientsFor(envelope) {
     "Document Owner",
     "owner:" + String(ownerUid || envelope.id || "document-owner")
   );
-  (envelope.signers || []).forEach((signer, index) => {
+  signers.forEach((signer, index) => {
     if (!signer || isRevokedSigner(signer)) return;
     const signerId = clean(signer.id) || "position-" + String(index + 1);
     add(

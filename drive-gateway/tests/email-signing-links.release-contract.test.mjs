@@ -33,11 +33,11 @@ test("email-link routes return only the invited signer's assigned fields and con
 test("external guest signing page is routed before account authentication and submits through the token-only Gateway path",()=>{
   assert.match(app,/emailSignToken/);
   assert.ok(app.indexOf("emailSigningToken=params.get")<app.indexOf("if(!user)return <AuthScreen/>"));
-  assert.match(page,/Complete document review/);
+  assert.match(page,/Document viewer/);
   assert.ok(page.includes("pdfjsLib.getDocument({data:bytes.slice()})"));
   assert.match(page,/STAMP APPLIED/);
-  assert.match(page,/Review complete document and signature placement/);
-  assert.match(page,/You may still revoke this request/);
+  assert.match(page,/Open and scroll the PDF whenever you wish/);
+  assert.match(page,/The Gateway does not permit revoking a signing action after your signature has been recorded/);
   assert.match(page,/Your declaration for this document/);
   assert.match(page,/Submit/);
   assert.match(page,/Revoke/);
@@ -87,24 +87,22 @@ test("PDF.js receives independent byte buffers for the signing viewer and owner 
   assert.ok(portal.includes("pdfjsLib.getDocument({data:bytes.slice()}).promise"));
   assert.ok(page.includes("pdfjsLib.getDocument({data:bytes.slice()})"));
 });
-test("signer must review the rendered document and applied stamps before submit or revoke",()=>{
-  assert.match(page,/Review complete document and signature placement/);
-  assert.match(page,/Final review — signature not yet submitted/);
-  assert.match(page,/Navigate through every page above/);
-  assert.match(page,/Your signature has not been submitted yet/);
+test("PDF viewing is optional and signer submission depends on assigned required fields",()=>{
+  assert.doesNotMatch(page,/reviewMode|canReview|enterReview|Review complete document and signature placement/);
+  assert.match(page,/Open and scroll the PDF whenever you wish/);
+  assert.match(page,/You may retry rendering; required field completion is tracked independently/);
+  assert.match(page,/The document preview is not currently available/);
+  assert.match(page,/const incomplete=fields\.filter\(field=>field\.required&&!complete\(field\)\)/);
+  assert.match(page,/const canSubmit=Boolean\(sessionActive&&signingToken\)&&missingRequirements\.length===0&&!submitting/);
+  assert.match(page,/Complete all required assigned fields before submitting/);
   assert.match(page,/result.status==="CompletionFailed"/);
   assert.match(page,/Do not submit again/);
   assert.match(page,/finalizationFailed/);
-  assert.match(page,/record.signer\?\.status!=="Pending"/);
-  assert.match(page,/Changes to assigned fields update this preview/);
   assert.match(page,/data-signing-field-id=/);
-  assert.match(page,/scrollIntoView\(\{behavior:"smooth",block:"center",inline:"center"\}\)/);
   assert.match(page,/type:"field-applications",value:"confirmed"/);
-  assert.match(page,/Submit will be rejected until all are completed/);
   assert.match(page,/Complete all required assigned fields before submitting/);
-  assert.doesNotMatch(page,/incomplete.length>0\|\|/);
-  assert.doesNotMatch(page,/Return to editing/);
-  assert.ok(!page.includes("disabled={reviewMode||signingClosed}"));
+  assert.doesNotMatch(page,/disabled=\{[^}]*pageRendered/);
+  assert.doesNotMatch(page,/disabled=\{[^}]*reviewMode/);
   assert.match(signing,/email_link\.revoked_by_signer/);
   assert.match(signing,/emailLinkStatus="revoked"/);
   assert.match(signing,/value.length>120000/);
