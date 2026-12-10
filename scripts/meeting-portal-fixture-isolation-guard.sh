@@ -136,6 +136,7 @@ const allowed = new Set([
   "src/firebase/signatureStorage.js",
   "src/firebase/signatureWorkflowPolicy.js",
   "src/pages/SignaturePlatform.jsx",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
   "src/styles/signature-portal.css",
   "tests/signature-workflow-policy.test.mjs",
   "tests/signature-palette-signer-management.test.mjs",
