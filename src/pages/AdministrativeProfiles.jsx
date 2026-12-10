@@ -31,6 +31,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    const base={diagnosticId,timestamp:new Date().toISOString(),method,url,authorizationHeaderSent:"no",status:"pending",elapsedMs:0,responseBody:"",thrownError:null};
    setStampDiagnostics(items=>[...items,base].slice(-20));
    const updateDiagnostic=patch=>setStampDiagnostics(items=>items.map(item=>item.diagnosticId===diagnosticId?{...item,...patch}:item));
+   const pendingTimer=window.setTimeout(()=>updateDiagnostic({status:"pending >15s",elapsedMs:Math.round(performance.now()-started)}),15000);
    try{
      if(!auth.currentUser)throw new Error("Authentication is missing. Sign in again before managing the Executive Director stamp.");
      let token;
@@ -39,6 +40,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      authorizationSent=true;
      updateDiagnostic({authorizationHeaderSent:"yes"});
      const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{})},body});
+     window.clearTimeout(pendingTimer);
      let responseBody="";
      try{
        const type=response.headers.get("content-type")||"";
@@ -52,6 +54,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      }
      return response;
    }catch(error){
+     window.clearTimeout(pendingTimer);
      updateDiagnostic({authorizationHeaderSent:authorizationSent?"yes":"no",status:error?.status??null,elapsedMs:Math.round(performance.now()-started),thrownError:String(error?.message||error).replace(/Bearer\\s+\\S+/gi,"Bearer [REDACTED]").slice(0,300)});
      throw error;
    }
