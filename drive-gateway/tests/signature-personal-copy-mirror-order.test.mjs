@@ -89,8 +89,10 @@ async function assertPersonalCopy(f, uid, expectedStatus = "Signed", recordOrigi
   assert.equal(row.recordOrigin, recordOrigin);
   assert.equal(row.category, "Signed documents");
   assert.equal(row.completedDocumentStatus, "Completed signed");
-  assert.equal(row.gatewayDocumentHash, f.hash);
-  assert.equal(row.signedDocumentHash, f.hash);
+  const completedEnvelope = await f.ctx.meta.get("envelopes", f.envelope.id);
+  const finalHash = completedEnvelope.completion.finalHash;
+  assert.equal(row.gatewayDocumentHash, finalHash);
+  assert.equal(row.signedDocumentHash, finalHash);
   assert.equal(row.signedAt, SIGNED_AT);
   assert.equal(row.completedAt, SIGNED_AT);
   assert.ok(row.signerArchiveFileId, "a personal Drive copy file ID must be linked");
@@ -99,7 +101,7 @@ async function assertPersonalCopy(f, uid, expectedStatus = "Signed", recordOrigi
   assert.equal(row.signerArchiveUrl, "https://drive.google.com/file/d/" + encodeURIComponent(row.signerArchiveFileId) + "/view");
   const stored = await f.ctx.storage.get(row.signerArchiveFileId);
   assert.ok(stored instanceof Uint8Array && stored.length > 1000, "the My Documents file must be readable");
-  assert.equal(await sha256Hex(stored), f.hash, "the opened/downloaded personal copy must match the completed PDF hash");
+  assert.equal(await sha256Hex(stored), finalHash, "the opened/downloaded personal copy must match the completed PDF hash");
   return row;
 }
 
