@@ -24,7 +24,8 @@ const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAA
 
 test("accepts DOCX only and explains legacy DOC rejection", () => {
   assert.equal(assertDocxUpload("minute.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"), true);
-  assert.throws(() => assertDocxUpload("minute.doc", "application/msword"), /Save as \.docx/);
+  assert.equal(assertDocxUpload("minute.docx", "application/octet-stream"), true);
+  assert.throws(() => assertDocxUpload("minute.doc", "application/msword"), error => error.message === "Legacy .doc files are not supported. Save as .docx.");
 });
 
 test("finds an anchor split across adjacent Word runs in a table", async () => {

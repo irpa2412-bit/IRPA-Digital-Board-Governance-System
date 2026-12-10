@@ -355,7 +355,11 @@
       "src/pages/AuthorizationWorkflow.jsx",
       "src/firebase/authorizationWorkflow.js",
       "src/firebase/workflowLinks.js",
-      "src/components/SharedDocumentUpload.jsx"
+      "src/components/SharedDocumentUpload.jsx",
+      "src/firebase/signaturePlatform.js",
+      "src/firebase/signatureStorage.js",
+      "src/pages/SignaturePlatform.jsx",
+      "src/pages/EmailSigningReadOnlyPage.jsx"
     ],
     "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.",
     "prohibitedChanges": [

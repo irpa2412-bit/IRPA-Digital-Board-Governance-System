@@ -519,9 +519,9 @@ test("primary administrator custom claim signs in and reaches every registered p
 async function signInDocumentsFixture(page) {
   await page.setViewportSize({width:1440,height:900});
   await page.addInitScript(() => {
-    sessionStorage.setItem("irpaDataEnvironment","TRIAL");
-    sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
-    sessionStorage.setItem("irpaActualDataAccessVerified","false");
+    globalThis.sessionStorage.setItem("irpaDataEnvironment","TRIAL");
+    globalThis.sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
+    globalThis.sessionStorage.setItem("irpaActualDataAccessVerified","false");
   });
   await page.goto("/?adminModule=Documents");
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);

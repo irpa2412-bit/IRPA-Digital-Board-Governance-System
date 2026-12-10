@@ -37,7 +37,8 @@
       "src/components/SharedDocumentUpload.jsx",
       "src/styles/portal-readability-standard.css",
       "src/firebase/auth.js",
-      "src/styles/tokens.css"
+      "src/styles/tokens.css",
+      "src/firebase/signaturePlatform.js"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility.",
     "prohibitedChanges": [
@@ -540,6 +541,45 @@
         "productionDeployment": "NOT_AUTHORIZED",
         "liveDeliveryVerification": "NOT_RUN"
       }
+    },
+    {
+      "changeId": "native DOCX signing, PR #1147",
+      "status": "owner-approved-scope-amendment",
+      "approvedAt": "2026-12-09T06:01:35Z",
+      "ownerDecision": "Integrate native DOCX tag mapping and signing into the authenticated Signature Portal signing lifecycle while preserving existing PDF behavior, authentication and immutable audit evidence.",
+      "approvedScope": {
+        "files": [
+          "src/pages/SignaturePlatform.jsx",
+          "drive-gateway/src/docxSigning.mjs",
+          "drive-gateway/src/signing.mjs",
+          "drive-gateway/src/router.mjs",
+          "drive-gateway/src/index.js"
+        ],
+        "anchors": [
+          "[[SIGN:Role]]",
+          "[[DATE:Role]]",
+          "[[INITIAL:Role]]"
+        ],
+        "integrity": "Verify the currently stored DOCX SHA-256 before every signer mutation; store each new immutable document version and SHA-256; chain docVersion, prevHash and newHash into the existing hash-chained signing audit."
+      },
+      "invariants": [
+        "PDF signing routes and behavior remain unchanged.",
+        "No Firestore rules, Gateway authorization, existing envelopes, signers, profiles or unrelated portal files are changed.",
+        "No existing signature, signer record, audit event, stored source hash, or archived object is overwritten or deleted.",
+        "All DOCX mutations occur only after authenticated signer validation and stored-hash verification."
+      ],
+      "files": [
+        "src/pages/SignaturePlatform.jsx",
+        "drive-gateway/src/docxSigning.mjs",
+        "drive-gateway/src/signing.mjs",
+        "drive-gateway/src/router.mjs",
+        "drive-gateway/src/index.js"
+      ],
+      "workerRoutes": [
+        "GET /api/documents/:documentId/docx",
+        "GET /api/envelopes/:envelopeId/completed-document.docx",
+        "POST /api/envelopes"
+      ]
     }
   ],
   "activeAmendment": {

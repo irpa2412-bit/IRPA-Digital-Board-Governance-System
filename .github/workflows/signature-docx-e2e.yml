@@ -1,9 +1,26 @@
 name: Signature DOCX end-to-end
 on:
+  push:
+    branches:
+      - main
+      - fix/signature-docx-preview-20261208
+    paths:
+      - "drive-gateway/**"
+      - "src/pages/SignaturePlatform.jsx"
+      - "src/pages/EmailSigningReadOnlyPage.jsx"
+      - "src/firebase/signatureStorage.js"
+      - "src/firebase/signaturePlatform.js"
+      - "tests/email-signing-review-navigation.test.mjs"
+      - "tests/signature-field-assignment-setup.test.mjs"
+      - ".github/workflows/signature-docx-e2e.yml"
   pull_request:
     paths:
       - "drive-gateway/**"
       - "src/pages/SignaturePlatform.jsx"
+      - "src/pages/EmailSigningReadOnlyPage.jsx"
+      - "src/firebase/signatureStorage.js"
+      - "tests/email-signing-review-navigation.test.mjs"
+      - "tests/signature-field-assignment-setup.test.mjs"
       - ".github/workflows/signature-docx-e2e.yml"
   workflow_dispatch:
 permissions:
@@ -12,7 +29,7 @@ jobs:
   signature-docx-e2e:
     name: signature-docx-e2e
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,5 +41,7 @@ jobs:
       - name: Install Cloudflare Worker dependencies without mutating lockfiles
         working-directory: drive-gateway
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Run DOCX signing package and regression tests
-        run: node --test drive-gateway/tests/docx-signing.test.mjs
+      - name: Run DOCX package, tamper, immutable-version, upload and authenticated signing regressions
+        run: node --test drive-gateway/tests/docx-signing.test.mjs drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs drive-gateway/tests/upload-docx-stamp.test.mjs
+      - name: Run PDF-only and DOCX email-link review regressions
+        run: node --test tests/email-signing-review-navigation.test.mjs tests/signature-field-assignment-setup.test.mjs

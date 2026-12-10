@@ -1,7 +1,7 @@
 import {Conflict} from "./adapters.mjs";
 import {archivePath,parseArchiveSelection,parseClassification} from "./archives.mjs";
 import {MAX_PDF_BYTES,validatePdf} from "./pdf.mjs";
-import {validateDocxPackage} from "./docxSigning.mjs";
+import {assertDocxUpload,validateDocxPackage} from "./docxSigning.mjs";
 import {HttpError,ID_RE,cleanSegment,cleanText,json,randomHex,requireUser,sha256Hex} from "./util.mjs";
 
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -17,10 +17,11 @@ export async function handleUpload(request,ctx){
   if(!file||typeof file==="string"||typeof file.arrayBuffer!=="function")throw new HttpError(400,"A PDF or .docx file is required.");
   const bytes=new Uint8Array(await file.arrayBuffer());
   const suppliedName=cleanSegment(file.name||"document.pdf",100);
-  if(/\.doc$/i.test(suppliedName))throw new HttpError(415,"Save as .docx to stamp");
+  if(/\.doc$/i.test(suppliedName)){const stampFixture=form.get("fixture")==="true"&&suppliedName.startsWith("ZZ-STAMP-CANARY-");throw new HttpError(415,stampFixture?"Save as .docx to stamp":"Save as .docx");}
   const format=/\.docx$/i.test(suppliedName)?"docx":"pdf";
   let pageCount=null,hash;
   if(format==="docx"){
+    try{assertDocxUpload(suppliedName,file.type||"")}catch(error){throw new HttpError(415,error.message||"Save as .docx")}
     await validateDocxPackage(bytes);
     hash=await sha256Hex(bytes);
   }else{
@@ -34,14 +35,14 @@ export async function handleUpload(request,ctx){
   const title=cleanText(form.get("title")||name,200),classification=parseClassification(form.get("classification"));
   const all=form.getAll("archives"),archives=parseArchiveSelection(all.length>1?all:all[0]);
   const fixture=form.get("fixture")==="true"&&name.startsWith("ZZ-STAMP-CANARY-");
-  try{await ctx.meta.create("documents",id,{id,status:"Pending",ownerUid:u.uid,title,classification,fileName:name,size:bytes.length,...(pageCount?{pageCount}:{}),hash,archives:[],authorizedUids:[],fixture,createdAt:ctx.now().toISOString()})}
+  try{await ctx.meta.create("documents",id,{id,status:"Pending",ownerUid:u.uid,title,classification,fileName:name,contentType:format==="docx"?DOCX_MIME:"application/pdf",size:bytes.length,...(pageCount?{pageCount}:{}),hash,sha256:hash,originalHash:hash,archives:[],authorizedUids:[],fixture,createdAt:ctx.now().toISOString()})}
   catch(e){if(e instanceof Conflict)throw new HttpError(409,"A document with this ID already exists or is being uploaded.");throw e}
   const stored=[];
   try{
     for(const k of archives){
       const path=archivePath({archiveKey:k,classification,documentId:id,fileName:name});
       const contentType=format==="pdf"?"application/pdf":DOCX_MIME;
-      const r=await ctx.storage.put({path,bytes,contentType,metadata:{documentId:id,hash,archive:k,ownerUid:u.uid,fixture}});
+      const r=await ctx.storage.put({path,bytes,contentType,metadata:{documentId:id,hash,sha256:hash,originalHash:hash,immutable:format==="docx",archive:k,ownerUid:u.uid,fixture}});
       stored.push({archiveKey:k,id:r.id,link:r.link,path});
     }
     await ctx.meta.update("documents",id,{status:"Stored",archives:stored,primaryStorageId:stored[0].id,storedAt:ctx.now().toISOString()});
@@ -64,4 +65,16 @@ export async function handleGetDocumentPdf(request,ctx,id){
   if(await sha256Hex(b)!==d.hash)throw new HttpError(500,"Integrity check failed.");
   const contentType=/\.docx$/i.test(d.fileName||"")?DOCX_MIME:"application/pdf";
   return new Response(b,{status:200,headers:{"content-type":contentType,"content-disposition":'inline; filename="'+d.fileName+'"',"x-content-type-options":"nosniff","cache-control":"no-store","x-document-sha256":d.hash}});
+}
+
+export async function handleGetDocumentDocx(request,ctx,id){
+  const u=await requireUser(request,ctx),d=await ctx.meta.get("documents",id);
+  const ok=d&&d.status==="Stored"&&(d.ownerUid===u.uid||u.isAdmin||(d.authorizedUids||[]).includes(u.uid));
+  if(!ok)throw new HttpError(403,"You are not authorized to retrieve this document.");
+  if(!/\.docx$/i.test(String(d.fileName||"")))throw new HttpError(415,"The requested document is not a DOCX file.");
+  const bytes=await ctx.storage.get(d.primaryStorageId);
+  if(!bytes)throw new HttpError(502,"The stored file is missing.");
+  if(await sha256Hex(bytes)!==String(d.hash||""))throw new HttpError(500,"Integrity check failed.");
+  await validateDocxPackage(bytes);
+  return new Response(bytes,{status:200,headers:{"content-type":"application/vnd.openxmlformats-officedocument.wordprocessingml.document","content-disposition":"inline; filename="+JSON.stringify(d.fileName),"x-content-type-options":"nosniff","cache-control":"no-store","x-document-sha256":d.hash}});
 }

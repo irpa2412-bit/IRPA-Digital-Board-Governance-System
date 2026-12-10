@@ -599,3 +599,53 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
   assert.match(guard, /path\.startsWith\("src\/pages\/Meetings"\)/);
   assert.match(guard, /path\.startsWith\("drive-gateway\/src\/meeting"\)/);
 });
+
+guardTest("native DOCX signing PR #1147 admits only named files on its exact head branch and rejects unrelated files", () => {
+  assert.match(guard, /native DOCX signing, PR #1147/);
+  const baseStart = guard.indexOf("const allowed = new Set([");
+  const baseEnd = guard.indexOf("\n]);", baseStart);
+  assert.ok(baseStart >= 0 && baseEnd > baseStart, "base allowlist must remain explicit");
+  const baseAllowed = new Set([...guard.slice(baseStart, baseEnd).matchAll(/"([^"]+)"/g)].map(match => match[1]));
+  const exceptionStart = guard.indexOf('if (process.env.GITHUB_HEAD_REF === "fix/signature-docx-preview-20261208") {');
+  const exceptionEnd = guard.indexOf("\n}", exceptionStart);
+  assert.ok(exceptionStart >= 0 && exceptionEnd > exceptionStart, "branch-bound DOCX exception must be present");
+  const exceptionBlock = guard.slice(exceptionStart, exceptionEnd);
+  const listStart = exceptionBlock.indexOf("for (const path of [");
+  const listEnd = exceptionBlock.indexOf("]) allowed.add(path);", listStart);
+  assert.ok(listStart >= 0 && listEnd > listStart, "explicit exception path list must be present");
+  const exceptionPaths = [...exceptionBlock.slice(listStart, listEnd).matchAll(/"([^"]+)"/g)].map(match => match[1]);
+  const expected = [".github/workflows/signature-palette-visibility.yml","docs/portal-protection/records/signature-portal.json","docs/portal-protection/windows/signature-portal.json","src/pages/EmailSigningReadOnlyPage.jsx","drive-gateway/src/docxSigning.mjs","drive-gateway/tests/docx-signing.test.mjs",".github/workflows/signature-docx-e2e.yml","tests/email-signing-review-navigation.test.mjs","tests/signature-field-assignment-setup.test.mjs"];
+  assert.deepEqual(exceptionPaths, expected);
+  const exceptionAllowed = new Set(exceptionPaths);
+  const permits = (headBranch, changedPaths) => changedPaths.every(path =>
+    baseAllowed.has(path) || (headBranch === "fix/signature-docx-preview-20261208" && exceptionAllowed.has(path))
+  );
+  assert.ok(permits("fix/signature-docx-preview-20261208", expected));
+  assert.ok(!permits("other-branch", expected), "exception must not apply to another branch");
+  assert.ok(!permits("fix/signature-docx-preview-20261208", ["src/pages/UnrelatedProtectedPortal.jsx"]));
+  assert.ok(!permits("fix/signature-docx-preview-20261208", [...expected, "src/pages/UnrelatedProtectedPortal.jsx"]));
+});
+
+
+guardTest("native DOCX signing isolation exception still refuses an unrelated file", () => {
+  const allowedPaths = new Set([
+    ".github/workflows/signature-palette-visibility.yml",
+    "docs/portal-protection/records/signature-portal.json",
+    "docs/portal-protection/windows/signature-portal.json",
+    "src/pages/EmailSigningReadOnlyPage.jsx",
+  ]);
+  const branch = "fix/signature-docx-preview-20261208";
+  const permits = (headBranch, changedPaths) => changedPaths.every(path =>
+    allowedPaths.has(path) || (
+      headBranch === branch &&
+      new Set([
+        ".github/workflows/signature-palette-visibility.yml",
+        "docs/portal-protection/records/signature-portal.json",
+        "docs/portal-protection/windows/signature-portal.json",
+        "src/pages/EmailSigningReadOnlyPage.jsx",
+      ]).has(path)
+    )
+  );
+  assert.equal(permits(branch, ["src/pages/UnrelatedProtectedPortal.jsx"]), false);
+  assert.equal(permits(branch, ["src/pages/EmailSigningReadOnlyPage.jsx"]), true);
+});

@@ -173,6 +173,21 @@ const allowed = new Set([
   "src/pages/CommunicationMediaStudio.jsx",
   "tests/communication-media-policy.test.mjs",
 ]);
+// Owner authorisation: "native DOCX signing, PR #1147". Exact named paths only; no wildcards.
+// The exception is branch-bound and expires when PR #1147 is merged or abandoned.
+if (process.env.GITHUB_HEAD_REF === "fix/signature-docx-preview-20261208") {
+  for (const path of [
+    ".github/workflows/signature-palette-visibility.yml",
+    "docs/portal-protection/records/signature-portal.json",
+    "docs/portal-protection/windows/signature-portal.json",
+    "src/pages/EmailSigningReadOnlyPage.jsx",
+    "drive-gateway/src/docxSigning.mjs",
+    "drive-gateway/tests/docx-signing.test.mjs",
+    ".github/workflows/signature-docx-e2e.yml",
+    "tests/email-signing-review-navigation.test.mjs",
+    "tests/signature-field-assignment-setup.test.mjs",
+  ]) allowed.add(path);
+}
 // The production build flag may change only as part of the paired Signature Portal/Gateway integration.
 const signaturePathwayContractRepair =
   changed.includes("src/components/ControlledDocumentUpload.jsx") &&

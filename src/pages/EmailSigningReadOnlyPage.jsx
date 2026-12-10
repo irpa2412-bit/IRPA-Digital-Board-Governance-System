@@ -6,6 +6,7 @@ import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmat
 import {getMySignatureProfile} from "../firebase/signaturePlatform.js";
 import {auth} from "../firebase/config.js";
 import * as pdfjsLib from "pdfjs-dist";
+import {renderAsync as renderDocxAsync} from "docx-preview";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 pdfjsLib.GlobalWorkerOptions.workerSrc=pdfWorker;
 
@@ -16,7 +17,7 @@ const fieldColors={Signature:"#6d5dfc",Initials:"#7c3aed",Date:"#0891b2",Name:"#
 
 export default function EmailSigningReadOnlyPage({token}){
  const [record,setRecord]=useState(null),[signingToken,setSigningToken]=useState(""),[sessionActive,setSessionActive]=useState(false),[sessionOpening,setSessionOpening]=useState(false),[activeRoleAssignmentIndex,setActiveRoleAssignmentIndex]=useState(0);
- const [pdfDocument,setPdfDocument]=useState(null),[pageCount,setPageCount]=useState(0),[pageNum,setPageNum]=useState(1);
+ const [pdfDocument,setPdfDocument]=useState(null),[pageCount,setPageCount]=useState(0),[pageNum,setPageNum]=useState(1),[docxPageCount,setDocxPageCount]=useState(0),[docxAnchors,setDocxAnchors]=useState([]),[docxSignatureDataUrl,setDocxSignatureDataUrl]=useState("");
  const [pageSize,setPageSize]=useState({width:760,height:980}),[viewerWidth,setViewerWidth]=useState(760),[pageRendered,setPageRendered]=useState(false);
  const [error,setError]=useState(""),[pageError,setPageError]=useState(""),[loading,setLoading]=useState(true);
  const [submitting,setSubmitting]=useState(false),[revoking,setRevoking]=useState(false),[success,setSuccess]=useState("");
@@ -25,7 +26,7 @@ export default function EmailSigningReadOnlyPage({token}){
  const [showSigningPane,setShowSigningPane]=useState(false);
  const [typedSignature,setTypedSignature]=useState(""),[consent,setConsent]=useState(false),[reviewMode,setReviewMode]=useState(false);
  const [signingClosed,setSigningClosed]=useState(false),[revoked,setRevoked]=useState(false),[finalizationFailed,setFinalizationFailed]=useState(false),[completedDocument,setCompletedDocument]=useState(false),[leftSession,setLeftSession]=useState(false),[copySent,setCopySent]=useState(false);
- const pageCanvasRef=useRef(null),pageHostRef=useRef(null),signatureCanvasRef=useRef(null),drawingRef=useRef(false);
+ const pageCanvasRef=useRef(null),pageHostRef=useRef(null),signatureCanvasRef=useRef(null),drawingRef=useRef(false),docxBodyRef=useRef(null),docxStyleRef=useRef(null);
 
  useEffect(()=>{
   let cancelled=false,loadedPdf=null;
@@ -48,19 +49,32 @@ export default function EmailSigningReadOnlyPage({token}){
     }
     setSigningToken("");setSessionActive(false);
     const fields=Array.isArray(metadata.fields)?metadata.fields:[];
-    setSavedProfile(matchedProfile);setRecord({title:metadata.title||"Controlled document",ownerName:metadata.ownerName||"Document owner",expiresAt:metadata.linkExpiresAt||"",fields,canSign:metadata.canSign===true,ownerDeclaredParticulars:metadata.ownerDeclaredParticulars||{},signer:metadata.signer||{}});
+    setSavedProfile(matchedProfile);setRecord({envelopeId:metadata.envelopeId,title:metadata.title||"Controlled document",documentType:metadata.documentType||"pdf",fileName:metadata.fileName||"document.pdf",docxAnchors:metadata.docxAnchors||[],ownerName:metadata.ownerName||"Document owner",expiresAt:metadata.linkExpiresAt||"",fields,canSign:metadata.canSign===true,ownerDeclaredParticulars:metadata.ownerDeclaredParticulars||{},signer:metadata.signer||{}});
     setDeclarations({name:"",occupation:"",capacity:""});
     const initialFieldValues={};for(const field of fields){if(field.type==="Name")initialFieldValues[field.fieldId]=metadata.ownerDeclaredParticulars?.name||metadata.signer?.name||"";else if(field.type==="Title")initialFieldValues[field.fieldId]=metadata.ownerDeclaredParticulars?.title||metadata.signer?.title||"";}setFieldValues(initialFieldValues);
     const firstAssignedField=fields.find(field=>["Signature","Initials"].includes(field.type))||fields.find(field=>Number(field.roleAssignmentIndex||0)===0)||fields[0];setActiveRoleAssignmentIndex(Number(firstAssignedField?.roleAssignmentIndex||0));setSelectedFieldId(firstAssignedField?.fieldId||"");
-    const response=await fetch(gateway+"/api/sign/email/pdf",{headers:{"x-signing-token":activeToken},cache:"no-store",credentials:"omit"});
-    if(!response.ok)throw new Error("The controlled PDF could not be retrieved. Do not sign a document you cannot inspect.");
-    if(!String(response.headers.get("content-type")||"").toLowerCase().includes("application/pdf"))throw new Error("The signing service did not return a PDF. Signing has been stopped.");
-    const bytes=new Uint8Array(await response.arrayBuffer());
-    if(cancelled)return;
-    if(bytes.length<5||String.fromCharCode(...bytes.subarray(0,5))!=="%PDF-")throw new Error("The controlled document response is not a valid PDF.");
-    loadedPdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
-    if(cancelled){await loadedPdf.destroy();return;}
-    setPdfDocument(loadedPdf);setPageCount(loadedPdf.numPages);setPageNum(Number(firstAssignedField?.page||1));
+    if(metadata.documentType==="docx"){
+     const response=await fetch(gateway+"/api/sign/email/docx",{headers:{"x-signing-token":activeToken},cache:"no-store",credentials:"omit"});
+     if(!response.ok)throw new Error("The controlled Word document could not be retrieved. Do not sign a document you cannot inspect.");
+     if(!String(response.headers.get("content-type")||"").toLowerCase().includes("wordprocessingml.document"))throw new Error("The signing service did not return a Word document. Signing has been stopped.");
+     const bytes=new Uint8Array(await response.arrayBuffer());
+     if(bytes.length<4||bytes[0]!==0x50||bytes[1]!==0x4b)throw new Error("The controlled document response is not a valid DOCX package.");
+     if(!docxBodyRef.current||!docxStyleRef.current)throw new Error("The Word preview container is unavailable.");
+     docxBodyRef.current.innerHTML="";
+     await renderDocxAsync(bytes,docxBodyRef.current,docxStyleRef.current,{inWrapper:true,breakPages:true,renderHeaders:true,renderFooters:true,ignoreLastRenderedPageBreak:false,renderAltChunks:false});
+     const pages=docxBodyRef.current.querySelectorAll(".docx-wrapper > section");
+     if(!pages.length)throw new Error("The Word renderer did not produce any document pages.");
+     setDocxPageCount(pages.length);setPageCount(pages.length);setDocxAnchors(Array.isArray(metadata.docxAnchors)?metadata.docxAnchors:[]);setPageNum(1);setPageRendered(true);
+    }else{
+     const response=await fetch(gateway+"/api/sign/email/pdf",{headers:{"x-signing-token":activeToken},cache:"no-store",credentials:"omit"});
+     if(!response.ok)throw new Error("The controlled PDF could not be retrieved. Do not sign a document you cannot inspect.");
+     if(!String(response.headers.get("content-type")||"").toLowerCase().includes("application/pdf"))throw new Error("The signing service did not return a PDF. Signing has been stopped.");
+     const bytes=new Uint8Array(await response.arrayBuffer());
+     if(bytes.length<5||String.fromCharCode(...bytes.subarray(0,5))!=="%PDF-")throw new Error("The controlled document response is not a valid PDF.");
+     loadedPdf=await pdfjsLib.getDocument({data:bytes.slice()}).promise;
+     if(cancelled){await loadedPdf.destroy();return;}
+     setPdfDocument(loadedPdf);setPageCount(loadedPdf.numPages);setPageNum(Number(firstAssignedField?.page||1));
+    }
    }catch(e){if(!cancelled)setError(e?.message||NEUTRAL);}
    finally{if(!cancelled)setLoading(false);}
   })();
@@ -109,7 +123,10 @@ export default function EmailSigningReadOnlyPage({token}){
   const image=new Image();image.onload=()=>{const scale=Math.min(canvas.width/image.width,canvas.height/image.height),w=image.width*scale,h=image.height*scale;context.drawImage(image,(canvas.width-w)/2,(canvas.height-h)/2,w,h);};image.src=mark;
  },[selectedFieldId,signatureMarks,record]);
 
+ const isDocx=record?.documentType==="docx";
+ const documentPageCount=isDocx?docxPageCount:pageCount;
  const fields=record?.fields||[];
+ const docxSignatureRequired=isDocx&&docxAnchors.some(anchor=>anchor.kind!=="DATE");
  const selectedField=fields.find(field=>field.fieldId===selectedFieldId)||null;
  const roleAssignments=Array.isArray(record?.signer?.roleAssignments)&&record.signer.roleAssignments.length?record.signer.roleAssignments:[{role:"Signing responsibility",capacity:"",occupation:""}];
  const assignmentFields=fields.filter(field=>Number(field.roleAssignmentIndex||0)===activeRoleAssignmentIndex);
@@ -127,6 +144,7 @@ export default function EmailSigningReadOnlyPage({token}){
  const requiredFields=fields.filter(field=>field.required);
  const completedRequiredCount=requiredFields.length-incomplete.length;
  const canReview=Boolean(record)&&Boolean(pdfDocument);
+ const canReviewDocx=Boolean(record)&&record.documentType==="docx"&&docxPageCount>0;
  const setDeclaration=(key,value)=>setDeclarations(current=>({...current,[key]:value}));
  function focusRequiredField(field){if(!field)return;setActiveRoleAssignmentIndex(Number(field.roleAssignmentIndex||0));setSelectedFieldId(field.fieldId);setError("");const targetPage=Number(field.page||1);if(targetPage!==pageNum){setPageRendered(false);setPageNum(targetPage);}else pageHostRef.current?.querySelector(`[data-signing-field-id="${CSS.escape(field.fieldId)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});}
 
@@ -149,9 +167,14 @@ export default function EmailSigningReadOnlyPage({token}){
   setSelectedFieldId("");setSuccess("All assigned responsibilities are complete. Review the document and submit the complete set of signatures.");
  }
  function clearPad(){const canvas=signatureCanvasRef.current;if(canvas)canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);setSignatureMarks(current=>{const next={...current};delete next[selectedFieldId];return next;});setFieldApplications(current=>current.filter(item=>item.fieldId!==selectedFieldId));}
- function enterReview(){
+ function confirmDocxSignature(){
+   if(!isDocx||signingClosed)return;
+   try{const value=trimSignatureCanvas(signatureCanvasRef.current,{padding:4}).dataUrl;if(!value||value.length<100)throw new Error("Draw your signature before confirming it.");setDocxSignatureDataUrl(value);setError("");setSuccess("Your Word signature specimen is confirmed. It will be applied only after final review and submission.");}catch(error){setError(error?.message||"Draw your signature before confirming it.");}
+  }
+  function clearDocxSignature(){const canvas=signatureCanvasRef.current;if(canvas)canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);setDocxSignatureDataUrl("");}
+  function enterReview(){
   if(!record){setError("The signing assignment is unavailable.");return;}
-  if(!pdfDocument){setError("The controlled document is not ready for review.");return;}
+  if(record.documentType==="docx"?docxPageCount<=0:!pdfDocument){setError("The controlled document is not ready for review.");return;}
   setError("");setReviewMode(true);if(pageNum!==1){setPageRendered(false);setPageNum(1);}
  }
  async function openDocumentToSign(){
@@ -175,12 +198,14 @@ export default function EmailSigningReadOnlyPage({token}){
   if(!declarations.name.trim()){setError("Enter your name for this document.");return;}
   if(!consent){setError("Confirm your consent only after reviewing the document and signature placement.");return;}
   if(incomplete.length){setError("Complete all required assigned fields before submitting: "+incomplete.map(field=>field.placeholder||field.type+" · Page "+field.page).join(", ")+".");return;}
-  if(!signatureFields.length&&typedSignature.trim().length<2){setError("Enter your typed signature before submitting.");return;}
+  if(isDocx&&docxSignatureRequired&&!docxSignatureDataUrl){setError("Draw and confirm your signature for the assigned Word signature or initials tags.");return;}
+   if(!isDocx&&!signatureFields.length&&typedSignature.trim().length<2){setError("Enter your typed signature before submitting.");return;}
   setSubmitting(true);setError("");setSuccess("");
   const gateway=getGoogleDriveGatewayUrl(),activeToken=signingToken||token;
-  const signature=fieldApplications.length?{type:"field-applications",value:"confirmed"}:signatureValue?{type:"drawn",value:signatureValue}:{type:"typed",value:typedSignature.trim()||declarations.name.trim()};
+  const signature=isDocx?(docxSignatureRequired?{type:"drawn",value:docxSignatureDataUrl}:{type:"typed",value:declarations.name.trim()}):fieldApplications.length?{type:"field-applications",value:"confirmed"}:signatureValue?{type:"drawn",value:signatureValue}:{type:"typed",value:typedSignature.trim()||declarations.name.trim()};
   try{
-   const response=await fetch(gateway+"/api/sign/submit",{method:"POST",headers:{"content-type":"application/json","x-signing-token":activeToken},credentials:"omit",cache:"no-store",body:JSON.stringify({token:activeToken,signature,fieldValues,fieldApplications,signatureConfirmed:true,declarations,consent:true})});
+   const signPath=record?.documentType==="docx"?"/api/docx/envelopes/"+encodeURIComponent(record.envelopeId)+"/sign":"/api/sign/submit";
+   const response=await fetch(gateway+signPath,{method:"POST",headers:{"content-type":"application/json","x-signing-token":activeToken},credentials:"omit",cache:"no-store",body:JSON.stringify({token:activeToken,signature,fieldValues,fieldApplications,signatureConfirmed:true,declarations,consent:true})});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok===false)throw new Error(result.error||"The signing action could not be completed.");
    setSigningClosed(true);
@@ -188,14 +213,18 @@ export default function EmailSigningReadOnlyPage({token}){
    if(result.completed===true){
     setCopySent(result.distribution?.complete===true);
     try{
-     const finalResponse=await fetch(gateway+"/api/sign/pdf",{headers:{"x-signing-token":activeToken},credentials:"omit",cache:"no-store"});
-     if(!finalResponse.ok)throw new Error("Completed PDF unavailable.");
-     const finalBytes=new Uint8Array(await finalResponse.arrayBuffer());
-     const finalDocument=await pdfjsLib.getDocument({data:finalBytes.slice()}).promise;
-     setPdfDocument(current=>{if(current)current.destroy().catch(()=>{});return finalDocument;});
-     setPageCount(finalDocument.numPages);setPageNum(1);setCompletedDocument(true);
-     setSuccess("Submission completed. The final signed PDF is displayed below.");
-    }catch{setSuccess("Your signature was recorded and the envelope was completed. Contact the document owner for the completed PDF.");}
+     if(isDocx){
+      const finalResponse=await fetch(gateway+"/api/sign/email/docx",{headers:{"x-signing-token":activeToken},credentials:"omit",cache:"no-store"});if(!finalResponse.ok)throw new Error("Completed Word document unavailable.");
+      const finalBytes=new Uint8Array(await finalResponse.arrayBuffer());docxBodyRef.current.innerHTML="";
+      await renderDocxAsync(finalBytes,docxBodyRef.current,docxStyleRef.current,{inWrapper:true,breakPages:true,renderHeaders:true,renderFooters:true,ignoreLastRenderedPageBreak:false,renderAltChunks:false});
+      const finalPages=docxBodyRef.current.querySelectorAll(".docx-wrapper > section");if(!finalPages.length)throw new Error("Completed Word document could not be rendered.");
+      setDocxPageCount(finalPages.length);setPageCount(finalPages.length);setPageNum(1);setPageRendered(true);setCompletedDocument(true);setSuccess("Submission completed. The final signed Word document is displayed below.");
+     }else{
+      const finalResponse=await fetch(gateway+"/api/sign/pdf",{headers:{"x-signing-token":activeToken},credentials:"omit",cache:"no-store"});if(!finalResponse.ok)throw new Error("Completed PDF unavailable.");
+      const finalBytes=new Uint8Array(await finalResponse.arrayBuffer());const finalDocument=await pdfjsLib.getDocument({data:finalBytes.slice()}).promise;
+      setPdfDocument(current=>{if(current)current.destroy().catch(()=>{});return finalDocument;});setPageCount(finalDocument.numPages);setPageNum(1);setCompletedDocument(true);setSuccess("Submission completed. The final signed PDF is displayed below.");
+     }
+    }catch{setSuccess("Your signature was recorded and the envelope was completed. Contact the document owner for the completed signed document.");}
    }else setSuccess("Your assigned action was submitted and recorded. The signing workflow will continue in its configured order.");
   }catch(e){setError(e?.message||"The signing action could not be completed.");}
   finally{setSubmitting(false);}
@@ -234,11 +263,9 @@ export default function EmailSigningReadOnlyPage({token}){
     <section style={{border:"1px solid #9ca3af",borderRadius:8,padding:12,marginTop:12}}>
      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><div><h2 style={{fontSize:18,margin:"0 0 4px"}}>Complete document review</h2><p style={{fontSize:13,color:"#4b5563",margin:0}}>Read every page before deciding. Assigned signature and initials locations are marked directly on the document.</p></div><strong>Page {pageNum} of {pageCount||"…"}</strong></div>
      <div style={{display:"flex",gap:8,justifyContent:"center",margin:"12px 0",flexWrap:"wrap"}}>
-      <button type="button" disabled={!pdfDocument||pageNum<=1} onClick={()=>{setPageRendered(false);setPageNum(n=>n-1);}} style={{...buttonStyle,opacity:(!pdfDocument||pageNum<=1)?0.45:1}}>Previous page</button>
-      <span style={{fontSize:13,padding:10}}>Page {pageNum} / {pageCount}</span>
-      <button type="button" disabled={!pdfDocument||pageNum>=pageCount} onClick={()=>{setPageRendered(false);setPageNum(n=>n+1);}} style={{...buttonStyle,opacity:(!pdfDocument||pageNum>=pageCount)?0.45:1}}>Next page</button>
+      <>{!isDocx&&<><button type="button" disabled={!pdfDocument||pageNum<=1} onClick={()=>{setPageRendered(false);setPageNum(n=>n-1);}} style={{...buttonStyle,opacity:(!pdfDocument||pageNum<=1)?0.45:1}}>Previous page</button><span style={{fontSize:13,padding:10}}>Page {pageNum} / {pageCount}</span><button type="button" disabled={!pdfDocument||pageNum>=pageCount} onClick={()=>{setPageRendered(false);setPageNum(n=>n+1);}} style={{...buttonStyle,opacity:(!pdfDocument||pageNum>=pageCount)?0.45:1}}>Next page</button></>}{isDocx&&<span style={{fontSize:13,padding:10}}>All {docxPageCount} Word pages rendered below</span>}</>
      </div>
-     <div ref={pageHostRef} style={{width:"100%",overflowX:"auto",padding:"4px 0"}}>
+     {isDocx?<div style={{width:"100%",maxHeight:"75vh",overflow:"auto",padding:8,background:"#e5e7eb"}}><div ref={docxStyleRef} aria-hidden="true"/><div ref={docxBodyRef} style={{maxWidth:900,margin:"0 auto",background:"#fff"}}/></div>:(<div ref={pageHostRef} style={{width:"100%",overflowX:"auto",padding:"4px 0"}}>
       <div style={{position:"relative",width:pageSize.width,maxWidth:"100%",aspectRatio:String(pageSize.width)+"/"+String(pageSize.height),margin:"0 auto",background:"#fff",boxShadow:"0 4px 20px rgba(0,0,0,.2)"}}>
        <canvas ref={pageCanvasRef} aria-label={"Document page "+pageNum} style={{display:"block",width:"100%",height:"auto"}}/>
        {!completedDocument&&pageFields.map(field=>{
@@ -249,10 +276,10 @@ export default function EmailSigningReadOnlyPage({token}){
         </div>;
        })}
       </div>
-     </div>
+     </div>)}
      {pageError&&<p role="alert" style={{color:"#991b1b",background:"#fee2e2",padding:10,borderRadius:6}}>This page could not be rendered: {pageError}. Do not submit until it is visible.</p>}
-     {!pdfDocument&&!loading&&<p role="alert">The complete document is not available for review. Signing is disabled.</p>}
-     <p style={{fontSize:12,color:"#4b5563",margin:"10px 0 0"}}>The PDF is delivered through the invited signer’s controlled Gateway session and is not published as a public file. The final signed PDF appends an IRPA signature-evidence certificate after the source document.</p>
+     {!(isDocx?docxPageCount>0:Boolean(pdfDocument))&&!loading&&<p role="alert">The complete document is not available for review. Signing is disabled.</p>}
+     <p style={{fontSize:12,color:"#4b5563",margin:"10px 0 0"}}>{isDocx?"The Word document is delivered through the invited signer’s controlled Gateway session. Each assigned Word tag is applied to a new immutable version with SHA-256 and audit evidence.":"The PDF is delivered through the invited signer’s controlled Gateway session and is not published as a public file. The final signed PDF appends an IRPA signature-evidence certificate after the source document."}</p>
     </section>
     <section aria-live="polite" style={{margin:"14px 0",padding:12,border:"1px solid #b91c1c",borderRadius:8,background:"#fff7f7"}}><strong style={{color:"#991b1b"}}>MANDATORY FIELDS: {completedRequiredCount} of {requiredFields.length} completed</strong><p style={{fontSize:13,margin:"6px 0"}}>{incomplete.length?incomplete.length+" mandatory field(s) remain. The PDF marks each one REQUIRED.":"All mandatory fields are complete."}</p>{incomplete.length>0&&<ul style={{margin:"4px 0",paddingLeft:20}}>{incomplete.map(field=><li key={field.fieldId}><button type="button" onClick={()=>focusRequiredField(field)} style={{border:0,padding:"3px 0",background:"transparent",color:"#991b1b",textDecoration:"underline",fontWeight:700,cursor:"pointer"}}>{field.placeholder||field.type} — Page {field.page} · Go to field</button></li>)}</ul>}</section>
     <section style={{marginTop:18,borderTop:"1px solid #d1d5db",paddingTop:14}}>
@@ -263,7 +290,7 @@ export default function EmailSigningReadOnlyPage({token}){
      <label style={{display:"block",margin:"10px 0"}}>Title (optional)<input style={inputStyle} value={declarations.occupation} disabled={signingClosed} onChange={e=>setDeclaration("occupation",e.target.value)} placeholder="Enter your title (optional)"/></label>
      <label style={{display:"block",margin:"10px 0"}}>Additional details (optional)<input style={inputStyle} value={declarations.capacity} disabled={signingClosed} onChange={e=>setDeclaration("capacity",e.target.value)} placeholder="Additional official particulars"/></label>
     </section>
-    {!sessionActive&&<div style={{marginTop:18,textAlign:"center"}}><p>Previewing this invitation does not consume it or create a signing session.</p><button type="button" disabled={signingClosed||sessionOpening||loading||!pdfDocument} onClick={openDocumentToSign} style={buttonStyle}>{sessionOpening?"Opening signing session…":"Open document to sign"}</button></div>}
+    {!sessionActive&&<div style={{marginTop:18,textAlign:"center"}}><p>Previewing this invitation does not consume it or create a signing session.</p><button type="button" disabled={signingClosed||sessionOpening||loading||!(isDocx?docxPageCount>0:Boolean(pdfDocument))} onClick={openDocumentToSign} style={buttonStyle}>{sessionOpening?"Opening signing session…":"Open document to sign"}</button></div>}
     {sessionActive&&!savedProfile&&!showSigningPane&&<div style={{marginTop:18,textAlign:"center"}}><button type="button" disabled={signingClosed} onClick={()=>setShowSigningPane(true)} style={buttonStyle}>Continue to signature fields</button></div>}
     {sessionActive&&!!fields.length&&(savedProfile||showSigningPane)&&<section style={{marginTop:18,borderTop:"1px solid #d1d5db",paddingTop:14}}>
      <h2 style={{fontSize:18}}>Fields for this responsibility</h2><section aria-live="polite" style={{margin:"10px 0",padding:12,border:"1px solid #b91c1c",borderRadius:8,background:"#fff7f7"}}><strong style={{color:"#991b1b"}}>MANDATORY FIELDS: {completedRequiredCount} of {requiredFields.length} completed</strong><div style={{height:8,background:"#e5e7eb",borderRadius:99,overflow:"hidden",margin:"7px 0"}}><div style={{height:"100%",width:(requiredFields.length?completedRequiredCount/requiredFields.length*100:100)+"%",background:"#15803d",transition:"width .2s"}}/></div><p style={{fontSize:13,margin:"4px 0"}}>{incomplete.length?incomplete.length+" required field(s) still need your attention.":"All mandatory fields are complete."}</p>{incomplete.length>0&&<ul style={{margin:"6px 0",paddingLeft:20}}>{incomplete.map(field=><li key={field.fieldId} style={{margin:"4px 0"}}><button type="button" onClick={()=>focusRequiredField(field)} style={{border:0,padding:0,background:"transparent",color:"#991b1b",textDecoration:"underline",fontWeight:700,cursor:"pointer",textAlign:"left"}}>{field.placeholder||field.type} — Page {field.page} · Go to field</button></li>)}</ul>}</section><p style={{fontSize:13,color:"#4b5563"}}>When you tap your assigned Signature or Initials field, IRPA checks for an active Signature Profile belonging to the same signed-in email address as this invitation. If found, your saved specimen is selected for your review; confirm it to place the stamp. If no matching profile is available, draw your signature in the drawing pane. Your signature is never applied without your confirmation and final submission.</p>
@@ -273,15 +300,15 @@ export default function EmailSigningReadOnlyPage({token}){
       {["Signature","Initials"].includes(selectedField.type)?<SignatureFieldConfirmationPad key={(signaturePadField||selectedField).fieldId} field={signaturePadField||selectedField} savedSignatureUrl={savedProfile?.signatureUrl||""} savedInitialsUrl={savedProfile?.initialsUrl||""} allowTyped={false} onCancel={()=>{setSignaturePadField(null);setSelectedFieldId("");}} onConfirm={async value=>{const field=signaturePadField||selectedField;if(!field?.fieldId)throw new Error("The assigned signature field is no longer available.");const application={fieldId:field.fieldId,page:Number(field.page||1),x:Number(field.x??0),y:Number(field.y??0),width:Number(field.width??24),height:Number(field.height??9),confirmed:true,value};setSignatureMarks(current=>({...current,[field.fieldId]:value}));setFieldApplications(current=>[...current.filter(item=>item.fieldId!==field.fieldId),application]);setSignaturePadField(null);setSelectedFieldId("");setError("");setSuccess(savedProfile?.signatureUrl||savedProfile?.initialsUrl?"Your own saved Signature Profile specimen has been confirmed for this assigned field. It will be stamped only after you review and submit.":"Your hand-drawn specimen has been confirmed for this assigned field. It will be stamped only after you review and submit.");}}/>:<><label style={{display:"block",margin:"8px 0"}}>{selectedField.type}{selectedField.required?" (required)":""}{selectedField.type==="Checkbox"?<input type="checkbox" disabled={signingClosed} checked={fieldValues[selectedField.fieldId]==="true"} onChange={e=>setFieldValues(v=>({...v,[selectedField.fieldId]:e.target.checked?"true":"false"}))}/>:<input style={inputStyle} disabled={signingClosed} type={selectedField.type==="Date"?"date":"text"} value={fieldValues[selectedField.fieldId]||""} onChange={e=>setFieldValues(v=>({...v,[selectedField.fieldId]:e.target.value}))} placeholder={selectedField.placeholder||"Enter your response"}/>}</label><button type="button" disabled={signingClosed} onClick={confirmField} style={buttonStyle}>Confirm field value</button></>}
      </div>}
     </section>}
-    {!signatureFields.length&&(savedProfile||showSigningPane)&&<label style={{display:"block",margin:"14px 0"}}>Typed signature<input style={inputStyle} disabled={signingClosed} value={typedSignature} onChange={e=>setTypedSignature(e.target.value)} placeholder="Type your full name as your signature"/></label>}
+    {isDocx&&docxSignatureRequired&&(savedProfile||showSigningPane)&&<section style={{marginTop:14,padding:12,border:"1px solid #9ca3af",borderRadius:8}}><h3 style={{marginTop:0}}>Confirm your Word signature</h3><p style={{fontSize:13,color:"#4b5563"}}>Assigned Word tags: {docxAnchors.map(anchor=>anchor.tag).join(", ")}. Draw your signature once; it will be applied to your mapped SIGN and INITIAL tags. DATE tags use the Gateway server timestamp.</p><canvas ref={signatureCanvasRef} aria-label="Draw your Word signature" onPointerDown={startDrawing} onPointerMove={draw} onPointerUp={()=>{drawingRef.current=false;}} onPointerCancel={()=>{drawingRef.current=false;}} style={{width:"100%",height:140,border:"1px dashed #64748b",borderRadius:6,touchAction:"none",background:"#fff"}}/><div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:8}}><button type="button" onClick={clearDocxSignature} disabled={signingClosed} style={buttonStyle}>Clear signature</button><button type="button" onClick={confirmDocxSignature} disabled={signingClosed} style={buttonStyle}>Confirm Word signature</button></div>{docxSignatureDataUrl&&<p role="status" style={{fontSize:12,color:"#166534"}}>Word signature confirmed.</p>}</section>}{!isDocx&&!signatureFields.length&&(savedProfile||showSigningPane)&&<label style={{display:"block",margin:"14px 0"}}>Typed signature<input style={inputStyle} disabled={signingClosed} value={typedSignature} onChange={e=>setTypedSignature(e.target.value)} placeholder="Type your full name as your signature"/></label>}
     <label style={{display:"flex",gap:9,alignItems:"flex-start",margin:"18px 0"}}><input type="checkbox" checked={consent} disabled={signingClosed} onChange={e=>setConsent(e.target.checked)}/><span>I have reviewed the complete document, understand its contents and the marked signature location(s), and consent to apply my electronic signature.</span></label>
     {!record.canSign&&<p role="status">Your assignment is waiting for the preceding action. You may review the document, but cannot submit yet.</p>}
-    {!reviewMode&&!signingClosed&&<button type="button" disabled={!canReview||!pdfDocument||Boolean(pageError)} onClick={enterReview} style={{...buttonStyle,opacity:(!canReview||!pdfDocument||Boolean(pageError))?0.5:1}}>Review complete document and signature placement</button>}
+    {!reviewMode&&!signingClosed&&<button type="button" disabled={!(canReview||canReviewDocx)||(!canReviewDocx&&!pdfDocument)||Boolean(pageError)} onClick={enterReview} style={{...buttonStyle,opacity:(!(canReview||canReviewDocx)||(!canReviewDocx&&!pdfDocument)||Boolean(pageError))?0.5:1}}>Review complete document and signature placement</button>}
     {reviewMode&&!signingClosed&&<section style={{marginTop:16,padding:12,border:"2px solid #174a78",borderRadius:8}}>
      <h2 style={{fontSize:18,marginTop:0}}>Final review — signature not yet submitted</h2>
      <p style={{fontSize:13}}>Navigate through every page above. Confirm that the complete document is correct and that each stamp appears at the intended location. Changes to assigned fields update this preview. Your signature has not been submitted yet.</p>
      {<div role="status" aria-live="polite" style={{fontSize:13,color:incomplete.length?"#991b1b":"#166534",background:incomplete.length?"#fff1f2":"#f0fdf4",border:"1px solid "+(incomplete.length?"#fda4af":"#86efac"),padding:10,borderRadius:7,margin:"10px 0"}}><strong>Mandatory fields: {completedRequiredCount} / {requiredFields.length} completed</strong>{incomplete.length>0?<><p style={{margin:"6px 0"}}>{incomplete.length} required field(s) remain. Select a field below to jump directly to it. Submit will be rejected until all are completed. You may still revoke this request.</p><ul style={{margin:"4px 0",paddingLeft:20}}>{incomplete.map(field=><li key={field.fieldId}><button type="button" onClick={()=>focusRequiredField(field)} style={{border:0,padding:"3px 0",background:"transparent",color:"#991b1b",textDecoration:"underline",fontWeight:700,cursor:"pointer"}}>{field.placeholder||field.type} — Page {field.page}</button></li>)}</ul></>:<p style={{margin:"6px 0"}}>All mandatory fields are complete. You can proceed when the other signing requirements are satisfied.</p>}</div>}
-     <button type="button" disabled={submitting||!record.canSign||!pageRendered||(!signatureFields.length&&typedSignature.trim().length<2)||!declarations.name.trim()||!consent||Boolean(pageError)} onClick={submit} style={{...buttonStyle,background:"#166534",opacity:(submitting||!record.canSign||!pageRendered||(!signatureFields.length&&typedSignature.trim().length<2)||!declarations.name.trim()||!consent||Boolean(pageError))?0.5:1}}>{submitting?"Submitting…":"Submit"}</button>
+     <button type="button" disabled={submitting||!record.canSign||!pageRendered||(isDocx?(docxSignatureRequired&&!docxSignatureDataUrl):(!signatureFields.length&&typedSignature.trim().length<2))||!declarations.name.trim()||!consent||Boolean(pageError)} onClick={submit} style={{...buttonStyle,background:"#166534",opacity:(submitting||!record.canSign||!pageRendered||(isDocx?(docxSignatureRequired&&!docxSignatureDataUrl):(!signatureFields.length&&typedSignature.trim().length<2))||!declarations.name.trim()||!consent||Boolean(pageError))?0.5:1}}>{submitting?"Submitting…":"Submit"}</button>
      <button type="button" disabled={revoking||submitting||record.signer?.status!=="Pending"} onClick={revoke} style={{...buttonStyle,background:"#991b1b",marginLeft:8,opacity:(revoking||submitting)?0.5:1}}>{revoking?"Revoking…":"Revoke"}</button>
     </section>}
     {signingClosed&&!revoked&&<div role="status" style={{marginTop:14,padding:12,background:"#dcfce7",borderRadius:8}}><p>This signing action is closed. No further submission is available through this invitation.</p><p>{copySent?"The completed signed copy has been sent to the document owner and signing participants.":"Your signature was recorded. The final signed copy will be distributed after all required signing actions are complete."}</p><button type="button" onClick={leaveSigningSession} style={buttonStyle}>Leave</button></div>}
