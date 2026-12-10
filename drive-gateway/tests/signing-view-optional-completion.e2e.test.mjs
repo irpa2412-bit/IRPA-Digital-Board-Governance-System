@@ -71,7 +71,7 @@ async function complete(ctx, created, identity) {
     token: sessionToken, ...(user ? { user } : {}),
     signature: { type: "drawn", value: PNG },
     fieldApplications: [{ fieldId: "SIGNATURE-1", confirmed: true, page: Number((await ctx.meta.get("envelopes", created.envelopeId)).fields.find(x => x.fieldId === "SIGNATURE-1").page), x: 0.1, y: 0.1, width: 0.25, height: 0.08, coordinateSpace: "visible-page-fraction-v1", value: PNG }],
-    fieldValues: {}, signatureConfirmed: true, consent: true, declarations: { name: identity === "account" ? OWNER.name : "External Signer" }
+    fieldValues: { "DATE-1": "2026-12-10" }, signatureConfirmed: true, consent: true, declarations: { name: identity === "account" ? OWNER.name : "External Signer" }
   });
   return { result, sessionToken };
 }
@@ -124,7 +124,7 @@ test("Gateway DRIVE_MOCK: email-link signer alone on one page completes without 
   const result = await sign(f.ctx, {
     token: opened.sessionToken, signature: { type: "drawn", value: PNG },
     fieldApplications: [{ fieldId: signatureField.fieldId, confirmed: true, page: signatureField.page, x: signatureField.x, y: signatureField.y, width: signatureField.width, height: signatureField.height, coordinateSpace: signatureField.coordinateSpace, value: PNG }],
-    fieldValues: {}, signatureConfirmed: true, consent: true, declarations: { name: "External Signer" }
+    fieldValues: { "DATE-1": "2026-12-10" }, signatureConfirmed: true, consent: true, declarations: { name: "External Signer" }
   });
   assert.equal(result.status, "Completed");
   assert.equal(result.completed, true);
