@@ -5,28 +5,25 @@ import { readFileSync } from "node:fs";
 const page = readFileSync("src/pages/EmailSigningReadOnlyPage.jsx", "utf8");
 const gateway = readFileSync("drive-gateway/src/signing.mjs", "utf8");
 
-test("email-link signer can enter full-document review before every assigned field is complete", () => {
-  assert.match(page, /disabled=\{!canReview\|\|!pdfDocument\|\|Boolean\(pageError\)\}/);
-  assert.doesNotMatch(page, /disabled=\{!canReview\|\|!pdfDocument\|\|Boolean\(pageError\)\|\|incomplete\.length>0\}/);
-  assert.match(page, /opacity:\(!canReview\|\|!pdfDocument\|\|Boolean\(pageError\)\)\?0\.5:1/);
-  assert.doesNotMatch(page, /opacity:\(!canReview\|\|!pdfDocument\|\|Boolean\(pageError\)\|\|incomplete\.length>0/);
-  assert.doesNotMatch(page, /if\(incomplete\.length\)\{setError\("Complete every responsibility and its assigned fields before final review/);
-  assert.match(page, /const incomplete=fields\.filter\(field=>field\.required&&!complete\(field\)\)/);
-  assert.match(page, /const canReview=Boolean\(record\)&&Boolean\(pdfDocument\)/);
-  assert.doesNotMatch(page, /const canReview=Boolean\(record\)&&pageRendered/);
-  assert.match(page, /if\(!pdfDocument\)\{setError\("The controlled document is not ready for review/);
+test("email-link signing has no mandatory document-review gate", () => {
+  assert.doesNotMatch(page, /reviewMode|canReview|enterReview|Review complete document and signature placement/);
+  assert.doesNotMatch(page, /if\(!pageRendered\)/);
   assert.match(page, /Previous page/);
   assert.match(page, /Next page/);
+  assert.match(page, /Open and scroll the PDF whenever you wish/);
 });
 
-test("email-link Submit remains visible in review and gated by required fields, consent, and signing order", () => {
-  assert.match(page, /\{reviewMode&&!signingClosed&&<section/);
-  assert.match(page, /disabled=\{submitting\|\|!record\.canSign\|\|!pageRendered/);
-  assert.doesNotMatch(page, /disabled=\{[^}]*incomplete\.length>0/);
-  assert.match(page, /if\(incomplete\.length\)\{setError\("Complete all required assigned fields before submitting/);
-  assert.match(page, /!declarations\.name\.trim\(\)\|\|!consent/);
-  assert.match(page, /if\(!record\?\.canSign\)/);
-  assert.match(page, /if\(incomplete\.length\)\{setError\("Complete all required assigned fields before submitting/);
+test("email-link Submit is derived from required fields, signer name and consent only", () => {
+  assert.match(page, /const incomplete=fields\.filter\(field=>field\.required&&!complete\(field\)\)/);
+  assert.match(page, /const missingRequirements=/);
+  assert.match(page, /const canSubmit=Boolean\(sessionActive&&signingToken\)&&missingRequirements\.length===0&&!submitting/);
+  assert.match(page, /disabled=\{!canSubmit\}/);
+  assert.doesNotMatch(page, /disabled=\{[^}]*pageRendered/);
+  assert.doesNotMatch(page, /disabled=\{[^}]*record\.canSign/);
+  assert.doesNotMatch(page, /if\(!pageRendered\)/);
+  assert.doesNotMatch(page, /if\(!record\?\.canSign\)/);
+  assert.match(page, /Signer name not entered/);
+  assert.match(page, /Signing consent not given/);
   assert.match(gateway, /const can=\(e,s\)=>s\.status==="Pending"&&e\.signers\.every\(x=>x\.order>=s\.order\|\|x\.status==="Signed"\)/);
 });
 
@@ -38,8 +35,7 @@ test("leaving an email signing session never redirects to the IRPA public websit
   assert.match(page, /window\.close\(\)/);
 });
 
-
-test("email-link signer receives visible mandatory-field guidance and direct navigation", () => {
+test("email-link signer receives mandatory-field guidance and direct navigation", () => {
   assert.match(page, /const requiredFields=fields\.filter\(field=>field\.required\)/);
   assert.match(page, /const completedRequiredCount=requiredFields\.length-incomplete\.length/);
   assert.match(page, /MANDATORY FIELDS:/);
@@ -47,6 +43,6 @@ test("email-link signer receives visible mandatory-field guidance and direct nav
   assert.match(page, /aria-live="polite"/);
   assert.match(page, /function focusRequiredField\(field\)/);
   assert.match(page, /Go to field/);
-  assert.match(page, /field\.required\?"#b91c1c":color/);
+  assert.match(page, /field\.required\?="#b91c1c":color/);
   assert.match(page, /Complete all required assigned fields before submitting/);
 });
