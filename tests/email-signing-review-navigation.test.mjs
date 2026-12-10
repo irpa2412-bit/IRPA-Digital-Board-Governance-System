@@ -43,6 +43,6 @@ test("email-link signer receives mandatory-field guidance and direct navigation"
   assert.match(page, /aria-live="polite"/);
   assert.match(page, /function focusRequiredField\(field\)/);
   assert.match(page, /Go to field/);
-  assert.match(page, /field\\.required\\?"#b91c1c":color/);
+  assert.match(page, /field\.required\?"#b91c1c":color/);
   assert.match(page, /Complete all required assigned fields before submitting/);
 });
