@@ -3,7 +3,7 @@ import { defineConfig } from "playwright/test";
 export default defineConfig({
   testDir: "./tests/browser",
   // TEMP-DIAGNOSTIC: narrowed to the stamp/directory regression only; revert before merge.
-  testMatch: ["admin-stamp-directory-regression.spec.mjs"],
+  testMatch: ["admin-stamp-directory-mocked-ui-state.spec.mjs", "startup-crash-authenticated.spec.mjs"],
   // TEMP-DIAGNOSTIC: 20-second per-test cap; revert before merge.
   timeout: 20000,
   expect: { timeout: 30000 },

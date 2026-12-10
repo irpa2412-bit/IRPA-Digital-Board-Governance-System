@@ -68,13 +68,13 @@ async function signInAsExecutiveDirector(page) {
 }
 
 async function confirmPersonnelTrialGate(page) {
-  // The personnel environment gate is conditional: some isolated fixture sessions
-  // already have a selected environment and correctly render no dialog.
-  const gate = page.getByRole("dialog", { name: "Confirm this portal’s data environment" });
+  // The gate's stable contract is its data attribute, not its accessible-name computation.
+  // A fresh isolated browser session intentionally opens it before stamp and directory actions.
+  const gate = page.locator("[data-irpa-field-gate]");
   if (await gate.count() === 0) return;
   await expect(gate).toBeVisible();
-  await gate.getByRole("radio", { name: "Members, employees and personnel" }).check();
-  await gate.getByRole("radio", { name: "Trial data — testing and demonstrations" }).check();
+  await gate.locator('input[name="irpa-data-type"][value="personnel"]').check();
+  await gate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
   await gate.getByRole("button", { name: "Confirm environment and continue" }).click();
   await expect(gate).toHaveCount(0);
 }
@@ -92,7 +92,7 @@ async function selectStampFile(page) {
   await expect(page.getByRole("status")).toContainText("Ready to upload: fixture-ed-stamp.png");
 }
 
-test("ED stamp upload shows progress, sends the authenticated request, refreshes status and preview", async ({ page }) => {
+test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async ({ page }) => {
   let stored = false;
   const calls = [];
   await page.route("**/api/admin-profile/**", async route => {
@@ -104,7 +104,7 @@ test("ED stamp upload shows progress, sends the authenticated request, refreshes
       return route.fulfill({
         status: 200,
         contentType: "image/png",
-        headers: { "x-irpa-stamp-enabled": "true" },
+        headers: { "x-irpa-stamp-enabled": "true", "access-control-expose-headers": "x-irpa-stamp-enabled" },
         body: stampPng
       });
     }
@@ -123,8 +123,11 @@ test("ED stamp upload shows progress, sends the authenticated request, refreshes
   await selectStampFile(page);
   const upload = page.getByRole("button", { name: "Upload / Replace" });
   await upload.click();
+  // Upload is the first data-entry action in this sub-portal; confirm its gate
+  // after the click so the gate can replay the pending upload action.
+  await confirmPersonnelTrialGate(page);
   await expect(page.getByText("Uploading stamp image…", { exact: true })).toBeVisible();
-  await expect(upload).toHaveText("Uploading…");
+  await expect(page.getByRole("button", { name: "Uploading…" })).toBeVisible();
   await expect(page.getByText("Stamp image uploaded, stored and enabled. Preview refreshed.", { exact: true })).toBeVisible({ timeout: 15000 });
   const statusField = page.getByText("Stored stamp status", { exact: true }).locator("..");
   await expect(statusField).toContainText("Enabled");
@@ -133,7 +136,7 @@ test("ED stamp upload shows progress, sends the authenticated request, refreshes
   expect(calls.map(call => call.method + " " + call.path)).toContain("GET /api/admin-profile/stamp-image");
 });
 
-test("ED stamp upload displays a visible error when the Gateway refuses the upload", async ({ page }) => {
+test("MOCKED UI STATE ONLY: ED stamp upload displays a refusal message", async ({ page }) => {
   let postCalls = 0;
   await page.route("**/api/admin-profile/**", async route => {
     const request = route.request();
@@ -152,6 +155,8 @@ test("ED stamp upload displays a visible error when the Gateway refuses the uplo
   await signInAsExecutiveDirector(page);
   await selectStampFile(page);
   await page.getByRole("button", { name: "Upload / Replace" }).click();
+  // Confirm and replay the gated first upload action before asserting its response.
+  await confirmPersonnelTrialGate(page);
   await expect(page.getByText("Fixture upload refused by Gateway.", { exact: true })).toBeVisible({ timeout: 15000 });
   expect(postCalls).toBe(1);
 });

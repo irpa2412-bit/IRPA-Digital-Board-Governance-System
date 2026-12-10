@@ -112,6 +112,8 @@ jobs:
           --only auth,firestore --project demo-irpa-dgbs
           "node scripts/seed-startup-crash-fixtures.cjs &&
           npx playwright test --config=playwright.authenticated-governance.config.mjs
+          --list tests/browser/startup-crash-authenticated.spec.mjs &&
+          npx playwright test --config=playwright.authenticated-governance.config.mjs
           tests/browser/startup-crash-authenticated.spec.mjs --workers=1 --retries=0"
       - name: Upload authenticated browser evidence on failure
         if: failure()
