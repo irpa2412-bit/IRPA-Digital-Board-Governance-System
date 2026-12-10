@@ -71,7 +71,7 @@ async function main() {
     return { email: fixtureEmail, password: fixturePassword, uid: fixtureUser.uid };
   };
 
-  await createMemberFixture({
+  const boardFixture = await createMemberFixture({
     email: "irpa-startup-board@example.test",
     displayName: "IRPA Startup Board Member Fixture",
     roles: ["Board Member"],
@@ -83,7 +83,7 @@ async function main() {
     roles: ["Executive Director"],
     employeeRoles: ["Executive Director"]
   });
-  await createMemberFixture({
+  const staffFixture = await createMemberFixture({
     email: "irpa-startup-staff@example.test",
     displayName: "IRPA Startup Staff Fixture",
     roles: ["Programme Officer"],
@@ -121,7 +121,26 @@ async function main() {
     roles: []
   });
 
-  process.stdout.write("Seeded isolated Firebase Emulator two-role, multi-role administrator, one-role and no-role browser fixtures.\n");
+  await db.collection("administrativeProfiles").doc("fixture-employee-" + staffFixture.uid).set({
+    recordType: "EMPLOYEE",
+    subjectRecordId: staffFixture.uid,
+    subjectUid: staffFixture.uid,
+    uid: staffFixture.uid,
+    subjectEmail: staffFixture.email,
+    particulars: "IRPA Startup Staff Fixture",
+    fixtureOnly: true
+  });
+  await db.collection("administrativeProfiles").doc("fixture-board-" + boardFixture.uid).set({
+    recordType: "BOARD_MEMBER",
+    subjectRecordId: boardFixture.uid,
+    subjectUid: boardFixture.uid,
+    uid: boardFixture.uid,
+    subjectEmail: boardFixture.email,
+    particulars: "IRPA Startup Board Member Fixture",
+    fixtureOnly: true
+  });
+
+  process.stdout.write("Seeded isolated Firebase Emulator two-role, multi-role administrator, one-role and no-role browser fixtures plus employee and board administrative-profile fixtures.\\n");
   await db.terminate();
   await admin.app().delete();
 }

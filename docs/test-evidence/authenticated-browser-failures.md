@@ -1,3 +1,5 @@
-# Authenticated browser failures
+# Authenticated browser failure summary
 
-JSON report was not produced. Inspect the attached Playwright HTML report and traces.
+Generated from the Playwright JSON report. Assertion messages include the failed locator or request when Playwright provided it.
+
+No failed tests were present in the JSON report.
