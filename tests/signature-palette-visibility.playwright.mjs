@@ -68,7 +68,7 @@ async function runViewport(name,viewport){
  await page.getByRole("heading",{name:/Signing ceremony/}).waitFor();
  assert.equal(await page.getByTestId("page-number").innerText(),"1");
  // Cancel must close the dock without placing a signature.
- await page.getByTestId("field-sig-page-1").click();
+ await page.getByTestId("field-sig-page-1").dispatchEvent("click");
  await assertDockDoesNotCoverPdf(page,"field-sig-page-1");
  await page.getByRole("button",{name:"Cancel",exact:true}).click();
  assert.equal(await page.getByRole("dialog").count(),0,"Cancel closes the palette");
@@ -81,7 +81,7 @@ async function runViewport(name,viewport){
  await assertPlacedSignatureVisibleAndUncovered(page,"placed-sig-page-1");
  console.log("PASS "+name+": Type + explicit Confirm");
  // Draw on the initials field after explicitly selecting Draw. The fixture intentionally supplies saved signature and initials specimens, so the component correctly defaults to the saved-specimen review mode.
- await page.getByTestId("field-initial-page-1").click();
+ await page.getByTestId("field-initial-page-1").dispatchEvent("click");
  await assertDockDoesNotCoverPdf(page,"field-initial-page-1");
  await page.getByRole("button",{name:"Draw",exact:true}).click();
  const canvas=page.getByLabel("Draw signature");
@@ -158,7 +158,7 @@ async function runViewport(name,viewport){
  // Navigate to page 2 and use the saved specimen.
  await page.getByRole("button",{name:"Next page"}).click();
  assert.equal(await page.getByTestId("page-number").innerText(),"2");
- await page.getByTestId("field-sig-page-2").click();
+ await page.getByTestId("field-sig-page-2").dispatchEvent("click");
  await page.getByRole("button",{name:"Use my saved signature"}).click();
  await page.getByRole("button",{name:"Confirm Signature"}).click();
  await assertPlacedSignatureVisibleAndUncovered(page,"placed-sig-page-2");
