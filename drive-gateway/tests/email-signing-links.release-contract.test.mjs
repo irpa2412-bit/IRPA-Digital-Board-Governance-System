@@ -37,7 +37,7 @@ test("external guest signing page is routed before account authentication and su
   assert.ok(page.includes("pdfjsLib.getDocument({data:bytes.slice()})"));
   assert.match(page,/STAMP APPLIED/);
   assert.match(page,/Open and scroll the PDF whenever you wish/);
-  assert.match(page,/You may still revoke this request/);
+  assert.match(page,/The Gateway does not permit revoking a signing action after your signature has been recorded/);
   assert.match(page,/Your declaration for this document/);
   assert.match(page,/Submit/);
   assert.match(page,/Revoke/);
@@ -100,7 +100,7 @@ test("PDF viewing is optional and signer submission depends on assigned required
   assert.match(page,/finalizationFailed/);
   assert.match(page,/data-signing-field-id=/);
   assert.match(page,/type:"field-applications",value:"confirmed"/);
-  assert.match(page,/Submit will be rejected until all are completed/);
+  assert.match(page,/Complete all required assigned fields before submitting/);
   assert.doesNotMatch(page,/disabled=\{[^}]*pageRendered/);
   assert.doesNotMatch(page,/disabled=\{[^}]*reviewMode/);
   assert.match(signing,/email_link\.revoked_by_signer/);
