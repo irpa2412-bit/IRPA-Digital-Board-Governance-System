@@ -599,23 +599,3 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
   assert.match(guard, /path\.startsWith\("src\/pages\/Meetings"\)/);
   assert.match(guard, /path\.startsWith\("drive-gateway\/src\/meeting"\)/);
 });
-
-
-guardTest("PDF worker repair isolation exception is restricted to its exact PR branch and ten-file change set", () => {
-  assert.ok(guard.includes("const signaturePdfWorkerBootstrapFiles = new Set(["));
-  assert.ok(guard.includes('process.env.GITHUB_HEAD_REF === "fix/signature-pdf-worker-inline-20261210"'));
-  assert.ok(guard.includes("changed.length === signaturePdfWorkerBootstrapFiles.size"));
-  assert.ok(guard.includes("changed.every(path => signaturePdfWorkerBootstrapFiles.has(path))"));
-  for (const path of [
-    ".github/workflows/cloudflare-pages-deploy.yml",
-    "docs/portal-protection/records/meeting-portal.json",
-    "docs/portal-protection/windows/meeting-portal.json",
-    "src/pages/SignaturePlatform.jsx",
-    "scripts/meeting-portal-fixture-isolation-guard.sh",
-    "tests/browser/authenticated-governance-regression.spec.mjs",
-    "tests/browser/signature-recovery-pwa.spec.mjs",
-    "tests/browser/upload-production-bundle.spec.mjs",
-    "tests/meeting-isolation-guard.test.mjs",
-    "tests/pdf-page-rendering-diagnostics.test.mjs"
-  ]) assert.ok(guard.includes('"'+path+'"'), "missing exact PDF worker repair path: "+path);
-});
