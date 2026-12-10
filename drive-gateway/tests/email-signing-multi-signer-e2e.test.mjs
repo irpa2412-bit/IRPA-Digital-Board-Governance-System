@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { PDFDocument } from "pdf-lib";
 import { buildEsignContext } from "../src/esignContext.mjs";
-import { createEnvelope, openEmailSigning, sign } from "../src/signing.mjs";
+import { createEnvelope, getCompletedDocumentForOwner, getSigningPdf, openEmailSigning, previewEmailSigning, resendInvitation, revokeInvitation, sign } from "../src/signing.mjs";
 import { sha256Hex } from "../src/util.mjs";
 
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
@@ -147,4 +147,88 @@ test("three sequential email-link signers complete one document independently, i
   assert.ok(distributions.some(item => item.recipientKey === "owner:owner-uid"));
   assert.equal(completionEmails.length, 4, "owner plus each signer position receives an independent completed PDF email");
   assert.ok(completionEmails.every(item => item.finalHash === completed.completion.finalHash && item.byteLength > 1000));
+});
+
+
+test("consolidated email-link lifecycle: create, deliver, review, resend, revoke, resubmit, timestamp, complete and archive", async () => {
+  const invitations = [];
+  const completionEmails = [];
+  const now = new Date("2026-12-10T18:00:00.000Z");
+  const ctx = buildEsignContext({
+    env: { DRIVE_MOCK: "true", IRPA_ENVIRONMENT: "test", IRPA_APP_URL: "https://irpa.example.test" },
+    now: () => new Date(now),
+    verifyUser: async () => null,
+    verifyEmailSignerAuthority: async () => { throw new Error("email-link signing must not invoke an authority-register gate"); },
+    sendInvitation: async message => { invitations.push(message); },
+    sendCompletionEmail: async message => { completionEmails.push({to:message.to,hash:message.finalHash}); return {messageId:"consolidated-"+completionEmails.length}; },
+    logger: { error() {} }
+  });
+  const sourcePdf = await PDFDocument.create();
+  sourcePdf.addPage([595.28, 841.89]);
+  const sourceBytes = new Uint8Array(await sourcePdf.save());
+  const source = await ctx.storage.put({path:"isolated-tests/consolidated-email-link-source.pdf",bytes:sourceBytes,contentType:"application/pdf",metadata:{testFixture:true}});
+  const documentId = "DOC-EMAIL-LINK-CONSOLIDATED";
+  await ctx.meta.create("documents",documentId,{id:documentId,status:"Stored",ownerUid:"owner-uid",primaryStorageId:source.id,sha256:await sha256Hex(sourceBytes),fileName:"consolidated-source.pdf",title:"Consolidated Email-link Lifecycle",classification:"Restricted"});
+  const owner = {uid:"owner-uid",email:"owner@example.test",name:"Document Owner",isAdmin:false};
+  const created = await createEnvelope(ctx,owner,{
+    documentId,externalReference:"IRPA-EMAIL-LINK-CONSOLIDATED",archives:["board-governance"],
+    signingMode:"Sequential",
+    signers:[{identityType:"email-link",email:"external.signer@example.test",name:"External Signer",order:1,role:"Board Secretary"}],
+    fields:[
+      {fieldId:"SIGNATURE-EXTERNAL",type:"Signature",signerId:"S1",page:1,x:10,y:10,width:25,height:8,required:true},
+      {fieldId:"DATE-EXTERNAL",type:"Date",signerId:"S1",page:1,x:45,y:10,width:25,height:6,required:true}
+    ]
+  });
+  assert.equal(created.status,"Sent");
+  assert.equal(invitations.length,1);
+  const initialToken = new URL(invitations[0].link).searchParams.get("emailSignToken");
+  assert.ok(initialToken);
+  const preview = await previewEmailSigning(ctx,initialToken);
+  assert.equal(preview.signer.identityType,"email-link");
+  assert.equal(preview.linkExpiresAt,null);
+  assert.equal(preview.canSign,true);
+  const reviewPdf = await getSigningPdf(ctx,initialToken,null);
+  assert.ok(reviewPdf.bytes.byteLength>100);
+  assert.equal(await sha256Hex(reviewPdf.bytes),await sha256Hex(sourceBytes));
+
+  const resent = await resendInvitation(ctx,owner,created.envelopeId,"S1");
+  const resentToken = new URL(resent.signingLink).searchParams.get("emailSignToken");
+  assert.ok(resentToken);
+  assert.notEqual(resentToken,initialToken);
+  await assert.rejects(()=>previewEmailSigning(ctx,initialToken),/replaced|newest email/i);
+  await revokeInvitation(ctx,owner,created.envelopeId,"S1");
+  await assert.rejects(()=>previewEmailSigning(ctx,resentToken));
+  const finalResend = await resendInvitation(ctx,owner,created.envelopeId,"S1");
+  const activeToken = new URL(finalResend.signingLink).searchParams.get("emailSignToken");
+  assert.ok(activeToken);
+  assert.notEqual(activeToken,resentToken);
+
+  const opened = await openEmailSigning(ctx,activeToken,"198.51.100.77");
+  assert.equal(opened.sessionExpiresAt,null);
+  assert.equal(opened.signer.uid,undefined);
+  const envelope = await ctx.meta.get("envelopes",created.envelopeId);
+  const signatureField = envelope.fields.find(field=>field.fieldId==="SIGNATURE-EXTERNAL");
+  const signed = await sign(ctx,{
+    token:opened.sessionToken,
+    signature:{type:"drawn",value:PNG},
+    fieldApplications:[{fieldId:signatureField.fieldId,confirmed:true,page:signatureField.page,x:signatureField.x,y:signatureField.y,width:signatureField.width,height:signatureField.height,coordinateSpace:signatureField.coordinateSpace,value:PNG}],
+    fieldValues:{"DATE-EXTERNAL":"untrusted-client-date"},signatureConfirmed:true,consent:true,declarations:{name:"External Signer"}
+  });
+  assert.equal(signed.status,"Completed");
+  assert.equal(signed.completed,true);
+  const completed = await ctx.meta.get("envelopes",created.envelopeId);
+  assert.equal(completed.status,"Completed");
+  assert.equal(completed.signers[0].signedAt,now.toISOString());
+  assert.equal(completed.signers[0].fieldValues["DATE-EXTERNAL"],now.toISOString());
+  assert.ok(completed.completion.files.some(file=>file.kind==="archive"&&file.archiveKey==="board-governance"));
+  const completedCopy = await getCompletedDocumentForOwner(ctx,owner,created.envelopeId);
+  assert.equal(completedCopy.hash,completed.completion.finalHash);
+  assert.ok(completedCopy.bytes.byteLength>100);
+  assert.equal(await sha256Hex(completedCopy.bytes),completed.completion.finalHash);
+  assert.equal(completionEmails.length,2,"owner and external signer receive the completed document");
+  assert.ok(completionEmails.every(item=>item.hash===completed.completion.finalHash));
+  const distribution = await ctx.meta.list("signatureDistributions");
+  assert.ok(distribution.some(item=>item.recipientKey==="signer:S1"&&item.status==="Sent"));
+  assert.ok(distribution.some(item=>item.recipientKey==="owner:owner-uid"&&item.status==="Sent"));
+  await assert.rejects(()=>resendInvitation(ctx,owner,created.envelopeId,"S1"),/completed|cancelled|signed/i);
 });

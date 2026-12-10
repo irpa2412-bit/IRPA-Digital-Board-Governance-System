@@ -1,3 +1,4 @@
+import{createSignatureEnvelopeViaGateway}from"../firebase/signatureEnvelopeCreation";
 import React,{useEffect,useMemo,useRef,useState}from"react";
 import"../styles/signature-portal.css";
 import{getCurrentEmployeeProfile,getCurrentMemberProfile,getCurrentSigningAuthorityRegisterEntries,getControlledDocumentsForSigning,getRecords}from"../firebase/data";
@@ -5,7 +6,7 @@ import{createGatewaySignatureEnvelope,voidGatewaySignatureEnvelope,downloadContr
 import{auth}from"../firebase/config";
 import{resolveExpectedIntegrity,hasIntegrityMismatch,sha256Hex as signatureSha256}from"../utils/documentIntegrity.mjs";
 import{getMySignerIdentity}from"../firebase/signerIdentity";
-import{createCompletionCertificate,createSignatureEnvelope,attachGatewayEmailLinkEnvelope,getMySignatureProfile,getSignatureEnvelope,getSignatureEnvelopes,getMySignedDocuments,downloadMySignedDocumentCopy,deleteMySignedDocumentCopy,saveMySignatureProfile,saveSignatureWorkflowDraft,finalizeSignatureWorkflowDraft,startSignatureWorkflow,revokeSignatureApplication,migrateExistingSignatureProfile}from"../firebase/signaturePlatform";
+import{createCompletionCertificate,attachGatewayEmailLinkEnvelope,getMySignatureProfile,getSignatureEnvelope,getSignatureEnvelopes,getMySignedDocuments,downloadMySignedDocumentCopy,deleteMySignedDocumentCopy,saveMySignatureProfile,saveSignatureWorkflowDraft,finalizeSignatureWorkflowDraft,startSignatureWorkflow,revokeSignatureApplication,migrateExistingSignatureProfile}from"../firebase/signaturePlatform";
 import{updateMySignerAuthority}from"../firebase/signerIdentity";
 import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import SignatureFieldConfirmationPad from"../components/SignatureFieldConfirmationPad";
@@ -702,7 +703,7 @@ export default function SignaturePlatform({signerOnly=false,signingEnvelopeId=nu
     setMessage("All checks passed. Saving the draft envelope and its field assignments…");
     let env=draftEnvelopeId
       ?await finalizeSignatureWorkflowDraft({envelopeId:draftEnvelopeId,title,documentId,documentReference:selectedDoc?.reference||selectedDoc?.title||documentId,documentUrl,documentClassification:selectedDoc?.classification||selectedDoc?.accessLevel||"Public",documentArchiveCategory:selectedDoc?.archiveCategory||"Administrative Documents",documentType:selectedDoc?.documentType||"Governance Document",documentUploadedAt:selectedDoc?.uploadedAt||selectedDoc?.documentTypeSelectedAt||null,signingMode,recipients:orderedRecipients,fields,ownerSigningEnabled})
-      :await createSignatureEnvelope({title,documentId,documentReference:selectedDoc?.reference||selectedDoc?.title||documentId,documentUrl,documentClassification:selectedDoc?.classification||selectedDoc?.accessLevel||"Public",documentArchiveCategory:selectedDoc?.archiveCategory||"Administrative Documents",documentType:selectedDoc?.documentType||"Governance Document",documentUploadedAt:selectedDoc?.uploadedAt||selectedDoc?.documentTypeSelectedAt||null,signingMode,recipients:orderedRecipients,fields,ownerSigningEnabled});
+      :await createSignatureEnvelopeViaGateway({title,documentId,documentReference:selectedDoc?.reference||selectedDoc?.title||documentId,documentUrl,documentClassification:selectedDoc?.classification||selectedDoc?.accessLevel||"Public",documentArchiveCategory:selectedDoc?.archiveCategory||"Administrative Documents",documentType:selectedDoc?.documentType||"Governance Document",documentUploadedAt:selectedDoc?.uploadedAt||selectedDoc?.documentTypeSelectedAt||null,signingMode,recipients:orderedRecipients,fields,ownerSigningEnabled});
     setEnvelopes(prev=>[env,...prev.filter(item=>item.id!==env.id)]);
     if(ownerSigningEnabled){
       setMessage("The owner signature is required. Opening the owner’s secure signing portal now; no other signer invitations will be released before the owner signs…");

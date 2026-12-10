@@ -12,7 +12,7 @@ test("signature draft save is routed through the authenticated Worker", () => {
   assert.match(worker, /pathname === "\/api\/signature-workflow\/draft"/);
   assert.match(worker, /authenticateFirebaseRequest\(request, env\)/);
   assert.match(worker, /getFirestoreAdminAccessToken\(env\)/);
-  assert.match(worker, /activeAdmin.*activeMember/s);
+  assert.match(worker, /activeAdmin.*activeMember.*activeEmployee/s);
   assert.match(worker, /signatureEnvelopes\//);
   assert.match(worker, /signatureEvents\//);
   assert.match(worker, /documents\//);
@@ -24,6 +24,17 @@ test("signature draft save is routed through the authenticated Worker", () => {
   assert.doesNotMatch(fn, /setDoc\(doc\(db,ENVELOPE_COLLECTION/);
   assert.doesNotMatch(fn, /updateDoc\(doc\(db,"documents"/);
   assert.doesNotMatch(fn, /recordEnvelopeEvent\(id,"Owner Section Saved"/);
+});
+
+test("an active employee without a member record may save their own signing draft",()=>{
+  const start=worker.indexOf("async function saveSignatureWorkflowDraftRoute(");
+  const end=worker.indexOf("async function mutateSignatureWorkflowEnvelopeRoute(",start);
+  const route=worker.slice(start,end);
+  assert.match(route,/getFirestoreDocument\(env, "employees\/" \+ uid, adminToken\)/);
+  assert.match(route,/getFirestoreDocumentsByEmail\(env, "employees", email, adminToken\)/);
+  assert.match(route,/activeEmployee/);
+  assert.match(route,/!activeAdmin && !activeMember && !activeEmployee/);
+  assert.match(route,/Only the source-document owner or an authorized administrator may create a signing draft/);
 });
 
 test("Worker reconciliation is single-document, read-only, and does not repair documents", () => {

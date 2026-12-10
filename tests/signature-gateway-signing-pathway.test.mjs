@@ -31,6 +31,27 @@ test("Gateway token remains available after the app removes it from the address 
   assert.match(clientCore,/sessionStorage\.getItem\("irpaGatewaySigningToken"\)/);
 });
 
+test("new Signature Portal envelopes are created through the authenticated Gateway atomic draft route",()=>{
+  const start=clientCore.indexOf("export async function createSignatureEnvelope(");
+  const end=clientCore.indexOf("export async function syncGatewaySigningMirror(",start);
+  assert.ok(start>=0&&end>start);
+  const body=clientCore.slice(start,end);
+  assert.match(body,/return saveSignatureWorkflowDraft\(/);
+  assert.doesNotMatch(body,/writeBatch|batch\.commit|firestoreWriteBatch/);
+  assert.match(clientCore,/\/api\/signature-workflow\/draft/);
+  assert.match(gatewayIndex,/Commit envelope, source-document link and audit event atomically/);
+});
+
+test("Signature Portal creation adapter delegates to the authenticated Gateway atomic draft route",()=>{
+  const adapter=read("../src/firebase/signatureEnvelopeCreation.js");
+  assert.match(adapter,/saveSignatureWorkflowDraft/);
+  assert.match(adapter,/createSignatureEnvelopeViaGateway/);
+  assert.match(clientUi,/createSignatureEnvelopeViaGateway/);
+  assert.match(clientCore,/\/api\/signature-workflow\/draft/);
+  assert.match(gatewayIndex,/Commit envelope, source-document link and audit event atomically/);
+  assert.doesNotMatch(adapter,/writeBatch|batch\.commit|firestoreWriteBatch/);
+});
+
 test("Gateway-connected signers are shown the ordinary assigned PDF and signing palette",()=>{
   assert.doesNotMatch(clientUi,/selected\?\.gatewayEnvelopeId\?<section/);
   assert.match(clientUi,/SigningDocumentViewer/);
