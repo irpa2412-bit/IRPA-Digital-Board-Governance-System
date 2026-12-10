@@ -79,6 +79,19 @@ async function confirmPersonnelTrialGate(page) {
   await expect(gate).toHaveCount(0);
 }
 
+async function selectStampFile(page) {
+  const input = page.locator('input[type="file"][accept*="image/png"]');
+  const chooserPromise = page.waitForEvent("filechooser");
+  await input.click();
+  const chooser = await chooserPromise;
+  await chooser.setFiles({
+    name: "fixture-ed-stamp.png",
+    mimeType: "image/png",
+    buffer: stampPng
+  });
+  await expect(page.getByRole("status")).toContainText("Ready to upload: fixture-ed-stamp.png");
+}
+
 test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async ({ page }) => {
   let stored = false;
   const calls = [];
