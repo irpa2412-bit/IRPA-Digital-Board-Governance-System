@@ -78,16 +78,23 @@ function myDocumentsRows(portal, uid, recordOrigin) {
       && Boolean(row.signerArchiveUrl));
 }
 
-async function assertPersonalCopy(f, uid, expectedStatus = "Signed") {
-  const rows = myDocumentsRows(f.portal, uid, "PRODUCTION");
+async function assertPersonalCopy(f, uid, expectedStatus = "Signed", recordOrigin = "PRODUCTION") {
+  const rows = myDocumentsRows(f.portal, uid, recordOrigin);
   assert.equal(rows.length, 1, "My Documents query must return exactly one completed copy for this account");
   const row = rows[0];
   assert.equal(row.status, expectedStatus);
   assert.equal(row.documentId, f.envelope.documentId);
   assert.equal(row.documentTitle, f.envelope.title);
+  assert.equal(row.ownerUid, OWNER_UID);
+  assert.equal(row.recordOrigin, recordOrigin);
+  assert.equal(row.category, "Signed documents");
+  assert.equal(row.completedDocumentStatus, "Completed signed");
   assert.equal(row.gatewayDocumentHash, f.hash);
+  assert.equal(row.signedDocumentHash, f.hash);
   assert.equal(row.signedAt, SIGNED_AT);
   assert.ok(row.signerArchiveFileId, "a personal Drive copy file ID must be linked");
+  assert.equal(row.driveFileId, row.signerArchiveFileId);
+  assert.equal(row.completedCopyUrl, row.signerArchiveUrl);
   assert.equal(row.signerArchiveUrl, "https://drive.google.com/file/d/" + encodeURIComponent(row.signerArchiveFileId) + "/view");
   const stored = await f.ctx.storage.get(row.signerArchiveFileId);
   assert.ok(stored instanceof Uint8Array && stored.length > 1000, "the My Documents file must be readable");
@@ -155,4 +162,16 @@ test("DRIVE_MOCK completed-envelope reconciliation is idempotent and repairs the
   assert.equal(rows.length, 1, "re-completion must not duplicate the Firestore My Documents record");
   const copies = await f.ctx.meta.list("signaturePersonalCopies");
   assert.equal(copies.filter(row => row.envelopeId === f.envelope.id).length, 1);
+});
+
+test("DRIVE_MOCK Trial completion keeps the correct data-environment marker in My Documents", async () => {
+  const f = await fixture({
+    label: "trial-owner-only",
+    recordOrigin: "TRIAL",
+    signers: [{ id: "S1", uid: OWNER_UID, profileUid: OWNER_UID, identityType: "account", email: OWNER_EMAIL, name: "Document Owner", role: "Document Owner" }]
+  });
+  const result = await finalizeEnvelope(f.ctx, f.envelope.id);
+  assert.equal(result.completed, true);
+  await assertPersonalCopy(f, OWNER_UID, "Signed", "TRIAL");
+  assert.equal(myDocumentsRows(f.portal, OWNER_UID, "PRODUCTION").length, 0, "TRIAL records must not leak into ACTUAL/PRODUCTION My Documents");
 });
