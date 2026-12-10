@@ -171,7 +171,7 @@ test("active employee document owner can atomically create and link a signature 
   await testEnv.withSecurityRulesDisabled(async context => {
     const db = context.firestore();
     await db.doc("employees/employee-owner").set({
-      uid:"employee-owner",status:"Active",role:"Executive Director"
+      uid:"employee-owner",employmentStatus:"Active",role:"Executive Director"
     });
     await db.doc("documents/employee-owned-document").set({
       documentId:"employee-owned-document",ownerUid:"employee-owner",
