@@ -123,6 +123,9 @@ test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async (
   await selectStampFile(page);
   const upload = page.getByRole("button", { name: "Upload / Replace" });
   await upload.click();
+  // Upload is the first data-entry action in this sub-portal; confirm its gate
+  // after the click so the gate can replay the pending upload action.
+  await confirmPersonnelTrialGate(page);
   await expect(page.getByText("Uploading stamp image…", { exact: true })).toBeVisible();
   await expect(upload).toHaveText("Uploading…");
   await expect(page.getByText("Stamp image uploaded, stored and enabled. Preview refreshed.", { exact: true })).toBeVisible({ timeout: 15000 });
@@ -152,6 +155,8 @@ test("MOCKED UI STATE ONLY: ED stamp upload displays a refusal message", async (
   await signInAsExecutiveDirector(page);
   await selectStampFile(page);
   await page.getByRole("button", { name: "Upload / Replace" }).click();
+  // Confirm and replay the gated first upload action before asserting its response.
+  await confirmPersonnelTrialGate(page);
   await expect(page.getByText("Fixture upload refused by Gateway.", { exact: true })).toBeVisible({ timeout: 15000 });
   expect(postCalls).toBe(1);
 });
