@@ -79,6 +79,7 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
   });
   const lastSignedByUid = [...signers].reverse().find(s => s.uid && s.status === "Signed")?.uid || null;
   const timestamp = now();
+  const ownerUid = clean(envelope.createdBy || envelope.createdByUid || envelope.ownerUid);
 
   await updateDocument(path, {
     status: "Completed", signers, completedAt: completion.completedAt,
@@ -93,7 +94,7 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
     const signerArchiveUrl=signerCopy?.id?"https://drive.google.com/file/d/"+encodeURIComponent(signerCopy.id)+"/view":null;
     const signatureRecordId="gateway-"+envelopeId+"-"+clean(signer.uid||assignedSigner?.id||signer.email);
     await updateDocument("signatures/"+signatureRecordId,{
-      envelopeId,ownerUid:clean(envelope.createdBy),documentId:clean(existing.documentId||envelope.documentId),
+      envelopeId,ownerUid,documentId:clean(existing.documentId||envelope.documentId),
       recordOrigin:existing.recordOrigin||"PRODUCTION",trialData:existing.trialData===true,
       category:"Signed documents",archiveCategory:"Signed documents",
       documentReference:clean(existing.documentReference||existing.envelopeReference||envelope.externalReference),
@@ -126,7 +127,6 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
       });
     }
   }
-  const ownerUid = clean(envelope.createdBy);
   const ownerCopy = (completion.files || []).find(file => file?.kind === "owner-copy");
   const ownerAlreadySigner = ownerUid && signers.some(signer => (signer.uid === ownerUid || signer.profileUid === ownerUid) && signer.status === "Signed");
   if (ownerUid && ownerCopy?.id && !ownerAlreadySigner) {
