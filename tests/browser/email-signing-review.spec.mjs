@@ -88,31 +88,28 @@ for (const scenario of cases) {
 
     const diagnostics = async () => ({
       scenario,
-      state: await root.evaluate(node => ({
-        pageRendered: node.dataset.pageRendered,
+      closed: page.isClosed(),
+      state: page.isClosed() ? null : await root.evaluate(node => ({
         pageCount: node.dataset.pageCount,
         pageNumber: node.dataset.pageNumber,
-        reviewMode: node.dataset.reviewMode,
         sessionActive: node.dataset.sessionActive,
         signaturePadOpen: node.dataset.signaturePadOpen
       })).catch(() => null),
-      controls: await page.getByRole("button").evaluateAll(nodes => nodes
-        .filter(node => /Review complete|Submit|Signature|Confirm/i.test(node.textContent || node.getAttribute("aria-label") || ""))
+      controls: page.isClosed() ? [] : await page.getByRole("button").evaluateAll(nodes => nodes
+        .filter(node => /Submit|Signature|Confirm/i.test(node.textContent || node.getAttribute("aria-label") || ""))
         .map(node => ({
           text: (node.textContent || "").trim(),
           disabled: node.disabled,
           ariaDisabled: node.getAttribute("aria-disabled"),
           visible: Boolean(node.getClientRects().length)
-        }))),
+        }))).catch(() => []),
       consoleErrors, pageErrors, failedRequests, gatewayCalls
     });
 
     try {
-      await expect(root).toHaveAttribute("data-page-rendered", "true", { timeout: 20000 });
-      const review = page.getByRole("button", { name: "Review complete document and signature placement" });
-      await expect(review).toBeEnabled();
-      await review.click();
-      await expect(root).toHaveAttribute("data-review-mode", "true");
+      await expect(page.getByRole("button", { name: "Review complete document and signature placement" })).toHaveCount(0);
+      await page.getByRole("button", { name: "Open document to sign" }).click();
+      await expect(root).toHaveAttribute("data-session-active", "true");
 
       if (scenario.pages === 2) {
         await page.getByRole("button", { name: "Next page" }).click();
@@ -123,7 +120,6 @@ for (const scenario of cases) {
         await expect(root).toHaveAttribute("data-page-rendered", "true", { timeout: 15000 });
       }
 
-      await page.getByRole("button", { name: "Open document to sign" }).click();
       await page.getByRole("button", { name: "Continue to signature fields" }).click();
       await page.locator('[data-signing-field-id="fixture-signature-1"]').click();
       const pad = page.getByRole("dialog", { name: "Confirm signature" });
@@ -140,7 +136,7 @@ for (const scenario of cases) {
       await expect(root).toHaveAttribute("data-signature-pad-open", "false");
 
       await page.getByPlaceholder("Enter your name (titles and middle-name variations are accepted)").fill("Fixture Signer");
-      await page.getByLabel(/I have reviewed the complete document/).check();
+      await page.getByLabel(/I consent to use electronic signatures/).check();
       const submit = page.getByRole("button", { name: "Submit", exact: true });
       await expect(submit).toBeEnabled();
       await submit.click();
