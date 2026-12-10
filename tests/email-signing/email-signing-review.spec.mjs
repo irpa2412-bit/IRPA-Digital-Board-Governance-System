@@ -115,6 +115,7 @@ for (const scenario of cases) {
         await expect(root).toHaveAttribute("data-page-rendered", "true", { timeout: 15000 });
       }
 
+      await page.locator('[data-signing-field-id="fixture-signature-1"]').dispatchEvent("click");
       const pad = page.getByRole("dialog", { name: "Confirm signature" });
       await expect(root).toHaveAttribute("data-signature-pad-open", "true");
       await expect(pad).toBeVisible();
