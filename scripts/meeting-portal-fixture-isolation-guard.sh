@@ -136,7 +136,6 @@ const allowed = new Set([
   "src/firebase/signatureStorage.js",
   "src/firebase/signatureWorkflowPolicy.js",
   "src/pages/SignaturePlatform.jsx",
-  "scripts/meeting-portal-fixture-isolation-guard.sh",
   "src/styles/signature-portal.css",
   "tests/signature-workflow-policy.test.mjs",
   "tests/signature-palette-signer-management.test.mjs",
@@ -566,28 +565,6 @@ const contrastStandardRepair =
   !changed.some(path => path.startsWith("src/pages/Meetings") ||
     path.startsWith("src/pages/MeetingRoom") || path.startsWith("src/meeting/") ||
     path.startsWith("drive-gateway/src/meeting"));
-// One exact, branch-bound shared PDF-worker repair may touch Signature Portal code,
-// its browser-global test fixes, release-preflight workflow and Meeting Portal's
-// independent shared-file scope record. No Meeting Portal runtime source is included.
-const signaturePdfWorkerBootstrapFiles = new Set([
-  ".github/workflows/cloudflare-pages-deploy.yml",
-  "docs/portal-protection/records/meeting-portal.json",
-  "docs/portal-protection/windows/meeting-portal.json",
-  "src/pages/SignaturePlatform.jsx",
-  "tests/browser/authenticated-governance-regression.spec.mjs",
-  "tests/browser/signature-recovery-pwa.spec.mjs",
-  "tests/browser/upload-production-bundle.spec.mjs",
-  "tests/meeting-isolation-guard.test.mjs",
-  "tests/pdf-page-rendering-diagnostics.test.mjs"
-]);
-const signaturePdfWorkerBootstrapRepair =
-  eventName === "pull_request" &&
-  process.env.GITHUB_HEAD_REF === "fix/signature-pdf-worker-inline-20261210" &&
-  changed.length === signaturePdfWorkerBootstrapFiles.size &&
-  changed.includes("src/pages/SignaturePlatform.jsx") &&
-  changed.includes("tests/pdf-page-rendering-diagnostics.test.mjs") &&
-  changed.every(path => signaturePdfWorkerBootstrapFiles.has(path));
-
 const unexpected = changed.filter(path =>
   !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
@@ -596,7 +573,7 @@ const unexpected = changed.filter(path =>
   !(grantAssistantPersistence && ["src/pages/GrantIntelligencePortal.jsx", "src/styles/app.css"].includes(path)) &&
   !(signatureEmailLinkSessionRepair && changed.includes(path)) &&
   !(emailSigningRebuildIntegration && (emailSigningRebuildPaths.has(path) || path.startsWith("drive-gateway/src/emailSigning/"))) &&
-  !(contrastStandardRepair && contrastStandardRepairPaths.has(path)) && !(signaturePdfWorkerBootstrapRepair && signaturePdfWorkerBootstrapFiles.has(path))
+  !(contrastStandardRepair && contrastStandardRepairPaths.has(path))
 );
 if (unexpected.length) {
   console.error("Unexpected files changed outside the isolated meeting repair:", unexpected);
@@ -701,7 +678,7 @@ if (!isMainPush && eventName !== "workflow_dispatch" &&
     !changed.includes("src/pages/Meetings.jsx") &&
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     !testOnlySignatureNavigation && !testOnlyRegisterScope && !invitationRemovalIntegration && !invitationMailResendIntegration &&
-    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair && !signaturePdfWorkerBootstrapRepair) {
+    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair) {
   throw new Error("Meeting/participant source change or an explicitly paired isolated regression/guard test is missing.");
 }
 console.log(JSON.stringify({ result: "PASS", changedFiles: changed, unrelatedPortalSourceChanges: 0 }));
