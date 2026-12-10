@@ -41,6 +41,8 @@ jobs:
           npx playwright install chromium
       - name: Reproduce and verify email-signing page/signer matrix in built app
         run: npx playwright test --config=playwright.email-signing.config.mjs
+      - name: Run owner-only, email-link-only and no-view completion E2E regressions
+        run: node --test drive-gateway/tests/signing-view-optional-completion.e2e.test.mjs
       - name: Run email signing integration regressions
         run: node --test drive-gateway/tests/email-signing-links.integration.test.mjs
       - name: Run three-signer email-link completion end-to-end regression
