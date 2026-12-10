@@ -189,7 +189,7 @@ test("consolidated email-link lifecycle: create, deliver, review, resend, revoke
   assert.equal(preview.canSign,true);
   const reviewPdf = await getSigningPdf(ctx,initialToken,null);
   assert.ok(reviewPdf.bytes.byteLength>100);
-  assert.equal(await sha256Hex(reviewPdf.bytes),created.documentHash);
+  assert.equal(await sha256Hex(reviewPdf.bytes),await sha256Hex(sourceBytes));
 
   const resent = await resendInvitation(ctx,owner,created.envelopeId,"S1");
   const resentToken = new URL(resent.signingLink).searchParams.get("emailSignToken");
