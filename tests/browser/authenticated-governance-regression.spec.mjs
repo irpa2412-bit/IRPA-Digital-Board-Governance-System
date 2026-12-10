@@ -243,7 +243,7 @@ for (const viewport of [
     // It must live in shared Back/Next navigation, never inside the weather forecast panel.
     const pageNavigation = page.locator(".main-area > .page-back-next-navigation");
     const worldTimeToggle = pageNavigation.getByRole("button", { name: "World time" });
-    await expect(worldTimeToggle, "World time toggle belongs in the shared Back/Next navigator").toBeVisible();
+    await expect(worldTimeToggle, "World time toggle belongs in the shared Back/Next globalThis.navigator").toBeVisible();
     await expect(page.locator(".live-weather-content .page-back-next-time-pad"),
       "weather forecast must not own the international time popup").toHaveCount(0);
     await expect(page.locator("#irpa-international-time-pad")).toHaveCount(0);
@@ -519,9 +519,9 @@ test("primary administrator custom claim signs in and reaches every registered p
 async function signInDocumentsFixture(page) {
   await page.setViewportSize({width:1440,height:900});
   await page.addInitScript(() => {
-    sessionStorage.setItem("irpaDataEnvironment","TRIAL");
-    sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
-    sessionStorage.setItem("irpaActualDataAccessVerified","false");
+    globalThis.sessionStorage.setItem("irpaDataEnvironment","TRIAL");
+    globalThis.sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
+    globalThis.sessionStorage.setItem("irpaActualDataAccessVerified","false");
   });
   await page.goto("/?adminModule=Documents");
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
