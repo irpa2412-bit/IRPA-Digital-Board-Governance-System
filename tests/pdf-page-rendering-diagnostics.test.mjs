@@ -69,7 +69,7 @@ test("last-page renderer rejects a truly blank page with a named diagnostic", as
 test("Signature Portal bundles its PDF.js worker inline and does not fetch a separate worker asset", async () => {
   const fs = await import("node:fs/promises");
   const page = await fs.readFile(new URL("../src/pages/SignaturePlatform.jsx", import.meta.url), "utf8");
-  assert.match(page, /import PdfWorker from["']pdfjs-dist\\/build\\/pdf\\.worker\\.min\\.mjs\\?worker&inline["']/);
-  assert.match(page, /pdfjsLib\\.GlobalWorkerOptions\\.workerPort=new PdfWorker\\(\\)/);
+  assert.ok(page.includes('import PdfWorker from"pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";'));
+  assert.ok(page.includes("pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker()"));
   assert.doesNotMatch(page, /pdf\\.worker\\.min\\.mjs\\?url/);
 });
