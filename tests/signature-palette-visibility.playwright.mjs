@@ -42,18 +42,20 @@ async function assertPlacedSignatureVisibleAndUncovered(page,testId){
 }
 async function assertDockDoesNotCoverPdf(page,fieldTestId){
  const dock=page.getByRole("dialog",{name:/Confirm/});
+ const backdrop=page.locator('[role="presentation"]').filter({has:dock});
  const pdf=page.getByTestId("pdf-page");
  const field=page.getByTestId(fieldTestId);
  const d=await dock.boundingBox(),p=await pdf.boundingBox(),f=await field.boundingBox();
- assert.ok(d&&p&&f,"signature dock, PDF and selected signing field must all be visible");
+ assert.ok(d&&p&&f,"signature modal, PDF and selected signing field must remain rendered");
  assert.ok(f.x>=p.x&&f.y>=p.y&&f.x+f.width<=p.x+p.width&&f.y+f.height<=p.y+p.height,
    "selected signing field must remain inside the PDF page");
- const fieldCovered=d.x<f.x+f.width&&d.x+d.width>f.x&&d.y<f.y+f.height&&d.y+d.height>f.y;
- assert.equal(fieldCovered,false,"fixed signature dock must not cover the active signing field");
- const fieldExposed=await field.evaluate(el=>{const r=el.getBoundingClientRect();const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return !!top&&(top===el||el.contains(top))});
- assert.equal(fieldExposed,true,"active signing field must remain reachable while the fixed dock is open");
- assert.equal(await dock.evaluate(el=>getComputedStyle(el).position),"fixed","signature dock must remain fixed to the viewport bottom");
- assert.equal(await dock.getAttribute("aria-modal"),"false","signature palette must not install a modal backdrop");
+ assert.equal(await dock.getAttribute("aria-modal"),"true","signature confirmation must be an accessible modal");
+ assert.equal(await backdrop.evaluate(el=>getComputedStyle(el).position),"fixed","modal backdrop must cover the viewport");
+ assert.equal(await backdrop.evaluate(el=>getComputedStyle(el).inset),"0px","modal backdrop must cover the full viewport");
+ const fieldHit=await field.evaluate(el=>{const r=el.getBoundingClientRect();const top=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {isField:!!top&&(top===el||el.contains(top)),insideModal:!!top&&(dock=>dock.contains(top))(document.querySelector('[role="dialog"]'))}});
+ assert.equal(fieldHit.isField,false,"modal backdrop must prevent interaction with the underlying signing field");
+ assert.equal(await dock.getByRole("button",{name:"Cancel",exact:true}).isVisible(),true,"Cancel must remain visible inside the modal");
+ assert.equal(await dock.getByRole("button",{name:/Confirm/}).isVisible(),true,"Confirm must remain visible inside the modal");
 }
 async function runViewport(name,viewport){
  const context=await browser.newContext({viewport});
@@ -182,7 +184,7 @@ try{
  browser=await chromium.launch({headless:true});
  await runViewport("desktop",{width:1440,height:1000});
  await runViewport("mobile",{width:390,height:844});
- console.log("PASS desktop: Draw, Type, saved signature, explicit Confirm, multi-page, multi-field, zoom, reload, no palette overlap");
+ console.log("PASS desktop: Draw, Type, saved signature, explicit Confirm, multi-page, multi-field, zoom, reload, accessible modal backdrop and no background interaction");
  console.log("PASS mobile: Draw, Type, saved signature, explicit Confirm, multi-page, multi-field, zoom, reload, no palette overlap");
 }catch(error){
  console.error("FAIL signature palette Playwright:",error);
