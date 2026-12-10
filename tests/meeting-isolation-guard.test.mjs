@@ -601,11 +601,11 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
 });
 
 
-guardTest("PDF worker repair isolation exception is restricted to its exact PR branch and nine-file change set", () => {
-  assert.match(guard, /const signaturePdfWorkerBootstrapFiles = new Set\\(\\[/);
-  assert.match(guard, /process\\.env\\.GITHUB_HEAD_REF === "fix\\/signature-pdf-worker-inline-20261210"/);
-  assert.match(guard, /changed\\.length === signaturePdfWorkerBootstrapFiles\\.size/);
-  assert.match(guard, /changed\\.every\\(path => signaturePdfWorkerBootstrapFiles\\.has\\(path\\)\\)/);
+guardTest("PDF worker repair isolation exception is restricted to its exact PR branch and ten-file change set", () => {
+  assert.ok(guard.includes("const signaturePdfWorkerBootstrapFiles = new Set(["));
+  assert.ok(guard.includes('process.env.GITHUB_HEAD_REF === "fix/signature-pdf-worker-inline-20261210"'));
+  assert.ok(guard.includes("changed.length === signaturePdfWorkerBootstrapFiles.size"));
+  assert.ok(guard.includes("changed.every(path => signaturePdfWorkerBootstrapFiles.has(path))"));
   for (const path of [
     ".github/workflows/cloudflare-pages-deploy.yml",
     "docs/portal-protection/records/meeting-portal.json",
