@@ -165,3 +165,57 @@ test("signing workflow does not attempt to rewrite immutable document archive me
     assert.equal(updatePayload.includes(field), false, `signing workflow must not write ${field}`);
   }
 });
+
+
+test("active employee document owner can atomically create and link a signature envelope without an active member record", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await db.doc("employees/employee-owner").set({
+      uid:"employee-owner",status:"Active",role:"Executive Director"
+    });
+    await db.doc("documents/employee-owned-document").set({
+      documentId:"employee-owned-document",ownerUid:"employee-owner",
+      uploadedByUid:"employee-owner",fileId:"controlled-file",
+      reference:"IRPA-DOC-EMP-001",sha256:"a".repeat(64),
+      recordOrigin:"PRODUCTION",archiveCategory:"Administrative Documents",
+      classification:"Internal",authorizedUids:["employee-owner"]
+    });
+  });
+  const db=testEnv.authenticatedContext("employee-owner",{email:"employee-owner@example.test"}).firestore();
+  const batch=db.batch();
+  batch.set(db.doc("signatureEnvelopes/employee-owner-envelope"),{
+    envelopeReference:"ENV-EMPLOYEE-OWNER",title:"Employee-owned document",
+    documentId:"employee-owned-document",senderUid:"employee-owner",
+    ownerUid:"employee-owner",participantUids:["employee-owner"],
+    actionUids:["employee-owner"],signingMode:"Sequential",
+    currentSignerUid:"employee-owner",status:"Draft",recordOrigin:"PRODUCTION"
+  });
+  batch.update(db.doc("documents/employee-owned-document"),{
+    signatureEnvelopeId:"employee-owner-envelope",
+    signatureReference:"ENV-EMPLOYEE-OWNER",signatureStatus:"Draft",
+    signatureOwnerUid:"employee-owner",workflowOwnerSectionSaved:true
+  });
+  await assertSucceeds(batch.commit());
+});
+
+test("active employee cannot create a signature envelope for another person's controlled document", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db=context.firestore();
+    await db.doc("employees/other-employee").set({uid:"other-employee",status:"Active",role:"Employee"});
+    await db.doc("documents/another-person-document").set({
+      documentId:"another-person-document",ownerUid:"document-owner",
+      uploadedByUid:"document-owner",fileId:"controlled-file",
+      reference:"IRPA-DOC-OTHER-001",sha256:"b".repeat(64),
+      recordOrigin:"PRODUCTION",archiveCategory:"Administrative Documents",
+      classification:"Internal",authorizedUids:["document-owner"]
+    });
+  });
+  const db=testEnv.authenticatedContext("other-employee",{email:"other@example.test"}).firestore();
+  await assertFails(db.doc("signatureEnvelopes/forbidden-employee-envelope").set({
+    envelopeReference:"ENV-FORBIDDEN",title:"Unauthorized",
+    documentId:"another-person-document",senderUid:"other-employee",
+    ownerUid:"other-employee",participantUids:["other-employee"],
+    actionUids:["other-employee"],signingMode:"Sequential",
+    currentSignerUid:"other-employee",status:"Draft",recordOrigin:"PRODUCTION"
+  }));
+});
