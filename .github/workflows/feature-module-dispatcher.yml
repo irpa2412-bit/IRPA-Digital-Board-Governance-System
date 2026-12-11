@@ -77,6 +77,6 @@ jobs:
           NODE
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/probe/pr0/result.json docs/probe/pr0/run.log
+          git add -f docs/probe/pr0/result.json docs/probe/pr0/run.log
           git commit -m "ci: record PR-0 contract probe results" || exit 0
           git push origin HEAD:${GITHUB_REF_NAME}
