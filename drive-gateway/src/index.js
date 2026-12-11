@@ -451,12 +451,12 @@ const emergencyStorageDiscoveryRoute = createEmergencyStorageDiscoveryRoute({
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const featureModuleResponse = await dispatchFeatureModule(request, env, url.pathname);
-    if (featureModuleResponse) return featureModuleResponse;
-
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
+
+    const featureModuleResponse = await dispatchFeatureModule(request, env, url.pathname);
+    if (featureModuleResponse) return featureModuleResponse;
 
     try {
       if (url.pathname === "/health") {
