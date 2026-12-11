@@ -1,4 +1,5 @@
 import { createLocalJWKSet, jwtVerify } from "jose";
+import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_CONTENT_TYPES = new Set([
@@ -450,6 +451,8 @@ const emergencyStorageDiscoveryRoute = createEmergencyStorageDiscoveryRoute({
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const featureModuleResponse = await dispatchFeatureModule(request, env, url.pathname);
+    if (featureModuleResponse) return featureModuleResponse;
 
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
