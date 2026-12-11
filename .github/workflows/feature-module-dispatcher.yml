@@ -1,0 +1,82 @@
+name: Feature module dispatcher contracts
+
+on:
+  push:
+    branches:
+      - feat/module-dispatcher
+    paths:
+      - "drive-gateway/src/index.js"
+      - "drive-gateway/src/featureModuleDispatcher.mjs"
+      - "drive-gateway/src/word-signing/**"
+      - "drive-gateway/src/electronic-stamp/**"
+      - "drive-gateway/tests/feature-module-*.test.mjs"
+      - ".github/workflows/feature-module-dispatcher.yml"
+  pull_request:
+    paths:
+      - "drive-gateway/src/index.js"
+      - "drive-gateway/src/featureModuleDispatcher.mjs"
+      - "drive-gateway/src/word-signing/**"
+      - "drive-gateway/src/electronic-stamp/**"
+      - "drive-gateway/tests/feature-module-*.test.mjs"
+      - ".github/workflows/feature-module-dispatcher.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: feature-module-dispatcher-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Gateway dependencies
+        working-directory: drive-gateway
+        run: npm ci --no-audit --no-fund
+      - name: Run PDF email-link signing contract suite
+        id: pdf
+        working-directory: drive-gateway
+        run: node --test tests/email-signing-contract.test.mjs
+      - name: Run existing stamp tests
+        id: stamp
+        working-directory: drive-gateway
+        run: node --test tests/stamp-core.test.mjs tests/stamp-routes.test.mjs tests/stamp-e2e.test.mjs tests/stamp-profile-routes.test.mjs tests/document-stamp-routes.test.mjs
+      - name: Run dispatcher and route-table contracts
+        id: dispatcher
+        working-directory: drive-gateway
+        run: node --test tests/feature-module-dispatcher.test.mjs tests/feature-module-route-table.test.mjs
+      - name: Commit machine-readable probe result
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          mkdir -p docs/probe/pr0
+          printf '%s\n' "PDF email-link signing contract: ${{ steps.pdf.outcome }}" "Existing stamp tests: ${{ steps.stamp.outcome }}" "Dispatcher and route-table tests: ${{ steps.dispatcher.outcome }}" > docs/probe/pr0/run.log
+          node - <<'NODE'
+          const fs = require('fs');
+          const result = {
+            workflow: "feature-module-dispatcher",
+            commit: process.env.GITHUB_SHA,
+            failures: ["${{ steps.pdf.outcome }}", "${{ steps.stamp.outcome }}", "${{ steps.dispatcher.outcome }}"].filter(x => x !== "success").length,
+            suites: {
+              pdfEmailLinkSigning: "${{ steps.pdf.outcome }}",
+              existingStampTests: "${{ steps.stamp.outcome }}",
+              dispatcherAndRouteTable: "${{ steps.dispatcher.outcome }}"
+            }
+          };
+          fs.writeFileSync("docs/probe/pr0/result.json", JSON.stringify(result, null, 2) + "\n");
+          NODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/probe/pr0/result.json docs/probe/pr0/run.log
+          git commit -m "ci: record PR-0 contract probe results" || exit 0
+          git push origin HEAD:${GITHUB_REF_NAME}
