@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 function routeLines(source) {
   return source.split("\n").filter(line =>
@@ -11,7 +11,7 @@ function routeLines(source) {
 }
 
 test("dispatcher adds no changes to existing route-table declarations", () => {
-  const before = execFileSync("git", ["show", "HEAD^:drive-gateway/src/index.js"], { encoding: "utf8" });
-  const after = execFileSync("git", ["show", "HEAD:drive-gateway/src/index.js"], { encoding: "utf8" });
-  assert.deepEqual(routeLines(after), routeLines(before));
+  const baseline = JSON.parse(readFileSync(new URL("./fixtures/dispatcher-route-table-baseline.json", import.meta.url), "utf8"));
+  const current = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.deepEqual(routeLines(current), baseline);
 });
