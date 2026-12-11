@@ -79,4 +79,4 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f docs/probe/pr0/result.json docs/probe/pr0/run.log
           git commit -m "ci: record PR-0 contract probe results" || exit 0
-          git push origin HEAD:${GITHUB_REF_NAME}
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"; else echo "Probe result is committed by the push-triggered run."; fi
