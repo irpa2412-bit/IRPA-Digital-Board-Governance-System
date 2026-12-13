@@ -3,7 +3,7 @@ const { getAuth } = require("firebase-admin/auth");
 const { getFirestore } = require("firebase-admin/firestore");
 
 const projectId = "irpa-digital-board-governance";
-const gateway = String(process.env.GATEWAY_URL || "").replace(/\\/+$/, "");
+const gateway = String(process.env.GATEWAY_URL || "").replace(/\/+$/, "");
 const apiKey = process.env.FIREBASE_WEB_API_KEY;
 const edUid = "zz-test-profile-owner";
 

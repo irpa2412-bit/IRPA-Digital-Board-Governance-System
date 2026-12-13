@@ -8,5 +8,7 @@
   "firebaseSecretsReadOrChanged": false,
   "firestoreWritesOrRulesDeployment": false,
   "trialFixturesTouched": false,
-  "pdfSigningCodeChanged": false
+  "pdfSigningCodeChanged": false,
+  "readOnlyProbeRetry": true,
+  "note": "Retry read-only production stamp authorization probe after fixing URL parser; deployment remains GIT_SHA-only."
 }
