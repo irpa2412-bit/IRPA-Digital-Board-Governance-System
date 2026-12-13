@@ -6,6 +6,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import { requireExecutiveDirector } from "../../drive-gateway/src/documentStamp.mjs";
 import { gatewayAuthorityCandidates, normalizeGatewayAuthority } from "../../drive-gateway/src/signatureAuthority.mjs";
+import { isCurrentSigningAuthorityRecord } from "../../drive-gateway/src/signingAuthorityPolicy.mjs";
 
 const ACCOUNT_EMAILS = ["molled@irpa.or.tz", "molleld@irpa.or.tz"];
 const PROJECT_ID = "irpa-digital-board-governance";
@@ -208,9 +209,25 @@ if (targetUid) {
   }
 }
 const gatewayAuthorityValues = [...new Set(allRecords.flatMap(row => gatewayAuthorityCandidates(row.values || {})))];
+const gatewayRegisterRecords = allRecords
+  .filter(row => ["members", "employees"].includes(row.collection))
+  .map(row => ({ ...(row.values || {}), uid: targetUid, matchedByEmail: false, sourceCollection: row.collection }));
+const gatewayActiveMatches = gatewayRegisterRecords.filter(record =>
+  isCurrentSigningAuthorityRecord(record, targetUid) &&
+  gatewayAuthorityCandidates(record).includes(normalizeGatewayAuthority("Executive Director"))
+);
 const gatewayResolver = {
+  function: "verifyGatewaySigningAuthority",
+  file: "drive-gateway/src/index.js",
   roleCandidates: gatewayAuthorityValues,
-  executiveDirectorResolved: gatewayAuthorityValues.some(value => normalizeGatewayAuthority(value) === "executive director")
+  activeRegisterMatches: gatewayActiveMatches.map(record => ({
+    collection: record.sourceCollection,
+    role: record.role || "",
+    boardPosition: record.boardPosition || "",
+    status: record.status || record.employmentStatus || "",
+    authorityStatus: record.authorityStatus || null
+  })),
+  executiveDirectorResolved: gatewayActiveMatches.length > 0
 };
 const result = {
   schemaVersion: 1,
