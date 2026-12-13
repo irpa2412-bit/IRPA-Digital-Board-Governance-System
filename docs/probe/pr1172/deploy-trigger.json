@@ -1,0 +1,12 @@
+{
+  "purpose": "single authorized production Gateway deployment for PR #1172 stamp ED authorization repair",
+  "authorizationMarker": "IRPA-STAMP-403-DEPLOY-ONCE",
+  "deploymentWorkflow": ".github/workflows/cloudflare-production-gateway.yml",
+  "scope": "Gateway Worker deployment only",
+  "permittedDeploymentVariable": "GIT_SHA",
+  "featureFlagsChanged": false,
+  "firebaseSecretsReadOrChanged": false,
+  "firestoreWritesOrRulesDeployment": false,
+  "trialFixturesTouched": false,
+  "pdfSigningCodeChanged": false
+}

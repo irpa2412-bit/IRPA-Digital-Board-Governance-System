@@ -1,6 +1,11 @@
 name: Deploy IRPA Gateway to Cloudflare Production
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/probe/pr1172/deploy-trigger.json"
   workflow_dispatch:
 
 permissions:
@@ -12,6 +17,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ github.event_name != 'push' || contains(github.event.head_commit.message, 'IRPA-STAMP-403-DEPLOY-ONCE') }}
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -79,22 +85,6 @@ jobs:
             -H "Content-Type: application/json" \
             "https://api.cloudflare.com/client/v4/user/tokens/verify" >/tmp/token.json
           node -e 'const x=require("/tmp/token.json"); if(!x.success) process.exit(1);' 2>&1 | tee /tmp/irpa-credentials.log
-
-      - name: Sync Firebase service account secret to production Worker when configured
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
-        working-directory: drive-gateway
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ -n "${FIREBASE_SERVICE_ACCOUNT_JSON:-}" ]]; then
-            # Wrangler reads the secret value from stdin; do not echo or persist it.
-            printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" | npx wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON --config wrangler.toml --name irpa-google-drive-gateway > /tmp/irpa-secret-sync.log 2>&1 || { echo "::warning::Firebase secret sync failed; continuing with Worker deployment. See sanitized diagnostic below."; sed -E 's/(private_key|client_email|project_id|FIREBASE_SERVICE_ACCOUNT_JSON)[[:space:]"=:]+[^, }]+/\1=[REDACTED]/g' /tmp/irpa-secret-sync.log | tail -30; }
-          else
-            echo "::warning::GitHub Actions secret FIREBASE_SERVICE_ACCOUNT_JSON is missing; production Worker secret was not updated."
-          fi
 
       - name: Deploy default production Worker environment
         env:

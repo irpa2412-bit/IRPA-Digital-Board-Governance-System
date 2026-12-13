@@ -1,5 +1,5 @@
 import { HttpError, randomHex, requireUser } from "./util.mjs";
-import { requireExecutiveDirector, buildAuditEntry } from "./stampAudit.mjs";
+import { authorizeStampUser, buildAuditEntry } from "./stampAudit.mjs";
 import { detectFormat, stampPdf, stampDocx, sha256, restoreOriginal } from "./stampCore.mjs";
 
 const ASSET_ID = "executive-director";
@@ -144,7 +144,7 @@ export async function routeStampRequest(request, ctx) {
   const match = pathname.match(/^\/api\/documents\/([A-Za-z0-9_-]{3,64})\/(stamp|remove-stamp|cleanup-fixture)$/);
   if (!match) return null;
   if (request.method !== "POST") throw new HttpError(405, "Method not allowed.");
-  const user = requireExecutiveDirector(await requireUser(request, ctx));
+  const user = await authorizeStampUser(await requireUser(request, ctx), ctx);
   if(match[2]==="stamp")return Response.json(await stampDocument(request,ctx,user,match[1]));
   if(match[2]==="remove-stamp")return Response.json(await removeStamp(ctx,user,match[1]));
   return Response.json(await cleanupFixture(ctx,user,match[1]));

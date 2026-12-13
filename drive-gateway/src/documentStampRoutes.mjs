@@ -1,5 +1,6 @@
 import { HttpError, randomHex, requireUser } from "./util.mjs";
-import { requireExecutiveDirector, buildStampAuditEntry } from "./documentStamp.mjs";
+import { buildStampAuditEntry } from "./documentStamp.mjs";
+import { authorizeStampUser } from "./stampAudit.mjs";
 import { stampPdf, stampDocx, detectFormat, sha256, restoreOriginal } from "./stampCore.mjs";
 
 const ASSET_ID = "executive-director";
@@ -177,7 +178,7 @@ export async function routeStampRequest(request, ctx) {
   const documentMatch = pathname.match(/^\/api\/documents\/([A-Za-z0-9_-]{3,64})\/(stamp|remove-stamp)$/);
   const imageRoute = pathname === "/api/stamp-image" || pathname === "/api/stamp-image/disable";
   if (!documentMatch && !imageRoute) return null;
-  const user = requireExecutiveDirector(await requireUser(request, ctx));
+  const user = await authorizeStampUser(await requireUser(request, ctx), ctx);
   if (documentMatch) {
     if (request.method !== "POST") throw new HttpError(405, "Method not allowed.");
     return documentMatch[2] === "stamp"

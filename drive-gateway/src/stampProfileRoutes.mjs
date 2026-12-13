@@ -1,5 +1,5 @@
 import { HttpError, json, randomHex, requireUser } from "./util.mjs";
-import { requireExecutiveDirector, buildAuditEntry } from "./stampAudit.mjs";
+import { authorizeStampUser, buildAuditEntry } from "./stampAudit.mjs";
 import { sha256 } from "./stampCore.mjs";
 
 const ASSET_ID = "executive-director";
@@ -119,7 +119,7 @@ export async function routeStampProfileRequest(request, ctx) {
   if (!action) return null;
   const expected = action === "get" ? "GET" : "POST";
   if (request.method !== expected) throw new HttpError(405, "Method not allowed.");
-  const user = requireExecutiveDirector(await requireUser(request, ctx));
+  const user = await authorizeStampUser(await requireUser(request, ctx), ctx);
   if (action === "upload") return upload(request, ctx, user);
   if (action === "disable") return disable(ctx, user);
   if (action === "get") return getImage(ctx);

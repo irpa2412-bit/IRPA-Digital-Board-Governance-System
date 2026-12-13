@@ -1,9 +1,70 @@
 import { requireExecutiveDirector as resolveExecutiveDirector } from "./documentStamp.mjs";
+import { HttpError, randomHex } from "./util.mjs";
+import { normalizeGatewayAuthority } from "./signatureAuthority.mjs";
 
 // Reuse the Gateway's established stamp-authority resolver; do not duplicate role policy.
 export function requireExecutiveDirector(user) {
   return resolveExecutiveDirector(user);
 }
+
+export async function authorizeStampUser(user, ctx) {
+  if (typeof ctx?.verifyExecutiveDirector !== "function") {
+    return resolveExecutiveDirector(user);
+  }
+  try {
+    const resolution = await ctx.verifyExecutiveDirector(user);
+    const authorityRole = String(resolution?.authorityRole || "").trim();
+    if (normalizeGatewayAuthority(authorityRole) !== "executive director") {
+      const error = new HttpError(403, "No Executive Director role resolved for this account.");
+      error.code = "STAMP_ED_ROLE_REQUIRED";
+      throw error;
+    }
+    const existingRoles = Array.isArray(user?.roles) ? user.roles
+      : typeof user?.roles === "string" ? user.roles.split(",") : [];
+    const existingAssigned = Array.isArray(user?.assignedRoles) ? user.assignedRoles
+      : typeof user?.assignedRoles === "string" ? user.assignedRoles.split(",") : [];
+    const authorizedUser = {
+      ...user,
+      emailVerified: resolution.emailVerified === true,
+      disabled: resolution.disabled === true,
+      role: user?.role || authorityRole,
+      roles: [...new Set([...existingRoles, authorityRole])],
+      assignedRoles: [...new Set([...existingAssigned, authorityRole])]
+    };
+    return resolveExecutiveDirector(authorizedUser);
+  } catch (cause) {
+    const reasonCode = String(cause?.code || (Number(cause?.status) === 503
+      ? "STAMP_AUTH_STATUS_UNAVAILABLE" : "STAMP_ED_ROLE_REQUIRED"));
+    const status = Number(cause?.status) === 503 ? 503 : 403;
+    const auditEvent = {
+      userUid: String(user?.uid || ""),
+      action: "STAMP_AUTHORIZATION_DENIED",
+      reasonCode,
+      timestampEAT: formatTimestampEAT(new Date())
+    };
+    console.warn("STAMP_AUTHORIZATION_DENIED", {
+      reasonCode,
+      uidSuffix: String(user?.uid || "").slice(-4)
+    });
+    try {
+      await ctx.meta?.create?.("stampAudit", "stamp-denied-" + randomHex(10), auditEvent);
+    } catch {
+      console.warn("STAMP_AUTHORIZATION_DENIAL_AUDIT_WRITE_FAILED", { reasonCode });
+    }
+    const safeMessages = {
+      STAMP_AUTH_ACCOUNT_DISABLED: "Disabled Firebase accounts cannot manage document stamps.",
+      STAMP_EMAIL_UNVERIFIED: "A verified Firebase identity is required for document stamps.",
+      STAMP_AUTH_ACCOUNT_MISSING: "The Firebase account is not eligible to manage document stamps.",
+      STAMP_AUTH_STATUS_UNAVAILABLE: "Executive Director identity could not be verified.",
+      STAMP_ED_ROLE_REQUIRED: "No Executive Director role resolved for this account."
+    };
+    const error = new HttpError(status,
+      safeMessages[reasonCode] || "Executive Director authorization could not be verified.");
+    error.code = reasonCode;
+    throw error;
+  }
+}
+
 
 function formatTimestampEAT(value) {
   const date = value instanceof Date ? value : new Date(value);

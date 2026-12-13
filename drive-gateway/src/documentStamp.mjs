@@ -1,4 +1,5 @@
 import { HttpError, sha256Hex } from "./util.mjs";
+import { gatewayAuthorityCandidates, normalizeGatewayAuthority } from "./signatureAuthority.mjs";
 
 export const STAMP_AUDIT_ACTIONS = Object.freeze(["STAMP", "REMOVE_STAMP"]);
 export const STAMP_DOCUMENT_TYPES = Object.freeze(["pdf", "docx"]);
@@ -8,16 +9,26 @@ export const STAMP_DOCUMENT_TYPES = Object.freeze(["pdf", "docx"]);
  * The verified identity must carry the institutional Executive Director role.
  */
 export function requireExecutiveDirector(user) {
-  const values = [
-    user?.role,
-    ...(Array.isArray(user?.roles) ? user.roles : []),
-    ...(Array.isArray(user?.assignedRoles) ? user.assignedRoles : [])
-  ].map(value => String(value ?? "").trim());
-  if (!values.includes("Executive Director")) {
-    throw new HttpError(403, "Executive Director authorization is required for document stamps.");
+  if (user?.disabled === true) {
+    const error = new HttpError(403, "Disabled Firebase accounts cannot manage document stamps.");
+    error.code = "STAMP_AUTH_ACCOUNT_DISABLED";
+    throw error;
+  }
+  if (user?.emailVerified === false) {
+    const error = new HttpError(403, "A verified Firebase identity is required for document stamps.");
+    error.code = "STAMP_EMAIL_UNVERIFIED";
+    throw error;
+  }
+  const values = gatewayAuthorityCandidates(user);
+  if (!values.includes(normalizeGatewayAuthority("Executive Director"))) {
+    const error = new HttpError(403, "No Executive Director role resolved for this account.");
+    error.code = "STAMP_ED_ROLE_REQUIRED";
+    throw error;
   }
   if (typeof user?.uid !== "string" || !user.uid.trim()) {
-    throw new HttpError(401, "Authenticated user identity is required.");
+    const error = new HttpError(401, "Authenticated user identity is required.");
+    error.code = "STAMP_AUTH_REQUIRED";
+    throw error;
   }
   return user;
 }
