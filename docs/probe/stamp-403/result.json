@@ -1,14 +1,37 @@
 {
   "schemaVersion": 1,
   "projectId": "irpa-digital-board-governance",
-  "accountEmail": "molled@irpa.or.tz",
+  "accountEmailsChecked": [
+    "molled@irpa.or.tz",
+    "molleld@irpa.or.tz"
+  ],
   "auth": {
-    "exists": false,
-    "lookupByEmail": false,
-    "lookupErrorByEmail": "auth/user-not-found",
-    "uidLookupError": null
+    "exists": true,
+    "lookupByEmail": true,
+    "lookupAttempts": [
+      {
+        "email": "molled@irpa.or.tz",
+        "exists": false,
+        "reason": "auth/user-not-found"
+      },
+      {
+        "email": "molleld@irpa.or.tz",
+        "exists": true
+      }
+    ],
+    "uidMatchesFirestoreIdentity": true,
+    "disabled": false,
+    "emailVerified": true,
+    "authEmail": "molleld@irpa.or.tz",
+    "providerIds": [
+      "password"
+    ],
+    "customClaimsKeys": [
+      "irpaRoles"
+    ],
+    "customClaimRoleValues": []
   },
-  "targetUidResolved": false,
+  "targetUidResolved": true,
   "collections": [
     {
       "collection": "adminInvitations",
@@ -48,9 +71,53 @@
     },
     {
       "collection": "employees",
-      "exists": false,
-      "recordCount": 0,
-      "records": []
+      "exists": true,
+      "recordCount": 1,
+      "records": [
+        {
+          "collection": "employees",
+          "source": "uid_or_email_query",
+          "documentIdIsUid": false,
+          "fieldNames": [
+            "accountActivated",
+            "activatedAt",
+            "administratorEmail",
+            "administratorLinkedAt",
+            "administratorUid",
+            "createdAt",
+            "department",
+            "email",
+            "employeeNumber",
+            "employmentType",
+            "invitationId",
+            "name",
+            "phone",
+            "registeredByEmail",
+            "registeredByUid",
+            "registrationDate",
+            "registrationEmailAccountCreated",
+            "registrationEmailError",
+            "registrationEmailProvider",
+            "registrationEmailQueuedAt",
+            "registrationEmailStatus",
+            "registrationStatus",
+            "role",
+            "startDate",
+            "status",
+            "uid",
+            "updatedAt"
+          ],
+          "values": {
+            "role": "Executive Director",
+            "status": "Active",
+            "registrationStatus": "Activated",
+            "accountActivated": true
+          },
+          "roleValues": [
+            "Executive Director"
+          ]
+        }
+      ]
     },
     {
       "collection": "memberCounters",
@@ -60,9 +127,58 @@
     },
     {
       "collection": "members",
-      "exists": false,
-      "recordCount": 0,
-      "records": []
+      "exists": true,
+      "recordCount": 1,
+      "records": [
+        {
+          "collection": "members",
+          "source": "uid_or_email_query",
+          "documentIdIsUid": false,
+          "fieldNames": [
+            "accountActivated",
+            "activatedAt",
+            "address",
+            "appointmentDate",
+            "biography",
+            "boardMember",
+            "boardPosition",
+            "createdAt",
+            "dateOfBirth",
+            "department",
+            "email",
+            "employmentType",
+            "gender",
+            "invitationId",
+            "memberNumber",
+            "memberType",
+            "name",
+            "nationality",
+            "phone",
+            "registeredByEmail",
+            "registeredByUid",
+            "registrationDate",
+            "registrationStatus",
+            "role",
+            "startDate",
+            "status",
+            "termEnd",
+            "termStart",
+            "uid",
+            "updatedAt"
+          ],
+          "values": {
+            "role": "Board Member",
+            "boardPosition": "Board Secretary",
+            "status": "Active",
+            "registrationStatus": "Activated",
+            "accountActivated": true
+          },
+          "roleValues": [
+            "Board Member",
+            "Board Secretary"
+          ]
+        }
+      ]
     },
     {
       "collection": "permissions",
@@ -90,15 +206,80 @@
     },
     {
       "collection": "signatureProfiles",
-      "exists": false,
-      "recordCount": 0,
-      "records": []
+      "exists": true,
+      "recordCount": 1,
+      "records": [
+        {
+          "collection": "signatureProfiles",
+          "source": "uid_or_email_query",
+          "documentIdIsUid": true,
+          "fieldNames": [
+            "adoptionDate",
+            "displayName",
+            "driveSignatureFolderId",
+            "driveSignatureFolderName",
+            "driveSignatureFolderPath",
+            "driveSignatureFolderUid",
+            "email",
+            "initials",
+            "initialsDriveUrl",
+            "initialsPath",
+            "initialsSha256",
+            "initialsUrl",
+            "method",
+            "signatureDriveUrl",
+            "signaturePath",
+            "signatureSha256",
+            "signatureUrl",
+            "status",
+            "uid",
+            "updatedAt"
+          ],
+          "values": {
+            "status": "Active"
+          },
+          "roleValues": []
+        }
+      ]
     },
     {
       "collection": "signerIdentities",
-      "exists": false,
-      "recordCount": 0,
-      "records": []
+      "exists": true,
+      "recordCount": 1,
+      "records": [
+        {
+          "collection": "signerIdentities",
+          "source": "uid_or_email_query",
+          "documentIdIsUid": true,
+          "fieldNames": [
+            "authorityEffectiveAt",
+            "authorityExpiresAt",
+            "authorityReference",
+            "authorityRole",
+            "authorityStatus",
+            "currentSignatureHash",
+            "email",
+            "lastAuthentication",
+            "migratedFromSignatureProfile",
+            "migrationSource",
+            "organisationName",
+            "revocationReason",
+            "revocationStatus",
+            "signatureStatus",
+            "signerName",
+            "signerProfileId",
+            "trustRecordVersion",
+            "uid",
+            "updatedAt"
+          ],
+          "values": {
+            "authorityRole": "Not yet assigned"
+          },
+          "roleValues": [
+            "Not yet assigned"
+          ]
+        }
+      ]
     },
     {
       "collection": "staff",
@@ -122,20 +303,29 @@
   "authorizationSimulation": {
     "stampResolverFunction": "requireExecutiveDirector",
     "stampResolverFile": "drive-gateway/src/documentStamp.mjs",
-    "actualVerifyUserRoleInputs": null,
+    "actualVerifyUserRoleInputs": {
+      "role": "",
+      "roles": [],
+      "assignedRoles": []
+    },
     "stampResolver": {
       "allowed": false,
-      "status": null,
-      "message": "Not run: no UID-keyed admin/member/employee records were resolved."
+      "status": 403,
+      "message": "Executive Director authorization is required for document stamps."
     },
     "gatewayRoleResolverFunction": "gatewayAuthorityCandidates",
     "gatewayRoleResolverFile": "drive-gateway/src/signatureAuthority.mjs",
     "gatewayResolver": {
-      "roleCandidates": [],
-      "executiveDirectorResolved": false
+      "roleCandidates": [
+        "executive director",
+        "board member",
+        "board secretary",
+        "not yet assigned"
+      ],
+      "executiveDirectorResolved": true
     }
   },
   "failures": 0,
   "failureDetails": [],
-  "generatedAt": "2026-12-13T12:36:58.192Z"
+  "generatedAt": "2026-12-13T12:40:19.605Z"
 }
