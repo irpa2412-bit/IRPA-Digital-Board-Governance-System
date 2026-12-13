@@ -57,6 +57,7 @@ function recordSummary(collection, doc, source, targetUid) {
     collection,
     source,
     documentIdIsUid: targetUid ? doc.id === targetUid : null,
+    uidFieldMatchesAuthUid: targetUid ? String(data.uid || data.userId || data.user_id || data.firebaseUid || data.authUid || "") === targetUid : null,
     fieldNames: Object.keys(data).sort(),
     values: selectedValues(data),
     roleValues: roleStrings(data)
@@ -158,7 +159,7 @@ const authSummary = uidAuthUser ? {
   authEmail: uidAuthUser.email || null,
   providerIds: [...new Set((uidAuthUser.providerData || []).map(item => item.providerId).filter(Boolean))],
   customClaimsKeys: Object.keys(uidAuthUser.customClaims || {}).sort(),
-  customClaimRoleValues: roleStrings(uidAuthUser.customClaims || {})
+  customClaimRoleValues: [...new Set([...roleStrings(uidAuthUser.customClaims || {}), ...(Array.isArray(uidAuthUser.customClaims?.irpaRoles) ? uidAuthUser.customClaims.irpaRoles : typeof uidAuthUser.customClaims?.irpaRoles === "string" ? uidAuthUser.customClaims.irpaRoles.split(",") : [])].map(value => String(value || "").trim()).filter(Boolean))]
 } : {
   exists: false,
   lookupByEmail: false,
