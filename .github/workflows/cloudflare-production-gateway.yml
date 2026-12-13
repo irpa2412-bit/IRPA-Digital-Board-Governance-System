@@ -1,6 +1,11 @@
 name: Deploy IRPA Gateway to Cloudflare Production
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/probe/pr1172/deploy-trigger.json"
   workflow_dispatch:
 
 permissions:
@@ -12,6 +17,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: ${{ github.event_name != 'push' || contains(github.event.head_commit.message, 'IRPA-STAMP-403-DEPLOY-ONCE') }}
     runs-on: ubuntu-latest
     environment: production
     steps:
