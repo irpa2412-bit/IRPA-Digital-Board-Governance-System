@@ -4,12 +4,138 @@
   "accountEmail": "molled@irpa.or.tz",
   "auth": {
     "exists": false,
-    "lookupError": "auth/user-not-found"
+    "lookupByEmail": false,
+    "lookupErrorByEmail": "auth/user-not-found",
+    "uidLookupError": null
   },
-  "collections": [],
-  "failures": 1,
-  "failureDetails": [
-    "Firebase Auth lookup by email failed."
+  "targetUidResolved": false,
+  "collections": [
+    {
+      "collection": "adminInvitations",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "adminProfiles",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "administrativeProfiles",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "boardMembers",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "boardOfDirectors",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "employeeCounters",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "employees",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "memberCounters",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "members",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "permissions",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "roleAssignments",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "rolePermissions",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "roles",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "signatureProfiles",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "signerIdentities",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "staff",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "userPermissions",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    },
+    {
+      "collection": "userRoles",
+      "exists": false,
+      "recordCount": 0,
+      "records": []
+    }
   ],
-  "generatedAt": "2026-12-13T12:35:19.924Z"
+  "authorizationSimulation": {
+    "stampResolverFunction": "requireExecutiveDirector",
+    "stampResolverFile": "drive-gateway/src/documentStamp.mjs",
+    "actualVerifyUserRoleInputs": null,
+    "stampResolver": {
+      "allowed": false,
+      "status": null,
+      "message": "Not run: no UID-keyed admin/member/employee records were resolved."
+    },
+    "gatewayRoleResolverFunction": "gatewayAuthorityCandidates",
+    "gatewayRoleResolverFile": "drive-gateway/src/signatureAuthority.mjs",
+    "gatewayResolver": {
+      "roleCandidates": [],
+      "executiveDirectorResolved": false
+    }
+  },
+  "failures": 0,
+  "failureDetails": [],
+  "generatedAt": "2026-12-13T12:36:58.192Z"
 }
