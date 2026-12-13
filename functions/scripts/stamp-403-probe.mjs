@@ -7,7 +7,6 @@ import { getFirestore } from "firebase-admin/firestore";
 import { requireExecutiveDirector } from "../../drive-gateway/src/documentStamp.mjs";
 import { gatewayAuthorityCandidates, normalizeGatewayAuthority } from "../../drive-gateway/src/signatureAuthority.mjs";
 
-const TARGET_EMAIL = "molled@molleld.irpa.or.tz".replace("molled@molleld.irpa.or.tz", "molled@molleld.irpa.or.tz");
 const ACCOUNT_EMAIL = "molled@irpa.or.tz";
 const PROJECT_ID = "irpa-digital-board-governance";
 const FIELDS = [
@@ -88,7 +87,6 @@ try {
   process.exitCode = 1;
   process.exit();
 }
-const authUser = authUser;
 const customClaims = authUser.customClaims || {};
 const claimsRoleValues = roleStrings(customClaims);
 const authSummary = {
@@ -145,19 +143,26 @@ for (const row of allRecords) {
   }
 }
 for (const key of Object.keys(aggregate)) aggregate[key] = [...new Set(aggregate[key].map(value => JSON.stringify(value)))].map(value => JSON.parse(value));
+const directData = Object.fromEntries(["adminProfiles", "members", "employees"].map(collection => {
+  const found = allRecords.find(row => row.collection === collection && row.documentIdIsUid && row.source === "document_id_uid");
+  return [collection, found?.values || {}];
+}));
+const ownerProfile = { ...directData.adminProfiles, ...directData.members, ...directData.employees };
+const actualRoleValues = [directData.adminProfiles, directData.members, directData.employees]
+  .flatMap(record => [record.role, record.roles, record.assignedRoles])
+  .flatMap(value => Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [])
+  .map(value => String(value || "").trim()).filter(Boolean);
 const syntheticUser = {
   uid: authUser.uid,
   email: authUser.email || ACCOUNT_EMAIL,
-  emailVerified: authUser.emailVerified === true,
-  disabled: authUser.disabled === true,
-  role: (aggregate.role || []).find(value => typeof value === "string") || "",
-  roles: ["role", "roles", "assignedRoles"].flatMap(key => aggregate[key] || []).flatMap(value => Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : []),
-  assignedRoles: ["role", "roles", "assignedRoles"].flatMap(key => aggregate[key] || []).flatMap(value => Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [])
+  role: ownerProfile.role || "",
+  roles: [...new Set(actualRoleValues)],
+  assignedRoles: [...new Set(actualRoleValues)]
 };
 let stampResolver = { allowed: false, status: null, message: null };
 try {
   requireExecutiveDirector(syntheticUser);
-  stampResolver = { allowed: true, status: 200, message: "Existing stamp resolver allowed aggregated role values." };
+  stampResolver = { allowed: true, status: 200, message: "Existing stamp resolver allowed actual verifyUser-shaped role values." };
 } catch (error) {
   stampResolver = { allowed: false, status: Number(error?.status || 500), message: String(error?.message || "resolver_failed") };
 }
@@ -176,6 +181,7 @@ const result = {
   authorizationSimulation: {
     stampResolverFunction: "requireExecutiveDirector",
     stampResolverFile: "drive-gateway/src/documentStamp.mjs",
+    actualVerifyUserRoleInputs: { role: syntheticUser.role, roles: syntheticUser.roles, assignedRoles: syntheticUser.assignedRoles },
     stampResolver,
     gatewayRoleResolverFunction: "gatewayAuthorityCandidates",
     gatewayRoleResolverFile: "drive-gateway/src/signatureAuthority.mjs",
