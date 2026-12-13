@@ -7,7 +7,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { requireExecutiveDirector } from "../../drive-gateway/src/documentStamp.mjs";
 import { gatewayAuthorityCandidates, normalizeGatewayAuthority } from "../../drive-gateway/src/signatureAuthority.mjs";
 
-const ACCOUNT_EMAIL = "molled@irpa.or.tz";
+const ACCOUNT_EMAILS = ["molled@irpa.or.tz", "molleld@irpa.or.tz"];
 const PROJECT_ID = "irpa-digital-board-governance";
 const FIELDS = [
   "role", "roles", "assignedRoles", "selectedRoles", "roleAssignments",
@@ -71,11 +71,17 @@ const app = getApps()[0] || initializeApp({ credential: cert(serviceAccount), pr
 const auth = getAuth(app);
 const db = getFirestore(app);
 let authUser = null;
-let authLookupError = null;
-try {
-  authUser = await auth.getUserByEmail(ACCOUNT_EMAIL);
-} catch (error) {
-  authLookupError = String(error?.code || "auth_lookup_failed").slice(0, 120);
+let matchedEmail = null;
+const authLookups = [];
+for (const email of ACCOUNT_EMAILS) {
+  try {
+    authUser = await auth.getUserByEmail(email);
+    matchedEmail = email;
+    authLookups.push({ email, exists: true });
+    break;
+  } catch (error) {
+    authLookups.push({ email, exists: false, reason: String(error?.code || "auth_lookup_failed").slice(0, 120) });
+  }
 }
 let targetUid = authUser?.uid || null;
 const collectionRefs = await db.listCollections();
@@ -101,17 +107,19 @@ for (const collection of [...discovered].sort()) {
     }
   }
   for (const field of EMAIL_FIELDS) {
-    try {
-      const snap = await db.collection(collection).where(field, "==", ACCOUNT_EMAIL).limit(20).get();
-      for (const doc of snap.docs) {
-        matches.set(doc.id, recordSummary(collection, doc, "email_query:" + field, targetUid));
-        rawMatchedDocs.set(collection + "/" + doc.id, doc);
-        const data = doc.data() || {};
-        const foundUid = String(data.uid || data.userId || data.user_id || data.firebaseUid || data.authUid || "").trim();
-        if (!targetUid && foundUid) targetUid = foundUid;
+    for (const email of ACCOUNT_EMAILS) {
+      try {
+        const snap = await db.collection(collection).where(field, "==", email).limit(20).get();
+        for (const doc of snap.docs) {
+          matches.set(doc.id, recordSummary(collection, doc, "email_query:" + field, targetUid));
+          rawMatchedDocs.set(collection + "/" + doc.id, doc);
+          const data = doc.data() || {};
+          const foundUid = String(data.uid || data.userId || data.user_id || data.firebaseUid || data.authUid || "").trim();
+          if (!targetUid && foundUid) targetUid = foundUid;
+        }
+      } catch (error) {
+        failures.push({ collection, operation: "query:" + field, code: String(error?.code || "query_failed") });
       }
-    } catch (error) {
-      failures.push({ collection, operation: "query:" + field, code: String(error?.code || "query_failed") });
     }
   }
   collections.push({ collection, exists: matches.size > 0, recordCount: matches.size, records: [...matches.values()] });
@@ -143,18 +151,19 @@ if (!uidAuthUser && targetUid) {
 const authSummary = uidAuthUser ? {
   exists: true,
   lookupByEmail: authUser !== null,
-  lookupErrorByEmail: authLookupError,
+  lookupAttempts: authLookups,
   uidMatchesFirestoreIdentity: authUser ? authUser.uid === targetUid : uidAuthUser.uid === targetUid,
   disabled: uidAuthUser.disabled === true,
   emailVerified: uidAuthUser.emailVerified === true,
   authEmail: uidAuthUser.email || null,
+  lookupAttempts: authLookups,
   providerIds: [...new Set((uidAuthUser.providerData || []).map(item => item.providerId).filter(Boolean))],
   customClaimsKeys: Object.keys(uidAuthUser.customClaims || {}).sort(),
   customClaimRoleValues: roleStrings(uidAuthUser.customClaims || {})
 } : {
   exists: false,
   lookupByEmail: false,
-  lookupErrorByEmail: authLookupError,
+  lookupAttempts: authLookups,
   uidLookupError: uidAuthLookupError
 };
 const recordsByCollection = new Map();
@@ -186,7 +195,7 @@ let stampResolver = { allowed: false, status: null, message: "Not run: no UID-ke
 if (targetUid) {
   const syntheticUser = {
     uid: targetUid,
-    email: uidAuthUser?.email || ACCOUNT_EMAIL,
+    email: uidAuthUser?.email || matchedEmail || ACCOUNT_EMAILS[0],
     role: ownerProfile.role || "",
     roles: [...new Set(actualRoleValues)],
     assignedRoles: [...new Set(actualRoleValues)]
@@ -206,7 +215,7 @@ const gatewayResolver = {
 const result = {
   schemaVersion: 1,
   projectId: PROJECT_ID,
-  accountEmail: ACCOUNT_EMAIL,
+  accountEmailsChecked: ACCOUNT_EMAILS,
   auth: authSummary,
   targetUidResolved: Boolean(targetUid),
   collections,
