@@ -323,16 +323,27 @@
     "gatewayRoleResolverFunction": "gatewayAuthorityCandidates",
     "gatewayRoleResolverFile": "drive-gateway/src/signatureAuthority.mjs",
     "gatewayResolver": {
+      "function": "verifyGatewaySigningAuthority",
+      "file": "drive-gateway/src/index.js",
       "roleCandidates": [
         "executive director",
         "board member",
         "board secretary",
         "not yet assigned"
       ],
+      "activeRegisterMatches": [
+        {
+          "collection": "employees",
+          "role": "Executive Director",
+          "boardPosition": "",
+          "status": "Active",
+          "authorityStatus": null
+        }
+      ],
       "executiveDirectorResolved": true
     }
   },
   "failures": 0,
   "failureDetails": [],
-  "generatedAt": "2026-12-13T12:42:47.233Z"
+  "generatedAt": "2026-12-13T12:47:16.667Z"
 }
