@@ -156,7 +156,6 @@ const authSummary = uidAuthUser ? {
   disabled: uidAuthUser.disabled === true,
   emailVerified: uidAuthUser.emailVerified === true,
   authEmail: uidAuthUser.email || null,
-  lookupAttempts: authLookups,
   providerIds: [...new Set((uidAuthUser.providerData || []).map(item => item.providerId).filter(Boolean))],
   customClaimsKeys: Object.keys(uidAuthUser.customClaims || {}).sort(),
   customClaimRoleValues: roleStrings(uidAuthUser.customClaims || {})
