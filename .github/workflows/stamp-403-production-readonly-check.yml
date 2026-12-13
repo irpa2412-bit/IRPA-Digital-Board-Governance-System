@@ -1,6 +1,11 @@
 name: IRPA Stamp Authorization Production Read-only Check
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/probe/pr1172/deploy-trigger.json"
   workflow_dispatch:
 
 permissions:
@@ -12,6 +17,7 @@ concurrency:
 
 jobs:
   read-only-check:
+    if: ${{ github.event_name != 'push' || contains(github.event.head_commit.message, 'IRPA-STAMP-403-DEPLOY-ONCE') }}
     name: Verify stamp authorization using existing TRIAL fixtures only
     runs-on: ubuntu-latest
     environment: production
@@ -35,5 +41,6 @@ jobs:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
           FIREBASE_WEB_API_KEY: "AIzaSyC2aMdxHD14nMnGiRyf4mSL1ixXdzBoOtE"
           GATEWAY_URL: "https://irpa-google-drive-gateway.irpa-governance.workers.dev"
+          EXPECTED_COMMIT: ${{ github.sha }}
           NODE_PATH: ${{ github.workspace }}/functions/node_modules
         run: node drive-gateway/scripts/stamp-403-production-check.cjs
