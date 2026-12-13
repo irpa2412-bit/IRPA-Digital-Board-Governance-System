@@ -1,0 +1,47 @@
+name: IRPA Stamp 403 Read-only Account Probe
+
+on:
+  push:
+    branches:
+      - probe/stamp-403
+    paths-ignore:
+      - "docs/probe/stamp-403/result.json"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: irpa-stamp-403-read-only-probe
+  cancel-in-progress: false
+
+jobs:
+  read-only-account-probe:
+    name: Read-only Firebase Auth and Firestore identity evidence
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout probe branch
+        uses: actions/checkout@v4
+        with:
+          ref: probe/stamp-403
+          persist-credentials: true
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the repository's existing Firebase Admin SDK
+        run: npm install --prefix functions --omit=dev --no-audit --no-fund
+      - name: Read Firebase Auth account and matching Firestore role records
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+        run: node functions/scripts/stamp-403-probe.mjs
+      - name: Commit redacted evidence to this branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/probe/stamp-403/result.json
+          git commit -m "chore(probe): record read-only stamp 403 identity evidence"
+          git push origin HEAD:probe/stamp-403
