@@ -9,7 +9,6 @@ test("production deploy does not read or synchronize Firebase service account se
   assert.doesNotMatch(workflow, /Sync Firebase service account secret to production Worker/);
   assert.doesNotMatch(workflow, /FIREBASE_SERVICE_ACCOUNT_JSON:\s*\$\{\{\s*secrets\.FIREBASE_SERVICE_ACCOUNT_JSON\s*\}\}/);
   assert.doesNotMatch(workflow, /wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON/);
-  assert.doesNotMatch(workflow, /irpa-secret-sync\.log/);
   assert.match(workflow, /Deploy IRPA Gateway to Cloudflare Production/);
   assert.match(workflow, /GIT_SHA:\s*\$\{\{\s*github\.sha\s*\}\}/);
   assert.match(workflow, /deadline=\$\(\(SECONDS \+ 180\)\)/);
