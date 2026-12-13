@@ -84,8 +84,8 @@ try {
     generatedAt: new Date().toISOString()
   };
   await writeResult(result);
-  process.exitCode = 1;
-  process.exit();
+  console.log("Firebase Auth lookup result:", result.auth.lookupError);
+  process.exit(0);
 }
 const customClaims = authUser.customClaims || {};
 const claimsRoleValues = roleStrings(customClaims);
