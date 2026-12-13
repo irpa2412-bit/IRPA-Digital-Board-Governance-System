@@ -180,7 +180,7 @@ test("non-ED receives 403 on both stamp and remove-stamp routes", async () => {
   ]) {
     const response = await route(post(path, nonEd), state.ctx);
     assert.equal(response.status, 403, path);
-    assert.match((await response.json()).error, /Executive Director authorization is required/);
+    assert.match((await response.json()).error, /No Executive Director role resolved for this account/);
   }
 });
 
