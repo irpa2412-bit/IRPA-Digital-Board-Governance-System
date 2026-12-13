@@ -15,7 +15,8 @@ const FIELDS = [
   "status", "employmentStatus", "registrationStatus", "active", "accountActivated",
   "emailVerified", "disabled"
 ];
-const IDENTIFIER_FIELDS = ["uid", "userId", "user_id", "email", "emailAddress", "firebaseUid", "authUid", "memberUid"];
+const EMAIL_FIELDS = ["email", "emailAddress"];
+const UID_FIELDS = ["uid", "userId", "user_id", "firebaseUid", "authUid", "memberUid"];
 const SAFE_COLLECTION = /profile|role|permission|member|employee|admin|board|staff|user|authority|governance/i;
 
 function scalar(value) {
@@ -50,12 +51,12 @@ function roleStrings(data = {}) {
   }
   return [...new Set(values.filter(Boolean))];
 }
-function recordSummary(collection, doc, source) {
+function recordSummary(collection, doc, source, targetUid) {
   const data = doc.data() || {};
   return {
     collection,
     source,
-    documentIdIsUid: doc.id === authUser.uid,
+    documentIdIsUid: targetUid ? doc.id === targetUid : null,
     fieldNames: Object.keys(data).sort(),
     values: selectedValues(data),
     roleValues: roleStrings(data)
@@ -69,34 +70,14 @@ if (serviceAccount.project_id !== PROJECT_ID) throw new Error("Service-account p
 const app = getApps()[0] || initializeApp({ credential: cert(serviceAccount), projectId: PROJECT_ID });
 const auth = getAuth(app);
 const db = getFirestore(app);
-let authUser;
+let authUser = null;
+let authLookupError = null;
 try {
   authUser = await auth.getUserByEmail(ACCOUNT_EMAIL);
 } catch (error) {
-  const result = {
-    schemaVersion: 1,
-    projectId: PROJECT_ID,
-    accountEmail: ACCOUNT_EMAIL,
-    auth: { exists: false, lookupError: String(error?.code || error?.message || "lookup_failed").slice(0, 120) },
-    collections: [],
-    failures: 1,
-    failureDetails: ["Firebase Auth lookup by email failed."],
-    generatedAt: new Date().toISOString()
-  };
-  await writeResult(result);
-  console.log("Firebase Auth lookup result:", result.auth.lookupError);
-  process.exit(0);
+  authLookupError = String(error?.code || "auth_lookup_failed").slice(0, 120);
 }
-const customClaims = authUser.customClaims || {};
-const claimsRoleValues = roleStrings(customClaims);
-const authSummary = {
-  exists: true,
-  disabled: authUser.disabled === true,
-  emailVerified: authUser.emailVerified === true,
-  providerIds: [...new Set((authUser.providerData || []).map(item => item.providerId).filter(Boolean))],
-  customClaimsKeys: Object.keys(customClaims).sort(),
-  customClaimRoleValues: claimsRoleValues
-};
+let targetUid = authUser?.uid || null;
 const collectionRefs = await db.listCollections();
 const discovered = new Set([
   "adminProfiles", "members", "employees", "signatureProfiles", "signerIdentities",
@@ -105,46 +86,95 @@ const discovered = new Set([
 ]);
 for (const ref of collectionRefs) if (SAFE_COLLECTION.test(ref.id)) discovered.add(ref.id);
 const collections = [];
-const byIdentity = new Map();
+const rawMatchedDocs = new Map();
 for (const collection of [...discovered].sort()) {
   const matches = new Map();
-  try {
-    const direct = await db.collection(collection).doc(authUser.uid).get();
-    if (direct.exists) matches.set(direct.id, recordSummary(collection, direct, "document_id_uid"));
-  } catch (error) {
-    failures.push({ collection, operation: "direct_uid_read", code: String(error?.code || "read_failed") });
-  }
-  for (const field of IDENTIFIER_FIELDS) {
-    const value = field.toLowerCase().includes("email") ? ACCOUNT_EMAIL : authUser.uid;
+  if (targetUid) {
     try {
-      const snap = await db.collection(collection).where(field, "==", value).limit(20).get();
-      for (const doc of snap.docs) matches.set(doc.id, recordSummary(collection, doc, "field_query:" + field));
+      const direct = await db.collection(collection).doc(targetUid).get();
+      if (direct.exists) {
+        matches.set(direct.id, recordSummary(collection, direct, "document_id_uid", targetUid));
+        rawMatchedDocs.set(collection + "/" + direct.id, direct);
+      }
+    } catch (error) {
+      failures.push({ collection, operation: "direct_uid_read", code: String(error?.code || "read_failed") });
+    }
+  }
+  for (const field of EMAIL_FIELDS) {
+    try {
+      const snap = await db.collection(collection).where(field, "==", ACCOUNT_EMAIL).limit(20).get();
+      for (const doc of snap.docs) {
+        matches.set(doc.id, recordSummary(collection, doc, "email_query:" + field, targetUid));
+        rawMatchedDocs.set(collection + "/" + doc.id, doc);
+        const data = doc.data() || {};
+        const foundUid = String(data.uid || data.userId || data.user_id || data.firebaseUid || data.authUid || "").trim();
+        if (!targetUid && foundUid) targetUid = foundUid;
+      }
     } catch (error) {
       failures.push({ collection, operation: "query:" + field, code: String(error?.code || "query_failed") });
     }
   }
-  const records = [...matches.values()];
-  collections.push({
-    collection,
-    exists: records.length > 0,
-    recordCount: records.length,
-    records
-  });
-  for (const row of records) byIdentity.set(collection + "/" + row.documentIdIsUid + "/" + row.source + "/" + JSON.stringify(row.values), row);
+  collections.push({ collection, exists: matches.size > 0, recordCount: matches.size, records: [...matches.values()] });
 }
-const allRecords = [...byIdentity.values()];
-const aggregate = {};
-for (const row of allRecords) {
-  const values = row.values || {};
-  for (const key of FIELDS) {
-    if (!Object.hasOwn(values, key)) continue;
-    if (!aggregate[key]) aggregate[key] = [];
-    aggregate[key].push(...(Array.isArray(values[key]) ? values[key] : [values[key]]));
+if (targetUid) {
+  for (const collection of [...discovered].sort()) {
+    try {
+      const direct = await db.collection(collection).doc(targetUid).get();
+      if (direct.exists) rawMatchedDocs.set(collection + "/" + direct.id, direct);
+    } catch (error) {
+      failures.push({ collection, operation: "uid_backfill_read", code: String(error?.code || "read_failed") });
+    }
+    for (const field of UID_FIELDS) {
+      try {
+        const snap = await db.collection(collection).where(field, "==", targetUid).limit(20).get();
+        for (const doc of snap.docs) rawMatchedDocs.set(collection + "/" + doc.id, doc);
+      } catch (error) {
+        failures.push({ collection, operation: "query:" + field, code: String(error?.code || "query_failed") });
+      }
+    }
   }
 }
-for (const key of Object.keys(aggregate)) aggregate[key] = [...new Set(aggregate[key].map(value => JSON.stringify(value)))].map(value => JSON.parse(value));
+let uidAuthUser = authUser;
+let uidAuthLookupError = null;
+if (!uidAuthUser && targetUid) {
+  try { uidAuthUser = await auth.getUser(targetUid); }
+  catch (error) { uidAuthLookupError = String(error?.code || "auth_uid_lookup_failed").slice(0, 120); }
+}
+const authSummary = uidAuthUser ? {
+  exists: true,
+  lookupByEmail: authUser !== null,
+  lookupErrorByEmail: authLookupError,
+  uidMatchesFirestoreIdentity: authUser ? authUser.uid === targetUid : uidAuthUser.uid === targetUid,
+  disabled: uidAuthUser.disabled === true,
+  emailVerified: uidAuthUser.emailVerified === true,
+  authEmail: uidAuthUser.email || null,
+  providerIds: [...new Set((uidAuthUser.providerData || []).map(item => item.providerId).filter(Boolean))],
+  customClaimsKeys: Object.keys(uidAuthUser.customClaims || {}).sort(),
+  customClaimRoleValues: roleStrings(uidAuthUser.customClaims || {})
+} : {
+  exists: false,
+  lookupByEmail: false,
+  lookupErrorByEmail: authLookupError,
+  uidLookupError: uidAuthLookupError
+};
+const recordsByCollection = new Map();
+for (const [key, doc] of rawMatchedDocs) {
+  const collection = key.split("/")[0];
+  const summary = recordSummary(collection, doc, "uid_or_email_query", targetUid);
+  if (!recordsByCollection.has(collection)) recordsByCollection.set(collection, new Map());
+  recordsByCollection.get(collection).set(doc.id, summary);
+}
+for (const item of collections) {
+  const map = recordsByCollection.get(item.collection);
+  if (map) {
+    item.records = [...map.values()];
+    item.exists = item.records.length > 0;
+    item.recordCount = item.records.length;
+  }
+}
+const allRecords = collections.flatMap(item => item.records);
 const directData = Object.fromEntries(["adminProfiles", "members", "employees"].map(collection => {
-  const found = allRecords.find(row => row.collection === collection && row.documentIdIsUid && row.source === "document_id_uid");
+  const found = allRecords.find(row => row.collection === collection && row.documentIdIsUid === true);
   return [collection, found?.values || {}];
 }));
 const ownerProfile = { ...directData.adminProfiles, ...directData.members, ...directData.employees };
@@ -152,19 +182,21 @@ const actualRoleValues = [directData.adminProfiles, directData.members, directDa
   .flatMap(record => [record.role, record.roles, record.assignedRoles])
   .flatMap(value => Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [])
   .map(value => String(value || "").trim()).filter(Boolean);
-const syntheticUser = {
-  uid: authUser.uid,
-  email: authUser.email || ACCOUNT_EMAIL,
-  role: ownerProfile.role || "",
-  roles: [...new Set(actualRoleValues)],
-  assignedRoles: [...new Set(actualRoleValues)]
-};
-let stampResolver = { allowed: false, status: null, message: null };
-try {
-  requireExecutiveDirector(syntheticUser);
-  stampResolver = { allowed: true, status: 200, message: "Existing stamp resolver allowed actual verifyUser-shaped role values." };
-} catch (error) {
-  stampResolver = { allowed: false, status: Number(error?.status || 500), message: String(error?.message || "resolver_failed") };
+let stampResolver = { allowed: false, status: null, message: "Not run: no UID-keyed admin/member/employee records were resolved." };
+if (targetUid) {
+  const syntheticUser = {
+    uid: targetUid,
+    email: uidAuthUser?.email || ACCOUNT_EMAIL,
+    role: ownerProfile.role || "",
+    roles: [...new Set(actualRoleValues)],
+    assignedRoles: [...new Set(actualRoleValues)]
+  };
+  try {
+    requireExecutiveDirector(syntheticUser);
+    stampResolver = { allowed: true, status: 200, message: "Existing stamp resolver allowed the actual verifyUser-shaped role inputs." };
+  } catch (error) {
+    stampResolver = { allowed: false, status: Number(error?.status || 500), message: String(error?.message || "resolver_failed") };
+  }
 }
 const gatewayAuthorityValues = [...new Set(allRecords.flatMap(row => gatewayAuthorityCandidates(row.values || {})))];
 const gatewayResolver = {
@@ -176,12 +208,12 @@ const result = {
   projectId: PROJECT_ID,
   accountEmail: ACCOUNT_EMAIL,
   auth: authSummary,
-  recordsSearched: collections.length,
+  targetUidResolved: Boolean(targetUid),
   collections,
   authorizationSimulation: {
     stampResolverFunction: "requireExecutiveDirector",
     stampResolverFile: "drive-gateway/src/documentStamp.mjs",
-    actualVerifyUserRoleInputs: { role: syntheticUser.role, roles: syntheticUser.roles, assignedRoles: syntheticUser.assignedRoles },
+    actualVerifyUserRoleInputs: targetUid ? { role: ownerProfile.role || "", roles: [...new Set(actualRoleValues)], assignedRoles: [...new Set(actualRoleValues)] } : null,
     stampResolver,
     gatewayRoleResolverFunction: "gatewayAuthorityCandidates",
     gatewayRoleResolverFile: "drive-gateway/src/signatureAuthority.mjs",
@@ -192,6 +224,7 @@ const result = {
   generatedAt: new Date().toISOString()
 };
 await writeResult(result);
+console.log("Stamp 403 probe complete:", JSON.stringify({ authExists: authSummary.exists, targetUidResolved: Boolean(targetUid), collectionsWithRecords: collections.filter(x => x.exists).map(x => x.collection), failures: failures.length }));
 if (failures.length) process.exitCode = 1;
 
 async function writeResult(value) {
