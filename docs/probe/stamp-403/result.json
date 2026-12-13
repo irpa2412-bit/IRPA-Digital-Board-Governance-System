@@ -29,7 +29,10 @@
     "customClaimsKeys": [
       "irpaRoles"
     ],
-    "customClaimRoleValues": []
+    "customClaimRoleValues": [
+      "Board Member",
+      "Executive Director"
+    ]
   },
   "targetUidResolved": true,
   "collections": [
@@ -78,6 +81,7 @@
           "collection": "employees",
           "source": "uid_or_email_query",
           "documentIdIsUid": false,
+          "uidFieldMatchesAuthUid": true,
           "fieldNames": [
             "accountActivated",
             "activatedAt",
@@ -134,6 +138,7 @@
           "collection": "members",
           "source": "uid_or_email_query",
           "documentIdIsUid": false,
+          "uidFieldMatchesAuthUid": true,
           "fieldNames": [
             "accountActivated",
             "activatedAt",
@@ -213,6 +218,7 @@
           "collection": "signatureProfiles",
           "source": "uid_or_email_query",
           "documentIdIsUid": true,
+          "uidFieldMatchesAuthUid": true,
           "fieldNames": [
             "adoptionDate",
             "displayName",
@@ -251,6 +257,7 @@
           "collection": "signerIdentities",
           "source": "uid_or_email_query",
           "documentIdIsUid": true,
+          "uidFieldMatchesAuthUid": true,
           "fieldNames": [
             "authorityEffectiveAt",
             "authorityExpiresAt",
@@ -327,5 +334,5 @@
   },
   "failures": 0,
   "failureDetails": [],
-  "generatedAt": "2026-12-13T12:40:19.605Z"
+  "generatedAt": "2026-12-13T12:42:47.233Z"
 }
