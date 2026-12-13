@@ -51,9 +51,15 @@ export async function authorizeStampUser(user, ctx) {
     } catch {
       console.warn("STAMP_AUTHORIZATION_DENIAL_AUDIT_WRITE_FAILED", { reasonCode });
     }
+    const safeMessages = {
+      STAMP_AUTH_ACCOUNT_DISABLED: "Disabled Firebase accounts cannot manage document stamps.",
+      STAMP_EMAIL_UNVERIFIED: "A verified Firebase identity is required for document stamps.",
+      STAMP_AUTH_ACCOUNT_MISSING: "The Firebase account is not eligible to manage document stamps.",
+      STAMP_AUTH_STATUS_UNAVAILABLE: "Executive Director identity could not be verified.",
+      STAMP_ED_ROLE_REQUIRED: "No Executive Director role resolved for this account."
+    };
     const error = new HttpError(status,
-      status === 503 ? "Executive Director identity could not be verified."
-        : "No Executive Director role resolved for this account.");
+      safeMessages[reasonCode] || "Executive Director authorization could not be verified.");
     error.code = reasonCode;
     throw error;
   }
