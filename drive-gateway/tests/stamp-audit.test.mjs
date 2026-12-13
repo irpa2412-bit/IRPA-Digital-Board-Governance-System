@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildAuditEntry, requireExecutiveDirector } from "../src/stampAudit.mjs";
+import { authorizeStampUser, buildAuditEntry, requireExecutiveDirector } from "../src/stampAudit.mjs";
+import { HttpError } from "../src/util.mjs";
 
 const executiveDirector = {
   uid: "stamp-audit-ed",
@@ -16,6 +17,9 @@ test("every non-Executive-Director role is refused with HTTP 403", () => {
   const otherRoles = [
     "Board Chairperson",
     "Board Secretary",
+    "Board Member",
+    "Member",
+    "Employee",
     "Treasurer",
     "Administrator",
     "Owner",
@@ -60,4 +64,66 @@ test("audit entry contains every required field and an EAT timestamp", () => {
   assert.match(entry.timestampEAT, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} EAT$/);
   assert.equal(entry.sha256Before, "a".repeat(64));
   assert.equal(entry.sha256After, "b".repeat(64));
+});
+
+test("Gateway role normalizer accepts array and string forms, trimming and case variants", () => {
+  const variants = [
+    { uid: "role-array", roles: [" executive director "] },
+    { uid: "role-string", roles: "Board Secretary, EXECUTIVE DIRECTOR" },
+    { uid: "role-scalar", role: "  executive   director  " },
+    { uid: "role-assignment", roleAssignments: [{ title: "Executive Director" }] },
+    { uid: "role-selected", selectedRoles: ["Executive Director"] }
+  ];
+  for (const user of variants) assert.equal(requireExecutiveDirector(user), user);
+});
+
+test("disabled and explicitly unverified users cannot pass the stamp policy", () => {
+  assert.throws(
+    () => requireExecutiveDirector({ uid: "disabled-ed", role: "Executive Director", disabled: true }),
+    error => error.status === 403 && error.code === "STAMP_AUTH_ACCOUNT_DISABLED"
+  );
+  assert.throws(
+    () => requireExecutiveDirector({ uid: "unverified-ed", role: "Executive Director", emailVerified: false }),
+    error => error.status === 403 && error.code === "STAMP_EMAIL_UNVERIFIED"
+  );
+});
+
+test("dual-role user is allowed only after the shared Gateway ED resolver confirms the ED role", async () => {
+  const user = {
+    uid: "dual-role-ed",
+    role: "Board Member",
+    roles: ["Board Secretary"],
+    assignedRoles: "Board Secretary",
+    emailVerified: true
+  };
+  const auditEvents = [];
+  const authorized = await authorizeStampUser(user, {
+    verifyExecutiveDirector: async caller => {
+      assert.equal(caller.uid, user.uid);
+      return { authorityRole: " Executive Director ", emailVerified: true, disabled: false };
+    },
+    meta: { create: async (collection, id, event) => auditEvents.push({ collection, id, event }) }
+  });
+  assert.equal(requireExecutiveDirector(authorized), authorized);
+  assert.ok(authorized.roles.includes("Executive Director"));
+  assert.equal(auditEvents.length, 0);
+});
+
+test("Board Secretary alone remains denied and creates a structured denial audit event", async () => {
+  const user = { uid: "secretary-only", role: "Board Secretary", emailVerified: true };
+  const auditEvents = [];
+  await assert.rejects(
+    authorizeStampUser(user, {
+      verifyExecutiveDirector: async () => {
+        throw Object.assign(new HttpError(403, "role mismatch"), { code: "STAMP_ED_ROLE_REQUIRED" });
+      },
+      meta: { create: async (collection, id, event) => auditEvents.push({ collection, id, event }) }
+    }),
+    error => error.status === 403 && error.code === "STAMP_ED_ROLE_REQUIRED" &&
+      error.message === "No Executive Director role resolved for this account."
+  );
+  assert.equal(auditEvents.length, 1);
+  assert.equal(auditEvents[0].event.action, "STAMP_AUTHORIZATION_DENIED");
+  assert.equal(auditEvents[0].event.reasonCode, "STAMP_ED_ROLE_REQUIRED");
+  assert.equal(auditEvents[0].event.userUid, user.uid);
 });
