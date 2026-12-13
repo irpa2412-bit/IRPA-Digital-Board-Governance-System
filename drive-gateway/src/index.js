@@ -34,6 +34,7 @@ import { maskEmailForConfirmation, formatEmailLinkExpiryEAT } from "./emailSigni
 import { buildEsignContext, EsignRecordDurableObject } from "./esignContext.mjs";
 import { verifyCanonicalSignatureEnvelope as verifyCanonicalSignatureEnvelopeRecord } from "./canonicalSignatureVerification.mjs";
 import { isCurrentSigningAuthorityRecord } from "./signingAuthorityPolicy.mjs";
+import { assertActiveVerifiedFirebaseIdentity } from "./stampIdentityAuthorization.mjs";
 import { normalizeGatewayAuthority, gatewayAuthorityCandidates, resolveGatewayAuthorityLabel } from "./signatureAuthority.mjs";
 import { signatureDraftOwnershipAllowed, validateSignatureDraftRecipients } from "./signatureDraftPolicy.mjs";
 import { runCleanup } from "./upload.mjs";
@@ -763,7 +764,15 @@ export default {
               const adminData=firestoreDocumentToPlain(admin)||{};
               const ownerProfile={...adminData,...memberData,...employeeData};
               const roleValues=[adminData,memberData,employeeData].flatMap(record=>[record.role,record.roles,record.assignedRoles]).flatMap(value=>Array.isArray(value)?value:typeof value==="string"?value.split(","):[]).map(value=>String(value||"").trim()).filter(Boolean);
-              return {uid:claims.user_id,email:claims.email||"",name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,role:ownerProfile.role||"",roles:[...new Set(roleValues)],assignedRoles:[...new Set(roleValues)],isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
+              return {uid:claims.user_id,email:claims.email||"",emailVerified:claims.firebaseClaims?.emailVerified===true,name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,role:ownerProfile.role||"",roles:[...new Set(roleValues)],assignedRoles:[...new Set(roleValues)],isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
+            },
+            verifyExecutiveDirector: async user => {
+              const identity = await assertActiveVerifiedFirebaseIdentity(
+                user,
+                uid => getFirebaseAuthUserByUid(env, uid)
+              );
+              const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
+              return { ...identity, ...authority };
             },
             sendInvitationAudit: async details => {
               const message=buildSigningInvitationAuditMessage(details);
@@ -1190,6 +1199,38 @@ async function getFirebaseAuthAdminAccessToken(env) {
   if (!response.ok || typeof result.access_token !== "string") { firebaseAuthAdminTokenCache = { token: "", expiresAt: 0 }; throw new Error("Firebase Authentication service identity could not obtain an Identity Toolkit access token."); }
   firebaseAuthAdminTokenCache = { token: result.access_token, expiresAt: now + Math.min(Number(result.expires_in) || 3600, 3600) };
   return firebaseAuthAdminTokenCache.token;
+}
+
+async function getFirebaseAuthUserByUid(env, uid) {
+  const normalizedUid = String(uid || "").trim();
+  if (!normalizedUid) return null;
+  const token = await getFirebaseAuthAdminAccessToken(env);
+  const response = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(getFirebaseProjectId(env))}/accounts:lookup`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ localId: [normalizedUid] })
+    }
+  );
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error("Firebase account status could not be verified.");
+    error.status = 503;
+    error.code = "STAMP_AUTH_STATUS_UNAVAILABLE";
+    throw error;
+  }
+  const account = (Array.isArray(payload.users) ? payload.users : [])
+    .find(item => String(item.localId || "") === normalizedUid);
+  if (!account) return null;
+  return {
+    uid: String(account.localId),
+    disabled: account.disabled === true,
+    emailVerified: account.emailVerified === true
+  };
 }
 
 async function listFirebaseAuthUsers(env, token) {
