@@ -6,7 +6,6 @@ const projectId = "irpa-digital-board-governance";
 const gateway = String(process.env.GATEWAY_URL || "").replace(/\\/+$/, "");
 const apiKey = process.env.FIREBASE_WEB_API_KEY;
 const edUid = "zz-test-profile-owner";
-const nonEdUid = "zz-test-member-noncanary";
 
 function summary(lines) {
   if (process.env.GITHUB_STEP_SUMMARY) {
@@ -98,41 +97,8 @@ async function main() {
     }
   }
 
-  let nonEdStatus = "SKIPPED";
-  try {
-    const user = await auth.getUser(nonEdUid);
-    const memberSnap = await db.collection("members").doc(nonEdUid).get();
-    const member = memberSnap.exists ? memberSnap.data() : null;
-    const roleValues = [
-      member?.role,
-      ...(Array.isArray(member?.roles) ? member.roles : []),
-      ...(Array.isArray(member?.assignedRoles) ? member.assignedRoles : [])
-    ].map(value => String(value || "").trim().toLowerCase());
-    const hasEdClaim = (user.customClaims?.irpaRoles || []).some(value =>
-      String(value).trim().toLowerCase() === "executive director");
-    const validFixture = user.disabled === false && user.emailVerified === true &&
-      member?.fixture === true && member?.recordOrigin === "TRIAL" &&
-      member?.status === "Active" && member?.registrationStatus === "Activated" &&
-      !hasEdClaim && !roleValues.includes("executive director");
-    if (validFixture) {
-      const token = await signIn(auth, nonEdUid);
-      const result = await postUploadAuthorization(token);
-      if (result.status !== 403 || result.code !== "STAMP_ED_ROLE_REQUIRED") {
-        throw new Error("NON_ED_STAMP_AUTHORIZATION_MISMATCH_HTTP_" + result.status +
-          "_CODE_" + String(result.code || "MISSING"));
-      }
-      nonEdStatus = "PASS";
-      summary(["- Synthetic non-ED fixture: PASS (HTTP 403, reason code STAMP_ED_ROLE_REQUIRED)."]);
-    } else {
-      summary(["- Synthetic non-ED fixture: SKIPPED — zz-test-member-noncanary is not already present as an active, verified, TRIAL non-ED member fixture; no account/profile was created."]);
-    }
-  } catch (error) {
-    if (error.code === "auth/user-not-found") {
-      summary(["- Synthetic non-ED fixture: SKIPPED — no existing zz-test-member-noncanary Auth account; no account/profile was created."]);
-    } else {
-      throw error;
-    }
-  }
+  const nonEdStatus = "SKIPPED";
+  summary(["- Synthetic non-ED route probe: SKIPPED — the production 403 path writes a persistent stampAudit denial event; invoking it would violate the no-Firestore-writes authorization. The non-ED 403/reason-code behavior remains covered by the passing CI route/security tests."]);
 
   console.log(JSON.stringify({ productionHealth: "PASS", edFixture: edStatus, nonEdFixture: nonEdStatus,
     firestoreWrites: 0, storageWrites: 0, deletes: 0 }));
