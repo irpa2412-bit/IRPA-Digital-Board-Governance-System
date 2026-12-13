@@ -10,11 +10,11 @@ const ed = { uid: "profile-ed", role: "Executive Director", roles: ["Executive D
 const nonEd = { uid: "profile-secretary", role: "Board Secretary", roles: ["Board Secretary"] };
 const png = () => new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL+WQAAAABJRU5ErkJggg==", "base64"));
 const jpeg = () => new Uint8Array([0xff,0xd8,0xff,0xd9]);
-function setup(user) {
+function setup(user, verifyExecutiveDirector) {
   const meta = memoryMeta(), storage = memoryStorage();
   const ctx = makeContext({
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" }, meta, storage,
-    verifyUser: async () => user, now: () => new Date("2026-12-09T05:00:00.000Z"),
+    verifyUser: async () => user, ...(verifyExecutiveDirector ? { verifyExecutiveDirector } : {}), now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
   return { ctx, meta, storage };
@@ -129,4 +129,45 @@ test("a disabled stored stamp is refused by the document stamping route", async 
   const response = await request(state.ctx, "/api/documents/DOC-123/stamp", "POST", new TextEncoder().encode("{}"));
   assert.equal(response.status, 409);
   assert.match((await response.json()).error, /disabled/);
+});
+
+test("dual-role ED upload succeeds through the Gateway resolver even when the local profile projection lacks the ED role", async () => {
+  const dualRole = {
+    uid: "profile-dual-role-ed",
+    role: "Board Member",
+    roles: ["Board Secretary"],
+    emailVerified: true
+  };
+  const state = setup(dualRole, async user => {
+    assert.equal(user.uid, dualRole.uid);
+    return { authorityRole: "Executive Director", emailVerified: true, disabled: false };
+  });
+  const response = await request(state.ctx, paths[0][0], "POST", png());
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).ok, true);
+  const record = await state.meta.get("stampAssets", "executive-director");
+  assert.equal(record.enabled, true);
+  const audits = await state.meta.list("stampAudit");
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0].action, "UPLOAD_STAMP_IMAGE");
+});
+
+test("stamp route denies a caller when the Gateway resolver does not find Executive Director authority", async () => {
+  const state = setup(nonEd, async () => {
+    throw Object.assign(new Error("role mismatch"), { status: 403, code: "STAMP_ED_ROLE_REQUIRED" });
+  });
+  const response = await request(state.ctx, paths[0][0], "POST", png());
+  assert.equal(response.status, 403);
+  const body = await response.json();
+  assert.equal(body.code, "STAMP_ED_ROLE_REQUIRED");
+  assert.equal(body.error, "No Executive Director role resolved for this account.");
+  const audits = await state.meta.list("stampAudit");
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0].action, "STAMP_AUTHORIZATION_DENIED");
+});
+
+test("missing authentication is denied with 401 on stamp upload", async () => {
+  const state = setup(null);
+  const response = await request(state.ctx, paths[0][0], "POST", png());
+  assert.equal(response.status, 401);
 });
