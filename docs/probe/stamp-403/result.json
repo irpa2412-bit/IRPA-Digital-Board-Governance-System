@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "projectId": "irpa-digital-board-governance",
+  "accountEmail": "molled@irpa.or.tz",
+  "auth": {
+    "exists": false,
+    "lookupError": "auth/user-not-found"
+  },
+  "collections": [],
+  "failures": 1,
+  "failureDetails": [
+    "Firebase Auth lookup by email failed."
+  ],
+  "generatedAt": "2026-12-13T12:35:19.924Z"
+}
