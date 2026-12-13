@@ -1,4 +1,6 @@
 import { requireExecutiveDirector as resolveExecutiveDirector } from "./documentStamp.mjs";
+import { HttpError, randomHex } from "./util.mjs";
+import { normalizeGatewayAuthority } from "./signatureAuthority.mjs";
 
 // Reuse the Gateway's established stamp-authority resolver; do not duplicate role policy.
 export function requireExecutiveDirector(user) {
