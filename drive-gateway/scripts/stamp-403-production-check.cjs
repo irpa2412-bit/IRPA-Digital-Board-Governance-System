@@ -43,13 +43,26 @@ async function main() {
   const auth = getAuth();
   const db = getFirestore();
 
-  const healthResponse = await fetch(gateway + "/health", { cache: "no-store" });
-  const health = await healthResponse.json().catch(() => ({}));
-  if (!healthResponse.ok || health.ok !== true || health.environment === "staging") {
-    throw new Error("PRODUCTION_HEALTH_INVALID_HTTP_" + healthResponse.status);
+  const expectedCommit = String(process.env.EXPECTED_COMMIT || "").trim();
+  let healthResponse;
+  let health = {};
+  let matched = false;
+  for (let attempt = 1; attempt <= 60; attempt += 1) {
+    healthResponse = await fetch(gateway + "/health", { cache: "no-store" });
+    health = await healthResponse.json().catch(() => ({}));
+    if (healthResponse.ok && health.ok === true && health.environment !== "staging" &&
+        (!expectedCommit || health.commit === expectedCommit)) {
+      matched = true;
+      break;
+    }
+    if (attempt < 60) await new Promise(resolve => setTimeout(resolve, 10000));
+  }
+  if (!matched) {
+    throw new Error("PRODUCTION_HEALTH_OR_EXPECTED_COMMIT_NOT_VERIFIED_HTTP_" +
+      String(healthResponse?.status || "NO_RESPONSE") + "_COMMIT_" + String(health.commit || "MISSING"));
   }
   summary(["### Stamp authorization production read-only check",
-    "- Production health: PASS (HTTP " + healthResponse.status + ")",
+    "- Production health: PASS (HTTP " + healthResponse.status + ", commit " + health.commit + ")",
     "- No Firestore or Storage writes/deletes were performed."]);
 
   let edStatus = "SKIPPED";
