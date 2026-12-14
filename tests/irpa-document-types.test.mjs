@@ -13,10 +13,10 @@ test("new procurement request, delivery note and invoice types have their assign
  assert.equal(documentPortalFor("INVOICE"),"Finance Portfolio");
 });
 test("all-profile forms require an active IRPA identity but no selected departmental authority",()=>{
- const active={uid:"member-1",roles:[],department:"Community Development"};
+ const active={uid:"member-1",actorType:"MEMBER",roles:[],department:"Community Development"};
  assert.equal(documentIssueAllowed(active,null,"PROCUREMENT_REQUEST"),true);
  assert.equal(documentIssueAllowed(active,null,"REQUEST_FOR_QUOTATION"),true);
- assert.equal(documentIssueAllowed({...active,uid:""},null,"PROCUREMENT_REQUEST"),false);
+ assert.equal(documentIssueAllowed({...active,uid:""},null,"PROCUREMENT_REQUEST"),false);\n assert.equal(documentIssueAllowed({...active,actorType:"PERSONAL_PROFILE"},null,"PROCUREMENT_REQUEST"),false);
 });
 test("finance and procurement forms are limited to their assigned active authority",()=>{
  const finance={uid:"finance-1",roles:[],department:"Finance & Administration",unit:"Finance Unit"};
