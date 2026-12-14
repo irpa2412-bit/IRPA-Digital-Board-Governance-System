@@ -162,8 +162,8 @@ test("ED stamps and removes real PDF and DOCX samples; both restorations match o
     const removeAudit = pair.find(entry => entry.action === "REMOVE_STAMP");
     assert.ok(stampAudit, sample.id + " stamp audit");
     assert.ok(removeAudit, sample.id + " remove audit");
-    assert.equal(stampAudit.user.uid, ed.uid);
-    assert.equal(removeAudit.user.uid, ed.uid);
+    assert.equal(stampAudit.userUid, ed.uid);
+    assert.equal(removeAudit.userUid, ed.uid);
     assert.equal(stampAudit.documentId, sample.id);
     assert.equal(removeAudit.documentId, sample.id);
     assert.match(stampAudit.timestampEAT, EAT);
@@ -183,7 +183,7 @@ test("non-ED receives 403 on both stamp and remove-stamp routes", async () => {
   ]) {
     const response = await route(post(path, nonEd), state.ctx);
     assert.equal(response.status, 403, path);
-    assert.match((await response.json()).error, /current access authority does not permit this action/i);
+    assert.match((await response.json()).error, /selected access authority does not have permission to manage institutional stamps/i);
   }
 });
 
@@ -206,6 +206,6 @@ test("stamp route refuses a stored stamp image that is disabled", async () => {
   assert.equal(response.status, 409);
   assert.equal(
     (await response.json()).error,
-    "The Executive Director stamp image is not available or is disabled."
+    "The institutional stamp image is not available or is disabled."
   );
 });
