@@ -2,7 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createAccessAuthoritySessionRoute,readAccessAuthoritySession,requireSessionAuthority} from "../src/accessAuthoritySession.mjs";
 import {EsignRecordDurableObject} from "../src/esignContext.mjs";
-const fixed=()=>new Date("2026-12-14T04:00:00.000Z");
+import {readFile} from "node:fs/promises";
+// The Durable Object validates expiry against the real runtime clock; keep test time current.
+const fixed=()=>new Date(Date.now()+60_000);
 class MemoryDurableObjectNamespace{
  constructor(){this.instances=new Map();}
  idFromName(name){return name;}
@@ -46,4 +48,12 @@ test("stamp authority requires a live ED session, not merely account ED membersh
 test("missing session returns the required selection error",async()=>{
  const h=harness();const r=await h.route(new Request("https://gateway/api/auth/access-authority-session",{method:"GET"}),h.env);const b=await r.json();
  assert.equal(r.status,409);assert.equal(b.reasonCode,"ACCESS_AUTHORITY_REQUIRED");assert.equal(b.error,"Select your access authority first");
+});
+
+test("Gateway CORS allowlist includes the authority-session request header",async()=>{
+ const source=await readFile(new URL("../src/index.js",import.meta.url),"utf8");
+ const match=source.match(/"Access-Control-Allow-Headers":\s*"([^"]+)"/);
+ assert.ok(match,"Gateway CORS allow-header declaration must exist");
+ const allowed=match[1].split(",").map(value=>value.trim().toLowerCase());
+ assert.ok(allowed.includes("x-irpa-access-session"),"CORS must allow the session header sent by the browser");
 });
