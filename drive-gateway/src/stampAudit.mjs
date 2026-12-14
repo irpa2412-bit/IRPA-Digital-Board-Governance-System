@@ -1,53 +1,43 @@
-import { requireExecutiveDirector as resolveExecutiveDirector } from "./documentStamp.mjs";
+import { requireStampCapability as resolveStampCapability } from "./documentStamp.mjs";
 import { HttpError, randomHex } from "./util.mjs";
-import { normalizeGatewayAuthority } from "./signatureAuthority.mjs";
 
-// Reuse the Gateway's established stamp-authority resolver; do not duplicate role policy.
-export function requireExecutiveDirector(user) {
-  return resolveExecutiveDirector(user);
+// The Gateway supplies the active authority and capability set from the current session.
+export function requireStampCapability(user) {
+  return resolveStampCapability(user);
 }
 
 export async function authorizeStampUser(user, ctx) {
   try {
-    if (typeof ctx?.verifyExecutiveDirector !== "function") {
-      const error = new HttpError(403, "A server-verified Executive Director access session is required.");
+    if (typeof ctx?.verifyStampCapability !== "function") {
+      const error = new HttpError(403, "A server-verified access-authority session is required.");
       error.code = "ACCESS_AUTHORITY_REQUIRED";
       throw error;
     }
-    const resolution = await ctx.verifyExecutiveDirector(user);
+    const resolution = await ctx.verifyStampCapability(user);
     const authorityRole = String(resolution?.authorityRole || "").trim();
-    if (normalizeGatewayAuthority(authorityRole) !== "executive director") {
-      const error = new HttpError(403, "No Executive Director role resolved for this account.");
-      error.code = "STAMP_ED_ROLE_REQUIRED";
-      throw error;
-    }
-    const existingRoles = Array.isArray(user?.roles) ? user.roles
-      : typeof user?.roles === "string" ? user.roles.split(",") : [];
-    const existingAssigned = Array.isArray(user?.assignedRoles) ? user.assignedRoles
-      : typeof user?.assignedRoles === "string" ? user.assignedRoles.split(",") : [];
+    const capabilities = Array.isArray(resolution?.capabilities) ? resolution.capabilities : [];
     const authorizedUser = {
       ...user,
       emailVerified: resolution.emailVerified === true,
       disabled: resolution.disabled === true,
-      role: user?.role || authorityRole,
-      roles: [...new Set([...existingRoles, authorityRole])],
-      assignedRoles: [...new Set([...existingAssigned, authorityRole])]
+      role: authorityRole,
+      roles: authorityRole ? [authorityRole] : [],
+      assignedRoles: authorityRole ? [authorityRole] : [],
+      capabilities
     };
-    return resolveExecutiveDirector(authorizedUser);
+    return resolveStampCapability(authorizedUser);
   } catch (cause) {
     const reasonCode = String(cause?.code || (Number(cause?.status) === 503
-      ? "STAMP_AUTH_STATUS_UNAVAILABLE" : "STAMP_ED_ROLE_REQUIRED"));
+      ? "STAMP_AUTH_STATUS_UNAVAILABLE" : "ACCESS_AUTHORITY_CAPABILITY_REQUIRED"));
     const status = Number(cause?.status) === 503 ? 503 : 403;
     const auditEvent = {
       userUid: String(user?.uid || ""),
+      authorityRole: String(user?.role || ""),
       action: "STAMP_AUTHORIZATION_DENIED",
       reasonCode,
       timestampEAT: formatTimestampEAT(new Date())
     };
-    console.warn("STAMP_AUTHORIZATION_DENIED", {
-      reasonCode,
-      uidSuffix: String(user?.uid || "").slice(-4)
-    });
+    console.warn("STAMP_AUTHORIZATION_DENIED", { reasonCode });
     try {
       await ctx.meta?.create?.("stampAudit", "stamp-denied-" + randomHex(10), auditEvent);
     } catch {
@@ -57,18 +47,16 @@ export async function authorizeStampUser(user, ctx) {
       STAMP_AUTH_ACCOUNT_DISABLED: "Disabled Firebase accounts cannot manage document stamps.",
       STAMP_EMAIL_UNVERIFIED: "A verified Firebase identity is required for document stamps.",
       STAMP_AUTH_ACCOUNT_MISSING: "The Firebase account is not eligible to manage document stamps.",
-      STAMP_AUTH_STATUS_UNAVAILABLE: "Executive Director identity could not be verified.",
-      STAMP_ED_ROLE_REQUIRED: "No Executive Director role resolved for this account.",
+      STAMP_AUTH_STATUS_UNAVAILABLE: "The authenticated identity could not be verified.",
       ACCESS_AUTHORITY_REQUIRED: "Select your access authority first.",
-      ACCESS_AUTHORITY_MISMATCH: "The current access authority does not permit this action."
+      ACCESS_AUTHORITY_MISMATCH: "The current access authority does not permit this action.",
+      ACCESS_AUTHORITY_CAPABILITY_REQUIRED: "The selected access authority does not have permission to manage institutional stamps."
     };
-    const error = new HttpError(status,
-      safeMessages[reasonCode] || "Executive Director authorization could not be verified.");
+    const error = new HttpError(status, safeMessages[reasonCode] || "Institutional stamp authorization could not be verified.");
     error.code = reasonCode;
     throw error;
   }
 }
-
 
 function formatTimestampEAT(value) {
   const date = value instanceof Date ? value : new Date(value);
@@ -88,9 +76,10 @@ function formatTimestampEAT(value) {
 }
 
 export function buildAuditEntry({ user, documentId, action, sha256Before, sha256After }) {
-  requireExecutiveDirector(user);
+  requireStampCapability(user);
   return {
-    user,
+    userUid: user.uid,
+    authorityRole: user.role,
     documentId,
     action,
     timestampEAT: formatTimestampEAT(new Date()),
