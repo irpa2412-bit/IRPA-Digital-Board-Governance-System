@@ -2,10 +2,16 @@ name: PR 1179 contract probe
 
 on:
   push:
-    branches: [feat/role-separation]
+    branches: [feat/role-separation, feat/role-separation-followups]
     paths:
       - "drive-gateway/**"
       - ".github/workflows/pr1179-contract-probe.yml"
+      - "tests/pr1179-contract-probe-workflow.test.mjs"
+  pull_request:
+    paths:
+      - "drive-gateway/**"
+      - ".github/workflows/pr1179-contract-probe.yml"
+      - "tests/pr1179-contract-probe-workflow.test.mjs"
 
 permissions:
   contents: read
@@ -25,6 +31,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Verify contract probe artifact is upload-only
+        run: node --test tests/pr1179-contract-probe-workflow.test.mjs
       - name: Install Gateway dependencies
         working-directory: drive-gateway
         run: npm ci --no-audit --no-fund
@@ -73,13 +81,14 @@ jobs:
               dispatcherContracts: process.env.DISPATCHER_OUTCOME || "unknown"
             }
           };
-          fs.writeFileSync(process.env.RUNNER_TEMP + "/pr1179-contract-result.json", JSON.stringify(report, null, 2) + "\n");
+          fs.mkdirSync(".artifacts", { recursive: true });
+          fs.writeFileSync(".artifacts/pr1179-contract-result.json", JSON.stringify(report, null, 2) + "\n");
           NODE
       - name: Upload contract results artifact
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: pr1179-contract-results
-          path: ${{ runner.temp }}/pr1179-contract-result.json
+          path: .artifacts/pr1179-contract-result.json
           if-no-files-found: error
           retention-days: 14

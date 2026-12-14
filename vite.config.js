@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
     process.env.VITE_IRPA_ENVIRONMENT === "staging" ||
     process.env.VITE_FIREBASE_PROJECT_ID === STAGING_PROJECT_ID;
   const configuredGatewayUrl = String(process.env.VITE_GOOGLE_DRIVE_GATEWAY_URL || "").trim();
+  const authenticatedBrowserFixture = process.env.VITE_USE_FIREBASE_EMULATORS === "true";
 
   if (stagingBuild && !configuredGatewayUrl) {
     throw new Error("Refusing staging build: VITE_GOOGLE_DRIVE_GATEWAY_URL is required.");
@@ -36,6 +37,17 @@ export default defineConfig(({ mode }) => {
       minify: process.env.VITE_DIAGNOSTIC_UNMINIFIED === "true" ? false : "esbuild",
       sourcemap: process.env.VITE_DIAGNOSTIC_UNMINIFIED === "true"
     },
-    server: { port: 5173 }
+    server: { port: 5173 },
+    // The authenticated browser fixture uses a same-origin local proxy to the
+    // production Gateway. This avoids changing the production CORS allowlist.
+    preview: authenticatedBrowserFixture ? {
+      proxy: {
+        "/__irpa_gateway": {
+          target: PRODUCTION_GATEWAY_URL,
+          changeOrigin: true,
+          rewrite: path => path.startsWith("/__irpa_gateway") ? path.slice("/__irpa_gateway".length) : path
+        }
+      }
+    } : undefined
   };
 });
