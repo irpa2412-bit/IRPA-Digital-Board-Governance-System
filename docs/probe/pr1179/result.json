@@ -1,7 +1,7 @@
 {
   "workflow": "pr1179-contract-probe",
-  "sourceCommit": "b621a5790ff5b99b39df0d3d9e73ec3357778877",
-  "recordedAt": "2026-12-14T08:41:00.891Z",
+  "sourceCommit": "0fa41fdb89702b8050646590916e87ef00129d11",
+  "recordedAt": "2026-12-14T08:53:26.991Z",
   "suites": {
     "pdfEmailLinkSigningContract": "success",
     "existingStampTests": "success",
