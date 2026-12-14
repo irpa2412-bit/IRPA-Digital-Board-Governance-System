@@ -227,7 +227,7 @@ test("stamped version download cannot cross envelope boundaries", async () => {
   );
   const body = await applied.json();
   const response = await handleElectronicStampRoute(
-    new Request("https://gateway.test/api/electronic-stamp/envelopes/other-envelope/versions/" + body.version.versionId + "/download"),
+    new Request("https://gateway.test/api/electronic-stamp/envelopes/other-envelope/versions/" + body.version.versionId + "/download", { headers: { "x-irpa-access-session": "fixture-ed-session" } }),
     fixture.context
   );
   assert.equal(response.status, 404);
