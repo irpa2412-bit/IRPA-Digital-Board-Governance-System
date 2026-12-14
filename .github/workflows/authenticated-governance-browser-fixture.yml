@@ -20,6 +20,8 @@ on:
       - "drive-gateway/src/index.js"
       - "drive-gateway/src/documentLifecycle.mjs"
       - "drive-gateway/tests/irpa-document-issuance-transaction.test.mjs"
+      - ".github/workflows/document-issuance-production-deploy.yml"
+      - ".github/workflows/cloudflare-pages-deploy.yml"
       - "public/install.js"
       - "src/App.jsx"
       - "src/pages/GrantIntelligencePortal.jsx"
