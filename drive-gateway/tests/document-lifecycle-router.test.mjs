@@ -12,6 +12,8 @@ function makeDeps(state){
     authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
     getFirestoreAdminAccessToken:async()=> "worker-admin-token",
     allocateDocumentSequence:async(_env,type,year)=>({sequence:7,referenceKey:"IRPA-"+type+"-"+year}),
+    issueIrpaDocument:async(_env,input)=>({documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"ISSUED",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(64),issuedAt:"2026-12-14T00:00:00.000Z"}),
+    verifyIrpaDocument:async(_env,token)=>token==="a".repeat(64)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",title:"Cash Receipt",issuedAt:"2026-12-14T00:00:00.000Z",status:"ISSUED",registrationNumber:"00NGO/R/5491"}):null,
     getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
     resolveActivatedIdentity,
@@ -368,6 +370,37 @@ test("Worker signature completion refuses an envelope without canonical signer q
   assert.equal(state.writes.length,0);
 });
 
+
+test("typed Cash Receipt issuance validates fields and returns a transactional reference and QR verification token",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"1250.50",currency:"TZS",purpose:"Project funding",receivedBy:"Finance Officer"}}),env);
+ assert.equal(response.status,201);
+ const data=await response.json();
+ assert.equal(data.reference,"IRPA-CR-"+new Date().getUTCFullYear()+"-000007");
+ assert.equal(data.status,"ISSUED");
+ assert.match(data.verificationUrl,/\/api\/document-lifecycle\/verify\?token=/);
+ assert.equal(data.registrationNumber,"00NGO/R/5491");
+});
+test("typed IRPA document issuance rejects missing required form fields before allocation",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor"}}),env);
+ assert.equal(response.status,400);
+ assert.match((await response.json()).error,/Required field missing: amount/);
+});
+test("public QR verification endpoint is read-only and does not require an authenticated identity",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+ "a".repeat(64)),env);
+ assert.equal(response.status,200);
+ const data=await response.json();
+ assert.equal(data.valid,true);
+ assert.equal(data.reference,"IRPA-CR-2026-000007");
+ assert.equal(state.writes.length,0);
+});
+test("public QR verification rejects unknown tokens without disclosing document data",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+"b".repeat(64)),env);
+ assert.deepEqual(await response.json(),{ok:true,valid:false});
+});
 test("IRPA document numbering is authenticated, type-specific, and returns amount words",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]};const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/allocate-reference",{documentType:"PAYMENT_VOUCHER",amount:1250.5,currency:"TZS"}),env);
