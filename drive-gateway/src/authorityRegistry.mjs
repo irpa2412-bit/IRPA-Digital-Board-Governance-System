@@ -391,17 +391,13 @@ export const authorityRegistry = Object.freeze([
     "id": "communications-and-media-officer",
     "title": "Communications and Media Officer",
     "description": "Prepare communication and media materials; candidate alias.",
-    "capabilities": [
-      "communications-portal"
-    ]
+    "capabilities": []
   },
   {
     "id": "media-and-communications-officer",
     "title": "Media and Communications Officer",
     "description": "Prepare media and communication materials; candidate alias.",
-    "capabilities": [
-      "communications-portal"
-    ]
+    "capabilities": []
   },
   {
     "id": "media-communications-officer",
