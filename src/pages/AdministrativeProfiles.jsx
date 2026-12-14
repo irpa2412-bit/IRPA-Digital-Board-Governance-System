@@ -26,36 +26,27 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  const stampApi=async(action,{method="POST",body=null,contentType="application/octet-stream"}={})=>{
    const started=performance.now();
    const url=getGoogleDriveGatewayUrl()+"/api/admin-profile/"+action;
-   const diagnosticId=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
-   let authorizationSent=false;
-   const base={diagnosticId,timestamp:new Date().toISOString(),method,url,authorizationHeaderSent:"no",status:"pending",elapsedMs:0,responseBody:"",thrownError:null};
+   const requestId=Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,8);
+   const base={id:requestId,timestamp:new Date().toISOString(),method,endpoint:"/api/admin-profile/"+action,status:"pending",elapsedMs:0,outcome:"Request started"};
    setStampDiagnostics(items=>[...items,base].slice(-20));
-   const updateDiagnostic=patch=>setStampDiagnostics(items=>items.map(item=>item.diagnosticId===diagnosticId?{...item,...patch}:item));
-   const pendingTimer=window.setTimeout(()=>updateDiagnostic({status:"pending >15s",elapsedMs:Math.round(performance.now()-started)}),15000);
+   const updateDiagnostic=patch=>setStampDiagnostics(items=>items.map(item=>item.id===requestId?{...item,...patch}:item));
+   const pendingTimer=window.setTimeout(()=>updateDiagnostic({status:"pending >15s",elapsedMs:Math.round(performance.now()-started),outcome:"Request is taking longer than expected"}),15000);
    try{
      if(!auth.currentUser)throw new Error("Authentication is missing. Sign in again before managing the Executive Director stamp.");
      let token;
      try{token=await getIdToken(auth.currentUser);}catch{throw new Error("Your authentication token could not be refreshed. Sign in again and retry.");}
      if(!token)throw new Error("Your authentication token is missing. Sign in again and retry.");
-     authorizationSent=true;
-     updateDiagnostic({authorizationHeaderSent:"yes"});
      const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{})},body});
      window.clearTimeout(pendingTimer);
-     let responseBody="";
-     try{
-       const type=response.headers.get("content-type")||"";
-       responseBody=type.startsWith("image/")?"[binary image response; "+(response.headers.get("content-length")||"unknown")+" bytes]":(await response.clone().text()).slice(0,300);
-     }catch(error){responseBody="[response body unavailable: "+String(error?.message||error).slice(0,180)+"]";}
-     updateDiagnostic({status:response.status,elapsedMs:Math.round(performance.now()-started),responseBody,thrownError:null});
+     updateDiagnostic({status:response.status,elapsedMs:Math.round(performance.now()-started),outcome:response.ok?"Request completed successfully":"Request was refused by the server"});
      if(!response.ok){
-       let failure={};try{failure=JSON.parse(responseBody);}catch{}
-       const error=new Error(failure.error||failure.message||("Stamp image request failed (HTTP "+response.status+")."));
+       const error=new Error("Stamp image request failed (HTTP "+response.status+").");
        error.status=response.status;throw error;
      }
      return response;
    }catch(error){
      window.clearTimeout(pendingTimer);
-     updateDiagnostic({authorizationHeaderSent:authorizationSent?"yes":"no",status:error?.status??null,elapsedMs:Math.round(performance.now()-started),thrownError:String(error?.message||error).replace(/Bearer\\s+\\S+/gi,"Bearer [REDACTED]").slice(0,300)});
+     updateDiagnostic({status:error?.status??"error",elapsedMs:Math.round(performance.now()-started),outcome:error?.status?"Request failed with HTTP "+error.status:"Request failed before a response was received"});
      throw error;
    }
  };
@@ -77,6 +68,8 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        setStampFile(null);
        const refreshed=await loadStampImage();
        if(!refreshed)throw new Error("Upload succeeded, but the stored stamp preview could not be refreshed. Use View stored image and check the displayed error.");
+       setStampExists(true);
+       setStampEnabled(true);
        setStampMessage("Stamp image uploaded, stored and enabled. Preview refreshed.");
      }else{
        const response=await stampApi(action+"-stamp-image");
@@ -204,11 +197,17 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
   {isExecutive&&<div className="panel"><div className="panel-header"><div><h2>Executive Director electronic stamp</h2><span>Manage the institutional stamp image used by document stamping.</span></div></div>
    <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" data-irpa-no-gate onChange={e=>{setStampFile(e.target.files?.[0]||null);setStampError("");setStampMessage(e.target.files?.[0]?"Ready to upload: "+e.target.files[0].name:"");}}/><small>Image type is verified by the Gateway from its file signature.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div></div>
    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button type="button" onClick={()=>manageStamp("upload")} disabled={stampBusy||!stampFile}>{stampBusy?(stampFile?"Uploading…":"Processing…"):"Upload / Replace"}</button><button type="button" className="secondary-button" onClick={loadStampImage} disabled={stampBusy}>View stored image</button><button type="button" className="secondary-button" onClick={()=>manageStamp("disable")} disabled={stampBusy||!stampExists||!stampEnabled}>Disable stamp</button><button type="button" className="secondary-button" onClick={()=>manageStamp("remove")} disabled={stampBusy||!stampExists}>Remove stamp</button></div>
-   <section aria-label="Stamp diagnostics" className="panel" style={{marginTop:14,border:"1px solid var(--border-color, #999)"}}>
-    <div className="panel-header"><div><h3>Stamp diagnostics</h3><span>Temporary Executive Director diagnostics. Authorization values are never displayed or copied.</span></div><button type="button" className="secondary-button" onClick={async()=>{try{await navigator.clipboard.writeText(JSON.stringify(stampDiagnostics,null,2));setStampDiagnosticsCopy("Diagnostics copied.");}catch(e){setStampDiagnosticsCopy("Copy failed: "+String(e?.message||e));}}} disabled={!stampDiagnostics.length}>Copy</button></div>
-    {stampDiagnostics.length? <pre aria-live="polite" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:320,overflow:"auto",fontSize:12}}>{JSON.stringify(stampDiagnostics,null,2)}</pre>:<p>No stamp requests recorded yet. Upload or retrieve the stored stamp to capture a request.</p>}
-    {stampDiagnosticsCopy&&<small role="status">{stampDiagnosticsCopy}</small>}
-   </section>
+   {stampError&&<details className="stamp-technical-details" style={{marginTop:10}}>
+    <summary>Show technical details</summary>
+    <p>Last stamp request: {stampDiagnostics.at(-1)?.status||"unavailable"}; {stampDiagnostics.at(-1)?.elapsedMs??0} ms. No credentials or authorization values are retained.</p>
+   </details>}
+   {stampError&&<div style={{marginTop:8}}>
+    <button type="button" className="secondary-button" onClick={()=>setStampTroubleshooting(value=>!value)} aria-expanded={stampTroubleshooting}>Troubleshooting</button>
+    {stampTroubleshooting&&<details open={false} style={{marginTop:8}}>
+     <summary>Sanitised request history</summary>
+     {stampDiagnostics.length?<ul aria-live="polite">{stampDiagnostics.map(item=><li key={item.id}>{item.timestamp} · {item.method} {item.endpoint} · {String(item.status)} · {item.elapsedMs} ms · {item.outcome}</li>)}</ul>:<p>No stamp requests recorded.</p>}
+    </details>}
+   </div>}
    {stampPreview&&<div style={{marginTop:14}}><img src={stampPreview} alt="Stored Executive Director stamp" style={{display:"block",maxWidth:260,maxHeight:160,objectFit:"contain",border:"1px solid var(--border-color, #ccc)",padding:8,borderRadius:8}}/></div>}
    {stampError&&<div className="error-message action-feedback" role="alert">{stampError}</div>}{stampMessage&&<div className="success-message action-feedback" role="status">{stampMessage}</div>}
   </div>}
