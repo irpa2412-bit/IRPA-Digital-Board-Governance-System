@@ -98,14 +98,18 @@ test("Administrator job title alone does not grant administrator authority", asy
   await assertFails(db.doc("meetings/title-is-not-authority").delete());
 });
 
-test("administrator-only identities see no portals; active administrator-members receive ordinary Meeting Portal access", () => {
-  assert.ok(appSource.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator")'));
-  assert.ok(appSource.includes('meetingProfileAccess?["Dashboard","Role Descriptions",...MEETING_PORTAL_MODULES]:["Dashboard"]'));
-  assert.ok(appSource.includes('const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;'));
-  assert.ok(!appSource.includes('authorityCategories.length>0&&!selectedAuthority&&!meetingProfileAccess'));
-  assert.ok(appSource.includes('registeredPortalModules=meetingProfileAccess&&!sessionAdministrator&&Boolean(selectedAuthority)'));
-  assert.ok(!appSource.includes('modules=sessionAdministrator?[...ALL_MODULES'));
-  assert.ok(appSource.includes('selected==="Administrator"?["Dashboard","Role Descriptions"]'));
+test("administrator modules require a selected Gateway-verified Administrator authority", () => {
+  assert.ok(appSource.includes('const sessionAdministrator=authorityHasCapability(selectedAuthority,"administrator");'));
+  assert.ok(appSource.includes('if(!selected)return ["Dashboard","Role Descriptions"];'));
+  assert.ok(appSource.includes('const portalAccessFrozen=!sessionAdministrator&&!selectedAuthority&&!meetingInviteSession&&!meetingProfileAccess;'));
+  assert.ok(appSource.includes('modules=sessionAdministrator ? [...(meetingProfileAccess?ALL_MODULES:ALL_MODULES.filter(module=>!MEETING_PORTAL_MODULES.includes(module))),...registeredPortalModules]'));
+  assert.ok(!appSource.includes('const sessionAdministrator=Boolean(admin||profile?.authorizationType==="administrator")'));
+  assert.ok(appSource.includes('meetingProfileAccess?[...new Set([...meetingPortalModules,...memberModules(profile,employee,selectedAuthority),...registeredPortalModules])]'));
+  assert.ok(appSource.includes('const authoritySelectionRequired=!meetingInviteSession&&gateMode==="SELECT"&&!selectedAuthority;'));
+  assert.ok(appSource.includes('const selectedAuthority=authorityRecords.some(authority=>authority.title===storedAuthority)?storedAuthority:"";'));
+  assert.ok(appSource.includes('const administrator=authorityHasCapability(selected,"administrator");'));
+  assert.ok(!appSource.includes('const sessionAdministrator=Boolean(admin||profile?.authorizationType==="administrator")'));
+  assert.ok(appSource.includes('const authoritySelectionRequired=!meetingInviteSession&&gateMode==="SELECT"&&!selectedAuthority;'));
   assert.equal(catalogue.roles.find(role => role.id === "administrator")?.accessStatus,
     "DENY_UNTIL_RULES_AND_OWNER_APPROVAL",
     "the draft job catalogue must not become administrator runtime authority");
