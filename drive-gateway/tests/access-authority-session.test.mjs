@@ -32,17 +32,18 @@ class MemoryDurableObjectNamespace{
 }
 function harness(roles=[]){
  const held=[...roles];
+ let verificationFailure=false;
  const env={ESIGN_DO:new MemoryDurableObjectNamespace()};
  const route=createAccessAuthoritySessionRoute({
   authenticateFirebaseRequest:async()=>({user_id:"table-driven-test-account"}),
   listAuthorities:async()=>held.map(title=>({title})),
-  verifyAuthority:async(_env,_claims,role)=>({verified:held.includes(role),authorityRole:role}),
+  verifyAuthority:async(_env,_claims,role)=>{if(verificationFailure)throw Object.assign(new Error("verification unavailable"),{status:503});return {verified:held.includes(role),authorityRole:role};},
   recordAudit:async()=>{},
   json:(data,status=200,headers={})=>Response.json(data,{status,headers}),
   corsHeaders:()=>({}),
   now:fixed
  });
- return{env,route,held};
+ return{env,route,held,setVerificationFailure(value){verificationFailure=value;}};
 }
 const request=(method,authorityRole,sessionId="")=>new Request("https://gateway/api/auth/access-authority-session",{
  method,
@@ -163,4 +164,18 @@ test("authority source files contain no hard-coded account email, UID or persona
 test("no authority can be added to the registry without a non-empty description",()=>{
  const missing={id:"new-authority",title:"New Authority",description:"",capabilities:[]};
  assert.throws(()=>validateAuthorityRegistry([...authorityRegistry,missing]),/AUTHORITY_DESCRIPTION_MISSING/);
+});
+
+test("a failed authority switch leaves the previous server session intact",async()=>{
+ const h=harness(["Executive Director","Board Secretary"]);
+ const first=await h.route(request("POST","Executive Director"),h.env);
+ const original=await first.json();
+ h.setVerificationFailure(true);
+ const failed=await h.route(request("POST","Board Secretary",original.sessionId),h.env);
+ const body=await failed.json();
+ assert.equal(failed.status,503);
+ assert.equal(body.reasonCode,"AUTHORITY_NOT_HELD");
+ const current=await readAccessAuthoritySession(h.env,"table-driven-test-account",original.sessionId,fixed().getTime());
+ assert.equal(current.authorityRole,"Executive Director");
+ assert.equal(current.revision,original.session.revision);
 });
