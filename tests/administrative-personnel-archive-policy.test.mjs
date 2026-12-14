@@ -49,7 +49,7 @@ test("Firestore rules deny profile owners and enforce separate HR and Board Secr
 test("Finance and Administration Directorate holds interim employee HR custody, while Board archives remain with the Board Secretary",async()=>{
  const page=await read("../src/pages/AdministrativeProfiles.jsx");
  const worker=await read("../drive-gateway/src/index.js");
- for(const role of ["Director of Finance and Administration","Director Finance and Administration","DFA"])assert.ok(page.includes(role)||worker.includes(role),role);
+ for(const role of ["Director of Finance and Administration","Director Finance & Administration","DFA"])assert.ok(page.includes(role)||worker.includes(role),role);
  assert.match(page,/Director of Finance and Administration \(interim HR custodian\)/);
  assert.match(worker,/director of finance and administration/);
  assert.match(worker,/Board Secretary/);
