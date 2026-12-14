@@ -565,13 +565,41 @@ async function createFeatureModuleContext(moduleName, env) {
     }),
     clock: () => new Date(),
     id: () => crypto.randomUUID(),
-    verifyExecutiveDirector: async user => verifyGatewaySigningAuthority(env, user, "Executive Director")
+    verifyExecutiveDirector: async user => verifyGatewaySigningAuthority(env, user, "Executive Director"),
+    verifyStampSessionAuthority: async (user, sessionId) => {
+      if (!env.DRIVE_KV || !/^[A-Za-z0-9_-]{16,80}$/.test(String(sessionId || ""))) return null;
+      const raw = await env.DRIVE_KV.get("irpa:access-authority-session:" + user.uid + ":" + sessionId);
+      if (!raw) return null;
+      try { const record = JSON.parse(raw); return record?.uid === user.uid ? record : null; } catch { return null; }
+    }
   });
+}
+
+async function registerAccessAuthoritySession(request, env) {
+  if (request.method !== "POST") return Response.json({ ok: false, error: "Method not allowed." }, { status: 405, headers: corsHeaders(request) });
+  let claims;
+  try { claims = await authenticateFirebaseRequest(request, env); }
+  catch { return Response.json({ ok: false, error: "Authentication is required to select an access authority." }, { status: 401, headers: corsHeaders(request) }); }
+  const body = await request.json().catch(() => ({}));
+  const sessionId = String(body?.sessionId || "").trim();
+  const requestedRole = String(body?.authorityRole || "").trim();
+  if (!/^[A-Za-z0-9_-]{16,80}$/.test(sessionId) || !requestedRole) {
+    return Response.json({ ok: false, error: "A valid session and selected access authority are required." }, { status: 400, headers: corsHeaders(request) });
+  }
+  if (!env.DRIVE_KV) return Response.json({ ok: false, error: "Session authority storage is unavailable." }, { status: 503, headers: corsHeaders(request) });
+  const user = { uid: claims.user_id, token: claims.token, email: claims.email || "", emailVerified: claims.firebaseClaims?.emailVerified === true, firebaseClaims: claims.firebaseClaims || {} };
+  let resolved;
+  try { resolved = await verifyGatewaySigningAuthority(env, user, requestedRole); }
+  catch { return Response.json({ ok: false, error: "The selected access authority is not registered to this authenticated account." }, { status: 403, headers: corsHeaders(request) }); }
+  const record = { uid: user.uid, authorityRole: resolved.authorityRole, selectedAt: new Date().toISOString() };
+  await env.DRIVE_KV.put("irpa:access-authority-session:" + user.uid + ":" + sessionId, JSON.stringify(record), { expirationTtl: 28800 });
+  return Response.json({ ok: true, authorityRole: record.authorityRole, expiresInSeconds: 28800 }, { status: 200, headers: corsHeaders(request) });
 }
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/session/access-authority") return await registerAccessAuthoritySession(request, env);
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
