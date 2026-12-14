@@ -7,5 +7,6 @@
   "secretValuesPrintedOrModified": false,
   "firestoreRulesDeployment": false,
   "productionDataMutation": false,
-  "gatewayAndFrontendRollbackRequired": true
+  "gatewayAndFrontendRollbackRequired": true,
+  "documentIssuanceModuleEnabled": false
 }
