@@ -1,3 +1,4 @@
+// @role-capability finance-executive-approval
 import React,{useEffect,useMemo,useState}from"react";
 import{createRecord,getRecords,getFinanceTrialRecords,updateRecord,upsertFinancePaymentTrace,processPaymentRequest,COLLECTIONS}from"../firebase/data";
 import FinanceDonorControlCockpit from"../components/FinanceDonorControlCockpit";
