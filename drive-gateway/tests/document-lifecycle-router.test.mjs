@@ -11,6 +11,7 @@ function makeDeps(state){
     allowedContentTypes:new Set(["application/pdf","text/plain"]),
     authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
     getFirestoreAdminAccessToken:async()=> "worker-admin-token",
+    allocateDocumentSequence:async(_env,type,year)=>({sequence:7,referenceKey:"IRPA-"+type+"-"+year}),
     getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
     resolveActivatedIdentity,
@@ -365,4 +366,19 @@ test("Worker signature completion refuses an envelope without canonical signer q
   assert.equal(response.status,409);
   assert.match((await response.json()).error,/quorum is incomplete/);
   assert.equal(state.writes.length,0);
+});
+
+test("IRPA document numbering is authenticated, type-specific, and returns amount words",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[]};const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/allocate-reference",{documentType:"PAYMENT_VOUCHER",amount:1250.5,currency:"TZS"}),env);
+ assert.equal(response.status,200);const data=await response.json();
+ assert.equal(data.reference,"IRPA-PV-"+new Date().getFullYear()+"-000007");
+ assert.equal(data.portal,"Finance Portfolio");
+ assert.equal(data.registrationNumber,"00NGO/R/5491");
+ assert.match(data.amountInWords,/one thousand two hundred fifty Tanzanian shillings and fifty cents only/);
+});
+test("IRPA document numbering rejects a department without the designated document role",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],researchUser:true};const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/allocate-reference",{documentType:"PAYMENT_VOUCHER"}),env);
+ assert.equal(response.status,403);
 });
