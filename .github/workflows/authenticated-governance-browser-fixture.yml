@@ -14,6 +14,7 @@ on:
       - "src/App.jsx"
       - "src/pages/GrantIntelligencePortal.jsx"
       - "src/pages/SignaturePlatform.jsx"
+      - "src/pages/AdministrativeProfiles.jsx"
       - "src/firebase/signaturePlatform.js"
       - "src/firebase/signatureStorage.js"
       - "src/pages/grant-fundraising/**"
