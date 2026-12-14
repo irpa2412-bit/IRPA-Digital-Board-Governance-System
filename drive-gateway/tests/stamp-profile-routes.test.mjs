@@ -14,14 +14,14 @@ function setup(user, verifyExecutiveDirector) {
   const meta = memoryMeta(), storage = memoryStorage();
   const ctx = makeContext({
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" }, meta, storage,
-    verifyUser: async () => user, ...(verifyExecutiveDirector ? { verifyExecutiveDirector } : {}), now: () => new Date("2026-12-09T05:00:00.000Z"),
+    verifyUser: async () => user, verifyStampSessionAuthority: async () => ({ authorityRole: "Executive Director" }), ...(verifyExecutiveDirector ? { verifyExecutiveDirector } : {}), now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
   return { ctx, meta, storage };
 }
 function request(ctx, path, method = "POST", bytes) {
   return route(new Request("https://gateway.test" + path, {
-    method, headers: bytes ? { "content-type": "application/octet-stream" } : {},
+    method, headers: { "x-irpa-session-id": "test-session-1234567890", ...(bytes ? { "content-type": "application/octet-stream" } : {}) },
     body: method === "POST" ? bytes || null : undefined
   }), ctx);
 }
