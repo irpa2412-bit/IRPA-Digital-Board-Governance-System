@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import { resolve } from "node:path";
 import react from "@vitejs/plugin-react";
 
 const STAGING_PROJECT_ID = "irpa-dbg-staging-a73ec";
@@ -34,6 +35,7 @@ export default defineConfig(({ mode }) => {
       }
     },
     build: {
+      ...(authenticatedBrowserFixture ? { rollupOptions: { input: { main: resolve(process.cwd(), "index.html"), fundraisingRegistryHarness: resolve(process.cwd(), "tests/browser/fundraising-registry-harness.html") } } } : {}),
       minify: process.env.VITE_DIAGNOSTIC_UNMINIFIED === "true" ? false : "esbuild",
       sourcemap: process.env.VITE_DIAGNOSTIC_UNMINIFIED === "true"
     },
