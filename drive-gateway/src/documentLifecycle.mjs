@@ -288,6 +288,12 @@ export function createDocumentLifecycleRouter(deps) {
         fields.linkedSourceDocumentTypes.push(source.documentType);
         fields.linkedSourceDocumentReferences??=[];
         fields.linkedSourceDocumentReferences.push(source.reference);
+        // Preserve the legacy singular fields for existing single-link consumers.
+        if(!fields.linkedSourceDocumentId){
+          fields.linkedSourceDocumentId=source.documentId;
+          fields.linkedSourceDocumentType=source.documentType;
+          fields.linkedSourceDocumentReference=source.reference;
+        }
       }
       for(const moneyKey of ["amount","estimatedAmount","taxAmount"]){
         if(fields[moneyKey]!==undefined){
