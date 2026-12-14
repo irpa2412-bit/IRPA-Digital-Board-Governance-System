@@ -35,7 +35,8 @@ import { buildEsignContext, EsignRecordDurableObject } from "./esignContext.mjs"
 import { verifyCanonicalSignatureEnvelope as verifyCanonicalSignatureEnvelopeRecord } from "./canonicalSignatureVerification.mjs";
 import { isCurrentSigningAuthorityRecord } from "./signingAuthorityPolicy.mjs";
 import { assertActiveVerifiedFirebaseIdentity } from "./stampIdentityAuthorization.mjs";
-import { normalizeGatewayAuthority, gatewayAuthorityCandidates, resolveGatewayAuthorityLabel } from "./signatureAuthority.mjs";
+import { normalizeGatewayAuthority, gatewayAuthorityCandidates, gatewayAuthorityValues } from "./signatureAuthority.mjs";
+import { resolveAuthorityRegistryEntry } from "./authorityRegistry.mjs";
 import { signatureDraftOwnershipAllowed, validateSignatureDraftRecipients } from "./signatureDraftPolicy.mjs";
 import { runCleanup } from "./upload.mjs";
 import { createDocumentLifecycleRouter } from "./documentLifecycle.mjs";
@@ -72,7 +73,7 @@ import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, clas
 // UID reconciliation only links existing Firebase Authentication accounts to institutional register records. No Firebase accounts are created.
 import { diagnoseControlledDocument } from "./controlledDocumentDiagnostics.mjs";
 import { createLoginContextRoute } from "./loginContext.mjs";
-import { createAccessAuthoritySessionRoute, readAccessAuthoritySession, requireSessionAuthority } from "./accessAuthoritySession.mjs";
+import { createAccessAuthoritySessionRoute, readAccessAuthoritySession, requireSessionAuthority, requireSessionCapability } from "./accessAuthoritySession.mjs";
 import { createBootstrapPrimaryAdministratorRoute } from "./adminIdentity.mjs";
 import { createPasswordRecoveryRouter } from "./passwordRecovery.mjs";
 import { createSignatureRecoveryRouter } from "./signatureRecovery.mjs";
@@ -195,6 +196,12 @@ const loginContextRoute = createLoginContextRoute({
 
 const accessAuthoritySessionRoute = createAccessAuthoritySessionRoute({
   authenticateFirebaseRequest,
+  listAuthorities: async (env, claims) => resolveGatewayAuthorities(env, {
+    uid:String(claims?.user_id || ""),
+    email:String(claims?.email || ""),
+    token:claims?.token,
+    firebaseClaims:claims?.firebaseClaims || {}
+  }),
   verifyAuthority: async (env, claims, authorityRole) => verifyGatewaySigningAuthority(env, {
     uid:String(claims?.user_id || ""),
     email:String(claims?.email || ""),
@@ -360,65 +367,84 @@ const passwordRecoveryRouter = createPasswordRecoveryRouter({
 });
 
 
-async function verifyGatewaySigningAuthority(env,user,manualAuthorityIdentification) {
-  const input=normalizeGatewayAuthority(manualAuthorityIdentification);
-  if(!input||!user?.uid||!user?.token)throw Object.assign(new Error("Authenticated signing authority is required."),{status:403});
+async function resolveGatewayAuthorities(env,user) {
+  if(!user?.uid||!user?.token)throw Object.assign(new Error("Authenticated account context is required."),{status:403});
   const adminToken=await getFirestoreAdminAccessToken(env);
   const records=[];
   const add=(document,sourceCollection,fallbackId,matchedByEmail=false)=>{
     if(!document?.fields)return;
     const record=firestoreDocumentToPlain(document)||{};
+    if(sourceCollection==="adminProfiles"&&!record.status&&record.active===true)record.status="Active";
     const id=String(document.name||"").split("/").pop()||fallbackId||user.uid;
     const existing=records.find(item=>item.sourceCollection===sourceCollection&&item.id===id);
     if(existing){if(!matchedByEmail)existing.matchedByEmail=false;return;}
     records.push({id,...record,sourceCollection,matchedByEmail});
   };
-  const readById=async(collection)=>{
-    try { add(await getFirestoreDocument(env,collection+"/"+user.uid,adminToken),collection,user.uid); }
-    catch(error) { console.error("Signing authority register lookup failed", {collection,code:String(error?.code||error?.status||"UNKNOWN")}); throw error; }
+  const collections=["members","employees","adminProfiles"];
+  const readById=async collection=>{
+    try{add(await getFirestoreDocument(env,collection+"/"+user.uid,adminToken),collection,user.uid);}
+    catch(error){console.error("Authority register lookup failed",{collection,code:String(error?.code||error?.status||"UNKNOWN")});throw error;}
   };
-  await readById("members");
-  await readById("employees");
   const getRows=async(collection,field,value)=>{
-    try { return await getFirestoreDocumentsByField(env,collection,field,value,adminToken); }
-    catch(error) { console.error("Signing authority register lookup failed", {collection,code:String(error?.code||error?.status||"UNKNOWN")}); throw error; }
+    try{return await getFirestoreDocumentsByField(env,collection,field,value,adminToken);}
+    catch(error){console.error("Authority register lookup failed",{collection,code:String(error?.code||error?.status||"UNKNOWN")});throw error;}
   };
-  for(const collection of ["members","employees"]){
+  for(const collection of collections)await readById(collection);
+  for(const collection of collections){
     for(const row of await getRows(collection,"uid",user.uid))add(row,collection,user.uid,false);
   }
-  const originalEmail=String(user.email||"");
-  const normalizedEmail=originalEmail.trim().toLowerCase();
-  const emailValues=[...new Set([normalizedEmail,originalEmail].filter(Boolean))];
-  for(const collection of ["members","employees"]){
+  const emailValues=[...new Set([String(user.email||"").trim().toLowerCase(),String(user.email||"").trim()].filter(Boolean))];
+  for(const collection of collections){
     for(const email of emailValues){
       for(const row of await getRows(collection,"email",email))add(row,collection,user.uid,true);
     }
   }
   const uniqueRecords=[...new Map(records.map(record=>[record.sourceCollection+":"+record.id,record])).values()];
-  const candidates=record=>gatewayAuthorityCandidates(record);
-  const active=record=>isCurrentSigningAuthorityRecord(record,user.uid);
-  const match=uniqueRecords.find(record=>active(record)&&candidates(record).includes(input));
-  if(!match){
-    const inactive=uniqueRecords.find(record=>!active(record));
-    const activeRecord=uniqueRecords.find(record=>active(record));
-    let reason,detailRecord;
-    if(!uniqueRecords.length){reason="no register record found for this account";detailRecord=null;}
-    else if(!activeRecord&&inactive){reason="record found but status is inactive";detailRecord=inactive;}
-    else {reason="record found but role does not match";detailRecord=activeRecord||inactive;}
-    const roleFields=detailRecord?["role","boardPosition","designation","jobTitle","position","title","authorityRole","unit","unitName","roles","assignedRoles","selectedRoles","roleAssignments"].filter(field=>Object.prototype.hasOwnProperty.call(detailRecord,field)).join(", "):"none";
-    throw Object.assign(new Error("SYSTEM VERIFICATION FAILED: "+reason+" (collection: "+(detailRecord?.sourceCollection||"members/employees")+"; record ID: "+(detailRecord?.id||"none")+"; role fields present: "+(roleFields||"none") + ")."),{status:403});
+  const currentRecords=uniqueRecords.filter(record=>isCurrentSigningAuthorityRecord(record,user.uid));
+  const authorities=new Map();
+  for(const record of currentRecords){
+    for(const label of gatewayAuthorityValues(record)){
+      const registryEntry=resolveAuthorityRegistryEntry(label);
+      if(!registryEntry){
+        const error=Object.assign(new Error("An approved authority is missing its registry description: "+String(label)),{status:503,reasonCode:"AUTHORITY_DESCRIPTION_MISSING"});
+        throw error;
+      }
+      if(!authorities.has(registryEntry.id)){
+        authorities.set(registryEntry.id,{
+          id:registryEntry.id,
+          title:registryEntry.title,
+          description:registryEntry.description,
+          capabilities:[...registryEntry.capabilities],
+          authorityDepartment:String(record.department||"").trim(),
+          authorityUnit:String(record.unit||record.unitName||"").trim(),
+          authoritySourceCollection:record.sourceCollection,
+          authoritySourceRecordId:record.id
+        });
+      }
+    }
   }
-  return{
-    verified:true,
-    authorityRole:String(resolveGatewayAuthorityLabel(match,input)||match.role||match.boardPosition||match.designation||match.jobTitle||match.position||match.title||manualAuthorityIdentification).trim(),
-    authorityDepartment:String(match.department||"").trim(),
-    authorityUnit:String(match.unit||match.unitName||"").trim(),
-    authoritySourceCollection:match.sourceCollection,
-    authoritySourceRecordId:match.id,
-    verificationMethod:"Authenticated Gateway Member/Employee Register Match"
-  };
+  return [...authorities.values()];
 }
 
+async function verifyGatewaySigningAuthority(env,user,manualAuthorityIdentification) {
+  const input=normalizeGatewayAuthority(manualAuthorityIdentification);
+  if(!input)throw Object.assign(new Error("Authenticated signing authority is required."),{status:403});
+  const authorities=await resolveGatewayAuthorities(env,user);
+  const match=authorities.find(entry=>normalizeGatewayAuthority(entry.title)===input);
+  if(!match)throw Object.assign(new Error("The selected authority is not held by the authenticated account."),{status:403,reasonCode:"AUTHORITY_NOT_HELD"});
+  return {
+    verified:true,
+    authorityRole:match.title,
+    authorityId:match.id,
+    authorityDescription:match.description,
+    capabilities:[...match.capabilities],
+    authorityDepartment:match.authorityDepartment,
+    authorityUnit:match.authorityUnit,
+    authoritySourceCollection:match.authoritySourceCollection,
+    authoritySourceRecordId:match.authoritySourceRecordId,
+    verificationMethod:"Authenticated Gateway Member/Employee/Approved-Capacity Register Match"
+  };
+}
 async function verifyGatewayEmailSignerAuthority(env,email,requestedAuthorityRole="") {
   const normalized=String(email||"").trim().toLowerCase();
   if(!normalized)return {verified:false};
@@ -538,11 +564,12 @@ async function createFeatureModuleContext(moduleName, env) {
         emailVerified: claims.firebaseClaims?.emailVerified === true,
         disabled: false,
         roles: Array.isArray(claims.firebaseClaims?.irpaRoles) ? claims.firebaseClaims.irpaRoles : [],
+        accessAuthoritySessionId:String(request.headers.get("x-irpa-access-session")||""),
         firebaseClaims: claims.firebaseClaims || {}
       };
       return Object.freeze({
         ...user,
-        verifyExecutiveDirector: async () => verifyGatewaySigningAuthority(env, user, "Executive Director")
+        verifyStampCapability: async () => requireSessionCapability({env,user,sessionId:user.accessAuthoritySessionId,capability:"institutional-stamp"})
       });
     },
     firestore: Object.freeze({
@@ -595,10 +622,10 @@ async function createFeatureModuleContext(moduleName, env) {
     }),
     clock: () => new Date(),
     id: () => crypto.randomUUID(),
-    verifyExecutiveDirector: async user => {
+    verifyStampCapability: async user => {
+      const session = await requireSessionCapability({env,user,sessionId:user?.accessAuthoritySessionId,capability:"institutional-stamp"});
       const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
-      const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
-      return { ...identity, ...authority };
+      return { ...identity, verified:true, authorityRole:session.authorityRole, authorityId:session.authorityId, capabilities:session.capabilities, authoritySource:"Gateway access-authority session" };
     },
     verifyStampSessionAuthority: async (user, sessionId) => {
       try {
@@ -934,19 +961,10 @@ export default {
             getAccessAuthoritySession: async user => readAccessAuthoritySession(
               env,user?.uid,user?.accessAuthoritySessionId
             ),
-            verifyExecutiveDirector: async user => {
-              await requireSessionAuthority({
-                env,
-                user,
-                expectedRole:"Executive Director",
-                sessionId:user?.accessAuthoritySessionId
-              });
-              const identity = await assertActiveVerifiedFirebaseIdentity(
-                user,
-                uid => getFirebaseAuthUserByUid(env, uid)
-              );
-              const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
-              return { ...identity, ...authority, authorityRole:"Executive Director", authoritySource:"access authority gate session" };
+            verifyStampCapability: async user => {
+              const session = await requireSessionCapability({env,user,sessionId:user?.accessAuthoritySessionId,capability:"institutional-stamp"});
+              const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
+              return { ...identity, verified:true, authorityRole:session.authorityRole, authorityId:session.authorityId, capabilities:session.capabilities, authoritySource:"Gateway access-authority session" };
             },
             sendInvitationAudit: async details => {
               const message=buildSigningInvitationAuditMessage(details);
