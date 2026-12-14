@@ -630,7 +630,11 @@ export default {
     if (url.pathname === "/api/session/access-authority") return await registerAccessAuthoritySession(request, env);
 
     const featureModuleResponse = await dispatchFeatureModule(request, env, url.pathname, moduleName => createFeatureModuleContext(moduleName, env));
-    if (featureModuleResponse) return featureModuleResponse;
+    if (featureModuleResponse) {
+      const headers = new Headers(featureModuleResponse.headers);
+      for (const [name, value] of Object.entries(corsHeaders(request))) headers.set(name, value);
+      return new Response(featureModuleResponse.body, { status: featureModuleResponse.status, statusText: featureModuleResponse.statusText, headers });
+    }
 
     try {
       if (url.pathname === "/health") {
