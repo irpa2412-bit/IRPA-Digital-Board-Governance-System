@@ -1,5 +1,5 @@
 // Test-only Gateway authority-session fixture for Firebase-emulator browser tests.
-export async function mockAccessAuthoritySession(page) {
+export async function mockAccessAuthoritySession(page, authorities = []) {
   let session = null;
   let nextFailure = null;
   const selections = [];
@@ -30,7 +30,7 @@ export async function mockAccessAuthoritySession(page) {
         });
       }
 
-      if (!authorityRole) {
+      if (!authorityRole || !authorities.some(authority => authority.title === authorityRole)) {
         return route.fulfill({
           status: 403,
           contentType: "application/json",
@@ -55,17 +55,11 @@ export async function mockAccessAuthoritySession(page) {
     }
 
     if (request.method() === "GET") {
-      if (session && headers["x-irpa-access-session"] === session.sessionId) {
-        return route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({ ok: true, session })
-        });
-      }
+      const verifiedSession = session && headers["x-irpa-access-session"] === session.sessionId ? session : null;
       return route.fulfill({
-        status: 409,
+        status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ ok: false, error: "Select your access authority first.", reasonCode: "ACCESS_AUTHORITY_REQUIRED" })
+        body: JSON.stringify({ ok: true, authorities, session: verifiedSession })
       });
     }
 
