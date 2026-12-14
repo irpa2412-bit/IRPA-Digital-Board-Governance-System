@@ -191,8 +191,11 @@ export async function createEnvelope(ctx,user,body){
   if(!["Sequential","Parallel"].includes(signingMode))throw new HttpError(400,"Unsupported signing mode.");
   if(!Array.isArray(input)||input.length<1)throw new HttpError(400,"Provide at least one signer.");
   const cryptoRequired=["staging","production"].includes(ctx.env?.IRPA_ENVIRONMENT)||(ctx.env?.DRIVE_MOCK==="false"&&ctx.allowReturnTokens!==true);
-  const ownerAuthoritySession=typeof ctx.getAccessAuthoritySession==="function"?await ctx.getAccessAuthoritySession(user):null;
-  if(cryptoRequired&&typeof ctx.getAccessAuthoritySession==="function"&&!ownerAuthoritySession){
+  const ownerEmail=String(user?.email||"").trim().toLowerCase();
+  const ownerSignerRequested=input.some(signer=>String(signer?.uid||"").trim()===String(user?.uid||"")||
+    (ownerEmail&&String(signer?.email||"").trim().toLowerCase()===ownerEmail&&String(body?.ownerPreSignEmail||"").trim().toLowerCase()===ownerEmail));
+  const ownerAuthoritySession=ownerSignerRequested&&typeof ctx.getAccessAuthoritySession==="function"?await ctx.getAccessAuthoritySession(user):null;
+  if(cryptoRequired&&ownerSignerRequested&&typeof ctx.getAccessAuthoritySession==="function"&&!ownerAuthoritySession){
     const error=new HttpError(403,"Select your access authority first.");
     error.code="ACCESS_AUTHORITY_REQUIRED";
     throw error;
