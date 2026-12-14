@@ -143,6 +143,27 @@ test("strongly consistent ESIGN_DO session store applies authority switches on t
   assert.equal(current.version, 3);
 });
 
+test("the next stamp action is denied after ED-to-BS switch and allowed after BS-to-ED switch", async () => {
+  const env = { ESIGN_DO: new MemoryDurableObjectNamespace() };
+  const ctx = context(null);
+  ctx.verifyStampSessionAuthority = (caller, sessionId) => readAccessAuthoritySession(env, caller.uid, sessionId);
+  const sessionId = "session-1234567890";
+  const setAuthority = authorityRole => writeAccessAuthoritySession(env, ed.uid, sessionId, {
+    uid: ed.uid, sessionId, authorityRole, pending: false,
+    selectedAt: new Date().toISOString(), expiresAtMs: Date.now() + 60_000
+  });
+
+  await setAuthority("Executive Director");
+  assert.equal((await authorizeStampUser(ed, ctx, request(sessionId))).role, "Executive Director");
+
+  await setAuthority("Board Secretary");
+  await assert.rejects(authorizeStampUser(ed, ctx, request(sessionId)), error =>
+    error.status === 403 && error.code === "STAMP_ED_AUTHORITY_REQUIRED");
+
+  await setAuthority("Executive Director");
+  assert.equal((await authorizeStampUser(ed, ctx, request(sessionId))).role, "Executive Director");
+});
+
 test("stamp session authority no longer reads or writes its selected role through eventually consistent KV", async () => {
   const gateway = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(gateway, /readAccessAuthoritySession\(env, user\.uid, sessionId\)/);
