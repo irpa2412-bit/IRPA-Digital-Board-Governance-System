@@ -45,7 +45,7 @@ jobs:
             authorizationMarker: "IRPA-DOCUMENT-ISSUANCE-DEPLOY-ONCE",
             deploymentWorkflow: ".github/workflows/document-issuance-production-deploy.yml",
             preserveLiveDocumentPathwayFlags: true,
-            documentIssuanceModuleEnabled: false,
+            documentIssuanceModuleEnabled: true,
             secretSync: false,
             secretValuesPrintedOrModified: false,
             firestoreRulesDeployment: false,
@@ -59,7 +59,7 @@ jobs:
           for (const marker of [expected.authorizationMarker, "[skip-gateway-auto-deploy]", "[skip-frontend-auto-deploy]"]) {
             if (!message.includes(marker)) throw new Error("DOCUMENT_ISSUANCE_DEPLOY_COMMIT_MARKER_MISSING");
           }
-          console.log("Narrow Documents deployment authorization verified; issuance module flag must remain OFF; no rules, business data or secret values are changed.");
+          console.log("Narrow Documents deployment authorization verified; only the Documents issuance module is enabled; no rules, business data or secret values are changed.");
           NODE
         env:
           GITHUB_HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
@@ -130,7 +130,7 @@ jobs:
           console.log(JSON.stringify({gatewayCommit:h.commit,gatewayVersion,frontendBuild,frontendVersion,documentPathwayV2Enabled:h.documentPathwayV2Enabled,documentPathwayV2Mode:h.documentPathwayV2Mode,canaryCount:0}));
           NODE
 
-      - name: Deploy Gateway Worker without secret sync or feature-flag changes
+      - name: Deploy Gateway Worker with Documents issuance enabled; preserve all unrelated flags
         id: gateway
         working-directory: drive-gateway
         env:
@@ -143,6 +143,7 @@ jobs:
           set -euo pipefail
           npx wrangler deploy --config wrangler.toml --name irpa-google-drive-gateway --keep-vars \
             --var "GIT_SHA:$GIT_SHA" \
+            --var "DOCUMENT_ISSUANCE_MODULE_ENABLED:true" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:$V2" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:$ALL_USERS" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"
@@ -159,7 +160,7 @@ jobs:
             status="$(curl --silent --show-error --max-time 10 -o /tmp/gateway-after.json -w '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health || true)"
             if [[ "$status" == "200" ]] && node <<'NODE'
           const h=require("/tmp/gateway-after.json");
-          if(h.ok===true&&h.environment!=="staging"&&h.commit===process.env.GIT_SHA&&h.documentIssuanceModuleEnabled===false&&String(h.documentPathwayV2Enabled)===process.env.V2&&String(h.documentPathwayV2Mode==="all-users")===process.env.ALL_USERS&&Number(h.documentPathwayV2CanaryCount)===0)process.exit(0);
+          if(h.ok===true&&h.environment!=="staging"&&h.commit===process.env.GIT_SHA&&h.documentIssuanceModuleEnabled===true&&String(h.documentPathwayV2Enabled)===process.env.V2&&String(h.documentPathwayV2Mode==="all-users")===process.env.ALL_USERS&&Number(h.documentPathwayV2CanaryCount)===0)process.exit(0);
           process.exit(1);
           NODE
             then
@@ -169,7 +170,7 @@ jobs:
             sleep 5
           done
           test -s /tmp/gateway-after.json
-          node -e 'const h=require("/tmp/gateway-after.json");if(h.commit!==process.env.GIT_SHA||h.environment==="staging"||h.documentIssuanceModuleEnabled!==false)process.exit(1);'
+          node -e 'const h=require("/tmp/gateway-after.json");if(h.commit!==process.env.GIT_SHA||h.environment==="staging"||h.documentIssuanceModuleEnabled!==true)process.exit(1);'
           if ((SECONDS>=deadline)); then echo "Gateway health verification timed out." >&2; exit 1; fi
 
       - name: Build frontend against the verified live Gateway state
@@ -255,6 +256,7 @@ jobs:
             "- Gateway health: HTTP 200; commit matched",
             "- Frontend health: HTTP 200; build stamp matched",
             "- Document pathway flags: preserved from pre-deploy live health",
+            "- Documents issuance module: enabled",
             "- Firestore rules / production data / secrets: unchanged",
             ""
           ].join("\n");
