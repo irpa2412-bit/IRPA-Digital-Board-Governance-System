@@ -88,6 +88,7 @@ test("Gateway health exposes the V2 boolean, mode and numeric canary count witho
   assert.match(health, /documentPathwayV2Enabled:\s*documentPathwayFlags\(env\)\.enabled/);
   assert.match(health, /documentPathwayV2Mode:\s*documentPathwayFlags\(env\)\.mode/);
   assert.match(health, /documentPathwayV2CanaryCount:\s*documentPathwayFlags\(env\)\.canaryCount/);
+  assert.match(health, /documentIssuanceModuleEnabled:\s*env\.DOCUMENT_ISSUANCE_MODULE_ENABLED === "true"/);
   assert.doesNotMatch(health, /canaryUids|CANARY_UIDS|uidAllowlist/i);
 });
 
@@ -125,7 +126,8 @@ test("V2 deployment settings are confined to the two Gateway deploys, frontend d
     "cloudflare-document-pathway-canary.yml",
     "cloudflare-gateway-deploy.yml",
     "cloudflare-pages-deploy.yml",
-    "cloudflare-production-gateway-no-secret-sync.yml"
+    "cloudflare-production-gateway-no-secret-sync.yml",
+    "document-issuance-production-deploy.yml"
   ]);
 });
 
@@ -150,4 +152,33 @@ test("protected Gateway deployment keeps production environment and minimum depl
   const deployJob = source.slice(source.indexOf("  deploy:"));
   assert.ok(deployJob.includes("    permissions:\n      contents: read\n      deployments: write"));
   assert.ok(deployJob.includes("    environment: production"));
+});
+
+
+test("Documents one-time deploy is path-scoped, protected and preserves live release controls", () => {
+  const source = fs.readFileSync(new URL("../../.github/workflows/document-issuance-production-deploy.yml", import.meta.url), "utf8");
+  assert.match(source, /paths:\s*\n\s+- "docs\/probe\/document-issuance\/deploy-trigger\.json"/);
+  assert.match(source, /environment:\s*production/);
+  assert.match(source, /preserveLiveDocumentPathwayFlags:\s*true/);
+  assert.match(source, /secretSync:\s*false/);
+  assert.match(source, /firestoreRulesDeployment:\s*false/);
+  assert.match(source, /productionDataMutation:\s*false/);
+  assert.match(source, /wrangler deploy --config wrangler\.toml --name irpa-google-drive-gateway --keep-vars/);
+  assert.match(source, /wrangler deploy --keep-vars --config wrangler\.jsonc/);
+});
+
+
+test("Documents issuance is enabled only in production and deployment verifies activation",()=>{
+ const root=new URL("../../",import.meta.url);
+ const wrangler=fs.readFileSync(new URL("drive-gateway/wrangler.toml",root),"utf8");
+ const workflow=fs.readFileSync(new URL(".github/workflows/document-issuance-production-deploy.yml",root),"utf8");
+ const trigger=JSON.parse(fs.readFileSync(new URL("docs/probe/document-issuance/deploy-trigger.json",root),"utf8"));
+ const lifecycle=fs.readFileSync(new URL("drive-gateway/src/documentLifecycle.mjs",root),"utf8");
+ assert.equal((wrangler.match(/DOCUMENT_ISSUANCE_MODULE_ENABLED = "true"/g)||[]).length,1);
+ assert.equal((wrangler.match(/DOCUMENT_ISSUANCE_MODULE_ENABLED = "false"/g)||[]).length,1);
+ assert.equal(trigger.documentIssuanceModuleEnabled,true);
+ assert.match(workflow,/documentIssuanceModuleEnabled!==false/);
+ assert.match(workflow,/documentIssuanceModuleEnabled===true/);
+ assert.match(workflow,/DOCUMENT_ISSUANCE_MODULE_ENABLED:true/);
+ assert.match(lifecycle,/env\?\.DOCUMENT_ISSUANCE_MODULE_ENABLED!=="true"/);
 });

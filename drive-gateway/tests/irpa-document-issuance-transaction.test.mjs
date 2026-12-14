@@ -1,0 +1,136 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {issueIrpaDocumentTransaction,verifyIrpaDocumentToken} from "../src/index.js";
+import {createHash} from "node:crypto";
+
+const env={};
+const fields={date:"2026-12-14",payer:"Donor",amount:1250.5,currency:"TZS",purpose:"Grant",receivedBy:"Finance Officer",amountInWords:"one thousand two hundred fifty Tanzanian shillings and fifty cents only",title:"Cash Receipt",classification:"Internal",archiveCategory:"Finance Documents"};
+
+test("IRPA issuance retries an aborted counter transaction and atomically commits counter, document and audit",async()=>{
+ let begins=0,reads=0,commits=0;
+ const commitBodies=[];
+ const fetchImpl=async(url,options={})=>{
+  if(String(url).endsWith("documents:beginTransaction")){
+   begins++;return new Response(JSON.stringify({transaction:"tx-"+begins}),{status:200});
+  }
+  if(String(url).endsWith("documents:batchGet")){
+   reads++;
+   const found=reads===1?{missing:{name:"counter"}}:{found:{name:"counter",updateTime:"2026-12-14T10:00:00.000Z",fields:{lastSequence:{integerValue:"1"}}}};
+   return new Response(JSON.stringify([found]),{status:200});
+  }
+  if(String(url).endsWith("documents:commit")){
+   commits++;const body=JSON.parse(options.body);commitBodies.push(body);
+   if(commits===1)return new Response(JSON.stringify({error:{status:"ABORTED",message:"transaction conflict"}}),{status:409});
+   return new Response(JSON.stringify({writeResults:[]}),{status:200});
+  }
+  throw new Error("Unexpected Firestore request: "+url);
+ };
+ const issued=await issueIrpaDocumentTransaction(env,{
+  type:"CASH_RECEIPT",year:2026,fields,ownerUid:"owner-1",ownerEmail:"owner@example.invalid",department:"Finance",portal:"Finance Portfolio",registrationNumber:"00NGO/R/5491"
+ },{getProjectId:()=> "demo-project",getAdminToken:async()=> "admin-token",fetchImpl});
+ assert.equal(begins,2);assert.equal(reads,2);assert.equal(commits,2);
+ assert.equal(issued.reference,"IRPA-CR-2026-000002");
+ assert.equal(issued.sequence,2);
+ assert.equal(issued.status,"WORKING");
+ assert.equal(issued.issuanceStatus,"PENDING_PDF");
+ assert.equal(issued.approvalStatus,"PENDING");
+ assert.equal(issued.verificationToken.length,40);
+ assert.notEqual(issued.verificationTokenHash,issued.verificationToken);
+ const finalWrites=commitBodies[1].writes;
+ assert.equal(finalWrites.length,3);
+ assert.equal(finalWrites[0].currentDocument.updateTime,"2026-12-14T10:00:00.000Z");
+ assert.equal(finalWrites[1].currentDocument.exists,false);
+ assert.equal(finalWrites[2].currentDocument.exists,false);
+ assert.equal(finalWrites[1].update.fields.reference.stringValue,"IRPA-CR-2026-000002");
+ assert.equal(finalWrites[2].update.fields.action.stringValue,"IRPA_DOCUMENT_ISSUED");
+ assert.ok(commitBodies[1].transaction==="tx-2");
+});
+
+test("IRPA issuance rejects unsupported document types before starting a Firestore transaction",async()=>{
+ let calls=0;
+ await assert.rejects(()=>issueIrpaDocumentTransaction(env,{type:"UNKNOWN",year:2026,fields:{},ownerUid:"owner-1"},{getProjectId:()=> "demo-project",getAdminToken:async()=> "admin-token",fetchImpl:async()=>{calls++;throw new Error("must not be called");}}),/Unsupported IRPA document type/);
+ assert.equal(calls,0);
+});
+
+
+test("parallel issuance requests allocate distinct sequential references under a Firestore transaction conflict",async()=>{
+ let begins=0,reads=0,aborted=0,committed=0,sequence=0,exists=false,updateTime=null;
+ let releaseInitialReads;
+ const bothInitialReads=new Promise(resolve=>{releaseInitialReads=resolve;});
+ const fetchImpl=async(url,options={})=>{
+  const target=String(url);
+  if(target.endsWith("documents:beginTransaction")){
+   begins++;
+   return new Response(JSON.stringify({transaction:"parallel-tx-"+begins}),{status:200});
+  }
+  if(target.endsWith("documents:batchGet")){
+   reads++;
+   if(reads<=2){
+    if(reads===2)releaseInitialReads();
+    await bothInitialReads;
+    return new Response(JSON.stringify([{missing:{name:"counter"}}]),{status:200});
+   }
+   return new Response(JSON.stringify([{found:{name:"counter",updateTime,fields:{lastSequence:{integerValue:String(sequence)}}}}]),{status:200});
+  }
+  if(target.endsWith("documents:commit")){
+   const body=JSON.parse(options.body),counterWrite=body.writes[0],expected=counterWrite.currentDocument;
+   const currentMatches=expected?.exists===false?!exists:exists&&expected?.updateTime===updateTime;
+   if(!currentMatches){
+    aborted++;
+    return new Response(JSON.stringify({error:{status:"ABORTED",message:"parallel transaction conflict"}}),{status:409});
+   }
+   sequence=Number(counterWrite.update.fields.lastSequence.integerValue);
+   exists=true;
+   updateTime="2026-12-14T10:00:0"+sequence+".000Z";
+   committed++;
+   return new Response(JSON.stringify({writeResults:[]}),{status:200});
+  }
+  throw new Error("Unexpected Firestore request: "+target);
+ };
+ const input={type:"CASH_RECEIPT",year:2026,fields,ownerUid:"owner-1",ownerEmail:"owner@example.invalid",department:"Finance",portal:"Finance Portfolio",registrationNumber:"00NGO/R/5491"};
+ const options={getProjectId:()=>"demo-project",getAdminToken:async()=>"admin-token",fetchImpl};
+ const issued=await Promise.all([
+  issueIrpaDocumentTransaction(env,input,options),
+  issueIrpaDocumentTransaction(env,input,options)
+ ]);
+ const references=issued.map(row=>row.reference).sort();
+ assert.deepEqual(references,["IRPA-CR-2026-000001","IRPA-CR-2026-000002"]);
+ assert.equal(new Set(references).size,2);
+ assert.equal(new Set(issued.map(row=>row.sequence)).size,2);
+ assert.equal(begins,3);
+ assert.equal(reads,3);
+ assert.equal(aborted,1);
+ assert.equal(committed,2);
+});
+
+test("public QR verification returns only the reference, type, date, amount, currency and status",async()=>{
+ const token="A".repeat(40);
+ const tokenHash=createHash("sha256").update(token).digest("hex");
+ const fields={
+  reference:{stringValue:"IRPA-CR-2026-000007"},
+  documentType:{stringValue:"CASH_RECEIPT"},
+  issuedAt:{timestampValue:"2026-12-14T10:00:00.000Z"},
+  amount:{doubleValue:1250.5},
+  currency:{stringValue:"TZS"},
+  status:{stringValue:"WORKING"},
+  issuanceStatus:{stringValue:"ISSUED"},
+  approvalStatus:{stringValue:"APPROVED"},
+  verificationTokenHash:{stringValue:tokenHash},
+  registrationNumber:{stringValue:"00NGO/R/5491"},
+  donor:{stringValue:"Sensitive Donor"},
+  ownerEmail:{stringValue:"private@example.invalid"}
+ };
+ const fetchImpl=async(url,options={})=>{
+  assert.match(String(options.body),/verificationTokenHash/);
+  return new Response(JSON.stringify([{document:{fields}}]),{status:200});
+ };
+ const result=await verifyIrpaDocumentToken(env,token,{getProjectId:()=>"demo-project",getAdminToken:async()=>"admin-token",fetchImpl});
+ assert.deepEqual(Object.keys(result).sort(),["valid","reference","documentType","issuedAt","amount","currency","status"].sort());
+ assert.equal(result.valid,true);
+ assert.equal(result.amount,1250.5);
+ assert.equal(result.currency,"TZS");
+ assert.equal(result.status,"APPROVED");
+ assert.equal(Object.hasOwn(result,"donor"),false);
+ assert.equal(Object.hasOwn(result,"ownerEmail"),false);
+ assert.equal(Object.hasOwn(result,"registrationNumber"),false);
+});
