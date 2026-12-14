@@ -389,10 +389,10 @@ export function authorityHasCapability(value, capability) {
   return Boolean(entry && entry.capabilities.includes(String(capability || "")));
 }
 
-export function validateAuthorityRegistry() {
+export function validateAuthorityRegistry(entries = authorityRegistry) {
   const ids = new Set();
   const titles = new Set();
-  for (const entry of authorityRegistry) {
+  for (const entry of entries) {
     if (!entry.id || !entry.title || !entry.description.trim() || !Array.isArray(entry.capabilities)) {
       throw new Error("AUTHORITY_DESCRIPTION_MISSING: " + String(entry.id || entry.title || "unknown"));
     }
