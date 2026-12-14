@@ -301,6 +301,24 @@ export async function selectAccessAuthoritySession(authorityRole){
  return result.session;
 }
 
+export async function getVerifiedAccessAuthorities(){
+ const user=auth.currentUser;if(!user?.uid)throw new Error("Authentication is required.");
+ let sessionId="";try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+ const token=await user.getIdToken();
+ const response=await fetch(getGoogleDriveGatewayUrl()+"/api/auth/access-authority-session",{
+  method:"GET",headers:{"Authorization":"Bearer "+token,...(sessionId?{"x-irpa-access-session":sessionId}:{})}
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.ok!==true)throw new Error(result.error||"The Gateway could not verify this account's access authorities.");
+ const authorities=Array.isArray(result.authorities)?result.authorities:[];
+ for(const authority of authorities){
+  if(!authority?.id||!authority?.title||!String(authority.description||"").trim()||!Array.isArray(authority.capabilities)){
+   throw new Error("The Gateway returned an incomplete access-authority registry entry. Access is blocked.");
+  }
+ }
+ return {authorities,session:result.session||null};
+}
+
 export async function getAccessAuthoritySession(){
  const user=auth.currentUser;if(!user?.uid)return null;
  let sessionId="";try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
