@@ -22,7 +22,7 @@ test("production minified bundle completes authenticated Create Drive file with 
 
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
-    const gatewayPath = url.pathname.replace(/^\\/__irpa_gateway/, "");
+    const gatewayPath = url.pathname.replace(/^\/__irpa_gateway/, "");
     const localFrontendRequest = ["localhost", "127.0.0.1"].includes(url.hostname);
     const mockedGatewayPaths = new Set([
       "/api/documents/next-reference",
