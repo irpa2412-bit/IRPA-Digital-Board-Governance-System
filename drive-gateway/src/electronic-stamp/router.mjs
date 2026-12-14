@@ -355,7 +355,7 @@ async function restoreStamp(context, envelopeId, request, user) {
   return json(201, { ok: true, idempotent: false, restored: true, version });
 }
 
-async function downloadVersion(context, envelopeId, versionId, user) {
+async function downloadVersion(context, envelopeId, versionId) {
   const version = await context.firestore.get(VERSION_COLLECTION, versionId);
   if (!version || version.envelopeId !== envelopeId) {
     throw error(404, "The stamped document version was not found for this owner.", "STAMP_VERSION_NOT_FOUND");
@@ -403,7 +403,7 @@ export async function handleElectronicStampRoute(request, context) {
     const envelopeId = match[1];
     const action = match[2] || "versions";
     const versionId = match[3] || "";
-    if (action === "versions" && versionId && request.method === "GET") return await downloadVersion(context, envelopeId, versionId, user);
+    if (action === "versions" && versionId && request.method === "GET") return await downloadVersion(context, envelopeId, versionId);
     if (action === "versions" && request.method === "GET") {
       const rows = await getVersions(context, envelopeId);
       return json(200, { ok: true, envelopeId, versions: rows });
