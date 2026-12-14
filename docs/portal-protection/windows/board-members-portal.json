@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-14T08:25:11Z",
-  "expiresAt": "2026-12-17T08:25:11Z",
-  "lastActivityAt": "2026-12-14T08:25:11Z",
+  "openedAt": "2026-12-14T08:41:32.877Z",
+  "expiresAt": "2026-12-17T08:41:32.877Z",
+  "lastActivityAt": "2026-12-14T08:41:32.877Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged.",
@@ -79,6 +79,17 @@
       "prNumber": 1179,
       "action": "one-time owner-approved 72-hour repair-window renewal",
       "description": "Renewed only the Board Members Portal shared src/App.jsx owner window named by PR #1179's protection check. Existing scope, gates, lock tests and prohibited-change boundaries are unchanged. Automatic expiry: 2026-12-17T08:25:11Z."
+    },
+    {
+      "at": "2026-12-14T08:41:32.877Z",
+      "expiresAt": "2026-12-17T08:41:32.877Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692617756",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "emergencyExpiresAt": null,
