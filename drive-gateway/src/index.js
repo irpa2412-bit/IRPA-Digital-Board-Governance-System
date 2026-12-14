@@ -921,11 +921,11 @@ export default {
               return {uid:claims.user_id,email:claims.email||"",emailVerified:claims.firebaseClaims?.emailVerified===true,name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,role:ownerProfile.role||"",roles:[...new Set(roleValues)],assignedRoles:[...new Set(roleValues)],accessAuthoritySessionId:String(req.headers.get("x-irpa-access-session")||""),isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
             },
             getAccessAuthoritySession: async user => readAccessAuthoritySession(
-              env.DRIVE_KV,user?.uid,user?.accessAuthoritySessionId
+              env,user?.uid,user?.accessAuthoritySessionId
             ),
             verifyExecutiveDirector: async user => {
               await requireSessionAuthority({
-                kv:env.DRIVE_KV,
+                env,
                 user,
                 expectedRole:"Executive Director",
                 sessionId:user?.accessAuthoritySessionId
