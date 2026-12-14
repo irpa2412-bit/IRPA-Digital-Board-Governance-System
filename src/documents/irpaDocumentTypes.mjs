@@ -52,7 +52,7 @@ export function documentAuthorizedRolesForType(type){
 export function documentReadRolesForType(type){
  const scope=IRPA_DOCUMENT_TYPES[type]?.issueScope;
  const roles=documentAuthorizedRolesForType(type);
- if(scope==="PROCUREMENT"||scope==="PROCUREMENT_APPROVER")return [...new Set([...roles,...FINANCE_AUTHORITY_ROLES])];
+ if(scope==="PROCUREMENT"||scope==="PROCUREMENT_APPROVER")return [...new Set([...roles,...PROCUREMENT_AUTHORITY_ROLES,...FINANCE_AUTHORITY_ROLES])];
  return roles;
 }
 export function documentIssueAllowed(identity,authoritySession,type){
