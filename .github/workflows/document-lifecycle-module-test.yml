@@ -24,6 +24,8 @@ on:
       - "tests/irpa-qr-code.test.mjs"
       - "package*.json"
       - ".github/workflows/document-lifecycle-module-test.yml"
+      - ".github/workflows/document-issuance-production-deploy.yml"
+      - ".github/workflows/cloudflare-pages-deploy.yml"
   push:
     branches:
       - integration/document-lifecycle-acceptance-20261009
