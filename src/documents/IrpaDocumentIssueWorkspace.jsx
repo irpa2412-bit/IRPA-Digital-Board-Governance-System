@@ -4,27 +4,17 @@ import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpa
 import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
-const IRPA_LOGO_BASE64=[
-  "iVBORw0KGgoAAAANSUhEUgAAAEAAAAA8BAMAAAAkp6FXAAAAMFBMVEX///////z9//77/fr29uPk5s3d0KbitlWsxK2Oro/DkTaN",
-  "j2dilG1PfVg6bDkuRi2apgUyAAAElElEQVR42rWUXUwUVxzFz70zS9dF5M6CuFI/ZgeagIWw69aERCKLmuhDo1hsoqkm/eKh0TZp",
-  "H/rx0IeW2pimJjZ9KbWWl6ZtCjbbmBqjoGitSXVxJ4LxIy47BERFGC4rypLdmduHWditlpcm/T/O/HLOuef+cwmy8+LR6W4pmP4y",
-  "wZl3y2tGDGtn1gOAlP0v/2heatJ6D3DFihlxeeN1a3npVQOAnAW2qoMiOdPxMhTBL41Wv/NpJzn/WUNOQfqgAFXS6/3h0lBDqF4X",
-  "X6/c5lGXd98DqAO4NsBSftaZ1OIHytqE9aE0Pv57szqXEHtvjw/+SaVDpm2apiketGHPX+3xawCI43BkA6baIq4xgUlwppBZn2tA",
-  "FkVb9GwG+eB5tng/pOKinlj1nUP3L8dP2FN1syVTvVmHhmj7lcOAWvbKtT2p9pu7wgDcN03zj7mQGuRVEWD4vXPSRjmkPVgaAEk/",
-  "HOzUsoC0QW+c7QXIZVU9J41jolclwvqqSC4NUAoAJFzr/RWAEm+xIjDkZgIB3GZ1A6pN4dTJewBJZbYc1h/a0DiAKLdIwLGoLOo3",
-  "DWBdMaOuxWcGsuXZj3RscgD/Q2uFDrbDgI41dXXQwQBYZyWhOADrkSaA6e0JWZD3h9610ScBgI4MAWVgCIYggOdUayiOgycPZyI2",
-  "QBgmCSsB5eCAEjRVVBJV1+Bt1GWV2NgExBunQWUA9FR68xUDTdOBkZrD21c93xEqpaCqbijj+20nMH0hDHxvXiC79iaEJUT7G9ga",
-  "hmtnYK7qJdFeSAFUNXbVJEAB2Q8FSHfpcEKCAyAM9ECm6xcA6CLEy7K7lkIKAAihb7uxdOV3UVYPe1h3NwzfcNwdThGlAQDY3QYx",
-  "+cU3JfDapIV4c1tdmS4oAgDyVp9NWtMjmeMJidGmY/MKQ0GFcQCg7eCxmH2kAlzxLplfe/VBk+V5pgoAJFWw4rR70/XEjrHF+pyC",
-  "YYdYSa9Tilfzl2mtGZsgxHMh0R8mCRYBAPBL33bpwlbk2jzA4lhbmEwDgBBFHx0R4BUQeYDgLrJiaLsjsaxxHU8kWbPQ1ZxFPA3v",
-  "WdeY000zSFRBJEaNHJCw9OBp8uo+AMBmjuEKS5+w80Ka/ZK0IlLQsI8DKOGFNBCwEvkPiKitx+qfWmqSHbO+RfZvI16Nlh1N5QEg",
-  "Hp8YHwnWPD51rPvE46lKn3XmYr4CRj1rr9afzlSvD7mLB6Zq6xH9IZUDCIhI+mj5TDf3lJcv0ys2wrqgA/O3KSBgGi0I4nI3A9dK",
-  "AJHILsz8IyM87nJaXsUXefyFAaDz7JMA7j67BqCapi0b2xXv6/I59z+XAQDuuzVHayx1JXqD8ycVMINU0geA3hmNX0zhKQsq7oIl",
-  "fQBGB3v4fD95CqqB0qAfMCd7ANV4SgHTLxW+OXFy+ePuWzsL7s1J0DyAfOJu/dzvrwhSjc1/lPMAMFy/5RdD2iMouWT4x8Q4BAeD",
-  "dyFg9zaDBkxlckGFZMoQpsHyDvcEcEqB6ByGQtgCQGZmNYDiPhL4t1OIjrT5cXGCy2afggWGgiggChSG/zr0qVj///wN1LPJQYF3",
-  "0FsAAAAASUVORK5CYII="
-].join("");
 const mm=value=>value*72/25.4;
+async function loadLetterheadPng(){
+ const response=await fetch("/assets/letterhead.svg",{cache:"no-store"});
+ if(!response.ok)throw new Error("The shared IRPA letterhead asset could not be loaded (HTTP "+response.status+").");
+ const bitmap=await createImageBitmap(await response.blob());
+ const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=300;
+ const context=canvas.getContext("2d");if(!context)throw new Error("Letterhead rendering is unavailable in this browser.");
+ context.drawImage(bitmap,0,0,1600,300);bitmap.close?.();
+ const png=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Unable to render the shared letterhead asset.")),"image/png"));
+ return new Uint8Array(await png.arrayBuffer());
+}
 const fieldLabel=value=>String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
 const moneyField=new Set(["amount","estimatedAmount","taxAmount"]);
 const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]);
@@ -36,13 +26,8 @@ async function renderLetterheadPdf({spec,fields,issued}){
  const pdf=await PDFDocument.create(),page=pdf.addPage([mm(210),mm(297)]);
  const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
  const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42);
- const logoImage=await pdf.embedPng(Uint8Array.from(atob(IRPA_LOGO_BASE64),c=>c.charCodeAt(0)));
- page.drawImage(logoImage,{x:mm(25.4),y:mm(264.67),width:mm(22.47),height:mm(25.66)});
- page.drawText("Improvement of Rangeland in Pastoral Areas (IRPA)",{x:mm(51.06),y:mm(281),size:12,font:bold,color:ink});
- page.drawText("Sokoine Road, House No. 1, Longido, Arusha, Tanzania",{x:mm(51.06),y:mm(275),size:8.5,font:regular,color:muted});
- page.drawText("irpa.or.tz  |  info@irpa.or.tz  |  +255 784 777 760",{x:mm(51.06),y:mm(270),size:8.5,font:regular,color:muted});
- page.drawLine({start:{x:mm(25),y:mm(258)},end:{x:mm(185),y:mm(258)},thickness:.7,color:muted});
- page.drawImage(logoImage,{x:mm(63.72),y:mm(96.28),width:mm(82.55),height:mm(90.3),opacity:17/255});
+ const letterheadImage=await pdf.embedPng(await loadLetterheadPng());
+ page.drawImage(letterheadImage,{x:mm(25),y:mm(260),width:mm(160),height:mm(30)});
  page.drawText(spec.label.toUpperCase(),{x:mm(25),y:mm(242),size:14,font:bold,color:ink});
  page.drawText("Reference: "+issued.reference,{x:mm(25),y:mm(232),size:9,font:bold,color:ink});
  page.drawText("Date issued: "+new Date(issued.issuedAt||Date.now()).toLocaleDateString("en-GB"),{x:mm(25),y:mm(225),size:9,font:regular,color:muted});
@@ -95,7 +80,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const isProcurementAuthority=procurementRoles.includes(activeAuthority);
  const isProcurementApprover=procurementApproverRoles.includes(activeAuthority);
  const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
- const [type,setType]=useState(availableEntries[0]?.[0]||"");
+ const requestedHashType=(()=>{const match=window.location.hash.match(/^#\\/documents\\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
+ const [type,setType]=useState(()=>requestedHashType&&IRPA_DOCUMENT_TYPES[requestedHashType]?requestedHashType:(availableEntries[0]?.[0]||""));
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
@@ -123,7 +109,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  },[canViewRegister]);
 
  useEffect(()=>{if(availableEntries.length&&!availableEntries.some(([key])=>key===type)){const next=availableEntries[0][0];setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setPendingIssue(null);}},[activeAuthority,portal]);
- const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setMessage("");setError("");};
+ const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setMessage("");setError("");try{window.history.replaceState({},document.title,window.location.pathname+window.location.search+"#/documents/"+next.toLowerCase().replaceAll("_","-"));}catch{}};
  const setField=(key,value)=>setValues(old=>({...old,[key]:value}));
  const words=(values.amount!==undefined||values.estimatedAmount!==undefined)&&(values.amount??values.estimatedAmount)!==""?(()=>{try{return amountInWords(Number(values.amount??values.estimatedAmount),String(values.currency||"TZS").toUpperCase())}catch{return "Enter a valid amount and currency."}})():"";
  const archivePending=async pending=>{
@@ -191,11 +177,12 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
  };
  if(!moduleEnabled||(!canIssueDocuments&&!canViewRegister))return null;
+ if(requestedHashType&&requestedHashType!=="DOCUMENT_REGISTER"&&IRPA_DOCUMENT_TYPES[requestedHashType]&&!availableEntries.some(([key])=>key===requestedHashType))return <section className="panel" role="alert"><h3>Document access not authorised</h3><p>Your current verified IRPA access authority does not permit issuing this document type. The direct link is valid, but access remains governed by the document type policy.</p></section>;
  const registerPanel=canViewRegister?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">{isBoardSecretary?"BOARD SECRETARY · GOVERNANCE REGISTER":"EXECUTIVE DIRECTOR · ISSUED DOCUMENT CONTROL"}</span>
   <h3 style={{margin:"5px 0"}}>IRPA Issued Document Register</h3>
   <p className="panel-description">{isBoardSecretary?"Read-only register and report. The Gateway returns only document reference, type, issue date, amount, currency and status fields.":"Review issued records, approve completed PDFs, or void a record with a reason. All actions are checked and audited by the Gateway."}</p>
-  <div className="form-actions"><button type="button" onClick={refreshRegister} disabled={registerBusy}>{registerBusy?"Refreshing…":"Refresh register"}</button><button type="button" onClick={exportRegister} disabled={!registerRows.length}>Export CSV report</button></div>
+  <div className="form-actions"><button type="button" onClick={refreshRegister} disabled={registerBusy}>{registerBusy?"Refreshing…":"Refresh register"}</button><button type="button" onClick={exportRegister} disabled={!registerRows.length}>Export CSV report</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/document-register";try{await navigator.clipboard.writeText(link);setRegisterError("Document Register link copied: "+link);}catch{setRegisterError("Clipboard unavailable. Copy manually: "+link);}}}>Copy register link</button></div>
   {isExecutiveDirector&&<div className="form-field"><label>Reason for voiding a selected record</label><input value={voidReason} onChange={event=>setVoidReason(event.target.value)} placeholder="Required for a void action" /></div>}
   {registerError&&<div className="error-message action-feedback" role="alert">{registerError}</div>}
   {registerSummary&&<p role="status">Records: {registerSummary.total||0} · {Object.entries(registerSummary.byStatus||{}).map(([status,count])=>status+" "+count).join(" · ")}</p>}
@@ -216,7 +203,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     </div>)}
    </div>
    {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
-   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)}>{busy?"Issuing…":"Issue document and generate PDF"}</button></div>
+   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)}>{busy?"Issuing…":"Issue document and generate PDF"}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
   </form>
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
