@@ -565,7 +565,11 @@ async function createFeatureModuleContext(moduleName, env) {
     }),
     clock: () => new Date(),
     id: () => crypto.randomUUID(),
-    verifyExecutiveDirector: async user => verifyGatewaySigningAuthority(env, user, "Executive Director"),
+    verifyExecutiveDirector: async user => {
+      const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
+      const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
+      return { ...identity, ...authority };
+    },
     verifyStampSessionAuthority: async (user, sessionId) => {
       if (!env.DRIVE_KV || !/^[A-Za-z0-9_-]{16,80}$/.test(String(sessionId || ""))) return null;
       const raw = await env.DRIVE_KV.get("irpa:access-authority-session:" + user.uid + ":" + sessionId);
@@ -591,7 +595,10 @@ async function registerAccessAuthoritySession(request, env) {
   const sessionKey = "irpa:access-authority-session:" + user.uid + ":" + sessionId;
   await env.DRIVE_KV.put(sessionKey, JSON.stringify({ uid: user.uid, authorityRole: null, pending: true, selectedAt: new Date().toISOString() }), { expirationTtl: 28800 });
   let resolved;
-  try { resolved = await verifyGatewaySigningAuthority(env, user, requestedRole); }
+  try {
+    await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
+    resolved = await verifyGatewaySigningAuthority(env, user, requestedRole);
+  }
   catch { return Response.json({ ok: false, error: "The selected access authority is not registered to this authenticated account." }, { status: 403, headers: corsHeaders(request) }); }
   const record = { uid: user.uid, authorityRole: resolved.authorityRole, selectedAt: new Date().toISOString() };
   await env.DRIVE_KV.put(sessionKey, JSON.stringify(record), { expirationTtl: 28800 });
