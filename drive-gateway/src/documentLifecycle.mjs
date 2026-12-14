@@ -244,7 +244,7 @@ export function createDocumentLifecycleRouter(deps) {
       fields.currency=currency;
       if(words)fields.amountInWords=words;
       const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification:"Internal",archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null});
-      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:"/api/document-lifecycle/verify?token="+issued.verificationToken,verificationToken:issued.verificationToken,status:issued.status},201,deps.corsHeaders(request));
+      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/api/document-lifecycle/verify?token="+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.status},201,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/attach-issued-pdf"&&method==="POST"){
