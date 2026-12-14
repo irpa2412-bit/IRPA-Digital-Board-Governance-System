@@ -32,7 +32,9 @@ function context(selectedRole, user = ed) {
 
 test("ED account with ED-selected current session is allowed", async () => {
   const ctx = context("Executive Director");
-  assert.equal(await authorizeStampUser(ed, ctx, request()), ed);
+  const allowed = await authorizeStampUser(ed, ctx, request());
+  assert.equal(allowed.uid, ed.uid);
+  assert.equal(allowed.role, "Executive Director");
   assert.equal(ctx.audit.length, 0);
 });
 
@@ -67,7 +69,9 @@ test("authority switch is applied to the next action without stale session autho
   await assert.rejects(authorizeStampUser(ed, ctx, request()), error =>
     error.status === 403 && error.code === "STAMP_ED_AUTHORITY_REQUIRED");
   selected = "Executive Director";
-  assert.equal(await authorizeStampUser(ed, ctx, request()), ed);
+  const allowed = await authorizeStampUser(ed, ctx, request());
+  assert.equal(allowed.uid, ed.uid);
+  assert.equal(allowed.role, "Executive Director");
 });
 
 test("stamp UI derives visibility only from the current selected authority and offers no authority selector", async () => {
