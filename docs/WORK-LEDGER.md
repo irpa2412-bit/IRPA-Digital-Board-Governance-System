@@ -3,6 +3,7 @@
 This file was not present on `main` when the authorised queue began on 2026-12-14. It is being established in the first queue PR.
 
 | Queue item | PR | Status | Merge commit | Worker version ID | Next |
+| Role separation — six owner decisions | [#1179](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179) | Open; build syntax fixes pushed; server-side decision enforcement outstanding; not mergeable | Pending | Pending | Owner name/title task on `feat/owner-name-title` |
 |---|---:|---|---|---|---|
 | INK — light-blue stamp ink | [#1178](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1178) | Open; required checks running; fixes will be pushed until green | Pending | Pending | B1 — non-destructive PDF stamp module |
 | B1 — versioned PDF stamp module | Pending | Not started | Pending | Pending | B2 — DOCX stamp module |
@@ -10,6 +11,13 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 | PR-C — Signature Portal stamp UI | Pending | Not started | Pending | Pending | PR-A — dedicated Word signing |
 | PR-A — Word signing workflow | Pending | Not started | Pending | Pending | FLAG PR — prepare only, do not merge |
 | FLAG PR — module enablement | Pending | Not started; must remain unmerged and flags OFF | N/A | N/A | Await explicit owner approval |
+
+## 2026-12-14 role-separation owner decisions
+
+- Owner's six written decisions are recorded in `docs/ROLE-SEPARATION.md` as approved on 14 Dec 2026.
+- Access removals are enumerated there and must be isolated in separate revertible commits.
+- Finance action labels and stage boundaries are recorded exactly; no finance action has yet been changed.
+- PR #1179 initial build failures were corrected in two syntax-only commits; subsequent checks are queued/running. No merge or deployment has occurred.
 
 ## Standing invariants
 
