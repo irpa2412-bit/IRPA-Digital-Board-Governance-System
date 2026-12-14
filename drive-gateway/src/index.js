@@ -961,12 +961,25 @@ export default {
               const employeeData=firestoreDocumentToPlain(employee)||{};
               const adminData=firestoreDocumentToPlain(admin)||{};
               const ownerProfile={...adminData,...memberData,...employeeData};
-              const roleValues=[adminData,memberData,employeeData].flatMap(record=>[record.role,record.roles,record.assignedRoles]).flatMap(value=>Array.isArray(value)?value:typeof value==="string"?value.split(","):[]).map(value=>String(value||"").trim()).filter(Boolean);
-              return {uid:claims.user_id,email:claims.email||"",emailVerified:claims.firebaseClaims?.emailVerified===true,name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,role:ownerProfile.role||"",roles:[...new Set(roleValues)],assignedRoles:[...new Set(roleValues)],accessAuthoritySessionId:String(req.headers.get("x-irpa-access-session")||""),isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
+              const accessAuthoritySessionId=String(req.headers.get("x-irpa-access-session")||"");
+              const session=await readAccessAuthoritySession(env,claims.user_id,accessAuthoritySessionId);
+              let authorityRole="";
+              if(session){
+                try{
+                  const verified=await verifyGatewaySigningAuthority(env,{uid:claims.user_id,email:claims.email||"",token:claims.token,firebaseClaims:claims.firebaseClaims||{}},session.authorityRole);
+                  if(verified?.verified===true)authorityRole=verified.authorityRole;
+                }catch{}
+              }
+              return {uid:claims.user_id,email:claims.email||"",emailVerified:claims.firebaseClaims?.emailVerified===true,name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,role:authorityRole,roles:authorityRole?[authorityRole]:[],assignedRoles:authorityRole?[authorityRole]:[],accessAuthoritySessionId,isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
             },
-            getAccessAuthoritySession: async user => readAccessAuthoritySession(
-              env,user?.uid,user?.accessAuthoritySessionId
-            ),
+            getAccessAuthoritySession: async user => {
+              const session=await readAccessAuthoritySession(env,user?.uid,user?.accessAuthoritySessionId);
+              if(!session)return null;
+              try{
+                const verified=await verifyGatewaySigningAuthority(env,user,session.authorityRole);
+                return verified?.verified===true?{...session,authorityRole:verified.authorityRole,authorityId:verified.authorityId,capabilities:verified.capabilities}:null;
+              }catch{return null;}
+            },
             verifyStampCapability: async user => {
               const session = await requireSessionCapability({env,user,sessionId:user?.accessAuthoritySessionId,capability:"institutional-stamp",verifyAuthority:role=>verifyGatewaySigningAuthority(env,user,role)});
               const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
