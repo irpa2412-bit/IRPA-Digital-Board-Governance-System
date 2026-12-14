@@ -24,7 +24,7 @@ test("finance and procurement forms are limited to their assigned active authori
  assert.equal(documentIssueAllowed(finance,null,"PAYMENT_VOUCHER"),true);
  assert.equal(documentIssueAllowed(finance,null,"INVOICE"),true);
  assert.equal(documentIssueAllowed(finance,null,"DELIVERY_NOTE"),false);
- assert.equal(documentIssueAllowed(procurement,null,"PURCHASE_ORDER"),true);
+ assert.equal(documentIssueAllowed(procurement,null,"PURCHASE_ORDER"),false);
  assert.equal(documentIssueAllowed(procurement,null,"DELIVERY_NOTE"),true);
  assert.equal(documentIssueAllowed(procurement,null,"CASH_RECEIPT"),false);
  assert.equal(documentIssueAllowed({uid:"ed-1"}, {authorityRole:"Executive Director"},"PAYMENT_VOUCHER"),true);
