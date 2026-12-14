@@ -50,7 +50,7 @@ test("missing session returns the required selection error",async()=>{
 
 test("Gateway CORS allowlist permits the authority-session header used by browser requests",async()=>{
  const source=await import("node:fs/promises").then(fs=>fs.readFile(new URL("../src/index.js",import.meta.url),"utf8"));
- const match=source.match(/"Access-Control-Allow-Headers":\\s*"([^"]+)"/);
+ const match=source.match(/"Access-Control-Allow-Headers":\s*"([^"]+)"/);
  assert.ok(match,"Gateway CORS allow-header declaration must exist");
  const allowed=match[1].split(",").map(value=>value.trim().toLowerCase());
  assert.ok(allowed.includes("x-irpa-access-session"),"CORS preflight must allow x-irpa-access-session");
