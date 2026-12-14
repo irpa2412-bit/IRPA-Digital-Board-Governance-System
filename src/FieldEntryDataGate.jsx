@@ -241,6 +241,19 @@ export default function FieldEntryDataGate({portal}){
     }
     const resume=pending.current;
     close();
+    /* When a portal is opened with its environment gate, the shell's navigation-focus effect may
+       run behind this modal. Restore focus to the portal body after the gate unmounts; if this
+       gate interrupted a specific field/action, preserve the existing replay behavior instead. */
+    if(!resume){
+      const focusPortalContent=()=>{
+        const target=document.querySelector("#root .app-shell .main-area > .content-area [data-active-portal-content]");
+        if(target&&target.dataset.activePortalContent===field.portal)target.focus({preventScroll:true});
+      };
+      window.requestAnimationFrame(()=>{
+        focusPortalContent();
+        window.setTimeout(focusPortalContent,120);
+      });
+    }
     /* Give the person back what they were doing: refocus the field, or repeat the click/submit once the gate has closed. */
     if(resume&&resume.el&&document.contains(resume.el)){
       replaying.current=true;
