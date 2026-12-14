@@ -36,27 +36,24 @@ export function amountInWords(value,currency="TZS"){
  return (parts.join(" ")||"zero")+" "+major+(minor?" and "+underThousand(minor)+" "+minorName:"")+" only";
 }
 export function documentPortalFor(type){return IRPA_DOCUMENT_TYPES[type]?.portal||null;}
+const FINANCE_AUTHORITY_ROLES=Object.freeze(["Finance Personnel","Finance Manager","Accountant","Finance Officer","Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"]);
+const PROCUREMENT_AUTHORITY_ROLES=Object.freeze(["Procurement Officer","Procurement Manager","Procurement Team Member","Executive Director"]);
+const PROCUREMENT_APPROVER_ROLES=Object.freeze(["Procurement Manager","Executive Director","Director Livestock","Livestock Director","Director Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director Human Resources","Director Outreach","Director Community Development","Director Environment","Director Operations","Outreach Director","Community Development Director","Environment Director"]);
+const GOVERNANCE_AUTHORITY_ROLES=Object.freeze(["Executive Director","Board Secretary"]);
+export function documentAuthorizedRolesForType(type){
+ const scope=IRPA_DOCUMENT_TYPES[type]?.issueScope;
+ if(scope==="ALL_IRPA_USERS")return [];
+ if(scope==="FINANCE")return [...FINANCE_AUTHORITY_ROLES];
+ if(scope==="PROCUREMENT")return [...PROCUREMENT_AUTHORITY_ROLES];
+ if(scope==="PROCUREMENT_APPROVER")return [...PROCUREMENT_APPROVER_ROLES];
+ if(scope==="GOVERNANCE")return [...GOVERNANCE_AUTHORITY_ROLES];
+ return [];
+}
 export function documentIssueAllowed(identity,authoritySession,type){
  const spec=IRPA_DOCUMENT_TYPES[type];if(!spec||!identity?.uid)return false;
  if(spec.issueScope==="ALL_IRPA_USERS")return true;
  const authority=String(authoritySession?.authorityRole||"").trim();
- if(!authority)return false;
- if(authority==="Executive Director")return true;
- const normalizedAuthority=authority.toLowerCase();
- if(spec.issueScope==="FINANCE"){
-  const allowed=["finance personnel","finance manager","accountant","finance officer","director finance & administration","director of finance and administration","director finance and administration"];
-  return allowed.includes(normalizedAuthority);
- }
- if(spec.issueScope==="PROCUREMENT"){
-  const allowed=["procurement officer","procurement manager","procurement team member"];
-  return allowed.includes(normalizedAuthority);
- }
- if(spec.issueScope==="PROCUREMENT_APPROVER"){
-  const allowed=["procurement manager","director livestock","livestock director","director internal oversight","internal oversight director","director finance & administration","director human resources","director outreach","director community development","director environment","director operations","outreach director","community development director","environment director"];
-  return allowed.includes(normalizedAuthority);
- }
- if(spec.issueScope==="GOVERNANCE")return ["Executive Director","Board Secretary"].includes(authority);
- return false;
+ return Boolean(authority)&&documentAuthorizedRolesForType(type).includes(authority);
 }
 export function documentAuthorityAllows(actor,action,type){
  const spec=IRPA_DOCUMENT_TYPES[type];if(!spec)return false;
