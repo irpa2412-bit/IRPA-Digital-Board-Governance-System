@@ -1,3 +1,4 @@
+import { readAccessAuthoritySession } from "./accessAuthoritySession.mjs";
 import {sealAndPersist,rollbackCryptographicEvidence,importPublicKeyJwk,verifyCryptographicEvidence} from "./cryptographicGate.mjs";import {Conflict,VersionConflict} from "./adapters.mjs";import {archivePath,parseArchiveSelection} from "./archives.mjs";import {buildSignedPdf,validateSignatureInput} from "./pdf.mjs";import {HttpError,ID_RE,canonicalJson,cleanSegment,cleanText,randomHex,safeEqual,sha256Hex,validateEmail,validateName} from "./util.mjs";
 import {createEmailSigningToken,genericEmailSigningFailure} from "./emailSigningLinks.mjs";
 import {
@@ -190,6 +191,12 @@ export async function createEnvelope(ctx,user,body){
   if(!["Sequential","Parallel"].includes(signingMode))throw new HttpError(400,"Unsupported signing mode.");
   if(!Array.isArray(input)||input.length<1)throw new HttpError(400,"Provide at least one signer.");
   const cryptoRequired=["staging","production"].includes(ctx.env?.IRPA_ENVIRONMENT)||(ctx.env?.DRIVE_MOCK==="false"&&ctx.allowReturnTokens!==true);
+  const ownerAuthoritySession=typeof ctx.getAccessAuthoritySession==="function"?await ctx.getAccessAuthoritySession(user):null;
+  if(cryptoRequired&&typeof ctx.getAccessAuthoritySession==="function"&&!ownerAuthoritySession){
+    const error=new HttpError(403,"Select your access authority first.");
+    error.code="ACCESS_AUTHORITY_REQUIRED";
+    throw error;
+  }
   if(cryptoRequired&&input.some(s=>s?.identityType!=="email-link"||s?.uid))throw new HttpError(400,"Every staging and production signer must use a verified email-link identity.");
   // Email-link possession is transaction-scoped mailbox control, not an authority-register lookup.
   const sourceBytes=await ctx.storage.get(doc.primaryStorageId);
@@ -237,6 +244,20 @@ export async function createEnvelope(ctx,user,body){
     if(!ownerPreSignSigner||ownerPreSignSigner.order!==firstOrder)throw new HttpError(400,"The document owner must be the first signing participant.");
     if(!fields.some(field=>field.signerId===ownerPreSignSigner.id&&field.type==="Signature"&&field.required===true))throw new HttpError(400,"The document owner must have a required Signature field before invitations can be deferred.");
   }
+  const ownerSignerIndex=ownerPreSignIndex>=0?ownerPreSignIndex:signers.findIndex(signer=>String(signer.uid||"")===String(user.uid||""));
+  if(ownerAuthoritySession&&ownerSignerIndex>=0){
+    const ownerSigner=signers[ownerSignerIndex];
+    const authorityRole=String(ownerAuthoritySession.authorityRole||"").trim();
+    if(!authorityRole)throw new HttpError(403,"Select your access authority first.");
+    const resolvedAt=ctx.now().toISOString();
+    ownerSigner.title=authorityRole;
+    ownerSigner.signerName=ownerSigner.name;
+    ownerSigner.signerTitle=authorityRole;
+    ownerSigner.authoritySource="access authority gate session";
+    ownerSigner.resolvedAt=resolvedAt;
+    ownerSigner.declaredParticulars={...(ownerSigner.declaredParticulars||{}),name:ownerSigner.name,title:authorityRole};
+    ownerSigner.roleAssignments=[{role:authorityRole,title:authorityRole,capacity:"",occupation:""}];
+  }
   for(const signer of signers){
     const assignments=Array.isArray(signer.roleAssignments)&&signer.roleAssignments.length?signer.roleAssignments:[{role:"Signer"}];
     for(let roleAssignmentIndex=0;assignments.length>1&&roleAssignmentIndex<assignments.length;roleAssignmentIndex++){
@@ -244,9 +265,9 @@ export async function createEnvelope(ctx,user,body){
     }
   }
   const sourceHash=doc.sha256||doc.hash||await sha256Hex(sourceBytes),sourceSize=doc.fileSize??doc.byteLength??doc.size??sourceBytes.byteLength;
-  const e={id,dataEnvironment,environmentRecordedAt:ctx.now().toISOString(),emailSigningModule,externalReference:externalReference||null,documentId:doc.id,documentHash:sourceHash,sha256:sourceHash,byteLength:sourceSize,documentSize:sourceSize,title:doc.title,fileName:doc.fileName,classification:doc.classification,ownerName:String(user.name||user.email||"IRPA Document Owner"),ownerEmail:String(user.email||"").trim().toLowerCase(),createdByEmail:String(user.email||"").trim().toLowerCase(),createdBy:user.uid,status:"Sent",signingMode,signers,fields,archiveTargets:archives,createdAt:ctx.now().toISOString(),expiresAt:new Date(ctx.now().getTime()+ctx.config.ttlDays*86400000).toISOString(),events:[],completion:null};
+  const e={id,dataEnvironment,environmentRecordedAt:ctx.now().toISOString(),emailSigningModule,externalReference:externalReference||null,documentId:doc.id,documentHash:sourceHash,sha256:sourceHash,byteLength:sourceSize,documentSize:sourceSize,title:doc.title,fileName:doc.fileName,classification:doc.classification,ownerName:String(user.name||user.email||"IRPA Document Owner"),ownerEmail:String(user.email||"").trim().toLowerCase(),createdByEmail:String(user.email||"").trim().toLowerCase(),createdBy:user.uid,...(ownerAuthoritySession?{createdByAuthority:ownerAuthoritySession.authorityRole,authoritySource:"access authority gate session",authoritySessionRevision:ownerAuthoritySession.revision}:{}),status:"Sent",signingMode,signers,fields,archiveTargets:archives,createdAt:ctx.now().toISOString(),expiresAt:new Date(ctx.now().getTime()+ctx.config.ttlDays*86400000).toISOString(),events:[],completion:null};
   for(const signer of e.signers){if(signer.identityType==="email-link"){delete signer.tokenExpiresAt;delete signer.emailLinkExpiresAt;}else{const ttlDays=ctx.config.ttlDays||14;signer.tokenExpiresAt=new Date(ctx.now().getTime()+ttlDays*86400000).toISOString();}}
-  e.events=await chainEvents([],{type:"envelope.created",at:e.createdAt,actor:user.uid,documentHash:sourceHash,signerCount:signers.length});
+  e.events=await chainEvents([],{type:"envelope.created",at:e.createdAt,actor:user.uid,documentHash:sourceHash,signerCount:signers.length,...(ownerAuthoritySession?{authorityRole:ownerAuthoritySession.authorityRole,authoritySource:"access authority gate session"}:{})});
   let reservationKey=null;
   if(externalReference){
     reservationKey=await sha256Hex(user.uid+"\\n"+externalReference);
