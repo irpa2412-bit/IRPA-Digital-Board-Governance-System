@@ -26,7 +26,7 @@ export async function persistSignerProgressMirror({envelope, getDocument, update
       email: s.email || "",
       status: s.status || "Pending",
       signedAt: s.signedAt || null,
-      role: s.role || prior?.role || prior?.action || "",
+      role: s.authorityVerification?.verified===true ? String(s.authorityVerification.authorityRole||"").trim() : "",
       action: s.action || prior?.action || prior?.role || ""
     };
   });
@@ -68,9 +68,9 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
     return {
       uid: s.uid || null, profileUid:s.profileUid||s.uid||null, signerId:s.id||null, identityType:s.identityType||"account", name: s.name || "", email: s.email || "",
       status: s.status || "", signedAt: s.signedAt || null,
-      role: s.role || prior?.role || prior?.action || "",
+      role: s.authorityVerification?.verified===true ? String(s.authorityVerification.authorityRole||"").trim() : "",
       action: s.action || prior?.action || prior?.role || "",
-      authorityRole: s.authorityVerification?.verified===true ? s.authorityVerification.authorityRole || "" : "",
+      authorityRole: s.authorityVerification?.verified===true ? String(s.authorityVerification.authorityRole||"").trim() : "",
       authorityVerified: s.authorityVerification?.verified===true,
       ownerDeclaredParticulars:s.declaredParticulars||{},
       signerDeclarations:s.signerDeclarations||{},
