@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-14T02:16:00.317Z",
+  "generatedAt": "2026-12-14T02:22:18.434Z",
   "projectId": "irpa-digital-board-governance",
+  "gatewayHealth": {
+    "httpStatus": 200,
+    "ok": true,
+    "commit": "82f6bcc854a1d1815e84fe590aec04c44d324326",
+    "expectedCommit": "82f6bcc854a1d1815e84fe590aec04c44d324326",
+    "commitMatches": true
+  },
   "executiveDirector": {
     "uid": "UQxfLOXCl7bEQ7KNM6Tt4eKoJlg1",
     "sourceCollection": "employees",
@@ -13,6 +20,9 @@
     "httpStatus": 200,
     "enabledHeader": "true",
     "enabled": true,
+    "accessControlAllowOrigin": "https://irpa-digital-board-governance.web.app",
+    "accessControlExposeHeaders": null,
+    "enabledHeaderExposed": false,
     "sha256Header": "20ae07c3cc2113114fee1d8d03cb64f23e1d98622c95a1e9bf289570a5ec7f3f",
     "computedImageSha256": "20ae07c3cc2113114fee1d8d03cb64f23e1d98622c95a1e9bf289570a5ec7f3f",
     "imageBytesRead": true
@@ -31,5 +41,5 @@
     "available": false,
     "reason": "No existing read-only Gateway route exposes the Durable Object stamp audit collection. The Firebase service account can read Firestore but cannot read ESIGN_DO storage."
   },
-  "conclusion": "The live Gateway status response is authoritative for the enabled flag. This probe does not claim raw Durable Object fields or audit history that the existing API does not expose."
+  "conclusion": "The live Gateway status response is authoritative for the enabled flag. The CORS response headers are recorded to verify browser visibility of the status header. This probe does not claim raw Durable Object fields or audit history that the existing API does not expose."
 }
