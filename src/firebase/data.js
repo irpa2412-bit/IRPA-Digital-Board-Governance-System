@@ -301,6 +301,18 @@ export async function selectAccessAuthoritySession(authorityRole){
  return result.session;
 }
 
+export async function getAccessAuthoritySession(){
+ const user=auth.currentUser;if(!user?.uid)return null;
+ let sessionId="";try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+ if(!sessionId)return null;
+ const token=await user.getIdToken();
+ const response=await fetch(getGoogleDriveGatewayUrl()+"/api/auth/access-authority-session",{
+  method:"GET",headers:{"Authorization":"Bearer "+token,"x-irpa-access-session":sessionId}
+ });
+ const result=await response.json().catch(()=>({}));
+ return response.ok&&result.ok===true?result.session||null:null;
+}
+
 // Returns every active institutional register entry linked to the authenticated
 // member, including separate Member and Employee records. This is intentionally
 // not merged: a dual-role person must be able to select the exact registered
