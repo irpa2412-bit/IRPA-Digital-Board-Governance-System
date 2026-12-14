@@ -207,6 +207,23 @@ export function createDocumentLifecycleRouter(deps) {
         if(value===undefined||value===null||String(value).trim()==="")return deps.json({ok:false,error:"Required field missing: "+key},400,deps.corsHeaders(request));
         fields[key]=typeof value==="string"?value.trim():value;
       }
+      const linkedSource={
+        PURCHASE_ORDER:{field:"requestForQuotationReference",type:"REQUEST_FOR_QUOTATION"},
+        GOODS_SERVICES_RECEIVED_NOTE:{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},
+        PAYMENT_VOUCHER:{field:"goodsReceivedNoteReference",type:"GOODS_SERVICES_RECEIVED_NOTE"},
+        CASH_RECEIPT:{field:"donorFundRequestReference",type:"DONOR_INVOICE_FUND_REQUEST"}
+      }[type];
+      if(linkedSource){
+        if(typeof deps.findIrpaDocumentByReference!=="function")return deps.json({ok:false,error:"Linked document verification is not configured."},503,deps.corsHeaders(request));
+        const source=await deps.findIrpaDocumentByReference(env,fields[linkedSource.field]);
+        if(!source)return deps.json({ok:false,error:"The linked source document reference was not found."},404,deps.corsHeaders(request));
+        if(clean(source.documentType)!==linkedSource.type)return deps.json({ok:false,error:"The linked source reference is not the required preceding document type."},409,deps.corsHeaders(request));
+        if(!canRead(identity,source).allowed)return deps.json({ok:false,error:"Access to the linked source document is required."},403,deps.corsHeaders(request));
+        if(!["ISSUED","WORKING","PENDING_SIGNATURE","SIGNED","POST_SIGNATURE","FINAL_ARCHIVE"].includes(clean(source.status)))return deps.json({ok:false,error:"The linked source document is not in an eligible workflow state."},409,deps.corsHeaders(request));
+        fields.linkedSourceDocumentId=source.documentId;
+        fields.linkedSourceDocumentType=source.documentType;
+        fields.linkedSourceDocumentReference=source.reference;
+      }
       const amount=fields.amount===undefined?null:Number(fields.amount);
       if(fields.amount!==undefined&&(!Number.isFinite(amount)||amount<0))return deps.json({ok:false,error:"Amount must be a valid non-negative number."},400,deps.corsHeaders(request));
       const currency=clean(fields.currency||"TZS").toUpperCase();
