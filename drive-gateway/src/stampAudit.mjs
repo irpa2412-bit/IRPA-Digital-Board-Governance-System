@@ -58,7 +58,9 @@ export async function authorizeStampUser(user, ctx) {
       STAMP_EMAIL_UNVERIFIED: "A verified Firebase identity is required for document stamps.",
       STAMP_AUTH_ACCOUNT_MISSING: "The Firebase account is not eligible to manage document stamps.",
       STAMP_AUTH_STATUS_UNAVAILABLE: "Executive Director identity could not be verified.",
-      STAMP_ED_ROLE_REQUIRED: "No Executive Director role resolved for this account.",\n      ACCESS_AUTHORITY_REQUIRED: "Select your access authority first.",\n      ACCESS_AUTHORITY_MISMATCH: "The current access authority does not permit this action."
+      STAMP_ED_ROLE_REQUIRED: "No Executive Director role resolved for this account.",
+      ACCESS_AUTHORITY_REQUIRED: "Select your access authority first.",
+      ACCESS_AUTHORITY_MISMATCH: "The current access authority does not permit this action."
     };
     const error = new HttpError(status,
       safeMessages[reasonCode] || "Executive Director authorization could not be verified.");
