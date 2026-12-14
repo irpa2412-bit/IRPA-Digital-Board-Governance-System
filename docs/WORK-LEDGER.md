@@ -3,9 +3,11 @@
 This file was not present on `main` when the authorised queue began on 2026-12-14. It is being established in the first queue PR.
 
 | Queue item | PR | Status | Merge commit | Worker version ID | Next |
-| Role separation — six owner decisions | [#1179](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179) | Open; build syntax fixes pushed; server-side decision enforcement outstanding; not mergeable | Pending | Pending | Owner name/title task on `feat/owner-name-title` |
 |---|---:|---|---|---|---|
-| INK — light-blue stamp ink | [#1178](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1178) | Open; required checks running; fixes will be pushed until green | Pending | Pending | B1 — non-destructive PDF stamp module |
+| Role separation — six owner decisions | [#1179](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179) | Merged; Gateway and frontend deployments verified; read-only stamp prod-check pending | c9e1fca18260ed20218f04dcfcd93b45f124e2c4 | 635a8a4e-ac99-494b-b75c-1c3a44da9102 | Follow-up #1183; reopen #1181 after browser rerun |
+| Role separation follow-up | [#1183](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1183) | Open; one commit; contract-probe passed; authenticated-browser rerun pending | Pending | — (no deployment) | Reopen #1181 against main; do not merge |
+
+| INK — light-blue stamp ink | [#1178](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1178) | Merged; required checks green; included in verified frontend build | 2524aaf1042daed1cec93b268210b0fdf6df84e5 | f4a83e74-6868-48ae-b358-fc91f6c6346b | B1 — versioned PDF stamp module |
 | B1 — versioned PDF stamp module | Pending | Not started | Pending | Pending | B2 — DOCX stamp module |
 | B2 — Word stamp module | Pending | Not started | Pending | Pending | PR-C — Signature Portal stamp UI |
 | PR-C — Signature Portal stamp UI | Pending | Not started | Pending | Pending | PR-A — dedicated Word signing |
@@ -19,15 +21,15 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 - Finance action labels and stage boundaries are recorded exactly; no finance action has yet been changed.
 - PR #1179 initial build failures were corrected in two syntax-only commits (`41f843c8`, `d924e47f`).
 - The portal-protection check then failed because `src/App.jsx` and a Meeting Room marker were combined; the Meeting Room marker and its generated-matrix entry were removed from this shared PR in separate cleanup commits (`a3505ca1`, `0cdd84ce`, `94860888`). Meeting-specific enforcement remains a separate server-side follow-up; the owner decision is documented but not yet implemented there.
-- Owner decisions were recorded in `66e7db2f`; this is documentation only. No finance action names have been changed. No merge or deployment has occurred.
+- Owner decisions were recorded in `66e7db2f`; this is documentation only. No finance action names have been changed. PR #1179 was subsequently merged; see the production record below.
 
 ## Standing invariants
 
 - No Firestore rules deployment; rules changes are diff-only.
-- No secrets read or changed; no variable changes except pipeline-managed `GIT_SHA`.
+- No secret values were read or changed. The narrow deployment used pipeline-managed `GIT_SHA` and the validated document-pathway release values. A separate broad Gateway workflow was automatically triggered by the merge push and redeployed its declared configuration; exact before/after variable deltas were not captured, so this execution cannot certify a GIT_SHA-only variable delta.
 - No record deletion. Stamp and Word modules expose no delete capability.
 - No changes to PDF email-link signing, removed review gate, link rules, completion, or My Documents delivery.
-- All feature flags remain OFF. No paid or third-party services.
+- No feature-module flag was manually enabled in this follow-up. Production health reports the existing document-pathway release as V2=true, mode=all-users, canaryCount=0. The automatically triggered broad Gateway workflow also explicitly reasserted its declared auth/cutover variables. No paid or third-party services.
 - Existing TRIAL fixtures remain untouched.
 - Stamp authority is enforced server-side by importing the corrected ED check; modules must not duplicate role logic.
 
@@ -56,7 +58,7 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 - Window files renewed: `docs/portal-protection/windows/board-members-portal.json`, `communication-and-media-portal.json`, `gis-mapping.json`, `grants-intelligence-and-funding-opportunities-portal.json`, `invitation-portal.json`, `meeting-portal.json`, `members-and-employees-portal.json`, and `signature-portal.json`. The corresponding owner change-record files and `docs/approvals.md` preserve the approval trail.
 - PR coverage: **#1179 only**. No renewal comment was posted on PR #1180 because its protection checks did not name these records.
 - Contract probe [run #49246033019](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49246033019) passed the PDF email-link signing contract, ESIGN_DO-backed stamp/session tests, and dispatcher contracts; result is in `docs/probe/pr1179/result.json`.
-- PR #1179 remains unmerged. No production deployment or read-only production probe has run.
+- At the time of this renewal entry, PR #1179 was still open and unmerged; see the subsequent merge and deployment record below.
 
 ## 2026-12-14 — PR #1179 diagnostic evidence and selector binding
 
@@ -65,3 +67,14 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 - The earlier \`d554185\` App version called \`selectAccessAuthoritySession(role)\` without importing the symbol. Commit \`c740b736\` restores the named import from \`src/firebase/data.js\`, where the function is exported. A regression assertion now checks the import, export and call path; the PR build verifies module resolution.
 - Commit \`f30c6141\` adds \`// @role-capability generic-signing-and-email-link\` to \`drive-gateway/src/signing.mjs\`; it is a comment-only marker change with no executable signing-code changes.
 - The Meeting Portal isolated-browser guard rejects unrelated role-separation, authority-session, stamp, capability-manifest and portal-protection files in this PR. The guard remains unchanged; this is an isolation-scope failure, not a basis to bypass the guard.
+
+
+## 2026-12-14 — PR #1179 merge and production deployment verification
+
+- PR [#1179](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179) was merged at **2026-12-14T09:35:08Z**. Merge commit: `c9e1fca18260ed20218f04dcfcd93b45f124e2c4`.
+- Narrow No Secret Sync Gateway deployment [run #49255739433](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49255739433) completed successfully. Production health returned HTTP 200 with `ok=true`, commit `c9e1fca18260ed20218f04dcfcd93b45f124e2c4`, document pathway V2=true, mode=`all-users`, canaryCount=0. Its deployed Worker version was `805fac90-f3ac-435e-9c86-0b581a74d7c0`.
+- The additive TRIAL document-pathway canary passed upload/list/open/download and five category-refusal checks. New canary document ID: `SDP-0c854388587644b69458bb85`; existing fixture records were not edited or deleted.
+- Frontend deployment [run #49255738662](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49255738662) completed successfully. Live HTML build stamp: `c9e1fca18260ed20218f04dcfcd93b45f124e2c4`; UTC build time: `2026-12-14T09:36:23Z`. All eight emitted assets matched the build output; frontend health returned `ok=true`. Frontend Worker version: `f4a83e74-6868-48ae-b358-fc91f6c6346b`.
+- **Automatic broad-workflow deviation:** the merge push also triggered [Deploy IRPA Google Drive Gateway run #49255739367](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49255739367), without a manual dispatch by this operator. It completed successfully and deployed Gateway version `635a8a4e-ac99-494b-b75c-1c3a44da9102` (deployment `60d8b67a-7699-4ef8-8d10-8dd40ccb8634`). Its workflow explicitly supplied `ESIGN_MODULE_ENABLED=true`, `CLOUDFLARE_AUTH_FUNCTIONS_ENABLED=true`, `IRPA_PRODUCTION_CUTOVER=true` and document-pathway release values. No secret values were printed; the exact before/after variable delta was not captured.
+- The stamp-specific read-only production check remains **not run**. The available GitHub connection has no workflow-dispatch operation; the existing push-trigger path for that check also matches the broad Gateway deployment workflow. No trigger commit was made, to avoid intentionally starting that broad workflow.
+- Authenticated-browser rerun is assigned to the follow-up PR. The prior cancelled run's CORS failure was caused by test origin `http://127.0.0.1:4174` receiving the production Gateway's restricted CORS response. The follow-up uses a same-origin local Vite preview proxy to the Gateway; production CORS allowlist is unchanged.

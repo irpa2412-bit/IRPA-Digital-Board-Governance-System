@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
 const fixtures = {
   two: {
@@ -20,6 +21,7 @@ const fixtures = {
 };
 
 async function signIn(page, fixture) {
+  await mockAccessAuthoritySession(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.locator('.auth-card input[type="email"]').fill(fixture.email);
