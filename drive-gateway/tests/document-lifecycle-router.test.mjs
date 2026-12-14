@@ -11,7 +11,6 @@ function makeDeps(state){
     allowedContentTypes:new Set(["application/pdf","text/plain"]),
     authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
     getFirestoreAdminAccessToken:async()=> "worker-admin-token",
-    allocateDocumentSequence:async(_env,type,year)=>({sequence:7,referenceKey:"IRPA-"+type+"-"+year}),
     findIrpaDocumentByReference:async(_env,reference)=>state.linkedDoc?.reference===reference?state.linkedDoc:null,
     issueIrpaDocument:async(_env,input)=>({documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(64),issuedAt:"2026-12-14T00:00:00.000Z"}),
     verifyIrpaDocument:async(_env,token)=>token==="a".repeat(64)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",status:"ISSUED",registrationNumber:"00NGO/R/5491"}):null,
@@ -437,18 +436,4 @@ test("public QR verification rejects unknown tokens without disclosing document 
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+"b".repeat(64)),env);
  assert.deepEqual(await response.json(),{ok:true,valid:false});
-});
-test("IRPA document numbering is authenticated, type-specific, and returns amount words",async()=>{
- const state={docs:{},writes:[],deletedFiles:[]};const router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/allocate-reference",{documentType:"PAYMENT_VOUCHER",amount:1250.5,currency:"TZS"}),env);
- assert.equal(response.status,200);const data=await response.json();
- assert.equal(data.reference,"IRPA-PV-"+new Date().getFullYear()+"-000007");
- assert.equal(data.portal,"Finance Portfolio");
- assert.equal(data.registrationNumber,"00NGO/R/5491");
- assert.match(data.amountInWords,/one thousand two hundred fifty Tanzanian shillings and fifty cents only/);
-});
-test("IRPA document numbering rejects a department without the designated document role",async()=>{
- const state={docs:{},writes:[],deletedFiles:[],researchUser:true};const router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/allocate-reference",{documentType:"PAYMENT_VOUCHER"}),env);
- assert.equal(response.status,403);
 });
