@@ -74,7 +74,7 @@ async function main(){
  finally{
   const errors=[];
   for(const id of docIds){try{const r=await call("/api/documents/"+id+"/cleanup-fixture");if(r.status!==200||!r.json.cleaned)throw Error("HTTP_"+r.status);}catch(e){errors.push("document cleanup "+id+": "+e.message);}}
-  if(asset&&edToken){try{const r=await call("/api/admin-profile/remove-stamp-image");if(r.status!==200||!r.json.removed)throw Error("HTTP_"+r.status);}catch(e){errors.push("temporary stamp asset cleanup: "+e.message);}}
+  if(asset&&edToken){try{const r=await call("/api/admin-profile/remove-stamp-image");if(r.status!==200||!r.json.removed){if(r.status!==404)throw Error("HTTP_"+r.status);}}catch(e){errors.push("temporary stamp asset cleanup: "+e.message);}}
   try{const ref=db.collection("adminProfiles").doc(edUid);if(adminExisted)await ref.set(adminBefore);else await ref.delete();}catch(e){errors.push("ED role restore: "+e.message);}
   try{if(memberCreated)await db.collection("members").doc(nonEdUid).delete();}catch(e){errors.push("non-ED member cleanup: "+e.message);}
   try{if(edMemberCreated)await db.collection("members").doc(edUid).delete();}catch(e){errors.push("ED member cleanup: "+e.message);}
