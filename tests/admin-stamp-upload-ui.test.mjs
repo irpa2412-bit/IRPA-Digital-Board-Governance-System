@@ -10,38 +10,40 @@ test("Executive Director stamp upload uses the registered Gateway route and repo
   assert.match(page, /stampApi\("upload-stamp-image"/);
   assert.ok(gatewayRoutes.includes('["/api/admin-profile/upload-stamp-image", "upload"]'));
   assert.ok(dispatchPolicy.includes("upload-stamp-image") && dispatchPolicy.includes("disable-stamp-image") && dispatchPolicy.includes("stamp-image") && dispatchPolicy.includes("remove-stamp-image"));
-  assert.match(page, /\/api\/admin-profile\/"\+action/);
-  assert.match(page, /Uploading stamp image…/);
-  assert.match(page, /stampBusy\?\(stampFile\?"Uploading…"/);
+  assert.ok(page.includes('/api/admin-profile/"+action'));
+  assert.ok(page.includes("Uploading stamp image…"));
+  assert.ok(page.includes('stampBusy?(stampFile?"Uploading…":'));
 });
 
 test("successful stamp upload refreshes stored status and preview", () => {
-  assert.match(page, /await loadStampImage\(\)/);
-  assert.match(page, /Stamp image uploaded, stored and enabled\. Preview refreshed\./);
-  assert.match(page, /setStampExists\(true\)/);
-  assert.match(page, /setStampPreview\(old=>/);
+  assert.ok(page.includes("await loadStampImage()"));
+  assert.ok(page.includes("Stamp image uploaded, stored and enabled. Preview refreshed."));
+  assert.ok(page.includes("setStampExists(true)"));
+  assert.ok(page.includes("setStampPreview(old=>"));
 });
 
-test("stamp upload exposes missing, expired, and server-refused authentication errors", () => {
-  assert.match(page, /Authentication is missing\. Sign in again/);
-  assert.match(page, /authentication token could not be refreshed/);
-  assert.match(page, /failure\.error\|\|failure\.message/);
-  assert.match(page, /setStampError\(error\?\.message/);
+test("stamp upload exposes authentication failures without returning server payloads", () => {
+  assert.ok(page.includes("Authentication is missing. Sign in again"));
+  assert.ok(page.includes("authentication token could not be refreshed"));
+  assert.ok(page.includes("Request was refused by the server"));
+  assert.ok(page.includes("setStampError(error?.message"));
 });
 
-test("stamp diagnostics are hidden on load and after successful upload", () => {
-  assert.doesNotMatch(page, /Stamp diagnostics|diagnosticId|authorizationHeaderSent|Temporary Executive Director diagnostics|Diagnostics copied|>Copy</);
-  assert.doesNotMatch(page, /navigator\\.clipboard|JSON\\.stringify\\(stampDiagnostics/);
-  assert.match(page, /stampError&&<details className="stamp-technical-details"/);
-  assert.match(page, /<summary>Show technical details<\\/summary>/);
-  assert.match(page, /stampError&&<div style=\\{\\{marginTop:8\\}\\}>/);
-  assert.match(page, /onClick=\\{\\(\\)=>setStampTroubleshooting\\(value=>!value\\)\\}/);
-  assert.match(page, /setStampDiagnostics\\(items=>\\[...items,base\\]\\.slice\\(-20\\)\\)/);
-  assert.match(page, /outcome:response\\.ok\\?"Request completed successfully":"Request was refused by the server"/);
+test("diagnostic capture is hidden from normal render and stores only sanitised request metadata", () => {
+  assert.doesNotMatch(page, /Stamp diagnostics|diagnosticId|authorizationHeaderSent|Temporary Executive Director diagnostics|Diagnostics copied|navigator\.clipboard/);
+  assert.ok(page.includes("setStampDiagnostics(items=>[...items,base].slice(-20))"));
+  assert.ok(page.includes('outcome:response.ok?"Request completed successfully":"Request was refused by the server"'));
+  assert.ok(page.includes('stampError&&<details className="stamp-technical-details"'));
+  assert.ok(page.includes("<summary>Show technical details</summary>"));
+  assert.ok(page.includes("Troubleshooting"));
+  assert.ok(page.includes("stampTroubleshooting&&<section"));
+  assert.ok(page.includes("item.endpoint"));
+  assert.ok(!page.includes("responseBody"));
+  assert.ok(!page.includes("authorizationHeaderSent"));
 });
 
-test("stored status and successful upload share the enabled state", () => {
-  assert.match(page, /<strong>\\{stampExists\\?\\(stampEnabled\\?"Enabled":"Disabled"\\):"No stored image"\\}\\<\\/strong>/);
-  assert.match(page, /setStampEnabled\\(true\\);\\s*setStampMessage\\("Stamp image uploaded, stored and enabled\\. Preview refreshed\\."\\)/);
-  assert.match(page, /setStampEnabled\\(response\\.headers\\.get\\("x-irpa-stamp-enabled"\\)==="true"\\)/);
+test("stored stamp status uses the same enabled state set after upload and on load", () => {
+  assert.ok(page.includes('<strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong>'));
+  assert.ok(page.includes('setStampEnabled(true);\n       setStampMessage("Stamp image uploaded, stored and enabled. Preview refreshed.")'));
+  assert.ok(page.includes('setStampEnabled(response.headers.get("x-irpa-stamp-enabled")==="true")'));
 });
