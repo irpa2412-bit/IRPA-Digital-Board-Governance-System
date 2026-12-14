@@ -1,9 +1,6 @@
 name: Stamp ED session authority gate
 
 on:
-  push:
-    branches:
-      - fix/stamp-ed-session-authority
   pull_request:
     branches:
       - main
