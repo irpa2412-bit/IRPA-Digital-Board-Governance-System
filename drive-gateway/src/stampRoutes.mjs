@@ -1,3 +1,4 @@
+// @role-capability institutional-document-stamp
 import { HttpError, randomHex, requireUser } from "./util.mjs";
 import { authorizeStampUser, buildAuditEntry } from "./stampAudit.mjs";
 import { detectFormat, stampPdf, stampDocx, sha256, restoreOriginal } from "./stampCore.mjs";
