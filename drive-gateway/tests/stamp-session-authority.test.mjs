@@ -74,6 +74,17 @@ test("authority switch is applied to the next action without stale session autho
   assert.equal(allowed.role, "Executive Director");
 });
 
+test("access-authority gate updates the server session before changing the active authority", async () => {
+  const app = await readFile(new URL("../../src/App.jsx", import.meta.url), "utf8");
+  const initialSelection = app.indexOf("await persistSelectedAuthoritySession(role);");
+  const initialActivation = app.indexOf("setStoredAuthority(role);", initialSelection);
+  const switchedSelection = app.indexOf("await persistSelectedAuthoritySession(authority);");
+  const switchedActivation = app.indexOf("setStoredAuthority(authority);", switchedSelection);
+  assert.ok(initialSelection >= 0 && initialActivation > initialSelection);
+  assert.ok(switchedSelection >= 0 && switchedActivation > switchedSelection);
+  assert.ok(app.includes('"/api/session/access-authority"'));
+});
+
 test("stamp UI derives visibility only from the current selected authority and offers no authority selector", async () => {
   const ui = await readFile(new URL("../../src/pages/AdministrativeProfiles.jsx", import.meta.url), "utf8");
   assert.match(ui, /const isExecutive=String\(selectedAuthority\|\|""\)\.trim\(\)\.toLowerCase\(\)==="executive director"/);
