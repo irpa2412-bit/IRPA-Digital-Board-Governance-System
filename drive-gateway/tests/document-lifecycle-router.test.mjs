@@ -487,6 +487,13 @@ test("Document Register preserves its selected classification in the atomic issu
  assert.equal(response.status,201);
  assert.equal(state.issueInput.fields.classification,"Public");
 });
+test("Finance identity cannot issue a Finance form without its verified active authority session",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant receipt",receivedBy:"Finance Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"DOCUMENT_ISSUE_FORBIDDEN");
+ assert.equal(state.writes.length,0);
+});
 test("Finance authority cannot issue governance register forms",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"};
  const router=createDocumentLifecycleRouter(makeDeps(state));
