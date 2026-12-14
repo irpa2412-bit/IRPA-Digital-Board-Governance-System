@@ -1,5 +1,5 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, documentAuthorityAllows } from "../../src/documents/irpaDocumentTypes.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -181,6 +181,31 @@ async function commitDocumentAndAudit(deps,env,claims,documentId,patch,event,det
   return deps.commitDocumentAndAudit(env,cleanId(documentId),adminToken,firestoreFields(patch),Object.keys(patch),firestoreFields(auditRecord),{createOnly:Boolean(options.createOnly)});
 }
 
+async function listIssuedRegisterRecords(deps,env) {
+  const token=await deps.getFirestoreAdminAccessToken(env);
+  const project=deps.getFirebaseProjectId(env);
+  const fetchImpl=deps.fetch||fetch;
+  const response=await fetchImpl("https://firestore.googleapis.com/v1/projects/"+project+"/databases/(default)/documents:runQuery",{
+    method:"POST",
+    headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+    body:JSON.stringify({structuredQuery:{from:[{collectionId:"documents"}]}})
+  });
+  if(!response.ok)throw new Error("Unable to retrieve the issued-document register.");
+  const rows=await response.json();
+  return rows.filter(row=>row.document).map(row=>deps.firestoreDocumentToPlain(row.document)||{})
+    .filter(doc=>IRPA_DOCUMENT_TYPES[clean(doc.documentType)])
+    .map(doc=>({
+      reference:clean(doc.reference||doc.documentId),
+      documentType:clean(doc.documentType),
+      issuedAt:clean(doc.issuedAt||doc.createdAt),
+      amount:Number.isFinite(Number(doc.amount))?Number(doc.amount):null,
+      currency:clean(doc.currency)||null,
+      status:clean(doc.status)==="VOID"||clean(doc.issuanceStatus)==="VOID"?"VOID":clean(doc.issuanceStatus||doc.status),
+      approvalStatus:clean(doc.approvalStatus)||"PENDING"
+    }))
+    .sort((a,b)=>String(b.issuedAt).localeCompare(String(a.issuedAt))||a.reference.localeCompare(b.reference));
+}
+
 export function createDocumentLifecycleRouter(deps) {
   return async function routeDocumentLifecycle(request,env) {
     const url=new URL(request.url);
@@ -195,11 +220,26 @@ export function createDocumentLifecycleRouter(deps) {
     }
     const claims=await deps.authenticateFirebaseRequest(request,env);
     const identity=await getIdentity(deps,env,claims);
+    const requireDocumentAuthority=async(expectedRole,action,type)=>{
+      if(typeof deps.verifyDocumentAuthority!=="function")return deps.json({ok:false,error:"Document authority verification is not configured.",code:"DOCUMENT_AUTHORITY_UNAVAILABLE"},503,deps.corsHeaders(request));
+      try{
+        const verified=await deps.verifyDocumentAuthority({request,env,claims,identity,expectedRole});
+        const actor={activeAuthority:String(verified?.authorityRole||"").toUpperCase().replace(/[^A-Z0-9]+/g,"_"),active:verified?.verified===true};
+        if(!documentAuthorityAllows(actor,action,type))throw Object.assign(new Error("The active access authority does not permit this document action."),{status:403,code:"DOCUMENT_AUTHORITY_FORBIDDEN"});
+        return null;
+      }catch(error){
+        return deps.json({ok:false,error:error?.message||"Document authority verification failed.",code:error?.code||"DOCUMENT_AUTHORITY_FORBIDDEN"},Number(error?.status)||403,deps.corsHeaders(request));
+      }
+    };
+
 
     if(pathname==="/api/document-lifecycle/issue"&&method==="POST"){
       const data=await request.json();
       const type=clean(data.documentType),spec=IRPA_DOCUMENT_TYPES[type];
       if(!spec)return deps.json({ok:false,error:"Unsupported IRPA document type."},400,deps.corsHeaders(request));
+      const authorityDenied=await requireDocumentAuthority("Executive Director","ISSUE",type);
+      if(authorityDenied)return authorityDenied;
+
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
       const fields={};
       for(const key of spec.fields){
@@ -244,13 +284,6 @@ export function createDocumentLifecycleRouter(deps) {
       let words=null;
       if(amount!==null){try{words=amountInWords(amount,currency);}catch(error){return deps.json({ok:false,error:error.message},400,deps.corsHeaders(request));}}
       const archiveCategory=spec.department==="Finance"?"Finance Documents":spec.department==="Procurement"?"Procurement Documents":"Governance Documents";
-      const normalizedRoles=(identity.roles||[]).map(role=>String(role).trim().toLowerCase());
-      const department=String(identity.department||"").trim().toLowerCase();
-      const roleAllowed=identity.actorType==="ADMINISTRATOR"||
-        (spec.department==="Finance"&&normalizedRoles.some(role=>role.includes("finance")||role==="accountant")&&(department==="finance"||department==="finance & administration"))||
-        (spec.department==="Procurement"&&normalizedRoles.some(role=>role.includes("procurement"))&&(department==="procurement"||department==="finance & administration"))||
-        (spec.department==="Administration"&&normalizedRoles.some(role=>["administrator","document registrar","records officer"].includes(role)));
-      if(!roleAllowed)return deps.json({ok:false,error:"An active role in the responsible document unit is required to issue this form.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       const policyIdentity={...identity,roles:[...(identity.roles||[]),...(spec.department==="Finance"?["finance"]:spec.department==="Procurement"?["procurement"]:["administrator"])]};
       const policy=canUpload(policyIdentity,{classification,documentType:spec.department==="Administration"?"Administrative":spec.department,archiveCategory,contentType:"application/pdf"});
       if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
@@ -260,6 +293,44 @@ export function createDocumentLifecycleRouter(deps) {
       if(words)fields.amountInWords=words;
       const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification:"Internal",archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null});
       return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus},201,deps.corsHeaders(request));
+    }
+
+    if(pathname==="/api/document-lifecycle/approve-issued"&&method==="POST"){
+      const authorityDenied=await requireDocumentAuthority("Executive Director","APPROVE","DOCUMENT_REGISTER");
+      if(authorityDenied)return authorityDenied;
+      const data=await request.json(),documentId=cleanId(data.documentId);
+      if(!documentId)return deps.json({ok:false,error:"Issued document ID is required."},400,deps.corsHeaders(request));
+      const document=await getPlainDocument(deps,env,claims,documentId);
+      if(!document||!IRPA_DOCUMENT_TYPES[clean(document.documentType)])return deps.json({ok:false,error:"Issued IRPA document was not found."},404,deps.corsHeaders(request));
+      if(clean(document.status)==="VOID"||clean(document.issuanceStatus)==="VOID")return deps.json({ok:false,error:"A void document cannot be approved."},409,deps.corsHeaders(request));
+      if(clean(document.issuanceStatus)!=="ISSUED")return deps.json({ok:false,error:"Only a fully issued document with an archived PDF can be approved."},409,deps.corsHeaders(request));
+      if(clean(document.approvalStatus)==="APPROVED")return deps.json({ok:false,error:"This document is already approved."},409,deps.corsHeaders(request));
+      const approvedAt=nowIso(),patch={approvalStatus:"APPROVED",approvedByUid:identity.uid,approvedAt,updatedAt:approvedAt};
+      await commitDocumentAndAudit(deps,env,claims,documentId,patch,"APPROVED",{reference:document.reference,documentType:document.documentType});
+      return deps.json({ok:true,documentId,reference:document.reference,approvalStatus:"APPROVED",approvedAt},200,deps.corsHeaders(request));
+    }
+
+    if(pathname==="/api/document-lifecycle/void-issued"&&method==="POST"){
+      const authorityDenied=await requireDocumentAuthority("Executive Director","VOID","DOCUMENT_REGISTER");
+      if(authorityDenied)return authorityDenied;
+      const data=await request.json(),documentId=cleanId(data.documentId),reason=clean(data.reason).slice(0,500);
+      if(!documentId)return deps.json({ok:false,error:"Issued document ID is required."},400,deps.corsHeaders(request));
+      if(!reason)return deps.json({ok:false,error:"A reason is required to void an issued document."},400,deps.corsHeaders(request));
+      const document=await getPlainDocument(deps,env,claims,documentId);
+      if(!document||!IRPA_DOCUMENT_TYPES[clean(document.documentType)])return deps.json({ok:false,error:"Issued IRPA document was not found."},404,deps.corsHeaders(request));
+      if(clean(document.status)==="VOID"||clean(document.issuanceStatus)==="VOID")return deps.json({ok:false,error:"This document is already void."},409,deps.corsHeaders(request));
+      const voidedAt=nowIso(),patch={status:"VOID",issuanceStatus:"VOID",approvalStatus:"VOID",voidReason:reason,voidedByUid:identity.uid,voidedAt,updatedAt:voidedAt};
+      await commitDocumentAndAudit(deps,env,claims,documentId,patch,"VOIDED",{reference:document.reference,documentType:document.documentType,reason});
+      return deps.json({ok:true,documentId,reference:document.reference,status:"VOID",issuanceStatus:"VOID",voidedAt},200,deps.corsHeaders(request));
+    }
+
+    if(pathname==="/api/document-lifecycle/issued-register"&&method==="POST"){
+      const authorityDenied=await requireDocumentAuthority("Board Secretary","GOVERNANCE_REGISTER","DOCUMENT_REGISTER");
+      if(authorityDenied)return authorityDenied;
+      const documents=await listIssuedRegisterRecords(deps,env);
+      const byType={},byStatus={};
+      for(const doc of documents){byType[doc.documentType]=(byType[doc.documentType]||0)+1;byStatus[doc.status]=(byStatus[doc.status]||0)+1;}
+      return deps.json({ok:true,documents,summary:{total:documents.length,byType,byStatus}},200,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/attach-issued-pdf"&&method==="POST"){
