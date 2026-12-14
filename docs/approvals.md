@@ -59,3 +59,5 @@ main
 - 2026-12-14T08:25:29.788Z — Board Members Portal — RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692261660 — expires 2026-12-17T08:25:29.788Z
 
 - 2026-12-14T08:41:32.877Z — Board Members Portal — RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692617756 — expires 2026-12-17T08:41:32.877Z
+
+- 2026-12-14T08:41:43.461Z — Signature Portal — RENEW Signature Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692632740 — expires 2026-12-17T08:41:43.461Z
