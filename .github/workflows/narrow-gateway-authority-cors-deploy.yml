@@ -79,9 +79,13 @@ jobs:
         id: deploy
         env:
           GIT_SHA: ${{ github.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          npx wrangler deploy --config wrangler.toml --name irpa-google-drive-gateway --keep-vars --var "GIT_SHA:$GIT_SHA"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          npx wrangler deploy --config wrangler.toml --env="" --name irpa-google-drive-gateway --keep-vars --var "GIT_SHA:$GIT_SHA"
 
       - name: Verify production Worker version and Gateway health
         env:
@@ -120,8 +124,10 @@ jobs:
           test "$verified" = "1"
 
       - name: Restore previous Worker if post-deployment verification fails
-        if: failure() && steps.previous.outputs.version_id != ''
+        if: failure() && steps.deploy.outcome == 'success' && steps.previous.outputs.version_id != ''
         env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PREVIOUS_VERSION: ${{ steps.previous.outputs.version_id }}
@@ -129,15 +135,27 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          npx wrangler rollback "$PREVIOUS_VERSION" --config wrangler.toml --env="" --name irpa-google-drive-gateway --message "Automatic safety rollback after failed authority-session CORS deployment verification"
           url="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments"
-          body="$(node -e 'process.stdout.write(JSON.stringify({strategy:"percentage",versions:[{version_id:process.env.PREVIOUS_VERSION,percentage:100}],annotations:{"workers/message":"Automatic safety rollback after failed authority-session CORS deployment verification","workers/triggered_by":"authority-session-cors-safety-rollback"}}))')"
-          curl --fail --silent --show-error -X POST "$url" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data "$body" > /tmp/rollback.json
-          node -e 'const x=require("/tmp/rollback.json");if(x.success!==true||!x.result?.id)process.exit(1);'
           deadline=$((SECONDS + 180))
           restored=0
           while (( SECONDS < deadline )); do
+            curl --fail --silent --show-error -H "Authorization: Bearer $CF_API_TOKEN" "$url" > /tmp/deployments-rollback.json
             curl --silent --show-error --max-time 15 https://irpa-google-drive-gateway.irpa-governance.workers.dev/health > /tmp/rollback-health.json || true
-            if node -e 'try{const h=require("/tmp/rollback-health.json");process.exit(h.ok===true&&h.environment==="production"&&h.commit===process.env.PREVIOUS_COMMIT?0:1)}catch{process.exit(1)}'; then restored=1; break; fi
+            if node <<'NODE'
+          const fs = require("node:fs");
+          try {
+            const deployments = JSON.parse(fs.readFileSync("/tmp/deployments-rollback.json", "utf8"));
+            const health = JSON.parse(fs.readFileSync("/tmp/rollback-health.json", "utf8"));
+            const active = deployments?.result?.deployments?.[0]?.versions?.filter(v => Number(v.percentage) === 100) || [];
+            if (deployments.success === true && active.length === 1 &&
+                active[0].version_id === process.env.PREVIOUS_VERSION &&
+                health.ok === true && health.environment === "production" &&
+                health.commit === process.env.PREVIOUS_COMMIT) process.exit(0);
+          } catch {}
+          process.exit(1);
+          NODE
+            then restored=1; break; fi
             sleep 5
           done
           test "$restored" = "1"
