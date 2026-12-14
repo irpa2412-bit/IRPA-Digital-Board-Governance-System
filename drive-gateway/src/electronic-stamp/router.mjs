@@ -27,8 +27,17 @@ export async function handleElectronicStampRoute(request, context) {
   let resolution;
   try {
     resolution = await context.verifyExecutiveDirector(user);
-  } catch {
-    return deny(context, user, "STAMP_ED_ROLE_REQUIRED", "No Executive Director role resolved for this account.");
+  } catch (error) {
+    const reasonCode = ["STAMP_ED_ROLE_REQUIRED", "STAMP_AUTH_ACCOUNT_DISABLED", "STAMP_EMAIL_UNVERIFIED", "STAMP_AUTH_ACCOUNT_MISSING", "STAMP_AUTH_STATUS_UNAVAILABLE"].includes(String(error?.code || ""))
+      ? String(error.code) : "STAMP_ED_ROLE_REQUIRED";
+    const messages = {
+      STAMP_ED_ROLE_REQUIRED: "No Executive Director role resolved for this account.",
+      STAMP_AUTH_ACCOUNT_DISABLED: "Disabled Firebase accounts cannot manage document stamps.",
+      STAMP_EMAIL_UNVERIFIED: "A verified Firebase identity is required for document stamps.",
+      STAMP_AUTH_ACCOUNT_MISSING: "The Firebase account is not eligible to manage document stamps.",
+      STAMP_AUTH_STATUS_UNAVAILABLE: "Executive Director identity could not be verified."
+    };
+    return deny(context, user, reasonCode, messages[reasonCode]);
   }
   if (normalizeGatewayAuthority(resolution?.authorityRole) !== "executive director") {
     return deny(context, user, "STAMP_ED_ROLE_REQUIRED", "No Executive Director role resolved for this account.");
