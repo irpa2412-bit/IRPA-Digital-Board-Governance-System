@@ -1,4 +1,4 @@
-const crypto=require("node:crypto"),zlib=require("node:zlib"),fs=require("node:fs");
+const crypto=require("node:crypto"),fs=require("node:fs");
 const {initializeApp,cert}=require("firebase-admin/app");
 const {getAuth}=require("firebase-admin/auth");
 const {getFirestore}=require("firebase-admin/firestore");
@@ -17,8 +17,6 @@ async function worker(){const r=await fetch("https://api.cloudflare.com/client/v
 async function ensure(uid,email,label){try{const u=await auth.getUser(uid);if(u.email!==email||u.disabled)throw Error(label+"_FIXTURE_CONFLICT");return false;}catch(e){if(e.code!=="auth/user-not-found")throw e;await auth.createUser({uid,email,emailVerified:true,disabled:false,displayName:"IRPA stamp fixture "+label});return true;}}
 async function token(uid){const custom=await auth.createCustomToken(uid);const r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key="+encodeURIComponent(process.env.FIREBASE_WEB_API_KEY),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:custom,returnSecureToken:true})});const j=await r.json();if(!r.ok||!j.idToken)throw Error("FIREBASE_TOKEN_EXCHANGE_HTTP_"+r.status);return j.idToken;}
 async function call(path,{token:bearer=edToken,method="POST",body,headers={}}={}){const r=await fetch(gateway+path,{method,headers:{...(bearer?{Authorization:"Bearer "+bearer}:{}),...headers},...(body===undefined?{}:{body})});return{status:r.status,json:await r.json().catch(()=>({}))};}
-function chunk(type,data){const name=Buffer.from(type),body=Buffer.concat([name,data]),len=Buffer.alloc(4),crc=Buffer.alloc(4);len.writeUInt32BE(data.length);let c=0xffffffff;for(const x of body){c^=x;for(let k=0;k<8;k++)c=(c>>>1)^(c&1?0xedb88320:0);}crc.writeUInt32BE((c^0xffffffff)>>>0);return Buffer.concat([len,body,crc]);}
-function png(){const h=Buffer.alloc(13);h.writeUInt32BE(8,0);h.writeUInt32BE(8,4);h[8]=8;h[9]=6;const raw=Buffer.alloc(264);for(let y=0;y<8;y++)for(let x=0;x<8;x++){const i=y*33+1+x*4;raw[i]=25;raw[i+1]=90;raw[i+2]=155;raw[i+3]=255;}return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",h),chunk("IDAT",zlib.deflateSync(raw)),chunk("IEND",Buffer.alloc(0))]);}
 async function pdf(){const p=await PDFDocument.create();p.addPage([360,480]);return Buffer.from(await p.save());}
 async function docx(){const z=new JSZip();z.file("[Content_Types].xml",'<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');z.file("word/document.xml",'<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Stamp fixture</w:t></w:r></w:p></w:body></w:document>');return Buffer.from(await z.generateAsync({type:"nodebuffer"}));}
 async function upload(name,bytes,mime){const form=new FormData();form.set("file",new Blob([bytes],{type:mime}),name);form.set("documentId","DOC-STAMP-CANARY-"+suffix+(name.endsWith(".docx")?"-DOCX":"-PDF"));form.set("title","Stamp production fixture");form.set("classification","Internal");form.set("archives","administrative-documents");form.set("fixture","true");const r=await fetch(gateway+"/api/documents",{method:"POST",headers:{Authorization:"Bearer "+edToken},body:form});const j=await r.json();if(r.status!==201||!j.ok||!j.fixture||j.sha256!==sha(bytes))throw Error("UPLOAD_"+name+"_HTTP_"+r.status+"_"+(j.error||"FAILED"));docIds.push(j.documentId);return{id:j.documentId,hash:j.sha256};}
@@ -70,7 +68,7 @@ async function main(){
  try{await main();}catch(e){primaryError=e;console.error("STAMP_PRODUCTION_CANARY=FAIL "+e.message);}
  finally{
   const errors=[];
-  for(const id of docIds){try{const r=await call("/api/documents/"+id+"/cleanup-fixture");if(r.status!==200||!r.json.cleaned)throw Error("HTTP_"+r.status);}catch(e){errors.push("document cleanup "+id+": "+e.message);}}
+  for(const id of docIds){try{const r=await call("/api/documents/"+id+"/cleanup-fixture",{headers:{"x-irpa-access-session":edSessionId}});if(r.status!==200||!r.json.cleaned)throw Error("HTTP_"+r.status);}catch(e){errors.push("document cleanup "+id+": "+e.message);}}
 
   try{const ref=db.collection("adminProfiles").doc(edUid);if(adminExisted)await ref.set(adminBefore);else await ref.delete();}catch(e){errors.push("ED role restore: "+e.message);}
   try{if(memberCreated)await db.collection("members").doc(nonEdUid).delete();}catch(e){errors.push("non-ED member cleanup: "+e.message);}

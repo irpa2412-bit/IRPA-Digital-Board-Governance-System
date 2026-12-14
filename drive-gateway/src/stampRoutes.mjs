@@ -129,8 +129,10 @@ async function removeStamp(ctx, user, documentId) {
 }
 
 async function cleanupFixture(ctx,user,documentId){
+  // Cleanup is still behind the unchanged server-verified ED authority check above.
+  // It may remove only fixture records owned by this exact authenticated canary user.
   const document=await ctx.meta.get("documents",documentId);
-  if(!document||document.fixture!==true||!String(document.fileName||"").startsWith("ZZ-STAMP-CANARY-")){
+  if(!document||!documentId.startsWith("DOC-STAMP-CANARY-")||document.ownerUid!==user.uid||document.fixture!==true){
     throw new HttpError(403,"Only a marked stamp-canary fixture document may be cleaned up.");
   }
   const storageIds=new Set([document.primaryStorageId,document.stampOriginalStorageId,...(Array.isArray(document.archives)?document.archives.map(item=>item?.id):[])].filter(Boolean));
