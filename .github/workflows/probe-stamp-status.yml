@@ -1,0 +1,36 @@
+name: Read-only stamp status evidence
+on:
+  push:
+    branches:
+      - probe/stamp-status
+    paths:
+      - .github/workflows/probe-stamp-status.yml
+      - scripts/probe-stamp-status.mjs
+permissions:
+  contents: write
+concurrency:
+  group: probe-stamp-status
+  cancel-in-progress: false
+jobs:
+  read-only-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: probe/stamp-status
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Read Firebase stamp profile and audit events (no writes)
+        env:
+          FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+        run: node scripts/probe-stamp-status.mjs
+      - name: Commit read-only evidence
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/probe/stamp-status/result.json
+          git commit -m "Record read-only stamp status evidence" || test -z "$(git status --porcelain)"
+          git push origin HEAD:probe/stamp-status
