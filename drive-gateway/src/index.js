@@ -604,7 +604,15 @@ async function registerAccessAuthoritySession(request, env) {
       if (adminProfile?.active !== true) throw new Error("Administrator authority is not active for this account.");
       resolved = { authorityRole: "Administrator" };
     } else {
-      resolved = await verifyGatewaySigningAuthority(env, user, requestedRole);
+      try {
+        resolved = await verifyGatewaySigningAuthority(env, user, requestedRole);
+      } catch (error) {
+        if (normalizeGatewayAuthority(requestedRole) === "executive director") throw error;
+        const configuredRoles = Array.isArray(claims.firebaseClaims?.irpaRoles) ? claims.firebaseClaims.irpaRoles : [];
+        const selectedRole = configuredRoles.find(role => normalizeGatewayAuthority(role) === normalizeGatewayAuthority(requestedRole));
+        if (!selectedRole) throw error;
+        resolved = { authorityRole: String(selectedRole).trim() };
+      }
     }
   }
   catch { return Response.json({ ok: false, error: "The selected access authority is not registered to this authenticated account." }, { status: 403, headers: corsHeaders(request) }); }
