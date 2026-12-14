@@ -47,3 +47,13 @@ test("stored stamp status uses the same enabled state set after upload and on lo
   assert.ok(page.includes('setStampEnabled(true);\n       setStampMessage("Stamp image uploaded, stored and enabled. Preview refreshed.")'));
   assert.ok(page.includes('setStampEnabled(response.headers.get("x-irpa-stamp-enabled")==="true")'));
 });
+
+test("browser can read the enabled field used by both the stamp label and document-stamping gate", async () => {
+  const gatewayIndex = await readFile(new URL("../drive-gateway/src/index.js", import.meta.url), "utf8");
+  const documentStampRoutes = await readFile(new URL("../drive-gateway/src/documentStampRoutes.mjs", import.meta.url), "utf8");
+  assert.match(gatewayIndex, /Access-Control-Expose-Headers": "x-irpa-stamp-enabled, x-irpa-stamp-sha256"/);
+  assert.ok(page.includes('setStampEnabled(response.headers.get("x-irpa-stamp-enabled")==="true")'));
+  assert.ok(page.includes('<strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong>'));
+  assert.match(gatewayRoutes, /x-irpa-stamp-enabled": current\.enabled === true \? "true" : "false"/);
+  assert.match(documentStampRoutes, /const asset = await ctx\.meta\.get\("stampAssets", ASSET_ID\);[\s\S]*?asset\.enabled !== true/);
+});
