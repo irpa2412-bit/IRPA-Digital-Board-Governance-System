@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
 const fixture = {
   email: "irpa-browser-fixture-multi-role@example.test",
@@ -8,14 +9,16 @@ const fixture = {
 test.beforeEach(async ({ page }) => {
   page.on("request", request => {
     const url = new URL(request.url());
-    if (!url.pathname.startsWith("/api/admin-profile/")) return;
+    const path = url.pathname.replace("/__irpa_gateway", "");
+    if (!path.startsWith("/api/admin-profile/")) return;
     const headers = request.headers();
     console.log("[ADMIN-PROFILE REQUEST]", request.method(), request.url(),
       "Authorization:", Boolean(headers.authorization));
   });
   page.on("response", async response => {
     const url = new URL(response.url());
-    if (!url.pathname.startsWith("/api/admin-profile/")) return;
+    const path = url.pathname.replace("/__irpa_gateway", "");
+    if (!path.startsWith("/api/admin-profile/")) return;
     const request = response.request();
     const headers = request.headers();
     let body = "";
@@ -42,11 +45,12 @@ test.afterEach(async ({ page }, testInfo) => {
 });
 
 const stampPng = Buffer.from(
-  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/9XcAAAAASUVORK5CYII=",
+  "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAFUlEQVR4nGMU0Qj4z4AEmBjQAGEBAGTwAZPtEhoWAAAAAElFTkSuQmCC",
   "base64"
 );
 
 async function signInAsExecutiveDirector(page) {
+  await mockAccessAuthoritySession(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   await page.locator('.auth-card input[type="email"]').fill(fixture.email);
@@ -94,11 +98,13 @@ async function selectStampFile(page) {
 
 test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async ({ page }) => {
   let stored = false;
+  let inkCalls = 0;
   const calls = [];
   await page.route("**/api/admin-profile/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
-    calls.push({ method: request.method(), path: url.pathname, headers: request.headers() });
+    const path = url.pathname.replace("/__irpa_gateway", "");
+    calls.push({ method: request.method(), path, headers: request.headers() });
     if (url.pathname.endsWith("/stamp-image") && request.method() === "GET") {
       if (!stored) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "No stored stamp image." }) });
       return route.fulfill({
@@ -108,7 +114,14 @@ test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async (
         body: stampPng
       });
     }
-    if (url.pathname.endsWith("/upload-stamp-image") && request.method() === "POST") {
+    if (path.endsWith("/set-stamp-ink") && request.method() === "POST") {
+      inkCalls += 1;
+      expect(request.headers().authorization).toMatch(/^Bearer\\s+.+/);
+      expect(request.headers()["content-type"]).toContain("image/png");
+      expect((await request.postDataBuffer())?.length).toBeGreaterThan(0);
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) });
+    }
+    if (path.endsWith("/upload-stamp-image") && request.method() === "POST") {
       expect(request.headers().authorization).toMatch(/^Bearer\s+.+/);
       expect(request.headers()["content-type"]).toContain("image/png");
       expect((await request.postDataBuffer())?.length).toBeGreaterThan(0);
@@ -134,6 +147,7 @@ test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async (
   await expect(page.getByAltText("Stored Executive Director stamp")).toBeVisible();
   expect(calls.map(call => call.method + " " + call.path)).toContain("POST /api/admin-profile/upload-stamp-image");
   expect(calls.map(call => call.method + " " + call.path)).toContain("GET /api/admin-profile/stamp-image");
+  expect(inkCalls).toBe(2);
 });
 
 test("MOCKED UI STATE ONLY: ED stamp upload displays a refusal message", async ({ page }) => {
@@ -157,7 +171,7 @@ test("MOCKED UI STATE ONLY: ED stamp upload displays a refusal message", async (
   await page.getByRole("button", { name: "Upload / Replace" }).click();
   // Confirm and replay the gated first upload action before asserting its response.
   await confirmPersonnelTrialGate(page);
-  await expect(page.getByText("Fixture upload refused by Gateway.", { exact: true })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("Stamp image request failed (HTTP 403).", { exact: true })).toBeVisible({ timeout: 15000 });
   expect(postCalls).toBe(1);
 });
 
