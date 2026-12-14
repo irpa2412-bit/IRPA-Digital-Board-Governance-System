@@ -14,14 +14,14 @@ const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="cu
 async function renderLetterheadPdf({spec,fields,issued}){
  const pdf=await PDFDocument.create(),page=pdf.addPage([mm(210),mm(297)]);
  const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
- const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),pale=rgb(.94,.95,.95);
+ const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42);
  const logoImage=await pdf.embedPng(Uint8Array.from(atob(IRPA_LOGO_BASE64),c=>c.charCodeAt(0)));
  page.drawImage(logoImage,{x:mm(25.4),y:mm(264.67),width:mm(22.47),height:mm(25.66)});
  page.drawText("Improvement of Rangeland in Pastoral Areas (IRPA)",{x:mm(51.06),y:mm(281),size:12,font:bold,color:ink});
  page.drawText("Sokoine Road, House No. 1, Longido, Arusha, Tanzania",{x:mm(51.06),y:mm(275),size:8.5,font:regular,color:muted});
  page.drawText("irpa.or.tz  |  info@irpa.or.tz  |  +255 784 777 760",{x:mm(51.06),y:mm(270),size:8.5,font:regular,color:muted});
  page.drawLine({start:{x:mm(25),y:mm(258)},end:{x:mm(185),y:mm(258)},thickness:.7,color:muted});
- page.drawText("IRPA",{x:mm(65),y:mm(123),size:74,font:bold,color:pale});
+ page.drawImage(logoImage,{x:mm(63.72),y:mm(96.28),width:mm(82.55),height:mm(90.3),opacity:17/255});
  page.drawText(spec.label.toUpperCase(),{x:mm(25),y:mm(242),size:14,font:bold,color:ink});
  page.drawText("Reference: "+issued.reference,{x:mm(25),y:mm(232),size:9,font:bold,color:ink});
  page.drawText("Date issued: "+new Date(issued.issuedAt||Date.now()).toLocaleDateString("en-GB"),{x:mm(25),y:mm(225),size:9,font:regular,color:muted});
