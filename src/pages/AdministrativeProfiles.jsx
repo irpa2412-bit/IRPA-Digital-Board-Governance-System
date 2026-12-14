@@ -16,7 +16,7 @@ const safeId=v=>clean(v).replace(/[^A-Za-z0-9_-]/g,"-").slice(0,100);
 function roleValues(...values){return values.flatMap(v=>Array.isArray(v)?v:clean(v).split(",")).map(clean).filter(Boolean);}
 function activeRecord(r){return ["Active","Activated","Registered"].includes(clean(r?.status))||["Active","Activated","Registered"].includes(clean(r?.employmentStatus))||clean(r?.registrationStatus)==="Activated";}
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
- const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampDiagnosticsCopy,setStampDiagnosticsCopy]=useState("");
+ const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false);
  const uid=auth.currentUser?.uid||user?.uid||"";
  const roles=roleValues(selectedAuthority,profile?.role,profile?.roles,profile?.assignedRoles,employee?.role,employee?.roles,employee?.assignedRoles);
  const isExecutive=roles.includes("Executive Director");
@@ -203,10 +203,10 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    </details>}
    {stampError&&<div style={{marginTop:8}}>
     <button type="button" className="secondary-button" onClick={()=>setStampTroubleshooting(value=>!value)} aria-expanded={stampTroubleshooting}>Troubleshooting</button>
-    {stampTroubleshooting&&<details open={false} style={{marginTop:8}}>
-     <summary>Sanitised request history</summary>
+    {stampTroubleshooting&&<section className="panel" style={{marginTop:8}}>
+     <strong>Sanitised request history</strong>
      {stampDiagnostics.length?<ul aria-live="polite">{stampDiagnostics.map(item=><li key={item.id}>{item.timestamp} · {item.method} {item.endpoint} · {String(item.status)} · {item.elapsedMs} ms · {item.outcome}</li>)}</ul>:<p>No stamp requests recorded.</p>}
-    </details>}
+    </section>}
    </div>}
    {stampPreview&&<div style={{marginTop:14}}><img src={stampPreview} alt="Stored Executive Director stamp" style={{display:"block",maxWidth:260,maxHeight:160,objectFit:"contain",border:"1px solid var(--border-color, #ccc)",padding:8,borderRadius:8}}/></div>}
    {stampError&&<div className="error-message action-feedback" role="alert">{stampError}</div>}{stampMessage&&<div className="success-message action-feedback" role="status">{stampMessage}</div>}
