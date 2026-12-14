@@ -68,33 +68,51 @@ async function renderLetterheadPdf({spec,fields,issued}){
  return await pdf.save();
 }
 
+function downloadIssuedPdf(bytes,reference){
+ const blob=new Blob([bytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=reference+".pdf";document.body.appendChild(a);a.click();a.remove();
+ window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+
 export default function IrpaDocumentIssueWorkspace({portal}){
  const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>!portal||spec.portal===portal),[portal]);
  const [type,setType]=useState(entries[0]?.[0]||"");
  const spec=IRPA_DOCUMENT_TYPES[type]||entries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
- const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null);
+ const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
  const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setMessage("");setError("");};
  const setField=(key,value)=>setValues(old=>({...old,[key]:value}));
  const words=values.amount!==undefined&&values.amount!==""?(()=>{try{return amountInWords(Number(values.amount),String(values.currency||"TZS").toUpperCase())}catch{return "Enter a valid amount and currency."}})():"";
+ const archivePending=async pending=>{
+  if(!pending)return;
+  setBusy(true);setError("");setMessage("");
+  try{
+   const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result,issuedAt:new Date().toISOString()}});
+   const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes);
+   downloadIssuedPdf(pdfBytes,pending.result.reference);
+   setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED"});
+   setPendingIssue(null);
+   setMessage("Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+pending.result.reference);
+  }catch(err){setError(err?.message||"PDF archival failed. The allocated reference remains pending; retry the archive step.");}
+  finally{setBusy(false);}
+ };
  const submit=async event=>{
-  event.preventDefault();setBusy(true);setError("");setMessage("");setIssued(null);
+  event.preventDefault();
+  if(pendingIssue){setError("Complete the pending PDF archive before issuing another document.");return;}
+  setBusy(true);setError("");setMessage("");setIssued(null);
   try{
    const result=await issueIrpaDocument(type,values);
-   const pdfBytes=await renderLetterheadPdf({spec,fields:values,issued:{...result,issuedAt:new Date().toISOString()}});
-   const attachment=await attachIssuedIrpaDocumentPdf(result.documentId,pdfBytes);
-   const blob=new Blob([pdfBytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-   a.href=url;a.download=result.reference+".pdf";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
-   setIssued({...result,status:attachment.issuanceStatus||"ISSUED"});setMessage("Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+result.reference);
-  }catch(err){setError(err?.message||"Unable to issue the IRPA document.");}
-  finally{setBusy(false);}
+   const pending={result,spec,fields:{...values}};
+   setPendingIssue(pending);
+   await archivePending(pending);
+  }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
  };
  return <section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
   <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
   <form onSubmit={submit}>
-   <div className="form-field"><label>Document form</label><select value={type} onChange={event=>updateType(event.target.value)}>{entries.map(([key,value])=><option key={key} value={key}>{value.label}</option>)}</select></div>
+   <div className="form-field"><label>Document form</label><select value={type} disabled={busy||Boolean(pendingIssue)} onChange={event=>updateType(event.target.value)}>{entries.map(([key,value])=><option key={key} value={key}>{value.label}</option>)}</select></div>
    <div className="form-grid" style={{marginTop:12}}>
     {spec?.fields.map(key=><div className={"form-field "+(multiField.has(key)?"form-field-wide":"")} key={key}>
      <label>{fieldLabel(key)}</label>
@@ -103,10 +121,11 @@ export default function IrpaDocumentIssueWorkspace({portal}){
     </div>)}
    </div>
    {values.amount!==undefined&&<div className="auth-message" style={{marginTop:10}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
-   <div className="form-actions"><button type="submit" disabled={busy||!type}>{busy?"Issuing…":"Issue document and generate PDF"}</button></div>
+   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)}>{busy?"Issuing…":"Issue document and generate PDF"}</button></div>
   </form>
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
+  {pendingIssue&&<div className="auth-message" style={{marginTop:10}}><strong>PDF archive pending</strong><p>Reference: {pendingIssue.result.reference}. The number is reserved and the record is not marked issued until the PDF is archived.</p><button type="button" disabled={busy} onClick={()=>archivePending(pendingIssue)}>{busy?"Archiving…":"Retry PDF archive"}</button></div>}
   {issued&&<div className="auth-message" style={{marginTop:10}}><strong>Issued record</strong><p>Reference: {issued.reference}</p><p>Status: {issued.status}</p><p>Verification URL: {issued.verificationUrl}</p></div>}
  </section>;
 }
