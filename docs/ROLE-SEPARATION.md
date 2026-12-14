@@ -40,14 +40,33 @@ This is a read-only source map of the current `main` branch as inspected for thi
 - Stamp document routes: `POST /api/documents/:documentId/stamp`; `POST /api/documents/:documentId/remove-stamp`; `POST /api/documents/:documentId/cleanup-fixture`. The cleanup route is destructive and must remain unavailable to ordinary production authority flows.
 - No dedicated Gateway Board-instruction or Board-reporting action route was found in the inspected router/service sources. Meeting minutes, resolutions and meeting actions are separate meeting-specific workflows.
 
-## “Needs decision” cases — no access changes made
+## Owner decisions — approved by the owner on 14 Dec 2026
 
-1. **Authority: ED and BS. Behaviour today:** both roles can see the Administrative Profiles & Archives portal; Firestore allows ED to manage employee profiles and ED/BS to manage Board-member profiles. **Proposed rule:** ED sees employee/management records; BS sees Board-member and Board-secretariat records only. Confirm whether ED should retain Board-member profile management and whether BS should retain any employee-profile visibility.
-2. **Authority: ED and BS. Behaviour today:** both are included in governance archive read predicates. **Proposed rule:** ED gets management/operational governance records; BS gets Board papers, minutes, resolutions, correspondence and Board instructions. Confirm whether any shared Governance Documents category remains visible to both.
-3. **Authority: ED. Behaviour today:** ED is in finance approval roles and has “Awaiting Executive Authorization” staff-payment workflow; other finance roles also operate the Finance Portfolio. **Proposed rule:** only an ED-selected session can perform the final executive authorization; finance preparation, verification and reconciliation remain with their designated finance roles. Confirm the precise final-approval actions and whether ED should see all finance queues or only items awaiting executive authorization.
-4. **Authority: BS. Behaviour today:** meeting Chair/Secretary/Administrator controls are granted by the meeting-specific assignment on the meeting record, independently of institutional office. **Proposed rule:** BS office alone does not grant chair, voting, quorum override or meeting-administrator privileges; the meeting assignment remains decisive. Confirm whether BS should automatically receive only meeting-secretariat document/minutes administration when appointed as meeting secretary.
-5. **Authority: ED and BS. Behaviour today:** shared dashboard, reports, Actions, signature queues and counts may derive from account-level roles and common portal access, not the selected authority. **Proposed rule:** all counts, queues and controls are filtered by the selected authority and its explicitly approved capability set. Confirm the intended ED and BS report/action sets before partitioning.
-6. **Authority: ED and BS. Behaviour today:** generic signing and email-link signing support multiple signer roles and resolve account-held authority in the workflow; owner-created envelopes do not yet have a uniformly enforced access-gate session binding across all signing paths. **Proposed rule:** owner signer title is immutable and equals the current server-verified access-gate authority; invited non-owner signers keep their separately assigned transaction capacity. Confirm the intended legacy non-owner signer-capacity rules.
+The six cases below are resolved by the written owner decision dated 14 December 2026. These decisions are authority rules, not UI-only visibility hints. Enforcement must be server-side and tied to the current access-authority session.
+
+1. **Administrative Profiles & Archives.** The Executive Director authority may access employee and management records. The Board Secretary authority may access Board-member and Board-secretariat records. Neither authority may cross into the other's record class.
+2. **Governance Documents.** The Board Secretary owns Board papers, minutes, resolutions, Board correspondence and Board instructions. The Executive Director may read only approved Board resolutions and Board instructions explicitly marked for management. No other Board records are readable under the ED authority.
+3. **Finance.** The Executive Director session performs the final executive authorisation on payments as accounting officer. Finance staff retain preparation, verification and reconciliation duties. The Board Secretary session has no finance approval actions.
+   - Existing payment workflow action labels inspected: `Verify & Send to Finance`, `Verify & Send to ED`, `Authorize & Send to Finance`, `Return`, `Reject`, and `Mark Paid / Complete`.
+   - The final executive-stage actions to be restricted to the ED session are `Authorize & Send to Finance`, `Return`, and `Reject` when the request is at `Executive Authorization`. Finance-stage `Verify & Send to ED`, `Return`, and `Reject` remain with finance staff at `Finance Verification`; `Mark Paid / Complete` remains with finance staff at `Payment Processing`.
+   - No finance action has yet been changed in this commit. The named actions above are the exact existing labels and stage boundaries that the server-side implementation must enforce.
+4. **Meetings.** Institutional Board Secretary status alone grants no chair, voting or quorum-override power. Appointment as secretary of a specific meeting grants minutes and document administration for that meeting only. It does not grant chairperson or participant-control powers.
+5. **Dashboards.** Every report, action, queue and count must be filtered by the authority selected at the access gate and that authority's approved capability set. The filter must apply to the server-returned data, not merely hide UI elements.
+6. **Signing.** The owner's title must equal the server-verified access-gate authority; no alternative title or authority selector is offered to the owner. Invited non-owner signers retain their assigned transaction capacity. Legacy non-owner rules remain unchanged. A stale owner session must be rejected when the authority is switched.
+
+## Access removals that must be separately revertible
+
+Each distinct removal is to be isolated in its own commit and explicitly described in the PR:
+
+- **Administrative Profiles — ED:** remove access to Board-member and Board-secretariat records.
+- **Administrative Profiles — BS:** remove access to employee and management records.
+- **Governance Documents — ED:** remove access to Board papers, minutes, unapproved resolutions, Board correspondence and Board instructions not marked for management. Retain read access only to approved resolutions and instructions marked for management.
+- **Finance — BS:** remove all finance approval actions.
+- **Finance — non-ED finance staff:** remove final executive payment authorisation at the `Executive Authorization` stage; retain preparation, verification, payment processing after authorisation, and reconciliation.
+- **Meetings — institutional BS status:** remove any chair, voting, quorum-override or participant-control authority inferred solely from institutional Board Secretary status. Meeting-specific secretary appointment retains minutes and document administration for that meeting only.
+- **Signing — owner:** remove owner ability to select or submit an alternative title/authority. Do not change invited non-owner signer capacities or legacy non-owner rules.
+
+No Firestore rules deployment is authorised. Any Firestore rules change remains a reviewable diff only. A decision is not considered enforced in production until the relevant server-side path is independently verified.
 
 ## Enforcement boundary in this PR
 
