@@ -4,13 +4,13 @@ import {handleElectronicStampRoute} from "../src/electronic-stamp/router.mjs";
 
 const request=(sessionId)=>new Request("https://gateway.test/api/electronic-stamp/apply",{method:"POST",headers:sessionId?{"x-irpa-access-session":sessionId}:{}});
 function context(authorityRole){
- const audit=[];
+ const events=[];
  return {
-  audit,
+  events,
   authenticate:async()=>({uid:"dual-role-user",roles:["Executive Director","Board Secretary"]}),
   verifyStampSessionAuthority:async(_user,sessionId)=>sessionId==="valid-session"?{authorityRole}:null,
   verifyExecutiveDirector:async()=>({authorityRole:"Executive Director"}),
-  audit:{write:async(id,event)=>audit.push({id,event})},
+  audit:{write:async(id,event)=>events.push({id,event})},
   clock:()=>new Date("2026-12-14T08:00:00.000Z"),
   id:()=>"test-audit-id"
  };
@@ -22,7 +22,7 @@ test("electronic-stamp module denies a Board Secretary session even when the acc
  const body=await response.json();
  assert.equal(response.status,403);
  assert.equal(body.code,"STAMP_ED_AUTHORITY_REQUIRED");
- assert.equal(ctx.audit.length,1);
+ assert.equal(ctx.events.length,1);
 });
 
 test("electronic-stamp module permits the ED session through the authority gate while the flag-off stub remains non-operational",async()=>{
