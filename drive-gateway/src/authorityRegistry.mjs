@@ -550,7 +550,7 @@ export function describeAuthority(value) {
 
 export function authorityHasCapability(value, capability) {
   const entry = resolveAuthorityRegistryEntry(value);
-  return Boolean(entry && entry.capabilities.includes(String(capability || "")));
+  return Boolean(entry && (entry.capabilities.includes(String(capability || "")) || entry.capabilities.includes("administrator")));
 }
 
 export function validateAuthorityRegistry(entries = authorityRegistry) {
