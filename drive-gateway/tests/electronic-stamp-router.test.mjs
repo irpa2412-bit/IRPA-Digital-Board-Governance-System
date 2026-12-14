@@ -178,6 +178,8 @@ test("apply creates a version, verified My Documents record and audit; same requ
   assert.equal(fixture.state.storageObjects.size, 1);
   assert.equal(fixture.state.myDocuments.size, 1);
   assert.equal(fixture.state.auditCalls.length, 1);
+  assert.equal(fixture.state.auditCalls[0].fields.timezone, "Africa/Dar_es_Salaam");
+  assert.equal(fixture.state.auditCalls[0].fields.occurredAtEAT, "2026-12-14T13:30:00.000+03:00");
   assert.equal("delete" in fixture.context.storage, false);
   assert.equal("delete" in fixture.context.firestore, false);
 
