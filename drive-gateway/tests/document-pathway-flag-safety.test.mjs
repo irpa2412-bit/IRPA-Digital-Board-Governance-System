@@ -158,6 +158,8 @@ test("protected Gateway deployment keeps production environment and minimum depl
 test("Documents one-time deploy is path-scoped, protected and preserves live release controls", () => {
   const source = fs.readFileSync(new URL("../../.github/workflows/document-issuance-production-deploy.yml", import.meta.url), "utf8");
   assert.match(source, /paths:\s*\n\s+- "docs\/probe\/document-issuance\/deploy-trigger\.json"/);
+  assert.doesNotMatch(source, /github\.event\.head_commit\.message/);
+  assert.doesNotMatch(source, /    if:.*IRPA-DOCUMENT-ISSUANCE-DEPLOY-ONCE/);
   assert.match(source, /environment:\s*production/);
   assert.match(source, /preserveLiveDocumentPathwayFlags:\s*true/);
   assert.match(source, /secretSync:\s*false/);
