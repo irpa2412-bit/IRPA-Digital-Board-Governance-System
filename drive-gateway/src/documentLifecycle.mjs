@@ -219,7 +219,8 @@ export function createDocumentLifecycleRouter(deps) {
         if(!source)return deps.json({ok:false,error:"The linked source document reference was not found."},404,deps.corsHeaders(request));
         if(clean(source.documentType)!==linkedSource.type)return deps.json({ok:false,error:"The linked source reference is not the required preceding document type."},409,deps.corsHeaders(request));
         if(!canRead(identity,source).allowed)return deps.json({ok:false,error:"Access to the linked source document is required."},403,deps.corsHeaders(request));
-        if(clean(source.issuanceStatus)!=="ISSUED"&&!["WORKING","PENDING_SIGNATURE","SIGNED","POST_SIGNATURE","FINAL_ARCHIVE"].includes(clean(source.status)))return deps.json({ok:false,error:"The linked source document is not in an eligible workflow state."},409,deps.corsHeaders(request));
+        const sourceReady=source.issuanceStatus?clean(source.issuanceStatus)==="ISSUED":["WORKING","PENDING_SIGNATURE","SIGNED","POST_SIGNATURE","FINAL_ARCHIVE"].includes(clean(source.status));
+        if(!sourceReady)return deps.json({ok:false,error:"The linked source document is not in an eligible workflow state."},409,deps.corsHeaders(request));
         fields.linkedSourceDocumentId=source.documentId;
         fields.linkedSourceDocumentType=source.documentType;
         fields.linkedSourceDocumentReference=source.reference;
