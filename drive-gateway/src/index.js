@@ -388,6 +388,14 @@ async function verifyGatewaySigningAuthority(env,user,manualAuthorityIdentificat
   const input=normalizeGatewayAuthority(manualAuthorityIdentification);
   if(!input||!user?.uid||!user?.token)throw Object.assign(new Error("Authenticated signing authority is required."),{status:403});
   const adminToken=await getFirestoreAdminAccessToken(env);
+  if(input==="administrator"){
+    const adminDocument=await getFirestoreDocument(env,"adminProfiles/"+user.uid,adminToken);
+    const adminProfile=firestoreDocumentToPlain(adminDocument)||{};
+    if(adminProfile.active===true){
+      const authorityId=String(adminProfile.accessAuthorityId||adminProfile.authorityId||"IRPA-AUTH-ADMINISTRATOR");
+      return{verified:true,authorityId,authorityRole:"Administrator",authorityDepartment:String(adminProfile.department||"").trim(),authorityUnit:String(adminProfile.unit||"").trim(),authoritySourceCollection:"adminProfiles",authoritySourceRecordId:user.uid,verificationMethod:"Authenticated Gateway Administrator Registry Match"};
+    }
+  }
   const records=[];
   const add=(document,sourceCollection,fallbackId,matchedByEmail=false)=>{
     if(!document?.fields)return;
