@@ -5,6 +5,7 @@ import{getIdToken}from"firebase/auth";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/personnelArchiveStorage";
+import{DEFAULT_STAMP_INK,recolorStampPixels}from"../../shared/stampInk.mjs";
 
 const EMPLOYEE_DOCS=["Application","Curriculum Vitae","Academic / Professional Qualifications","Shortlisting Assessment","Interview Results","Selection Justification","Appointment Approval","Appointment Letter","Signed Employment Contract","Performance Appraisal","Leave Record","Disciplinary Record","Official Correspondence","Training / Professional Development","Resignation / Termination","Handover / Clearance","Other Employment Record"];
 const BOARD_DOCS=["Nomination / Appointment","Acceptance of Appointment","Professional Profile / CV","Qualifications","Board Tenure / Renewal","Conflict-of-Interest Declaration","Confidentiality Undertaking","Board Induction / Orientation","Attendance / Participation","Resignation / Replacement","Other Board Record"];
@@ -16,7 +17,7 @@ const safeId=v=>clean(v).replace(/[^A-Za-z0-9_-]/g,"-").slice(0,100);
 function roleValues(...values){return values.flatMap(v=>Array.isArray(v)?v:clean(v).split(",")).map(clean).filter(Boolean);}
 function activeRecord(r){return ["Active","Activated","Registered"].includes(clean(r?.status))||["Active","Activated","Registered"].includes(clean(r?.employmentStatus))||clean(r?.registrationStatus)==="Activated";}
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
- const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false);
+ const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false),[stampOriginalBlob,setStampOriginalBlob]=useState(null),[stampInkMode,setStampInkMode]=useState("light-blue"),[stampInkColor,setStampInkColor]=useState(DEFAULT_STAMP_INK),[stampInkDirty,setStampInkDirty]=useState(false);
  const uid=auth.currentUser?.uid||user?.uid||"";
  const roles=roleValues(selectedAuthority,profile?.role,profile?.roles,profile?.assignedRoles,employee?.role,employee?.roles,employee?.assignedRoles);
  const isExecutive=roles.includes("Executive Director");
@@ -36,7 +37,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      let token;
      try{token=await getIdToken(auth.currentUser);}catch{throw new Error("Your authentication token could not be refreshed. Sign in again and retry.");}
      if(!token)throw new Error("Your authentication token is missing. Sign in again and retry.");
-     const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{})},body});
+     const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{}),...(action==="set-stamp-ink"?{"x-irpa-stamp-ink-mode":stampInkMode,"x-irpa-stamp-ink-color":stampInkColor}:{})},body});
      window.clearTimeout(pendingTimer);
      updateDiagnostic({status:response.status,elapsedMs:Math.round(performance.now()-started),outcome:response.ok?"Request completed successfully":"Request was refused by the server"});
      if(!response.ok){
@@ -50,10 +51,39 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      throw error;
    }
  };
+ async function renderStampPreview(blob,mode=stampInkMode,color=stampInkColor){
+   const bitmap=await createImageBitmap(blob);
+   const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
+   const context=canvas.getContext("2d",{willReadFrequently:true});context.drawImage(bitmap,0,0);bitmap.close();
+   if(mode!=="original"){
+     const pixels=context.getImageData(0,0,canvas.width,canvas.height);
+     pixels.data.set(recolorStampPixels(pixels,color,mode));context.putImageData(pixels,0,0);
+   }
+   return new Promise((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error("Unable to render the stamp ink preview.")),"image/png"));
+ }
  async function loadStampImage(){
    setStampError("");
-   try{const response=await stampApi("stamp-image",{method:"GET"});const blob=await response.blob(),url=URL.createObjectURL(blob);setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return url;});setStampEnabled(response.headers.get("x-irpa-stamp-enabled")==="true");setStampExists(true);return true;}
+   try{const response=await stampApi("stamp-image",{method:"GET"});const blob=await response.blob();setStampOriginalBlob(blob);const mode=response.headers.get("x-irpa-stamp-ink-mode")||"light-blue",color=response.headers.get("x-irpa-stamp-ink-color")||DEFAULT_STAMP_INK;setStampInkMode(mode);setStampInkColor(color);const preview=await renderStampPreview(blob,mode,color),url=URL.createObjectURL(preview);setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return url;});setStampInkDirty(false);setStampEnabled(response.headers.get("x-irpa-stamp-enabled")==="true");setStampExists(true);if(response.headers.get("x-irpa-stamp-ink-saved")!=="true"){try{await stampApi("set-stamp-ink",{body:preview,contentType:"image/png"});setStampMessage("Default light-blue stamp ink saved. Original uploaded image remains unchanged.");}catch(error){setStampInkDirty(true);setStampError("Default light-blue ink preview is ready, but its derived image could not be saved: "+(error?.message||"Gateway error"));}}return true;}
    catch(error){setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);if(error?.status!==404)setStampError(error?.message||"Unable to retrieve the stored stamp image.");return false;}
+ }
+ async function saveStampInk(sourceBlob=stampOriginalBlob){
+   if(!sourceBlob)return;
+   setStampBusy(true);setStampError("");setStampMessage("Applying stamp ink preview and saving settings…");
+   try{
+     const rendered=await renderStampPreview(sourceBlob,stampInkMode,stampInkColor);
+     const response=await stampApi("set-stamp-ink",{body:rendered,contentType:"image/png"});
+     const result=await response.json().catch(()=>({}));
+     if(result.ok!==true)throw new Error(result.error||"The Gateway did not confirm the stamp ink setting.");
+     const url=URL.createObjectURL(rendered);setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return url;});
+     setStampInkDirty(false);setStampMessage("Stamp ink setting saved. Original uploaded image remains unchanged.");
+   }catch(error){setStampError(error?.message||"Unable to save the stamp ink setting.");setStampMessage("");}
+   finally{setStampBusy(false);}
+ }
+ async function previewStampInk(mode,color){
+   setStampInkMode(mode);setStampInkColor(color);setStampInkDirty(true);
+   if(!stampOriginalBlob)return;
+   try{const rendered=await renderStampPreview(stampOriginalBlob,mode,color);const url=URL.createObjectURL(rendered);setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return url;});}
+   catch(error){setStampError(error?.message||"Unable to render the stamp ink preview.");}
  }
  async function manageStamp(action){
    setStampBusy(true);setStampError("");setStampMessage(action==="upload"?"Uploading stamp image…":"");
@@ -68,6 +98,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        setStampFile(null);
        const refreshed=await loadStampImage();
        if(!refreshed)throw new Error("Upload succeeded, but the stored stamp preview could not be refreshed. Use View stored image and check the displayed error.");
+       await saveStampInk(uploadedFile);
        setStampExists(true);
        setStampEnabled(true);
        setStampMessage("Stamp image uploaded, stored and enabled. Preview refreshed.");
@@ -195,8 +226,8 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  return <div className="page members-personnel-page">
   <div className="page-header"><div><span className="eyebrow">RESTRICTED INSTITUTIONAL RECORDS</span><h1>Administrative Profiles &amp; Archives</h1><p>Separate administrative records. Existing member and employee workspaces are not modified by this module.</p></div></div>
   {isExecutive&&<div className="panel"><div className="panel-header"><div><h2>Executive Director electronic stamp</h2><span>Manage the institutional stamp image used by document stamping.</span></div></div>
-   <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" data-irpa-no-gate onChange={e=>{setStampFile(e.target.files?.[0]||null);setStampError("");setStampMessage(e.target.files?.[0]?"Ready to upload: "+e.target.files[0].name:"");}}/><small>Image type is verified by the Gateway from its file signature.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div></div>
-   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button type="button" onClick={()=>manageStamp("upload")} disabled={stampBusy||!stampFile}>{stampBusy?(stampFile?"Uploading…":"Processing…"):"Upload / Replace"}</button><button type="button" className="secondary-button" onClick={loadStampImage} disabled={stampBusy}>View stored image</button><button type="button" className="secondary-button" onClick={()=>manageStamp("disable")} disabled={stampBusy||!stampExists||!stampEnabled}>Disable stamp</button><button type="button" className="secondary-button" onClick={()=>manageStamp("remove")} disabled={stampBusy||!stampExists}>Remove stamp</button></div>
+   <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" data-irpa-no-gate onChange={e=>{setStampFile(e.target.files?.[0]||null);setStampError("");setStampMessage(e.target.files?.[0]?"Ready to upload: "+e.target.files[0].name:"");}}/><small>Image type is verified by the Gateway from its file signature. The original upload is retained unchanged.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div><div className="form-field"><label>Ink colour</label><select value={stampInkMode} onChange={e=>previewStampInk(e.target.value,stampInkColor)}><option value="light-blue">Light blue (default)</option><option value="original">Original colours</option><option value="custom">Custom</option></select></div>{stampInkMode==="custom"&&<div className="form-field"><label>Custom ink colour</label><input type="color" value={stampInkColor} onChange={e=>previewStampInk("custom",e.target.value)}/></div>}</div>
+   <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button type="button" onClick={()=>manageStamp("upload")} disabled={stampBusy||!stampFile}>{stampBusy?(stampFile?"Uploading…":"Processing…"):"Upload / Replace"}</button><button type="button" className="secondary-button" onClick={loadStampImage} disabled={stampBusy}>View stored image</button><button type="button" className="secondary-button" onClick={saveStampInk} disabled={stampBusy||!stampOriginalBlob||!stampInkDirty}>Save ink setting</button><button type="button" className="secondary-button" onClick={()=>manageStamp("disable")} disabled={stampBusy||!stampExists||!stampEnabled}>Disable stamp</button><button type="button" className="secondary-button" onClick={()=>manageStamp("remove")} disabled={stampBusy||!stampExists}>Remove stamp</button></div>
    {stampError&&<details className="stamp-technical-details" style={{marginTop:10}}>
     <summary>Show technical details</summary>
     <p>Last stamp request: {stampDiagnostics.at(-1)?.status||"unavailable"}; {stampDiagnostics.at(-1)?.elapsedMs??0} ms. No credentials or authorization values are retained.</p>

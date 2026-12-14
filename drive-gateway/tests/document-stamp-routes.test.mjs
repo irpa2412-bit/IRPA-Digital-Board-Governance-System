@@ -77,6 +77,8 @@ test("Executive Director can upload, view, replace, disable and remove the stamp
   const viewed = await call(ctx, "GET", "/api/admin-profile/stamp-image");
   assert.equal(viewed.status, 200);
   assert.equal(viewed.headers.get("content-type"), "image/png");
+  const savedInk = await call(ctx, "POST", "/api/admin-profile/set-stamp-ink", pngFixture());
+  assert.equal(savedInk.status, 200);
 
   const stamped = await call(ctx, "POST", "/api/documents/DOC-123/stamp", { placement: { page: 1, x: 20, y: 20, width: 50, height: 30 } });
   assert.equal(stamped.status, 200);
@@ -122,6 +124,7 @@ test("every stamp and stamp-image route rejects non-Executive-Director roles wit
     ["POST", "/api/documents/DOC-123/stamp", {}],
     ["POST", "/api/documents/DOC-123/remove-stamp"],
     ["POST", "/api/admin-profile/upload-stamp-image", new Uint8Array([1, 2, 3])],
+    ["POST", "/api/admin-profile/set-stamp-ink", new Uint8Array([1, 2, 3])],
     ["POST", "/api/admin-profile/disable-stamp-image"],
     ["GET", "/api/admin-profile/stamp-image"],
     ["POST", "/api/admin-profile/remove-stamp-image"]

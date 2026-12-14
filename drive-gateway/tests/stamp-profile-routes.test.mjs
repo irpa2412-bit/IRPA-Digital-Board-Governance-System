@@ -27,6 +27,7 @@ function request(ctx, path, method = "POST", bytes) {
 }
 const paths = [
   ["/api/admin-profile/upload-stamp-image", "POST"],
+  ["/api/admin-profile/set-stamp-ink", "POST"],
   ["/api/admin-profile/disable-stamp-image", "POST"],
   ["/api/admin-profile/stamp-image", "GET"],
   ["/api/admin-profile/remove-stamp-image", "POST"]
@@ -35,6 +36,7 @@ const paths = [
 test("every production canary stamp route passes the Worker e-sign dispatch gate", () => {
   const canaryRoutes = [
     ["/api/admin-profile/upload-stamp-image", "POST"],
+    ["/api/admin-profile/set-stamp-ink", "POST"],
     ["/api/admin-profile/stamp-image", "GET"],
     ["/api/admin-profile/disable-stamp-image", "POST"],
     ["/api/admin-profile/remove-stamp-image", "POST"],
@@ -47,6 +49,7 @@ test("every production canary stamp route passes the Worker e-sign dispatch gate
   }
   assert.deepEqual(paths.map(([path, method]) => [path, method]), [
     ["/api/admin-profile/upload-stamp-image", "POST"],
+    ["/api/admin-profile/set-stamp-ink", "POST"],
     ["/api/admin-profile/disable-stamp-image", "POST"],
     ["/api/admin-profile/stamp-image", "GET"],
     ["/api/admin-profile/remove-stamp-image", "POST"]
@@ -72,19 +75,19 @@ test("Executive Director can upload, read status, disable and remove; upload/dis
   assert.equal(record.contentType, "image/jpeg");
   assert.deepEqual(await state.storage.get(record.storageId), uploadedBytes);
 
-  const fetched = await request(state.ctx, paths[2][0], "GET");
+  const fetched = await request(state.ctx, paths[3][0], "GET");
   assert.equal(fetched.status, 200);
   assert.equal(fetched.headers.get("content-type"), "image/jpeg");
   assert.equal(fetched.headers.get("x-irpa-stamp-enabled"), "true");
   assert.deepEqual(new Uint8Array(await fetched.arrayBuffer()), uploadedBytes);
 
-  const disabled = await request(state.ctx, paths[1][0]);
+  const disabled = await request(state.ctx, paths[2][0]);
   assert.equal(disabled.status, 200);
   assert.equal((await disabled.json()).enabled, false);
   const disabledRecord = await state.meta.get("stampAssets", "executive-director");
   assert.equal(disabledRecord.enabled, false);
 
-  const removed = await request(state.ctx, paths[3][0]);
+  const removed = await request(state.ctx, paths[4][0]);
   assert.equal(removed.status, 200);
   assert.equal((await removed.json()).removed, true);
   assert.equal(await state.meta.get("stampAssets", "executive-director"), null);
@@ -100,7 +103,7 @@ test("Executive Director can upload, read status, disable and remove; upload/dis
     assert.match(audit.sha256After, /^[a-f0-9]{64}$/);
   }
 });
-test("non-Executive-Director receives 403 on all four profile stamp routes", async () => {
+test("non-Executive-Director receives 403 on all five profile stamp routes", async () => {
   const state = setup(nonEd);
   for (const [path, method] of paths) {
     const response = await request(state.ctx, path, method, method === "POST" && path.includes("upload") ? png() : undefined);

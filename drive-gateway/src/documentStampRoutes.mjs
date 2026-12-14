@@ -46,8 +46,11 @@ async function stampDocument(request, ctx, user, documentId) {
   if (existingOriginalId && originalHash !== String(document.stampOriginalSha256 || "")) throw new HttpError(409, "The preserved original document failed SHA-256 verification.");
   const asset = await ctx.meta.get("stampAssets", ASSET_ID);
   if (!asset?.storageId || asset.enabled !== true) throw new HttpError(409, "The Executive Director stamp image is not available or is disabled.");
-  const stampImage = await ctx.storage.get(asset.storageId);
+  if (!asset.inkStorageId) throw new HttpError(409, "Save the Executive Director stamp ink setting before stamping this document.");
+  const selectedStampStorageId = asset.inkStorageId;
+  const stampImage = await ctx.storage.get(selectedStampStorageId);
   if (!stampImage) throw new HttpError(502, "The stored Executive Director stamp image is missing.");
+  if (asset.inkStorageId && asset.inkSha256 && await sha256(stampImage) !== String(asset.inkSha256).toLowerCase()) throw new HttpError(409, "The derived stamp ink image failed SHA-256 verification.");
   const body = await request.json().catch(() => ({}));
   const placement = body?.placement && typeof body.placement === "object" ? body.placement : {};
   const format = detectFormat(originalBytes, document.fileName);

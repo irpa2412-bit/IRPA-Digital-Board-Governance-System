@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "docs/probe/pr1172/deploy-trigger.json"
+      - "docs/probe/pr1178/deploy-trigger.json"
   workflow_dispatch:
 
 permissions:
@@ -17,7 +18,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.event_name != 'push' || contains(github.event.head_commit.message, 'IRPA-STAMP-403-DEPLOY-ONCE') }}
+    if: ${{ github.event_name != 'push' || contains(github.event.head_commit.message, 'IRPA-STAMP-403-DEPLOY-ONCE') || contains(github.event.head_commit.message, 'IRPA-STAMP-INK-DEPLOY-ONCE') }}
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -62,6 +63,29 @@ jobs:
           test "$default_kv_id" = "ccdbffa662ac48bfbdf7f4b1f62ca941"
           test "$default_kv_id" != "5ea76010553049a2b98c8493c37fbbc4"
           echo "Default production configuration verified."
+
+      - name: Validate PR-1178 narrow deployment authorization
+        if: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'IRPA-STAMP-INK-DEPLOY-ONCE') }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("node:fs");
+          const p = JSON.parse(fs.readFileSync("docs/probe/pr1178/deploy-trigger.json", "utf8"));
+          const expected = {
+            authorizationMarker: "IRPA-STAMP-INK-DEPLOY-ONCE",
+            deploymentWorkflow: ".github/workflows/cloudflare-production-gateway.yml",
+            scope: "Gateway Worker deployment only",
+            permittedDeploymentVariable: "GIT_SHA"
+          };
+          for (const [key, value] of Object.entries(expected)) {
+            if (p[key] !== value) throw new Error("PR1178_DEPLOY_TRIGGER_INVALID_" + key);
+          }
+          for (const key of ["featureFlagsChanged", "firebaseSecretsReadOrChanged", "firestoreWritesOrRulesDeployment", "trialFixturesTouched", "pdfSigningCodeChanged", "readOnlyProbeRetry"]) {
+            if (p[key] !== false) throw new Error("PR1178_DEPLOY_TRIGGER_FORBIDDEN_" + key);
+          }
+          console.log("PR #1178 narrow deployment authorization verified; GIT_SHA is the only deployment variable.");
+          NODE
 
       - name: Install gateway dependencies
         working-directory: drive-gateway
