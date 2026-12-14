@@ -66,7 +66,7 @@ export default function IrpaDocumentIssueWorkspace({portal}){
    const attachment=await attachIssuedIrpaDocumentPdf(result.documentId,pdfBytes);
    const blob=new Blob([pdfBytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");
    a.href=url;a.download=result.reference+".pdf";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
-   setIssued({...result,status:attachment.status||"ISSUED"});setMessage("Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+result.reference);
+   setIssued({...result,status:attachment.issuanceStatus||"ISSUED"});setMessage("Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+result.reference);
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");}
   finally{setBusy(false);}
  };
