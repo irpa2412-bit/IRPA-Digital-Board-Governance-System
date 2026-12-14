@@ -24,15 +24,17 @@ function setup(user) {
   const storage = memoryStorage();
   const ctx = makeContext({
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
-    meta, storage, verifyUser: async () => user,
+    meta, storage, verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),
+    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director"};},
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
+  ctx.accessSessionId=user?.accessAuthoritySessionId||"";
   return { ctx, meta, storage };
 }
 async function request(ctx, path, body = {}) {
   return route(new Request("https://gateway.test" + path, {
-    method: "POST", headers: { "content-type": "application/json", "x-irpa-access-session": ctx.verifyUser? "ed-session" : "" }, body: JSON.stringify(body)
+    method: "POST", headers: { "content-type": "application/json", "x-irpa-access-session": ctx.accessSessionId || "ed-session" }, body: JSON.stringify(body)
   }), ctx);
 }
 async function seed({ meta, storage }, bytes) {
