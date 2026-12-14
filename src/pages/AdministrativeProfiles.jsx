@@ -1,3 +1,6 @@
+// @role-capability governance-archive-read
+// @role-capability finance-archive-read
+// @role-capability procurement-archive-read
 import React,{useEffect,useMemo,useState}from"react";
 import{addDoc,collection,doc,getDoc,getDocs,query,serverTimestamp,setDoc,where}from"firebase/firestore";
 import{auth,db}from"../firebase/config";
