@@ -109,6 +109,8 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   verifyCanonicalSignatureEnvelope,
   getFirestoreAdminAccessToken: env => getFirestoreAdminAccessToken(env),
   allocateDocumentSequence: (env,type,year) => allocateDocumentSequence(env,type,year),
+  issueIrpaDocument: (env,input) => issueIrpaDocumentTransaction(env,input),
+  verifyIrpaDocument: (env,token) => verifyIrpaDocumentToken(env,token),
   allowedContentTypes: ALLOWED_CONTENT_TYPES,
   authenticateFirebaseRequest,
   getFirestoreDocument,
@@ -4398,6 +4400,61 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
     throw error;
   }
   return response.json();
+}
+
+
+export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUid,ownerEmail,department,portal,registrationNumber}) {
+  const project=getFirebaseProjectId(env),token=await getFirestoreAdminAccessToken(env);
+  const specId=String(type||"").replace(/[^A-Z0-9_]/g,"");
+  if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(specId)||!Number.isInteger(year)||year<2000||year>9999)throw new Error("Invalid IRPA document type or year.");
+  const counterId="IRPA-"+specId+"-"+year;
+  const counterName=`projects/${project}/databases/(default)/documents/documentSequences/${counterId}`;
+  const code={CASH_RECEIPT:"CR",PURCHASE_ORDER:"PO",PAYMENT_VOUCHER:"PV",REQUEST_FOR_QUOTATION:"RFQ",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DONOR_INVOICE_FUND_REQUEST:"DFR",PETTY_CASH_IMPREST_VOUCHER:"PCV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",DONOR_FINANCIAL_REPORT:"DFRPT",DOCUMENT_REGISTER:"REG"}[specId];
+  if(!code)throw new Error("Unsupported IRPA document type.");
+  for(let attempt=0;attempt<6;attempt++){
+    const begun=await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:beginTransaction`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
+    if(!begun.ok)throw new Error("Unable to begin IRPA document issuance transaction.");
+    const {transaction}=await begun.json();
+    const read=await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:batchGet`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({documents:[counterName],transaction})});
+    if(!read.ok)throw new Error("Unable to read the IRPA document sequence transactionally.");
+    const rows=await read.json(),found=rows.find(x=>x.found)?.found;
+    const next=Number(found?.fields?.lastSequence?.integerValue||0)+1;
+    if(!Number.isSafeInteger(next)||next<1)throw new Error("Invalid IRPA document sequence counter.");
+    const reference=`IRPA-${code}-${year}-${String(next).padStart(6,"0")}`;
+    const documentId="IRPA-"+crypto.randomUUID().replace(/-/g,"").slice(0,24).toUpperCase();
+    const tokenBytes=crypto.getRandomValues(new Uint8Array(32));
+    const verificationToken=Array.from(tokenBytes,b=>b.toString(16).padStart(2,"0")).join("");
+    const tokenDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verificationToken));
+    const verificationTokenHash=Array.from(new Uint8Array(tokenDigest),b=>b.toString(16).padStart(2,"0")).join("");
+    const issuedAt=new Date().toISOString();
+    const record={...fields,documentId,reference,documentType:specId,documentTypeCode:code,sequence:next,sequenceYear:year,ownerUid,ownerEmail:ownerEmail||null,department:department||null,portal,registrationNumber:registrationNumber||null,verificationTokenHash,issuedAt,status:"ISSUED",createdAt:issuedAt,updatedAt:issuedAt};
+    const auditId=Date.now()+"-"+crypto.randomUUID();
+    const audit={action:"IRPA_DOCUMENT_ISSUED",collection:"documents",recordId:documentId,details:{documentType:specId,reference,sequence:next,year},actorUid:ownerUid,actorEmail:ownerEmail||null,createdAt:issuedAt};
+    const fs=(value)=>{if(value===null||value===undefined)return{nullValue:null};if(typeof value==="boolean")return{booleanValue:value};if(typeof value==="number"&&Number.isInteger(value))return{integerValue:String(value)};if(typeof value==="number")return{doubleValue:value};if(Array.isArray(value))return{arrayValue:{values:value.map(fs)}};if(typeof value==="object")return{mapValue:{fields:Object.fromEntries(Object.entries(value).map(([k,v])=>[k,fs(v)]))}};return{stringValue:String(value)}};
+    const fieldsToFs=value=>Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).map(([k,v])=>[k,fs(v)]));
+    const counterWrite={update:{name:counterName,fields:{documentType:{stringValue:specId},year:{integerValue:String(year)},lastSequence:{integerValue:String(next)},updatedAt:{timestampValue:issuedAt}}}};
+    counterWrite.currentDocument=found?{updateTime:found.updateTime}:{exists:false};
+    const writes=[counterWrite,{update:{name:`projects/${project}/databases/(default)/documents/documents/${documentId}`,fields:fieldsToFs(record)},currentDocument:{exists:false}},{update:{name:`projects/${project}/databases/(default)/documents/audit/${auditId}`,fields:fieldsToFs(audit)},currentDocument:{exists:false}}];
+    const committed=await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:commit`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({transaction,writes})});
+    if(committed.ok)return{...record,verificationToken,amountInWords:fields.amountInWords||null};
+    const failure=await committed.json().catch(()=>({}));
+    if(committed.status!==409&&failure?.error?.status!=="ABORTED")throw new Error("Atomic IRPA document issuance failed: "+String(failure?.error?.message||committed.status).slice(0,240));
+  }
+  throw new Error("IRPA document issuance contention exceeded retry limit.");
+}
+
+export async function verifyIrpaDocumentToken(env,tokenValue) {
+  const token=String(tokenValue||"").trim();
+  if(!/^[a-f0-9]{64}$/.test(token))return null;
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+  const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  const project=getFirebaseProjectId(env),adminToken=await getFirestoreAdminAccessToken(env);
+  const response=await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${adminToken}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:"documents"}],where:{fieldFilter:{field:{fieldPath:"verificationTokenHash"},op:"EQUAL",value:{stringValue:hash}}},limit:1}})});
+  if(!response.ok)throw new Error("Unable to verify the IRPA document token.");
+  const rows=await response.json(),raw=rows.find(x=>x.document)?.document;
+  if(!raw)return null;
+  const data=firestoreDocumentToPlain(raw)||{};
+  return{valid:true,reference:data.reference||null,documentType:data.documentType||null,title:data.title||null,issuedAt:data.issuedAt||null,status:data.status||"ISSUED",registrationNumber:data.registrationNumber||null};
 }
 
 export async function allocateDocumentSequence(env,type,year) {
