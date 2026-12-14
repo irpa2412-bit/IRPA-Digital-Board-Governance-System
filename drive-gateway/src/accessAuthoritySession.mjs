@@ -8,7 +8,7 @@ export async function readAccessAuthoritySession(kv,uid,id,now=Date.now()){
  const expires=Date.parse(record.expiresAt||"");if(!Number.isFinite(expires)||expires<=now)return null;
  return record;
 }
-export function createAccessAuthoritySessionRoute({authenticateFirebaseRequest,verifyAuthority,json,corsHeaders,now=()=>new Date()}){
+export function createAccessAuthoritySessionRoute({authenticateFirebaseRequest,verifyAuthority,recordAudit,json,corsHeaders,now=()=>new Date()}){
  return async function accessAuthoritySessionRoute(request,env){
   let claims;try{claims=await authenticateFirebaseRequest(request,env)}catch{return json({ok:false,error:"Authentication is required.",reasonCode:"AUTHENTICATION_REQUIRED"},401,corsHeaders(request))}
   const uid=String(claims?.user_id||"").trim();if(!uid)return json({ok:false,error:"Authentication is required.",reasonCode:"AUTHENTICATION_REQUIRED"},401,corsHeaders(request));
@@ -23,7 +23,12 @@ export function createAccessAuthoritySessionRoute({authenticateFirebaseRequest,v
   if(!role||role.length>100)return json({ok:false,error:"The selected access authority is not supported.",reasonCode:"AUTHORITY_NOT_HELD"},403,corsHeaders(request));
   let verified;
   try{verified=await verifyAuthority(env,claims,role);if(!verified?.verified||String(verified.authorityRole||"").trim()!==role)throw Object.assign(new Error("Authority not held."),{reasonCode:"AUTHORITY_NOT_HELD",status:403});}
-  catch(error){const reasonCode=String(error?.reasonCode||"AUTHORITY_NOT_HELD");return json({ok:false,error:"The selected authority is not held by the authenticated account.",reasonCode},Number(error?.status)||403,corsHeaders(request))}
+  catch(error){
+   const reasonCode=String(error?.reasonCode||"AUTHORITY_NOT_HELD");
+   try{await recordAudit?.(env,claims,{action:"ACCESS_AUTHORITY_SELECTION_DENIED",reasonCode,authorityRole:role,occurredAt:now().toISOString()});}
+   catch{return json({ok:false,error:"The access-authority denial could not be audited.",reasonCode:"ACCESS_AUTHORITY_AUDIT_FAILED"},503,corsHeaders(request))}
+   return json({ok:false,error:"The selected authority is not held by the authenticated account.",reasonCode},Number(error?.status)||403,corsHeaders(request))
+  }
   let sessionId=id;
   if(sessionId&&!await readAccessAuthoritySession(env.DRIVE_KV,uid,sessionId,now().getTime()))return json({ok:false,error:"The access-authority session expired. Select your access authority first.",reasonCode:"ACCESS_AUTHORITY_REQUIRED"},409,corsHeaders(request));
   if(!sessionId)sessionId=Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,"0")).join("");
