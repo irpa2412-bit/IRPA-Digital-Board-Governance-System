@@ -30,7 +30,7 @@ test("production minified bundle completes authenticated Create Drive file with 
     if (isLocalApplicationRequest) return route.continue();
     const gatewayPath = url.pathname.replace(/^\/__irpa_gateway/, "");
     if (gatewayPath === "/api/documents/next-reference") {
-      gatewayCalls.push({ path: url.pathname, body: route.request().postDataJSON() });
+      gatewayCalls.push({ path: gatewayPath, body: route.request().postDataJSON() });
       const authorization = route.request().headers()["authorization"] || "";
       expect(authorization).toMatch(/^Bearer\s+/);
       userAuthorizationHeaders.push(authorization);
@@ -42,7 +42,7 @@ test("production minified bundle completes authenticated Create Drive file with 
     }
     if (gatewayPath === "/api/upload-controlled-document") {
       const body = route.request().postDataJSON();
-      gatewayCalls.push({ path: url.pathname, body });
+      gatewayCalls.push({ path: gatewayPath, body });
       const authorization = route.request().headers()["authorization"] || "";
       expect(authorization).toMatch(/^Bearer\s+/);
       userAuthorizationHeaders.push(authorization);
@@ -74,7 +74,7 @@ test("production minified bundle completes authenticated Create Drive file with 
     }
     if (gatewayPath === "/api/upload-controlled-document/register") {
       const body = route.request().postDataJSON();
-      gatewayCalls.push({ path: url.pathname, body });
+      gatewayCalls.push({ path: gatewayPath, body });
       const authorization = route.request().headers()["authorization"] || "";
       expect(authorization).toMatch(/^Bearer\s+/);
       userAuthorizationHeaders.push(authorization);
