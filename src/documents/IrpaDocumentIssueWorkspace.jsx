@@ -200,7 +200,6 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   <div style={{overflowX:"auto"}}><table><thead><tr><th>Reference</th><th>Type</th><th>Issued</th><th>Amount</th><th>Status</th><th>Approval</th>{isExecutiveDirector&&<th>Actions</th>}</tr></thead><tbody>{registerRows.map(row=><tr key={row.reference}><td>{row.reference}</td><td>{fieldLabel(row.documentType)}</td><td>{row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</td><td>{row.status||"—"}</td><td>{row.approvalStatus||"—"}</td>{isExecutiveDirector&&<td><div className="form-actions"><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||row.approvalStatus==="APPROVED"} onClick={()=>approveRegisterRow(row)}>{registerActionBusy===row.documentId?"Saving…":"Approve"}</button><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||!voidReason.trim()} onClick={()=>voidRegisterRow(row)}>Void</button></div></td>}</tr>)}</tbody></table></div>
   {!registerRows.length&&!registerError&&<p>No issued IRPA documents are recorded yet.</p>}
  </section>:null;
- if(isBoardSecretary)return registerPanel;
  return <><section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
