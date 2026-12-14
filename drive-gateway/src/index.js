@@ -473,7 +473,7 @@ async function createFeatureModuleContext(moduleName, env) {
     logger: console,
     driveHelpers: { getDriveAccessToken, driveFetch }
   }).storage;
-  const readableStoragePrefix = moduleName === "electronic-stamp" ? "executive-director-stamp/assets/" : null;
+  const readableStoragePrefix = moduleName === "electronic-stamp" ? "executive-director-stamp/images/" : null;
   const writableStoragePrefix = moduleName === "electronic-stamp" ? "electronic-stamp/versions/"
     : moduleName === "word-signing" ? "word-signing/versions/" : null;
   const storage = Object.freeze({
@@ -547,7 +547,8 @@ async function createFeatureModuleContext(moduleName, env) {
         const safeId = cleanId(id);
         if (!safeId) throw new Error("A valid audit event ID is required.");
         const token = await getAdminToken();
-        return updateFirestoreDocument(env, "audit/" + safeId, token, fields, Object.keys(fields || {}));
+        const auditCollection = moduleName === "word-signing" ? "wordSigning_audit" : "stampVersions_audit";
+        return updateFirestoreDocument(env, auditCollection + "/" + safeId, token, fields, Object.keys(fields || {}));
       }
     }),
     mailer: Object.freeze({
