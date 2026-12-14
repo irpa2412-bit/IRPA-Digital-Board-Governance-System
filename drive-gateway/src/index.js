@@ -31,7 +31,7 @@ import { resolveSmtpConfiguration } from "./smtpConfig.mjs";
 
 import { route as esignRoute } from "./router.mjs";
 import { maskEmailForConfirmation, formatEmailLinkExpiryEAT } from "./emailSigning/index.mjs";
-import { buildEsignContext, EsignRecordDurableObject } from "./esignContext.mjs";
+import { buildEsignContext, EsignRecordDurableObject, readAccessAuthoritySession, writeAccessAuthoritySession } from "./esignContext.mjs";
 import { verifyCanonicalSignatureEnvelope as verifyCanonicalSignatureEnvelopeRecord } from "./canonicalSignatureVerification.mjs";
 import { isCurrentSigningAuthorityRecord } from "./signingAuthorityPolicy.mjs";
 import { assertActiveVerifiedFirebaseIdentity } from "./stampIdentityAuthorization.mjs";
@@ -571,10 +571,12 @@ async function createFeatureModuleContext(moduleName, env) {
       return { ...identity, ...authority };
     },
     verifyStampSessionAuthority: async (user, sessionId) => {
-      if (!env.DRIVE_KV || !/^[A-Za-z0-9_-]{16,80}$/.test(String(sessionId || ""))) return null;
-      const raw = await env.DRIVE_KV.get("irpa:access-authority-session:" + user.uid + ":" + sessionId);
-      if (!raw) return null;
-      try { const record = JSON.parse(raw); return record?.uid === user.uid ? record : null; } catch { return null; }
+      try {
+        const record = await readAccessAuthoritySession(env, user.uid, sessionId);
+        return record?.uid === user.uid && record?.pending !== true ? record : null;
+      } catch {
+        return null;
+      }
     }
   });
 }
@@ -590,10 +592,17 @@ async function registerAccessAuthoritySession(request, env) {
   if (!/^[A-Za-z0-9_-]{16,80}$/.test(sessionId) || !requestedRole) {
     return Response.json({ ok: false, error: "A valid session and selected access authority are required." }, { status: 400, headers: corsHeaders(request) });
   }
-  if (!env.DRIVE_KV) return Response.json({ ok: false, error: "Session authority storage is unavailable." }, { status: 503, headers: corsHeaders(request) });
+  if (!env.ESIGN_DO) return Response.json({ ok: false, error: "Strongly consistent session authority storage is unavailable." }, { status: 503, headers: corsHeaders(request) });
   const user = { uid: claims.user_id, token: claims.token, email: claims.email || "", emailVerified: claims.firebaseClaims?.emailVerified === true, firebaseClaims: claims.firebaseClaims || {} };
-  const sessionKey = "irpa:access-authority-session:" + user.uid + ":" + sessionId;
-  await env.DRIVE_KV.put(sessionKey, JSON.stringify({ uid: user.uid, authorityRole: null, pending: true, selectedAt: new Date().toISOString() }), { expirationTtl: 28800 });
+  const sessionExpiry = Date.now() + 28800 * 1000;
+  try {
+    await writeAccessAuthoritySession(env, user.uid, sessionId, {
+      uid: user.uid, sessionId, authorityRole: null, pending: true,
+      selectedAt: new Date().toISOString(), expiresAtMs: sessionExpiry
+    });
+  } catch {
+    return Response.json({ ok: false, error: "Strongly consistent session authority storage is unavailable." }, { status: 503, headers: corsHeaders(request) });
+  }
   let resolved;
   try {
     await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
@@ -616,8 +625,15 @@ async function registerAccessAuthoritySession(request, env) {
     }
   }
   catch { return Response.json({ ok: false, error: "The selected access authority is not registered to this authenticated account." }, { status: 403, headers: corsHeaders(request) }); }
-  const record = { uid: user.uid, authorityRole: resolved.authorityRole, selectedAt: new Date().toISOString() };
-  await env.DRIVE_KV.put(sessionKey, JSON.stringify(record), { expirationTtl: 28800 });
+  const record = {
+    uid: user.uid, sessionId, authorityRole: resolved.authorityRole, pending: false,
+    selectedAt: new Date().toISOString(), expiresAtMs: sessionExpiry
+  };
+  try {
+    await writeAccessAuthoritySession(env, user.uid, sessionId, record);
+  } catch {
+    return Response.json({ ok: false, error: "Strongly consistent session authority storage is unavailable." }, { status: 503, headers: corsHeaders(request) });
+  }
   return Response.json({ ok: true, authorityRole: record.authorityRole, expiresInSeconds: 28800 }, { status: 200, headers: corsHeaders(request) });
 }
 
