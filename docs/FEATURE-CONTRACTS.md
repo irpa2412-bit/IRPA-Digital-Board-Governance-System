@@ -40,12 +40,15 @@ The dispatcher creates one context only after a module's flag is enabled. It wra
   - `authenticate(request)`: existing Gateway Firebase token verification and activated-user check.
   - `verifyExecutiveDirector(user)`: existing corrected Gateway authority resolver; modules must call this for ED-only actions. It is not a local role-policy implementation.
   - `firestore`: collection-limited read/list/create/update only for the three declared `stampVersions_*` collections.
-  - `storage.get(path, id)`: read an existing stamp image only when the path is under `executive-director-stamp/assets/`.
+  - `storage.get(path, id)`: read an existing stamp image only when the path is under `executive-director-stamp/images/`.
   - `storage.put`: write new stamped-version objects only under `electronic-stamp/versions/`.
   - `audit.write`: append/update through the existing Gateway Firestore writer to the canonical `audit` collection.
   - `mailer.sendInvitation`: existing Gateway invitation mailer.
+  - `signedDocuments.readCompletedPdf(envelopeId, user)`: Gateway-verified completed PDF read; requires a valid ED authority check, canonical signature seal, completion chain and SHA-256 verification. The module receives bytes read-only.
+  - `stampImages.readEnabled(user)`: Gateway-verified enabled ED stamp image and saved ink derivative with SHA-256 verification; the module cannot read the Administrative Profiles collection directly.
+  - `myDocuments.createStampedVersionRecord(record, user)`: controlled create-only capability for a new owner-scoped `documents` record keyed by envelope ID and version number; no general `documents` collection access is exposed.
   - `clock()` and `id()`: Gateway runtime date and cryptographic UUID helpers.
-- Explicitly not granted: storage deletion, Firestore deletion, writes to the existing Administrative Profiles stamp-image path, access to the legacy `documents` or `stampAudit` collections, direct environment access, secrets, or arbitrary Gateway routes.
+- Explicitly not granted: storage deletion, Firestore deletion, writes to the existing Administrative Profiles stamp-image path, direct `documents` collection access (only the scoped My Documents creation capability above), access to the legacy `stampAudit` collection, direct environment access, secrets, or arbitrary Gateway routes.
 
 ## Dispatcher invariants
 
