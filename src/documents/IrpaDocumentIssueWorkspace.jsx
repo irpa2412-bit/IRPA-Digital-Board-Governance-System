@@ -94,15 +94,17 @@ export default function IrpaDocumentIssueWorkspace({portal}){
  const [registerRows,setRegisterRows]=useState([]);
  const [registerSummary,setRegisterSummary]=useState(null);
  const [registerBusy,setRegisterBusy]=useState(false);
+ const [registerActionBusy,setRegisterActionBusy]=useState("");
  const [registerError,setRegisterError]=useState("");
  const isExecutiveDirector=activeAuthority==="Executive Director";
  const isBoardSecretary=portal==="Documents Portal"&&activeAuthority==="Board Secretary";
+ const canViewRegister=portal==="Documents Portal"&&(isExecutiveDirector||isBoardSecretary);
  useEffect(()=>{
-  if(!isBoardSecretary)return;
+  if(!canViewRegister)return;
   let active=true;
   listIssuedIrpaDocumentRegister().then(result=>{if(active){setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);setRegisterError("");}}).catch(err=>{if(active)setRegisterError(err?.message||"The Board Secretary register could not be loaded.");});
   return()=>{active=false;};
- },[isBoardSecretary]);
+ },[canViewRegister]);
 
  const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setMessage("");setError("");};
  const setField=(key,value)=>setValues(old=>({...old,[key]:value}));
@@ -132,6 +134,20 @@ export default function IrpaDocumentIssueWorkspace({portal}){
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),anchor=document.createElement("a");
   anchor.href=url;anchor.download="IRPA-issued-document-register.csv";document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
  };
+ const approveRegisterRow=async row=>{
+  if(!row?.documentId)return;
+  setRegisterActionBusy(row.documentId);setRegisterError("");
+  try{await approveIssuedIrpaDocument(row.documentId);await refreshRegister();}
+  catch(err){setRegisterError(err?.message||"The document could not be approved.");}
+  finally{setRegisterActionBusy("");}
+ };
+ const voidRegisterRow=async row=>{
+  if(!row?.documentId||!voidReason.trim())return;
+  setRegisterActionBusy(row.documentId);setRegisterError("");
+  try{await voidIssuedIrpaDocument(row.documentId,voidReason);setVoidReason("");await refreshRegister();}
+  catch(err){setRegisterError(err?.message||"The document could not be voided.");}
+  finally{setRegisterActionBusy("");}
+ };
  const approveIssued=async()=>{
   if(!issued?.documentId)return;
   setBusy(true);setError("");setMessage("");
@@ -158,16 +174,18 @@ export default function IrpaDocumentIssueWorkspace({portal}){
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
  };
  if(!isExecutiveDirector&&!isBoardSecretary)return null;
- if(isBoardSecretary)return <section className="panel" style={{marginBottom:14}}>
-  <span className="eyebrow">BOARD SECRETARY · GOVERNANCE REGISTER</span>
+ const registerPanel=canViewRegister?<section className="panel" style={{marginBottom:14}}>
+  <span className="eyebrow">{isBoardSecretary?"BOARD SECRETARY · GOVERNANCE REGISTER":"EXECUTIVE DIRECTOR · ISSUED DOCUMENT CONTROL"}</span>
   <h3 style={{margin:"5px 0"}}>IRPA Issued Document Register</h3>
-  <p className="panel-description">Read-only register and report. The Gateway returns only document reference, type, issue date, amount, currency and status fields.</p>
+  <p className="panel-description">{isBoardSecretary?"Read-only register and report. The Gateway returns only document reference, type, issue date, amount, currency and status fields.":"Review issued records, approve completed PDFs, or void a record with a reason. All actions are checked and audited by the Gateway."}</p>
   <div className="form-actions"><button type="button" onClick={refreshRegister} disabled={registerBusy}>{registerBusy?"Refreshing…":"Refresh register"}</button><button type="button" onClick={exportRegister} disabled={!registerRows.length}>Export CSV report</button></div>
+  {isExecutiveDirector&&<div className="form-field"><label>Reason for voiding a selected record</label><input value={voidReason} onChange={event=>setVoidReason(event.target.value)} placeholder="Required for a void action" /></div>}
   {registerError&&<div className="error-message action-feedback" role="alert">{registerError}</div>}
   {registerSummary&&<p role="status">Records: {registerSummary.total||0} · {Object.entries(registerSummary.byStatus||{}).map(([status,count])=>status+" "+count).join(" · ")}</p>}
-  <div style={{overflowX:"auto"}}><table><thead><tr><th>Reference</th><th>Type</th><th>Issued</th><th>Amount</th><th>Status</th><th>Approval</th></tr></thead><tbody>{registerRows.map(row=><tr key={row.reference}><td>{row.reference}</td><td>{fieldLabel(row.documentType)}</td><td>{row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</td><td>{row.status||"—"}</td><td>{row.approvalStatus||"—"}</td></tr>)}</tbody></table></div>
+  <div style={{overflowX:"auto"}}><table><thead><tr><th>Reference</th><th>Type</th><th>Issued</th><th>Amount</th><th>Status</th><th>Approval</th>{isExecutiveDirector&&<th>Actions</th>}</tr></thead><tbody>{registerRows.map(row=><tr key={row.reference}><td>{row.reference}</td><td>{fieldLabel(row.documentType)}</td><td>{row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</td><td>{row.status||"—"}</td><td>{row.approvalStatus||"—"}</td>{isExecutiveDirector&&<td><div className="form-actions"><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||row.approvalStatus==="APPROVED"} onClick={()=>approveRegisterRow(row)}>{registerActionBusy===row.documentId?"Saving…":"Approve"}</button><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||!voidReason.trim()} onClick={()=>voidRegisterRow(row)}>Void</button></div></td>}</tr>)}</tbody></table></div>
   {!registerRows.length&&!registerError&&<p>No issued IRPA documents are recorded yet.</p>}
- </section>;
+ </section>:null;
+ if(isBoardSecretary)return registerPanel;
  return <section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
@@ -188,5 +206,5 @@ export default function IrpaDocumentIssueWorkspace({portal}){
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {pendingIssue&&<div className="auth-message" style={{marginTop:10}}><strong>PDF archive pending</strong><p>Reference: {pendingIssue.result.reference}. The number is reserved and the record is not marked issued until the PDF is archived.</p><button type="button" disabled={busy} onClick={()=>archivePending(pendingIssue)}>{busy?"Archiving…":"Retry PDF archive"}</button></div>}
   {issued&&<div className="auth-message" style={{marginTop:10}}><strong>Issued record</strong><p>Reference: {issued.reference}</p><p>Status: {issued.status}</p><p>Verification URL: {issued.verificationUrl}</p><p>Approval: {issued.approvalStatus||"PENDING"}</p>{issued.status!=="VOID"&&<div className="form-actions"><button type="button" disabled={busy||issued.approvalStatus==="APPROVED"} onClick={approveIssued}>{busy?"Saving…":"Approve document"}</button><input aria-label="Reason for voiding document" value={voidReason} onChange={event=>setVoidReason(event.target.value)} placeholder="Reason required to void" /><button type="button" disabled={busy||!voidReason.trim()} onClick={voidIssued}>Void document</button></div>}</div>}
- </section>;
+ </section>{registerPanel&&<>{registerPanel}</>}</>;
 }
