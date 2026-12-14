@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createEnvelope} from "../src/signing.mjs";
+import {assertOwnerSigningSessionCurrent} from "../src/accessAuthoritySession.mjs";
 import {memoryMeta,memoryStorage} from "../src/adapters.mjs";
 import {sha256Hex} from "../src/util.mjs";
 
@@ -61,4 +62,11 @@ test("production envelope creation fails closed without a Gateway authority sess
  state.ctx.env={IRPA_ENVIRONMENT:"production",DRIVE_MOCK:"false"};
  state.ctx.getAccessAuthoritySession=async()=>null;
  await assert.rejects(()=>create(state,"Untrusted title"),error=>error.status===403&&error.code==="ACCESS_AUTHORITY_REQUIRED");
+});
+
+test("an open owner signing screen is blocked when the authority session revision changes",()=>{
+ const original={authorityRole:"Executive Director",revision:"rev-ed"};
+ const switched={authorityRole:"Board Secretary",revision:"rev-bs"};
+ assert.throws(()=>assertOwnerSigningSessionCurrent(original,switched),error=>error.status===409&&error.code==="ACCESS_AUTHORITY_CHANGED"&&/Reload the signing screen/.test(error.message));
+ assert.equal(assertOwnerSigningSessionCurrent(original,original),true);
 });
