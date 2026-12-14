@@ -85,9 +85,10 @@ test("activated registrations from both identity registers are eligible for revi
  assert.match(auth,/recordOrigin\|\|"PRODUCTION"/);
 });
 test("ambiguous Research Director title remains unresolved and cannot grant research-authority navigation",()=>{
- assert.match(app,/UNRESOLVED_ROLE_TITLES=\[[^;]*"Research Director"/);
- assert.match(app,/RESEARCH_AUTHORITY_ROLES=\[[^;]*"Director Research"/);
- assert.doesNotMatch(app,/RESEARCH_AUTHORITY_ROLES=\[[^;]*"Research Director"/);
+ const researchDirector=resolveAuthorityRegistryEntry("Research Director");
+ assert.ok(!researchDirector||researchDirector.capabilities.length===0);
+ assert.equal(authorityHasCapability("Research Director","research-portal"),false);
+ assert.match(app,/const research=authorityHasCapability\(selected,"research-portal"\)/);
  assert.doesNotMatch(read("../src/firebase/authorizationWorkflow.js"),/"Research Director"/);
 });;
 
