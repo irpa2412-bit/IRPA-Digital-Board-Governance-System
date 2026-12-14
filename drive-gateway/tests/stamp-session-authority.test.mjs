@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { authorizeStampUser } from "../src/stampAudit.mjs";
+import { EsignRecordDurableObject, readAccessAuthoritySession, writeAccessAuthoritySession } from "../src/esignContext.mjs";
 
 const ed = { uid: "dual-role-ed", role: "Executive Director", roles: ["Executive Director", "Board Secretary"], emailVerified: true };
 const secretary = { uid: "secretary-only", role: "Board Secretary", roles: ["Board Secretary"], emailVerified: true };
@@ -94,3 +95,58 @@ test("stamp UI derives visibility only from the current selected authority and o
   const stampPanel = ui.slice(start, end > start ? end : undefined);
   assert.doesNotMatch(stampPanel, /Board Secretary|Select (?:an )?authority|authority selector|<select[^>]*(?:authority|role)/i);
 });
+
+class MemoryDurableObjectNamespace {
+  constructor() { this.instances = new Map(); }
+  idFromName(name) { return name; }
+  get(id) {
+    if (!this.instances.has(id)) {
+      const records = new Map();
+      const state = {
+        storage: {
+          get: async key => records.get(key),
+          put: async (key, value) => { records.set(key, structuredClone(value)); },
+          delete: async key => records.delete(key)
+        },
+        blockConcurrencyWhile: callback => callback()
+      };
+      this.instances.set(id, new EsignRecordDurableObject(state, {}));
+    }
+    const instance = this.instances.get(id);
+    return { fetch: (url, init) => instance.fetch(new Request(url, init)) };
+  }
+}
+
+test("strongly consistent ESIGN_DO session store applies authority switches on the very next read", async () => {
+  const env = { ESIGN_DO: new MemoryDurableObjectNamespace() };
+  const uid = "dual-role-ed";
+  const sessionId = "session-1234567890";
+  const expiresAtMs = Date.now() + 60_000;
+  const write = authorityRole => writeAccessAuthoritySession(env, uid, sessionId, {
+    uid, sessionId, authorityRole, pending: false,
+    selectedAt: new Date().toISOString(), expiresAtMs
+  });
+
+  await write("Executive Director");
+  let current = await readAccessAuthoritySession(env, uid, sessionId);
+  assert.equal(current.authorityRole, "Executive Director");
+  assert.equal(current.version, 1);
+
+  await write("Board Secretary");
+  current = await readAccessAuthoritySession(env, uid, sessionId);
+  assert.equal(current.authorityRole, "Board Secretary");
+  assert.equal(current.version, 2);
+
+  await write("Executive Director");
+  current = await readAccessAuthoritySession(env, uid, sessionId);
+  assert.equal(current.authorityRole, "Executive Director");
+  assert.equal(current.version, 3);
+});
+
+test("stamp session authority no longer reads or writes its selected role through eventually consistent KV", async () => {
+  const gateway = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(gateway, /readAccessAuthoritySession\(env, user\.uid, sessionId\)/);
+  assert.match(gateway, /writeAccessAuthoritySession\(env, user\.uid, sessionId,/);
+  assert.doesNotMatch(gateway, /DRIVE_KV\.(?:get|put)\(["']irpa:access-authority-session:/);
+});
+
