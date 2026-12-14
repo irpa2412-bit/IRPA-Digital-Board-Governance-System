@@ -8,5 +8,6 @@
   "firestoreRulesDeployment": false,
   "productionDataMutation": false,
   "gatewayAndFrontendRollbackRequired": true,
-  "documentIssuanceModuleEnabled": true
+  "documentIssuanceModuleEnabled": true,
+  "releaseRequestId": "PR1191-960b895f-20261214"
 }
