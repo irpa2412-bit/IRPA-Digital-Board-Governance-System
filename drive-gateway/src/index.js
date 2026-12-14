@@ -473,10 +473,12 @@ async function createFeatureModuleContext(moduleName, env) {
     logger: console,
     driveHelpers: { getDriveAccessToken, driveFetch }
   }).storage;
-  const allowedStoragePrefix = moduleName === "electronic-stamp" ? "executive-director-stamp/image/" : null;
+  const readableStoragePrefix = moduleName === "electronic-stamp" ? "executive-director-stamp/assets/" : null;
+  const writableStoragePrefix = moduleName === "electronic-stamp" ? "electronic-stamp/versions/"
+    : moduleName === "word-signing" ? "word-signing/versions/" : null;
   const storage = Object.freeze({
-    async get({ id, path } = {}) {
-      if (!allowedStoragePrefix || !String(path || "").startsWith(allowedStoragePrefix) || !String(id || "").trim()) {
+    async get(path, id) {
+      if (!readableStoragePrefix || !String(path || "").startsWith(readableStoragePrefix) || !String(id || "").trim()) {
         const error = new Error("Feature module storage read is not declared.");
         error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
         error.status = 403;
@@ -485,7 +487,7 @@ async function createFeatureModuleContext(moduleName, env) {
       return storageContext.get(String(id));
     },
     async put(item) {
-      if (!allowedStoragePrefix || !String(item?.path || "").startsWith(allowedStoragePrefix)) {
+      if (!writableStoragePrefix || !String(item?.path || "").startsWith(writableStoragePrefix)) {
         const error = new Error("Feature module storage write is not declared.");
         error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
         error.status = 403;
