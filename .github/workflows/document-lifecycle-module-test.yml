@@ -87,7 +87,7 @@ jobs:
         working-directory: drive-gateway
         run: node --test tests/document-policy.test.mjs tests/document-lifecycle-router.test.mjs tests/document-lifecycle-multipart.test.mjs
       - name: IRPA document forms, amount wording and QR verification tests
-        run: npm run test:irpa-documents
+        run: npm run test:irpa-document-release
       - name: Gateway entrypoint and QR encoder syntax
         run: |
           node --check drive-gateway/src/index.js
