@@ -1,5 +1,5 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, documentAuthorityAllows, documentIssueAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, documentAuthorityAllows, documentIssueAllowed, documentAuthorizedRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -263,7 +263,7 @@ export function createDocumentLifecycleRouter(deps) {
         }
       }
       if(fields.periodStart&&fields.periodEnd&&fields.periodEnd<fields.periodStart)return deps.json({ok:false,error:"The reporting period end date cannot precede its start date."},400,deps.corsHeaders(request));
-      const classification=fields.classification===undefined?"Internal":clean(fields.classification);
+      const classification=fields.classification===undefined?(spec.issueScope==="ALL_IRPA_USERS"?"Internal":"Confidential"):clean(fields.classification);
       if(!CLASSIFICATIONS.has(classification))return deps.json({ok:false,error:"Invalid document classification."},400,deps.corsHeaders(request));
       const linkedSources={
         REQUEST_FOR_QUOTATION:[{field:"procurementRequestReference",type:"PROCUREMENT_REQUEST"}],
