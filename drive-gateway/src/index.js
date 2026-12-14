@@ -111,6 +111,7 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   allocateDocumentSequence: (env,type,year) => allocateDocumentSequence(env,type,year),
   issueIrpaDocument: (env,input) => issueIrpaDocumentTransaction(env,input),
   verifyIrpaDocument: (env,token) => verifyIrpaDocumentToken(env,token),
+  findIrpaDocumentByReference: (env,reference) => findIrpaDocumentByReference(env,reference),
   allowedContentTypes: ALLOWED_CONTENT_TYPES,
   authenticateFirebaseRequest,
   getFirestoreDocument,
@@ -4441,6 +4442,16 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
     if(committed.status!==409&&failure?.error?.status!=="ABORTED")throw new Error("Atomic IRPA document issuance failed: "+String(failure?.error?.message||committed.status).slice(0,240));
   }
   throw new Error("IRPA document issuance contention exceeded retry limit.");
+}
+
+export async function findIrpaDocumentByReference(env,reference) {
+  const value=String(reference||"").trim();
+  if(!/^IRPA-[A-Z0-9_]+-\\d{4}-\\d{6}$/.test(value))return null;
+  const project=getFirebaseProjectId(env),token=await getFirestoreAdminAccessToken(env);
+  const response=await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:"documents"}],where:{fieldFilter:{field:{fieldPath:"reference"},op:"EQUAL",value:{stringValue:value}}},limit:1}})});
+  if(!response.ok)throw new Error("Unable to validate the linked IRPA document reference.");
+  const rows=await response.json(),raw=rows.find(x=>x.document)?.document;
+  return raw?firestoreDocumentToPlain(raw):null;
 }
 
 export async function verifyIrpaDocumentToken(env,tokenValue) {
