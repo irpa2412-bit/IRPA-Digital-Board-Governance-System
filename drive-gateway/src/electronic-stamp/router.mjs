@@ -1,4 +1,5 @@
 import { stampPdf, sha256 } from "../stampCore.mjs";
+import { normalizeGatewayAuthority } from "../signatureAuthority.mjs";
 
 const VERSION_COLLECTION = "stampVersions_versions";
 const ENVELOPE_COLLECTION = "stampVersions_envelopes";
@@ -131,7 +132,9 @@ async function writeAudit(context, version, action, user) {
     stampedSha256: version.stampedSha256,
     stampImageSha256: version.stampImageSha256 || null,
     position: version.position || null,
-    occurredAt: version.createdAt
+    occurredAt: version.createdAt,
+    occurredAtEAT: new Date(new Date(version.createdAt).getTime() + 3 * 60 * 60 * 1000).toISOString().replace("Z", "+03:00"),
+    timezone: "Africa/Dar_es_Salaam"
   };
   const matches = existing => Boolean(existing) && Object.entries(fields).every(([key, value]) =>
     JSON.stringify(existing[key] ?? null) === JSON.stringify(value ?? null)
@@ -355,9 +358,32 @@ async function restoreStamp(context, envelopeId, request, user) {
   return json(201, { ok: true, idempotent: false, restored: true, version });
 }
 
+async function downloadVersion(context, envelopeId, versionId) {
+  const version = await context.firestore.get(VERSION_COLLECTION, versionId);
+  if (!version || version.envelopeId !== envelopeId) {
+    throw error(404, "The stamped document version was not found for this owner.", "STAMP_VERSION_NOT_FOUND");
+  }
+  const bytes = await context.storage.get("electronic-stamp/versions/", version.storageId);
+  if (!(bytes instanceof Uint8Array) || !bytes.length ||
+      await sha256(bytes) !== String(version.stampedSha256 || "").toLowerCase()) {
+    throw error(409, "The stored stamped PDF failed SHA-256 verification.", "STAMP_VERSION_DOWNLOAD_HASH_MISMATCH");
+  }
+  const fileName = String(version.fileName || ("stamped-" + versionId + ".pdf")).replace(/[\\r\\n"]/g, "_");
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      "content-type": "application/pdf",
+      "content-disposition": 'attachment; filename="' + fileName + '"',
+      "cache-control": "no-store",
+      "x-irpa-stamp-sha256": version.stampedSha256
+    }
+  });
+}
+
 export async function handleElectronicStampRoute(request, context) {
   if (!context || typeof context.authenticate !== "function" ||
       typeof context.verifyExecutiveDirector !== "function" ||
+      typeof context.verifyStampSessionAuthority !== "function" ||
       typeof context.firestore?.get !== "function" ||
       typeof context.firestore?.list !== "function" ||
       typeof context.firestore?.create !== "function" ||
@@ -373,13 +399,21 @@ export async function handleElectronicStampRoute(request, context) {
   }
   try {
     const user = await context.authenticate(request);
+    const sessionId = clean(request.headers.get("x-irpa-access-session") || request.headers.get("x-irpa-session-id"));
+    if (!sessionId) throw error(403, "Select Executive Director access authority before using the electronic stamp.", "STAMP_ED_AUTHORITY_REQUIRED");
+    const session = await context.verifyStampSessionAuthority(user, sessionId);
+    if (normalizeGatewayAuthority(session?.authorityRole) !== "executive director") {
+      throw error(403, "The active access-authority session is not Executive Director.", "STAMP_ED_AUTHORITY_REQUIRED");
+    }
     const authority = await context.verifyExecutiveDirector(user);
-    if (authority?.verified !== true) throw error(403, "Executive Director authority is required.", "ED_AUTHORITY_REQUIRED");
+    if (authority?.verified !== true) throw error(403, "Executive Director identity and authority could not be verified.", "ED_AUTHORITY_REQUIRED");
     const { pathname } = new URL(request.url);
-    const match = pathname.match(/^\/api\/electronic-stamp\/envelopes\/([A-Za-z0-9_-]{3,120})(?:\/(apply|preview|remove|versions))?$/);
+    const match = pathname.match(/^\/api\/electronic-stamp\/envelopes\/([A-Za-z0-9_-]{3,120})(?:\/(apply|preview|remove|versions)(?:\/([A-Za-z0-9_-]{3,120})\/download)?)?$/);
     if (!match) return json(404, { ok: false, error: "Electronic stamp route not found." });
     const envelopeId = match[1];
     const action = match[2] || "versions";
+    const versionId = match[3] || "";
+    if (action === "versions" && versionId && request.method === "GET") return await downloadVersion(context, envelopeId, versionId);
     if (action === "versions" && request.method === "GET") {
       const rows = await getVersions(context, envelopeId);
       return json(200, { ok: true, envelopeId, versions: rows });

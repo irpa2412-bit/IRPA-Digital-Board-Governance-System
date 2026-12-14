@@ -1,9 +1,10 @@
 import{createSignatureEnvelopeViaGateway}from"../firebase/signatureEnvelopeCreation";
-import React,{useEffect,useMemo,useRef,useState}from"react";
+import React,{useCallback,useEffect,useMemo,useRef,useState}from"react";
 import"../styles/signature-portal.css";
-import{getCurrentEmployeeProfile,getCurrentMemberProfile,getCurrentSigningAuthorityRegisterEntries,getControlledDocumentsForSigning,getRecords}from"../firebase/data";
+import{getCurrentEmployeeProfile,getCurrentMemberProfile,getCurrentSigningAuthorityRegisterEntries,getControlledDocumentsForSigning,getRecords,getAccessAuthoritySession}from"../firebase/data";
 import{createGatewaySignatureEnvelope,voidGatewaySignatureEnvelope,downloadControlledDocumentBytes,downloadDriveBytes,downloadSignatureBytes,resendFailedGatewaySignatureInvitations,getGatewaySignatureEnvelopeStatus,retryGatewaySignatureDistribution,fetchGatewayCompletedDocument,resendGatewayEmailInvitation,revokeGatewayEmailInvitation}from"../firebase/signatureStorage";
 import{auth}from"../firebase/config";
+import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{resolveExpectedIntegrity,hasIntegrityMismatch,sha256Hex as signatureSha256}from"../utils/documentIntegrity.mjs";
 import{getMySignerIdentity}from"../firebase/signerIdentity";
 import{createCompletionCertificate,attachGatewayEmailLinkEnvelope,getMySignatureProfile,getSignatureEnvelope,getSignatureEnvelopes,getMySignedDocuments,downloadMySignedDocumentCopy,deleteMySignedDocumentCopy,saveMySignatureProfile,saveSignatureWorkflowDraft,finalizeSignatureWorkflowDraft,startSignatureWorkflow,revokeSignatureApplication,migrateExistingSignatureProfile}from"../firebase/signaturePlatform";
@@ -20,6 +21,180 @@ import*as pdfjsLib from"pdfjs-dist";
 import PdfWorker from"pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
 
 pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
+
+const clean = value => String(value ?? "").trim();
+const requestId = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
+
+function ElectronicStampWorkspace({ envelopeId, title = "Completed signed document" }) {
+  const [isExecutiveDirector, setIsExecutiveDirector] = useState(false);
+  const [authorityChecked, setAuthorityChecked] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [versions, setVersions] = useState([]);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [placement, setPlacement] = useState({ page: 1, x: 36, y: 36, width: 120, height: 48, rotation: 0, opacity: 1 });
+
+  useEffect(() => {
+    let active = true;
+    const checkAuthority = async () => {
+      try {
+        const session = await getAccessAuthoritySession();
+        if (active) setIsExecutiveDirector(session?.authorityRole === "Executive Director");
+      } catch {
+        if (active) setIsExecutiveDirector(false);
+      } finally {
+        if (active) setAuthorityChecked(true);
+      }
+    };
+    void checkAuthority();
+    window.addEventListener("focus", checkAuthority);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", checkAuthority);
+    };
+  }, []);
+
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  const request = useCallback(async (action, { method = "GET", body, pdf = false } = {}) => {
+    if (!auth.currentUser) throw new Error("Sign in again before using the Executive Director electronic stamp.");
+    if (!clean(envelopeId)) throw new Error("This completed document has no Gateway envelope reference.");
+    const gateway = clean(getGoogleDriveGatewayUrl()).replace(/\/$/, "");
+    if (!gateway) throw new Error("The production Gateway URL is not configured.");
+    const token = await auth.currentUser.getIdToken();
+    let accessSession = "";
+    try { accessSession = clean(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")); } catch {}
+    const response = await fetch(
+      gateway + "/api/electronic-stamp/envelopes/" + encodeURIComponent(envelopeId) + (action ? "/" + action : ""),
+      {
+        method,
+        headers: {
+          Authorization: "Bearer " + token,
+          Accept: pdf ? "application/pdf" : "application/json",
+          ...(accessSession ? { "x-irpa-access-session": accessSession } : {}),
+          ...(body !== undefined ? { "Content-Type": "application/json" } : {})
+        },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        cache: "no-store"
+      }
+    );
+    if (!response.ok) {
+      const result = pdf ? {} : await response.json().catch(() => ({}));
+      const failure = new Error(result.error || ("Electronic stamp request failed (HTTP " + response.status + ")."));
+      failure.status = response.status;
+      failure.code = result.code || "ELECTRONIC_STAMP_REQUEST_FAILED";
+      throw failure;
+    }
+    return pdf ? response.blob() : response.json();
+  }, [envelopeId]);
+
+  const refreshVersions = useCallback(async () => {
+    const result = await request("versions");
+    if (result?.ok !== true || !Array.isArray(result.versions)) throw new Error("The Gateway returned an invalid stamp-version register.");
+    setVersions(result.versions.slice().sort((a, b) => Number(b.versionNumber || 0) - Number(a.versionNumber || 0)));
+  }, [request]);
+
+  const openPreview = async () => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const blob = await request("preview", { method: "POST", body: placement, pdf: true });
+      const url = URL.createObjectURL(blob);
+      setPreviewUrl(previous => { if (previous) URL.revokeObjectURL(previous); return url; });
+      setMessage("Preview generated. No document version, My Documents record or audit event has been written.");
+    } catch (failure) {
+      setError(failure?.message || "Unable to generate the stamp preview.");
+    } finally { setBusy(false); }
+  };
+
+  const downloadVersion = async version => {
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const blob = await request("versions/" + encodeURIComponent(version.versionId) + "/download", { pdf: true });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = version.fileName || ("IRPA-stamped-" + version.versionId + ".pdf");
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setMessage("Downloaded version " + version.versionNumber + ". The Gateway verified its SHA-256 before delivery.");
+    } catch (failure) {
+      setError(failure?.message || "Unable to download the stamped document version.");
+    } finally { setBusy(false); }
+  };
+
+  const applyStamp = async () => {
+    if (!window.confirm("Apply the Executive Director's saved stamp to this completed signed PDF? A new immutable version, My Documents record and audit event will be created. The signed original will remain preserved.")) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await request("apply", { method: "POST", body: { ...placement, requestId: requestId() } });
+      if (result?.ok !== true || !result.version?.versionId) throw new Error("The Gateway did not confirm a completed stamp version.");
+      await refreshVersions();
+      setMessage("Stamp applied and SHA-256 read-back verified. Version " + result.version.versionNumber + " has been recorded in My Documents and the audit trail.");
+      setPreviewUrl(previous => { if (previous) URL.revokeObjectURL(previous); return ""; });
+    } catch (failure) {
+      setError(failure?.message || "The stamp could not be applied.");
+    } finally { setBusy(false); }
+  };
+
+  const restoreOriginal = async () => {
+    if (!window.confirm("Restore the verified original signed PDF as a new version? The stamped version will remain preserved in the version history.")) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const result = await request("remove", { method: "POST", body: { requestId: requestId() } });
+      if (result?.ok !== true || result?.restored !== true) throw new Error("The Gateway did not confirm restoration of the signed original.");
+      await refreshVersions();
+      setMessage("Original signed PDF restored as version " + result.version.versionNumber + ". The prior stamped version remains preserved.");
+      setPreviewUrl(previous => { if (previous) URL.revokeObjectURL(previous); return ""; });
+    } catch (failure) {
+      setError(failure?.message || "Unable to restore the original signed PDF.");
+    } finally { setBusy(false); }
+  };
+
+  if (!authorityChecked || !isExecutiveDirector || !envelopeId) return null;
+
+  return <section className="panel electronic-stamp-workspace" style={{ marginTop: 12, border: "1px solid var(--border-color, #cbd5e1)" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+      <div><span className="eyebrow">EXECUTIVE DIRECTOR · ELECTRONIC STAMP</span><h4 style={{ margin: "5px 0" }}>Stamp completed signed PDF</h4><small>{title}</small></div>
+      <button type="button" className="secondary-button" disabled={busy} onClick={async () => {
+        const next = !expanded; setExpanded(next); setError(""); setMessage("");
+        if (next) { setBusy(true); try { await refreshVersions(); } catch (failure) { setError(failure?.message || "Unable to load stamp history."); } finally { setBusy(false); } }
+      }}>{expanded ? "Close stamp workspace" : "Open stamp workspace"}</button>
+    </div>
+    {expanded && <>
+      <div className="form-grid" style={{ marginTop: 12 }}>
+        {[
+          ["page", "PDF page", 1, 1],
+          ["x", "Horizontal position (pt)", 0, 1],
+          ["y", "Vertical position (pt)", 0, 1],
+          ["width", "Stamp width (pt)", 120, 1],
+          ["height", "Stamp height (pt)", 48, 1],
+          ["rotation", "Rotation (degrees)", 0, 1],
+          ["opacity", "Opacity (0–1)", 1, 0.05]
+        ].map(([key, label, fallback, step]) => <label className="form-field" key={key}>{label}
+          <input type="number" min={key === "opacity" ? 0 : key === "rotation" ? -3600 : key === "page" ? 1 : 0} max={key === "opacity" ? 1 : key === "rotation" ? 3600 : undefined} step={step} value={placement[key] ?? fallback}
+            onChange={event => setPlacement(previous => ({ ...previous, [key]: Number(event.target.value) }))} />
+        </label>)}
+      </div>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
+        <button type="button" className="secondary-button" disabled={busy} onClick={openPreview}>{busy ? "Processing…" : "Preview placement"}</button>
+        <button type="button" disabled={busy} onClick={applyStamp}>{busy ? "Processing…" : "Apply electronic stamp"}</button>
+        <button type="button" className="secondary-button" disabled={busy || !versions.some(version => version.status === "Active" && version.operation === "APPLY")} onClick={restoreOriginal}>Restore original / remove stamp</button>
+        <button type="button" className="secondary-button" disabled={busy} onClick={async () => { setBusy(true); setError(""); try { await refreshVersions(); setMessage("Stamp version history refreshed."); } catch (failure) { setError(failure?.message || "Unable to refresh stamp history."); } finally { setBusy(false); } }}>Refresh history</button>
+      </div>
+      {previewUrl && <div style={{ marginTop: 14 }}><strong>Non-persistent preview</strong><iframe title="Electronic stamp PDF preview" src={previewUrl} style={{ display: "block", width: "100%", minHeight: 520, marginTop: 8, border: "1px solid var(--border-color, #cbd5e1)", borderRadius: 8 }} /></div>}
+      <div style={{ marginTop: 16 }}><h4>Immutable stamp version history</h4>
+        {versions.length === 0 ? <p className="muted">No electronic-stamp versions have been created for this completed document.</p> : <div className="table-wrap"><table><thead><tr><th>Version</th><th>Operation</th><th>Status</th><th>SHA-256</th><th>Action</th></tr></thead><tbody>{versions.map(version => <tr key={version.versionId}><td>{version.versionNumber}</td><td>{version.operation}</td><td>{version.status}</td><td style={{ maxWidth: 220, overflowWrap: "anywhere" }}>{version.stampedSha256}</td><td><button type="button" className="secondary-button" disabled={busy} onClick={() => downloadVersion(version)}>Download PDF</button></td></tr>)}</tbody></table></div>}
+      </div>
+    </>}
+    {error && <p className="error-message action-feedback" role="alert" style={{ marginTop: 10 }}>{error}</p>}
+    {message && <p className="success-message action-feedback" role="status" style={{ marginTop: 10 }}>{message}</p>}
+  </section>;
+}
+
 
 const TYPES=["Signature","Initials","Date","Name","Title","Text","Number","Comment","Remarks","Checkbox"];const TYPE_LABELS={Signature:"Signature",Initials:"Initials",Date:"Date & Time",Name:"Name",Title:"Title",Text:"Text",Number:"Number",Comment:"Comment",Remarks:"Remarks",Checkbox:"Checkbox"};
 const COLORS={Signature:"#6d5dfc",Initials:"#7c3aed",Date:"#0891b2",Name:"#2563eb",Title:"#1d4ed8",Text:"#0f766e",Number:"#db2777",Comment:"#0284c7",Remarks:"#ea580c",Checkbox:"#b45309"};
@@ -978,7 +1153,7 @@ function signerDeliveryLabel(item={}) {
  <button type="button" className="secondary-button" onClick={async()=>{const preview=window.open("about:blank","_blank");try{const result=await downloadMySignedDocumentCopy(d.id);const blob=new Blob([result.bytes],{type:result.contentType||"application/pdf"});const url=URL.createObjectURL(blob);if(preview)preview.location.href=url;else window.open(url,"_blank","noopener,noreferrer");setTimeout(()=>URL.revokeObjectURL(url),60000)}catch(error){preview?.close();setMessage(error.message||"Unable to open the archived signed document.")}}}>Open Signed PDF</button>
  <button type="button" className="secondary-button" disabled={busy} onClick={async()=>{try{const result=await downloadMySignedDocumentCopy(d.id);const blob=new Blob([result.bytes],{type:result.contentType||"application/pdf"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=result.fileName||"completed-signed-document.pdf";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);setMessage("Your personal signed-document copy has been downloaded.")}catch(error){setMessage(error.message||"Unable to download your signed document copy.")}}}>Download Copy</button>
  <button type="button" className="secondary-button" disabled={busy} onClick={async()=>{if(!window.confirm("Delete only your personal copy from My Documents? The authoritative executed document and audit trail will remain protected."))return;setBusy(true);try{await deleteMySignedDocumentCopy(d.id);const archived=await getMySignedDocuments();setSignedDocuments(archived);setMessage("Your personal copy was deleted. The authoritative executed document and audit trail are unchanged.")}catch(error){setMessage(error.message||"Unable to delete your personal copy.")}finally{setBusy(false)}}}>Delete My Copy</button>
-</div></div></article>)}</div>}
+</div><ElectronicStampWorkspace envelopeId={d.gatewayEnvelopeId||envelopes.find(envelope=>envelope.id===d.envelopeId)?.gatewayEnvelopeId||""} title={d.documentTitle||d.title||"Completed signed document"}/></div></article>)}</div>}
  </section>}
  {!signerOnly&&tab==="Prepare Envelope"&&<section className="panel"><div className="panel-heading"><div><span className="eyebrow">ENVELOPE PREPARATION</span><h2>Prepare, Assign & Route Document</h2><p className="muted">The document selected through Sign a Document is carried into this preparation stage. Place comments, numbers, remarks, dates and signatures, assign every field to an officer, and route the document in the required sequence.</p></div></div><form onSubmit={createEnvelope} noValidate><div data-testid="envelope-submit-controls" aria-label="Envelope submission controls" style={{position:"sticky",top:8,zIndex:120,display:"flex",alignItems:"center",justifyContent:"flex-end",gap:10,flexWrap:"wrap",padding:"12px",marginBottom:14,border:"1px solid var(--border)",borderRadius:10,background:"var(--surface)",boxShadow:"0 6px 18px rgba(0,0,0,.12)"}}><span style={{marginRight:"auto",fontSize:12,fontWeight:700}}>SUBMISSION CONTROLS · Independent of PDF navigation</span><button type="button" className="secondary-button" disabled={busy} onClick={saveAndClosePreparation}>{busy?"Saving…":"Save Draft & Close Preparation"}</button><button type="submit" className="create-envelope-action" disabled={busy} aria-busy={busy?"true":"false"}>{busy?"Saving…":ownerSigningEnabled?"Save & Open Owner Signature Portal":"Create Draft Envelope"}</button></div><div className="panel" style={{marginBottom:18,border:"1px solid var(--border)",background:"var(--surface)"}}><div style={{display:"grid",gridTemplateColumns:"repeat(5,minmax(0,1fr))",gap:8}}>{["Initiated","Document Selected","Prepare Envelope","Field Palette","Signing Circle"].map((step,i)=><div key={step} style={{padding:"10px 8px",borderRadius:8,border:`1px solid ${signingCircle===step||["Initiated","Document Selected","Prepare Envelope","Field Palette","Signing Circle"].indexOf(signingCircle)>i?"rgba(34,197,94,.65)":"rgba(148,163,184,.25)"}`,background:"var(--surface)",textAlign:"center"}}><strong style={{display:"block",fontSize:11}}>{i+1}</strong><span style={{fontSize:11}}>{step}</span></div>)}</div></div><div className="form-grid"><label>Envelope title<input value={title} onChange={e=>setTitle(e.target.value)} placeholder="Board Resolution Approval"/></label><label>Signing document<div className="auth-message" role="status"><strong>{initiatedDocument?.title||docs.find(d=>d.id===documentId)?.title||documentId||"No signing document selected"}</strong><small style={{display:"block",marginTop:6}}>{documentId?"Selected through Sign a Document. The signing loop carries this document into Prepare Envelope.":"Start with Sign a Document to choose the document."}</small></div></label><label>Signing arrangement<select value={signingMode} onChange={e=>setSigningMode(e.target.value)}><option value="Sequential">Hierarchical — sequential positions</option><option value="Parallel">Parallel — non-hierarchical</option></select></label><small style={{display:"block",gridColumn:"1 / -1",marginTop:-8}}>{signingMode==="Parallel"?"All required signers receive their email invitations together and may sign in any order. No hierarchy or approval sequence is applied.":"Signers follow the order assigned by the document owner. People at the same position sign together; the next position is invited after all previous-position signers submit."}</small></div>
  <PDFDesigner url={documentUrl} documentId={documentId} envelopeId={draftEnvelopeId} signingStage={tab==="Sign Document"} fields={fields} setFields={setFields} recipients={workflowRecipients} members={members} ownerSigner={ownerSigningEnabled?documentOwner:null} ownerSigningEnabled={ownerSigningEnabled} onOwnerSigningChange={changeOwnerSigning} onSelectAssignee={setActiveAssigneeUid} onRemoveSigner={removeSigner} onMoveSigner={moveSigner} onAddSigner={addSigner} selectedSigner={selectedSigner} setSelectedSigner={setSelectedSigner} signerEmail={signerEmail} setSignerEmail={setSignerEmail} signerName={signerName} setSignerName={setSignerName} signerTitle={signerTitle} setSignerTitle={setSignerTitle} signerRole={signerRole} setSignerRole={setSignerRole} signerAuthorityRole={signerAuthorityRole} setSignerAuthorityRole={setSignerAuthorityRole} signerCapacity={signerCapacity} setSignerCapacity={setSignerCapacity} busy={busy} selectedField={selectedField} setSelectedField={setSelectedField} activeAssigneeUid={activeAssigneeUid||(recipients.length?recipients[recipients.length-1].uid:(ownerSigningEnabled?documentOwner.uid:""))} signatureSrc={servedSignatureSrc} initialsSrc={servedInitialsSrc} onPageChange={setPreparationPage}/>
