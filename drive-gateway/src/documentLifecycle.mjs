@@ -1,4 +1,5 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
+import { IRPA_DOCUMENT_TYPES, formatDocumentReference, amountInWords, IRPA_REGISTRATION_NUMBER } from "../../src/documents/irpaDocumentTypes.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -187,6 +188,20 @@ export function createDocumentLifecycleRouter(deps) {
     const claims=await deps.authenticateFirebaseRequest(request,env);
     const identity=await getIdentity(deps,env,claims);
     const method=request.method;
+
+    if(pathname==="/api/document-lifecycle/allocate-reference"&&method==="POST"){
+      const data=await request.json();const type=clean(data.documentType);const spec=IRPA_DOCUMENT_TYPES[type];
+      if(!spec)return deps.json({ok:false,error:"Unsupported IRPA document type."},400,deps.corsHeaders(request));
+      const roleSet=new Set((identity.roles||[]).map(x=>String(x).toLowerCase()));
+      const authorized=identity.actorType==="ADMINISTRATOR"||roleSet.has(spec.department.toLowerCase())||roleSet.has(spec.department.toLowerCase()+" officer");
+      if(!authorized)return deps.json({ok:false,error:"Your active institutional role does not authorize numbering for this document type."},403,deps.corsHeaders(request));
+      if(typeof deps.allocateDocumentSequence!=="function")return deps.json({ok:false,error:"Transactional document numbering is not configured."},503,deps.corsHeaders(request));
+      const year=new Date().getFullYear();const allocation=await deps.allocateDocumentSequence(env,type,year);
+      const reference=formatDocumentReference(type,year,allocation.sequence);
+      const amount=data.amount===undefined||data.amount===""?null:Number(data.amount);
+      let words=null;if(amount!==null){try{words=amountInWords(amount,data.currency||"TZS");}catch(error){return deps.json({ok:false,error:error.message},400,deps.corsHeaders(request));}}
+      return deps.json({ok:true,documentType:type,reference,sequence:allocation.sequence,year,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null,amountInWords:words,portal:spec.portal},200,deps.corsHeaders(request));
+    }
 
     if(pathname==="/api/document-lifecycle/list"&&method==="POST"){
       const documents=await listVisibleDocuments(deps,env,claims,identity);
