@@ -1,3 +1,4 @@
+// @role-capability my-documents-signature-queues
 const uidOf = value => String(value || "").trim();
 const signedUidSet = envelope => {
   const signed = new Set();
