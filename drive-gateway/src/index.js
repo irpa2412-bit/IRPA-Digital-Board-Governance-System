@@ -63,6 +63,7 @@ import {
   previewEmailSigning as previewGatewayEmailSigning,
   openEmailSigning as openGatewayEmailSigning,
   getSigningPdf as getGatewaySigningPdf,
+  getCompletedDocumentForOwner,
   resendInvitation as resendGatewayInvitation,
   resendAllUnsignedInvitations as resendAllGatewayUnsignedInvitations,
   updateSignerContact as updateGatewaySignerContact
@@ -449,6 +450,42 @@ const emergencyStorageDiscoveryRoute = createEmergencyStorageDiscoveryRoute({
   corsHeaders
 });
 
+
+function featureFirestoreValue(value) {
+  if (value === null || value === undefined) return { nullValue: null };
+  if (typeof value === "boolean") return { booleanValue: value };
+  if (typeof value === "number" && Number.isInteger(value)) return { integerValue: String(value) };
+  if (typeof value === "number") return { doubleValue: value };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(featureFirestoreValue) } };
+  if (typeof value === "object") return { mapValue: { fields: Object.fromEntries(Object.entries(value).map(([key, item]) => [key, featureFirestoreValue(item)])) } };
+  return { stringValue: String(value) };
+}
+function featureFirestoreFields(fields) {
+  return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, featureFirestoreValue(value)]));
+}
+async function createFeatureFirestoreDocument(env, collection, id, token, fields) {
+  const url = new URL("https://firestore.googleapis.com/v1/projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents/" + collection);
+  url.searchParams.set("documentId", cleanId(id));
+  const response = await fetch(url.toString(), {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: featureFirestoreFields(fields) })
+  });
+  if (response.status === 409) {
+    const conflict = new Error("Feature-module record already exists.");
+    conflict.status = 409;
+    conflict.code = "FEATURE_MODULE_RECORD_EXISTS";
+    throw conflict;
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const failure = new Error(String(body?.error?.message || "Unable to create feature-module record.").slice(0, 240));
+    failure.status = response.status;
+    failure.code = "FEATURE_MODULE_CREATE_FAILED";
+    throw failure;
+  }
+  return response.json();
+}
 
 async function createFeatureModuleContext(moduleName, env) {
   const moduleCollections = moduleName === "word-signing"
