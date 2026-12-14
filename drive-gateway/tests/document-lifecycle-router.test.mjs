@@ -9,6 +9,7 @@ function makeDeps(state){
   return {
     FIREBASE_PROJECT_ID:"irpa-digital-board-governance",
     getFirebaseProjectId:()=> "demo-project",
+    getDocumentAuthoritySession:async()=>state.authorityRole?({authorityRole:state.authorityRole}):null,
     verifyDocumentAuthority:async({expectedRole})=>{if(state.authorityRole!==expectedRole)throw Object.assign(new Error("The selected access authority does not permit this document action."),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return{verified:true,authorityRole:state.authorityRole};},
     allowedContentTypes:new Set(["application/pdf","text/plain"]),
     authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
@@ -496,4 +497,14 @@ test("non-Board Secretary cannot view the issued-document register",async()=>{
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issued-register",{}),env);
  assert.equal(response.status,403);
+});
+
+
+test("Executive Director can view the issued register to manage existing documents",async()=>{
+ const state={docs:{"IRPA-TEST000000000000000000":{plain:{documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"WORKING",issuanceStatus:"ISSUED",approvalStatus:"PENDING"}}},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issued-register",{}),env);
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(result.documents[0].documentId,"IRPA-TEST000000000000000000");
 });
