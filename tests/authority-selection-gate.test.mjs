@@ -1,71 +1,79 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import {readFile} from "node:fs/promises";
+import {authorityGateMode} from "../drive-gateway/src/authorityRegistry.mjs";
 
-const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
-const data = await readFile(new URL("../src/firebase/data.js", import.meta.url), "utf8");
-const styles = await readFile(new URL("../src/styles/app.css", import.meta.url), "utf8");
+const app=await readFile(new URL("../src/App.jsx",import.meta.url),"utf8");
+const data=await readFile(new URL("../src/firebase/data.js",import.meta.url),"utf8");
+const styles=await readFile(new URL("../src/styles.css",import.meta.url),"utf8").catch(()=> "");
+const gate=app.slice(app.indexOf("function AuthorityCapacityGate"),app.indexOf("class ResearchPortalRuntimeBoundary"));
+const shell=app.slice(app.indexOf("function Shell("),app.indexOf("const NAV_ICONS"));
 
-test("every multi-role non-admin identity must make an explicit authority choice", () => {
-  assert.ok(app.includes('const[storedAuthority,setStoredAuthority]=useState("");'));
-  assert.ok(app.includes('const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;'));
-  assert.ok(!app.includes('(authorityCategories.length===1?authorityCategories[0]:"")'));
-  assert.ok(!app.includes('authorityCategories.length>0&&!selectedAuthority&&!meetingProfileAccess'));
-  assert.ok(app.includes('if(authoritySelectionRequired)return <AuthorityCapacityGate'));
-  assert.ok(app.includes('const authorityRecords=[...new Map([...authorityCategories.map(role=>({id:"IRPA-AUTH-"'));
-  assert.ok(app.includes('...(Array.isArray(profile?.authorities)?profile.authorities:[])].filter'));
+test("the gate displays only the Gateway-returned registry authorities and has no browser-derived fallback",()=>{
+ assert.match(app,/getVerifiedAccessAuthorities\(\)/);
+ assert.match(shell,/const authorityRecords=verifiedAuthorityRecords/);
+ assert.match(shell,/const authorityCategories=authorityRecords\.map\(authority=>authority\.title\)/);
+ assert.doesNotMatch(gate,/fallback|categories/);
+ assert.match(gate,/authority\.description/);
+ assert.match(gate,/authority\.capabilities/);
 });
 
-test("two-role account with a member profile cannot bypass the authority gate", () => {
-  const shouldShowGate = ({ roles, administratorIdentityAvailable = false, meetingInviteSession = false, selectedAuthority = "", meetingProfileAccess = false }) => {
-    const effectiveAuthority = selectedAuthority;
-    const sessionAdministrator = administratorIdentityAvailable && (roles.length < 2 || effectiveAuthority === "Administrator");
-    return !meetingInviteSession && !sessionAdministrator && roles.length > 0 && !effectiveAuthority;
-  };
-  assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], administratorIdentityAvailable: true, meetingProfileAccess: true }), true);
-  assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], administratorIdentityAvailable: false }), true);
-  assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], administratorIdentityAvailable: true, selectedAuthority: "Administrator" }), false);
-  assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director"], administratorIdentityAvailable: true, selectedAuthority: "Board Secretary" }), false);
-  assert.equal(shouldShowGate({ roles: ["Executive Director"], administratorIdentityAvailable: false }), true);
+test("zero, one and multiple verified authorities have distinct fail-closed gate modes",()=>{
+ assert.equal(authorityGateMode([]),"REFUSED");
+ assert.equal(authorityGateMode([{title:"Employee"}]),"AUTO");
+ assert.equal(authorityGateMode([{title:"Employee"},{title:"Programme Officer"}]),"SELECT");
+ assert.match(shell,/authorityGateMode\(authorityRecords\)/);
+ assert.match(shell,/authorities\.length===1/);
+ assert.match(shell,/authorityAccessRefused/);
+ assert.match(gate,/Access Authority Unavailable/);
 });
 
-test("one-role non-admin account must explicitly choose; administrator-only and no-role paths remain distinct", () => {
-  const shouldShowGate = ({ roles, administratorIdentityAvailable = false, meetingInviteSession = false, selectedAuthority = "" }) => {
-    const effectiveAuthority = selectedAuthority;
-    const sessionAdministrator = administratorIdentityAvailable && (roles.length < 2 || effectiveAuthority === "Administrator");
-    return !meetingInviteSession && !sessionAdministrator && roles.length > 0 && !effectiveAuthority;
-  };
-  assert.equal(shouldShowGate({ roles: ["Executive Director"] }), true);
-  assert.equal(shouldShowGate({ roles: ["Administrator"], administratorIdentityAvailable: true }), false);
-  assert.equal(shouldShowGate({ roles: ["Board Secretary", "Executive Director", "Administrator"], administratorIdentityAvailable: true }), true);
-  assert.equal(shouldShowGate({ roles: ["Administrator"], administratorIdentityAvailable: true, selectedAuthority: "Administrator" }), false);
-  assert.equal(shouldShowGate({ roles: [] }), false);
-  assert.equal(shouldShowGate({ roles: [], administratorIdentityAvailable: true }), false);
+test("a single verified authority is established through the same Gateway session without showing the selection gate",()=>{
+ assert.match(shell,/if\(!session&&authorities\.length===1\)/);
+ assert.match(shell,/selectAccessAuthoritySession\(authorities\[0\]\.title\)/);
+ assert.match(shell,/if\(session&&authorities\.some\(authority=>authority\.title===session\.authorityRole\)\)/);
+ assert.match(shell,/authoritySelectionRequired=!meetingInviteSession&&gateMode==="SELECT"/);
 });
 
-test("confirmed authority selection activates the selected role's navigation without changing authorization rules", () => {
-  const storedRole = app.indexOf("setStoredAuthority(role);");
-  const loginReady = app.indexOf("setActiveAuthorityLoginRequired(false);", storedRole);
-  assert.ok(storedRole >= 0 && loginReady > storedRole);
-  assert.ok(app.includes("const session=await selectAccessAuthoritySession(role);"));
-  assert.ok(app.includes('const authorityProfile=selectedAuthority?{roles:[selectedAuthority],role:selectedAuthority}:null;'));
-  assert.ok(app.includes('memberModules(profile,employee,selectedAuthority)'));
-  assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator");'));
-  assert.ok(!app.includes('administratorIdentityAvailable||admin?.active===true'));
-  assert.ok(app.includes('<Meetings onNavigate={navigateWithWorkflowContext} admin={sessionAdministrator?admin:null}/>'));
-  assert.ok(app.includes('const canRecover=sessionAdministrator||!recoverySnapshot.authority||recoverySnapshot.authority===selectedAuthority;'));
+test("the browser adopts a selected authority only after the Gateway confirms it",()=>{
+ const confirm=shell.slice(shell.indexOf("const confirmInitialAuthority"),shell.indexOf("useEffect(()=>{if\(sessionAdministrator",shell.indexOf("const confirmInitialAuthority")));
+ assert.match(confirm,/selectAccessAuthoritySession\(role\)/);
+ assert.match(confirm,/session\?\.authorityRole!==role/);
+ assert.ok(confirm.indexOf("session?.authorityRole!==role")<confirm.indexOf("setStoredAuthority(role)"));
+ assert.match(data,/export async function selectAccessAuthoritySession/);
+ assert.match(data,/result\.session\?\.authorityRole!==role/);
 });
 
-test("authority selection gate is mobile-usable at phone widths", () => {
-  assert.match(styles, /@media\s*\(max-width:\s*760px\)\s*\{[\s\S]*?\.authority-capacity-gate\{[^}]*align-items:start[^}]*\}/);
-  assert.match(styles, /\.authority-capacity-options\{grid-template-columns:1fr/);
-  assert.match(styles, /\.authority-capacity-card\{padding:20px 16px/);
-  assert.match(styles, /\.authority-capacity-confirm\{min-height:48px/);
+test("every authority description is programmatically associated with its option",()=>{
+ assert.match(gate,/aria-describedby=\{descriptionId\}/);
+ assert.match(gate,/id=\{descriptionId\} className="authority-capacity-office-description"/);
+ assert.match(gate,/authority\.description/);
+ assert.match(gate,/aria-labelledby="authority-gate-title" aria-describedby="authority-gate-description"/);
 });
 
+test("role duties and session context never silently add a second office",()=>{
+ const duties=app.slice(app.indexOf("function PinnedRoleDuties"),app.indexOf("function Dashboard"));
+ assert.match(duties,/const candidates=\[selectedAuthority\]/);
+ assert.doesNotMatch(duties,/roles\.push\(secretary\)|isExecutiveDirector&&!roles/);
+ assert.match(shell,/roles:\[selectedAuthority\]/);
+});
 
-test("access gate authority selector import resolves to the exported Gateway session function", () => {
-  assert.match(app, /import\s*\{[^}]*\bselectAccessAuthoritySession\b[^}]*\}\s*from\s*["']\.\/firebase\/data["']/s);
-  assert.match(data, /export async function selectAccessAuthoritySession\s*\(/);
-  assert.ok(app.includes("const session=await selectAccessAuthoritySession(role);"));
+test("administrator access is a registry capability, not an identity-count exception",()=>{
+ assert.match(shell,/authorityHasCapability\(selectedAuthority,"administrator"\)/);
+ assert.doesNotMatch(shell,/administratorIdentityAvailable/);
+ assert.doesNotMatch(shell,/authorityCategories\.length<2/);
+});
+
+test("the authority switch uses the same server-side session function",()=>{
+ assert.match(shell,/const confirmInitialAuthority=async authority/);
+ assert.match(shell,/selectAccessAuthoritySession\(role\)/);
+ assert.match(shell,/onConfirm=\{confirmInitialAuthority\}/);
+ assert.match(shell,/onSwitchAuthority=!sessionAdministrator&&Boolean\(selectedAuthority\)&&authorityCategories\.length>1/);
+});
+
+test("authority selector remains mobile-usable at phone widths",()=>{
+ assert.match(styles,/@media\s*\(max-width:\s*760px\)\s*\{[\s\S]*?\.authority-capacity-gate\{[^}]*align-items:start[^}]*\}/);
+ assert.match(styles,/\.authority-capacity-options\{grid-template-columns:1fr/);
+ assert.match(styles,/\.authority-capacity-card\{padding:20px 16px/);
+ assert.match(styles,/\.authority-capacity-confirm\{min-height:48px/);
 });
