@@ -39,6 +39,8 @@ test("department forms fail closed when the active authority session is absent o
 test("Finance can read procurement source records without gaining procurement issuance rights",()=>{
  assert.ok(documentReadRolesForType("DELIVERY_NOTE").includes("Finance Officer"));
  assert.ok(documentReadRolesForType("PURCHASE_ORDER").includes("Finance Officer"));
+ assert.ok(documentReadRolesForType("PURCHASE_ORDER").includes("Procurement Officer"));
+ assert.equal(documentAuthorizedRolesForType("PURCHASE_ORDER").includes("Procurement Officer"),false);
  assert.equal(documentAuthorizedRolesForType("DELIVERY_NOTE").includes("Finance Officer"),false);
  assert.equal(documentIssueAllowed({uid:"finance-1",roles:["Finance Officer"]},{authorityRole:"Finance Officer"},"DELIVERY_NOTE"),false);
 });
