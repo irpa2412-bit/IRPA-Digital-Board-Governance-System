@@ -1,0 +1,86 @@
+name: PR 1179 contract probe
+
+on:
+  push:
+    branches: [feat/role-separation]
+    paths:
+      - "drive-gateway/**"
+      - ".github/workflows/pr1179-contract-probe.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pr1179-contract-probe
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Gateway dependencies
+        working-directory: drive-gateway
+        run: npm ci --no-audit --no-fund
+      - name: PDF email-link signing contract suite
+        id: pdf
+        continue-on-error: true
+        working-directory: drive-gateway
+        run: node --test tests/email-signing-contract.test.mjs
+      - name: Existing stamp tests
+        id: stamp
+        continue-on-error: true
+        working-directory: drive-gateway
+        run: node --test tests/stamp-core.test.mjs tests/stamp-routes.test.mjs tests/stamp-e2e.test.mjs tests/stamp-profile-routes.test.mjs tests/document-stamp-routes.test.mjs
+      - name: Dispatcher contract tests
+        id: dispatcher
+        continue-on-error: true
+        working-directory: drive-gateway
+        run: node --test tests/feature-module-dispatcher.test.mjs tests/feature-module-route-table.test.mjs
+      - name: Commit machine-readable results to the branch
+        if: always()
+        env:
+          PDF_OUTCOME: ${{ steps.pdf.outcome }}
+          STAMP_OUTCOME: ${{ steps.stamp.outcome }}
+          DISPATCHER_OUTCOME: ${{ steps.dispatcher.outcome }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          mkdir -p docs/probe/pr1179
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const suites = {
+            pdfEmailLinkSigningContract: process.env.PDF_OUTCOME || "not_run",
+            existingStampTests: process.env.STAMP_OUTCOME || "not_run",
+            dispatcherContracts: process.env.DISPATCHER_OUTCOME || "not_run"
+          };
+          const result = {
+            workflow: "pr1179-contract-probe",
+            sourceCommit: process.env.SOURCE_SHA,
+            recordedAt: new Date().toISOString(),
+            suites,
+            failures: Object.values(suites).filter(value => value !== "success").length
+          };
+          fs.writeFileSync("docs/probe/pr1179/result.json", JSON.stringify(result, null, 2) + "\n");
+          fs.writeFileSync("docs/probe/pr1179/run.log", Object.entries(suites).map(([name, value]) => name + ": " + value).join("\n") + "\n");
+          NODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/probe/pr1179/result.json docs/probe/pr1179/run.log
+          git commit -m "ci: record PR 1179 contract probe result" || exit 0
+          git push origin "HEAD:refs/heads/feat/role-separation"
+      - name: Require all contract suites
+        if: always()
+        env:
+          PDF_OUTCOME: ${{ steps.pdf.outcome }}
+          STAMP_OUTCOME: ${{ steps.stamp.outcome }}
+          DISPATCHER_OUTCOME: ${{ steps.dispatcher.outcome }}
+        run: |
+          test "$PDF_OUTCOME" = "success"
+          test "$STAMP_OUTCOME" = "success"
+          test "$DISPATCHER_OUTCOME" = "success"
