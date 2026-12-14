@@ -19,6 +19,7 @@ on:
       - "src/pages/ProcurementPortal.jsx"
       - "drive-gateway/src/index.js"
       - "drive-gateway/src/documentLifecycle.mjs"
+      - "drive-gateway/tests/irpa-document-issuance-transaction.test.mjs"
       - "public/install.js"
       - "src/App.jsx"
       - "src/pages/GrantIntelligencePortal.jsx"
