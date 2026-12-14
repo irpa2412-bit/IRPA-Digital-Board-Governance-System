@@ -240,6 +240,7 @@ export function createDocumentLifecycleRouter(deps) {
       if(fields.amount!==undefined&&(!Number.isFinite(amount)||amount<0||amount>999999999999.99))return deps.json({ok:false,error:"Amount must be a valid non-negative monetary value."},400,deps.corsHeaders(request));
       if(amount!==null)fields.amount=amount;
       const currency=clean(fields.currency||"TZS").toUpperCase();
+      if(!["TZS","USD"].includes(currency))return deps.json({ok:false,error:"Currency must be TZS or USD."},400,deps.corsHeaders(request));
       let words=null;
       if(amount!==null){try{words=amountInWords(amount,currency);}catch(error){return deps.json({ok:false,error:error.message},400,deps.corsHeaders(request));}}
       const archiveCategory=spec.department==="Finance"?"Finance Documents":spec.department==="Procurement"?"Procurement Documents":"Governance Documents";
