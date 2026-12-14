@@ -113,7 +113,8 @@ async function getImage(ctx) {
     "x-irpa-stamp-enabled": current.enabled === true ? "true" : "false",
     "x-irpa-stamp-sha256": hash,
     "x-irpa-stamp-ink-mode": current.inkMode || "light-blue",
-    "x-irpa-stamp-ink-color": current.inkColor || "#5AA9E6"
+    "x-irpa-stamp-ink-color": current.inkColor || "#5AA9E6",
+    "x-irpa-stamp-ink-saved": current.inkStorageId ? "true" : "false"
   }});
 }
 async function remove(ctx, user) {
