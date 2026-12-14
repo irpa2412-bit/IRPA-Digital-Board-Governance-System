@@ -309,6 +309,9 @@ function resolveLoginCategories(profile,employee,admin){
  });
  if(itContext&&!filtered.some(v=>["IT Specialist","Information Technology Officer"].includes(v)))filtered.push("IT Specialist");
  if(boardPosition)filtered.unshift(boardPosition);
+ // The Executive Director also holds IRPA's constitutional permanent Board Secretary office.
+ // Offer the second session authority, while the Gateway independently verifies the active ED register record.
+ if(filtered.some(v=>normalize(v).toLowerCase()==="executive director")&&!filtered.some(v=>normalize(v).toLowerCase()==="board secretary"))filtered.push("Board Secretary");
  if(administratorAvailable)filtered.unshift("Administrator");
  return [...new Set(filtered)];
 }
