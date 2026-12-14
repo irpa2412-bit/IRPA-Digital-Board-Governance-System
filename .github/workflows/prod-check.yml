@@ -1,0 +1,144 @@
+name: IRPA Production Read-only Module and PDF Signing Probe
+
+on:
+  push:
+    branches:
+      - probe/prod-check
+    paths:
+      - ".github/workflows/prod-check.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: irpa-production-readonly-probe
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: probe/prod-check
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run read-only production GET probes
+        id: probe
+        continue-on-error: true
+        env:
+          GATEWAY_URL: https://irpa-google-drive-gateway.irpa-governance.workers.dev
+          EXPECTED_WORKER_COMMIT: 82f6bcc854a1d1815e84fe590aec04c44d324326
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const base = process.env.GATEWAY_URL.replace(/\\/+$/, "");
+          const expectedCommit = process.env.EXPECTED_WORKER_COMMIT;
+          const checks = [];
+          async function get(label, path, expectedStatus, validate = () => true) {
+            try {
+              const response = await fetch(base + path, {
+                method: "GET",
+                cache: "no-store",
+                headers: { accept: "application/json", "cache-control": "no-store" }
+              });
+              const body = await response.json().catch(() => null);
+              const passed = response.status === expectedStatus && validate(body);
+              checks.push({
+                name: label,
+                method: "GET",
+                path,
+                expectedStatus,
+                actualStatus: response.status,
+                passed,
+                ...(body && typeof body === "object" && body.code ? { responseCode: String(body.code) } : {})
+              });
+            } catch (error) {
+              checks.push({
+                name: label,
+                method: "GET",
+                path,
+                expectedStatus,
+                actualStatus: null,
+                passed: false,
+                error: String(error?.message || error)
+              });
+            }
+          }
+          let health = null;
+          try {
+            const response = await fetch(base + "/health", {
+              method: "GET",
+              cache: "no-store",
+              headers: { accept: "application/json", "cache-control": "no-store" }
+            });
+            health = await response.json().catch(() => null);
+            checks.push({
+              name: "Gateway health and exact deployed commit",
+              method: "GET",
+              path: "/health",
+              expectedStatus: 200,
+              actualStatus: response.status,
+              expectedCommit,
+              actualCommit: health?.commit ?? null,
+              passed: response.status === 200 &&
+                health?.ok === true &&
+                health?.environment !== "staging" &&
+                health?.commit === expectedCommit
+            });
+          } catch (error) {
+            checks.push({
+              name: "Gateway health and exact deployed commit",
+              method: "GET",
+              path: "/health",
+              expectedStatus: 200,
+              actualStatus: null,
+              expectedCommit,
+              passed: false,
+              error: String(error?.message || error)
+            });
+          }
+          await get("Word signing module remains flag-off", "/api/word-signing", 404);
+          await get("Electronic stamp module remains flag-off", "/api/electronic-stamp", 404);
+          await get("PDF email-link preview route remains mounted and fail-closed", "/api/sign/email/open", 401);
+          await get("PDF email-link PDF route remains mounted and fail-closed", "/api/sign/email/pdf", 401);
+          await get("Existing signature workflow list remains authentication-protected", "/api/signature-workflow/list", 401);
+          const failures = checks.filter(check => !check.passed).length;
+          const result = {
+            workflow: "IRPA Production Read-only Module and PDF Signing Probe",
+            expectedWorkerCommit: expectedCommit,
+            actualWorkerCommit: health?.commit ?? null,
+            productionHealth: health?.ok === true && health?.environment !== "staging" ? "PASS" : "FAIL",
+            productionDataWrites: 0,
+            productionStorageWrites: 0,
+            productionDeletes: 0,
+            failures,
+            checks,
+            completedAt: new Date().toISOString()
+          };
+          fs.mkdirSync("docs/probe/prod-check", { recursive: true });
+          fs.writeFileSync("docs/probe/prod-check/result.json", JSON.stringify(result, null, 2) + "\\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            "## Read-only production probe\\n\\n" +
+            checks.map(check => "- " + (check.passed ? "PASS" : "FAIL") + ": " + check.name +
+              " (HTTP " + String(check.actualStatus) + ")").join("\\n") +
+            "\\n\\nProduction writes/deletes: 0.\\n");
+          if (failures) process.exitCode = 1;
+          NODE
+      - name: Commit machine-readable probe result
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f docs/probe/prod-check/result.json
+          git commit -m "ci: record read-only production module and PDF signing probe" || exit 0
+          git push origin "HEAD:refs/heads/probe/prod-check"
+      - name: Require all production read-only probes to pass
+        if: always()
+        run: |
+          node -e 'const r=require("./docs/probe/prod-check/result.json"); if(r.failures!==0) { console.error("Read-only production probe failures: "+r.failures); process.exit(1); }'
