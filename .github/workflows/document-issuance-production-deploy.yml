@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: irpa-documents-production-release
+  group: cloudflare-production-gateway
   cancel-in-progress: false
 
 jobs:
@@ -140,6 +140,7 @@ jobs:
           V2: ${{ steps.previous.outputs.gateway_v2 }}
           ALL_USERS: ${{ steps.previous.outputs.gateway_all_users }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           npx wrangler deploy --config wrangler.toml --name irpa-google-drive-gateway --keep-vars \
@@ -195,6 +196,7 @@ jobs:
         id: frontend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: npx wrangler deploy --keep-vars --config wrangler.jsonc
 
       - name: Verify frontend build stamp, static assets and health
@@ -263,7 +265,7 @@ jobs:
           NODE
 
       - name: Roll back both Workers if any post-deployment gate fails
-        if: failure() && steps.previous.outputs.gateway_version != '' && steps.previous.outputs.frontend_version != ''
+        if: failure() && steps.previous.outputs.gateway_version != '' && steps.previous.outputs.frontend_version != '' && (steps.gateway.outcome != 'skipped' || steps.frontend.outcome != 'skipped')
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
