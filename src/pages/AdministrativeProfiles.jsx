@@ -52,7 +52,8 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      let token;
      try{token=await getIdToken(auth.currentUser);}catch{throw new Error("Your authentication token could not be refreshed. Sign in again and retry.");}
      if(!token)throw new Error("Your authentication token is missing. Sign in again and retry.");
-     let accessSession="";try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}\n     const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,...(accessSession?{"x-irpa-access-session":accessSession}:{}),...(body?{"Content-Type":contentType}:{}),...(action==="set-stamp-ink"?{"x-irpa-stamp-ink-mode":stampInkMode,"x-irpa-stamp-ink-color":stampInkColor}:{})},body});
+     let accessSession="";try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+     const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,...(accessSession?{"x-irpa-access-session":accessSession}:{}),...(body?{"Content-Type":contentType}:{}),...(action==="set-stamp-ink"?{"x-irpa-stamp-ink-mode":stampInkMode,"x-irpa-stamp-ink-color":stampInkColor}:{})},body});
      window.clearTimeout(pendingTimer);
      updateDiagnostic({status:response.status,elapsedMs:Math.round(performance.now()-started),outcome:response.ok?"Request completed successfully":"Request was refused by the server"});
      if(!response.ok){
