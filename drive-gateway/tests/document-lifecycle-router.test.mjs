@@ -59,7 +59,7 @@ function makeDeps(state){
     corsHeaders:()=>({})
   };
 }
-const env={};
+const env={DOCUMENT_ISSUANCE_MODULE_ENABLED:"true"};
 function req(path,body){return new Request("https://example.test"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})}
 
 test("restricted upload is denied server-side without restricted permission",async()=>{
@@ -507,4 +507,39 @@ test("Executive Director can view the issued register to manage existing documen
  assert.equal(response.status,200);
  const result=await response.json();
  assert.equal(result.documents[0].documentId,"IRPA-TEST000000000000000000");
+});
+
+
+test("issuance, attachment, approval, void and register routes remain closed while the module flag is OFF",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const disabledEnv={DOCUMENT_ISSUANCE_MODULE_ENABLED:"false"};
+ const cases=[
+  ["/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{}}],
+  ["/api/document-lifecycle/attach-issued-pdf",{documentId:"IRPA-TEST",base64:""}},
+  ["/api/document-lifecycle/approve-issued",{documentId:"IRPA-TEST"}],
+  ["/api/document-lifecycle/void-issued",{documentId:"IRPA-TEST",reason:"test"}],
+  ["/api/document-lifecycle/issued-register",{}]
+ ];
+ for(const [path,payload] of cases){
+  const response=await router(req(path,payload),disabledEnv);
+  assert.equal(response.status,404,path+" must be unavailable while the module flag is OFF");
+  assert.equal((await response.json()).code,"DOCUMENT_ISSUANCE_MODULE_DISABLED");
+ }
+ assert.equal(state.writes.length,0);
+});
+
+test("public QR verification remains available while new issuance is disabled",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(new Request("https://example.test/v/"+"a".repeat(40)),{DOCUMENT_ISSUANCE_MODULE_ENABLED:"false"});
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).valid,true);
+ assert.equal(state.writes.length,0);
+});
+
+test("unauthenticated users cannot issue IRPA documents",async()=>{
+ const deps=makeDeps({docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"});
+ deps.authenticateFirebaseRequest=async()=>{throw Object.assign(new Error("Authentication is required."),{status:401});};
+ const router=createDocumentLifecycleRouter(deps);
+ await assert.rejects(router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{}}),env),/Authentication is required/);
 });
