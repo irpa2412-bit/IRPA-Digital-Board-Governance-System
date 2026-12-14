@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - "docs/probe/document-issuance/deploy-trigger.json"
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,7 +15,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.event_name == 'workflow_dispatch' || (contains(github.event.head_commit.message, 'IRPA-DOCUMENT-ISSUANCE-DEPLOY-ONCE') && contains(github.event.head_commit.message, '[skip-gateway-auto-deploy]') && contains(github.event.head_commit.message, '[skip-frontend-auto-deploy]')) }}
+    if: ${{ contains(github.event.head_commit.message, 'IRPA-DOCUMENT-ISSUANCE-DEPLOY-ONCE') && contains(github.event.head_commit.message, '[skip-gateway-auto-deploy]') && contains(github.event.head_commit.message, '[skip-frontend-auto-deploy]') }}
     environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -55,16 +54,13 @@ jobs:
           for (const [key, value] of Object.entries(expected)) {
             if (p[key] !== value) throw new Error("DOCUMENT_ISSUANCE_DEPLOY_AUTH_INVALID_" + key);
           }
-          if (process.env.GITHUB_EVENT_NAME === "push") {
-            const message = process.env.GITHUB_HEAD_COMMIT_MESSAGE || "";
-            for (const marker of [expected.authorizationMarker, "[skip-gateway-auto-deploy]", "[skip-frontend-auto-deploy]"]) {
-              if (!message.includes(marker)) throw new Error("DOCUMENT_ISSUANCE_DEPLOY_COMMIT_MARKER_MISSING");
-            }
+          const message = process.env.GITHUB_HEAD_COMMIT_MESSAGE || "";
+          for (const marker of [expected.authorizationMarker, "[skip-gateway-auto-deploy]", "[skip-frontend-auto-deploy]"]) {
+            if (!message.includes(marker)) throw new Error("DOCUMENT_ISSUANCE_DEPLOY_COMMIT_MARKER_MISSING");
           }
           console.log("Narrow Documents deployment authorization verified; no rules, data, feature flags or secret values are changed.");
           NODE
         env:
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
           GITHUB_HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
 
       - name: Install and test Gateway
