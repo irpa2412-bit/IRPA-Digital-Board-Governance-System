@@ -8,7 +8,7 @@ import DocumentReader from "../components/DocumentReader";
 import DocumentTranslationWorkspace from "../components/DocumentTranslationWorkspace";
 import { listLifecycleDocuments,uploadLifecycleDocument,downloadLifecycleDocument,transitionLifecycleDocument,completeLifecycleSignature,shareLifecycleDocument,hideLifecyclePdfFromProfile } from "../firebase/documentLifecycle";
 import SharedDocumentUpload from "../components/SharedDocumentUpload";
-import IrpaDocumentIssueWorkspace from "../components/IrpaDocumentIssueWorkspace";
+import IrpaDocumentIssueWorkspace from "../documents/IrpaDocumentIssueWorkspace";
 
 const collection=(...args)=>runSignatureFirestore({operation:"collection",collectionPath:String(args[1]||"unknown"),screen:"Document Lifecycle / Translation Requests",userType:"logged-in document owner"},()=>firestoreCollection(...args));
 const query=(ref,...constraints)=>runSignatureFirestore({operation:"query",target:ref,screen:"Document Lifecycle / Translation Requests",userType:"logged-in document owner"},()=>firestoreQuery(ref,...constraints));
