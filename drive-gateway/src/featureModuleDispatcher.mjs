@@ -7,7 +7,8 @@ const MODULES = [
     prefix: "/api/word-signing",
     flag: "WORD_SIGNING_MODULE_ENABLED",
     collections: ["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"],
-    storagePaths: [],
+    readStoragePaths: [],
+    writeStoragePaths: ["word-signing/versions/"],
     handle: handleWordSigningRoute
   },
   {
@@ -15,7 +16,8 @@ const MODULES = [
     prefix: "/api/electronic-stamp",
     flag: "ELECTRONIC_STAMP_MODULE_ENABLED",
     collections: ["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"],
-    storagePaths: ["executive-director-stamp/image/"],
+    readStoragePaths: ["executive-director-stamp/assets/"],
+    writeStoragePaths: ["electronic-stamp/versions/"],
     handle: handleElectronicStampRoute
   }
 ];
@@ -39,19 +41,19 @@ function restrictContext(module, base) {
     update: (collection, id, fields, mask) => base.firestore.update(assertCollection(module, collection), id, fields, mask)
   });
   const storage = Object.freeze({
-    async get(path) {
+    async get(path, id) {
       const value = String(path || "");
-      if (!module.storagePaths.some(prefix => value.startsWith(prefix))) {
+      if (!module.readStoragePaths.some(prefix => value.startsWith(prefix))) {
         const error = new Error("Feature module storage path is not declared.");
         error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
         error.status = 403;
         throw error;
       }
-      return base.storage.get(value);
+      return base.storage.get(value, id);
     },
     async put(item) {
       const value = String(item?.path || "");
-      if (!module.storagePaths.some(prefix => value.startsWith(prefix))) {
+      if (!module.writeStoragePaths.some(prefix => value.startsWith(prefix))) {
         const error = new Error("Feature module storage path is not declared.");
         error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
         error.status = 403;
@@ -96,7 +98,7 @@ export function featureModuleRoutePrefixes() {
 }
 
 export function featureModuleContracts() {
-  return MODULES.map(({ name, prefix, flag, collections, storagePaths }) => ({
-    name, prefix, flag, collections: [...collections], storagePaths: [...storagePaths]
+  return MODULES.map(({ name, prefix, flag, collections, readStoragePaths, writeStoragePaths }) => ({
+    name, prefix, flag, collections: [...collections], readStoragePaths: [...readStoragePaths], writeStoragePaths: [...writeStoragePaths]
   }));
 }
