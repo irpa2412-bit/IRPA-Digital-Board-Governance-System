@@ -31,7 +31,7 @@ jobs:
         continue-on-error: true
         env:
           GATEWAY_URL: https://irpa-google-drive-gateway.irpa-governance.workers.dev
-          EXPECTED_WORKER_COMMIT: 53d8759c0da1460ff8600666dd981f9a2e95f99d
+          EXPECTED_WORKER_COMMIT: 2524aaf1042daed1cec93b268210b0fdf6df84e5
         run: |
           node <<'NODE'
           const fs = require("node:fs");
