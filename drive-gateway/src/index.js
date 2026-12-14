@@ -36,7 +36,7 @@ import { verifyCanonicalSignatureEnvelope as verifyCanonicalSignatureEnvelopeRec
 import { isCurrentSigningAuthorityRecord } from "./signingAuthorityPolicy.mjs";
 import { assertActiveVerifiedFirebaseIdentity } from "./stampIdentityAuthorization.mjs";
 import { normalizeGatewayAuthority, gatewayAuthorityCandidates, gatewayAuthorityValues } from "./signatureAuthority.mjs";
-import { resolveAuthorityRegistryEntry } from "./authorityRegistry.mjs";
+import { resolveAuthorityRegistryEntry, authorityHasCapability } from "./authorityRegistry.mjs";
 import { signatureDraftOwnershipAllowed, validateSignatureDraftRecipients } from "./signatureDraftPolicy.mjs";
 import { runCleanup } from "./upload.mjs";
 import { createDocumentLifecycleRouter } from "./documentLifecycle.mjs";
@@ -200,6 +200,7 @@ const accessAuthoritySessionRoute = createAccessAuthoritySessionRoute({
     uid:String(claims?.user_id || ""),
     email:String(claims?.email || ""),
     token:claims?.token,
+    admin:claims?.admin===true,
     firebaseClaims:claims?.firebaseClaims || {}
   }),
   verifyAuthority: async (env, claims, authorityRole) => verifyGatewaySigningAuthority(env, {
@@ -446,6 +447,17 @@ async function verifyGatewaySigningAuthority(env,user,manualAuthorityIdentificat
     authoritySourceRecordId:match.authoritySourceRecordId,
     verificationMethod:"Authenticated Gateway Member/Employee/Approved-Capacity Register Match"
   };
+}
+
+async function resolveCurrentSessionAuthority(env,claims,sessionId){
+  const uid=String(claims?.user_id||claims?.uid||"").trim();
+  const session=await readAccessAuthoritySession(env,uid,sessionId);
+  if(!session)return null;
+  const user={uid,email:String(claims?.email||""),token:claims?.token,admin:claims?.admin===true,firebaseClaims:claims?.firebaseClaims||{}};
+  try{
+    const verified=await verifyGatewaySigningAuthority(env,user,session.authorityRole);
+    return verified?.verified===true&&verified.authorityRole===session.authorityRole?{...session,...verified}:null;
+  }catch{return null;}
 }
 async function verifyGatewayEmailSignerAuthority(env,email,requestedAuthorityRole="") {
   const normalized=String(email||"").trim().toLowerCase();
@@ -1232,7 +1244,7 @@ async function upload(request, env) {
   const fileSize = Number(data.fileSize || 0);
   const base64 = String(data.base64 || "");
   const purpose = cleanName(data.purpose || "Controlled Documents");
-  if (purpose === "Communication Media" && !(await authorizeCommunicationMediaDownload(env, claims))) {
+  if (purpose === "Communication Media" && !(await authorizeCommunicationMediaDownload(env, claims, request.headers.get("x-irpa-access-session")))) {
     return json({ ok:false, error:"Your registered IRPA role does not permit communications media uploads." },403,corsHeaders(request));
   }
   const requestedFolderId = String(data.folderId || "").trim();
@@ -1316,7 +1328,7 @@ async function upload(request, env) {
       const recordType=String(folderDescription.recordType||"").trim().toUpperCase();
       const recordId=String(folderDescription.recordId||"").trim();
       const subjectUid=String(folderDescription.subjectUid||"").trim();
-      const authz=await authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,String(folderDescription.subjectEmail||""));
+      const authz=await authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,String(folderDescription.subjectEmail||""),request.headers.get("x-irpa-access-session"));
       if(!authz.allowed||folderDescription.irpaPersonnelArchive!==true||folderDescription.purpose!=="IRPA Administrative Personnel Archive"||folderDescription.profileOwnerSharing!==false||ownerUid!==subjectUid){
         return json({ok:false,error:authz.reason||"The requested folder is not an authorised restricted personnel archive."},403,corsHeaders(request));
       }
@@ -2454,63 +2466,37 @@ async function uploadControlledDocument(request, env) {
   },200,corsHeaders(request));
 }
 
-function communicationMediaRoleValues(record){
-  if(!record)return [];
-  return [record.role,record.title,record.position,record.departmentalRole,record.boardPosition,record.unit,record.unitName,...(Array.isArray(record.roles)?record.roles:[]),...(Array.isArray(record.assignedRoles)?record.assignedRoles:[]),...(Array.isArray(record.selectedRoles)?record.selectedRoles:[]),...(Array.isArray(record.roleAssignments)?record.roleAssignments:[])]
-    .filter(Boolean).flatMap(value=>String(value).split(",").map(value=>value.trim()).filter(Boolean));
-}
-async function authorizeCommunicationMediaDownload(env,claims){
-  const email=String(claims.email||"").trim().toLowerCase();
-  const [adminRaw,memberRaw,employeeRaw]=await Promise.all([
-    getFirestoreDocument(env,"adminProfiles/"+claims.user_id,claims.token).catch(()=>null),
-    getFirestoreDocument(env,"members/"+claims.user_id,claims.token).catch(()=>null),
-    getFirestoreDocument(env,"employees/"+claims.user_id,claims.token).catch(()=>null)
-  ]);
-  const admin=firestoreDocumentToPlain(adminRaw);
-  const member=firestoreDocumentToPlain(memberRaw);
-  const employee=firestoreDocumentToPlain(employeeRaw);
-  if(email==="irpa2412@gmail.com"||admin?.active===true)return true;
-  const allowed=["Communications Officer","Communications Manager","Media Officer","Public Relations Officer","Executive Director","Director Outreach","Outreach Director","Director Community Development","Community Development Director","Administrator"];
-  const roles=[...new Set([...communicationMediaRoleValues(member),...communicationMediaRoleValues(employee)])];
-  const active=Boolean((member && (["Active","Activated"].includes(String(member.status||"")) || member?.registrationStatus==="Activated")) || (employee && (["Active","Activated"].includes(String(employee.status||"")) || employee?.employmentStatus==="Active")));
-  return Boolean(active&&roles.some(role=>allowed.includes(role)));
+async function authorizeCommunicationMediaDownload(env,claims,sessionId){
+  const authority=await resolveCurrentSessionAuthority(env,claims,sessionId);
+  return Boolean(authority&&authorityHasCapability(authority.authorityRole,"communications-portal"));
 }
 
-async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,subjectEmail){
+async function authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,subjectEmail,sessionId){
   const type=String(recordType||"").trim().toUpperCase();
   if(!["EMPLOYEE","BOARD_MEMBER"].includes(type))return{allowed:false,reason:"A valid personnel record type is required."};
   const uid=String(claims?.user_id||"").trim();
   const email=String(claims?.email||"").trim().toLowerCase();
   if(!uid)return{allowed:false,reason:"Authenticated institutional identity is required."};
   const adminToken=await getFirestoreAdminAccessToken(env);
-  const [adminRaw,actorProfiles,targetRaw]=await Promise.all([
-    getFirestoreDocument(env,"adminProfiles/"+uid,adminToken).catch(()=>null),
-    getInstitutionalProfileForUser(env,claims,adminToken).catch(()=>({memberRecord:null,employeeRecord:null})),
+  const [authority,targetRaw]=await Promise.all([
+    resolveCurrentSessionAuthority(env,claims,sessionId),
     getFirestoreDocument(env,(type==="EMPLOYEE"?"employees/":"members/")+String(recordId||""),adminToken).catch(()=>null)
   ]);
   if(!targetRaw)return{allowed:false,reason:"The target institutional register record was not found."};
-  const admin=firestoreDocumentToPlain(adminRaw)||{};
-  const actor=[firestoreDocumentToPlain(actorProfiles.memberRecord),firestoreDocumentToPlain(actorProfiles.employeeRecord)].filter(Boolean);
   const target=firestoreDocumentToPlain(targetRaw)||{};
-  const roles=actor.flatMap(p=>[p.role,...(p.roles||[]),...(p.assignedRoles||[]),...(p.selectedRoles||[]),...(p.roleAssignments||[])])
-    .filter(Boolean).flatMap(v=>String(v).split(",").map(x=>x.trim().toLowerCase()));
-  const active=actor.some(p=>[p.status,p.employmentStatus,p.registrationStatus].some(v=>["active","activated"].includes(String(v||"").toLowerCase())));
-  const isAdmin=claims.admin===true||admin.active===true||email===String(env.AUTHORIZED_DRIVE_EMAIL||"").trim().toLowerCase();
-  const executive=roles.includes("executive director");
-  const allowedRole=type==="EMPLOYEE"
-    ? roles.some(r=>["director of finance and administration","director finance and administration","dfa","director human resources","hr manager","hr officer"].includes(r))||executive
-    : roles.some(r=>["board secretary","secretary to the board"].includes(r))||executive;
+  const capability=type==="EMPLOYEE"?"employee-records-admin":"board-records-admin";
+  if(!authority||!authorityHasCapability(authority.authorityRole,capability)){
+    return{allowed:false,reason:type==="EMPLOYEE"?"The selected access authority does not permit employee archive administration.":"The selected access authority does not permit Board Member archive administration."};
+  }
   const targetUid=String(target.uid||"").trim();
   const targetEmail=String(target.email||"").trim().toLowerCase();
   if(!targetUid)return{allowed:false,reason:"The authoritative institutional register does not yet contain a verified Firebase Authentication UID. Reconcile the registered identity before provisioning an administrative archive."};
   if(subjectUid&&String(subjectUid).trim()!==targetUid)return{allowed:false,reason:"The requested subject UID does not match the authoritative institutional register."};
   if(subjectEmail&&targetEmail&&String(subjectEmail).trim().toLowerCase()!==targetEmail)return{allowed:false,reason:"The requested subject email does not match the authoritative institutional register."};
   if(uid===targetUid||(email&&email===targetEmail))return{allowed:false,reason:"Profile owners cannot administer their own administrative profile or archive."};
-  if(!isAdmin&&(!active||!allowedRole))return{allowed:false,reason:type==="EMPLOYEE"?"HR records custodian authorization is required.":"Board Secretary authorization is required."};
   if(type==="BOARD_MEMBER"&&!(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"The selected record is not a Board Member register entry."};
   if(type==="EMPLOYEE"&&(target.boardMember===true||target.role==="Board Member"||target.boardPosition))return{allowed:false,reason:"A Board Member record cannot be stored in the employee HR archive."};
-  
-  return{allowed:true,uid,adminToken,target};
+  return{allowed:true,uid,adminToken,target,authorityRole:authority.authorityRole};
 }
 
 async function provisionAdministrativePersonnelArchive(request,env){
@@ -2522,13 +2508,13 @@ async function provisionAdministrativePersonnelArchive(request,env){
   const subjectUid=String(data.subjectUid||"").trim();
   if(!subjectUid)return json({ok:false,error:"A verified registered Firebase Authentication UID is required; register document IDs are not identity UIDs."},400,corsHeaders(request));
   const subjectEmail=String(data.subjectEmail||"").trim().toLowerCase();
-  const authz=await authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,subjectEmail);
+  const authz=await authorizePersonnelArchiveManager(env,claims,recordType,recordId,subjectUid,subjectEmail,request.headers.get("x-irpa-access-session"));
   if(!authz.allowed)return json({ok:false,error:authz.reason},403,corsHeaders(request));
   const accessToken=await getDriveAccessToken(env);
   const rootId=await findOrCreateFolder(env,accessToken,getDriveRootFolderName(env));
   const archiveRoot=await findOrCreateFolder(env,accessToken,"HR Google Drive Archive",rootId,{irpaPersonnelArchiveRoot:true,purpose:"IRPA Administrative Personnel Archives",archiveAccess:"Restricted"});
   const categoryName=recordType==="EMPLOYEE"?"Employees":"Board Members";
-  const custodian=recordType==="EMPLOYEE"?"Director of Finance and Administration (interim HR custodian)":"Board Secretary";
+  const custodian=authz.authorityRole;
   const categoryId=await findOrCreateFolder(env,accessToken,categoryName,archiveRoot,{irpaPersonnelArchiveCategory:true,recordType,archiveAccess:"Restricted",custodian});
   const registrationNumber=cleanName(data.registrationNumber||recordId);
   const folderName="IRPA-"+(recordType==="EMPLOYEE"?"EMP-":"BOARD-")+cleanName(registrationNumber)+"-"+recordId;
@@ -2694,7 +2680,7 @@ async function download(request, env) {
     const personnelDoc=firestoreDocumentToPlain(documentRaw)||{};
     personnelFolderId=String(profile.archiveFolderId||"");
     personnelSubjectUid=String(profile.subjectUid||"");
-    const authz=profileRaw?await authorizePersonnelArchiveManager(env,claims,profile.recordType,profile.subjectRecordId,profile.subjectUid,profile.subjectEmail):{allowed:false};
+    const authz=profileRaw?await authorizePersonnelArchiveManager(env,claims,profile.recordType,profile.subjectRecordId,profile.subjectUid,profile.subjectEmail,request.headers.get("x-irpa-access-session")):{allowed:false};
     personnelAuthorized=Boolean(authz.allowed&&profile.id!==claims.user_id&&profile.archiveFolderId&&personnelDoc.profileId===data.personnelProfileId&&personnelDoc.fileId===fileId&&personnelDoc.subjectUid===profile.subjectUid&&personnelDoc.recordType===profile.recordType);
     if(!personnelAuthorized)return json({ok:false,error:"Administrative personnel archive download authorization failed."},403,corsHeaders(request));
   }
@@ -2707,8 +2693,8 @@ async function download(request, env) {
     controlledDocument = await getFirestoreDocument(env, `documents/${recordId}`, await getFirestoreAdminAccessToken(env));
     controlledDocumentFields = controlledDocument?.fields || {};
     const storedDriveId = String(controlledDocumentFields.driveFileId?.stringValue || controlledDocumentFields.fileId?.stringValue || "");
-    const admin = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, await getFirestoreAdminAccessToken(env));
-    controlledAdmin = Boolean(admin?.fields?.active?.booleanValue) && String(admin?.fields?.role?.stringValue || "") === "Administrator";
+    const selectedAuthority=await resolveCurrentSessionAuthority(env,claims,request.headers.get("x-irpa-access-session"));
+    controlledAdmin=Boolean(selectedAuthority&&authorityHasCapability(selectedAuthority.authorityRole,"administrator"));
     const allowed = controlledDocument && storedDriveId === fileId && (
       controlledAdmin || String(controlledDocumentFields.ownerUid?.stringValue || "") === claims.user_id ||
       firestoreStringArray(controlledDocumentFields.authorizedUids).includes(claims.user_id)
