@@ -45,20 +45,25 @@ const webApiKey="AIzaSyC2aMdxHD14nMnGiRyf4mSL1ixXdzBoOtE";
 const exchange=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key="+encodeURIComponent(webApiKey),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:customToken,returnSecureToken:true})});
 const exchangeJson=await exchange.json();if(!exchange.ok||!exchangeJson.idToken)throw new Error("Firebase custom-token exchange failed: HTTP "+exchange.status);
 const gateway="https://irpa-google-drive-gateway.irpa-governance.workers.dev";
-const expectedWorkerCommit="82f6bcc854a1d1815e84fe590aec04c44d324326";
+const expectedWorkerCommit="53d8759c0da1460ff8600666dd981f9a2e95f99d";
 const healthResponse=await fetch(gateway+"/health",{cache:"no-store"});
 const health=await healthResponse.json().catch(()=>null);
-const imageResponse=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+exchangeJson.idToken,Origin:"https://irpa-digital-board-governance.web.app"},cache:"no-store"});
+const origin="https://irpa-digital-board-governance.web.app";
+const preflight=await fetch(gateway+"/api/admin-profile/stamp-image",{method:"OPTIONS",headers:{Origin:origin,"Access-Control-Request-Method":"GET","Access-Control-Request-Headers":"authorization"},cache:"no-store"});
+const imageResponse=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+exchangeJson.idToken,Origin:origin},cache:"no-store"});
 let imageSha256=null;
 if(imageResponse.ok){const bytes=Buffer.from(await imageResponse.arrayBuffer());imageSha256=crypto.createHash("sha256").update(bytes).digest("hex");}
 const enabledHeader=imageResponse.headers.get("x-irpa-stamp-enabled");
 const allowOrigin=imageResponse.headers.get("access-control-allow-origin");
 const exposeHeaders=imageResponse.headers.get("access-control-expose-headers");
+const preflightAllowOrigin=preflight.headers.get("access-control-allow-origin");
+const preflightAllowHeaders=preflight.headers.get("access-control-allow-headers");
+const preflightAllowMethods=preflight.headers.get("access-control-allow-methods");
 const result={
  generatedAt:new Date().toISOString(),projectId,
  gatewayHealth:{httpStatus:healthResponse.status,ok:health?.ok===true,commit:health?.commit||null,expectedCommit:expectedWorkerCommit,commitMatches:health?.commit===expectedWorkerCommit},
  executiveDirector:{uid:ed.uid,sourceCollection:ed.collection,email:ed.email||null,role:ed.role||ed.institutionalDesignation||null,active:ed.active??null},
- stampStatusRead:{route:"GET /api/admin-profile/stamp-image",httpStatus:imageResponse.status,enabledHeader,enabled:enabledHeader==="true",accessControlAllowOrigin:allowOrigin,accessControlExposeHeaders:exposeHeaders,enabledHeaderExposed:!!exposeHeaders&&exposeHeaders.toLowerCase().split(",").map(x=>x.trim()).includes("x-irpa-stamp-enabled"),sha256Header:imageResponse.headers.get("x-irpa-stamp-sha256"),computedImageSha256:imageSha256,imageBytesRead:imageResponse.ok},
+ stampStatusRead:{route:"GET /api/admin-profile/stamp-image",httpStatus:imageResponse.status,enabledHeader,enabled:enabledHeader==="true",accessControlAllowOrigin:allowOrigin,accessControlExposeHeaders:exposeHeaders,preflight:{httpStatus:preflight.status,allowOrigin:preflightAllowOrigin,allowHeaders:preflightAllowHeaders,allowMethods:preflightAllowMethods,passed:preflight.status===204&&preflightAllowOrigin===origin&&String(preflightAllowHeaders||"").toLowerCase().includes("authorization")&&String(preflightAllowMethods||"").toUpperCase().includes("GET")},enabledHeaderExposed:!!exposeHeaders&&exposeHeaders.toLowerCase().split(",").map(x=>x.trim()).includes("x-irpa-stamp-enabled"),sha256Header:imageResponse.headers.get("x-irpa-stamp-sha256"),computedImageSha256:imageSha256,imageBytesRead:imageResponse.ok},
  storageRecord:{location:"Cloudflare Gateway Durable Object (ESIGN_DO), not Firestore",rawRecordFields:"Not directly accessible to a GitHub Actions workflow using only the Firebase service-account credential.",storedObjectPath:null,storageId:null,updatedAt:null,disabledAt:null},
  auditEvents:{collection:"stampAudit in the same Gateway Durable Object metadata store",events:[],available:false,reason:"No existing read-only Gateway route exposes the Durable Object stamp audit collection. The Firebase service account can read Firestore but cannot read ESIGN_DO storage."},
  conclusion:"The live Gateway status response is authoritative for the enabled flag. The CORS response headers are recorded to verify browser visibility of the status header. This probe does not claim raw Durable Object fields or audit history that the existing API does not expose."
