@@ -222,6 +222,24 @@ export function createDocumentLifecycleRouter(deps) {
       return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:"/api/document-lifecycle/verify?token="+issued.verificationToken,verificationToken:issued.verificationToken,status:issued.status},201,deps.corsHeaders(request));
     }
 
+    if(pathname==="/api/document-lifecycle/attach-issued-pdf"&&method==="POST"){
+      const data=await request.json(),documentId=cleanId(data.documentId);
+      if(!documentId)return deps.json({ok:false,error:"Issued document ID is required."},400,deps.corsHeaders(request));
+      const document=await getPlainDocument(deps,env,claims,documentId);
+      if(!document||!IRPA_DOCUMENT_TYPES[clean(document.documentType)])return deps.json({ok:false,error:"Issued IRPA document was not found."},404,deps.corsHeaders(request));
+      if(clean(document.ownerUid)!==clean(identity.uid))return deps.json({ok:false,error:"Only the issuing owner may attach the generated PDF."},403,deps.corsHeaders(request));
+      if(document.fileId)return deps.json({ok:false,error:"A PDF is already attached to this issued record."},409,deps.corsHeaders(request));
+      const bytes=bytesFromBase64(data.base64);
+      if(bytes.length<8||bytes.length>MAX_BYTES||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return deps.json({ok:false,error:"A valid PDF file no larger than 10 MB is required."},400,deps.corsHeaders(request));
+      const hash=await sha256(bytes),accessToken=await deps.getDriveAccessToken(env);
+      const category=clean(document.archiveCategory||"Administrative Documents"),classification=clean(document.classification||"Internal");
+      const archive=await ensureLifecycleArchive(deps,env,accessToken,{category,classification,stage:"WORKING",documentId,title:document.title,reference:document.reference});
+      const uploaded=await uploadToDrive(deps,env,accessToken,{folderId:archive.folderId,fileName:clean(document.reference)+".pdf",contentType:"application/pdf",bytes,description:{irpaGovernance:true,irpaDocumentLifecycle:true,irpaIssuedDocument:true,documentId,reference:document.reference,documentType:document.documentType,stage:"WORKING",ownerUid:identity.uid,classification,archiveCategory:category,sha256:hash}});
+      const patch={fileId:uploaded.id,fileName:clean(document.reference)+".pdf",contentType:"application/pdf",fileSize:bytes.length,sha256:hash,archiveFolderId:archive.folderId,archivePath:archive.archivePath,archiveFileWebViewLink:uploaded.webViewLink||null,webViewLink:uploaded.webViewLink||null,fileUrl:"drive://"+uploaded.id,pdfAttachedAt:nowIso(),updatedAt:nowIso()};
+      await commitDocumentAndAudit(deps,env,claims,documentId,patch,"ISSUED_PDF_ATTACHED",{reference:document.reference,sha256:hash,fileId:uploaded.id});
+      return deps.json({ok:true,documentId,fileId:uploaded.id,sha256:hash,fileName:patch.fileName},200,deps.corsHeaders(request));
+    }
+
     if(pathname==="/api/document-lifecycle/allocate-reference"&&method==="POST"){
       const data=await request.json();const type=clean(data.documentType);const spec=IRPA_DOCUMENT_TYPES[type];
       if(!spec)return deps.json({ok:false,error:"Unsupported IRPA document type."},400,deps.corsHeaders(request));
