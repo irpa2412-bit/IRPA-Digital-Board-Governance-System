@@ -1,3 +1,4 @@
+import { assertOwnerSigningSessionCurrent } from "./accessAuthoritySession.mjs";
 // @role-capability generic-signing-and-email-link
 import {sealAndPersist,rollbackCryptographicEvidence,importPublicKeyJwk,verifyCryptographicEvidence} from "./cryptographicGate.mjs";import {Conflict,VersionConflict} from "./adapters.mjs";import {archivePath,parseArchiveSelection} from "./archives.mjs";import {buildSignedPdf,validateSignatureInput} from "./pdf.mjs";import {HttpError,ID_RE,canonicalJson,cleanSegment,cleanText,randomHex,safeEqual,sha256Hex,validateEmail,validateName} from "./util.mjs";
 import {createEmailSigningToken,genericEmailSigningFailure} from "./emailSigningLinks.mjs";
@@ -454,6 +455,10 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
   if(consent!==true)throw new HttpError(400,"Consent to sign electronically is required.");
   if(signatureConfirmed!==true&&Array.isArray(fieldApplications)&&fieldApplications.length>0)throw new HttpError(400,"A signature field cannot be applied without an explicit Confirm action.");
   const sig=signature?.type==="field-applications"&&Array.isArray(fieldApplications)&&fieldApplications.length?await validateSignatureInput({type:"drawn",value:fieldApplications[0]?.value}):await validateSignatureInput(signature),loaded=await load(ctx,token),e0=loaded.env,s0=loaded.signer;
+  if(s0.authoritySource==="access authority gate session"){
+    const currentSession=typeof ctx.getAccessAuthoritySession==="function"?await ctx.getAccessAuthoritySession(user):null;
+    assertOwnerSigningSessionCurrent({authorityRole:s0.signerTitle,revision:e0.authoritySessionRevision},currentSession);
+  }
   if(s0.identityType==="email-link"){const legacyOpenedSession=s0.emailLinkStatus==="opened"&&!s0.emailLinkSessionHash;const activeSession=loaded.session?.status==="active"||(!loaded.session&&s0.emailLinkSessionStatus==="active")||legacyOpenedSession;if(loaded.tokenKind!=="session"||!activeSession)throw new HttpError(401,"Open the document to sign before submitting. (SESSION_REQUIRED)");}
   else assertSignerAuthentication(s0,user);
   if(!await verifyChain(e0.events))throw new HttpError(409,"Signing audit chain failed verification.");
