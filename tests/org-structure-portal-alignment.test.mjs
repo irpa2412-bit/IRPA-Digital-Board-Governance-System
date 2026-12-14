@@ -97,9 +97,9 @@ test("ambiguous role titles are absent from role-gated portal and workflow array
   for (const alias of ambiguous) {
     assert.ok(!roleBlock.includes(`"${alias}":`), `${alias} must not route to a portal`);
   }
-  assert.match(app,/authorityHasCapability\\(selected,"procurement-portal"\\)/);
-  assert.match(app,/authorityHasCapability\\(selected,"procurement-approval"\\)/);
-  assert.match(app,/authorityHasCapability\\(selected,"communications-portal"\\)/);
+  assert.match(app,/authorityHasCapability\(selected,"procurement-portal"\)/);
+  assert.match(app,/authorityHasCapability\(selected,"procurement-approval"\)/);
+  assert.match(app,/authorityHasCapability\(selected,"communications-portal"\)/);
   for (const alias of ambiguous) {
     const entry=resolveAuthorityRegistryEntry(alias);
     assert.ok(!entry || entry.capabilities.length===0, `${alias} must not inherit a canonical role's capabilities`);
