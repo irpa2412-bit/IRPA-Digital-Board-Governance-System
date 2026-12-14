@@ -67,6 +67,12 @@ jobs:
       - name: Document lifecycle policy and transaction tests
         working-directory: drive-gateway
         run: node --test tests/document-policy.test.mjs tests/document-lifecycle-router.test.mjs tests/document-lifecycle-multipart.test.mjs
+      - name: IRPA document forms, amount wording and QR verification tests
+        run: npm run test:irpa-documents
+      - name: Gateway entrypoint and QR encoder syntax
+        run: |
+          node --check drive-gateway/src/index.js
+          node --check src/documents/qrCode.mjs
       - name: Existing gateway test suite
         working-directory: drive-gateway
         run: npm test
