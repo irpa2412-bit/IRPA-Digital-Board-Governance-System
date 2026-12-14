@@ -108,6 +108,7 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   getFirebaseProjectId: env => getFirebaseProjectId(env),
   verifyCanonicalSignatureEnvelope,
   getFirestoreAdminAccessToken: env => getFirestoreAdminAccessToken(env),
+  allocateDocumentSequence: (env,type,year) => allocateDocumentSequence(env,type,year),
   allowedContentTypes: ALLOWED_CONTENT_TYPES,
   authenticateFirebaseRequest,
   getFirestoreDocument,
