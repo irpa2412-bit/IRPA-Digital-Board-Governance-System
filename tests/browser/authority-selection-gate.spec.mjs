@@ -21,7 +21,11 @@ const fixtures = {
 };
 
 async function signIn(page, fixture) {
+feat/gate-verified-authority-switch
   const gatewayFixture = await mockAccessAuthoritySession(page);
+
+  await mockAccessAuthoritySession(page);
+main
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.locator('.auth-card input[type="email"]').fill(fixture.email);

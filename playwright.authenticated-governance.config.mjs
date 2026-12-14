@@ -2,10 +2,6 @@ import { defineConfig } from "playwright/test";
 
 export default defineConfig({
   testDir: "./tests/browser",
-  // TEMP-DIAGNOSTIC: narrowed to the stamp/directory regression only; revert before merge.
-  testMatch: ["admin-stamp-directory-mocked-ui-state.spec.mjs", "startup-crash-authenticated.spec.mjs"],
-  // TEMP-DIAGNOSTIC: 20-second per-test cap; revert before merge.
-  timeout: 20000,
   expect: { timeout: 30000 },
   reporter: [
     ["list"],
@@ -20,9 +16,14 @@ export default defineConfig({
     screenshot: "only-on-failure"
   },
   webServer: {
-    command: "npm run build && npm run preview -- --host 127.0.0.1 --port 4174 --strictPort",
+    command: "npm run build && node --test tests/authority-selection-bundle-symbol.test.mjs && npm run preview -- --host 127.0.0.1 --port 4174 --strictPort",
     url: "http://127.0.0.1:4174/",
-    env: { VITE_USE_FIREBASE_EMULATORS: "true", VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true" },
+    env: {
+      VITE_USE_FIREBASE_EMULATORS: "true",
+      VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: "true",
+      VITE_GOOGLE_DRIVE_GATEWAY_URL: "http://127.0.0.1:4174/__irpa_gateway",
+      VITE_DIAGNOSTIC_UNMINIFIED: "true"
+    },
     reuseExistingServer: false,
     timeout: 180000
   }
