@@ -706,7 +706,7 @@ export default {
         if (sharedDocumentResponse) return sharedDocumentResponse;
       }
 
-      if (pathname.startsWith("/api/document-lifecycle/")) {
+      if (pathname.startsWith("/api/document-lifecycle/") || pathname.startsWith("/v/")) {
         const lifecycleResponse = await documentLifecycleRouter(request, env);
         if (lifecycleResponse) return lifecycleResponse;
       }
