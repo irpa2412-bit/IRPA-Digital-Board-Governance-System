@@ -17,7 +17,9 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 - Owner's six written decisions are recorded in `docs/ROLE-SEPARATION.md` as approved on 14 Dec 2026.
 - Access removals are enumerated there and must be isolated in separate revertible commits.
 - Finance action labels and stage boundaries are recorded exactly; no finance action has yet been changed.
-- PR #1179 initial build failures were corrected in two syntax-only commits; subsequent checks are queued/running. No merge or deployment has occurred.
+- PR #1179 initial build failures were corrected in two syntax-only commits (`41f843c8`, `d924e47f`).
+- The portal-protection check then failed because `src/App.jsx` and a Meeting Room marker were combined; the Meeting Room marker and its generated-matrix entry were removed from this shared PR in separate cleanup commits (`a3505ca1`, `0cdd84ce`, `94860888`). Meeting-specific enforcement remains a separate server-side follow-up; the owner decision is documented but not yet implemented there.
+- Owner decisions were recorded in `66e7db2f`; this is documentation only. No finance action names have been changed. No merge or deployment has occurred.
 
 ## Standing invariants
 
