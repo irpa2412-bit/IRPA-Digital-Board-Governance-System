@@ -449,6 +449,126 @@ const emergencyStorageDiscoveryRoute = createEmergencyStorageDiscoveryRoute({
   corsHeaders
 });
 
+
+async function createFeatureModuleContext(moduleName, env) {
+  const moduleCollections = moduleName === "word-signing"
+    ? new Set(["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"])
+    : moduleName === "electronic-stamp"
+      ? new Set(["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"])
+      : new Set();
+  const requireCollection = collection => {
+    if (!moduleCollections.has(String(collection || ""))) {
+      const error = new Error("Feature module Firestore collection is not declared.");
+      error.code = "FEATURE_MODULE_COLLECTION_FORBIDDEN";
+      error.status = 403;
+      throw error;
+    }
+    return String(collection);
+  };
+  const getAdminToken = () => getFirestoreAdminAccessToken(env);
+  const storageContext = buildEsignContext({
+    env,
+    verifyUser: async () => null,
+    sendInvitation: async () => { throw new Error("Feature modules cannot send signing invitations through this adapter."); },
+    logger: console,
+    driveHelpers: { getDriveAccessToken, driveFetch }
+  }).storage;
+  const readableStoragePrefixes = moduleName === "electronic-stamp"
+    ? ["executive-director-stamp/images/", "electronic-stamp/versions/"]
+    : moduleName === "word-signing" ? ["word-signing/versions/"] : [];
+  const writableStoragePrefix = moduleName === "electronic-stamp" ? "electronic-stamp/versions/"
+    : moduleName === "word-signing" ? "word-signing/versions/" : null;
+  const storage = Object.freeze({
+    async get(path, id) {
+      if (!readableStoragePrefixes.some(prefix => String(path || "").startsWith(prefix)) || !String(id || "").trim()) {
+        const error = new Error("Feature module storage read is not declared.");
+        error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
+        error.status = 403;
+        throw error;
+      }
+      return storageContext.get(String(id));
+    },
+    async put(item) {
+      if (!writableStoragePrefix || !String(item?.path || "").startsWith(writableStoragePrefix)) {
+        const error = new Error("Feature module storage write is not declared.");
+        error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
+        error.status = 403;
+        throw error;
+      }
+      return storageContext.put(item);
+    }
+  });
+  return Object.freeze({
+    authenticate: async request => {
+      const claims = await authenticateFirebaseRequest(request, env);
+      const user = {
+        uid: claims.user_id,
+        token: claims.token,
+        email: claims.email || "",
+        emailVerified: claims.firebaseClaims?.emailVerified === true,
+        disabled: false,
+        roles: Array.isArray(claims.firebaseClaims?.irpaRoles) ? claims.firebaseClaims.irpaRoles : [],
+        firebaseClaims: claims.firebaseClaims || {}
+      };
+      return Object.freeze({
+        ...user,
+        verifyExecutiveDirector: async () => verifyGatewaySigningAuthority(env, user, "Executive Director")
+      });
+    },
+    firestore: Object.freeze({
+      async get(collection, id) {
+        const name = requireCollection(collection);
+        const token = await getAdminToken();
+        const document = await getFirestoreDocument(env, name + "/" + cleanId(id), token);
+        return document ? { id: String(id), ...(firestoreDocumentToPlain(document) || {}) } : null;
+      },
+      async list(collection, field, value, limit = 100) {
+        const name = requireCollection(collection);
+        const token = await getAdminToken();
+        const rows = await getFirestoreDocumentsByField(env, name, String(field || ""), value, token, limit);
+        return rows.map(row => ({ id: String(row.name || "").split("/").pop(), ...(firestoreDocumentToPlain(row) || {}) }));
+      },
+      async create(collection, id, fields) {
+        const name = requireCollection(collection);
+        const safeId = cleanId(id);
+        if (!safeId) throw new Error("A valid feature-module record ID is required.");
+        const token = await getAdminToken();
+        return updateFirestoreDocument(env, name + "/" + safeId, token, fields, Object.keys(fields || {}));
+      },
+      async update(collection, id, fields, mask) {
+        const name = requireCollection(collection);
+        const safeId = cleanId(id);
+        if (!safeId) throw new Error("A valid feature-module record ID is required.");
+        const token = await getAdminToken();
+        return updateFirestoreDocument(env, name + "/" + safeId, token, fields, mask || Object.keys(fields || {}));
+      }
+    }),
+    storage,
+    audit: Object.freeze({
+      async write(id, fields) {
+        const safeId = cleanId(id);
+        if (!safeId) throw new Error("A valid audit event ID is required.");
+        const token = await getAdminToken();
+        const auditCollection = moduleName === "word-signing" ? "wordSigning_audit" : "stampVersions_audit";
+        return updateFirestoreDocument(env, auditCollection + "/" + safeId, token, fields, Object.keys(fields || {}));
+      }
+    }),
+    mailer: Object.freeze({
+      sendInvitation: message => sendInvitationEmail({
+        email: message?.email,
+        name: message?.name,
+        link: message?.link,
+        meetingAccess: message?.meetingAccess || null,
+        smtpSend: payload => smtpSend(env, payload),
+        logger: console
+      })
+    }),
+    clock: () => new Date(),
+    id: () => crypto.randomUUID(),
+    verifyExecutiveDirector: async user => verifyGatewaySigningAuthority(env, user, "Executive Director")
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -456,7 +576,7 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
 
-    const featureModuleResponse = await dispatchFeatureModule(request, env, url.pathname);
+    const featureModuleResponse = await dispatchFeatureModule(request, env, url.pathname, moduleName => createFeatureModuleContext(moduleName, env));
     if (featureModuleResponse) return featureModuleResponse;
 
     try {

@@ -2,25 +2,106 @@ import { handleWordSigningRoute } from "./word-signing/router.mjs";
 import { handleElectronicStampRoute } from "./electronic-stamp/router.mjs";
 
 const MODULES = [
-  { prefix: "/api/word-signing", flag: "WORD_SIGNING_MODULE_ENABLED", handle: handleWordSigningRoute },
-  { prefix: "/api/electronic-stamp", flag: "ELECTRONIC_STAMP_MODULE_ENABLED", handle: handleElectronicStampRoute }
+  {
+    name: "word-signing",
+    prefix: "/api/word-signing",
+    flag: "WORD_SIGNING_MODULE_ENABLED",
+    collections: ["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"],
+    readStoragePaths: ["word-signing/versions/"],
+    writeStoragePaths: ["word-signing/versions/"],
+    handle: handleWordSigningRoute
+  },
+  {
+    name: "electronic-stamp",
+    prefix: "/api/electronic-stamp",
+    flag: "ELECTRONIC_STAMP_MODULE_ENABLED",
+    collections: ["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"],
+    readStoragePaths: ["executive-director-stamp/images/", "electronic-stamp/versions/"],
+    writeStoragePaths: ["electronic-stamp/versions/"],
+    handle: handleElectronicStampRoute
+  }
 ];
 
-export async function dispatchFeatureModule(request, env, pathname = new URL(request.url).pathname) {
+function assertCollection(module, collection) {
+  const name = String(collection || "");
+  if (!module.collections.includes(name)) {
+    const error = new Error("Feature module Firestore collection is not declared: " + name);
+    error.code = "FEATURE_MODULE_COLLECTION_FORBIDDEN";
+    error.status = 403;
+    throw error;
+  }
+  return name;
+}
+
+export function createRestrictedFeatureModuleContext(moduleName, base) {
+  const module = MODULES.find(item => item.name === moduleName);
+  if (!module) throw new Error("Unknown feature module context.");
+  const firestore = Object.freeze({
+    get: async (collection, id) => base.firestore.get(assertCollection(module, collection), id),
+    list: async (collection, ...args) => base.firestore.list(assertCollection(module, collection), ...args),
+    create: async (collection, id, fields) => base.firestore.create(assertCollection(module, collection), id, fields),
+    update: async (collection, id, fields, mask) => base.firestore.update(assertCollection(module, collection), id, fields, mask)
+  });
+  const storage = Object.freeze({
+    async get(path, id) {
+      const value = String(path || "");
+      if (!module.readStoragePaths.some(prefix => value.startsWith(prefix))) {
+        const error = new Error("Feature module storage path is not declared.");
+        error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
+        error.status = 403;
+        throw error;
+      }
+      return base.storage.get(value, id);
+    },
+    async put(item) {
+      const value = String(item?.path || "");
+      if (!module.writeStoragePaths.some(prefix => value.startsWith(prefix))) {
+        const error = new Error("Feature module storage path is not declared.");
+        error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
+        error.status = 403;
+        throw error;
+      }
+      return base.storage.put(item);
+    }
+  });
+  return Object.freeze({
+    authenticate: base.authenticate,
+    firestore,
+    storage,
+    audit: base.audit,
+    mailer: base.mailer,
+    clock: base.clock,
+    id: base.id,
+    verifyExecutiveDirector: base.verifyExecutiveDirector
+  });
+}
+
+export async function dispatchFeatureModule(request, env, pathname = new URL(request.url).pathname, createContext, handlerOverrides = {}) {
   const module = MODULES.find(item => pathname === item.prefix || pathname.startsWith(item.prefix + "/"));
   if (!module) return null;
   if (env[module.flag] !== "true") return new Response(null, { status: 404 });
   try {
-    return await module.handle(request, env);
+    if (typeof createContext !== "function") throw new Error("Feature module context factory is unavailable.");
+    const baseContext = await createContext(module.name);
+    const context = createRestrictedFeatureModuleContext(module.name, baseContext);
+    const handler = handlerOverrides[module.name] || module.handle;
+    return await handler(request, context);
   } catch (error) {
     return Response.json({
       error: "FEATURE_MODULE_ERROR",
-      module: module.prefix,
+      module: module.name,
+      code: String(error?.code || "FEATURE_MODULE_FAILURE").slice(0, 80),
       message: String(error?.message || "Module request failed").slice(0, 240)
-    }, { status: 500 });
+    }, { status: Number(error?.status) >= 400 && Number(error?.status) < 600 ? Number(error.status) : 500 });
   }
 }
 
 export function featureModuleRoutePrefixes() {
   return MODULES.map(({ prefix }) => prefix);
+}
+
+export function featureModuleContracts() {
+  return MODULES.map(({ name, prefix, flag, collections, readStoragePaths, writeStoragePaths }) => ({
+    name, prefix, flag, collections: [...collections], readStoragePaths: [...readStoragePaths], writeStoragePaths: [...writeStoragePaths]
+  }));
 }
