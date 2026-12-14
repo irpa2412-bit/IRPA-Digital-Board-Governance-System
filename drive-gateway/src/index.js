@@ -4399,6 +4399,30 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
   return response.json();
 }
 
+export async function allocateDocumentSequence(env,type,year) {
+  const project=getFirebaseProjectId(env),token=await getFirestoreAdminAccessToken(env);
+  const id="IRPA-"+String(type||"").replace(/[^A-Z0-9_]/g,"")+"-"+String(year);
+  if(!/^IRPA-[A-Z0-9_]+-\\d{4}$/.test(id))throw new Error("Invalid document sequence key.");
+  const name=`projects/${project}/databases/(default)/documents/documentSequences/${id}`;
+  for(let attempt=0;attempt<6;attempt++){
+    const begun=await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:beginTransaction`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
+    if(!begun.ok)throw new Error("Unable to begin document-number transaction.");
+    const {transaction}=await begun.json();
+    const read=await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:batchGet`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({documents:[name],transaction})});
+    if(!read.ok)throw new Error("Unable to read document-number counter transactionally.");
+    const rows=(await read.json()).filter(x=>x.found||x.missing);
+    const found=rows.find(x=>x.found)?.found,missing=rows.find(x=>x.missing)?.missing;
+    const current=Number(found?.fields?.lastSequence?.integerValue||0),next=current+1;
+    const write={update:{name,fields:{documentType:{stringValue:type},year:{integerValue:String(year)},lastSequence:{integerValue:String(next)},updatedAt:{timestampValue:new Date().toISOString()}}}};
+    write.currentDocument=found?{updateTime:found.updateTime}:{exists:false};
+    const committed=await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:commit`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({transaction,writes:[write]})});
+    if(committed.ok)return {sequence:next,referenceKey:id};
+    const failure=await committed.json().catch(()=>({}));
+    if(committed.status!==409&&failure?.error?.status!=="ABORTED")throw new Error("Document-number transaction failed: "+String(failure?.error?.message||committed.status).slice(0,300));
+  }
+  throw new Error("Document-number allocation contention exceeded retry limit.");
+}
+
 async function recordDocumentLifecycleFailure(env, claims, documentId, action, details = {}) {
   const firebaseToken = await getFirestoreAdminAccessToken(env);
   const base = `projects/${getFirebaseProjectId(env)}/databases/(default)/documents`;
