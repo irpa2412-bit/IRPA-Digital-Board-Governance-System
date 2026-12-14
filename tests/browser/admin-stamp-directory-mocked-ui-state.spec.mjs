@@ -6,6 +6,16 @@ const fixture = {
 };
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/api/session/access-authority", async route => {
+    const body = route.request().postDataJSON();
+    expect(body?.authorityRole).toBe("Executive Director");
+    expect(body?.sessionId).toMatch(/^[A-Za-z0-9_-]{16,80}$/);
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: true, authorityRole: "Executive Director", expiresInSeconds: 28800 })
+    });
+  });
   page.on("request", request => {
     const url = new URL(request.url());
     if (!url.pathname.startsWith("/api/admin-profile/")) return;
