@@ -49,6 +49,12 @@ export function documentAuthorizedRolesForType(type){
  if(scope==="GOVERNANCE")return [...GOVERNANCE_AUTHORITY_ROLES];
  return [];
 }
+export function documentReadRolesForType(type){
+ const scope=IRPA_DOCUMENT_TYPES[type]?.issueScope;
+ const roles=documentAuthorizedRolesForType(type);
+ if(scope==="PROCUREMENT"||scope==="PROCUREMENT_APPROVER")return [...new Set([...roles,...FINANCE_AUTHORITY_ROLES])];
+ return roles;
+}
 export function documentIssueAllowed(identity,authoritySession,type){
  const spec=IRPA_DOCUMENT_TYPES[type];if(!spec||!identity?.uid)return false;
  if(spec.issueScope==="ALL_IRPA_USERS")return true;
