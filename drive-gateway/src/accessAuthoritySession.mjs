@@ -20,7 +20,7 @@ export function createAccessAuthoritySessionRoute({authenticateFirebaseRequest,v
   }
   if(request.method!=="POST")return json({ok:false,error:"Method not allowed."},405,corsHeaders(request));
   const body=await request.json().catch(()=>({}));const role=String(body?.authorityRole||"").trim();
-  if(!["Executive Director","Board Secretary"].includes(role))return json({ok:false,error:"The selected access authority is not supported.",reasonCode:"AUTHORITY_NOT_HELD"},403,corsHeaders(request));
+  if(!role||role.length>100)return json({ok:false,error:"The selected access authority is not supported.",reasonCode:"AUTHORITY_NOT_HELD"},403,corsHeaders(request));
   let verified;
   try{verified=await verifyAuthority(env,claims,role);if(!verified?.verified||String(verified.authorityRole||"").trim()!==role)throw Object.assign(new Error("Authority not held."),{reasonCode:"AUTHORITY_NOT_HELD",status:403});}
   catch(error){const reasonCode=String(error?.reasonCode||"AUTHORITY_NOT_HELD");return json({ok:false,error:"The selected authority is not held by the authenticated account.",reasonCode},Number(error?.status)||403,corsHeaders(request))}
