@@ -2,8 +2,8 @@
 
 ## Governing office definitions
 
-- **Executive Director (ED):** Day-to-day supervisor and accounting officer of IRPA.
-- **Board Secretary (BS):** Operational officer reporting to and receiving instructions from the Board.
+- **Executive Director (ED):** Day-to-day supervisor and accounting officer of IRPA (operations oversight, staff supervision, accountability for funds and financial records, institutional stamp and signing as ED).
+- **Board Secretary (BS):** Operational officer reporting to and receiving instructions from the Board (board papers, minutes, resolutions, board correspondence and instructions, board meeting administration).
 
 These are separate offices even when held by the same person. The access gate and the “Authorized user - access categories” card must use these exact descriptions.
 
