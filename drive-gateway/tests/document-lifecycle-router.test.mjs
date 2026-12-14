@@ -8,12 +8,14 @@ function plain(fields){return Object.fromEntries(Object.entries(fields||{}).map(
 function makeDeps(state){
   return {
     FIREBASE_PROJECT_ID:"irpa-digital-board-governance",
+    getFirebaseProjectId:()=> "demo-project",
+    verifyDocumentAuthority:async({expectedRole})=>{if(state.authorityRole!==expectedRole)throw Object.assign(new Error("The selected access authority does not permit this document action."),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return{verified:true,authorityRole:state.authorityRole};},
     allowedContentTypes:new Set(["application/pdf","text/plain"]),
     authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
     getFirestoreAdminAccessToken:async()=> "worker-admin-token",
     findIrpaDocumentByReference:async(_env,reference)=>state.linkedDoc?.reference===reference?state.linkedDoc:null,
     issueIrpaDocument:async(_env,input)=>({documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(40),issuedAt:"2026-12-14T00:00:00.000Z"}),
-    verifyIrpaDocument:async(_env,token)=>token==="a".repeat(40)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",status:"ISSUED",registrationNumber:"00NGO/R/5491"}):null,
+    verifyIrpaDocument:async(_env,token)=>token==="a".repeat(40)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"ISSUED"}):null,
     getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
     resolveActivatedIdentity,
@@ -39,7 +41,7 @@ function makeDeps(state){
       return {id:"drive-1",name:"test.pdf",mimeType:"application/pdf",size:"4"};
     },
     findOrCreateFolder:async(_env,_token,name)=>{state.folderCalls??=[];state.folderCalls.push(name);return "folder-"+name.replace(/\s+/g,"-");},
-    fetch:async(url)=>{if(String(url).includes("alt=media"))return new Response(state.downloadBytes||new TextEncoder().encode("test"),{status:200,headers:{"content-type":"application/pdf"}});return new Response(JSON.stringify({id:"drive-upload-1",name:"test.pdf",mimeType:"application/pdf",size:"4",webViewLink:"https://drive.example/test"}),{status:200,headers:{"content-type":"application/json"}});},
+    fetch:async(url)=>{if(String(url).includes("documents:runQuery"))return new Response(JSON.stringify(Object.entries(state.docs||{}).map(([id,row])=>({document:{name:"projects/demo-project/databases/(default)/documents/documents/"+id,plain:row.plain||plain(row.fields)}}))),{status:200,headers:{"content-type":"application/json"}});if(String(url).includes("alt=media"))return new Response(state.downloadBytes||new TextEncoder().encode("test"),{status:200,headers:{"content-type":"application/pdf"}});return new Response(JSON.stringify({id:"drive-upload-1",name:"test.pdf",mimeType:"application/pdf",size:"4",webViewLink:"https://drive.example/test"}),{status:200,headers:{"content-type":"application/json"}});},
     recordLifecycleFailure:async(_env,claims,documentId,action,details)=>{state.failureEvents??=[];state.failureEvents.push({documentId,actorUid:claims.user_id,action,details});return {auditId:"failure-audit-1"};},
     commitDocumentAndAudit:async(_env,documentId,_token,documentFields,documentMask,auditFields,{createOnly=false}={})=>{
       if(state.failAudit)throw new Error("simulated atomic document/audit commit failure");
@@ -372,7 +374,7 @@ test("Worker signature completion refuses an envelope without canonical signer q
 
 
 test("typed Cash Receipt issuance validates fields and returns a transactional reference and QR verification token",async()=>{
- const state={docs:{},writes:[],deletedFiles:[],linkedDoc:{documentId:"LIFE-DFR",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",ownerUid:"emp-1",status:"ISSUED"}},router=createDocumentLifecycleRouter(makeDeps(state));
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director",linkedDoc:{documentId:"LIFE-DFR",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",ownerUid:"emp-1",status:"ISSUED",issuanceStatus:"ISSUED"}},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"1250.50",currency:"TZS",purpose:"Project funding",receivedBy:"Finance Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
  assert.equal(response.status,201);
  const data=await response.json();
@@ -386,16 +388,16 @@ test("typed Document Register issuance rejects an active user without a records 
  const state={docs:{},writes:[],deletedFiles:[],researchUser:true},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"DOCUMENT_REGISTER",fields:{date:"2026-12-14",title:"Register entry",documentType:"Policy",classification:"Internal",custodian:"Records"}}),env);
  assert.equal(response.status,403);
- assert.match((await response.json()).error,/active role in the responsible document unit/i);
+ assert.match((await response.json()).error,/selected access authority/i);
 });
 test("cash receipt cannot link to a missing or wrong-type preceding document",async()=>{
- const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant",receivedBy:"Officer",donorFundRequestReference:"IRPA-PO-2026-000001"}}),env);
  assert.equal(response.status,404);
  assert.match((await response.json()).error,/linked source document reference was not found/i);
 });
 test("typed IRPA document issuance rejects missing required form fields before allocation",async()=>{
- const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor"}}),env);
  assert.equal(response.status,400);
  assert.match((await response.json()).error,/Required field missing: amount/);
@@ -407,6 +409,9 @@ test("public QR verification endpoint is read-only and does not require an authe
  const data=await response.json();
  assert.equal(data.valid,true);
  assert.equal(data.reference,"IRPA-CR-2026-000007");
+ assert.equal(data.amount,1250.5);
+ assert.equal(data.currency,"TZS");
+ assert.equal(Object.hasOwn(data,"registrationNumber"),false);
  assert.equal(state.writes.length,0);
 });
 
@@ -436,4 +441,59 @@ test("public QR verification rejects unknown tokens without disclosing document 
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(new Request("https://example.test/v/"+"b".repeat(40)),env);
  assert.deepEqual(await response.json(),{ok:true,valid:false});
+});
+
+
+test("Finance and Procurement department users cannot issue typed IRPA forms; Executive Director authority is required",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant",receivedBy:"Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
+ assert.equal(response.status,403);
+ assert.equal(state.writes.length,0);
+});
+
+test("Executive Director can approve an issued PDF and the approval is audited",async()=>{
+ const id="IRPA-TEST000000000000000000";
+ const document={documentId:id,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",status:"WORKING",issuanceStatus:"ISSUED",approvalStatus:"PENDING"};
+ const state={docs:{[id]:{plain:document}},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/approve-issued",{documentId:id}),env);
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).approvalStatus,"APPROVED");
+ assert.equal(state.docs[id].plain.approvalStatus,"APPROVED");
+ assert.equal(state.writes.at(-1).fields.action.stringValue,"DOCUMENT_LIFECYCLE_APPROVED");
+});
+
+test("Executive Director can void an issued document with a reason and an audit trail",async()=>{
+ const id="IRPA-TEST000000000000000000";
+ const document={documentId:id,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",status:"WORKING",issuanceStatus:"ISSUED",approvalStatus:"APPROVED"};
+ const state={docs:{[id]:{plain:document}},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/void-issued",{documentId:id,reason:"Duplicate issue"}),env);
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).status,"VOID");
+ assert.equal(state.docs[id].plain.status,"VOID");
+ assert.equal(state.docs[id].plain.issuanceStatus,"VOID");
+ assert.equal(state.writes.at(-1).fields.action.stringValue,"DOCUMENT_LIFECYCLE_VOIDED");
+});
+
+test("Board Secretary can view and export only the sanitized issued-document register",async()=>{
+ const state={docs:{"IRPA-TEST000000000000000000":{plain:{documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"WORKING",issuanceStatus:"ISSUED",approvalStatus:"APPROVED",donor:"Sensitive Donor",ownerEmail:"private@example.invalid"}}},writes:[],deletedFiles:[],authorityRole:"Board Secretary"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issued-register",{}),env);
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(result.summary.total,1);
+ assert.equal(result.documents[0].reference,"IRPA-CR-2026-000007");
+ assert.equal(result.documents[0].amount,1250.5);
+ assert.equal(result.documents[0].approvalStatus,"APPROVED");
+ assert.equal(Object.hasOwn(result.documents[0],"donor"),false);
+ assert.equal(Object.hasOwn(result.documents[0],"ownerEmail"),false);
+});
+
+test("non-Board Secretary cannot view the issued-document register",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issued-register",{}),env);
+ assert.equal(response.status,403);
 });
