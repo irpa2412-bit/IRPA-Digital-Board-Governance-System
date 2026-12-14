@@ -17,7 +17,7 @@ The dispatcher creates one context only after a module's flag is enabled. It wra
   - Read: `word-signing/versions/*`
 - Capabilities:
   - `authenticate(request)`: existing Gateway Firebase token verification and activated-user check.
-  - `verifyExecutiveDirector(user)`: existing Gateway member/employee authority resolver, available for workflows that require ED authority.
+  - `verifyStampCapability(user)`: verifies the current Gateway session and its registry-defined institutional-stamp capability.
   - `firestore`: collection-limited read/list/create/update only for the three declared `wordSigning_*` collections.
   - `storage.put`: write version objects only under `word-signing/versions/`.
   - `audit.write`: append/update through the existing Gateway Firestore writer to the module-declared audit collection.
@@ -38,7 +38,7 @@ The dispatcher creates one context only after a module's flag is enabled. It wra
   - Write: `electronic-stamp/versions/*`
 - Capabilities:
   - `authenticate(request)`: existing Gateway Firebase token verification and activated-user check.
-  - `verifyExecutiveDirector(user)`: existing corrected Gateway authority resolver; modules must call this for ED-only actions. It is not a local role-policy implementation.
+  - `verifyStampCapability(user)`: Gateway-verified selected-authority capability check; modules must use this for institutional-stamp actions. It is not a local role-policy implementation.
   - `firestore`: collection-limited read/list/create/update only for the three declared `stampVersions_*` collections.
   - `storage.get(path, id)`: read an existing stamp image only when the path is under `executive-director-stamp/assets/`.
   - `storage.put`: write new stamped-version objects only under `electronic-stamp/versions/`.
