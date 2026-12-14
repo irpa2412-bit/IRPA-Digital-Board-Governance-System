@@ -1,0 +1,118 @@
+name: Stamp light-blue ink contracts
+
+on:
+  push:
+    branches:
+      - feat/stamp-light-blue-ink
+    paths:
+      - "shared/stampInk.mjs"
+      - "src/pages/AdministrativeProfiles.jsx"
+      - "drive-gateway/src/stampProfileRoutes.mjs"
+      - "drive-gateway/src/documentStampRoutes.mjs"
+      - "drive-gateway/src/index.js"
+      - "tests/stamp-ink*.test.mjs"
+      - "tests/admin-stamp-upload-ui.test.mjs"
+      - "drive-gateway/tests/stamp-core.test.mjs"
+      - "drive-gateway/tests/stamp-routes.test.mjs"
+      - "drive-gateway/tests/stamp-e2e.test.mjs"
+      - "drive-gateway/tests/stamp-profile-routes.test.mjs"
+      - "drive-gateway/tests/document-stamp-routes.test.mjs"
+      - ".github/workflows/stamp-light-blue-ink.yml"
+      - "docs/probe/stamp-light-blue-ink/**"
+  pull_request:
+    paths:
+      - "shared/stampInk.mjs"
+      - "src/pages/AdministrativeProfiles.jsx"
+      - "drive-gateway/src/stampProfileRoutes.mjs"
+      - "drive-gateway/src/documentStampRoutes.mjs"
+      - "drive-gateway/src/index.js"
+      - "tests/stamp-ink*.test.mjs"
+      - "tests/admin-stamp-upload-ui.test.mjs"
+      - "drive-gateway/tests/stamp-core.test.mjs"
+      - "drive-gateway/tests/stamp-routes.test.mjs"
+      - "drive-gateway/tests/stamp-e2e.test.mjs"
+      - "drive-gateway/tests/stamp-profile-routes.test.mjs"
+      - "drive-gateway/tests/document-stamp-routes.test.mjs"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: stamp-light-blue-ink-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Gateway dependencies
+        working-directory: drive-gateway
+        run: npm ci --no-audit --no-fund
+      - name: Run PDF email-link signing contract suite
+        id: pdf
+        working-directory: drive-gateway
+        run: node --test tests/email-signing-contract.test.mjs
+      - name: Run existing stamp tests
+        id: stamp
+        working-directory: drive-gateway
+        run: node --test tests/stamp-core.test.mjs tests/stamp-routes.test.mjs tests/stamp-e2e.test.mjs tests/stamp-profile-routes.test.mjs tests/document-stamp-routes.test.mjs
+      - name: Run dispatcher contract tests
+        id: dispatcher
+        working-directory: drive-gateway
+        run: node --test tests/feature-module-dispatcher.test.mjs tests/feature-module-route-table.test.mjs
+      - name: Run light-blue ink and existing ED stamp UI regressions
+        id: ink
+        run: node --test tests/stamp-ink.test.mjs tests/stamp-ink-integration.test.mjs tests/admin-stamp-upload-ui.test.mjs
+      - name: Commit machine-readable result on push
+        if: github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'ci: record stamp light-blue ink')
+        env:
+          PDF_RESULT: ${{ steps.pdf.outcome }}
+          STAMP_RESULT: ${{ steps.stamp.outcome }}
+          DISPATCHER_RESULT: ${{ steps.dispatcher.outcome }}
+          INK_RESULT: ${{ steps.ink.outcome }}
+        shell: bash
+        run: |
+          set +e
+          mkdir -p docs/probe/stamp-light-blue-ink
+          node <<'NODE'
+          const fs = require("node:fs");
+          const suites = {
+            pdfEmailLinkSigning: process.env.PDF_RESULT,
+            existingStampTests: process.env.STAMP_RESULT,
+            dispatcherContracts: process.env.DISPATCHER_RESULT,
+            lightBlueInkAndStampUi: process.env.INK_RESULT
+          };
+          const result = {
+            item: "INK",
+            commit: process.env.GITHUB_SHA,
+            failures: Object.values(suites).filter(value => value !== "success").length,
+            suites,
+            productionWrites: 0,
+            completedAt: new Date().toISOString()
+          };
+          fs.writeFileSync("docs/probe/stamp-light-blue-ink/result.json", JSON.stringify(result, null, 2) + "\n");
+          NODE
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f docs/probe/stamp-light-blue-ink/result.json
+          git commit -m "ci: record stamp light-blue ink probe results" || exit 0
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+      - name: Require contract suites
+        if: always()
+        env:
+          PDF_RESULT: ${{ steps.pdf.outcome }}
+          STAMP_RESULT: ${{ steps.stamp.outcome }}
+          DISPATCHER_RESULT: ${{ steps.dispatcher.outcome }}
+          INK_RESULT: ${{ steps.ink.outcome }}
+        run: |
+          test "$PDF_RESULT" = success
+          test "$STAMP_RESULT" = success
+          test "$DISPATCHER_RESULT" = success
+          test "$INK_RESULT" = success
