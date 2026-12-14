@@ -52,8 +52,8 @@ async function main(){
  if(prior.headers.get("x-irpa-stamp-sha256")!==priorHash)throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_HASH_MISMATCH");
  if(prior.headers.get("x-irpa-stamp-ink-saved")!=="true")throw Error("EXECUTIVE_DIRECTOR_STAMP_INK_NOT_SAVED");
  const p=await pdf(),w=await docx(),P=await upload("ZZ-STAMP-CANARY-"+suffix+".pdf",p,"application/pdf"),D=await upload("ZZ-STAMP-CANARY-"+suffix+".docx",w,"application/vnd.openxmlformats-officedocument.wordprocessingml.document");
- const ps=await call("/api/documents/"+P.id+"/stamp",{body:JSON.stringify({placement:{page:1,x:25,y:25,width:70,height:40}}),headers:{"content-type":"application/json"}});
- const ds=await call("/api/documents/"+D.id+"/stamp",{body:JSON.stringify({placement:{paragraphIndex:0,width:70,height:40}}),headers:{"content-type":"application/json"}});
+ const ps=await call("/api/documents/"+P.id+"/stamp",{body:JSON.stringify({placement:{page:1,x:25,y:25,width:70,height:40}}),headers:{"content-type":"application/json","x-irpa-access-session":edSessionId}});
+ const ds=await call("/api/documents/"+D.id+"/stamp",{body:JSON.stringify({placement:{paragraphIndex:0,width:70,height:40}}),headers:{"content-type":"application/json","x-irpa-access-session":edSessionId}});
  if(ps.status!==200||ps.json.format!=="pdf"||!ps.json.auditId||ps.json.originalSha256!==P.hash)throw Error("PDF_STAMP_FAILED_HTTP_"+ps.status);
  if(ds.status!==200||ds.json.format!=="docx"||!ds.json.auditId||ds.json.originalSha256!==D.hash)throw Error("DOCX_STAMP_FAILED_HTTP_"+ds.status);
  for(const d of [P,D])for(const a of ["stamp","remove-stamp"]){const r=await call("/api/documents/"+d.id+"/"+a,{token:nonEdToken,body:"{} ",headers:{"content-type":"application/json"}});if(r.status!==403)throw Error("NON_ED_"+a+"_NOT_REFUSED_HTTP_"+r.status);}
