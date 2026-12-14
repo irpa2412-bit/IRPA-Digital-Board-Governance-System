@@ -37,10 +37,10 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
   const module = MODULES.find(item => item.name === moduleName);
   if (!module) throw new Error("Unknown feature module context.");
   const firestore = Object.freeze({
-    get: (collection, id) => base.firestore.get(assertCollection(module, collection), id),
-    list: (collection, ...args) => base.firestore.list(assertCollection(module, collection), ...args),
-    create: (collection, id, fields) => base.firestore.create(assertCollection(module, collection), id, fields),
-    update: (collection, id, fields, mask) => base.firestore.update(assertCollection(module, collection), id, fields, mask)
+    get: async (collection, id) => base.firestore.get(assertCollection(module, collection), id),
+    list: async (collection, ...args) => base.firestore.list(assertCollection(module, collection), ...args),
+    create: async (collection, id, fields) => base.firestore.create(assertCollection(module, collection), id, fields),
+    update: async (collection, id, fields, mask) => base.firestore.update(assertCollection(module, collection), id, fields, mask)
   });
   const storage = Object.freeze({
     async get(path, id) {
