@@ -5,6 +5,8 @@ import {execFileSync} from "node:child_process";
 const manifest=JSON.parse(fs.readFileSync("config/role-separation-capabilities.json","utf8"));
 const app=fs.readFileSync("src/App.jsx","utf8");
 const stamp=fs.readFileSync("drive-gateway/src/stampAudit.mjs","utf8");
+const gateway=fs.readFileSync("drive-gateway/src/index.js","utf8");
+const adminProfiles=fs.readFileSync("src/pages/AdministrativeProfiles.jsx","utf8");
 test("every declared ED/BS capability has a unique id, source and classification",()=>{
  const allowed=new Set(["ED-only","BS-only","both","unclear"]),ids=new Set();
  assert.ok(manifest.capabilities.length>0);
@@ -24,6 +26,10 @@ test("gate displays the exact distinct office descriptions",()=>{
 test("stamp authorization classification is explicit and existing account resolver remains wired",()=>{
  assert.ok(stamp.includes("authorizeStampUser"));
  assert.ok(stamp.includes("STAMP_ED_ROLE_REQUIRED"));
+ assert.ok(gateway.includes("requireSessionAuthority"));
+ assert.ok(gateway.includes("accessAuthoritySessionId"));
+ assert.ok(adminProfiles.includes('String(selectedAuthority||"").trim()==="Executive Director"'));
+ assert.ok(adminProfiles.includes('"x-irpa-access-session":accessSession'));
  assert.ok(manifest.capabilities.some(item=>item.id==="institutional-stamp-profile"&&item.authority==="ED-only"));
  assert.ok(manifest.capabilities.some(item=>item.id==="institutional-document-stamp"&&item.authority==="ED-only"));
 });
