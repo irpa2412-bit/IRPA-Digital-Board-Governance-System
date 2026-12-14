@@ -16,7 +16,7 @@ const MODULES = [
     prefix: "/api/electronic-stamp",
     flag: "ELECTRONIC_STAMP_MODULE_ENABLED",
     collections: ["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"],
-    readStoragePaths: ["executive-director-stamp/assets/"],
+    readStoragePaths: ["executive-director-stamp/images/"],
     writeStoragePaths: ["electronic-stamp/versions/"],
     handle: handleElectronicStampRoute
   }
@@ -33,7 +33,9 @@ function assertCollection(module, collection) {
   return name;
 }
 
-function restrictContext(module, base) {
+export function createRestrictedFeatureModuleContext(moduleName, base) {
+  const module = MODULES.find(item => item.name === moduleName);
+  if (!module) throw new Error("Unknown feature module context.");
   const firestore = Object.freeze({
     get: (collection, id) => base.firestore.get(assertCollection(module, collection), id),
     list: (collection, ...args) => base.firestore.list(assertCollection(module, collection), ...args),
@@ -81,7 +83,7 @@ export async function dispatchFeatureModule(request, env, pathname = new URL(req
   try {
     if (typeof createContext !== "function") throw new Error("Feature module context factory is unavailable.");
     const baseContext = await createContext(module.name);
-    const context = restrictContext(module, baseContext);
+    const context = createRestrictedFeatureModuleContext(module.name, baseContext);
     return await module.handle(request, context);
   } catch (error) {
     return Response.json({
