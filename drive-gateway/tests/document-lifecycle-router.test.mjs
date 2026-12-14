@@ -450,12 +450,16 @@ test("any active IRPA identity can issue a Procurement Request without a departm
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"PROCUREMENT_REQUEST",fields:{date:"2026-12-14",requester:"Staff member",department:"Rangeland Management",unit:"Field Unit",title:"Field supplies",description:"Supplies for approved field activities",estimatedAmount:"250000",currency:"TZS",procurementMethod:"Request for Quotations",requiredByDate:"2026-12-20"}}),env);
  assert.equal(response.status,201);
  assert.equal((await response.json()).status,"PENDING_PDF");
+ assert.equal(state.issueInput.fields.classification,"Internal");
+ assert.deepEqual(state.issueInput.fields.authorizedRoles,[]);
 });
 test("Finance authority can issue a Cash Receipt only with a valid linked Donor Invoice / Fund Request",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDoc:{documentId:"DFR-1",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",issuanceStatus:"ISSUED"}};
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant receipt",receivedBy:"Finance Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
  assert.equal(response.status,201);
+ assert.equal(state.issueInput.fields.classification,"Confidential");
+ assert.ok(state.issueInput.fields.authorizedRoles.includes("Finance Officer"));
 });
 test("Finance authority cannot issue Procurement Portal forms",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"},router=createDocumentLifecycleRouter(makeDeps(state));
