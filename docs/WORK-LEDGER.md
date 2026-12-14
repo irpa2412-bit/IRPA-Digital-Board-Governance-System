@@ -43,16 +43,20 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 
 ## 2026-12-14 — owner-approved PR #1179 repair-window renewals
 
-- Owner: Daniel Mollel, via owner account `irpa2412-bit`. The commands below were posted as top-level owner comments on PR #1179 and processed by the portal-protection renewal workflow.
-- **Board Members Portal** — exact command at comment [#7692261660](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692261660), followed by the owner's repeat command at [#7692617756](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692617756). Latest processed renewal: opened **2026-12-14T08:41:32.877Z**, expires **2026-12-17T08:41:32.877Z**.
-- **Signature Portal** — exact owner command at [#7692632740](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692632740). Opened **2026-12-14T08:41:43.461Z**, expires **2026-12-17T08:41:43.461Z**.
-- **Communication and Media Portal** — exact owner command at [#7692639696](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692639696). Opened **2026-12-14T08:42:02.290Z**, expires **2026-12-17T08:42:02.290Z**.
-- Changed window records only: `docs/portal-protection/windows/board-members-portal.json`, `docs/portal-protection/windows/signature-portal.json`, and `docs/portal-protection/windows/communication-and-media-portal.json`. Existing scopes, gates, lock tests and prohibited-change boundaries were preserved. No other portal window was changed.
-- PR coverage: **#1179 only**. PR #1180 had no protection check naming these records; no renewal command was posted there.
-- Contract probe [run #49246033019](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49246033019) passed the PDF email-link signing contract, stamp suite (including the ESIGN_DO session-switch regression), and dispatcher contracts. Result is recorded in `docs/probe/pr1179/result.json`.
-- The full root-suite run on source commit `b621a579` exposed one stale string assertion in `tests/authority-selection-gate.test.mjs`; this commit updates it to assert the current server-session-only flow and absence of the obsolete local fallback.
+- Owner: Daniel Mollel, via owner account `irpa2412-bit`. Owner-authored commands were posted as top-level comments on PR #1179 and processed by the portal-protection renewal workflow.
+- The eight affected shared-`src/App.jsx` portal-owner windows were renewed; each retained its existing scope, gates, lock tests and prohibited-change boundaries. No unrelated portal window was changed.
+- **Board Members Portal** — comments [#7692261660](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692261660) and [#7692617756](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692617756); latest expiry **2026-12-17T08:41:32.877Z**.
+- **Communication and Media Portal** — latest comment [#7692639696](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692639696); expiry **2026-12-17T08:42:02.290Z**.
+- **GIS Mapping** — latest comment [#7692650858](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692650858); expiry **2026-12-17T08:42:25.170Z**.
+- **Grants Intelligence and Funding Opportunities Portal** — latest comment [#7692658783](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692658783); expiry **2026-12-17T08:42:44.817Z**.
+- **Invitation Portal** — latest comment [#7692667159](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692667159); expiry **2026-12-17T08:43:07.888Z**.
+- **Meeting Portal** — latest comment [#7692675875](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692675875); expiry **2026-12-17T08:43:30.112Z**.
+- **Members and Employees Portal** — latest comment [#7692684060](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692684060); expiry **2026-12-17T08:43:52.267Z**.
+- **Signature Portal** — latest comment [#7692692048](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692692048); expiry **2026-12-17T08:44:12.972Z**.
+- Window files renewed: `docs/portal-protection/windows/board-members-portal.json`, `communication-and-media-portal.json`, `gis-mapping.json`, `grants-intelligence-and-funding-opportunities-portal.json`, `invitation-portal.json`, `meeting-portal.json`, `members-and-employees-portal.json`, and `signature-portal.json`. The corresponding owner change-record files and `docs/approvals.md` preserve the approval trail.
+- PR coverage: **#1179 only**. No renewal comment was posted on PR #1180 because its protection checks did not name these records.
+- Contract probe [run #49246033019](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49246033019) passed the PDF email-link signing contract, ESIGN_DO-backed stamp/session tests, and dispatcher contracts; result is in `docs/probe/pr1179/result.json`.
 - PR #1179 remains unmerged. No production deployment or read-only production probe has run.
-
 
 ## 2026-12-14 — PR #1179 diagnostic evidence and selector binding
 

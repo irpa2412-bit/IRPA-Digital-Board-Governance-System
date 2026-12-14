@@ -57,9 +57,9 @@ jobs:
       - name: Write contract results to a temporary report
         if: always()
         env:
-          PDF_OUTCOME: \${{ steps.pdf.outcome }}
-          STAMP_OUTCOME: \${{ steps.stamp.outcome }}
-          DISPATCHER_OUTCOME: \${{ steps.dispatcher.outcome }}
+          PDF_OUTCOME: ${{ steps.pdf.outcome }}
+          STAMP_OUTCOME: ${{ steps.stamp.outcome }}
+          DISPATCHER_OUTCOME: ${{ steps.dispatcher.outcome }}
         run: |
           node --input-type=module <<'NODE'
           import fs from "node:fs";
@@ -80,6 +80,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: pr1179-contract-results
-          path: \${{ runner.temp }}/pr1179-contract-result.json
+          path: ${{ runner.temp }}/pr1179-contract-result.json
           if-no-files-found: error
           retention-days: 14
