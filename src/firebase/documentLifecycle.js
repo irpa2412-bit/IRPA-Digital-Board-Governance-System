@@ -26,3 +26,7 @@ export async function completeLifecycleSignature(documentId,envelopeId){return p
 export async function shareLifecycleDocument(documentId,targetUid){return post("/api/document-lifecycle/share",{documentId,targetUid});}
 
 export async function hideLifecyclePdfFromProfile(documentId){return post("/api/document-lifecycle/profile-hide",{documentId});}
+
+export async function allocateIrpaDocumentReference(documentType,amount,currency="TZS"){
+ return post("/api/document-lifecycle/allocate-reference",{documentType,amount,currency});
+}
