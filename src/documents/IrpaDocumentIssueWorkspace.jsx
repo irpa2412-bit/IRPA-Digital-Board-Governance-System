@@ -80,7 +80,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const isProcurementAuthority=procurementRoles.includes(activeAuthority);
  const isProcurementApprover=procurementApproverRoles.includes(activeAuthority);
  const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
- const requestedHashType=(()=>{const match=window.location.hash.match(/^#\\/documents\\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
+ const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/documents\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
  const [type,setType]=useState(()=>requestedHashType&&IRPA_DOCUMENT_TYPES[requestedHashType]?requestedHashType:(availableEntries[0]?.[0]||""));
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
