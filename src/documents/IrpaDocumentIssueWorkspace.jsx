@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister} from "../firebase/documentLifecycle";
+import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
 const IRPA_LOGO_BASE64=[
@@ -89,6 +89,12 @@ export default function IrpaDocumentIssueWorkspace({portal}){
  const spec=IRPA_DOCUMENT_TYPES[type]||entries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
+ const [moduleEnabled,setModuleEnabled]=useState(false);
+ useEffect(()=>{
+  let active=true;
+  getDocumentIssuanceModuleStatus().then(enabled=>{if(active)setModuleEnabled(enabled)}).catch(()=>{if(active)setModuleEnabled(false)});
+  return()=>{active=false;};
+ },[]);
  const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
  const [voidReason,setVoidReason]=useState("");
  const [registerRows,setRegisterRows]=useState([]);
@@ -96,9 +102,9 @@ export default function IrpaDocumentIssueWorkspace({portal}){
  const [registerBusy,setRegisterBusy]=useState(false);
  const [registerActionBusy,setRegisterActionBusy]=useState("");
  const [registerError,setRegisterError]=useState("");
- const isExecutiveDirector=activeAuthority==="Executive Director";
- const isBoardSecretary=portal==="Documents Portal"&&activeAuthority==="Board Secretary";
- const canViewRegister=portal==="Documents Portal"&&(isExecutiveDirector||isBoardSecretary);
+ const isExecutiveDirector=moduleEnabled&&activeAuthority==="Executive Director";
+ const isBoardSecretary=moduleEnabled&&portal==="Documents Portal"&&activeAuthority==="Board Secretary";
+ const canViewRegister=moduleEnabled&&portal==="Documents Portal"&&(isExecutiveDirector||isBoardSecretary);
  useEffect(()=>{
   if(!canViewRegister)return;
   let active=true;
@@ -173,7 +179,7 @@ export default function IrpaDocumentIssueWorkspace({portal}){
    await archivePending(pending);
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
  };
- if(!isExecutiveDirector&&!isBoardSecretary)return null;
+ if(!moduleEnabled||(!isExecutiveDirector&&!isBoardSecretary))return null;
  const registerPanel=canViewRegister?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">{isBoardSecretary?"BOARD SECRETARY · GOVERNANCE REGISTER":"EXECUTIVE DIRECTOR · ISSUED DOCUMENT CONTROL"}</span>
   <h3 style={{margin:"5px 0"}}>IRPA Issued Document Register</h3>
