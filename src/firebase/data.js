@@ -428,7 +428,7 @@ export async function getCurrentInductionContext(){
     const accountType=matchedEmployees.length&&matchedMembers.length?"Employee & Member":matchedEmployees.length?"Employee":matchedMembers.length?"Member":String(invitation?.accountType||invitation?.memberType||"").trim();
     return {
       uid,email:invitationEmail,fullName:invitationName,
-      roles:roles.length?roles:["Board Member","Executive Director","Director","Finance","Procurement","Human Resources","Programme & Technical","Operations","Field","General Employee"],
+      roles,
       role:roles.join(" • "),department:String(invitation?.department||"").trim(),
       unit:String(invitation?.unit||"").trim(),registrationNumber:"",
       accountType,accountTypeOptions:accountType?[accountType]:["Member","Employee"],
