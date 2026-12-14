@@ -516,7 +516,7 @@ test("issuance, attachment, approval, void and register routes remain closed whi
  const disabledEnv={DOCUMENT_ISSUANCE_MODULE_ENABLED:"false"};
  const cases=[
   ["/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{}}],
-  ["/api/document-lifecycle/attach-issued-pdf",{documentId:"IRPA-TEST",base64:""}},
+  ["/api/document-lifecycle/attach-issued-pdf",{documentId:"IRPA-TEST",base64:""}],
   ["/api/document-lifecycle/approve-issued",{documentId:"IRPA-TEST"}],
   ["/api/document-lifecycle/void-issued",{documentId:"IRPA-TEST",reason:"test"}],
   ["/api/document-lifecycle/issued-register",{}]
