@@ -7,6 +7,7 @@ import{auth,db}from"../firebase/config";
 import{getIdToken}from"firebase/auth";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{getAccessAuthoritySession}from"../firebase/data";
+import{authorityHasCapability}from"../../drive-gateway/src/authorityRegistry.mjs";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/personnelArchiveStorage";
 import{DEFAULT_STAMP_INK,recolorStampPixels}from"../../shared/stampInk.mjs";
@@ -26,8 +27,8 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  useEffect(()=>{
   let active=true;
   const verifySession=async()=>{
-   if(String(selectedAuthority||"").trim()!=="Executive Director"){if(active)setStampSessionVerified(false);return;}
-   try{const session=await getAccessAuthoritySession();if(active)setStampSessionVerified(session?.authorityRole==="Executive Director");}
+   if(!authorityHasCapability(selectedAuthority,"institutional-stamp")){if(active)setStampSessionVerified(false);return;}
+   try{const session=await getAccessAuthoritySession();if(active)setStampSessionVerified(session?.authorityRole===selectedAuthority&&session?.capabilities?.includes("institutional-stamp")===true);}
    catch{if(active)setStampSessionVerified(false);}
   };
   verifySession();
