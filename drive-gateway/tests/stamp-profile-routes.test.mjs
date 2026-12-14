@@ -75,19 +75,19 @@ test("Executive Director can upload, read status, disable and remove; upload/dis
   assert.equal(record.contentType, "image/jpeg");
   assert.deepEqual(await state.storage.get(record.storageId), uploadedBytes);
 
-  const fetched = await request(state.ctx, paths[2][0], "GET");
+  const fetched = await request(state.ctx, paths[3][0], "GET");
   assert.equal(fetched.status, 200);
   assert.equal(fetched.headers.get("content-type"), "image/jpeg");
   assert.equal(fetched.headers.get("x-irpa-stamp-enabled"), "true");
   assert.deepEqual(new Uint8Array(await fetched.arrayBuffer()), uploadedBytes);
 
-  const disabled = await request(state.ctx, paths[1][0]);
+  const disabled = await request(state.ctx, paths[2][0]);
   assert.equal(disabled.status, 200);
   assert.equal((await disabled.json()).enabled, false);
   const disabledRecord = await state.meta.get("stampAssets", "executive-director");
   assert.equal(disabledRecord.enabled, false);
 
-  const removed = await request(state.ctx, paths[3][0]);
+  const removed = await request(state.ctx, paths[4][0]);
   assert.equal(removed.status, 200);
   assert.equal((await removed.json()).removed, true);
   assert.equal(await state.meta.get("stampAssets", "executive-director"), null);
