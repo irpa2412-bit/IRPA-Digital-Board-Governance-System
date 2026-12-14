@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "portal": "Meeting Portal",
   "status": "open",
-  "openedAt": "2026-12-08T04:34:57.774Z",
-  "lastActivityAt": "2026-12-10T15:29:37Z",
+  "openedAt": "2026-12-14T08:43:30.112Z",
+  "lastActivityAt": "2026-12-14T08:43:30.112Z",
   "inactivityCloseHours": 72,
   "emergency": false,
   "reason": "Executive Director-authorised 72-hour shared Signature Portal PDF worker repair. The only shared application source change is the Signature Portal PDF.js worker bootstrap; Meeting Portal runtime screens, routes, data, permissions and governance remain unchanged.",
@@ -178,6 +178,17 @@
       "at": "2026-12-10T15:29:37Z",
       "action": "owner-authorised shared Signature Portal PDF worker repair",
       "description": "Owner authorised PR #1163 to repair the PDF.js worker bootstrap in src/pages/SignaturePlatform.jsx. Meeting Portal is a shared-file co-owner only; its runtime source, routes, data, permissions and governance are unchanged. Scope is limited to the single shared file; existing Meeting Portal protections and lock tests remain mandatory."
+    },
+    {
+      "at": "2026-12-14T08:43:30.112Z",
+      "expiresAt": "2026-12-17T08:43:30.112Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692675875",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "baseline": {
@@ -186,7 +197,7 @@
   },
   "durationHours": 72,
   "warningHours": 12,
-  "expiresAt": "2026-12-11T04:34:57.774Z",
+  "expiresAt": "2026-12-17T08:43:30.112Z",
   "emergencyExpiresAt": null,
   "pendingRenewalProposal": {
     "preparedAt": "2026-12-08T04:18:30Z",
