@@ -2,6 +2,7 @@ import React,{useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "../documents/irpaDocumentTypes.mjs";
 import {issueIrpaDocument,attachIssuedIrpaDocumentPdf} from "../firebase/documentLifecycle";
+import {encodeQrMatrix} from "../documents/qrCode.mjs";
 
 const IRPA_LOGO_BASE64=[
   "iVBORw0KGgoAAAANSUhEUgAAAEAAAAA8BAMAAAAkp6FXAAAAMFBMVEX///////z9//77/fr29uPk5s3d0KbitlWsxK2Oro/DkTaN",
@@ -44,6 +45,13 @@ async function renderLetterheadPdf({spec,fields,issued}){
  page.drawText(spec.label.toUpperCase(),{x:mm(25),y:mm(242),size:14,font:bold,color:ink});
  page.drawText("Reference: "+issued.reference,{x:mm(25),y:mm(232),size:9,font:bold,color:ink});
  page.drawText("Date issued: "+new Date(issued.issuedAt||Date.now()).toLocaleDateString("en-GB"),{x:mm(25),y:mm(225),size:9,font:regular,color:muted});
+ const qr=encodeQrMatrix(issued.verificationUrl);
+ const qrOriginX=mm(157),qrOriginY=mm(215),qrModule=mm(28)/45;
+ page.drawRectangle({x:qrOriginX,y:qrOriginY,width:mm(28),height:mm(28),color:rgb(1,1,1)});
+ for(let row=0;row<qr.length;row++)for(let column=0;column<qr[row].length;column++){
+  if(qr[row][column])page.drawRectangle({x:qrOriginX+qrModule*(column+4),y:qrOriginY+qrModule*(qr.length+3-row),width:qrModule,height:qrModule,color:ink});
+ }
+ page.drawText("Scan to verify",{x:qrOriginX,y:mm(210),size:6,font:bold,color:muted});
  let y=mm(210);
  for(const key of spec.fields){
   const value=fields[key]??"";
