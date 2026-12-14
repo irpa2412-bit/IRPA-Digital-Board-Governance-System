@@ -30,7 +30,7 @@ async function renderLetterheadPdf({spec,fields,issued}){
   const value=fields[key]??"";
   const label=fieldLabel(key);
   const text=Array.isArray(value)?value.join(", "):String(value);
-  const lines=text.match(/.{1,90}(?:\\s|$)/g)||[text];
+  const lines=text.match(/.{1,90}(?:\s|$)/g)||[text];
   page.drawText(label+":",{x:mm(25),y,size:9,font:bold,color:ink});
   y-=mm(5);
   for(const line of lines){page.drawText(line.trim(),{x:mm(30),y,size:9,font:regular,color:ink});y-=mm(4.5);}
