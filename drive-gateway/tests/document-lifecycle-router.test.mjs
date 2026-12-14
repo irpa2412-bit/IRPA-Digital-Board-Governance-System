@@ -469,8 +469,8 @@ test("Finance authority cannot issue Procurement Portal forms",async()=>{
 });
 test("Invoice requires both the matching Purchase Order and Delivery Note",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDocs:{
-  "IRPA-PO-2026-000001":{documentId:"PO-1",reference:"IRPA-PO-2026-000001",documentType:"PURCHASE_ORDER",classification:"Internal",issuanceStatus:"ISSUED"},
-  "IRPA-DN-2026-000001":{documentId:"DN-1",reference:"IRPA-DN-2026-000001",documentType:"DELIVERY_NOTE",classification:"Internal",issuanceStatus:"ISSUED"}
+  "IRPA-PO-2026-000001":{documentId:"PO-1",reference:"IRPA-PO-2026-000001",documentType:"PURCHASE_ORDER",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"},
+  "IRPA-DN-2026-000001":{documentId:"DN-1",reference:"IRPA-DN-2026-000001",documentType:"DELIVERY_NOTE",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"}
  }};
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"INVOICE",fields:{date:"2026-12-14",invoiceNumber:"INV-001",supplier:"Supplier",purchaseOrderReference:"IRPA-PO-2026-000001",deliveryNoteReference:"IRPA-DN-2026-000001",description:"Supplies delivered",amount:"100",currency:"TZS",taxAmount:"0",paymentDueDate:"2026-12-30"}}),env);
@@ -478,8 +478,8 @@ test("Invoice requires both the matching Purchase Order and Delivery Note",async
 });
 test("Payment Voucher requires both the Goods/Services Received Note and Invoice",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDocs:{
-  "IRPA-GRN-2026-000001":{documentId:"GRN-1",reference:"IRPA-GRN-2026-000001",documentType:"GOODS_SERVICES_RECEIVED_NOTE",classification:"Internal",issuanceStatus:"ISSUED"},
-  "IRPA-INV-2026-000001":{documentId:"INV-1",reference:"IRPA-INV-2026-000001",documentType:"INVOICE",classification:"Internal",issuanceStatus:"ISSUED"}
+  "IRPA-GRN-2026-000001":{documentId:"GRN-1",reference:"IRPA-GRN-2026-000001",documentType:"GOODS_SERVICES_RECEIVED_NOTE",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"},
+  "IRPA-INV-2026-000001":{documentId:"INV-1",reference:"IRPA-INV-2026-000001",documentType:"INVOICE",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"}
  }};
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"PAYMENT_VOUCHER",fields:{date:"2026-12-14",payee:"Supplier",amount:"100",currency:"TZS",purpose:"Payment",accountCode:"6100",preparedBy:"Finance Officer",approvedBy:"Executive Director",goodsReceivedNoteReference:"IRPA-GRN-2026-000001",invoiceReference:"IRPA-INV-2026-000001"}}),env);
