@@ -129,7 +129,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    }catch(error){setStampError(error?.message||"The stamp image operation was refused.");setStampMessage("");}
    finally{setStampBusy(false);}
  }
- useEffect(()=>{if(isExecutive)loadStampImage();else{setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);}},[isExecutive]);
+ useEffect(()=>{if(stampSessionVerified)loadStampImage();else{setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);}},[stampSessionVerified]);
  const sourceRecords=selectedType==="EMPLOYEE"?employees:members;
  const availableRecords=useMemo(()=>sourceRecords.filter(r=>{
    const isBoard=r.boardMember===true||r.role==="Board Member"||Boolean(r.boardPosition);
