@@ -26,9 +26,8 @@ export async function authorizeStampUser(user, ctx, request) {
       error.code = "STAMP_ED_AUTHORITY_REQUIRED";
       throw error;
     }
-    const resolution = typeof ctx?.verifyExecutiveDirector === "function"
-      ? await ctx.verifyExecutiveDirector(user)
-      : { authorityRole: resolveExecutiveDirector(user).role || "Executive Director", emailVerified: user?.emailVerified, disabled: user?.disabled };
+    if (typeof ctx?.verifyExecutiveDirector !== "function") return resolveExecutiveDirector(user);
+    const resolution = await ctx.verifyExecutiveDirector(user);
     const authorityRole = String(resolution?.authorityRole || "").trim();
     if (normalizeGatewayAuthority(authorityRole) !== "executive director") {
       const error = new HttpError(403, "No Executive Director role resolved for this account.");
