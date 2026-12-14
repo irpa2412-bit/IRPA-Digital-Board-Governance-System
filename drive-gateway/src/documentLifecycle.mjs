@@ -1,5 +1,5 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, documentAuthorityAllows } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, documentAuthorityAllows, documentIssueAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -241,8 +241,11 @@ export function createDocumentLifecycleRouter(deps) {
       const data=await request.json();
       const type=clean(data.documentType),spec=IRPA_DOCUMENT_TYPES[type];
       if(!spec)return deps.json({ok:false,error:"Unsupported IRPA document type."},400,deps.corsHeaders(request));
-      const authorityDenied=await requireDocumentAuthority("Executive Director","ISSUE",type);
-      if(authorityDenied)return authorityDenied;
+      const authoritySession=typeof deps.getDocumentAuthoritySession==="function"
+        ?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+      if(!documentIssueAllowed(identity,authoritySession,type)){
+        return deps.json({ok:false,error:"The active IRPA profile or selected access authority does not permit issuing this document type.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
+      }
 
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
       const fields={};
@@ -288,8 +291,10 @@ export function createDocumentLifecycleRouter(deps) {
       let words=null;
       if(amount!==null){try{words=amountInWords(amount,currency);}catch(error){return deps.json({ok:false,error:error.message},400,deps.corsHeaders(request));}}
       const archiveCategory=spec.department==="Finance"?"Finance Documents":spec.department==="Procurement"?"Procurement Documents":"Governance Documents";
-      const policyIdentity={...identity,roles:[...(identity.roles||[]),...(spec.department==="Finance"?["finance"]:spec.department==="Procurement"?["procurement"]:["administrator"])]};
-      const policy=canUpload(policyIdentity,{classification,documentType:spec.department==="Administration"?"Administrative":spec.department,archiveCategory,contentType:"application/pdf"});
+      // Issuance authorization is checked above against the active identity and
+      // verified access-authority session. Apply upload-format/classification
+      // controls without manufacturing Finance/Procurement roles for the caller.
+      const policy=canUpload(identity,{classification,documentType:"Administrative",archiveCategory:"Administrative Documents",contentType:"application/pdf"});
       if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       if(typeof deps.issueIrpaDocument!=="function")return deps.json({ok:false,error:"Atomic IRPA document issuance is not configured."},503,deps.corsHeaders(request));
       fields.currency=currency;
