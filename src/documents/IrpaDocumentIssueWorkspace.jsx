@@ -83,12 +83,12 @@ function downloadIssuedPdf(bytes,reference){
  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 
-export default function IrpaDocumentIssueWorkspace({portal}){
+export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
  const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>portal==="Documents Portal"||!portal||spec.portal===portal||spec.portal==="All IRPA Profiles"),[portal]);
  const isExecutiveDirector=activeAuthority==="Executive Director";
- const isFinanceAuthority=["Finance Officer","Accountant","Finance Manager","Director Finance & Administration","Finance Unit","Accounting Unit"].includes(activeAuthority);
- const isProcurementAuthority=["Procurement Officer","Procurement Team","Procurement Manager","Procurement Unit"].includes(activeAuthority);
+ const isFinanceAuthority=["Finance Officer","Accountant","Finance Manager","Director Finance & Administration","Finance Unit","Accounting Unit"].includes(activeAuthority)||[profile,employee].some(p=>p?.department==="Finance & Administration"&&["Finance Unit","Accounting Unit"].includes(p?.unit));
+ const isProcurementAuthority=["Procurement Officer","Procurement Team","Procurement Manager","Procurement Unit"].includes(activeAuthority)||[profile,employee].some(p=>p?.department==="Finance & Administration"&&p?.unit==="Procurement Unit");
  const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority));
  const [type,setType]=useState(availableEntries[0]?.[0]||"");
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
@@ -100,7 +100,7 @@ export default function IrpaDocumentIssueWorkspace({portal}){
   getDocumentIssuanceModuleStatus().then(enabled=>{if(active)setModuleEnabled(enabled)}).catch(()=>{if(active)setModuleEnabled(false)});
   return()=>{active=false;};
  },[]);
- const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
+
  const [voidReason,setVoidReason]=useState("");
  const [registerRows,setRegisterRows]=useState([]);
  const [registerSummary,setRegisterSummary]=useState(null);
