@@ -14,6 +14,6 @@ function routeLines(source) {
 test("dispatcher adds no changes to existing route-table declarations", () => {
   const baseline = JSON.parse(readFileSync(new URL("./fixtures/dispatcher-route-table-baseline.json", import.meta.url), "utf8"));
   const current = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
-  assert.ok(current.split("\\n").includes('    if (url.pathname === "/api/session/access-authority") return await registerAccessAuthoritySession(request, env);'));
+  assert.match(current, /if \(url\.pathname === "\/api\/session\/access-authority"\) return await registerAccessAuthoritySession\(request, env\);/);
   assert.deepEqual(routeLines(current), baseline);
 });
