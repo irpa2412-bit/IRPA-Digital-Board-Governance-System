@@ -402,7 +402,7 @@ test("typed IRPA document issuance rejects missing required form fields before a
 });
 test("public QR verification endpoint is read-only and does not require an authenticated identity",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+ "a".repeat(40)),env);
+ const response=await router(new Request("https://example.test/v/"+"a".repeat(40)),env);
  assert.equal(response.status,200);
  const data=await response.json();
  assert.equal(data.valid,true);
