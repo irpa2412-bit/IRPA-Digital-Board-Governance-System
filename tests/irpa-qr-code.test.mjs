@@ -4,7 +4,7 @@ import {encodeQrMatrix} from "../src/documents/qrCode.mjs";
 
 test("IRPA QR verification payload produces a standards-sized version 5 matrix",()=>{
  const url="https://irpa-google-drive-gateway.irpa-governance.workers.dev/v/"+"a".repeat(40);
- assert.equal(new TextEncoder().encode(url).length,105);
+ assert.equal(new TextEncoder().encode(url).length,104);
  const matrix=encodeQrMatrix(url);
  assert.equal(matrix.length,37);
  assert.ok(matrix.every(row=>row.length===37));
