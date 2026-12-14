@@ -71,3 +71,5 @@ main
 - 2026-12-14T08:43:07.888Z — Invitation Portal — RENEW Invitation Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692667159 — expires 2026-12-17T08:43:07.888Z
 
 - 2026-12-14T08:43:30.112Z — Meeting Portal — RENEW Meeting Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692675875 — expires 2026-12-17T08:43:30.112Z
+
+- 2026-12-14T08:43:52.267Z — Members and Employees Portal — RENEW Members and Employees Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692684060 — expires 2026-12-17T08:43:52.267Z
