@@ -45,6 +45,7 @@ async function upload(request, ctx, user) {
     const record = {
       storageId: stored.id, contentType: image.contentType,
       sha256: afterHash, enabled: true, updatedBy: user.uid,
+      updatedAuthorityRole: user.role,
       updatedAt: ctx.now().toISOString()
     };
     if (current) await ctx.meta.update("stampAssets", ASSET_ID, record);
@@ -59,9 +60,9 @@ async function upload(request, ctx, user) {
 }
 async function disable(ctx, user) {
   const current = await ctx.meta.get("stampAssets", ASSET_ID);
-  if (!current?.storageId) throw new HttpError(404, "Executive Director stamp image not found.");
+  if (!current?.storageId) throw new HttpError(404, "institutional stamp image not found.");
   const bytes = await ctx.storage.get(current.storageId);
-  if (!bytes) throw new HttpError(502, "The stored Executive Director stamp image is missing.");
+  if (!bytes) throw new HttpError(502, "The stored institutional stamp image is missing.");
   const hash = await sha256(bytes);
   const auditId = await audit(ctx, user, "DISABLE_STAMP_IMAGE", hash, hash);
   try {
@@ -77,7 +78,7 @@ async function disable(ctx, user) {
 }
 async function setInk(request, ctx, user) {
   const current = await ctx.meta.get("stampAssets", ASSET_ID);
-  if (!current?.storageId || current.enabled !== true) throw new HttpError(409, "An enabled Executive Director stamp image is required before setting ink colour.");
+  if (!current?.storageId || current.enabled !== true) throw new HttpError(409, "An enabled institutional stamp image is required before setting ink colour.");
   const bytes = new Uint8Array(await request.arrayBuffer());
   const image = sniffImage(bytes);
   if (!image.bytes.length || image.bytes.length > 4 * 1024 * 1024) throw new HttpError(413, "Rendered stamp ink image must not exceed 4 MB.");
@@ -95,15 +96,15 @@ async function setInk(request, ctx, user) {
   await ctx.meta.update("stampAssets", ASSET_ID, {
     ...current, inkStorageId: stored.id, inkContentType: image.contentType,
     inkSha256: hash, inkMode: mode, inkColor: color,
-    inkUpdatedBy: user.uid, inkUpdatedAt: ctx.now().toISOString()
+    inkUpdatedBy: user.uid, inkUpdatedAuthorityRole: user.role, inkUpdatedAt: ctx.now().toISOString()
   });
   return json(200, { ok: true, mode, color, sha256: hash, auditId });
 }
 async function getImage(ctx) {
   const current = await ctx.meta.get("stampAssets", ASSET_ID);
-  if (!current?.storageId) throw new HttpError(404, "Executive Director stamp image not found.");
+  if (!current?.storageId) throw new HttpError(404, "institutional stamp image not found.");
   const bytes = await ctx.storage.get(current.storageId);
-  if (!bytes) throw new HttpError(502, "The stored Executive Director stamp image is missing.");
+  if (!bytes) throw new HttpError(502, "The stored institutional stamp image is missing.");
   const hash = await sha256(bytes);
   if (current.sha256 && hash !== current.sha256) throw new HttpError(409, "The stored stamp image failed SHA-256 verification.");
   return new Response(bytes, { status: 200, headers: {
@@ -120,9 +121,9 @@ async function getImage(ctx) {
 }
 async function remove(ctx, user) {
   const current = await ctx.meta.get("stampAssets", ASSET_ID);
-  if (!current?.storageId) throw new HttpError(404, "Executive Director stamp image not found.");
+  if (!current?.storageId) throw new HttpError(404, "institutional stamp image not found.");
   const bytes = await ctx.storage.get(current.storageId);
-  if (!bytes) throw new HttpError(502, "The stored Executive Director stamp image is missing.");
+  if (!bytes) throw new HttpError(502, "The stored institutional stamp image is missing.");
   const beforeHash = await sha256(bytes);
   const emptyHash = await sha256(new Uint8Array());
   const auditId = await audit(ctx, user, "REMOVE_STAMP_IMAGE", beforeHash, emptyHash);
