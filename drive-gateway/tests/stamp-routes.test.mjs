@@ -132,13 +132,27 @@ test("legacy .doc is refused with the exact conversion message", async () => {
 test("ED can clean only marked stamp-canary fixture documents and their audit/storage records",async()=>{
   const state=setup(ed);
   const original=await pdfFixture();
-  const stored=await state.storage.put({path:"fixture/ZZ-STAMP-CANARY-cleanup.pdf",bytes:original,contentType:"application/pdf",metadata:{}});
-  await state.meta.create("documents","DOC-CANARY-CLEANUP",{id:"DOC-CANARY-CLEANUP",status:"Stored",ownerUid:ed.uid,fileName:"ZZ-STAMP-CANARY-cleanup.pdf",fixture:true,primaryStorageId:stored.id,archives:[{id:stored.id}]});
-  await state.meta.create("stampAudit","AUDIT-CANARY-CLEANUP",{documentId:"DOC-CANARY-CLEANUP",action:"STAMP"});
-  const response=await request(state.ctx,"/api/documents/DOC-CANARY-CLEANUP/cleanup-fixture");
+  const stored=await state.storage.put({path:"fixture/DOC-STAMP-CANARY-cleanup.pdf",bytes:original,contentType:"application/pdf",metadata:{}});
+  await state.meta.create("documents","DOC-STAMP-CANARY-CLEANUP",{id:"DOC-STAMP-CANARY-CLEANUP",status:"Stored",ownerUid:ed.uid,fileName:"fixture.pdf",fixture:true,primaryStorageId:stored.id,archives:[{id:stored.id}]});
+  await state.meta.create("stampAudit","AUDIT-CANARY-CLEANUP",{documentId:"DOC-STAMP-CANARY-CLEANUP",action:"STAMP"});
+  const response=await request(state.ctx,"/api/documents/DOC-STAMP-CANARY-CLEANUP/cleanup-fixture");
   assert.equal(response.status,200);
   assert.equal((await response.json()).cleaned,true);
-  assert.equal(await state.meta.get("documents","DOC-CANARY-CLEANUP"),null);
+  assert.equal(await state.meta.get("documents","DOC-STAMP-CANARY-CLEANUP"),null);
   assert.equal(await state.meta.get("stampAudit","AUDIT-CANARY-CLEANUP"),null);
   assert.equal(await state.storage.get(stored.id),null);
+});
+
+
+test("canary cleanup refuses non-canary IDs and documents not owned by the authenticated ED",async()=>{
+  const state=setup(ed);
+  const bytes=await pdfFixture();
+  for(const [id,ownerUid] of [["DOC-NORMAL-123",ed.uid],["DOC-STAMP-CANARY-FOREIGN","another-user"]]){
+    const stored=await state.storage.put({path:"fixture/"+id+".pdf",bytes,contentType:"application/pdf",metadata:{}});
+    await state.meta.create("documents",id,{id,status:"Stored",ownerUid,fileName:"fixture.pdf",fixture:true,primaryStorageId:stored.id});
+    const response=await request(state.ctx,"/api/documents/"+id+"/cleanup-fixture");
+    assert.equal(response.status,403,id);
+    assert.ok(await state.meta.get("documents",id));
+    assert.ok(await state.storage.get(stored.id));
+  }
 });
