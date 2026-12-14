@@ -1,0 +1,13 @@
+{
+  "item": "INK",
+  "commit": "96d7eabd7c223491a7cec15c85bcdd6ab57ab744",
+  "failures": 3,
+  "suites": {
+    "pdfEmailLinkSigning": "success",
+    "existingStampTests": "failure",
+    "dispatcherContracts": "skipped",
+    "lightBlueInkAndStampUi": "skipped"
+  },
+  "productionWrites": 0,
+  "completedAt": "2026-12-14T02:50:43.430Z"
+}
