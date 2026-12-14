@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
+import {authorityRegistry} from "../drive-gateway/src/authorityRegistry.mjs";
 const root=process.cwd();
 const config=JSON.parse(fs.readFileSync(path.join(root,"config/org-structure-authority.json"),"utf8"));
 const app=fs.readFileSync(path.join(root,"src/App.jsx"),"utf8");
