@@ -21,20 +21,26 @@ test("all-profile forms require an active IRPA identity but no selected departme
 test("finance and procurement forms are limited to their assigned active authority",()=>{
  const finance={uid:"finance-1",roles:[],department:"Finance & Administration",unit:"Finance Unit"};
  const procurement={uid:"procurement-1",roles:[],department:"Finance & Administration",unit:"Procurement Unit"};
- assert.equal(documentIssueAllowed(finance,null,"PAYMENT_VOUCHER"),true);
- assert.equal(documentIssueAllowed(finance,null,"INVOICE"),true);
- assert.equal(documentIssueAllowed(finance,null,"DELIVERY_NOTE"),false);
- assert.equal(documentIssueAllowed(procurement,null,"PURCHASE_ORDER"),false);
- assert.equal(documentIssueAllowed(procurement,null,"DELIVERY_NOTE"),true);
- assert.equal(documentIssueAllowed(procurement,null,"CASH_RECEIPT"),false);
+ assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"PAYMENT_VOUCHER"),true);
+ assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"INVOICE"),true);
+ assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"DELIVERY_NOTE"),false);
+ assert.equal(documentIssueAllowed(procurement,{authorityRole:"Procurement Officer"},"PURCHASE_ORDER"),false);
+ assert.equal(documentIssueAllowed(procurement,{authorityRole:"Procurement Officer"},"DELIVERY_NOTE"),true);
+ assert.equal(documentIssueAllowed(procurement,{authorityRole:"Procurement Officer"},"CASH_RECEIPT"),false);
  assert.equal(documentIssueAllowed({uid:"ed-1"}, {authorityRole:"Executive Director"},"PAYMENT_VOUCHER"),true);
+});
+test("department forms fail closed when the active authority session is absent or mismatched",()=>{
+ const finance={uid:"finance-1",roles:["Finance Officer"],department:"Finance & Administration",unit:"Finance Unit"};
+ assert.equal(documentIssueAllowed(finance,null,"PAYMENT_VOUCHER"),false);
+ assert.equal(documentIssueAllowed(finance,{authorityRole:"Board Secretary"},"PAYMENT_VOUCHER"),false);
+ assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"PAYMENT_VOUCHER"),true);
 });
 test("Purchase Orders require an independent procurement approver while receipt forms remain with Procurement",()=>{
  const officer={uid:"proc-1",roles:["Procurement Officer"],department:"Finance & Administration",unit:"Procurement Unit"};
  const manager={uid:"proc-2",roles:["Procurement Manager"],department:"Finance & Administration",unit:"Procurement Unit"};
- assert.equal(documentIssueAllowed(officer,null,"PURCHASE_ORDER"),false);
- assert.equal(documentIssueAllowed(officer,null,"DELIVERY_NOTE"),true);
- assert.equal(documentIssueAllowed(manager,null,"PURCHASE_ORDER"),true);
+ assert.equal(documentIssueAllowed(officer,{authorityRole:"Procurement Officer"},"PURCHASE_ORDER"),false);
+ assert.equal(documentIssueAllowed(officer,{authorityRole:"Procurement Officer"},"DELIVERY_NOTE"),true);
+ assert.equal(documentIssueAllowed(manager,{authorityRole:"Procurement Manager"},"PURCHASE_ORDER"),true);
 });
 test("type-specific references are year-scoped and six-digit sequential identifiers",()=>{
  assert.equal(formatDocumentReference("PURCHASE_ORDER",2026,1),"IRPA-PO-2026-000001");
