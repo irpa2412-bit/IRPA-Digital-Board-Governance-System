@@ -4423,7 +4423,7 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
     const reference=`IRPA-${code}-${year}-${String(next).padStart(6,"0")}`;
     const documentId="IRPA-"+crypto.randomUUID().replace(/-/g,"").slice(0,24).toUpperCase();
     const tokenBytes=crypto.getRandomValues(new Uint8Array(30));
-    const verificationToken=btoa(String.fromCharCode(...tokenBytes)).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+    const verificationToken=btoa(String.fromCharCode(...tokenBytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/g,"");
     const tokenDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verificationToken));
     const verificationTokenHash=Array.from(new Uint8Array(tokenDigest),b=>b.toString(16).padStart(2,"0")).join("");
     const issuedAt=new Date().toISOString();
