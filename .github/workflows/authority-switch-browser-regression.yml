@@ -1,0 +1,77 @@
+name: Authority Switch Browser Regression
+
+on:
+  pull_request:
+    paths:
+      - "src/App.jsx"
+      - "tests/browser/authority-selection-gate.spec.mjs"
+      - "tests/browser/helpers/mock-access-authority-session.mjs"
+      - "playwright.authority-switch.config.mjs"
+      - ".github/workflows/authority-switch-browser-regression.yml"
+      - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "firebase.emulator.test.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: authority-switch-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  authority-switch-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      GCLOUD_PROJECT: demo-irpa-dgbs
+    steps:
+      - name: Checkout isolated pull request
+        uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Set up Node.js 20 for fixture seeding dependencies
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - name: Install locked Firebase Admin SDK for emulator-only fixture seeding
+        run: npm ci --prefix functions --omit=dev --no-audit --no-fund
+      - name: Restore Node.js 22 for browser runner
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install isolated Playwright runner and Chromium
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_PREFIX="$RUNNER_TEMP/irpa-authority-playwright"
+          mkdir -p "$PLAYWRIGHT_PREFIX"
+          npm install --prefix "$PLAYWRIGHT_PREFIX" --no-save --package-lock=false @playwright/test@1.56.1
+          mkdir -p node_modules/@playwright node_modules/.bin
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/@playwright/test" node_modules/@playwright/test
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/playwright" node_modules/playwright
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" node_modules/.bin/playwright
+          "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run Gateway-verified authority selection and switch regressions
+        run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authority-switch.config.mjs --workers=1"
+      - name: Upload authority-switch browser report and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: authority-switch-browser-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
