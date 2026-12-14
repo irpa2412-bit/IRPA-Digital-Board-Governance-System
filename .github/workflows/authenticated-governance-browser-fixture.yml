@@ -30,7 +30,7 @@ on:
       - "firebase.emulator.test.json"
       - "firestore.rules"
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: authenticated-cross-portal-fixture-${{ github.ref }}
@@ -144,23 +144,3 @@ jobs:
             docs/test-evidence/authenticated-browser-failures.md
           if-no-files-found: warn
           retention-days: 14
-      - name: Commit failure summary to the PR branch
-        if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          set -euo pipefail
-          git fetch origin "$PR_BRANCH"
-          git worktree add "$RUNNER_TEMP/failure-summary" "origin/$PR_BRANCH"
-          mkdir -p "$RUNNER_TEMP/failure-summary/docs/test-evidence"
-          cp docs/test-evidence/authenticated-browser-failures.md "$RUNNER_TEMP/failure-summary/docs/test-evidence/"
-          cd "$RUNNER_TEMP/failure-summary"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/test-evidence/authenticated-browser-failures.md
-          if ! git diff --cached --quiet; then
-            git commit -m "test: record authenticated browser failures"
-            git push "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/$PR_BRANCH"
-          fi

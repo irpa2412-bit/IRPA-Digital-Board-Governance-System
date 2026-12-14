@@ -8,7 +8,7 @@ on:
       - ".github/workflows/pr1179-contract-probe.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: pr1179-contract-probe
@@ -53,3 +53,33 @@ jobs:
           test "$PDF_OUTCOME" = "success"
           test "$STAMP_OUTCOME" = "success"
           test "$DISPATCHER_OUTCOME" = "success"
+
+      - name: Write contract results to a temporary report
+        if: always()
+        env:
+          PDF_OUTCOME: \${{ steps.pdf.outcome }}
+          STAMP_OUTCOME: \${{ steps.stamp.outcome }}
+          DISPATCHER_OUTCOME: \${{ steps.dispatcher.outcome }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const report = {
+            workflow: "pr1179-contract-probe",
+            sourceCommit: process.env.GITHUB_SHA,
+            recordedAt: new Date().toISOString(),
+            suites: {
+              pdfEmailLinkSigningContract: process.env.PDF_OUTCOME || "unknown",
+              existingStampTests: process.env.STAMP_OUTCOME || "unknown",
+              dispatcherContracts: process.env.DISPATCHER_OUTCOME || "unknown"
+            }
+          };
+          fs.writeFileSync(process.env.RUNNER_TEMP + "/pr1179-contract-result.json", JSON.stringify(report, null, 2) + "\n");
+          NODE
+      - name: Upload contract results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr1179-contract-results
+          path: \${{ runner.temp }}/pr1179-contract-result.json
+          if-no-files-found: error
+          retention-days: 14

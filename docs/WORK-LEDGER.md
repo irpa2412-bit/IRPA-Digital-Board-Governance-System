@@ -52,3 +52,12 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 - Contract probe [run #49246033019](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49246033019) passed the PDF email-link signing contract, stamp suite (including the ESIGN_DO session-switch regression), and dispatcher contracts. Result is recorded in `docs/probe/pr1179/result.json`.
 - The full root-suite run on source commit `b621a579` exposed one stale string assertion in `tests/authority-selection-gate.test.mjs`; this commit updates it to assert the current server-session-only flow and absence of the obsolete local fallback.
 - PR #1179 remains unmerged. No production deployment or read-only production probe has run.
+
+
+## 2026-12-14 — PR #1179 diagnostic evidence and selector binding
+
+- Diagnostic commit \`7705f9f25c0d6e7b4cd90d8f7db48a9eb2cb60ab\` was pushed by the PR 1179 contract-probe workflow and changed \`docs/probe/pr1179/result.json\` only. The contract-probe workflow is now read-only and uploads its suite outcomes as a GitHub Actions artifact instead of committing to the PR branch.
+- A second browser-diagnostic commit \`ccd46765bdfb2414a36bef0e0f8563e13d521605\` was pushed by the Authenticated Cross-Portal Browser Fixture job, changing \`docs/test-evidence/authenticated-browser-failures.md\`. That workflow already uploads the failure report, traces and screenshots as an artifact; its PR-branch commit step is removed and its repository permission is read-only.
+- The earlier \`d554185\` App version called \`selectAccessAuthoritySession(role)\` without importing the symbol. Commit \`c740b736\` restores the named import from \`src/firebase/data.js\`, where the function is exported. A regression assertion now checks the import, export and call path; the PR build verifies module resolution.
+- Commit \`f30c6141\` adds \`// @role-capability generic-signing-and-email-link\` to \`drive-gateway/src/signing.mjs\`; it is a comment-only marker change with no executable signing-code changes.
+- The Meeting Portal isolated-browser guard rejects unrelated role-separation, authority-session, stamp, capability-manifest and portal-protection files in this PR. The guard remains unchanged; this is an isolation-scope failure, not a basis to bypass the guard.

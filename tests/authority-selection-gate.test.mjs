@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+const data = await readFile(new URL("../src/firebase/data.js", import.meta.url), "utf8");
 const styles = await readFile(new URL("../src/styles/app.css", import.meta.url), "utf8");
 
 test("every multi-role non-admin identity must make an explicit authority choice", () => {
@@ -60,4 +61,11 @@ test("authority selection gate is mobile-usable at phone widths", () => {
   assert.match(styles, /\.authority-capacity-options\{grid-template-columns:1fr/);
   assert.match(styles, /\.authority-capacity-card\{padding:20px 16px/);
   assert.match(styles, /\.authority-capacity-confirm\{min-height:48px/);
+});
+
+
+test("access gate authority selector import resolves to the exported Gateway session function", () => {
+  assert.match(app, /import\s*\{[^}]*\bselectAccessAuthoritySession\b[^}]*\}\s*from\s*["']\.\/firebase\/data["']/s);
+  assert.match(data, /export async function selectAccessAuthoritySession\s*\(/);
+  assert.ok(app.includes("const session=await selectAccessAuthoritySession(role);"));
 });
