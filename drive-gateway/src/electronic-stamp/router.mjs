@@ -132,7 +132,9 @@ async function writeAudit(context, version, action, user) {
     stampedSha256: version.stampedSha256,
     stampImageSha256: version.stampImageSha256 || null,
     position: version.position || null,
-    occurredAt: version.createdAt
+    occurredAt: version.createdAt,
+    occurredAtEAT: new Date(new Date(version.createdAt).getTime() + 3 * 60 * 60 * 1000).toISOString().replace("Z", "+03:00"),
+    timezone: "Africa/Dar_es_Salaam"
   };
   const matches = existing => Boolean(existing) && Object.entries(fields).every(([key, value]) =>
     JSON.stringify(existing[key] ?? null) === JSON.stringify(value ?? null)
