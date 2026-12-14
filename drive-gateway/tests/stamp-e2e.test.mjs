@@ -53,11 +53,13 @@ function setup(user = ed) {
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
     meta,
     storage,
-    verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),\n    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director",emailVerified:true,disabled:false};},
+    verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),
+    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director",emailVerified:true,disabled:false};},
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
-  ctx.sessionId=user?.accessAuthoritySessionId||"";\n  return { ctx, meta, storage };
+  ctx.sessionId=user?.accessAuthoritySessionId||"";
+  return { ctx, meta, storage };
 }
 
 async function seedStampAsset(state, enabled = true) {
@@ -98,7 +100,8 @@ function post(path, user = ed, body = {}) {
     method: "POST",
     headers: {
       authorization: "Bearer " + user.uid,
-      "content-type": "application/json",\n      "x-irpa-access-session": user.accessAuthoritySessionId || "ed-session"
+      "content-type": "application/json",
+      "x-irpa-access-session": user.accessAuthoritySessionId || "ed-session"
     },
     body: JSON.stringify(body)
   });
