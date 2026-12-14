@@ -72,7 +72,8 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     mailer: base.mailer,
     clock: base.clock,
     id: base.id,
-    verifyExecutiveDirector: base.verifyExecutiveDirector
+    verifyExecutiveDirector: base.verifyExecutiveDirector,
+    verifyStampSessionAuthority: base.verifyStampSessionAuthority
   });
 }
 
