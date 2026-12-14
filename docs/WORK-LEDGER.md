@@ -20,3 +20,12 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 - All feature flags remain OFF. No paid or third-party services.
 - Existing TRIAL fixtures remain untouched.
 - Stamp authority is enforced server-side by importing the corrected ED check; modules must not duplicate role logic.
+
+
+## 2026-12-14 — ED / Board Secretary role separation
+
+- Branch: `feat/role-separation` from `main`.
+- Read-only inventory: `docs/ROLE-SEPARATION.md`; generated code capability matrix: `docs/ROLE-SEPARATION-CODE-MATRIX.md` and `config/role-separation-capabilities.json`.
+- Gate wording: exact ED and BS office definitions are displayed on the access authority gate and Authorized user - access categories card.
+- Cross-authority cases are recorded as **needs decision**; no existing access has been removed.
+- Status: documentation, gate descriptions and classification tests in progress; stamp session enforcement and full test validation remain outstanding.
