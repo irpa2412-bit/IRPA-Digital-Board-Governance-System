@@ -427,7 +427,7 @@ test("issued PDF is attached to the owner-held record and audited without creati
  assert.equal(state.writes.at(-1).fields.action.stringValue,"DOCUMENT_LIFECYCLE_ISSUED_PDF_ATTACHED");
 });
 test("issued PDF attachment rejects a non-PDF payload",async()=>{
- const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"ISSUED"};
+ const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF"};
  const state={docs:{[document.documentId]:{plain:document}},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/attach-issued-pdf",{documentId:document.documentId,base64:btoa("not a pdf")}),env);
  assert.equal(response.status,400);
