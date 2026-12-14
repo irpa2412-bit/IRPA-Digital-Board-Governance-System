@@ -1,5 +1,7 @@
 # Generated ED / BS capability classification
 
+Generated from `config/role-separation-capabilities.json` by `scripts/generate-role-separation-matrix.mjs`. The test suite fails if a declared capability is missing a classification or source mapping.
+
 | Capability | Classification | Source |
 |---|---|---|
 | access-authority-gate | both | src/App.jsx:AuthorityCapacityGate |
