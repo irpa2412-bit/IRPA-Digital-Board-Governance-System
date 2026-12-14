@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {authorityHasCapability,resolveAuthorityRegistryEntry} from "../drive-gateway/src/authorityRegistry.mjs";
 const read=path=>readFileSync(new URL(path,import.meta.url),"utf8");
 const app=read("../src/App.jsx");
 const support=read("../src/components/OrganisationalRelationshipSupport.jsx");
