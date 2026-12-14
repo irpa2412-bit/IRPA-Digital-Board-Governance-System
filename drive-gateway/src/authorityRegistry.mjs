@@ -368,11 +368,12 @@ export const authorityRegistry = Object.freeze([
 })));
 
 const byTitle = new Map(authorityRegistry.map(entry => [entry.title.toLowerCase(), entry]));
-const byId = new Map(authorityRegistry.map(entry => [entry.id, entry]));
+const byId = new Map(authorityRegistry.map(entry => [entry.id.toLowerCase(), entry]));
+const aliases = new Map([["owner", "administrator"], ["admin", "administrator"], ["system administrator", "administrator"]]);
 
 export function resolveAuthorityRegistryEntry(value) {
   const key = String(value || "").trim().toLowerCase();
-  return byId.get(key) || byTitle.get(key) || null;
+  return byId.get(key) || byTitle.get(key) || byId.get(aliases.get(key) || "") || null;
 }
 
 export function describeAuthority(value) {
