@@ -54,7 +54,7 @@ test("Board Secretary alone cannot use the stamp even with an ED session label",
 
 test("missing session authority is blocked with the gate instruction and audit", async () => {
   const state = setup(ed, null);
-  const response = await handleElectronicStampRoute(request(null), state.context);
+  const response = await handleElectronicStampRoute(request(sessionId), state.context);
   assert.equal(response.status, 403);
   const body = await response.json();
   assert.equal(body.code, "STAMP_ED_AUTHORITY_REQUIRED");
