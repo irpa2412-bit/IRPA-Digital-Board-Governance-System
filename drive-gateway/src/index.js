@@ -647,7 +647,8 @@ export default {
           environment: String(env.IRPA_ENVIRONMENT || env.IRPA_WORKER_ENVIRONMENT || "production"),
           documentPathwayV2Enabled: documentPathwayFlags(env).enabled,
           documentPathwayV2CanaryCount: documentPathwayFlags(env).canaryCount,
-          documentPathwayV2Mode: documentPathwayFlags(env).mode
+          documentPathwayV2Mode: documentPathwayFlags(env).mode,
+          documentIssuanceModuleEnabled: env.DOCUMENT_ISSUANCE_MODULE_ENABLED === "true"
         };
         if (env.IRPA_ENVIRONMENT === "staging") {
           health.environment = "staging";
