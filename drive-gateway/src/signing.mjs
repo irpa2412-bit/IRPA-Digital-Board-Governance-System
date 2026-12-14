@@ -256,6 +256,7 @@ export async function createEnvelope(ctx,user,body){
     ownerSigner.title=authorityRole;
     ownerSigner.signerName=ownerSigner.name;
     ownerSigner.signerTitle=authorityRole;
+    ownerSigner.signerEmail=ownerSigner.email;
     ownerSigner.authoritySource="access authority gate session";
     ownerSigner.resolvedAt=resolvedAt;
     ownerSigner.declaredParticulars={...(ownerSigner.declaredParticulars||{}),name:ownerSigner.name,title:authorityRole};
