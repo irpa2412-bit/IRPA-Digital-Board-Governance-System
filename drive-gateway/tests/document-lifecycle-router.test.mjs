@@ -12,7 +12,7 @@ function makeDeps(state){
     authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
     getFirestoreAdminAccessToken:async()=> "worker-admin-token",
     findIrpaDocumentByReference:async(_env,reference)=>state.linkedDoc?.reference===reference?state.linkedDoc:null,
-    issueIrpaDocument:async(_env,input)=>({documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(64),issuedAt:"2026-12-14T00:00:00.000Z"}),
+    issueIrpaDocument:async(_env,input)=>({documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(40),issuedAt:"2026-12-14T00:00:00.000Z"}),
     verifyIrpaDocument:async(_env,token)=>token==="a".repeat(64)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",status:"ISSUED",registrationNumber:"00NGO/R/5491"}):null,
     getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
@@ -378,7 +378,7 @@ test("typed Cash Receipt issuance validates fields and returns a transactional r
  const data=await response.json();
  assert.equal(data.reference,"IRPA-CR-"+new Date().getUTCFullYear()+"-000007");
  assert.equal(data.status,"PENDING_PDF");
- assert.match(data.verificationUrl,/\/api\/document-lifecycle\/verify\?token=/);
+ assert.match(data.verificationUrl,/\/v\/[A-Za-z0-9_-]{40}$/);
  assert.equal(data.registrationNumber,"00NGO/R/5491");
 });
 
@@ -434,6 +434,6 @@ test("issued PDF attachment rejects a non-PDF payload",async()=>{
 });
 test("public QR verification rejects unknown tokens without disclosing document data",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+"b".repeat(64)),env);
+ const response=await router(new Request("https://example.test/v/"+"b".repeat(40)),env);
  assert.deepEqual(await response.json(),{ok:true,valid:false});
 });
