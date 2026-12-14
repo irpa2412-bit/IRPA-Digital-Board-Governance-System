@@ -25,7 +25,8 @@ test("production minified bundle completes authenticated Create Drive file with 
     if (["localhost", "127.0.0.1"].includes(url.hostname)) {
       return route.continue();
     }
-    if (url.pathname === "/api/documents/next-reference") {
+    const gatewayPath = url.pathname.replace(/^\/__irpa_gateway/, "");
+    if (gatewayPath === "/api/documents/next-reference") {
       gatewayCalls.push({ path: url.pathname, body: route.request().postDataJSON() });
       const authorization = route.request().headers()["authorization"] || "";
       expect(authorization).toMatch(/^Bearer\s+/);
@@ -36,7 +37,7 @@ test("production minified bundle completes authenticated Create Drive file with 
         body: JSON.stringify({ ok: true, reference: "IRPA-DIAG-2026-000001" })
       });
     }
-    if (url.pathname === "/api/upload-controlled-document") {
+    if (gatewayPath === "/api/upload-controlled-document") {
       const body = route.request().postDataJSON();
       gatewayCalls.push({ path: url.pathname, body });
       const authorization = route.request().headers()["authorization"] || "";
@@ -68,7 +69,7 @@ test("production minified bundle completes authenticated Create Drive file with 
         })
       });
     }
-    if (url.pathname === "/api/upload-controlled-document/register") {
+    if (gatewayPath === "/api/upload-controlled-document/register") {
       const body = route.request().postDataJSON();
       gatewayCalls.push({ path: url.pathname, body });
       const authorization = route.request().headers()["authorization"] || "";
