@@ -4465,7 +4465,7 @@ export async function verifyIrpaDocumentToken(env,tokenValue) {
   const rows=await response.json(),raw=rows.find(x=>x.document)?.document;
   if(!raw)return null;
   const data=firestoreDocumentToPlain(raw)||{};
-  return{valid:true,reference:data.reference||null,documentType:data.documentType||null,title:data.title||null,issuedAt:data.issuedAt||null,status:data.status||"ISSUED",registrationNumber:data.registrationNumber||null};
+  return{valid:true,reference:data.reference||null,documentType:data.documentType||null,issuedAt:data.issuedAt||null,status:data.status||"ISSUED",registrationNumber:data.registrationNumber||null};
 }
 
 export async function allocateDocumentSequence(env,type,year) {
