@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-08T04:34:54.128Z",
-  "expiresAt": "2026-12-11T04:34:54.128Z",
-  "lastActivityAt": "2026-12-08T04:34:54.128Z",
+  "openedAt": "2026-12-14T08:42:02.290Z",
+  "expiresAt": "2026-12-17T08:42:02.290Z",
+  "lastActivityAt": "2026-12-14T08:42:02.290Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged.",
@@ -61,6 +61,17 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1123#issuecomment-7506046114",
       "command": "renew",
       "reason": "documents pathway rebuild, canary verification and rollout",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-14T08:42:02.290Z",
+      "expiresAt": "2026-12-17T08:42:02.290Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Communication and Media Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692639696",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
     }
