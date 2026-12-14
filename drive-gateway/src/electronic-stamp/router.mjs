@@ -1,4 +1,5 @@
 import { stampPdf, sha256 } from "../stampCore.mjs";
+import { normalizeGatewayAuthority } from "../signatureAuthority.mjs";
 
 const VERSION_COLLECTION = "stampVersions_versions";
 const ENVELOPE_COLLECTION = "stampVersions_envelopes";
@@ -380,6 +381,7 @@ async function downloadVersion(context, envelopeId, versionId) {
 export async function handleElectronicStampRoute(request, context) {
   if (!context || typeof context.authenticate !== "function" ||
       typeof context.verifyExecutiveDirector !== "function" ||
+      typeof context.verifyStampSessionAuthority !== "function" ||
       typeof context.firestore?.get !== "function" ||
       typeof context.firestore?.list !== "function" ||
       typeof context.firestore?.create !== "function" ||
@@ -395,8 +397,14 @@ export async function handleElectronicStampRoute(request, context) {
   }
   try {
     const user = await context.authenticate(request);
+    const sessionId = clean(request.headers.get("x-irpa-access-session") || request.headers.get("x-irpa-session-id"));
+    if (!sessionId) throw error(403, "Select Executive Director access authority before using the electronic stamp.", "STAMP_ED_AUTHORITY_REQUIRED");
+    const session = await context.verifyStampSessionAuthority(user, sessionId);
+    if (normalizeGatewayAuthority(session?.authorityRole) !== "executive director") {
+      throw error(403, "The active access-authority session is not Executive Director.", "STAMP_ED_AUTHORITY_REQUIRED");
+    }
     const authority = await context.verifyExecutiveDirector(user);
-    if (authority?.verified !== true) throw error(403, "Executive Director authority is required.", "ED_AUTHORITY_REQUIRED");
+    if (authority?.verified !== true) throw error(403, "Executive Director identity and authority could not be verified.", "ED_AUTHORITY_REQUIRED");
     const { pathname } = new URL(request.url);
     const match = pathname.match(/^\/api\/electronic-stamp\/envelopes\/([A-Za-z0-9_-]{3,120})(?:\/(apply|preview|remove|versions)(?:\/([A-Za-z0-9_-]{3,120})\/download)?)?$/);
     if (!match) return json(404, { ok: false, error: "Electronic stamp route not found." });
