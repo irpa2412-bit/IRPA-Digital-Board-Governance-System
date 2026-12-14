@@ -36,7 +36,7 @@ async function main(){
  if(ms.exists){const m=ms.data();if(m.email!==nonEdEmail||!m.fixture||m.recordOrigin!=="TRIAL")throw Error("NON_ED_FIXTURE_PROFILE_CONFLICT");}
  else{await member.create({uid:nonEdUid,email:nonEdEmail,status:"Active",registrationStatus:"Activated",fixture:true,recordOrigin:"TRIAL"});memberCreated=true;}
  edToken=await token(edUid);const nonEdToken=await token(nonEdUid);
- const selected=await call("/api/auth/access-authority-session",{body:JSON.stringify({authorityRole:"Executive Director"}),headers:{"content-type":"application/json"}});
+ const selected=await call("/api/auth/access-authority-session",{body:JSON.stringify({authorityRole:"Executive Director"}),headers:{"content-type":"application/json","x-irpa-access-session":edSessionId}});
  if(selected.status!==200||selected.json.ok!==true||selected.json.session?.authorityRole!=="Executive Director"||!selected.json.sessionId)throw Error("ED_ACCESS_AUTHORITY_SESSION_FAILED_HTTP_"+selected.status);
  edSessionId=selected.json.sessionId;
  const moduleWithoutSession=await call("/api/electronic-stamp/envelopes/ZZ-STAMP-CANARY-"+suffix+"/versions",{method:"GET"});
@@ -45,7 +45,7 @@ async function main(){
  if(moduleVersions.status!==200||moduleVersions.json.ok!==true||!Array.isArray(moduleVersions.json.versions))throw Error("ELECTRONIC_STAMP_MODULE_LIVE_ROUTE_FAILED_HTTP_"+moduleVersions.status);
  const nonEdModule=await call("/api/electronic-stamp/envelopes/ZZ-STAMP-CANARY-"+suffix+"/versions",{token:nonEdToken,method:"GET"});
  if(nonEdModule.status!==403)throw Error("ELECTRONIC_STAMP_NON_ED_DENIAL_FAILED_HTTP_"+nonEdModule.status);
- const prior=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+edToken},cache:"no-store"});
+ const prior=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+edToken,"x-irpa-access-session":edSessionId},cache:"no-store"});
  if(prior.status!==200)throw Error(prior.status===404?"EXECUTIVE_DIRECTOR_STAMP_IMAGE_NOT_STORED":"EXISTING_STAMP_IMAGE_READ_FAILED_HTTP_"+prior.status);
  const priorBytes=Buffer.from(await prior.arrayBuffer()),priorHash=sha(priorBytes);
  if(prior.headers.get("x-irpa-stamp-enabled")!=="true")throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_IS_DISABLED");
@@ -59,7 +59,7 @@ async function main(){
  for(const d of [P,D])for(const a of ["stamp","remove-stamp"]){const r=await call("/api/documents/"+d.id+"/"+a,{token:nonEdToken,body:"{} ",headers:{"content-type":"application/json"}});if(r.status!==403)throw Error("NON_ED_"+a+"_NOT_REFUSED_HTTP_"+r.status);}
  const oldForm=new FormData();oldForm.set("file",new Blob([Buffer.from([0xd0,0xcf,0x11,0xe0,0xa1,0xb1,0x1a,0xe1])],{type:"application/msword"}),"ZZ-STAMP-CANARY-"+suffix+".doc");oldForm.set("archives","administrative-documents");oldForm.set("classification","Internal");
  const old=await fetch(gateway+"/api/documents",{method:"POST",headers:{Authorization:"Bearer "+edToken},body:oldForm}),oldJson=await old.json();if(old.status!==415||oldJson.error!=="Save as .docx to stamp")throw Error("DOC_REFUSAL_NOT_EXACT");
- const pr=await call("/api/documents/"+P.id+"/remove-stamp"),dr=await call("/api/documents/"+D.id+"/remove-stamp");
+ const pr=await call("/api/documents/"+P.id+"/remove-stamp",{headers:{"x-irpa-access-session":edSessionId}}),dr=await call("/api/documents/"+D.id+"/remove-stamp",{headers:{"x-irpa-access-session":edSessionId}});
  if(pr.status!==200||!pr.json.verified||pr.json.restoredSha256!==P.hash||!pr.json.auditId)throw Error("PDF_RESTORATION_HASH_MISMATCH");
  if(dr.status!==200||!dr.json.verified||dr.json.restoredSha256!==D.hash||!dr.json.auditId)throw Error("DOCX_RESTORATION_HASH_MISMATCH");
  if(new Set([ps.json.auditId,ds.json.auditId,pr.json.auditId,dr.json.auditId]).size!==4)throw Error("AUDIT_ENTRY_IDS_NOT_UNIQUE");
