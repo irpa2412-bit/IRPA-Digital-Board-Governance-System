@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-08T12:32:21.129Z",
-  "expiresAt": "2026-12-11T12:32:21.129Z",
-  "lastActivityAt": "2026-12-08T12:32:21.129Z",
+  "openedAt": "2026-12-14T04:08:52Z",
+  "expiresAt": "2026-12-17T04:08:52Z",
+  "lastActivityAt": "2026-12-14T04:08:52Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised platform-wide contrast remediation covering the shared application shell, authentication controls and shared design tokens; GIS Mapping is an eighth independent owner and its existing lock tests remain mandatory.",
@@ -35,6 +35,15 @@
       "reason": "platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-14T04:08:52Z",
+      "expiresAt": "2026-12-17T04:08:52Z",
+      "actor": "Daniel Mollel",
+      "approvedBy": "Owner written approval received 14 December 2026",
+      "prNumber": 1180,
+      "action": "one-time owner-approved 72-hour repair-window renewal",
+      "description": "Renewed only because the failing PR #1180 protection check names this shared src/App.jsx owner window. Existing scope, lock tests, prohibitions and all other protection-record fields are preserved. Automatic expiry: 2026-12-17T04:08:52Z."
     }
   ],
   "emergencyExpiresAt": null

@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-08T04:34:01.916Z",
-  "expiresAt": "2026-12-11T04:34:01.916Z",
-  "lastActivityAt": "2026-12-08T04:34:01.916Z",
+  "openedAt": "2026-12-14T04:08:52Z",
+  "expiresAt": "2026-12-17T04:08:52Z",
+  "lastActivityAt": "2026-12-14T04:08:52Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged.",
@@ -164,6 +164,15 @@
       "reason": "documents pathway rebuild, canary verification and rollout",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-14T04:08:52Z",
+      "expiresAt": "2026-12-17T04:08:52Z",
+      "actor": "Daniel Mollel",
+      "approvedBy": "Owner written approval received 14 December 2026",
+      "prNumber": 1180,
+      "action": "one-time owner-approved 72-hour repair-window renewal",
+      "description": "Renewed only because the failing PR #1180 protection check names this shared src/App.jsx owner window. Existing scope, lock tests, prohibitions and all other protection-record fields are preserved. Automatic expiry: 2026-12-17T04:08:52Z."
     }
   ],
   "emergencyExpiresAt": null,

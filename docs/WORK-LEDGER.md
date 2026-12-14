@@ -33,3 +33,13 @@ Applies to queue items B1, B2, PR-C and every existing stamp route (apply, remov
 - All feature flags remain OFF. No paid or third-party services.
 - Existing TRIAL fixtures remain untouched.
 - Stamp authority is enforced server-side by importing the corrected ED check; modules must not duplicate role logic.
+
+
+## PR #1180 — one-time shared src/App.jsx repair-window renewal
+
+- Owner approval: Daniel Mollel, written approval received 14 December 2026 at 2026-12-14T04:08:52Z.
+- Scope: only the eight existing portal repair-window files named by the failing shared-file protection check; no portal Change Record, portal register, policy, workflow, or other protection record was changed.
+- Windows renewed: Board Members Portal; Communication and Media Portal; GIS Mapping; Grants Intelligence and Funding Opportunities Portal; Invitation Portal; Meeting Portal; Members and Employees Portal; Signature Portal.
+- PR: [#1180](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1180).
+- New expiry for all eight windows: **2026-12-17T04:08:52Z (17 December 2026, 04:08:52 UTC)**; automatic expiry remains governed by the unchanged standard 72-hour rule.
+- Existing window scopes, lock tests, prohibited-change boundaries and 72-hour policy are unchanged. The only permitted src/App.jsx edit remains the access-gate binding for the session authority already in PR #1180.
