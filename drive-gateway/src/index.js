@@ -4464,7 +4464,9 @@ export async function verifyIrpaDocumentToken(env,tokenValue) {
   const rows=await response.json(),raw=rows.find(x=>x.document)?.document;
   if(!raw)return null;
   const data=firestoreDocumentToPlain(raw)||{};
-  return{valid:true,reference:data.reference||null,documentType:data.documentType||null,issuedAt:data.issuedAt||null,status:data.issuanceStatus||data.status||"ISSUED",registrationNumber:data.registrationNumber||null};
+  const lifecycleStatus=String(data.status||"WORKING"),issuanceStatus=String(data.issuanceStatus||"ISSUED");
+  const revoked=["VOID","REVOKED","CANCELLED"].includes(lifecycleStatus);
+  return{valid:issuanceStatus==="ISSUED"&&!revoked,reference:data.reference||null,documentType:data.documentType||null,issuedAt:data.issuedAt||null,status:revoked?lifecycleStatus:issuanceStatus,registrationNumber:data.registrationNumber||null};
 }
 
 async function recordDocumentLifecycleFailure(env, claims, documentId, action, details = {}) {
