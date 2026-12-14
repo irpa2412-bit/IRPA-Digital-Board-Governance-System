@@ -1,3 +1,4 @@
+// @role-capability institutional-stamp-profile
 import { HttpError, json, randomHex, requireUser } from "./util.mjs";
 import { authorizeStampUser, buildAuditEntry } from "./stampAudit.mjs";
 import { sha256 } from "./stampCore.mjs";
