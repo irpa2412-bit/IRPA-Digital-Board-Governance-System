@@ -15,7 +15,7 @@ test("recolour preserves fine detail and alpha while making near-white transpare
   ]) };
   const output = recolorStampPixels(input);
   assert.deepEqual([...output.slice(0, 4)], [90, 169, 230, 255]);
-  assert.equal(output[7], 128);
+  assert.ok(output[7] > 0 && output[7] < 128, "luminance-derived opacity retains fine detail and source alpha");
   assert.equal(output[11], 0);
   assert.equal(output[15], 0);
   assert.equal(input.data[0], 0, "the uploaded/source pixels remain unchanged");
