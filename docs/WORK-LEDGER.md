@@ -65,3 +65,11 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 - The earlier \`d554185\` App version called \`selectAccessAuthoritySession(role)\` without importing the symbol. Commit \`c740b736\` restores the named import from \`src/firebase/data.js\`, where the function is exported. A regression assertion now checks the import, export and call path; the PR build verifies module resolution.
 - Commit \`f30c6141\` adds \`// @role-capability generic-signing-and-email-link\` to \`drive-gateway/src/signing.mjs\`; it is a comment-only marker change with no executable signing-code changes.
 - The Meeting Portal isolated-browser guard rejects unrelated role-separation, authority-session, stamp, capability-manifest and portal-protection files in this PR. The guard remains unchanged; this is an isolation-scope failure, not a basis to bypass the guard.
+
+
+## 2026-12-14 — Documents module foundation
+
+- Branch: `feat/documents-20261214`, based on `c9e1fca18260ed20218f04dcfcd93b45f124e2c4`.
+- Added `src/documents/documentRegistry.mjs` with the ten requested document types, portal destinations, type prefixes, registration-number policy (`00NGO/R/5491`), and procurement/donor workflow relationships.
+- Added `tests/document-registry.test.mjs` and `test:document-registry` script covering type completeness, portal routing, registration number policy, workflow order, and designated-recipient/authority visibility policy.
+- Important: the visibility helper is a client-side hint only. Server-side Gateway enforcement, UID allocation, document persistence, rendering, stamp/signature integration and portal UI wiring remain outstanding; no production capability is enabled by this foundation commit.
