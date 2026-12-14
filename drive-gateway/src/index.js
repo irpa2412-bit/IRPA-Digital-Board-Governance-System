@@ -73,7 +73,7 @@ import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, clas
 // UID reconciliation only links existing Firebase Authentication accounts to institutional register records. No Firebase accounts are created.
 import { diagnoseControlledDocument } from "./controlledDocumentDiagnostics.mjs";
 import { createLoginContextRoute } from "./loginContext.mjs";
-import { createAccessAuthoritySessionRoute, readAccessAuthoritySession, requireSessionAuthority, requireSessionCapability } from "./accessAuthoritySession.mjs";
+import { createAccessAuthoritySessionRoute, readAccessAuthoritySession, requireSessionCapability } from "./accessAuthoritySession.mjs";
 import { createBootstrapPrimaryAdministratorRoute } from "./adminIdentity.mjs";
 import { createPasswordRecoveryRouter } from "./passwordRecovery.mjs";
 import { createSignatureRecoveryRouter } from "./signatureRecovery.mjs";
@@ -569,7 +569,11 @@ async function createFeatureModuleContext(moduleName, env) {
       };
       return Object.freeze({
         ...user,
-        verifyStampCapability: async () => requireSessionCapability({env,user,sessionId:user.accessAuthoritySessionId,capability:"institutional-stamp"})
+        verifyStampCapability: async () => {
+          const session = await requireSessionCapability({env,user,sessionId:user.accessAuthoritySessionId,capability:"institutional-stamp"});
+          const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
+          return { ...identity, verified:true, authorityRole:session.authorityRole, authorityId:session.authorityId, capabilities:session.capabilities };
+        }
       });
     },
     firestore: Object.freeze({
