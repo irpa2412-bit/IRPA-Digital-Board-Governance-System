@@ -13,7 +13,7 @@ function makeDeps(state){
     getFirestoreAdminAccessToken:async()=> "worker-admin-token",
     findIrpaDocumentByReference:async(_env,reference)=>state.linkedDoc?.reference===reference?state.linkedDoc:null,
     issueIrpaDocument:async(_env,input)=>({documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(40),issuedAt:"2026-12-14T00:00:00.000Z"}),
-    verifyIrpaDocument:async(_env,token)=>token==="a".repeat(64)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",status:"ISSUED",registrationNumber:"00NGO/R/5491"}):null,
+    verifyIrpaDocument:async(_env,token)=>token==="a".repeat(40)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",status:"ISSUED",registrationNumber:"00NGO/R/5491"}):null,
     getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
     resolveActivatedIdentity,
@@ -100,7 +100,7 @@ test("unknown identity is refused by shared resolver",async()=>{
   await assert.rejects(router(req("/api/document-lifecycle/list",{}),env),/active IRPA identity profile/);
 });
 test("PDF owner profile removal hides only the owner listing and preserves the verified archive file",async()=>{
-  const doc={documentId:"LIFE-test",fileId:"drive-1",fileName:"test.pdf",contentType:"application/pdf",sha256:"a".repeat(64),classification:"Internal",ownerUid:"emp-1",status:"WORKING"};
+  const doc={documentId:"LIFE-test",fileId:"drive-1",fileName:"test.pdf",contentType:"application/pdf",sha256:"a".repeat(40),classification:"Internal",ownerUid:"emp-1",status:"WORKING"};
   const state={docs:{"LIFE-test":{plain:doc}},writes:[],deletedFiles:[]};
   const router=createDocumentLifecycleRouter(makeDeps(state));
   const response=await router(req("/api/document-lifecycle/profile-hide",{documentId:"LIFE-test"}),env);
@@ -290,7 +290,7 @@ test("Drive file is retained and reconciliation is audited when atomic commit fa
 test("translated derivative inherits the source classification and all access grants server-side",async()=>{
   const source={
     documentId:"LIFE-source-confidential",reference:"IRPA-DOC-2026-SOURCE01",title:"Confidential board minute",
-    fileName:"board-minute.pdf",fileId:"drive-source-1",sha256:"a".repeat(64),ownerUid:"emp-1",ownerType:"EMPLOYEE",
+    fileName:"board-minute.pdf",fileId:"drive-source-1",sha256:"a".repeat(40),ownerUid:"emp-1",ownerType:"EMPLOYEE",
     department:"Governance",unit:"Board Secretariat",documentType:"Governance",archiveCategory:"Governance Documents",
     classification:"Confidential",accessPolicy:"CONTROLLED",authorizedUids:["emp-1","board-member-2"],
     authorizedRoles:["Board Member","Executive Director"],authorizedDepartments:["Governance","Board Secretariat"],
@@ -402,7 +402,7 @@ test("typed IRPA document issuance rejects missing required form fields before a
 });
 test("public QR verification endpoint is read-only and does not require an authenticated identity",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+ "a".repeat(64)),env);
+ const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+ "a".repeat(40)),env);
  assert.equal(response.status,200);
  const data=await response.json();
  assert.equal(data.valid,true);
