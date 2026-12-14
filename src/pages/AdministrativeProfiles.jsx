@@ -20,7 +20,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false),[stampOriginalBlob,setStampOriginalBlob]=useState(null),[stampInkMode,setStampInkMode]=useState("light-blue"),[stampInkColor,setStampInkColor]=useState(DEFAULT_STAMP_INK),[stampInkDirty,setStampInkDirty]=useState(false);
  const uid=auth.currentUser?.uid||user?.uid||"";
  const roles=roleValues(selectedAuthority,profile?.role,profile?.roles,profile?.assignedRoles,employee?.role,employee?.roles,employee?.assignedRoles);
- const isExecutive=roles.includes("Executive Director");
+ const isExecutive=String(selectedAuthority||"").trim().toLowerCase()==="executive director";
  const canEmployee=admin||isExecutive||roles.some(r=>["Director Finance and Administration","Director of Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"].includes(r));
  const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
  const permitted=canEmployee||canBoard;
@@ -37,7 +37,15 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      let token;
      try{token=await getIdToken(auth.currentUser);}catch{throw new Error("Your authentication token could not be refreshed. Sign in again and retry.");}
      if(!token)throw new Error("Your authentication token is missing. Sign in again and retry.");
-     const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{}),...(action==="set-stamp-ink"?{"x-irpa-stamp-ink-mode":stampInkMode,"x-irpa-stamp-ink-color":stampInkColor}:{})},body});
+     const sessionIdKey="irpaAccessAuthoritySessionId";
+     let sessionId=window.sessionStorage.getItem(sessionIdKey)||"";
+     if(!/^[A-Za-z0-9_-]{16,80}$/.test(sessionId)){sessionId=crypto.randomUUID().replace(/-/g,"");window.sessionStorage.setItem(sessionIdKey,sessionId);}
+     if(selectedAuthority){
+       const selectionResponse=await fetch(getGoogleDriveGatewayUrl()+"/api/session/access-authority",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({sessionId,authorityRole:selectedAuthority}),cache:"no-store"});
+       const selectionBody=await selectionResponse.json().catch(()=>({}));
+       if(!selectionResponse.ok||selectionBody?.ok!==true)throw new Error(selectionBody?.error||"The current session access authority could not be verified.");
+     }
+     const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,"x-irpa-session-id":sessionId,...(body?{"Content-Type":contentType}:{}),...(action==="set-stamp-ink"?{"x-irpa-stamp-ink-mode":stampInkMode,"x-irpa-stamp-ink-color":stampInkColor}:{})},body,cache:"no-store"});
      window.clearTimeout(pendingTimer);
      updateDiagnostic({status:response.status,elapsedMs:Math.round(performance.now()-started),outcome:response.ok?"Request completed successfully":"Request was refused by the server"});
      if(!response.ok){
