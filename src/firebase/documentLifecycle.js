@@ -34,3 +34,7 @@ export async function allocateIrpaDocumentReference(documentType,amount,currency
 export async function issueIrpaDocument(documentType,fields){
  return post("/api/document-lifecycle/issue",{documentType,fields});
 }
+
+export async function attachIssuedIrpaDocumentPdf(documentId,bytes){
+ return post("/api/document-lifecycle/attach-issued-pdf",{documentId,base64:base64(bytes)});
+}
