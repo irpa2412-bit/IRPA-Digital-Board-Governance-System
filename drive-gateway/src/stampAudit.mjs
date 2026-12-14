@@ -7,11 +7,28 @@ export function requireExecutiveDirector(user) {
   return resolveExecutiveDirector(user);
 }
 
-export async function authorizeStampUser(user, ctx) {
+export async function authorizeStampUser(user, ctx, request) {
   if (typeof ctx?.verifyExecutiveDirector !== "function") {
     return resolveExecutiveDirector(user);
   }
   try {
+    const sessionId = String(request?.headers?.get?.("x-irpa-session-id") || "").trim();
+    if (!sessionId) {
+      const error = new HttpError(403, "Select your access authority first.");
+      error.code = "STAMP_ED_AUTHORITY_REQUIRED";
+      throw error;
+    }
+    if (typeof ctx?.verifyStampSessionAuthority !== "function") {
+      const error = new HttpError(403, "Select your access authority first.");
+      error.code = "STAMP_ED_AUTHORITY_REQUIRED";
+      throw error;
+    }
+    const sessionAuthority = await ctx.verifyStampSessionAuthority(user, sessionId);
+    if (normalizeGatewayAuthority(sessionAuthority?.authorityRole) !== "executive director") {
+      const error = new HttpError(403, "The current session access authority must be Executive Director to use the electronic stamp.");
+      error.code = "STAMP_ED_AUTHORITY_REQUIRED";
+      throw error;
+    }
     const resolution = await ctx.verifyExecutiveDirector(user);
     const authorityRole = String(resolution?.authorityRole || "").trim();
     if (normalizeGatewayAuthority(authorityRole) !== "executive director") {
@@ -56,7 +73,8 @@ export async function authorizeStampUser(user, ctx) {
       STAMP_EMAIL_UNVERIFIED: "A verified Firebase identity is required for document stamps.",
       STAMP_AUTH_ACCOUNT_MISSING: "The Firebase account is not eligible to manage document stamps.",
       STAMP_AUTH_STATUS_UNAVAILABLE: "Executive Director identity could not be verified.",
-      STAMP_ED_ROLE_REQUIRED: "No Executive Director role resolved for this account."
+      STAMP_ED_ROLE_REQUIRED: "No Executive Director role resolved for this account.",
+      STAMP_ED_AUTHORITY_REQUIRED: "Select your access authority first, then select Executive Director for this session.",
     };
     const error = new HttpError(status,
       safeMessages[reasonCode] || "Executive Director authorization could not be verified.");
