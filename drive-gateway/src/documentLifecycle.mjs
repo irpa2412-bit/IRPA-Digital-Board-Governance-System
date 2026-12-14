@@ -213,7 +213,15 @@ export function createDocumentLifecycleRouter(deps) {
       let words=null;
       if(amount!==null){try{words=amountInWords(amount,currency);}catch(error){return deps.json({ok:false,error:error.message},400,deps.corsHeaders(request));}}
       const archiveCategory=spec.department==="Finance"?"Finance Documents":spec.department==="Procurement"?"Procurement Documents":"Governance Documents";
-      const policy=canUpload(identity,{classification:"Internal",documentType:spec.department==="Administration"?"Administrative":spec.department,archiveCategory,contentType:"application/pdf"});
+      const normalizedRoles=(identity.roles||[]).map(role=>String(role).trim().toLowerCase());
+      const department=String(identity.department||"").trim().toLowerCase();
+      const roleAllowed=identity.actorType==="ADMINISTRATOR"||
+        (spec.department==="Finance"&&normalizedRoles.some(role=>["finance","finance officer","finance manager","accountant","director finance & administration","finance & administration director"].includes(role))&&(department==="finance"||department==="finance & administration"))||
+        (spec.department==="Procurement"&&normalizedRoles.some(role=>["procurement","procurement officer","procurement team","procurement manager","procurement specialist"].includes(role))&&(department==="procurement"||department==="finance & administration"))||
+        (spec.department==="Administration"&&normalizedRoles.some(role=>["administrator","document registrar","records officer"].includes(role)));
+      if(!roleAllowed)return deps.json({ok:false,error:"An active role in the responsible document unit is required to issue this form.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
+      const policyIdentity={...identity,roles:[...(identity.roles||[]),...(spec.department==="Finance"?["finance"]:spec.department==="Procurement"?["procurement"]:["administrator"])]};
+      const policy=canUpload(policyIdentity,{classification:"Internal",documentType:spec.department==="Administration"?"Administrative":spec.department,archiveCategory,contentType:"application/pdf"});
       if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       if(typeof deps.issueIrpaDocument!=="function")return deps.json({ok:false,error:"Atomic IRPA document issuance is not configured."},503,deps.corsHeaders(request));
       fields.currency=currency;
