@@ -7,7 +7,7 @@ const MODULES = [
     prefix: "/api/word-signing",
     flag: "WORD_SIGNING_MODULE_ENABLED",
     collections: ["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"],
-    readStoragePaths: [],
+    readStoragePaths: ["word-signing/versions/"],
     writeStoragePaths: ["word-signing/versions/"],
     handle: handleWordSigningRoute
   },
@@ -16,7 +16,7 @@ const MODULES = [
     prefix: "/api/electronic-stamp",
     flag: "ELECTRONIC_STAMP_MODULE_ENABLED",
     collections: ["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"],
-    readStoragePaths: ["executive-director-stamp/images/"],
+    readStoragePaths: ["executive-director-stamp/images/", "electronic-stamp/versions/"],
     writeStoragePaths: ["electronic-stamp/versions/"],
     handle: handleElectronicStampRoute
   }
