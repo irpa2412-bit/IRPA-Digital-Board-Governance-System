@@ -24,7 +24,7 @@ function setup(user) {
   const storage = memoryStorage();
   const ctx = makeContext({
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
-    meta, storage, verifyUser: async () => user,
+    meta, storage, verifyUser: async () => user, verifyStampSessionAuthority: async () => ({ authorityRole: user?.role || "" }),
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
@@ -32,7 +32,7 @@ function setup(user) {
 }
 async function request(ctx, path, body = {}) {
   return route(new Request("https://gateway.test" + path, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
+    method: "POST", headers: { "content-type": "application/json", "x-irpa-session-id": "test-session-1234567890" }, body: JSON.stringify(body)
   }), ctx);
 }
 async function seed({ meta, storage }, bytes) {
