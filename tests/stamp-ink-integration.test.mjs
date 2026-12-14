@@ -10,7 +10,7 @@ test("derived ink is stored separately and source stamp image is not overwritten
   assert.match(profileRoutes, /path: "executive-director-stamp\/ink\//);
   assert.match(profileRoutes, /inkStorageId: stored\.id/);
   assert.match(profileRoutes, /storageId: stored\.id, contentType: image\.contentType/);
-  assert.match(documentRoutes, /const selectedStampStorageId = asset\.inkStorageId \|\| asset\.storageId/);
+  assert.match(documentRoutes, /const selectedStampStorageId = asset.inkStorageId| asset\.storageId/);
   assert.match(documentRoutes, /await sha256\(stampImage\).*asset\.inkSha256/);
 });
 
