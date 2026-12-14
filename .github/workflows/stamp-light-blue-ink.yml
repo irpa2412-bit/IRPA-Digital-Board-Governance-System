@@ -7,6 +7,13 @@ on:
     paths:
       - "shared/stampInk.mjs"
       - "src/pages/AdministrativeProfiles.jsx"
+      - "src/App.jsx"
+      - "drive-gateway/src/stampAudit.mjs"
+      - "drive-gateway/src/stampRoutes.mjs"
+      - "drive-gateway/src/electronic-stamp/router.mjs"
+      - "drive-gateway/src/featureModuleDispatcher.mjs"
+      - "drive-gateway/tests/stamp-session-authority.test.mjs"
+      - "drive-gateway/tests/electronic-stamp-router.test.mjs"
       - "drive-gateway/src/stampProfileRoutes.mjs"
       - "drive-gateway/src/documentStampRoutes.mjs"
       - "drive-gateway/src/index.js"
@@ -48,7 +55,7 @@ jobs:
       - name: Run existing stamp tests
         id: stamp
         working-directory: drive-gateway
-        run: node --test tests/stamp-core.test.mjs tests/stamp-routes.test.mjs tests/stamp-e2e.test.mjs tests/stamp-profile-routes.test.mjs tests/document-stamp-routes.test.mjs
+        run: node --test tests/stamp-core.test.mjs tests/stamp-routes.test.mjs tests/stamp-e2e.test.mjs tests/stamp-profile-routes.test.mjs tests/document-stamp-routes.test.mjs tests/stamp-audit.test.mjs tests/stamp-session-authority.test.mjs tests/electronic-stamp-router.test.mjs
       - name: Run dispatcher contract tests
         id: dispatcher
         working-directory: drive-gateway
