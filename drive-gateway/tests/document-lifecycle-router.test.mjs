@@ -14,8 +14,8 @@ function makeDeps(state){
     allowedContentTypes:new Set(["application/pdf","text/plain"]),
     authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
     getFirestoreAdminAccessToken:async()=> "worker-admin-token",
-    findIrpaDocumentByReference:async(_env,reference)=>state.linkedDoc?.reference===reference?state.linkedDoc:null,
-    issueIrpaDocument:async(_env,input)=>({documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(40),issuedAt:"2026-12-14T00:00:00.000Z"}),
+    findIrpaDocumentByReference:async(_env,reference)=>state.linkedDocs?.[reference]||(state.linkedDoc?.reference===reference?state.linkedDoc:null),
+    issueIrpaDocument:async(_env,input)=>{state.issueInput=input;return {documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(40),issuedAt:"2026-12-14T00:00:00.000Z"};},
     verifyIrpaDocument:async(_env,token)=>token==="a".repeat(40)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"ISSUED"}):null,
     getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
@@ -445,10 +445,63 @@ test("public QR verification rejects unknown tokens without disclosing document 
 });
 
 
-test("Finance and Procurement department users cannot issue typed IRPA forms; Executive Director authority is required",async()=>{
+test("any active IRPA identity can issue a Procurement Request without a departmental authority session",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"PROCUREMENT_REQUEST",fields:{date:"2026-12-14",requester:"Staff member",department:"Rangeland Management",unit:"Field Unit",title:"Field supplies",description:"Supplies for approved field activities",estimatedAmount:"250000",currency:"TZS",procurementMethod:"Request for Quotations",requiredByDate:"2026-12-20"}}),env);
+ assert.equal(response.status,201);
+ assert.equal((await response.json()).status,"PENDING_PDF");
+ assert.equal(state.issueInput.fields.classification,"Internal");
+ assert.deepEqual(state.issueInput.fields.authorizedRoles,[]);
+});
+test("Finance authority can issue a Cash Receipt only with a valid linked Donor Invoice / Fund Request",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDoc:{documentId:"DFR-1",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",issuanceStatus:"ISSUED"}};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant receipt",receivedBy:"Finance Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
+ assert.equal(response.status,201);
+ assert.equal(state.issueInput.fields.classification,"Confidential");
+ assert.ok(state.issueInput.fields.authorizedRoles.includes("Finance Officer"));
+});
+test("Finance authority cannot issue Procurement Portal forms",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"PURCHASE_ORDER",fields:{date:"2026-12-14",supplier:"Supplier",items:"Items",amount:"10",currency:"TZS",deliveryTerms:"Delivery",approvedBy:"ED",requestForQuotationReference:"IRPA-RFQ-2026-000001"}}),env);
+ assert.equal(response.status,403);
+ assert.equal(state.writes.length,0);
+});
+test("Invoice requires both the matching Purchase Order and Delivery Note",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDocs:{
+  "IRPA-PO-2026-000001":{documentId:"PO-1",reference:"IRPA-PO-2026-000001",documentType:"PURCHASE_ORDER",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"},
+  "IRPA-DN-2026-000001":{documentId:"DN-1",reference:"IRPA-DN-2026-000001",documentType:"DELIVERY_NOTE",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"}
+ }};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"INVOICE",fields:{date:"2026-12-14",invoiceNumber:"INV-001",supplier:"Supplier",purchaseOrderReference:"IRPA-PO-2026-000001",deliveryNoteReference:"IRPA-DN-2026-000001",description:"Supplies delivered",amount:"100",currency:"TZS",taxAmount:"0",paymentDueDate:"2026-12-30"}}),env);
+ assert.equal(response.status,201);
+});
+test("Payment Voucher requires both the Goods/Services Received Note and Invoice",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDocs:{
+  "IRPA-GRN-2026-000001":{documentId:"GRN-1",reference:"IRPA-GRN-2026-000001",documentType:"GOODS_SERVICES_RECEIVED_NOTE",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"},
+  "IRPA-INV-2026-000001":{documentId:"INV-1",reference:"IRPA-INV-2026-000001",documentType:"INVOICE",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"}
+ }};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"PAYMENT_VOUCHER",fields:{date:"2026-12-14",payee:"Supplier",amount:"100",currency:"TZS",purpose:"Payment",accountCode:"6100",preparedBy:"Finance Officer",approvedBy:"Executive Director",goodsReceivedNoteReference:"IRPA-GRN-2026-000001",invoiceReference:"IRPA-INV-2026-000001"}}),env);
+ assert.equal(response.status,201);
+});
+test("Document Register preserves its selected classification in the atomic issuance payload",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Board Secretary"},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"DOCUMENT_REGISTER",fields:{date:"2026-12-14",title:"Policy register",documentType:"Policy",classification:"Public",custodian:"Records"}}),env);
+ assert.equal(response.status,201);
+ assert.equal(state.issueInput.fields.classification,"Public");
+});
+test("Finance identity cannot issue a Finance form without its verified active authority session",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant receipt",receivedBy:"Finance Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"DOCUMENT_ISSUE_FORBIDDEN");
+ assert.equal(state.writes.length,0);
+});
+test("Finance authority cannot issue governance register forms",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"};
  const router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant",receivedBy:"Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"DOCUMENT_REGISTER",fields:{date:"2026-12-14",title:"Register entry",documentType:"Policy",classification:"Internal",custodian:"Records"}}),env);
  assert.equal(response.status,403);
  assert.equal(state.writes.length,0);
 });

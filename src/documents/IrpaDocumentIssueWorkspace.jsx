@@ -26,8 +26,8 @@ const IRPA_LOGO_BASE64=[
 ].join("");
 const mm=value=>value*72/25.4;
 const fieldLabel=value=>String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
-const moneyField=new Set(["amount"]);
-const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd"]);
+const moneyField=new Set(["amount","estimatedAmount","taxAmount"]);
+const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]);
 const multiField=new Set(["items","travelDates","inspection"]);
 const classificationOptions=["Public","Internal","Confidential","Restricted"];
 const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":key==="classification"?"Internal":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
@@ -83,10 +83,20 @@ function downloadIssuedPdf(bytes,reference){
  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 
-export default function IrpaDocumentIssueWorkspace({portal}){
- const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>portal==="Documents Portal"||!portal||spec.portal===portal),[portal]);
- const [type,setType]=useState(entries[0]?.[0]||"");
- const spec=IRPA_DOCUMENT_TYPES[type]||entries[0]?.[1];
+export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
+ const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
+ const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>!portal||spec.portal===portal),[portal]);
+ const isExecutiveDirector=activeAuthority==="Executive Director";
+
+ const financeRoles=["Finance Personnel","Finance Manager","Accountant","Finance Officer","Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"];
+ const procurementRoles=["Procurement Officer","Procurement Manager","Procurement Team Member","Executive Director"];
+ const procurementApproverRoles=["Procurement Manager","Executive Director","Director Livestock","Livestock Director","Director Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director Human Resources","Director Outreach","Director Community Development","Director Environment","Director Operations","Outreach Director","Community Development Director","Environment Director"];
+ const isFinanceAuthority=financeRoles.includes(activeAuthority);
+ const isProcurementAuthority=procurementRoles.includes(activeAuthority);
+ const isProcurementApprover=procurementApproverRoles.includes(activeAuthority);
+ const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
+ const [type,setType]=useState(availableEntries[0]?.[0]||"");
+ const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
  const [moduleEnabled,setModuleEnabled]=useState(false);
@@ -95,16 +105,16 @@ export default function IrpaDocumentIssueWorkspace({portal}){
   getDocumentIssuanceModuleStatus().then(enabled=>{if(active)setModuleEnabled(enabled)}).catch(()=>{if(active)setModuleEnabled(false)});
   return()=>{active=false;};
  },[]);
- const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
+
  const [voidReason,setVoidReason]=useState("");
  const [registerRows,setRegisterRows]=useState([]);
  const [registerSummary,setRegisterSummary]=useState(null);
  const [registerBusy,setRegisterBusy]=useState(false);
  const [registerActionBusy,setRegisterActionBusy]=useState("");
  const [registerError,setRegisterError]=useState("");
- const isExecutiveDirector=moduleEnabled&&activeAuthority==="Executive Director";
  const isBoardSecretary=moduleEnabled&&portal==="Documents Portal"&&activeAuthority==="Board Secretary";
  const canViewRegister=moduleEnabled&&portal==="Documents Portal"&&(isExecutiveDirector||isBoardSecretary);
+ const canIssueDocuments=moduleEnabled&&availableEntries.length>0;
  useEffect(()=>{
   if(!canViewRegister)return;
   let active=true;
@@ -112,9 +122,10 @@ export default function IrpaDocumentIssueWorkspace({portal}){
   return()=>{active=false;};
  },[canViewRegister]);
 
+ useEffect(()=>{if(availableEntries.length&&!availableEntries.some(([key])=>key===type)){const next=availableEntries[0][0];setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setPendingIssue(null);}},[activeAuthority,portal]);
  const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setMessage("");setError("");};
  const setField=(key,value)=>setValues(old=>({...old,[key]:value}));
- const words=values.amount!==undefined&&values.amount!==""?(()=>{try{return amountInWords(Number(values.amount),String(values.currency||"TZS").toUpperCase())}catch{return "Enter a valid amount and currency."}})():"";
+ const words=(values.amount!==undefined||values.estimatedAmount!==undefined)&&(values.amount??values.estimatedAmount)!==""?(()=>{try{return amountInWords(Number(values.amount??values.estimatedAmount),String(values.currency||"TZS").toUpperCase())}catch{return "Enter a valid amount and currency."}})():"";
  const archivePending=async pending=>{
   if(!pending)return;
   setBusy(true);setError("");setMessage("");
@@ -179,7 +190,7 @@ export default function IrpaDocumentIssueWorkspace({portal}){
    await archivePending(pending);
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
  };
- if(!moduleEnabled||(!isExecutiveDirector&&!isBoardSecretary))return null;
+ if(!moduleEnabled||(!canIssueDocuments&&!canViewRegister))return null;
  const registerPanel=canViewRegister?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">{isBoardSecretary?"BOARD SECRETARY · GOVERNANCE REGISTER":"EXECUTIVE DIRECTOR · ISSUED DOCUMENT CONTROL"}</span>
   <h3 style={{margin:"5px 0"}}>IRPA Issued Document Register</h3>
@@ -191,13 +202,12 @@ export default function IrpaDocumentIssueWorkspace({portal}){
   <div style={{overflowX:"auto"}}><table><thead><tr><th>Reference</th><th>Type</th><th>Issued</th><th>Amount</th><th>Status</th><th>Approval</th>{isExecutiveDirector&&<th>Actions</th>}</tr></thead><tbody>{registerRows.map(row=><tr key={row.reference}><td>{row.reference}</td><td>{fieldLabel(row.documentType)}</td><td>{row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</td><td>{row.status||"—"}</td><td>{row.approvalStatus||"—"}</td>{isExecutiveDirector&&<td><div className="form-actions"><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||row.approvalStatus==="APPROVED"} onClick={()=>approveRegisterRow(row)}>{registerActionBusy===row.documentId?"Saving…":"Approve"}</button><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||!voidReason.trim()} onClick={()=>voidRegisterRow(row)}>Void</button></div></td>}</tr>)}</tbody></table></div>
   {!registerRows.length&&!registerError&&<p>No issued IRPA documents are recorded yet.</p>}
  </section>:null;
- if(isBoardSecretary)return registerPanel;
  return <><section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
   <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
   <form onSubmit={submit}>
-   <div className="form-field"><label>Document form</label><select value={type} disabled={busy||Boolean(pendingIssue)} onChange={event=>updateType(event.target.value)}>{entries.map(([key,value])=><option key={key} value={key}>{value.label}</option>)}</select></div>
+   <div className="form-field"><label>Document form</label><select value={type} disabled={busy||Boolean(pendingIssue)} onChange={event=>updateType(event.target.value)}>{availableEntries.map(([key,value])=><option key={key} value={key}>{value.label}</option>)}</select></div>
    <div className="form-grid" style={{marginTop:12}}>
     {spec?.fields.map(key=><div className={"form-field "+(multiField.has(key)?"form-field-wide":"")} key={key}>
      <label>{fieldLabel(key)}</label>
@@ -205,7 +215,7 @@ export default function IrpaDocumentIssueWorkspace({portal}){
       <input type={dateField.has(key)?"date":moneyField.has(key)?"number":"text"} min={moneyField.has(key)?"0":undefined} step={moneyField.has(key)?"0.01":undefined} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>}
     </div>)}
    </div>
-   {values.amount!==undefined&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
+   {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
    <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)}>{busy?"Issuing…":"Issue document and generate PDF"}</button></div>
   </form>
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}

@@ -12,6 +12,11 @@ export default defineConfig(({ mode }) => {
     process.env.VITE_FIREBASE_PROJECT_ID === STAGING_PROJECT_ID;
   const configuredGatewayUrl = String(process.env.VITE_GOOGLE_DRIVE_GATEWAY_URL || "").trim();
   const authenticatedBrowserFixture = process.env.VITE_USE_FIREBASE_EMULATORS === "true";
+  const assetBuildId = String(process.env.GITHUB_SHA || process.env.VITE_BUILD_COMMIT || process.env.VITE_BUILD_STAMP || "local")
+    .replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 12);
+  const fixtureInputs = authenticatedBrowserFixture
+    ? { input: { main: resolve(process.cwd(), "index.html"), fundraisingRegistryHarness: resolve(process.cwd(), "tests/browser/fundraising-registry-harness.html") } }
+    : {};
 
   if (stagingBuild && !configuredGatewayUrl) {
     throw new Error("Refusing staging build: VITE_GOOGLE_DRIVE_GATEWAY_URL is required.");
@@ -35,9 +40,16 @@ export default defineConfig(({ mode }) => {
       }
     },
     build: {
-      ...(authenticatedBrowserFixture ? { rollupOptions: { input: { main: resolve(process.cwd(), "index.html"), fundraisingRegistryHarness: resolve(process.cwd(), "tests/browser/fundraising-registry-harness.html") } } } : {}),
       minify: process.env.VITE_DIAGNOSTIC_UNMINIFIED === "true" ? false : "esbuild",
-      sourcemap: process.env.VITE_DIAGNOSTIC_UNMINIFIED === "true"
+      sourcemap: process.env.VITE_DIAGNOSTIC_UNMINIFIED === "true",
+      rollupOptions: {
+        ...fixtureInputs,
+        output: {
+          entryFileNames: `assets/[name]-${assetBuildId}-[hash].js`,
+          chunkFileNames: `assets/[name]-${assetBuildId}-[hash].js`,
+          assetFileNames: `assets/[name]-${assetBuildId}-[hash][extname]`
+        }
+      }
     },
     server: { port: 5173 },
     // The authenticated browser fixture uses a same-origin local proxy to the

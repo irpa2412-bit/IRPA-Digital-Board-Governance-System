@@ -9,5 +9,5 @@
   "productionDataMutation": false,
   "gatewayAndFrontendRollbackRequired": true,
   "documentIssuanceModuleEnabled": true,
-  "releaseRequestId": "PR1191-960b895f-PR1205-7b0a83a4-PR1206-c3cb248c-retry2"
+  "releaseRequestId": "PR1208-4a54448b87a3b226da3d75e469a751b953821bce-production-release-20261214"
 }
