@@ -1,4 +1,5 @@
 const clean = value => String(value ?? "").trim();
+const verifiedAuthorityTitle = signer => signer?.authorityVerification?.verified===true && typeof signer.authorityVerification.authorityRole==="string" ? clean(signer.authorityVerification.authorityRole) : "";
 
 export async function persistSignerProgressMirror({envelope, getDocument, updateDocument, now = () => new Date().toISOString()}) {
   if (!envelope?.externalReference) return;
@@ -26,7 +27,7 @@ export async function persistSignerProgressMirror({envelope, getDocument, update
       email: s.email || "",
       status: s.status || "Pending",
       signedAt: s.signedAt || null,
-      role: s.authorityVerification?.verified===true ? String(s.authorityVerification.authorityRole||"").trim() : "",
+      role: verifiedAuthorityTitle(s),
       action: s.action || prior?.action || prior?.role || ""
     };
   });
@@ -65,13 +66,14 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
   const priorSigners = Array.isArray(existing.signers) ? existing.signers : [];
   const signers = (envelope.signers || []).map(s => {
     const prior = priorSigners.find(p => (s.uid && p.uid === s.uid) || (s.email && String(p.email || "").toLowerCase() === String(s.email).toLowerCase()));
+    const authorityRole=verifiedAuthorityTitle(s);
     return {
       uid: s.uid || null, profileUid:s.profileUid||s.uid||null, signerId:s.id||null, identityType:s.identityType||"account", name: s.name || "", email: s.email || "",
       status: s.status || "", signedAt: s.signedAt || null,
-      role: s.authorityVerification?.verified===true ? String(s.authorityVerification.authorityRole||"").trim() : "",
+      role: authorityRole,
       action: s.action || prior?.action || prior?.role || "",
-      authorityRole: s.authorityVerification?.verified===true ? String(s.authorityVerification.authorityRole||"").trim() : "",
-      authorityVerified: s.authorityVerification?.verified===true,
+      authorityRole,
+      authorityVerified:Boolean(authorityRole),
       ownerDeclaredParticulars:s.declaredParticulars||{},
       signerDeclarations:s.signerDeclarations||{},
       declarationDiscrepancy:s.declarationDiscrepancy||null
