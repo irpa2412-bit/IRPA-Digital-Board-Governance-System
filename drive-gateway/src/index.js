@@ -570,7 +570,7 @@ async function createFeatureModuleContext(moduleName, env) {
       return Object.freeze({
         ...user,
         verifyStampCapability: async () => {
-          const session = await requireSessionCapability({env,user,sessionId:user.accessAuthoritySessionId,capability:"institutional-stamp"});
+          const session = await requireSessionCapability({env,user,sessionId:user.accessAuthoritySessionId,capability:"institutional-stamp",verifyAuthority:role=>verifyGatewaySigningAuthority(env,user,role)});
           const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
           return { ...identity, verified:true, authorityRole:session.authorityRole, authorityId:session.authorityId, capabilities:session.capabilities };
         }
@@ -627,7 +627,7 @@ async function createFeatureModuleContext(moduleName, env) {
     clock: () => new Date(),
     id: () => crypto.randomUUID(),
     verifyStampCapability: async user => {
-      const session = await requireSessionCapability({env,user,sessionId:user?.accessAuthoritySessionId,capability:"institutional-stamp"});
+      const session = await requireSessionCapability({env,user,sessionId:user?.accessAuthoritySessionId,capability:"institutional-stamp",verifyAuthority:role=>verifyGatewaySigningAuthority(env,user,role)});
       const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
       return { ...identity, verified:true, authorityRole:session.authorityRole, authorityId:session.authorityId, capabilities:session.capabilities, authoritySource:"Gateway access-authority session" };
     },
@@ -966,7 +966,7 @@ export default {
               env,user?.uid,user?.accessAuthoritySessionId
             ),
             verifyStampCapability: async user => {
-              const session = await requireSessionCapability({env,user,sessionId:user?.accessAuthoritySessionId,capability:"institutional-stamp"});
+              const session = await requireSessionCapability({env,user,sessionId:user?.accessAuthoritySessionId,capability:"institutional-stamp",verifyAuthority:role=>verifyGatewaySigningAuthority(env,user,role)});
               const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
               return { ...identity, verified:true, authorityRole:session.authorityRole, authorityId:session.authorityId, capabilities:session.capabilities, authoritySource:"Gateway access-authority session" };
             },
