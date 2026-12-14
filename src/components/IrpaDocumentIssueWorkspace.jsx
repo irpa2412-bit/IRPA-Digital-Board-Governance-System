@@ -1,0 +1,90 @@
+import React,{useMemo,useState}from"react";
+import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
+import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "../documents/irpaDocumentTypes.mjs";
+import {issueIrpaDocument} from "../firebase/documentLifecycle";
+
+const mm=value=>value*72/25.4;
+const fieldLabel=value=>String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
+const moneyField=new Set(["amount"]);
+const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd"]);
+const multiField=new Set(["items","travelDates","inspection"]);
+const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
+
+async function renderLetterheadPdf({spec,fields,issued}){
+ const pdf=await PDFDocument.create(),page=pdf.addPage([mm(210),mm(297)]);
+ const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
+ const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),pale=rgb(.94,.95,.95);
+ page.drawText("IRPA",{x:mm(25.4),y:mm(264),size:22,font:bold,color:ink});
+ page.drawText("Improvement of Rangeland in Pastoral Areas (IRPA)",{x:mm(51.06),y:mm(281),size:12,font:bold,color:ink});
+ page.drawText("Sokoine Road, House No. 1, Longido, Arusha, Tanzania",{x:mm(51.06),y:mm(275),size:8.5,font:regular,color:muted});
+ page.drawText("irpa.or.tz  |  info@irpa.or.tz  |  +255 784 777 760",{x:mm(51.06),y:mm(270),size:8.5,font:regular,color:muted});
+ page.drawLine({start:{x:mm(25),y:mm(258)},end:{x:mm(185),y:mm(258)},thickness:.7,color:muted});
+ page.drawText("IRPA",{x:mm(65),y:mm(123),size:74,font:bold,color:pale,rotate:{type:"degrees",angle:0}});
+ page.drawText(spec.label.toUpperCase(),{x:mm(25),y:mm(242),size:14,font:bold,color:ink});
+ page.drawText("Reference: "+issued.reference,{x:mm(25),y:mm(232),size:9,font:bold,color:ink});
+ page.drawText("Date issued: "+new Date(issued.issuedAt||Date.now()).toLocaleDateString("en-GB"),{x:mm(25),y:mm(225),size:9,font:regular,color:muted});
+ let y=mm(210);
+ for(const key of spec.fields){
+  const value=fields[key]??"";
+  const label=fieldLabel(key);
+  const text=Array.isArray(value)?value.join(", "):String(value);
+  const lines=text.match(/.{1,90}(?:\\s|$)/g)||[text];
+  page.drawText(label+":",{x:mm(25),y,size:9,font:bold,color:ink});
+  y-=mm(5);
+  for(const line of lines){page.drawText(line.trim(),{x:mm(30),y,size:9,font:regular,color:ink});y-=mm(4.5);}
+  y-=mm(2);
+  if(y<mm(40)){page.addPage([mm(210),mm(297)]);y=mm(250);}
+ }
+ if(fields.amount!==undefined){
+  const words=amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase());
+  page.drawText("Amount in words: "+words,{x:mm(25),y:Math.max(mm(34),y-mm(2)),size:9,font:bold,color:ink,maxWidth:mm(160)});
+ }
+ if(spec.registration)page.drawText("NGO Registration No.: "+IRPA_REGISTRATION_NUMBER,{x:mm(25),y:mm(31),size:8,font:regular,color:muted});
+ page.drawLine({start:{x:mm(25),y:mm(24)},end:{x:mm(185),y:mm(24)},thickness:.5,color:muted});
+ page.drawText("Improvement of Rangeland in Pastoral Areas (IRPA)  |  irpa.or.tz  |  info@irpa.or.tz",{x:mm(25),y:mm(17),size:7.8,font:regular,color:muted});
+ page.drawText(" +255 784 777 760  |  IRPA: ‘Pastoral Prosperity’",{x:mm(25),y:mm(12),size:7.8,font:regular,color:muted});
+ page.drawText("Verify: "+issued.verificationUrl,{x:mm(25),y:mm(6),size:5.5,font:regular,color:muted,maxWidth:mm(160)});
+ return await pdf.save();
+}
+
+export default function IrpaDocumentIssueWorkspace({portal}){
+ const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>!portal||spec.portal===portal),[portal]);
+ const [type,setType]=useState(entries[0]?.[0]||"");
+ const spec=IRPA_DOCUMENT_TYPES[type]||entries[0]?.[1];
+ const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
+ const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null);
+ const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setMessage("");setError("");};
+ const setField=(key,value)=>setValues(old=>({...old,[key]:value}));
+ const words=values.amount!==undefined&&values.amount!==""?(()=>{try{return amountInWords(Number(values.amount),String(values.currency||"TZS").toUpperCase())}catch{return "Enter a valid amount and currency."}})():"";
+ const submit=async event=>{
+  event.preventDefault();setBusy(true);setError("");setMessage("");setIssued(null);
+  try{
+   const result=await issueIrpaDocument(type,values);
+   const pdfBytes=await renderLetterheadPdf({spec,fields:values,issued:{...result,issuedAt:new Date().toISOString()}});
+   const blob=new Blob([pdfBytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+   a.href=url;a.download=result.reference+".pdf";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+   setIssued(result);setMessage("Document issued and the letterhead PDF was generated. Reference: "+result.reference);
+  }catch(err){setError(err?.message||"Unable to issue the IRPA document.");}
+  finally{setBusy(false);}
+ };
+ return <section className="panel" style={{marginBottom:14}}>
+  <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
+  <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
+  <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
+  <form onSubmit={submit}>
+   <div className="form-field"><label>Document form</label><select value={type} onChange={event=>updateType(event.target.value)}>{entries.map(([key,value])=><option key={key} value={key}>{value.label}</option>)}</select></div>
+   <div className="form-grid" style={{marginTop:12}}>
+    {spec?.fields.map(key=><div className={"form-field "+(multiField.has(key)?"form-field-wide":"")} key={key}>
+     <label>{fieldLabel(key)}</label>
+     {multiField.has(key)?<textarea rows={3} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>:
+      <input type={dateField.has(key)?"date":moneyField.has(key)?"number":"text"} min={moneyField.has(key)?"0":undefined} step={moneyField.has(key)?"0.01":undefined} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>}
+    </div>)}
+   </div>
+   {values.amount!==undefined&&<div className="auth-message" style={{marginTop:10}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
+   <div className="form-actions"><button type="submit" disabled={busy||!type}>{busy?"Issuing…":"Issue document and generate PDF"}</button></div>
+  </form>
+  {message&&<div className="success-message action-feedback" role="status">{message}</div>}
+  {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
+  {issued&&<div className="auth-message" style={{marginTop:10}}><strong>Issued record</strong><p>Reference: {issued.reference}</p><p>Status: {issued.status}</p><p>Verification URL: {issued.verificationUrl}</p></div>}
+ </section>;
+}
