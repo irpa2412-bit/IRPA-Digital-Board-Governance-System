@@ -186,7 +186,7 @@ export default function IrpaDocumentIssueWorkspace({portal}){
   {!registerRows.length&&!registerError&&<p>No issued IRPA documents are recorded yet.</p>}
  </section>:null;
  if(isBoardSecretary)return registerPanel;
- return <section className="panel" style={{marginBottom:14}}>
+ return <><section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
   <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
