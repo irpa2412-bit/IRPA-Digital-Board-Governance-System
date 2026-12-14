@@ -15,7 +15,7 @@ function fixture(authorityVerification=null){
     title:"Partner Agreement",
     signers:[{
       id:"S1",uid:null,identityType:"email-link",name:"External Signer",email:"signer@example.org",
-      status:"Signed",signedAt:"2026-11-17T09:00:00.000Z",
+      status:"Signed",signedAt:"2026-11-17T09:00:00.000Z",roles:["Executive Director","Board Secretary"],assignedRoles:["Board Secretary","Executive Director"],
       declaredParticulars:{name:"External Signer",occupation:"Consultant",capacity:"Supplier"},
       signerDeclarations:{name:"External Signer",occupation:"Consultant",capacity:"Supplier"},
       declarationDiscrepancy:{detected:false,fields:[]},
@@ -59,5 +59,15 @@ test("authority is marked verified only when an explicit verified authority resu
   await persistCompletedSignatureEnvelope({...f,getDocument:f.getDocument,updateDocument:f.updateDocument,now:()=>"2026-11-17T09:02:00.000Z"});
   const signature=f.updates.find(item=>item.path.startsWith("signatures/"))?.data;
   assert.equal(signature.signatureAuthority,"Board Secretary");
+  assert.equal(signature.role,"Board Secretary");
   assert.equal(signature.signatureAuthorityVerificationStatus,"Verified");
+});
+
+test("a multi-value authority result cannot create a combined title on a signed record",async()=>{
+ const f=fixture({verified:true,authorityRole:["Executive Director","Board Secretary"],sourceCollection:"employees"});
+ await persistCompletedSignatureEnvelope({...f,getDocument:f.getDocument,updateDocument:f.updateDocument,now:()=>"2026-11-17T09:02:00.000Z"});
+ const signature=f.updates.find(item=>item.path.startsWith("signatures/"))?.data;
+ assert.equal(signature.role,"");
+ assert.equal(signature.signatureAuthority,"");
+ assert.equal(signature.signatureAuthorityVerificationStatus,"NotVerified");
 });
