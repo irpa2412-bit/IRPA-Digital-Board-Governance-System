@@ -182,7 +182,7 @@ test("multipart body uses real CRLF separators and preserves binary payload",()=
   assert.equal(decoded.includes("\\r\\n"),false);
 });
 
-test("upload rolls back Drive file when atomic document/audit commit fails",async()=>{
+test("upload retains Drive file for reconciliation when atomic document/audit commit fails",async()=>{
   const state={docs:{},writes:[],deletedFiles:[],failAudit:true};
   const router=createDocumentLifecycleRouter(makeDeps(state));
   await assert.rejects(
@@ -190,14 +190,14 @@ test("upload rolls back Drive file when atomic document/audit commit fails",asyn
     /simulated atomic document\/audit commit failure/
   );
   assert.deepEqual(state.writes,[]);
-  assert.deepEqual(state.deletedFiles,["/drive/v3/files/drive-upload-1"]);
+  assert.deepEqual(state.deletedFiles,[]);
   assert.equal(state.failureEvents.length,1);
   assert.match(state.failureEvents[0].documentId,/^LIFE-/);
   assert.equal(state.failureEvents[0].actorUid,"emp-1");
   assert.equal(state.failureEvents[0].action,"UPLOAD");
   assert.equal(state.failureEvents[0].details.failureReason,"simulated atomic document/audit commit failure");
   assert.equal(state.failureEvents[0].details.driveFileId,"drive-upload-1");
-  assert.equal(state.failureEvents[0].details.rollbackStatus,"SUCCEEDED");
+  assert.equal(state.failureEvents[0].details.rollbackStatus,"NOT_ATTEMPTED_NO_DELETE_POLICY");
 });
 
 test("Research Officer can upload a Research Archive record into Research Documents",async()=>{
@@ -268,17 +268,19 @@ test("download rejects retrieved bytes whose SHA-256 differs from the register",
   assert.match(await response.text(),/integrity verification failed/i);
 });
 
-test("failed Drive rollback is explicitly recorded and reported after atomic commit failure",async()=>{
+test("Drive file is retained and reconciliation is audited when atomic commit fails",async()=>{
   const state={docs:{},writes:[],deletedFiles:[],failAudit:true,failDelete:true,failureEvents:[]};
   const router=createDocumentLifecycleRouter(makeDeps(state));
   await assert.rejects(
     router(req("/api/document-lifecycle/upload",{fileName:"test.pdf",contentType:"application/pdf",base64:btoa("test"),title:"Test document",documentType:"Other",archiveCategory:"Administrative Documents",classification:"Internal"}),env),
-    /rollback was incomplete; failure audit RECORDED/
+    /simulated atomic document\/audit commit failure/
   );
+  assert.deepEqual(state.deletedFiles,[]);
   assert.equal(state.failureEvents.length,1);
   assert.equal(state.failureEvents[0].action,"UPLOAD");
-  assert.equal(state.failureEvents[0].details.rollbackStatus,"FAILED");
-  assert.equal(state.failureEvents[0].details.rollbackError,"simulated Drive rollback failure");
+  assert.equal(state.failureEvents[0].details.rollbackStatus,"NOT_ATTEMPTED_NO_DELETE_POLICY");
+  assert.equal(state.failureEvents[0].details.driveFileId,"drive-upload-1");
+  assert.equal(state.failureEvents[0].details.rollbackError,null);
 });
 
 
