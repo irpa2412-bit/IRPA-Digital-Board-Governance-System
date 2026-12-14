@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {createAccessAuthoritySessionRoute,readAccessAuthoritySession,requireSessionAuthority} from "../src/accessAuthoritySession.mjs";
 import {EsignRecordDurableObject} from "../src/esignContext.mjs";
 import handler from "../src/index.js";
-const fixed=()=>new Date("2026-12-14T04:00:00.000Z");
+// The Durable Object validates expiry against the real runtime clock; keep test time current.
+const fixed=()=>new Date(Date.now()+60_000);
 class MemoryDurableObjectNamespace{
  constructor(){this.instances=new Map();}
  idFromName(name){return name;}
