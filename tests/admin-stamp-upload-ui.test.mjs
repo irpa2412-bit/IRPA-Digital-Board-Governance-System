@@ -28,3 +28,20 @@ test("stamp upload exposes missing, expired, and server-refused authentication e
   assert.match(page, /failure\.error\|\|failure\.message/);
   assert.match(page, /setStampError\(error\?\.message/);
 });
+
+test("stamp diagnostics are hidden on load and after successful upload", () => {
+  assert.doesNotMatch(page, /Stamp diagnostics|diagnosticId|authorizationHeaderSent|Temporary Executive Director diagnostics|Diagnostics copied|>Copy</);
+  assert.doesNotMatch(page, /navigator\\.clipboard|JSON\\.stringify\\(stampDiagnostics/);
+  assert.match(page, /stampError&&<details className="stamp-technical-details"/);
+  assert.match(page, /<summary>Show technical details<\\/summary>/);
+  assert.match(page, /stampError&&<div style=\\{\\{marginTop:8\\}\\}>/);
+  assert.match(page, /onClick=\\{\\(\\)=>setStampTroubleshooting\\(value=>!value\\)\\}/);
+  assert.match(page, /setStampDiagnostics\\(items=>\\[...items,base\\]\\.slice\\(-20\\)\\)/);
+  assert.match(page, /outcome:response\\.ok\\?"Request completed successfully":"Request was refused by the server"/);
+});
+
+test("stored status and successful upload share the enabled state", () => {
+  assert.match(page, /<strong>\\{stampExists\\?\\(stampEnabled\\?"Enabled":"Disabled"\\):"No stored image"\\}\\<\\/strong>/);
+  assert.match(page, /setStampEnabled\\(true\\);\\s*setStampMessage\\("Stamp image uploaded, stored and enabled\\. Preview refreshed\\."\\)/);
+  assert.match(page, /setStampEnabled\\(response\\.headers\\.get\\("x-irpa-stamp-enabled"\\)==="true"\\)/);
+});
