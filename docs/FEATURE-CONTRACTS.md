@@ -20,7 +20,7 @@ The dispatcher creates one context only after a module's flag is enabled. It wra
   - `verifyExecutiveDirector(user)`: existing Gateway member/employee authority resolver, available for workflows that require ED authority.
   - `firestore`: collection-limited read/list/create/update only for the three declared `wordSigning_*` collections.
   - `storage.put`: write version objects only under `word-signing/versions/`.
-  - `audit.write`: append/update through the existing Gateway Firestore writer to the canonical `audit` collection.
+  - `audit.write`: append/update through the existing Gateway Firestore writer to the module-declared audit collection.
   - `mailer.sendInvitation`: existing Gateway invitation mailer.
   - `clock()` and `id()`: Gateway runtime date and cryptographic UUID helpers.
 - Explicitly not granted: Firestore access to undeclared collections, storage reads, storage deletion, Firestore deletion, direct environment access, secrets, or arbitrary Gateway routes.
@@ -34,7 +34,7 @@ The dispatcher creates one context only after a module's flag is enabled. It wra
   - `stampVersions_versions` — read, list, create, update
   - `stampVersions_audit` — read, list, create, update
 - Storage paths:
-  - Read: `executive-director-stamp/assets/*` (existing Executive Director stamp image objects only; caller must supply the stored object ID)
+  - Read: `executive-director-stamp/images/*` (existing Executive Director stamp image objects only; caller must supply the stored object ID)
   - Write: `electronic-stamp/versions/*`
 - Capabilities:
   - `authenticate(request)`: existing Gateway Firebase token verification and activated-user check.
