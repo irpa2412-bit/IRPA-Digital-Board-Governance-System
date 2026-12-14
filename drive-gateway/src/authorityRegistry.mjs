@@ -33,6 +33,7 @@ export const authorityRegistry = Object.freeze([
     "capabilities": [
       "bs-governance-portals",
       "administrative-profiles-archives",
+      "board-records-admin",
       "governance-archive-read"
     ]
   },
@@ -60,6 +61,8 @@ export const authorityRegistry = Object.freeze([
       "institutional-stamp",
       "ed-management-portals",
       "administrative-profiles-archives",
+      "employee-records-admin",
+      "board-records-admin",
       "governance-archive-read",
       "finance-archive-read",
       "procurement-archive-read",
@@ -104,7 +107,8 @@ export const authorityRegistry = Object.freeze([
     "capabilities": [
       "finance-portal",
       "procurement-approval",
-      "administrative-profiles-archives"
+      "administrative-profiles-archives",
+      "employee-records-admin"
     ]
   },
   {
@@ -114,6 +118,7 @@ export const authorityRegistry = Object.freeze([
     "capabilities": [
       "hr-portal",
       "administrative-profiles-archives",
+      "employee-records-admin",
       "procurement-approval"
     ]
   },
@@ -149,7 +154,8 @@ export const authorityRegistry = Object.freeze([
     "description": "Manage recruitment administration, personnel records and HR processes.",
     "capabilities": [
       "hr-portal",
-      "administrative-profiles-archives"
+      "administrative-profiles-archives",
+      "employee-records-admin"
     ]
   },
   {
@@ -158,7 +164,8 @@ export const authorityRegistry = Object.freeze([
     "description": "Maintain personnel records and support HR administration.",
     "capabilities": [
       "hr-portal",
-      "administrative-profiles-archives"
+      "administrative-profiles-archives",
+      "employee-records-admin"
     ]
   },
   {
@@ -203,9 +210,7 @@ export const authorityRegistry = Object.freeze([
     "id": "livestock-officer",
     "title": "Livestock Officer",
     "description": "Support livestock services, husbandry, veterinary coordination and production.",
-    "capabilities": [
-      "livestock-portal"
-    ]
+    "capabilities": []
   },
   {
     "id": "environment-officer",
@@ -274,10 +279,7 @@ export const authorityRegistry = Object.freeze([
     "id": "research-director",
     "title": "Research Director",
     "description": "Candidate title for Research directorate leadership; alias status requires confirmation.",
-    "capabilities": [
-      "research-portal",
-      "gis-mapping"
-    ]
+    "capabilities": []
   },
   {
     "id": "research-manager",
@@ -337,9 +339,7 @@ export const authorityRegistry = Object.freeze([
     "id": "communication-officer",
     "title": "Communication Officer",
     "description": "Prepare communication materials and publication drafts; title equivalence requires confirmation.",
-    "capabilities": [
-      "communications-portal"
-    ]
+    "capabilities": []
   },
   {
     "id": "communications-manager",
@@ -353,9 +353,7 @@ export const authorityRegistry = Object.freeze([
     "id": "communication-manager",
     "title": "Communication Manager",
     "description": "Manage communication planning and editorial workflow; title equivalence requires confirmation.",
-    "capabilities": [
-      "communications-portal"
-    ]
+    "capabilities": []
   },
   {
     "id": "media-officer",
@@ -409,9 +407,7 @@ export const authorityRegistry = Object.freeze([
     "id": "media-communications-officer",
     "title": "Media & Communications Officer",
     "description": "Prepare media and communication materials; candidate alias.",
-    "capabilities": [
-      "communications-portal"
-    ]
+    "capabilities": []
   },
   {
     "id": "monitoring-evaluation-officer",
@@ -445,9 +441,7 @@ export const authorityRegistry = Object.freeze([
     "id": "interim-sole-approver",
     "title": "interim sole-approver",
     "description": "Narrow temporary exception for website publication author/approver separation and second document signer only.",
-    "capabilities": [
-      "interim-sole-approver"
-    ]
+    "capabilities": []
   },
   {
     "id": "director-international-oversight",
@@ -470,7 +464,7 @@ export const authorityRegistry = Object.freeze([
   {
     "id": "assistant-board-treasurer",
     "title": "Assistant Board Treasurer",
-    "description": "Support Board financial oversight within a recorded delegation.",
+    "description": "Support Board financial oversight within the Treasurer's recorded delegation.",
     "capabilities": []
   },
   {
@@ -536,7 +530,7 @@ export const authorityRegistry = Object.freeze([
 
 const byTitle = new Map(authorityRegistry.map(entry => [entry.title.toLowerCase(), entry]));
 const byId = new Map(authorityRegistry.map(entry => [entry.id.toLowerCase(), entry]));
-const aliases = new Map([["owner","administrator"],["admin","administrator"],["system administrator","administrator"],["director of finance and administration","director-finance-administration"],["director finance and administration","director-finance-administration"],["dfa","director-finance-administration"],["livestock director","director-livestock"],["internal oversight director","director-internal-oversight"],["outreach director","director-outreach"],["community development director","director-community-development"],["environment director","director-environment"],["secretary to the board","board-secretary"],["director, research, statistics and knowledge","director-research"],["research directorate director","director-research"],["communication & media","communications-media-officer"],["communications & media","communications-media-officer"],["communication and media","communications-and-media-officer"],["communications and media","communications-and-media-officer"]]);
+const aliases = new Map([["owner","administrator"],["admin","administrator"],["system administrator","administrator"],["director of finance and administration","director-finance-administration"],["director finance and administration","director-finance-administration"],["dfa","director-finance-administration"],["livestock director","director-livestock"],["internal oversight director","director-internal-oversight"],["outreach director","director-outreach"],["community development director","director-community-development"],["environment director","director-environment"],["secretary to the board","board-secretary"],["director, research, statistics and knowledge","director-research"],["research directorate director","director-research"],["research director","director-research"],["communication & media","communications-media-officer"],["communications & media","communications-media-officer"],["communication and media","communications-and-media-officer"],["communications and media","communications-and-media-officer"],["communication officer","communications-officer"],["communication manager","communications-manager"],["media and communications officer","media-and-communications-officer"],["media & communications officer","communications-media-officer"],["director field","director-field-operations"],["field director","director-field-operations"],["operations director","director-operations"]]);
 
 export function resolveAuthorityRegistryEntry(value) {
   const key = String(value || "").trim().toLowerCase();
@@ -546,7 +540,7 @@ export function resolveAuthorityRegistryEntry(value) {
 
 export function describeAuthority(value) {
   const entry = resolveAuthorityRegistryEntry(value);
-  if (!entry || !entry.description.trim()) {
+  if (!entry || typeof entry.description !== "string" || !entry.description.trim()) {
     throw new Error("AUTHORITY_DESCRIPTION_MISSING: " + String(value || "(empty)"));
   }
   return entry.description;
