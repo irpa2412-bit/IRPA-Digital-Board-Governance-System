@@ -201,6 +201,23 @@ const accessAuthoritySessionRoute = createAccessAuthoritySessionRoute({
     token:claims?.token,
     firebaseClaims:claims?.firebaseClaims || {}
   }, authorityRole),
+  recordAudit: async (env, claims, details) => {
+    const adminToken=await getFirestoreAdminAccessToken(env);
+    const eventId="access-authority-denied-"+crypto.randomUUID();
+    const fields=signatureDraftFirestoreValue({
+      action:details.action,
+      reasonCode:details.reasonCode,
+      authorityRole:details.authorityRole,
+      actorUid:String(claims?.user_id||""),
+      actorEmail:String(claims?.email||"").trim().toLowerCase(),
+      occurredAt:details.occurredAt,
+      source:"Gateway access authority session"
+    }).mapValue.fields;
+    const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/audit?documentId="+encodeURIComponent(eventId),{
+      method:"POST",headers:{Authorization:"Bearer "+adminToken,"Content-Type":"application/json"},body:JSON.stringify({fields})
+    });
+    if(!response.ok)throw new Error("Access-authority denial audit could not be persisted.");
+  },
   json,
   corsHeaders
 });
