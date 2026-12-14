@@ -37,6 +37,13 @@ for (const fixture of fixtures) {
     page.on("console", message => {
       if (message.type()!=="error") return;
       const location=message.location();
+      // A no-role account intentionally receives HTTP 401 from this protected
+      // session-state endpoint. Chromium reports every non-2xx response as a
+      // console error even though the application handles the denial safely.
+      // Keep the authorization assertion in the scenario; do not misclassify
+      // the expected denial as an uncaught startup failure.
+      if (location.url?.includes("/api/invitations/session-state") &&
+          message.text().includes("401 (Unauthorized)")) return;
       if (message.text().includes("Failed to load resource: net::ERR_FAILED") && location.url && !location.url.startsWith("http://127.0.0.1:4174/")) return;
       errors.push({kind:"console",message:message.text(),location});
     });

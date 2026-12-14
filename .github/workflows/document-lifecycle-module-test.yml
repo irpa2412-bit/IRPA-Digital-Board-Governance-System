@@ -9,12 +9,23 @@ on:
       - "src/styles/portal-readability-standard.css"
       - "src/pages/DocumentLifecycleModule.jsx"
       - "src/firebase/documentLifecycle.js"
+      - "src/components/IrpaDocumentIssueWorkspace.jsx"
+      - "src/pages/FinancePortfolio.jsx"
+      - "src/pages/ProcurementPortal.jsx"
+      - "src/documents/irpaDocumentTypes.mjs"
+      - "src/documents/qrCode.mjs"
+      - "drive-gateway/src/index.js"
       - "drive-gateway/src/documentLifecycle.mjs"
       - "drive-gateway/src/documentPolicy.mjs"
       - "drive-gateway/tests/document-*.test.mjs"
+      - "drive-gateway/tests/irpa-document-issuance-transaction.test.mjs"
       - "drive-gateway/package*.json"
+      - "tests/irpa-document-types.test.mjs"
+      - "tests/irpa-qr-code.test.mjs"
       - "package*.json"
       - ".github/workflows/document-lifecycle-module-test.yml"
+      - ".github/workflows/document-issuance-production-deploy.yml"
+      - ".github/workflows/cloudflare-pages-deploy.yml"
   push:
     branches:
       - integration/document-lifecycle-acceptance-20261009
@@ -23,10 +34,18 @@ on:
       - "src/styles/portal-readability-standard.css"
       - "src/pages/DocumentLifecycleModule.jsx"
       - "src/firebase/documentLifecycle.js"
+      - "src/components/IrpaDocumentIssueWorkspace.jsx"
+      - "src/pages/FinancePortfolio.jsx"
+      - "src/pages/ProcurementPortal.jsx"
+      - "src/documents/irpaDocumentTypes.mjs"
+      - "src/documents/qrCode.mjs"
+      - "drive-gateway/src/index.js"
       - "drive-gateway/src/documentLifecycle.mjs"
       - "drive-gateway/src/documentPolicy.mjs"
       - "drive-gateway/tests/document-*.test.mjs"
       - "drive-gateway/package*.json"
+      - "tests/irpa-document-types.test.mjs"
+      - "tests/irpa-qr-code.test.mjs"
       - "package*.json"
       - ".github/workflows/document-lifecycle-module-test.yml"
   workflow_dispatch:
@@ -67,6 +86,12 @@ jobs:
       - name: Document lifecycle policy and transaction tests
         working-directory: drive-gateway
         run: node --test tests/document-policy.test.mjs tests/document-lifecycle-router.test.mjs tests/document-lifecycle-multipart.test.mjs
+      - name: IRPA document forms, amount wording and QR verification tests
+        run: npm run test:irpa-document-release
+      - name: Gateway entrypoint and QR encoder syntax
+        run: |
+          node --check drive-gateway/src/index.js
+          node --check src/documents/qrCode.mjs
       - name: Existing gateway test suite
         working-directory: drive-gateway
         run: npm test

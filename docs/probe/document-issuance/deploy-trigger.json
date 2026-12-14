@@ -1,0 +1,13 @@
+{
+  "authorizationMarker": "IRPA-DOCUMENT-ISSUANCE-DEPLOY-ONCE",
+  "deploymentWorkflow": ".github/workflows/document-issuance-production-deploy.yml",
+  "scope": "Deploy and activate the Documents feature Gateway Worker and frontend build only.",
+  "preserveLiveDocumentPathwayFlags": true,
+  "secretSync": false,
+  "secretValuesPrintedOrModified": false,
+  "firestoreRulesDeployment": false,
+  "productionDataMutation": false,
+  "gatewayAndFrontendRollbackRequired": true,
+  "documentIssuanceModuleEnabled": true,
+  "releaseRequestId": "PR1191-960b895f-PR1205-7b0a83a4-PR1206-c3cb248c-retry2"
+}

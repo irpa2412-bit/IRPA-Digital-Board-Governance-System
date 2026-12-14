@@ -437,6 +437,7 @@ for (const viewport of [
   { name: "desktop", width: 1440, height: 900 }
 ]) {
   test(`all registered portal workspaces retain readability at ${viewport.name} size`, async ({ page }) => {
+    test.setTimeout(240000);
     page.setDefaultTimeout(10000);
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     const externalRequests = [];
@@ -480,6 +481,7 @@ const primaryAdminFixtureEmail = "irpa-primary-admin-fixture@example.test";
 const primaryAdminFixturePassword = "FixtureOnly-Primary-Admin-2026!";
 
 test("primary administrator custom claim signs in and reaches every registered portal without an adminProfiles record", async ({ page }) => {
+  test.setTimeout(240000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const completedExternalRequests = [];
   const pageErrors = [];

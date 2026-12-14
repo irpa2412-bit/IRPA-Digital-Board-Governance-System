@@ -44,7 +44,7 @@ jobs:
       - name: Install Chromium and source-map tooling
         run: |
           npm install --no-save --package-lock=false @playwright/test source-map
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
       - name: Check App.jsx for use-before-definition
         run: >-
           npx --yes eslint@9 --no-config-lookup --no-ignore

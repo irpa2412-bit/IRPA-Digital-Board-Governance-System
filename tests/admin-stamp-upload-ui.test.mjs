@@ -15,6 +15,18 @@ test("Executive Director stamp upload uses the registered Gateway route and repo
   assert.ok(page.includes('stampBusy?(stampFile?"Uploading…":'));
 });
 
+test("successful stamp upload never references an undefined upload variable", () => {
+  const start = page.indexOf("async function manageStamp(action)");
+  const end = page.indexOf("\n useEffect(()=>{if(isExecutive)loadStampImage()", start);
+  assert.ok(start >= 0 && end > start, "manageStamp upload handler is present");
+  const handler = page.slice(start, end);
+  assert.ok(handler.includes("const refreshed=await loadStampImage()"));
+  assert.doesNotMatch(handler, /uploadedFile/);
+  assert.doesNotMatch(handler, /saveStampInk\(/);
+  assert.ok(page.includes('if(response.headers.get("x-irpa-stamp-ink-saved")!=="true")'));
+  assert.ok(page.includes('await stampApi("set-stamp-ink",{body:preview,contentType:"image/png"})'));
+});
+
 test("successful stamp upload refreshes stored status and preview", () => {
   assert.ok(page.includes("await loadStampImage()"));
   assert.ok(page.includes("Stamp image uploaded, stored and enabled. Preview refreshed."));
