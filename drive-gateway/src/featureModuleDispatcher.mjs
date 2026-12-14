@@ -76,7 +76,7 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
   });
 }
 
-export async function dispatchFeatureModule(request, env, pathname = new URL(request.url).pathname, createContext) {
+export async function dispatchFeatureModule(request, env, pathname = new URL(request.url).pathname, createContext, handlerOverrides = {}) {
   const module = MODULES.find(item => pathname === item.prefix || pathname.startsWith(item.prefix + "/"));
   if (!module) return null;
   if (env[module.flag] !== "true") return new Response(null, { status: 404 });
@@ -84,7 +84,8 @@ export async function dispatchFeatureModule(request, env, pathname = new URL(req
     if (typeof createContext !== "function") throw new Error("Feature module context factory is unavailable.");
     const baseContext = await createContext(module.name);
     const context = createRestrictedFeatureModuleContext(module.name, baseContext);
-    return await module.handle(request, context);
+    const handler = handlerOverrides[module.name] || module.handle;
+    return await handler(request, context);
   } catch (error) {
     return Response.json({
       error: "FEATURE_MODULE_ERROR",
