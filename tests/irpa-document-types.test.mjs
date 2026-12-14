@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed} from "../src/documents/irpaDocumentTypes.mjs";
+import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType} from "../src/documents/irpaDocumentTypes.mjs";
 test("thirteen document types have unique type-specific codes and portal assignments",()=>{
  assert.equal(Object.keys(IRPA_DOCUMENT_TYPES).length,13);
  assert.equal(new Set(Object.values(IRPA_DOCUMENT_TYPES).map(x=>x.code)).size,13);
@@ -34,6 +34,12 @@ test("department forms fail closed when the active authority session is absent o
  assert.equal(documentIssueAllowed(finance,null,"PAYMENT_VOUCHER"),false);
  assert.equal(documentIssueAllowed(finance,{authorityRole:"Board Secretary"},"PAYMENT_VOUCHER"),false);
  assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"PAYMENT_VOUCHER"),true);
+});
+test("Finance can read procurement source records without gaining procurement issuance rights",()=>{
+ assert.ok(documentReadRolesForType("DELIVERY_NOTE").includes("Finance Officer"));
+ assert.ok(documentReadRolesForType("PURCHASE_ORDER").includes("Finance Officer"));
+ assert.equal(documentAuthorizedRolesForType("DELIVERY_NOTE").includes("Finance Officer"),false);
+ assert.equal(documentIssueAllowed({uid:"finance-1",roles:["Finance Officer"]},{authorityRole:"Finance Officer"},"DELIVERY_NOTE"),false);
 });
 test("Purchase Orders require an independent procurement approver while receipt forms remain with Procurement",()=>{
  const officer={uid:"proc-1",roles:["Procurement Officer"],department:"Finance & Administration",unit:"Procurement Unit"};
