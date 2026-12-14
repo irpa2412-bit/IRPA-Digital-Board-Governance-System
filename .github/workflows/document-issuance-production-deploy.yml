@@ -139,6 +139,14 @@ jobs:
           npm run check:production-readability
           npm run verify:production-readability
 
+      - name: Upload immutable frontend artifact for production browser verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-frontend-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Deploy Gateway Worker with Documents issuance enabled; preserve all unrelated flags
         id: gateway
         working-directory: drive-gateway
