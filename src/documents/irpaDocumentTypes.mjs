@@ -44,14 +44,14 @@ export function documentIssueAllowed(identity,authoritySession,type){
  const roles=new Set((identity.roles||[]).map(role=>String(role).trim().toLowerCase()));
  const normalizedAuthority=authority.toLowerCase();
  if(spec.issueScope==="FINANCE"){
-  return ["finance officer","accountant","finance manager","director finance & administration"].includes(normalizedAuthority)||
-   ["finance officer","accountant","finance manager","director finance & administration"].some(role=>roles.has(role))||
-   (identity.department==="Finance & Administration"&&["Finance Unit","Accounting Unit"].includes(identity.unit));
+  const allowed=["finance personnel","finance manager","accountant","finance officer","executive director","director finance & administration","director of finance and administration","director finance and administration"];
+  return allowed.includes(normalizedAuthority)||allowed.some(role=>roles.has(role))||
+   (["Finance & Administration","Finance and Administration"].includes(identity.department)&&["Finance Unit","Accounting Unit"].includes(identity.unit));
  }
  if(spec.issueScope==="PROCUREMENT"){
-  return ["procurement officer","procurement team","procurement manager"].includes(normalizedAuthority)||
-   ["procurement officer","procurement team","procurement manager"].some(role=>roles.has(role))||
-   (identity.department==="Finance & Administration"&&identity.unit==="Procurement Unit");
+  const allowed=["procurement officer","procurement manager","procurement team member","executive director","director livestock","livestock director","director internal oversight","internal oversight director","director finance & administration","director human resources","director outreach","director community development","director environment","director operations","outreach director","community development director","environment director"];
+  return allowed.includes(normalizedAuthority)||allowed.some(role=>roles.has(role))||
+   (["Finance & Administration","Finance and Administration"].includes(identity.department)&&identity.unit==="Procurement Unit");
  }
  if(spec.issueScope==="GOVERNANCE")return ["Executive Director","Board Secretary"].includes(authority);
  return false;
