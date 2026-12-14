@@ -7,8 +7,10 @@ test("thirteen document types have unique type-specific codes and portal assignm
  for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){assert.ok(spec.label);assert.ok(spec.fields.length);assert.ok(spec.portal);assert.equal(documentPortalFor(type),spec.portal);}
 });
 test("new procurement request, delivery note and invoice types have their assigned destinations",()=>{
- assert.equal(documentPortalFor("PROCUREMENT_REQUEST"),"Documents Portal");\n assert.equal(IRPA_DOCUMENT_TYPES.PROCUREMENT_REQUEST.issueScope,"ALL_IRPA_USERS");
- assert.equal(documentPortalFor("REQUEST_FOR_QUOTATION"),"Documents Portal");\n assert.equal(IRPA_DOCUMENT_TYPES.REQUEST_FOR_QUOTATION.issueScope,"ALL_IRPA_USERS");
+ assert.equal(documentPortalFor("PROCUREMENT_REQUEST"),"Documents Portal");
+ assert.equal(IRPA_DOCUMENT_TYPES.PROCUREMENT_REQUEST.issueScope,"ALL_IRPA_USERS");
+ assert.equal(documentPortalFor("REQUEST_FOR_QUOTATION"),"Documents Portal");
+ assert.equal(IRPA_DOCUMENT_TYPES.REQUEST_FOR_QUOTATION.issueScope,"ALL_IRPA_USERS");
  assert.equal(documentPortalFor("DELIVERY_NOTE"),"Procurement Portal");
  assert.equal(documentPortalFor("INVOICE"),"Finance Portfolio");
 });
