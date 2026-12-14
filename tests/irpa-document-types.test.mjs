@@ -29,6 +29,13 @@ test("finance and procurement forms are limited to their assigned active authori
  assert.equal(documentIssueAllowed(procurement,null,"CASH_RECEIPT"),false);
  assert.equal(documentIssueAllowed({uid:"ed-1"}, {authorityRole:"Executive Director"},"PAYMENT_VOUCHER"),true);
 });
+test("Purchase Orders require an independent procurement approver while receipt forms remain with Procurement",()=>{
+ const officer={uid:"proc-1",roles:["Procurement Officer"],department:"Finance & Administration",unit:"Procurement Unit"};
+ const manager={uid:"proc-2",roles:["Procurement Manager"],department:"Finance & Administration",unit:"Procurement Unit"};
+ assert.equal(documentIssueAllowed(officer,null,"PURCHASE_ORDER"),false);
+ assert.equal(documentIssueAllowed(officer,null,"DELIVERY_NOTE"),true);
+ assert.equal(documentIssueAllowed(manager,null,"PURCHASE_ORDER"),true);
+});
 test("type-specific references are year-scoped and six-digit sequential identifiers",()=>{
  assert.equal(formatDocumentReference("PURCHASE_ORDER",2026,1),"IRPA-PO-2026-000001");
  assert.equal(formatDocumentReference("CASH_RECEIPT",2026,42),"IRPA-CR-2026-000042");
