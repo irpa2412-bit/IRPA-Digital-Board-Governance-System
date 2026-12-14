@@ -25,10 +25,11 @@ const tens=["","","twenty","thirty","forty","fifty","sixty","seventy","eighty","
 function underThousand(n){let out=[];if(n>=100){out.push(ones[Math.floor(n/100)],"hundred");n%=100;}if(n>=20){out.push(tens[Math.floor(n/10)]);if(n%10)out.push(ones[n%10]);}else if(n)out.push(ones[n]);return out.join(" ");}
 export function amountInWords(value,currency="TZS"){
  const n=Number(value);if(!Number.isFinite(n)||n<0||n>999999999999.99)throw new Error("Amount must be a non-negative valid monetary value.");
- const whole=Math.floor(n+1e-8),minor=Math.round((n-whole)*100);
+ const currencyCode=String(currency||"TZS").toUpperCase();if(!["TZS","USD"].includes(currencyCode))throw new Error("Supported currencies are TZS and USD.");
+ const totalMinor=Math.round(n*100),whole=Math.floor(totalMinor/100),minor=totalMinor%100;
  const scales=["","thousand","million","billion"];
  let rest=whole,parts=[],i=0;while(rest>0){const group=rest%1000;if(group)parts.unshift([underThousand(group),scales[i]].filter(Boolean).join(" "));rest=Math.floor(rest/1000);i++;}
- const names={TZS:["Tanzanian shillings","cents"],USD:["US dollars","cents"]};const [major,minorName]=names[currency]||[currency,"minor units"];
+ const names={TZS:["Tanzanian shillings","cents"],USD:["US dollars","cents"]};const [major,minorName]=names[currencyCode];
  return (parts.join(" ")||"zero")+" "+major+(minor?" and "+underThousand(minor)+" "+minorName:"")+" only";
 }
 export function documentPortalFor(type){return IRPA_DOCUMENT_TYPES[type]?.portal||null;}
