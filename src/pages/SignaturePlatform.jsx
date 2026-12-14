@@ -1,5 +1,5 @@
 import{createSignatureEnvelopeViaGateway}from"../firebase/signatureEnvelopeCreation";
-import React,{useEffect,useMemo,useRef,useState}from"react";
+import React,{useCallback,useEffect,useMemo,useRef,useState}from"react";
 import"../styles/signature-portal.css";
 import{getCurrentEmployeeProfile,getCurrentMemberProfile,getCurrentSigningAuthorityRegisterEntries,getControlledDocumentsForSigning,getRecords,getAccessAuthoritySession}from"../firebase/data";
 import{createGatewaySignatureEnvelope,voidGatewaySignatureEnvelope,downloadControlledDocumentBytes,downloadDriveBytes,downloadSignatureBytes,resendFailedGatewaySignatureInvitations,getGatewaySignatureEnvelopeStatus,retryGatewaySignatureDistribution,fetchGatewayCompletedDocument,resendGatewayEmailInvitation,revokeGatewayEmailInvitation}from"../firebase/signatureStorage";
