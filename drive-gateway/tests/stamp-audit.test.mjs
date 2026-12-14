@@ -106,7 +106,7 @@ test("dual-role user is allowed only after the shared Gateway ED resolver confir
       return { authorityRole: " Executive Director ", emailVerified: true, disabled: false };
     },
     meta: { create: async (collection, id, event) => auditEvents.push({ collection, id, event }) }
-  });
+  }, sessionRequest("Executive Director"));
   assert.equal(requireExecutiveDirector(authorized), authorized);
   assert.ok(authorized.roles.includes("Executive Director"));
   assert.equal(auditEvents.length, 0);
@@ -122,9 +122,7 @@ test("Board Secretary alone remains denied and creates a structured denial audit
         throw Object.assign(new HttpError(403, "role mismatch"), { code: "STAMP_ED_ROLE_REQUIRED" });
       },
       meta: { create: async (collection, id, event) => auditEvents.push({ collection, id, event }) }
-    }),
-    sessionRequest("Board Secretary")
-  ),
+    }, sessionRequest("Board Secretary")),
     error => error.status === 403 && error.code === "STAMP_ED_AUTHORITY_REQUIRED"
   );
   assert.equal(auditEvents.length, 1);
