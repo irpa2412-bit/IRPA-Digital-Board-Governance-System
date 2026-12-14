@@ -19,7 +19,8 @@ const baseContext = () => ({
   mailer: { sendInvitation: async () => ({ ok: true }) },
   clock: () => new Date("2026-12-14T00:00:00.000Z"),
   id: () => "test-id",
-  verifyExecutiveDirector: async () => ({ authorityRole: "Executive Director" })
+  verifyExecutiveDirector: async () => ({ authorityRole: "Executive Director" }),
+  verifyStampSessionAuthority: async () => ({ authorityRole: "Executive Director" })
 });
 
 test("flag-off modules return 404 before context construction", async () => {
