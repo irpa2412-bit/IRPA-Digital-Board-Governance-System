@@ -38,6 +38,7 @@ export function documentAuthorityAllows(actor,action,type){
  const office=String(actor?.activeAuthority||"").toUpperCase();
  const role=String(actor?.role||"").toLowerCase();
  if(action==="ISSUE"||action==="VOID"||action==="APPROVE")return office==="EXECUTIVE_DIRECTOR"&&actor?.active===true;
- if(action==="GOVERNANCE_REGISTER"||action==="BOARD_RECORD")return office==="BOARD_SECRETARY"&&actor?.active===true;
+ if(action==="GOVERNANCE_REGISTER")return ["EXECUTIVE_DIRECTOR","BOARD_SECRETARY"].includes(office)&&actor?.active===true;
+ if(action==="BOARD_RECORD")return office==="BOARD_SECRETARY"&&actor?.active===true;
  return actor?.active===true&&(role==="administrator"||actor?.department===spec.department||actor?.uid===actor?.ownerUid);
 }
