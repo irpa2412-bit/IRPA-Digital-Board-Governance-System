@@ -1,7 +1,7 @@
 export const IRPA_DOCUMENT_TYPES = Object.freeze({
-  CASH_RECEIPT:{label:"Cash Receipt",code:"CR",portal:"Finance Portfolio",department:"Finance",fields:["date","payer","amount","currency","purpose","receivedBy"],registration:true},
-  PURCHASE_ORDER:{label:"Purchase Order",code:"PO",portal:"Procurement Portal",department:"Procurement",fields:["date","supplier","items","amount","currency","deliveryTerms","approvedBy"],registration:true},
-  PAYMENT_VOUCHER:{label:"Payment Voucher",code:"PV",portal:"Finance Portfolio",department:"Finance",fields:["date","payee","amount","currency","purpose","accountCode","preparedBy","approvedBy"],registration:true},
+  CASH_RECEIPT:{label:"Cash Receipt",code:"CR",portal:"Finance Portfolio",department:"Finance",fields:["date","payer","amount","currency","purpose","receivedBy","donorFundRequestReference"],registration:true},
+  PURCHASE_ORDER:{label:"Purchase Order",code:"PO",portal:"Procurement Portal",department:"Procurement",fields:["date","supplier","items","amount","currency","deliveryTerms","approvedBy","requestForQuotationReference"],registration:true},
+  PAYMENT_VOUCHER:{label:"Payment Voucher",code:"PV",portal:"Finance Portfolio",department:"Finance",fields:["date","payee","amount","currency","purpose","accountCode","preparedBy","approvedBy","goodsReceivedNoteReference"],registration:true},
   REQUEST_FOR_QUOTATION:{label:"Request for Quotation",code:"RFQ",portal:"Procurement Portal",department:"Procurement",fields:["date","supplier","items","closingDate","deliveryTerms","issuedBy"],registration:true},
   GOODS_SERVICES_RECEIVED_NOTE:{label:"Goods/Services Received Note",code:"GRN",portal:"Procurement Portal",department:"Procurement",fields:["date","purchaseOrderReference","supplier","items","receivedBy","inspection"],registration:true},
   DONOR_INVOICE_FUND_REQUEST:{label:"Donor Invoice / Fund Request",code:"DFR",portal:"Finance Portfolio",department:"Finance",fields:["date","donor","project","amount","currency","budgetLine","preparedBy","approvedBy"],registration:true},
