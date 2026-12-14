@@ -4,7 +4,7 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 
 | Queue item | PR | Status | Merge commit | Worker version ID | Next |
 |---|---:|---|---|---|---|
-| INK — light-blue stamp ink | Pending | In progress on `feat/stamp-light-blue-ink`; implementation and required suites being prepared | Pending | Pending | B1 — non-destructive PDF stamp module |
+| INK — light-blue stamp ink | [#1178](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1178) | Open; required checks running; fixes will be pushed until green | Pending | Pending | B1 — non-destructive PDF stamp module |
 | B1 — versioned PDF stamp module | Pending | Not started | Pending | Pending | B2 — DOCX stamp module |
 | B2 — Word stamp module | Pending | Not started | Pending | Pending | PR-C — Signature Portal stamp UI |
 | PR-C — Signature Portal stamp UI | Pending | Not started | Pending | Pending | PR-A — dedicated Word signing |
