@@ -53,7 +53,7 @@ function setup(user = ed) {
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
     meta,
     storage,
-    verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),\n    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director"};},
+    verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),\n    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director",emailVerified:true,disabled:false};},
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
