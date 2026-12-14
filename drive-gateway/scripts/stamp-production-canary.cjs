@@ -10,7 +10,7 @@ const suffix=Date.now().toString(36),docIds=[],sha=b=>crypto.createHash("sha256"
 const serviceAccount=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
 if(serviceAccount.project_id!==projectId)throw Error("SERVICE_ACCOUNT_PROJECT_MISMATCH");
 const app=initializeApp({credential:cert(serviceAccount),projectId}),auth=getAuth(app),db=getFirestore(app);
-let edToken="",edSessionId="",asset=false,priorStamp=null,priorStampEnabled=false,edCreated=false,nonEdCreated=false,memberCreated=false,edMemberCreated=false,adminBefore=null,adminExisted=false;
+let edToken="",edSessionId="",asset=false,edCreated=false,nonEdCreated=false,memberCreated=false,edMemberCreated=false,adminBefore=null,adminExisted=false;
 let healthBefore=null,workerBefore=null,primaryError=null;
 async function health(){const r=await fetch(gateway+"/health");if(!r.ok)throw Error("HEALTH_HTTP_"+r.status);const h=await r.json();if(h.ok!==true||h.environment==="staging"||!h.commit)throw Error("HEALTH_INVALID");return h;}
 async function worker(){const r=await fetch("https://api.cloudflare.com/client/v4/accounts/"+process.env.CLOUDFLARE_ACCOUNT_ID+"/workers/scripts/irpa-google-drive-gateway/deployments",{headers:{Authorization:"Bearer "+process.env.CLOUDFLARE_API_TOKEN}});const j=await r.json();const d=j.result?.deployments?.[0],v=d?.versions?.find(x=>Number(x.percentage)===100)?.version_id;if(!r.ok||!j.success||!d?.id||!v)throw Error("WORKER_VERSION_UNVERIFIED");return{version:v,id:d.id};}
@@ -47,8 +47,8 @@ async function main(){
  if(nonEdModule.status!==403)throw Error("ELECTRONIC_STAMP_NON_ED_DENIAL_FAILED_HTTP_"+nonEdModule.status);
  const prior=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+edToken},cache:"no-store"});
  if(prior.status===200){
-  priorStamp=Buffer.from(await prior.arrayBuffer());priorStampEnabled=prior.headers.get("x-irpa-stamp-enabled")==="true";
-  if(!priorStampEnabled)throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_IS_DISABLED");
+  const existingEnabled=prior.headers.get("x-irpa-stamp-enabled")==="true";
+  if(!existingEnabled)throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_IS_DISABLED");
  }else if(prior.status===404){
   asset=true;
   const im=await call("/api/admin-profile/upload-stamp-image",{body:png(),headers:{"content-type":"image/png"}});
