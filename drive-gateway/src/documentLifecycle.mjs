@@ -185,9 +185,42 @@ export function createDocumentLifecycleRouter(deps) {
   return async function routeDocumentLifecycle(request,env) {
     const url=new URL(request.url);
     const pathname=url.pathname.replace(/\/+$/,"")||"/";
+    const method=request.method;
+    if(pathname==="/api/document-lifecycle/verify"&&method==="GET"){
+      const token=url.searchParams.get("token")||"";
+      if(typeof deps.verifyIrpaDocument!=="function")return deps.json({ok:false,error:"Public document verification is not configured."},503,deps.corsHeaders(request));
+      const result=await deps.verifyIrpaDocument(env,token);
+      if(!result)return deps.json({ok:true,valid:false},200,deps.corsHeaders(request));
+      return deps.json({ok:true,...result},200,deps.corsHeaders(request));
+    }
     const claims=await deps.authenticateFirebaseRequest(request,env);
     const identity=await getIdentity(deps,env,claims);
-    const method=request.method;
+
+    if(pathname==="/api/document-lifecycle/issue"&&method==="POST"){
+      const data=await request.json();
+      const type=clean(data.documentType),spec=IRPA_DOCUMENT_TYPES[type];
+      if(!spec)return deps.json({ok:false,error:"Unsupported IRPA document type."},400,deps.corsHeaders(request));
+      const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
+      const fields={};
+      for(const key of spec.fields){
+        const value=input[key];
+        if(value===undefined||value===null||String(value).trim()==="")return deps.json({ok:false,error:"Required field missing: "+key},400,deps.corsHeaders(request));
+        fields[key]=typeof value==="string"?value.trim():value;
+      }
+      const amount=fields.amount===undefined?null:Number(fields.amount);
+      if(fields.amount!==undefined&&(!Number.isFinite(amount)||amount<0))return deps.json({ok:false,error:"Amount must be a valid non-negative number."},400,deps.corsHeaders(request));
+      const currency=clean(fields.currency||"TZS").toUpperCase();
+      let words=null;
+      if(amount!==null){try{words=amountInWords(amount,currency);}catch(error){return deps.json({ok:false,error:error.message},400,deps.corsHeaders(request));}}
+      const archiveCategory=spec.department==="Finance"?"Finance Documents":spec.department==="Procurement"?"Procurement Documents":"Governance Documents";
+      const policy=canUpload(identity,{classification:"Internal",documentType:spec.department==="Administration"?"Administrative":spec.department,archiveCategory,contentType:"application/pdf"});
+      if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
+      if(typeof deps.issueIrpaDocument!=="function")return deps.json({ok:false,error:"Atomic IRPA document issuance is not configured."},503,deps.corsHeaders(request));
+      fields.currency=currency;
+      if(words)fields.amountInWords=words;
+      const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification:"Internal",archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null});
+      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:"/api/document-lifecycle/verify?token="+issued.verificationToken,verificationToken:issued.verificationToken,status:issued.status},201,deps.corsHeaders(request));
+    }
 
     if(pathname==="/api/document-lifecycle/allocate-reference"&&method==="POST"){
       const data=await request.json();const type=clean(data.documentType);const spec=IRPA_DOCUMENT_TYPES[type];
