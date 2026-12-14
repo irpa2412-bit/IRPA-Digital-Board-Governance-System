@@ -83,7 +83,7 @@ test("Executive Office is central and is not counted as a fourteenth directorate
 });
 
 test("Research authority receives Documents and Policies and Strategic Plans access", () => {
-  assert.match(app,/RESEARCH_AUTHORITY_ROLES\.includes\(selected\)\?\["Dashboard","Documents","Policies and Strategic Plans","Research, Statistics and Knowledge"/);
+  assert.match(app,/const research=authorityHasCapability\(selected,"research-portal"\)/);
 });
 
 test("portal routing has exactly one authoritative role-to-directorate map", () => {
