@@ -125,7 +125,8 @@ test("V2 deployment settings are confined to the two Gateway deploys, frontend d
     "cloudflare-document-pathway-canary.yml",
     "cloudflare-gateway-deploy.yml",
     "cloudflare-pages-deploy.yml",
-    "cloudflare-production-gateway-no-secret-sync.yml"
+    "cloudflare-production-gateway-no-secret-sync.yml",
+    "document-issuance-production-deploy.yml"
   ]);
 });
 
@@ -150,4 +151,17 @@ test("protected Gateway deployment keeps production environment and minimum depl
   const deployJob = source.slice(source.indexOf("  deploy:"));
   assert.ok(deployJob.includes("    permissions:\n      contents: read\n      deployments: write"));
   assert.ok(deployJob.includes("    environment: production"));
+});
+
+
+test("Documents one-time deploy is path-scoped, protected and preserves live release controls", () => {
+  const source = fs.readFileSync(new URL("../../.github/workflows/document-issuance-production-deploy.yml", import.meta.url), "utf8");
+  assert.match(source, /paths:\s*\n\s+- "docs\/probe\/document-issuance\/deploy-trigger\.json"/);
+  assert.match(source, /environment:\s*production/);
+  assert.match(source, /preserveLiveDocumentPathwayFlags:\s*true/);
+  assert.match(source, /secretSync:\s*false/);
+  assert.match(source, /firestoreRulesDeployment:\s*false/);
+  assert.match(source, /productionDataMutation:\s*false/);
+  assert.match(source, /wrangler deploy --config wrangler\.toml --name irpa-google-drive-gateway --keep-vars/);
+  assert.match(source, /wrangler deploy --keep-vars --config wrangler\.jsonc/);
 });
