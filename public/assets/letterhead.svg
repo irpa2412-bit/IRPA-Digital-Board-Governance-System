@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="300" viewBox="0 0 1600 300" role="img" aria-labelledby="title desc">
+<title id="title">IRPA institutional letterhead placeholder</title><desc id="desc">Replace this shared asset with the approved IRPA letterhead artwork.</desc>
+<rect width="1600" height="300" fill="#ffffff"/>
+<rect x="0" y="0" width="12" height="300" fill="#173b32"/>
+<rect x="42" y="42" width="216" height="216" rx="18" fill="#f4f7f5" stroke="#9aaea5" stroke-width="4"/>
+<path d="M82 190 Q150 80 218 190 M102 190 Q150 122 198 190" fill="none" stroke="#547a67" stroke-width="10" stroke-linecap="round"/>
+<text x="300" y="112" font-family="Arial,sans-serif" font-size="54" font-weight="700" fill="#173b32">IMPROVEMENT OF RANGELAND IN PASTORAL AREAS</text>
+<text x="302" y="168" font-family="Arial,sans-serif" font-size="32" fill="#465b52">IRPA · Institutional Letterhead</text>
+<text x="302" y="218" font-family="Arial,sans-serif" font-size="25" fill="#66766e">PLACEHOLDER — replace public/assets/letterhead.svg with the approved IRPA artwork</text>
+<line x1="42" y1="278" x2="1558" y2="278" stroke="#173b32" stroke-width="4"/>
+</svg>
