@@ -10,7 +10,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: cloudflare-production-gateway
+  # This workflow deploys the same frontend Worker as cloudflare-pages-deploy.yml.
+  # Share its lock so the two production deploy pipelines cannot overwrite each
+  # other's static asset manifest or publish mixed Worker/asset versions.
+  group: irpa-cloudflare-frontend-worker
   cancel-in-progress: false
 
 jobs:
