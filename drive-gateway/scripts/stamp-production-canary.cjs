@@ -10,7 +10,7 @@ const suffix=Date.now().toString(36),docIds=[],sha=b=>crypto.createHash("sha256"
 const serviceAccount=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
 if(serviceAccount.project_id!==projectId)throw Error("SERVICE_ACCOUNT_PROJECT_MISMATCH");
 const app=initializeApp({credential:cert(serviceAccount),projectId}),auth=getAuth(app),db=getFirestore(app);
-let edToken="",edSessionId="",asset=false,priorStamp=null,priorStampEnabled=false,edCreated=false,nonEdCreated=false,memberCreated=false,adminBefore=null,adminExisted=false;
+let edToken="",edSessionId="",asset=false,priorStamp=null,priorStampEnabled=false,edCreated=false,nonEdCreated=false,memberCreated=false,edMemberCreated=false,adminBefore=null,adminExisted=false;
 let healthBefore=null,workerBefore=null,primaryError=null;
 async function health(){const r=await fetch(gateway+"/health");if(!r.ok)throw Error("HEALTH_HTTP_"+r.status);const h=await r.json();if(h.ok!==true||h.environment==="staging"||!h.commit)throw Error("HEALTH_INVALID");return h;}
 async function worker(){const r=await fetch("https://api.cloudflare.com/client/v4/accounts/"+process.env.CLOUDFLARE_ACCOUNT_ID+"/workers/scripts/irpa-google-drive-gateway/deployments",{headers:{Authorization:"Bearer "+process.env.CLOUDFLARE_API_TOKEN}});const j=await r.json();const d=j.result?.deployments?.[0],v=d?.versions?.find(x=>Number(x.percentage)===100)?.version_id;if(!r.ok||!j.success||!d?.id||!v)throw Error("WORKER_VERSION_UNVERIFIED");return{version:v,id:d.id};}
@@ -29,6 +29,9 @@ async function main(){
  const admin=db.collection("adminProfiles").doc(edUid),snap=await admin.get();adminExisted=snap.exists;adminBefore=snap.exists?snap.data():null;
  if(adminExisted&&!adminBefore.fixture&&!adminBefore.stampCanaryFixture)throw Error("ED_FIXTURE_PROFILE_CONFLICT");
  await admin.set({uid:edUid,email:edEmail,role:"Executive Director",roles:["Executive Director"],assignedRoles:["Executive Director"],active:true,fixture:true,environment:"TRIAL",stampCanaryFixture:true});
+ const edMember=db.collection("members").doc(edUid),eds=await edMember.get();
+ if(eds.exists){const m=eds.data();if(m.email!==edEmail||!m.fixture||m.recordOrigin!=="TRIAL"||m.status!=="Active"||!Array.isArray(m.roles)||!m.roles.includes("Executive Director"))throw Error("ED_REGISTER_FIXTURE_CONFLICT");}
+ else{await edMember.create({uid:edUid,email:edEmail,status:"Active",registrationStatus:"Activated",role:"Executive Director",roles:["Executive Director"],assignedRoles:["Executive Director"],fixture:true,recordOrigin:"TRIAL"});edMemberCreated=true;}
  const member=db.collection("members").doc(nonEdUid),ms=await member.get();
  if(ms.exists){const m=ms.data();if(m.email!==nonEdEmail||!m.fixture||m.recordOrigin!=="TRIAL")throw Error("NON_ED_FIXTURE_PROFILE_CONFLICT");}
  else{await member.create({uid:nonEdUid,email:nonEdEmail,status:"Active",registrationStatus:"Activated",fixture:true,recordOrigin:"TRIAL"});memberCreated=true;}
@@ -70,6 +73,7 @@ async function main(){
   if(asset&&edToken){try{if(priorStamp){const restored=await call("/api/admin-profile/upload-stamp-image",{body:priorStamp,headers:{"content-type":"image/png"}});if(restored.status!==200)throw Error("RESTORE_HTTP_"+restored.status);if(!priorStampEnabled){const disabled=await call("/api/admin-profile/disable-stamp-image");if(disabled.status!==200)throw Error("DISABLE_RESTORE_HTTP_"+disabled.status);}}else{const r=await call("/api/admin-profile/remove-stamp-image");if(r.status!==200||!r.json.removed)throw Error("HTTP_"+r.status);}}catch(e){errors.push("stamp asset restore: "+e.message);}}
   try{const ref=db.collection("adminProfiles").doc(edUid);if(adminExisted)await ref.set(adminBefore);else await ref.delete();}catch(e){errors.push("ED role restore: "+e.message);}
   try{if(memberCreated)await db.collection("members").doc(nonEdUid).delete();}catch(e){errors.push("non-ED member cleanup: "+e.message);}
+  try{if(edMemberCreated)await db.collection("members").doc(edUid).delete();}catch(e){errors.push("ED member cleanup: "+e.message);}
   try{if(edCreated)await auth.deleteUser(edUid);}catch(e){errors.push("ED auth cleanup: "+e.message);}
   try{if(nonEdCreated)await auth.deleteUser(nonEdUid);}catch(e){errors.push("non-ED auth cleanup: "+e.message);}
   try{if(healthBefore){const after=await health(),v=await worker();for(const k of ["ok","commit","environment","documentPathwayV2Enabled","documentPathwayV2Mode","documentPathwayV2CanaryCount"])if((healthBefore[k]??null)!==(after[k]??null))throw Error("HEALTH_CHANGED_"+k);if(v.version!==workerBefore.version||v.id!==workerBefore.id)throw Error("WORKER_VERSION_CHANGED");fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"- Cleanup: PASS; live health and active Worker version unchanged.\n");}}catch(e){errors.push("health invariance: "+e.message);}
