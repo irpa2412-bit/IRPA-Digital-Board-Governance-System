@@ -4428,7 +4428,7 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
     const tokenDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verificationToken));
     const verificationTokenHash=Array.from(new Uint8Array(tokenDigest),b=>b.toString(16).padStart(2,"0")).join("");
     const issuedAt=new Date().toISOString();
-    const record={...fields,documentId,reference,documentType:specId,documentTypeCode:code,sequence:next,sequenceYear:year,ownerUid,ownerEmail:ownerEmail||null,department:department||null,portal,registrationNumber:registrationNumber||null,verificationTokenHash,issuedAt,status:"PENDING_PDF",createdAt:issuedAt,updatedAt:issuedAt};
+    const record={...fields,documentId,reference,documentType:specId,documentTypeCode:code,sequence:next,sequenceYear:year,ownerUid,ownerEmail:ownerEmail||null,department:department||null,portal,registrationNumber:registrationNumber||null,verificationTokenHash,issuedAt,status:"WORKING",issuanceStatus:"PENDING_PDF",createdAt:issuedAt,updatedAt:issuedAt};
     const auditId=Date.now()+"-"+crypto.randomUUID();
     const audit={action:"IRPA_DOCUMENT_ISSUED",collection:"documents",recordId:documentId,details:{documentType:specId,reference,sequence:next,year},actorUid:ownerUid,actorEmail:ownerEmail||null,createdAt:issuedAt};
     const fs=(value)=>{if(value===null||value===undefined)return{nullValue:null};if(typeof value==="boolean")return{booleanValue:value};if(typeof value==="number"&&Number.isInteger(value))return{integerValue:String(value)};if(typeof value==="number")return{doubleValue:value};if(Array.isArray(value))return{arrayValue:{values:value.map(fs)}};if(typeof value==="object")return{mapValue:{fields:Object.fromEntries(Object.entries(value).map(([k,v])=>[k,fs(v)]))}};return{stringValue:String(value)}};
@@ -4465,7 +4465,7 @@ export async function verifyIrpaDocumentToken(env,tokenValue) {
   const rows=await response.json(),raw=rows.find(x=>x.document)?.document;
   if(!raw)return null;
   const data=firestoreDocumentToPlain(raw)||{};
-  return{valid:true,reference:data.reference||null,documentType:data.documentType||null,issuedAt:data.issuedAt||null,status:data.status||"ISSUED",registrationNumber:data.registrationNumber||null};
+  return{valid:true,reference:data.reference||null,documentType:data.documentType||null,issuedAt:data.issuedAt||null,status:data.issuanceStatus||data.status||"ISSUED",registrationNumber:data.registrationNumber||null};
 }
 
 export async function allocateDocumentSequence(env,type,year) {
