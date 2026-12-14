@@ -275,6 +275,51 @@ export async function resolveAuthenticatedLoginContext(){
   return result;
 }
 
+export async function selectAccessAuthoritySession({authorityId,authorityRole}={}){
+  const user=auth.currentUser;
+  if(!user?.uid)throw new Error("Authentication is required.");
+  const id=String(authorityId||"").trim(),role=String(authorityRole||"").trim();
+  if(!id||!role)throw new Error("Select your access authority first.");
+  let sessionId="";
+  try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+  const token=await user.getIdToken();
+  let response;
+  try{
+    response=await fetch(getGoogleDriveGatewayUrl()+"/api/auth/access-authority-session",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,...(sessionId?{"x-irpa-access-session":sessionId}:{})},
+      body:JSON.stringify({authorityId:id,authorityRole:role})
+    });
+  }catch(error){
+    throw new Error("The Gateway access-authority session could not be reached. Select your access authority again.");
+  }
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.ok!==true||!result.sessionId){
+    const reason=String(result.reasonCode||"");
+    if(reason==="ACCESS_AUTHORITY_REQUIRED")throw new Error("Select your access authority first");
+    if(reason==="AUTHORITY_NOT_HELD")throw new Error("The selected authority is not held by the authenticated account.");
+    throw new Error(result.error||"The Gateway could not verify the selected access authority.");
+  }
+  try{window.sessionStorage.setItem("irpaAccessAuthoritySessionId",result.sessionId)}catch{}
+  return result.session;
+}
+
+export async function getAccessAuthoritySession(){
+  const user=auth.currentUser;
+  if(!user?.uid)return null;
+  let sessionId="";
+  try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+  if(!sessionId)return null;
+  const token=await user.getIdToken();
+  const response=await fetch(getGoogleDriveGatewayUrl()+"/api/auth/access-authority-session",{
+    method:"GET",
+    headers:{"Authorization":"Bearer "+token,"x-irpa-access-session":sessionId}
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||result.ok!==true)return null;
+  return result.session||null;
+}
+
 // Returns every active institutional register entry linked to the authenticated
 // member, including separate Member and Employee records. This is intentionally
 // not merged: a dual-role person must be able to select the exact registered
