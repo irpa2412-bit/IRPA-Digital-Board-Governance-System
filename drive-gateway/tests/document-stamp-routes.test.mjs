@@ -6,8 +6,8 @@ import { makeContext, route } from "../src/router.mjs";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 import { sha256 } from "../src/stampCore.mjs";
 
-const ed = { uid: "ed-route-test", role: "Executive Director", roles: ["Executive Director"] };
-const staff = { uid: "staff-route-test", role: "Board Secretary", roles: ["Board Secretary"] };
+const ed = { uid: "ed-route-test", role: "Executive Director", roles: ["Executive Director"], sessionAuthority:"Executive Director", accessAuthoritySessionId:"ed-session" };
+const staff = { uid: "staff-route-test", role: "Board Secretary", roles: ["Board Secretary"], sessionAuthority:"Board Secretary", accessAuthoritySessionId:"bs-session" };
 
 function crc32(bytes) {
   let crc = 0xffffffff;
@@ -44,14 +44,14 @@ async function pdfFixture() {
 function context(user, meta = memoryMeta(), storage = memoryStorage()) {
   const ctx = makeContext({
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
-    meta, storage, verifyUser: async () => user,
+    meta, storage, verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),\n    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director"};},
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
-  return { ctx, meta, storage };
+  ctx.sessionId=user?.accessAuthoritySessionId||"";\n  return { ctx, meta, storage };
 }
 async function call(ctx, method, path, body) {
-  const init = { method, headers: {} };
+  const init = { method, headers: { "x-irpa-access-session": ctx.sessionId || "ed-session" } };
   if (body instanceof FormData || body instanceof Uint8Array) init.body = body;
   else if (body !== undefined) { init.headers["content-type"] = "application/json"; init.body = JSON.stringify(body); }
   return route(new Request("https://gateway.test" + path, init), ctx);
