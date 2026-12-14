@@ -72,7 +72,7 @@ import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, clas
 // UID reconciliation only links existing Firebase Authentication accounts to institutional register records. No Firebase accounts are created.
 import { diagnoseControlledDocument } from "./controlledDocumentDiagnostics.mjs";
 import { createLoginContextRoute } from "./loginContext.mjs";
-import { createAccessAuthoritySessionRoute, requireSessionAuthority } from "./accessAuthoritySession.mjs";
+import { createAccessAuthoritySessionRoute, readAccessAuthoritySession, requireSessionAuthority } from "./accessAuthoritySession.mjs";
 import { createBootstrapPrimaryAdministratorRoute } from "./adminIdentity.mjs";
 import { createPasswordRecoveryRouter } from "./passwordRecovery.mjs";
 import { createSignatureRecoveryRouter } from "./signatureRecovery.mjs";
@@ -903,6 +903,9 @@ export default {
               const roleValues=[adminData,memberData,employeeData].flatMap(record=>[record.role,record.roles,record.assignedRoles]).flatMap(value=>Array.isArray(value)?value:typeof value==="string"?value.split(","):[]).map(value=>String(value||"").trim()).filter(Boolean);
               return {uid:claims.user_id,email:claims.email||"",emailVerified:claims.firebaseClaims?.emailVerified===true,name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,role:ownerProfile.role||"",roles:[...new Set(roleValues)],assignedRoles:[...new Set(roleValues)],accessAuthoritySessionId:String(req.headers.get("x-irpa-access-session")||""),isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
             },
+            getAccessAuthoritySession: async user => readAccessAuthoritySession(
+              env.DRIVE_KV,user?.uid,user?.accessAuthoritySessionId
+            ),
             verifyExecutiveDirector: async user => {
               await requireSessionAuthority({
                 kv:env.DRIVE_KV,
