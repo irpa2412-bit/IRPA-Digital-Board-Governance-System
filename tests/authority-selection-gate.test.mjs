@@ -43,7 +43,10 @@ test("one-role non-admin account must explicitly choose; administrator-only and 
 });
 
 test("confirmed authority selection activates the selected role's navigation without changing authorization rules", () => {
-  assert.ok(app.includes('setStoredAuthority(role);setActiveAuthorityLoginRequired(false);'));
+  const storedRole = app.indexOf("setStoredAuthority(role);");
+  const loginReady = app.indexOf("setActiveAuthorityLoginRequired(false);", storedRole);
+  assert.ok(storedRole >= 0 && loginReady > storedRole);
+  assert.ok(app.includes("const session=await selectAccessAuthoritySession(role);"));
   assert.ok(app.includes('const authorityProfile=selectedAuthority?{roles:[selectedAuthority],role:selectedAuthority}:null;'));
   assert.ok(app.includes('memberModules(profile,employee,selectedAuthority)'));
   assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator");'));
