@@ -597,7 +597,15 @@ async function registerAccessAuthoritySession(request, env) {
   let resolved;
   try {
     await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
-    resolved = await verifyGatewaySigningAuthority(env, user, requestedRole);
+    if (normalizeGatewayAuthority(requestedRole) === "administrator") {
+      const adminToken = await getFirestoreAdminAccessToken(env);
+      const adminDocument = await getFirestoreDocument(env, "adminProfiles/" + user.uid, adminToken);
+      const adminProfile = adminDocument ? firestoreDocumentToPlain(adminDocument) : null;
+      if (adminProfile?.active !== true) throw new Error("Administrator authority is not active for this account.");
+      resolved = { authorityRole: "Administrator" };
+    } else {
+      resolved = await verifyGatewaySigningAuthority(env, user, requestedRole);
+    }
   }
   catch { return Response.json({ ok: false, error: "The selected access authority is not registered to this authenticated account." }, { status: 403, headers: corsHeaders(request) }); }
   const record = { uid: user.uid, authorityRole: resolved.authorityRole, selectedAt: new Date().toISOString() };
