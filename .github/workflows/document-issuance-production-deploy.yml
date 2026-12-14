@@ -71,16 +71,6 @@ jobs:
           npm ci
           npm test
 
-fix/documents-narrow-deploy-trigger-20261214b
-      - name: Run production readability gates
-        run: |
-          npm ci
-          npm run build
-          npm run check:production-readability
-          npm run verify:production-readability
-
-
-main
       - name: Verify live Gateway state and capture previous deployment versions
         id: previous
         env:
