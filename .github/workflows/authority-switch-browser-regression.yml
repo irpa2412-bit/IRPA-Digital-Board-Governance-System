@@ -40,6 +40,11 @@ jobs:
           java-version: "21"
       - name: Install locked application dependencies
         run: npm ci
+      - name: Validate authority browser fixture syntax before emulator startup
+        run: |
+          set -euo pipefail
+          node --check tests/browser/helpers/mock-access-authority-session.mjs
+          git diff --check
       - name: Set up Node.js 20 for fixture seeding dependencies
         uses: actions/setup-node@v4
         with:
