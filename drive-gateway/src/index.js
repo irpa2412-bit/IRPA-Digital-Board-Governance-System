@@ -403,7 +403,9 @@ async function resolveGatewayAuthorities(env,user) {
   const currentRecords=uniqueRecords.filter(record=>isCurrentSigningAuthorityRecord(record,user.uid));
   const authorities=new Map();
   for(const record of currentRecords){
-    for(const label of gatewayAuthorityValues(record)){
+    const labels=gatewayAuthorityValues(record);
+    if(record.sourceCollection==="adminProfiles"&&record.active===true&&record.isOwner===true&&!labels.length)labels.push("Administrator");
+    for(const label of labels){
       const registryEntry=resolveAuthorityRegistryEntry(label);
       if(!registryEntry){
         const error=Object.assign(new Error("An approved authority is missing its registry description: "+String(label)),{status:503,reasonCode:"AUTHORITY_DESCRIPTION_MISSING"});
