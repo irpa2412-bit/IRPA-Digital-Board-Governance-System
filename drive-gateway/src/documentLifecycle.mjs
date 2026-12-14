@@ -256,12 +256,10 @@ export function createDocumentLifecycleRouter(deps) {
         record.archiveFolderId=archive.folderId;record.archiveUidLink="https://drive.google.com/drive/folders/"+encodeURIComponent(archive.folderId);record.archiveFileWebViewLink=uploaded.webViewLink||null;record.webViewLink=uploaded.webViewLink||null;record.fileUrl=uploaded.id?"drive://"+uploaded.id:null;record.recordOrigin=String(parentDocument?.recordOrigin||data.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION";
         await commitDocumentAndAudit(deps,env,claims,documentId,record,"UPLOADED",{reference,classification,archiveCategory:category,sha256:hash},{createOnly:true});
       } catch(error) {
-        let rollbackStatus=uploaded?.id?"PENDING":"NOT_REQUIRED";
-        let rollbackError=null;
-        if(uploaded?.id) {
-          try { await deleteDriveFile(deps,env,accessToken,uploaded.id); rollbackStatus="SUCCEEDED"; }
-          catch(caught) { rollbackStatus="FAILED"; rollbackError=caught?.message||String(caught); }
-        }
+        // Institutional document retention is non-destructive: a Drive object created
+        // before a Firestore/audit failure is retained for reconciliation, never deleted.
+        const rollbackStatus=uploaded?.id?"NOT_ATTEMPTED_NO_DELETE_POLICY":"NOT_REQUIRED";
+        const rollbackError=null;
         let failureAuditStatus="NOT_CONFIGURED";
         try {
           if(typeof deps.recordLifecycleFailure==="function") {
@@ -272,8 +270,7 @@ export function createDocumentLifecycleRouter(deps) {
           failureAuditStatus="FAILED";
           console.error(JSON.stringify({event:"DOCUMENT_LIFECYCLE_FAILURE_AUDIT_FAILED",documentId,action:"UPLOAD",rollbackStatus,error:auditError?.message||String(auditError)}));
         }
-        if(rollbackStatus==="FAILED") throw new Error("Document upload failed; Drive rollback was incomplete; failure audit "+failureAuditStatus+": "+rollbackError);
-        if(failureAuditStatus==="FAILED") throw new Error("Document upload failed and storage rollback "+rollbackStatus.toLowerCase()+"; failure audit could not be persisted: "+(error?.message||String(error)));
+        if(failureAuditStatus==="FAILED") throw new Error("Document upload failed; retained Drive file requires reconciliation; failure audit could not be persisted: "+(error?.message||String(error)));
         throw error;
       }
       return deps.json({ok:true,documentId,reference,archivePath:archive.archivePath,fileId:uploaded.id,fileName,sha256:hash,status:"WORKING",requestId},201,deps.corsHeaders(request));
