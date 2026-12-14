@@ -13,7 +13,7 @@ import SignatureFieldConfirmationPad from"../components/SignatureFieldConfirmati
 import{trimSignatureCanvas}from"../utils/signatureImageCanvas.mjs";
 import SignatureImagePreview from"../components/SignatureImagePreview.jsx";
 import SignaturePathwaySelfTest from"../components/SignaturePathwaySelfTest";
-import ElectronicStampWorkspace from"../components/ElectronicStampWorkspace";
+import ElectronicStampWorkspace from"../utils/signature/ElectronicStampWorkspace";
 import{readWorkflowContext}from"../firebase/workflowLinks";
 import{renderPdfPageToCanvas,describePdfPageError}from"../utils/pdfPageRendering.mjs";
 import{signatureFieldFromPointer}from"../utils/signatureFieldCoordinates.mjs";
