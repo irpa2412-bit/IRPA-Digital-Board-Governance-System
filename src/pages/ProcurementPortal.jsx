@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from"react";
 import{auth}from"../firebase/config";
 import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
-import IrpaDocumentIssueWorkspace from "../components/IrpaDocumentIssueWorkspace";
+import IrpaDocumentIssueWorkspace from "../documents/IrpaDocumentIssueWorkspace";
 import{COLLECTIONS,getRecords}from"../firebase/data";
 import{createProcurementVendor,createProcurementRequest,uploadProcurementQuotation,getMyProcurementRequests,registerProcurementPR,reviewProcurementRequest,authorizeProcurementRequest,generateProcurementPO,uploadProcurementEvidence,verifyProcurementEvidence,sendProcurementToFinance,PROCUREMENT_STAGES,PROCUREMENT_METHODS,procurementMethodConfig,procurementTeamRole,procurementApproverRole,PROCUREMENT_DEPARTMENTS,PROCUREMENT_UNITS_BY_DEPARTMENT,PROCUREMENT_GOODS_SERVICES,PROCUREMENT_PERFORMANCE_CRITERIA,PROCUREMENT_BLACKLIST_THRESHOLD,submitVendorPerformanceScore,refreshVendorRestriction}from"../firebase/procurement";
 const APPROVERS=["Executive Director","Director Livestock","Livestock Director","Director Internal Oversight","Internal Oversight Director","Director Finance & Administration","Finance Manager","Accountant","Finance Officer","Director Human Resources","Director Outreach","Director Community Development","Director Environment","Director Field","Director Operations","Operations Director","Outreach Director","Community Development Director","Environment Director","Field Director"];
