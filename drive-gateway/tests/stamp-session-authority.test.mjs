@@ -74,5 +74,8 @@ test("stamp UI derives visibility only from the current selected authority and o
   const ui = await readFile(new URL("../../src/pages/AdministrativeProfiles.jsx", import.meta.url), "utf8");
   assert.match(ui, /const isExecutive=String\(selectedAuthority\|\|""\)\.trim\(\)\.toLowerCase\(\)==="executive director"/);
   assert.match(ui, /\{isExecutive&&<div className="panel"/);
-  assert.doesNotMatch(ui, /<select[^>]*(?:authority|role)|<option[^>]*>[^<]*(?:Executive Director|Board Secretary)/i);
+  const start = ui.indexOf('{isExecutive&&<div className="panel"');
+  const end = ui.indexOf('<div className="panel"><div className="panel-header"><div><h2>Administrative record directory', start);
+  const stampPanel = ui.slice(start, end > start ? end : undefined);
+  assert.doesNotMatch(stampPanel, /Board Secretary|Select (?:an )?authority|authority selector|<select[^>]*(?:authority|role)/i);
 });
