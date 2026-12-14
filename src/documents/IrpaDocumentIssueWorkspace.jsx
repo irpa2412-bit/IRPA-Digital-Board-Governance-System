@@ -87,8 +87,8 @@ export default function IrpaDocumentIssueWorkspace({portal}){
  const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
  const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>portal==="Documents Portal"||!portal||spec.portal===portal||spec.portal==="All IRPA Profiles"),[portal]);
  const isExecutiveDirector=activeAuthority==="Executive Director";
- const isFinanceAuthority=["Finance Officer","Accountant","Finance Manager","Director Finance & Administration"].includes(activeAuthority);
- const isProcurementAuthority=["Procurement Officer","Procurement Team","Procurement Manager"].includes(activeAuthority);
+ const isFinanceAuthority=["Finance Officer","Accountant","Finance Manager","Director Finance & Administration","Finance Unit","Accounting Unit"].includes(activeAuthority);
+ const isProcurementAuthority=["Procurement Officer","Procurement Team","Procurement Manager","Procurement Unit"].includes(activeAuthority);
  const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority));
  const [type,setType]=useState(availableEntries[0]?.[0]||"");
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
@@ -120,7 +120,7 @@ export default function IrpaDocumentIssueWorkspace({portal}){
  useEffect(()=>{if(availableEntries.length&&!availableEntries.some(([key])=>key===type)){const next=availableEntries[0][0];setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setPendingIssue(null);}},[activeAuthority,portal]);
  const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setMessage("");setError("");};
  const setField=(key,value)=>setValues(old=>({...old,[key]:value}));
- const words=values.amount!==undefined&&values.amount!==""?(()=>{try{return amountInWords(Number(values.amount),String(values.currency||"TZS").toUpperCase())}catch{return "Enter a valid amount and currency."}})():"";
+ const words=(values.amount!==undefined||values.estimatedAmount!==undefined)&&(values.amount??values.estimatedAmount)!==""?(()=>{try{return amountInWords(Number(values.amount??values.estimatedAmount),String(values.currency||"TZS").toUpperCase())}catch{return "Enter a valid amount and currency."}})():"";
  const archivePending=async pending=>{
   if(!pending)return;
   setBusy(true);setError("");setMessage("");
@@ -211,7 +211,7 @@ export default function IrpaDocumentIssueWorkspace({portal}){
       <input type={dateField.has(key)?"date":moneyField.has(key)?"number":"text"} min={moneyField.has(key)?"0":undefined} step={moneyField.has(key)?"0.01":undefined} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>}
     </div>)}
    </div>
-   {values.amount!==undefined&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
+   {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
    <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)}>{busy?"Issuing…":"Issue document and generate PDF"}</button></div>
   </form>
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
