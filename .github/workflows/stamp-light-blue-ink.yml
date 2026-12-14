@@ -71,7 +71,7 @@ jobs:
         id: ink
         run: node --test tests/stamp-ink.test.mjs tests/stamp-ink-integration.test.mjs tests/admin-stamp-upload-ui.test.mjs
       - name: Commit machine-readable result on push
-        if: github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'ci: record stamp light-blue ink')
+        if: ${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'ci: record stamp light-blue ink') }}
         env:
           PDF_RESULT: ${{ steps.pdf.outcome }}
           STAMP_RESULT: ${{ steps.stamp.outcome }}
