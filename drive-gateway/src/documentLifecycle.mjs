@@ -234,8 +234,8 @@ export function createDocumentLifecycleRouter(deps) {
       const normalizedRoles=(identity.roles||[]).map(role=>String(role).trim().toLowerCase());
       const department=String(identity.department||"").trim().toLowerCase();
       const roleAllowed=identity.actorType==="ADMINISTRATOR"||
-        (spec.department==="Finance"&&normalizedRoles.some(role=>["finance","finance officer","finance manager","accountant","director finance & administration","finance & administration director"].includes(role))&&(department==="finance"||department==="finance & administration"))||
-        (spec.department==="Procurement"&&normalizedRoles.some(role=>["procurement","procurement officer","procurement team","procurement manager","procurement specialist"].includes(role))&&(department==="procurement"||department==="finance & administration"))||
+        (spec.department==="Finance"&&normalizedRoles.some(role=>role.includes("finance")||role==="accountant")&&(department==="finance"||department==="finance & administration"))||
+        (spec.department==="Procurement"&&normalizedRoles.some(role=>role.includes("procurement"))&&(department==="procurement"||department==="finance & administration"))||
         (spec.department==="Administration"&&normalizedRoles.some(role=>["administrator","document registrar","records officer"].includes(role)));
       if(!roleAllowed)return deps.json({ok:false,error:"An active role in the responsible document unit is required to issue this form.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       const policyIdentity={...identity,roles:[...(identity.roles||[]),...(spec.department==="Finance"?["finance"]:spec.department==="Procurement"?["procurement"]:["administrator"])]};
