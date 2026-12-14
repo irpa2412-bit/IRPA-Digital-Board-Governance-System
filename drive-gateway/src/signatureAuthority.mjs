@@ -34,10 +34,17 @@ export function gatewayAuthorityValues(record = {}) {
 }
 
 export function gatewayAuthorityCandidates(record = {}) {
-  return gatewayAuthorityValues(record).map(normalizeGatewayAuthority).filter(Boolean);
+  const values = gatewayAuthorityValues(record).map(normalizeGatewayAuthority).filter(Boolean);
+  // IRPA's constitutional office combines Executive Director and permanent Board Secretary.
+  // The equivalence applies only to an active register record already verified as Executive Director.
+  if (values.includes("executive director") && !values.includes("board secretary")) values.push("board secretary");
+  return values;
 }
 
 export function resolveGatewayAuthorityLabel(record = {}, requestedAuthority = "") {
   const input = normalizeGatewayAuthority(requestedAuthority);
-  return gatewayAuthorityValues(record).find(value => normalizeGatewayAuthority(value) === input) || null;
+  const direct = gatewayAuthorityValues(record).find(value => normalizeGatewayAuthority(value) === input);
+  if (direct) return direct;
+  if (input === "board secretary" && gatewayAuthorityCandidates(record).includes("board secretary")) return "Board Secretary";
+  return null;
 }
