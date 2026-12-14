@@ -16,7 +16,7 @@ const MODULES = [
     prefix: "/api/electronic-stamp",
     flag: "ELECTRONIC_STAMP_MODULE_ENABLED",
     collections: ["stampVersions_envelopes", "stampVersions_versions", "stampVersions_audit"],
-    readStoragePaths: ["executive-director-stamp/images/", "electronic-stamp/versions/"],
+    readStoragePaths: ["electronic-stamp/versions/"],
     writeStoragePaths: ["electronic-stamp/versions/"],
     handle: handleElectronicStampRoute
   }
@@ -73,6 +73,11 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     clock: base.clock,
     id: base.id,
     verifyExecutiveDirector: base.verifyExecutiveDirector,
+    ...(module.name === "electronic-stamp" ? {
+      signedDocuments: base.signedDocuments,
+      stampImages: base.stampImages,
+      myDocuments: base.myDocuments
+    } : {}),
     verifyStampSessionAuthority: base.verifyStampSessionAuthority
   });
 }

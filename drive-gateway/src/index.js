@@ -63,6 +63,7 @@ import {
   previewEmailSigning as previewGatewayEmailSigning,
   openEmailSigning as openGatewayEmailSigning,
   getSigningPdf as getGatewaySigningPdf,
+  getCompletedDocumentForOwner,
   resendInvitation as resendGatewayInvitation,
   resendAllUnsignedInvitations as resendAllGatewayUnsignedInvitations,
   updateSignerContact as updateGatewaySignerContact
@@ -480,6 +481,42 @@ const emergencyStorageDiscoveryRoute = createEmergencyStorageDiscoveryRoute({
 });
 
 
+function featureFirestoreValue(value) {
+  if (value === null || value === undefined) return { nullValue: null };
+  if (typeof value === "boolean") return { booleanValue: value };
+  if (typeof value === "number" && Number.isInteger(value)) return { integerValue: String(value) };
+  if (typeof value === "number") return { doubleValue: value };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(featureFirestoreValue) } };
+  if (typeof value === "object") return { mapValue: { fields: Object.fromEntries(Object.entries(value).map(([key, item]) => [key, featureFirestoreValue(item)])) } };
+  return { stringValue: String(value) };
+}
+function featureFirestoreFields(fields) {
+  return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, featureFirestoreValue(value)]));
+}
+async function createFeatureFirestoreDocument(env, collection, id, token, fields) {
+  const url = new URL("https://firestore.googleapis.com/v1/projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents/" + collection);
+  url.searchParams.set("documentId", cleanId(id));
+  const response = await fetch(url.toString(), {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: featureFirestoreFields(fields) })
+  });
+  if (response.status === 409) {
+    const conflict = new Error("Feature-module record already exists.");
+    conflict.status = 409;
+    conflict.code = "FEATURE_MODULE_RECORD_EXISTS";
+    throw conflict;
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const failure = new Error(String(body?.error?.message || "Unable to create feature-module record.").slice(0, 240));
+    failure.status = response.status;
+    failure.code = "FEATURE_MODULE_CREATE_FAILED";
+    throw failure;
+  }
+  return response.json();
+}
+
 async function createFeatureModuleContext(moduleName, env) {
   const moduleCollections = moduleName === "word-signing"
     ? new Set(["wordSigning_envelopes", "wordSigning_versions", "wordSigning_audit"])
@@ -488,46 +525,266 @@ async function createFeatureModuleContext(moduleName, env) {
       : new Set();
   const requireCollection = collection => {
     if (!moduleCollections.has(String(collection || ""))) {
-      const error = new Error("Feature module Firestore collection is not declared.");
-      error.code = "FEATURE_MODULE_COLLECTION_FORBIDDEN";
-      error.status = 403;
-      throw error;
+      const failure = new Error("Feature module Firestore collection is not declared.");
+      failure.code = "FEATURE_MODULE_COLLECTION_FORBIDDEN";
+      failure.status = 403;
+      throw failure;
     }
     return String(collection);
   };
   const getAdminToken = () => getFirestoreAdminAccessToken(env);
-  const storageContext = buildEsignContext({
+  const esignContext = buildEsignContext({
     env,
     verifyUser: async () => null,
     sendInvitation: async () => { throw new Error("Feature modules cannot send signing invitations through this adapter."); },
     logger: console,
     driveHelpers: { getDriveAccessToken, driveFetch }
-  }).storage;
+  });
+  const storageContext = esignContext.storage;
   const readableStoragePrefixes = moduleName === "electronic-stamp"
-    ? ["executive-director-stamp/images/", "electronic-stamp/versions/"]
+    ? ["electronic-stamp/versions/"]
     : moduleName === "word-signing" ? ["word-signing/versions/"] : [];
   const writableStoragePrefix = moduleName === "electronic-stamp" ? "electronic-stamp/versions/"
     : moduleName === "word-signing" ? "word-signing/versions/" : null;
+  const verifyExecutiveDirector = async user => {
+    const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
+    const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
+    if (authority?.verified !== true) {
+      const failure = new Error("Executive Director authority is required.");
+      failure.status = 403;
+      failure.code = "ED_AUTHORITY_REQUIRED";
+      throw failure;
+    }
+    return { ...identity, ...authority };
+  };
+  const sha256Bytes = async bytes => [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))]
+    .map(value => value.toString(16).padStart(2, "0")).join("");
   const storage = Object.freeze({
     async get(path, id) {
       if (!readableStoragePrefixes.some(prefix => String(path || "").startsWith(prefix)) || !String(id || "").trim()) {
-        const error = new Error("Feature module storage read is not declared.");
-        error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
-        error.status = 403;
-        throw error;
+        const failure = new Error("Feature module storage read is not declared.");
+        failure.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
+        failure.status = 403;
+        throw failure;
       }
       return storageContext.get(String(id));
     },
     async put(item) {
       if (!writableStoragePrefix || !String(item?.path || "").startsWith(writableStoragePrefix)) {
-        const error = new Error("Feature module storage write is not declared.");
-        error.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
-        error.status = 403;
-        throw error;
+        const failure = new Error("Feature module storage write is not declared.");
+        failure.code = "FEATURE_MODULE_STORAGE_FORBIDDEN";
+        failure.status = 403;
+        throw failure;
       }
       return storageContext.put(item);
     }
   });
+  const signedDocuments = moduleName === "electronic-stamp" ? Object.freeze({
+    async readCompletedPdf(envelopeId, user) {
+      await verifyExecutiveDirector(user);
+      const verification = await verifyCanonicalSignatureEnvelope(env, String(envelopeId || ""));
+      if (verification?.ok !== true) {
+        const failure = new Error("The completed signed PDF seal could not be verified: " + String(verification?.error || "canonical verification failed"));
+        failure.status = 409;
+        failure.code = "SIGNED_PDF_SEAL_VERIFICATION_FAILED";
+        throw failure;
+      }
+      const envelope = verification.envelope;
+      const origin = String(envelope.recordOrigin || envelope.dataEnvironment || "").toUpperCase();
+      if (envelope.trialData === true || envelope.fixture === true || origin === "TRIAL" || origin === "TEST") {
+        const failure = new Error("TRIAL and TEST signature fixtures are not eligible for electronic stamping.");
+        failure.status = 403;
+        failure.code = "STAMP_TRIAL_FIXTURE_BLOCKED";
+        throw failure;
+      }
+      const ownerUid = String(envelope.createdBy || envelope.createdByUid || envelope.ownerUid || "").trim();
+      if (!ownerUid) {
+        const failure = new Error("The verified signed envelope has no owner UID.");
+        failure.status = 409;
+        failure.code = "SIGNED_ENVELOPE_OWNER_MISSING";
+        throw failure;
+      }
+      const completed = await getCompletedDocumentForOwner(esignContext, { uid: ownerUid }, String(envelopeId));
+      const completedHash = String(completed?.hash || "").toLowerCase();
+      if (!/^[a-f0-9]{64}$/.test(completedHash) || completedHash !== String(verification.finalHash || "").toLowerCase()) {
+        const failure = new Error("The completed PDF bytes do not match the verified canonical signature hash.");
+        failure.status = 409;
+        failure.code = "SIGNED_PDF_FINAL_HASH_MISMATCH";
+        throw failure;
+      }
+      return {
+        ...completed,
+        sealVerified: true,
+        sealFinalHash: verification.finalHash,
+        envelope: {
+          id: String(envelopeId),
+          ownerUid,
+          title: String(envelope.title || envelope.documentTitle || completed.fileName || ""),
+          documentId: envelope.documentId || null,
+          externalReference: envelope.externalReference || null,
+          completedAt: completed.completedAt,
+          recordOrigin: envelope.recordOrigin || "ACTUAL",
+          trialData: false,
+          fixture: false
+        }
+      };
+    }
+  }) : null;
+  const stampImages = moduleName === "electronic-stamp" ? Object.freeze({
+    async readEnabled(user) {
+      await verifyExecutiveDirector(user);
+      const token = await getAdminToken();
+      const raw = await getFirestoreDocument(env, "stampAssets/executive-director", token);
+      const asset = raw ? firestoreDocumentToPlain(raw) : null;
+      if (!asset || asset.enabled !== true || !asset.inkStorageId) {
+        const failure = new Error("An enabled Executive Director stamp image with a saved ink derivative is required.");
+        failure.status = 409;
+        failure.code = "STAMP_IMAGE_NOT_ENABLED";
+        throw failure;
+      }
+      const bytes = await storageContext.get(String(asset.inkStorageId));
+      if (!(bytes instanceof Uint8Array) || !bytes.length) {
+        const failure = new Error("The saved Executive Director stamp ink image is unavailable.");
+        failure.status = 502;
+        failure.code = "STAMP_IMAGE_UNAVAILABLE";
+        throw failure;
+      }
+      const hash = await sha256Bytes(bytes);
+      if (hash !== String(asset.inkSha256 || "").toLowerCase()) {
+        const failure = new Error("The saved Executive Director stamp ink image failed SHA-256 verification.");
+        failure.status = 409;
+        failure.code = "STAMP_IMAGE_HASH_MISMATCH";
+        throw failure;
+      }
+      return {
+        enabled: true,
+        bytes,
+        sha256: hash,
+        imageId: "executive-director",
+        inkMode: asset.inkMode || "light-blue",
+        inkColor: asset.inkColor || "#5AA9E6"
+      };
+    }
+  }) : null;
+  const myDocuments = moduleName === "electronic-stamp" ? Object.freeze({
+    async createStampedVersionRecord(record, user) {
+      await verifyExecutiveDirector(user);
+      const envelopeId = String(record?.envelopeId || "");
+      const documentId = cleanId(record?.documentId);
+      const versionNumber = Number(record?.versionNumber);
+      const versionId = String(record?.versionId || "");
+      const expectedVersion = String(versionNumber).padStart(4, "0");
+      const expectedVersionId = cleanId(envelopeId) + "-v" + expectedVersion;
+      const expectedDocumentId = "STAMP-" + cleanId(envelopeId) + "-V" + expectedVersion;
+      const expectedStoragePath = "electronic-stamp/versions/" + expectedVersionId + ".pdf";
+      if (!envelopeId || !documentId || !Number.isInteger(versionNumber) || versionNumber < 1 ||
+          versionId !== expectedVersionId || documentId !== expectedDocumentId ||
+          String(record?.storagePath || "") !== expectedStoragePath ||
+          !String(record?.storageId || "").trim() ||
+          !/^[a-f0-9]{64}$/i.test(String(record?.sha256 || "")) ||
+          !/^[a-f0-9]{64}$/i.test(String(record?.originalSha256 || "")) ||
+          (record?.stampImageSha256 != null && !/^[a-f0-9]{64}$/i.test(String(record.stampImageSha256)))) {
+        const failure = new Error("The stamped My Documents record is invalid.");
+        failure.status = 400;
+        failure.code = "STAMP_MY_DOCUMENT_RECORD_INVALID";
+        throw failure;
+      }
+      const verification = await verifyCanonicalSignatureEnvelope(env, envelopeId);
+      if (verification?.ok !== true) {
+        const failure = new Error("The signed original seal could not be verified before creating its My Documents copy.");
+        failure.status = 409;
+        failure.code = "STAMP_MY_DOCUMENT_SEAL_INVALID";
+        throw failure;
+      }
+      const envelope = verification.envelope;
+      const ownerUid = String(envelope.createdBy || envelope.createdByUid || envelope.ownerUid || "").trim();
+      if (!ownerUid || ownerUid !== String(record.ownerUid || "")) {
+        const failure = new Error("The stamped copy owner does not match the verified envelope owner.");
+        failure.status = 403;
+        failure.code = "STAMP_MY_DOCUMENT_OWNER_MISMATCH";
+        throw failure;
+      }
+      const origin = String(envelope.recordOrigin || envelope.dataEnvironment || "").toUpperCase();
+      if (envelope.trialData === true || envelope.fixture === true || origin === "TRIAL" || origin === "TEST") {
+        const failure = new Error("TRIAL and TEST signature fixtures cannot create stamped My Documents records.");
+        failure.status = 403;
+        failure.code = "STAMP_TRIAL_FIXTURE_BLOCKED";
+        throw failure;
+      }
+      const storedBytes = await storageContext.get(String(record.storageId));
+      if (!(storedBytes instanceof Uint8Array) || await sha256Bytes(storedBytes) !== String(record.sha256).toLowerCase()) {
+        const failure = new Error("The stamped PDF failed storage read-back verification before My Documents indexing.");
+        failure.status = 409;
+        failure.code = "STAMP_MY_DOCUMENT_STORAGE_MISMATCH";
+        throw failure;
+      }
+      const token = await getAdminToken();
+      const existingRaw = await getFirestoreDocument(env, "documents/" + documentId, token);
+      if (existingRaw) {
+        const existing = firestoreDocumentToPlain(existingRaw) || {};
+        if (existing.sourceEnvelopeId === envelopeId &&
+            Number(existing.stampVersionNumber) === versionNumber &&
+            String(existing.hash || existing.sha256 || "") === String(record.sha256).toLowerCase() &&
+            String(existing.primaryStorageId || "") === String(record.storageId)) {
+          return { id: documentId, created: false, idempotent: true };
+        }
+        const conflict = new Error("The deterministic stamped My Documents record ID is already occupied by different content.");
+        conflict.status = 409;
+        conflict.code = "STAMP_MY_DOCUMENT_ID_CONFLICT";
+        throw conflict;
+      }
+      const now = String(record.createdAt || new Date().toISOString());
+      const documentRecord = {
+        id: documentId,
+        documentId,
+        ownerUid,
+        status: "Stored",
+        title: String(record.title || record.fileName || "Stamped signed PDF"),
+        fileName: String(record.fileName || documentId + ".pdf"),
+        contentType: "application/pdf",
+        mimeType: "application/pdf",
+        fileSize: Number(record.fileSize || storedBytes.length),
+        size: Number(record.fileSize || storedBytes.length),
+        primaryStorageId: String(record.storageId),
+        hash: String(record.sha256).toLowerCase(),
+        sha256: String(record.sha256).toLowerCase(),
+        classification: "Internal",
+        documentType: "Signed PDF",
+        category: "Signed documents",
+        archiveCategory: "Signed documents",
+        authorizedUids: [],
+        archives: [],
+        recordOrigin: "ACTUAL",
+        trialData: false,
+        fixture: false,
+        sourceEnvelopeId: envelopeId,
+        envelopeId,
+        sourceDocumentId: envelope.documentId || null,
+        stampVersionId: String(record.versionId || ""),
+        stampVersionNumber: versionNumber,
+        originalSha256: String(record.originalSha256 || verification.finalHash).toLowerCase(),
+        stampImageSha256: record.stampImageSha256 || null,
+        stampPosition: record.position || null,
+        stampOperation: String(record.operation || "APPLY"),
+        stampAppliedBy: String(user.uid || ""),
+        stampAppliedAt: now,
+        storageProvider: "Google Drive",
+        createdAt: now,
+        updatedAt: now
+      };
+      try {
+        await createFeatureFirestoreDocument(env, "documents", documentId, token, documentRecord);
+      } catch (cause) {
+        const racedRaw = await getFirestoreDocument(env, "documents/" + documentId, token);
+        const raced = racedRaw ? firestoreDocumentToPlain(racedRaw) || {} : null;
+        if (!raced || raced.sourceEnvelopeId !== envelopeId ||
+            Number(raced.stampVersionNumber) !== versionNumber ||
+            String(raced.hash || raced.sha256 || "") !== String(record.sha256).toLowerCase() ||
+            String(raced.primaryStorageId || "") !== String(record.storageId)) throw cause;
+      }
+      return { id: documentId, created: true, idempotent: false };
+    }
+  }) : null;
   return Object.freeze({
     authenticate: async request => {
       const claims = await authenticateFirebaseRequest(request, env);
@@ -542,7 +799,7 @@ async function createFeatureModuleContext(moduleName, env) {
       };
       return Object.freeze({
         ...user,
-        verifyExecutiveDirector: async () => verifyGatewaySigningAuthority(env, user, "Executive Director")
+        verifyExecutiveDirector: async () => verifyExecutiveDirector(user)
       });
     },
     firestore: Object.freeze({
@@ -563,14 +820,21 @@ async function createFeatureModuleContext(moduleName, env) {
         const safeId = cleanId(id);
         if (!safeId) throw new Error("A valid feature-module record ID is required.");
         const token = await getAdminToken();
-        return updateFirestoreDocument(env, name + "/" + safeId, token, fields, Object.keys(fields || {}));
+        return createFeatureFirestoreDocument(env, name, safeId, token, fields);
       },
       async update(collection, id, fields, mask) {
         const name = requireCollection(collection);
         const safeId = cleanId(id);
         if (!safeId) throw new Error("A valid feature-module record ID is required.");
         const token = await getAdminToken();
-        return updateFirestoreDocument(env, name + "/" + safeId, token, fields, mask || Object.keys(fields || {}));
+        const existing = await getFirestoreDocument(env, name + "/" + safeId, token);
+        if (!existing) {
+          const failure = new Error("The feature-module record to update does not exist.");
+          failure.status = 404;
+          failure.code = "FEATURE_MODULE_RECORD_NOT_FOUND";
+          throw failure;
+        }
+        return updateFirestoreDocument(env, name + "/" + safeId, token, featureFirestoreFields(fields), mask || Object.keys(fields || {}));
       }
     }),
     storage,
@@ -580,9 +844,10 @@ async function createFeatureModuleContext(moduleName, env) {
         if (!safeId) throw new Error("A valid audit event ID is required.");
         const token = await getAdminToken();
         const auditCollection = moduleName === "word-signing" ? "wordSigning_audit" : "stampVersions_audit";
-        return updateFirestoreDocument(env, auditCollection + "/" + safeId, token, fields, Object.keys(fields || {}));
+        return createFeatureFirestoreDocument(env, auditCollection, safeId, token, fields);
       }
     }),
+    ...(moduleName === "electronic-stamp" ? { signedDocuments, stampImages, myDocuments } : {}),
     mailer: Object.freeze({
       sendInvitation: message => sendInvitationEmail({
         email: message?.email,
@@ -595,11 +860,7 @@ async function createFeatureModuleContext(moduleName, env) {
     }),
     clock: () => new Date(),
     id: () => crypto.randomUUID(),
-    verifyExecutiveDirector: async user => {
-      const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
-      const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
-      return { ...identity, ...authority };
-    },
+    verifyExecutiveDirector,
     verifyStampSessionAuthority: async (user, sessionId) => {
       try {
         return await readAccessAuthoritySession(env, user?.uid, sessionId);
