@@ -46,3 +46,10 @@ export async function voidIssuedIrpaDocument(documentId,reason){
 export async function listIssuedIrpaDocumentRegister(){
  return post("/api/document-lifecycle/issued-register",{});
 }
+
+export async function getDocumentIssuanceModuleStatus(){
+ const response=await fetch(getGatewayUrl()+"/health",{cache:"no-store"});
+ if(!response.ok)return false;
+ const health=await response.json().catch(()=>({}));
+ return health.documentIssuanceModuleEnabled===true;
+}
