@@ -309,7 +309,7 @@ function mockMeta() {
 }
 function mockStorage() {
   return {
-    async put(x){ const id="mock-"+(++mockSeq); mockObjects.set(id,{...x,bytes:new Uint8Array(x.bytes)}); return {id,link:"mock://"+id}; },
+    async put(x){ const key=String(x?.metadata?.idempotencyKey||""); if(key){const existing=[...mockObjects.entries()].find(([,value])=>String(value?.metadata?.idempotencyKey||"")===key);if(existing){if(String(existing[1]?.metadata?.stampedSha256||"")!==String(x?.metadata?.stampedSha256||""))throw new Error("Storage idempotency key conflicts with a different SHA-256.");return{id:existing[0],link:"mock://"+existing[0]};}}const id="mock-"+(++mockSeq);mockObjects.set(id,{...x,bytes:new Uint8Array(x.bytes)});return{id,link:"mock://"+id};},
     async probeWritePermission(){return true;},
     async get(id){ const x=mockObjects.get(id); return x ? new Uint8Array(x.bytes) : null; },
     async delete(id){ mockObjects.delete(id); }
@@ -398,6 +398,18 @@ function driveStorage(env, helpers) {
   return {
     async put({path,bytes,contentType,metadata}) {
       const parts=path.split("/"); const name=parts.pop(); const token=await helpers.getDriveAccessToken(env); const folder=await driveFolder(env,token,parts.join("/"),helpers.driveFetch);
+      const idempotencyKey=String(metadata?.idempotencyKey||"");
+      if(idempotencyKey){
+        const escapedName=name.replace(/'/g,"\\'");
+        const q="'"+folder+"' in parents and name='"+escapedName+"' and trashed=false";
+        const found=await helpers.driveFetch(env,token,"/drive/v3/files?q="+encodeURIComponent(q)+"&spaces=drive&pageSize=20&fields=files(id,description)");
+        for(const file of found.files||[]){
+          let prior={};try{prior=JSON.parse(String(file.description||"{}"));}catch{}
+          if(String(prior.idempotencyKey||"")!==idempotencyKey)continue;
+          if(String(prior.stampedSha256||"")!==String(metadata?.stampedSha256||""))throw new Error("Storage idempotency key conflicts with a different SHA-256.");
+          return{id:file.id,link:"https://drive.google.com/file/d/"+file.id+"/view"};
+        }
+      }
       const meta={name,parents:[folder],mimeType:contentType,description:JSON.stringify(metadata||{})};
       const boundary="esign-"+crypto.randomUUID(), enc=new TextEncoder();
       const head=enc.encode(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${contentType}\r\n\r\n`);
