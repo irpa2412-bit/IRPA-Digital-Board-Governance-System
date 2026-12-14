@@ -382,6 +382,19 @@ test("typed Cash Receipt issuance validates fields and returns a transactional r
  assert.match(data.verificationUrl,/\/api\/document-lifecycle\/verify\?token=/);
  assert.equal(data.registrationNumber,"00NGO/R/5491");
 });
+
+test("typed Document Register issuance rejects an active user without a records role",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],researchUser:true},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"DOCUMENT_REGISTER",fields:{date:"2026-12-14",title:"Register entry",documentType:"Policy",classification:"Internal",custodian:"Records"}}),env);
+ assert.equal(response.status,403);
+ assert.match((await response.json()).error,/active role in the responsible document unit/i);
+});
+test("cash receipt cannot link to a missing or wrong-type preceding document",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant",receivedBy:"Officer",donorFundRequestReference:"IRPA-PO-2026-000001"}}),env);
+ assert.equal(response.status,404);
+ assert.match((await response.json()).error,/linked source document reference was not found/i);
+});
 test("typed IRPA document issuance rejects missing required form fields before allocation",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor"}}),env);
