@@ -53,7 +53,7 @@ function setup(user = ed) {
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
     meta,
     storage,
-    verifyUser: async () => user,
+    verifyUser: async () => user, verifyStampSessionAuthority: async () => ({ authorityRole: user?.role || "" }),
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
@@ -97,6 +97,7 @@ function post(path, user = ed, body = {}) {
   return new Request("https://gateway.test" + path, {
     method: "POST",
     headers: {
+      "x-irpa-session-id": "test-session-1234567890",
       authorization: "Bearer " + user.uid,
       "content-type": "application/json"
     },
