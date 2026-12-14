@@ -6,12 +6,21 @@ import {
   resolveGatewayAuthorityLabel
 } from "../src/signatureAuthority.mjs";
 
-test("gateway verifies multiple registered roles on one authenticated member or employee record", () => {
-  const record = { roles: ["Board Secretary", "Executive Director"] };
+test("gateway verifies the constitutional Board Secretary office from an active ED register record", () => {
+  const record = { role: "Executive Director" };
   const candidates = gatewayAuthorityCandidates(record);
-  assert.ok(candidates.includes("board secretary"));
   assert.ok(candidates.includes("executive director"));
+  assert.ok(candidates.includes("board secretary"));
   assert.equal(resolveGatewayAuthorityLabel(record, "Executive Director"), "Executive Director");
+  assert.equal(resolveGatewayAuthorityLabel(record, "Board Secretary"), "Board Secretary");
+  assert.ok(!gatewayAuthorityCandidates({ role: "Director Finance and Administration" }).includes("board secretary"));
+});
+
+test("gateway verifies multiple explicitly registered roles on one authenticated member or employee record", () => {
+  const record = { roles: ["Board Treasurer", "Executive Director"] };
+  const candidates = gatewayAuthorityCandidates(record);
+  assert.ok(candidates.includes("board treasurer"));
+  assert.ok(candidates.includes("executive director"));
 });
 
 test("gateway accepts structured roleAssignments without stringifying objects", () => {
