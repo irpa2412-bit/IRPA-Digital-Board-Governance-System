@@ -8,9 +8,6 @@ export function requireExecutiveDirector(user) {
 }
 
 export async function authorizeStampUser(user, ctx, request) {
-  if (typeof ctx?.verifyExecutiveDirector !== "function") {
-    return resolveExecutiveDirector(user);
-  }
   try {
     const sessionId = String(request?.headers?.get?.("x-irpa-session-id") || "").trim();
     if (!sessionId) {
@@ -29,7 +26,9 @@ export async function authorizeStampUser(user, ctx, request) {
       error.code = "STAMP_ED_AUTHORITY_REQUIRED";
       throw error;
     }
-    const resolution = await ctx.verifyExecutiveDirector(user);
+    const resolution = typeof ctx?.verifyExecutiveDirector === "function"
+      ? await ctx.verifyExecutiveDirector(user)
+      : { authorityRole: resolveExecutiveDirector(user).role || "Executive Director", emailVerified: user?.emailVerified, disabled: user?.disabled };
     const authorityRole = String(resolution?.authorityRole || "").trim();
     if (normalizeGatewayAuthority(authorityRole) !== "executive director") {
       const error = new HttpError(403, "No Executive Director role resolved for this account.");
