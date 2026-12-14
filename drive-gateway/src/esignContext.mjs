@@ -321,7 +321,7 @@ function driveStorage(env, helpers) {
       const parts=path.split("/"); const name=parts.pop(); const token=await helpers.getDriveAccessToken(env); const folder=await driveFolder(env,token,parts.join("/"),helpers.driveFetch);
       const idempotencyKey=String(metadata?.idempotencyKey||"");
       if(idempotencyKey){
-        const escapedName=name.replace(/'/g,"\\\\'");
+        const escapedName=name.replace(/'/g,"\\'");
         const q="'"+folder+"' in parents and name='"+escapedName+"' and trashed=false";
         const found=await helpers.driveFetch(env,token,"/drive/v3/files?q="+encodeURIComponent(q)+"&spaces=drive&pageSize=20&fields=files(id,description)");
         for(const file of found.files||[]){
