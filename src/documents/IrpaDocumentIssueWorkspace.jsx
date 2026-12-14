@@ -87,13 +87,13 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
  const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>!portal||spec.portal===portal),[portal]);
  const isExecutiveDirector=activeAuthority==="Executive Director";
- const profileRoles=[profile,employee].flatMap(p=>[p?.role,...(Array.isArray(p?.roles)?p.roles:[]),...(Array.isArray(p?.assignedRoles)?p.assignedRoles:[]),...(Array.isArray(p?.selectedRoles)?p.selectedRoles:[])]).filter(Boolean).map(role=>String(role).trim());
+
  const financeRoles=["Finance Personnel","Finance Manager","Accountant","Finance Officer","Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"];
  const procurementRoles=["Procurement Officer","Procurement Manager","Procurement Team Member","Executive Director"];
  const procurementApproverRoles=["Procurement Manager","Executive Director","Director Livestock","Livestock Director","Director Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director Human Resources","Director Outreach","Director Community Development","Director Environment","Director Operations","Outreach Director","Community Development Director","Environment Director"];
- const isFinanceAuthority=financeRoles.includes(activeAuthority)||profileRoles.some(role=>financeRoles.includes(role))||[profile,employee].some(p=>["Finance & Administration","Finance and Administration"].includes(p?.department)&&["Finance Unit","Accounting Unit"].includes(p?.unit));
- const isProcurementAuthority=procurementRoles.includes(activeAuthority)||profileRoles.some(role=>procurementRoles.includes(role))||[profile,employee].some(p=>["Finance & Administration","Finance and Administration"].includes(p?.department)&&p?.unit==="Procurement Unit");
- const isProcurementApprover=procurementApproverRoles.includes(activeAuthority)||profileRoles.some(role=>procurementApproverRoles.includes(role));
+ const isFinanceAuthority=financeRoles.includes(activeAuthority);
+ const isProcurementAuthority=procurementRoles.includes(activeAuthority);
+ const isProcurementApprover=procurementApproverRoles.includes(activeAuthority);
  const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
  const [type,setType]=useState(availableEntries[0]?.[0]||"");
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
