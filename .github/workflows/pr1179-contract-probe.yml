@@ -37,7 +37,7 @@ jobs:
         id: stamp
         continue-on-error: true
         working-directory: drive-gateway
-        run: node --test tests/stamp-core.test.mjs tests/stamp-routes.test.mjs tests/stamp-e2e.test.mjs tests/stamp-profile-routes.test.mjs tests/document-stamp-routes.test.mjs
+        run: node --test tests/stamp-core.test.mjs tests/stamp-routes.test.mjs tests/stamp-e2e.test.mjs tests/stamp-profile-routes.test.mjs tests/document-stamp-routes.test.mjs tests/stamp-audit.test.mjs tests/access-authority-session.test.mjs tests/stamp-session-authority.test.mjs tests/electronic-stamp-router.test.mjs
       - name: Dispatcher contract tests
         id: dispatcher
         continue-on-error: true
