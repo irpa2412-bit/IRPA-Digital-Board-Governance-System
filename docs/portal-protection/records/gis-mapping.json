@@ -68,6 +68,16 @@
       "command": "renew",
       "reason": "platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-14T08:42:25.170Z",
+      "expiresAt": "2026-12-17T08:42:25.170Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692650858",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null
     }
   ]
 }

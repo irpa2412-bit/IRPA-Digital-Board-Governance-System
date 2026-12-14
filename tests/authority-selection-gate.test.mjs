@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+const data = await readFile(new URL("../src/firebase/data.js", import.meta.url), "utf8");
 const styles = await readFile(new URL("../src/styles/app.css", import.meta.url), "utf8");
 
 test("every multi-role non-admin identity must make an explicit authority choice", () => {
@@ -43,11 +44,14 @@ test("one-role non-admin account must explicitly choose; administrator-only and 
 });
 
 test("confirmed authority selection activates the selected role's navigation without changing authorization rules", () => {
-  assert.ok(app.includes('setStoredAuthority(role);setActiveAuthorityLoginRequired(false);'));
+  const storedRole = app.indexOf("setStoredAuthority(role);");
+  const loginReady = app.indexOf("setActiveAuthorityLoginRequired(false);", storedRole);
+  assert.ok(storedRole >= 0 && loginReady > storedRole);
+  assert.ok(app.includes("const session=await selectAccessAuthoritySession(role);"));
   assert.ok(app.includes('const authorityProfile=selectedAuthority?{roles:[selectedAuthority],role:selectedAuthority}:null;'));
   assert.ok(app.includes('memberModules(profile,employee,selectedAuthority)'));
   assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator");'));
-  assert.ok(app.includes('administratorIdentityAvailable||admin?.active===true'));
+  assert.ok(!app.includes('administratorIdentityAvailable||admin?.active===true'));
   assert.ok(app.includes('<Meetings onNavigate={navigateWithWorkflowContext} admin={sessionAdministrator?admin:null}/>'));
   assert.ok(app.includes('const canRecover=sessionAdministrator||!recoverySnapshot.authority||recoverySnapshot.authority===selectedAuthority;'));
 });
@@ -57,4 +61,11 @@ test("authority selection gate is mobile-usable at phone widths", () => {
   assert.match(styles, /\.authority-capacity-options\{grid-template-columns:1fr/);
   assert.match(styles, /\.authority-capacity-card\{padding:20px 16px/);
   assert.match(styles, /\.authority-capacity-confirm\{min-height:48px/);
+});
+
+
+test("access gate authority selector import resolves to the exported Gateway session function", () => {
+  assert.match(app, /import\s*\{[^}]*\bselectAccessAuthoritySession\b[^}]*\}\s*from\s*["']\.\/firebase\/data["']/s);
+  assert.match(data, /export async function selectAccessAuthoritySession\s*\(/);
+  assert.ok(app.includes("const session=await selectAccessAuthoritySession(role);"));
 });

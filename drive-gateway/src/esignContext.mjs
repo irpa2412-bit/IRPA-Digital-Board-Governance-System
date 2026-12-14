@@ -123,6 +123,44 @@ export class EsignRecordDurableObject {
         }
       }
 
+      if (body.operation === "authority-session-get") {
+        const record = await this.state.storage.get("accessAuthoritySession");
+        if (!record || record.uid !== String(body.uid || "") || record.sessionId !== String(body.sessionId || "")) {
+          return Response.json({ok:true,record:null});
+        }
+        if (Number(record.expiresAtMs || 0) <= Date.now()) {
+          await this.state.storage.delete("accessAuthoritySession");
+          return Response.json({ok:true,record:null});
+        }
+        return Response.json({ok:true,record});
+      }
+
+      if (body.operation === "authority-session-set") {
+        const uid = String(body.uid || "");
+        const sessionId = String(body.sessionId || "");
+        const requested = body.record && typeof body.record === "object" ? body.record : {};
+        if (!uid || !/^[A-Za-z0-9_-]{16,80}$/.test(sessionId) ||
+            String(body.key || "") !== "access-authority-session:" + uid + ":" + sessionId) {
+          return Response.json({ok:false,error:"Invalid access-authority session identity."},{status:400});
+        }
+        const current = await this.state.storage.get("accessAuthoritySession");
+        const pending = requested.pending === true;
+        const record = {
+          uid,
+          sessionId,
+          authorityRole: pending ? null : String(requested.authorityRole || "").trim(),
+          pending,
+          version: Number(current?.version || 0) + 1,
+          selectedAt: String(requested.selectedAt || new Date().toISOString()),
+          expiresAtMs: Number(requested.expiresAtMs || 0)
+        };
+        if (!record.expiresAtMs || record.expiresAtMs <= Date.now()) {
+          return Response.json({ok:false,error:"Access-authority session expiry is invalid."},{status:400});
+        }
+        await this.state.storage.put("accessAuthoritySession", record);
+        return Response.json({ok:true,record});
+      }
+
       if (body.operation === "auth-get") {
         return Response.json({ok:true,state:await this.state.storage.get("authState") || {}});
       }
@@ -281,6 +319,47 @@ async function doCall(ns,name,body) {
   const r=await ns.get(ns.idFromName(name)).fetch("https://esign.internal",{method:"POST",body:JSON.stringify(body),headers:{"content-type":"application/json"}});
   const x=await r.json(); if(!r.ok) { if(x.error==="exists") throw new Conflict(); if(x.error==="version conflict") throw new VersionConflict(); throw new Error(x.error||"Durable Object error"); } return x;
 }
+const ACCESS_AUTHORITY_SESSION_PREFIX = "access-authority-session:";
+
+function accessAuthoritySessionIdentity(uid, sessionId) {
+  const safeUid = String(uid || "").trim();
+  const safeSessionId = String(sessionId || "").trim();
+  if (!safeUid || !/^[A-Za-z0-9_-]{16,80}$/.test(safeSessionId)) {
+    throw new Error("A valid authenticated UID and access-authority session ID are required.");
+  }
+  return { uid: safeUid, sessionId: safeSessionId, key: ACCESS_AUTHORITY_SESSION_PREFIX + safeUid + ":" + safeSessionId };
+}
+
+async function accessAuthoritySessionCall(env, uid, sessionId, operation, record) {
+  if (!env?.ESIGN_DO || typeof env.ESIGN_DO.get !== "function" || typeof env.ESIGN_DO.idFromName !== "function") {
+    throw new Error("Strongly consistent access-authority session storage is unavailable.");
+  }
+  const identity = accessAuthoritySessionIdentity(uid, sessionId);
+  const stub = env.ESIGN_DO.get(env.ESIGN_DO.idFromName(identity.key));
+  const response = await stub.fetch("https://irpa-session.internal", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      key: identity.key,
+      operation,
+      uid: identity.uid,
+      sessionId: identity.sessionId,
+      ...(record ? { record } : {})
+    })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.ok !== true) throw new Error(result.error || "Access-authority session storage failed.");
+  return result.record || null;
+}
+
+export async function readAccessAuthoritySession(env, uid, sessionId) {
+  return accessAuthoritySessionCall(env, uid, sessionId, "authority-session-get");
+}
+
+export async function writeAccessAuthoritySession(env, uid, sessionId, record) {
+  return accessAuthoritySessionCall(env, uid, sessionId, "authority-session-set", record);
+}
+
 function doMeta(env) {
   return {
     async get(c,id){ const r=await doCall(env.ESIGN_DO,c+"/"+id,{op:"get",key:c+"/"+id}); return r.value; },

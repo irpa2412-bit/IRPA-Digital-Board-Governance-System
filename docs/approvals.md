@@ -55,3 +55,23 @@ main
 main
 
 - 2026-12-08T12:32:21.129Z — GIS Mapping — RENEW GIS Mapping platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1097#issuecomment-7517020553 — expires 2026-12-11T12:32:21.129Z
+
+- 2026-12-14T08:25:29.788Z — Board Members Portal — RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692261660 — expires 2026-12-17T08:25:29.788Z
+
+- 2026-12-14T08:41:32.877Z — Board Members Portal — RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692617756 — expires 2026-12-17T08:41:32.877Z
+
+- 2026-12-14T08:41:43.461Z — Signature Portal — RENEW Signature Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692632740 — expires 2026-12-17T08:41:43.461Z
+
+- 2026-12-14T08:42:02.290Z — Communication and Media Portal — RENEW Communication and Media Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692639696 — expires 2026-12-17T08:42:02.290Z
+
+- 2026-12-14T08:42:25.170Z — GIS Mapping — RENEW GIS Mapping 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692650858 — expires 2026-12-17T08:42:25.170Z
+
+- 2026-12-14T08:42:44.817Z — Grants Intelligence and Funding Opportunities Portal — RENEW Grants Intelligence and Funding Opportunities Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692658783 — expires 2026-12-17T08:42:44.817Z
+
+- 2026-12-14T08:43:07.888Z — Invitation Portal — RENEW Invitation Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692667159 — expires 2026-12-17T08:43:07.888Z
+
+- 2026-12-14T08:43:30.112Z — Meeting Portal — RENEW Meeting Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692675875 — expires 2026-12-17T08:43:30.112Z
+
+- 2026-12-14T08:43:52.267Z — Members and Employees Portal — RENEW Members and Employees Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692684060 — expires 2026-12-17T08:43:52.267Z
+
+- 2026-12-14T08:44:12.972Z — Signature Portal — RENEW Signature Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692692048 — expires 2026-12-17T08:44:12.972Z

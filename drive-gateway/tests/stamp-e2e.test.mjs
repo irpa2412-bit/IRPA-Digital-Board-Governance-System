@@ -6,8 +6,8 @@ import { makeContext, route } from "../src/router.mjs";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 import { sha256 } from "../src/stampCore.mjs";
 
-const ed = { uid: "stamp-e2e-ed", role: "Executive Director", roles: ["Executive Director"] };
-const nonEd = { uid: "stamp-e2e-secretary", role: "Board Secretary", roles: ["Board Secretary"] };
+const ed = { uid: "stamp-e2e-ed", role: "Executive Director", roles: ["Executive Director"], sessionAuthority:"Executive Director", accessAuthoritySessionId:"ed-session" };
+const nonEd = { uid: "stamp-e2e-secretary", role: "Board Secretary", roles: ["Board Secretary"], sessionAuthority:"Board Secretary", accessAuthoritySessionId:"bs-session" };
 const EAT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} EAT$/;
 
 function stampImage() {
@@ -53,10 +53,12 @@ function setup(user = ed) {
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
     meta,
     storage,
-    verifyUser: async () => user,
+    verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),
+    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director",emailVerified:true,disabled:false};},
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
+  ctx.sessionId=user?.accessAuthoritySessionId||"";
   return { ctx, meta, storage };
 }
 
@@ -98,7 +100,8 @@ function post(path, user = ed, body = {}) {
     method: "POST",
     headers: {
       authorization: "Bearer " + user.uid,
-      "content-type": "application/json"
+      "content-type": "application/json",
+      "x-irpa-access-session": user.accessAuthoritySessionId || "ed-session"
     },
     body: JSON.stringify(body)
   });
@@ -180,7 +183,7 @@ test("non-ED receives 403 on both stamp and remove-stamp routes", async () => {
   ]) {
     const response = await route(post(path, nonEd), state.ctx);
     assert.equal(response.status, 403, path);
-    assert.match((await response.json()).error, /No Executive Director role resolved for this account/);
+    assert.match((await response.json()).error, /current access authority does not permit this action/i);
   }
 });
 

@@ -5,8 +5,8 @@ import { makeContext, route } from "../src/router.mjs";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 import { sha256 } from "../src/stampCore.mjs";
 
-const ed = { uid: "stamp-route-ed", role: "Executive Director", roles: ["Executive Director"] };
-const nonEd = { uid: "stamp-route-secretary", role: "Board Secretary", roles: ["Board Secretary"] };
+const ed = { uid: "stamp-route-ed", role: "Executive Director", roles: ["Executive Director"], sessionAuthority:"Executive Director", accessAuthoritySessionId:"ed-session" };
+const nonEd = { uid: "stamp-route-secretary", role: "Board Secretary", roles: ["Board Secretary"], sessionAuthority:"Board Secretary", accessAuthoritySessionId:"bs-session" };
 
 function pngFixture() {
   return new Uint8Array(Buffer.from(
@@ -24,15 +24,17 @@ function setup(user) {
   const storage = memoryStorage();
   const ctx = makeContext({
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
-    meta, storage, verifyUser: async () => user,
+    meta, storage, verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),
+    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director",emailVerified:true,disabled:false};},
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
+  ctx.accessSessionId=user?.accessAuthoritySessionId||"";
   return { ctx, meta, storage };
 }
 async function request(ctx, path, body = {}) {
   return route(new Request("https://gateway.test" + path, {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
+    method: "POST", headers: { "content-type": "application/json", "x-irpa-access-session": ctx.accessSessionId || "ed-session" }, body: JSON.stringify(body)
   }), ctx);
 }
 async function seed({ meta, storage }, bytes) {
@@ -94,6 +96,19 @@ test("non-Executive-Director is refused on stamp and remove routes", async () =>
     const response = await request(state.ctx, path);
     assert.equal(response.status, 403, path);
   }
+});
+
+test("an account holding ED cannot stamp while its selected session is Board Secretary", async () => {
+  const dualRole = {uid:"stamp-route-dual",role:"Executive Director",roles:["Executive Director","Board Secretary"],sessionAuthority:"Board Secretary",accessAuthoritySessionId:"bs-session"};
+  const state = setup(dualRole);
+  const response = await request(state.ctx,"/api/documents/DOC-123/stamp");
+  assert.equal(response.status,403);
+  const body=await response.json();
+  assert.equal(body.code,"ACCESS_AUTHORITY_MISMATCH");
+  const audits=await state.meta.list("stampAudit");
+  assert.equal(audits.length,1);
+  assert.equal(audits[0].action,"STAMP_AUTHORIZATION_DENIED");
+  assert.equal(audits[0].reasonCode,"ACCESS_AUTHORITY_MISMATCH");
 });
 
 test("legacy .doc is refused with the exact conversion message", async () => {

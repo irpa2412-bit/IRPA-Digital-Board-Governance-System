@@ -6,22 +6,25 @@ import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 import { sha256 } from "../src/stampCore.mjs";
 import { PDFDocument } from "pdf-lib";
 
-const ed = { uid: "profile-ed", role: "Executive Director", roles: ["Executive Director"] };
-const nonEd = { uid: "profile-secretary", role: "Board Secretary", roles: ["Board Secretary"] };
+const ed = { uid: "profile-ed", role: "Executive Director", roles: ["Executive Director"], sessionAuthority:"Executive Director", accessAuthoritySessionId:"ed-session" };
+const nonEd = { uid: "profile-secretary", role: "Board Secretary", roles: ["Board Secretary"], sessionAuthority:"Board Secretary", accessAuthoritySessionId:"bs-session" };
 const png = () => new Uint8Array(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL+WQAAAABJRU5ErkJggg==", "base64"));
 const jpeg = () => new Uint8Array([0xff,0xd8,0xff,0xd9]);
 function setup(user, verifyExecutiveDirector) {
   const meta = memoryMeta(), storage = memoryStorage();
   const ctx = makeContext({
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" }, meta, storage,
-    verifyUser: async () => user, ...(verifyExecutiveDirector ? { verifyExecutiveDirector } : {}), now: () => new Date("2026-12-09T05:00:00.000Z"),
+    verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),
+    verifyExecutiveDirector: verifyExecutiveDirector || (async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director",emailVerified:true,disabled:false};}),
+    now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
+  ctx.sessionId=user?.accessAuthoritySessionId||"";
   return { ctx, meta, storage };
 }
 function request(ctx, path, method = "POST", bytes) {
   return route(new Request("https://gateway.test" + path, {
-    method, headers: bytes ? { "content-type": "application/octet-stream" } : {},
+    method, headers: { "x-irpa-access-session": ctx.sessionId || "ed-session", ...(bytes ? { "content-type": "application/octet-stream" } : {}) },
     body: method === "POST" ? bytes || null : undefined
   }), ctx);
 }
@@ -139,7 +142,9 @@ test("dual-role ED upload succeeds through the Gateway resolver even when the lo
     uid: "profile-dual-role-ed",
     role: "Board Member",
     roles: ["Board Secretary"],
-    emailVerified: true
+    emailVerified: true,
+    sessionAuthority:"Executive Director",
+    accessAuthoritySessionId:"ed-session"
   };
   const state = setup(dualRole, async user => {
     assert.equal(user.uid, dualRole.uid);
@@ -155,6 +160,17 @@ test("dual-role ED upload succeeds through the Gateway resolver even when the lo
   assert.equal(audits[0].action, "UPLOAD_STAMP_IMAGE");
 });
 
+test("dual-role account cannot manage the stamp while its selected session is Board Secretary", async () => {
+  const dualRole={uid:"profile-dual-role-bs",role:"Executive Director",roles:["Executive Director","Board Secretary"],sessionAuthority:"Board Secretary",accessAuthoritySessionId:"bs-session"};
+  const state=setup(dualRole);
+  const response=await request(state.ctx,paths[0][0],"POST",png());
+  assert.equal(response.status,403);
+  const body=await response.json();
+  assert.equal(body.code,"ACCESS_AUTHORITY_MISMATCH");
+  const audits=await state.meta.list("stampAudit");
+  assert.equal(audits.length,1);
+  assert.equal(audits[0].reasonCode,"ACCESS_AUTHORITY_MISMATCH");
+});
 test("stamp route denies a caller when the Gateway resolver does not find Executive Director authority", async () => {
   const state = setup(nonEd, async () => {
     throw Object.assign(new Error("role mismatch"), { status: 403, code: "STAMP_ED_ROLE_REQUIRED" });

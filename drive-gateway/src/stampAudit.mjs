@@ -8,10 +8,12 @@ export function requireExecutiveDirector(user) {
 }
 
 export async function authorizeStampUser(user, ctx) {
-  if (typeof ctx?.verifyExecutiveDirector !== "function") {
-    return resolveExecutiveDirector(user);
-  }
   try {
+    if (typeof ctx?.verifyExecutiveDirector !== "function") {
+      const error = new HttpError(403, "A server-verified Executive Director access session is required.");
+      error.code = "ACCESS_AUTHORITY_REQUIRED";
+      throw error;
+    }
     const resolution = await ctx.verifyExecutiveDirector(user);
     const authorityRole = String(resolution?.authorityRole || "").trim();
     if (normalizeGatewayAuthority(authorityRole) !== "executive director") {
@@ -56,7 +58,9 @@ export async function authorizeStampUser(user, ctx) {
       STAMP_EMAIL_UNVERIFIED: "A verified Firebase identity is required for document stamps.",
       STAMP_AUTH_ACCOUNT_MISSING: "The Firebase account is not eligible to manage document stamps.",
       STAMP_AUTH_STATUS_UNAVAILABLE: "Executive Director identity could not be verified.",
-      STAMP_ED_ROLE_REQUIRED: "No Executive Director role resolved for this account."
+      STAMP_ED_ROLE_REQUIRED: "No Executive Director role resolved for this account.",
+      ACCESS_AUTHORITY_REQUIRED: "Select your access authority first.",
+      ACCESS_AUTHORITY_MISMATCH: "The current access authority does not permit this action."
     };
     const error = new HttpError(status,
       safeMessages[reasonCode] || "Executive Director authorization could not be verified.");

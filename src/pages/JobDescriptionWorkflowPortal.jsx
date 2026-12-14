@@ -1,3 +1,4 @@
+// @role-capability job-description-amendment
 import React,{useEffect,useMemo,useState}from"react";
 import{collection,doc,getDocs,query,where,setDoc,updateDoc,serverTimestamp}from"firebase/firestore";
 import{auth,db}from"../firebase/config";

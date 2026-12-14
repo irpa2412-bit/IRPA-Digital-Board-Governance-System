@@ -19,7 +19,8 @@ const baseContext = () => ({
   mailer: { sendInvitation: async () => ({ ok: true }) },
   clock: () => new Date("2026-12-14T00:00:00.000Z"),
   id: () => "test-id",
-  verifyExecutiveDirector: async () => ({ authorityRole: "Executive Director" })
+  verifyExecutiveDirector: async () => ({ authorityRole: "Executive Director" }),
+  verifyStampSessionAuthority: async () => ({ authorityRole: "Executive Director" })
 });
 
 test("flag-off modules return 404 before context construction", async () => {
@@ -54,6 +55,7 @@ test("flag-on dispatch passes one restricted context with no delete capability",
   assert.equal(typeof received.mailer.sendInvitation, "function");
   assert.equal(typeof received.clock, "function");
   assert.equal(typeof received.id, "function");
+  assert.equal(typeof received.verifyStampSessionAuthority, "function");
   assert.equal("delete" in received.firestore, false);
   assert.equal("delete" in received.storage, false);
 });

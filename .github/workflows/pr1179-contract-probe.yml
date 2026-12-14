@@ -1,0 +1,85 @@
+name: PR 1179 contract probe
+
+on:
+  push:
+    branches: [feat/role-separation]
+    paths:
+      - "drive-gateway/**"
+      - ".github/workflows/pr1179-contract-probe.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr1179-contract-probe
+  cancel-in-progress: false
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Gateway dependencies
+        working-directory: drive-gateway
+        run: npm ci --no-audit --no-fund
+      - name: PDF email-link signing contract suite
+        id: pdf
+        continue-on-error: true
+        working-directory: drive-gateway
+        run: node --test tests/email-signing-contract.test.mjs
+      - name: Existing stamp tests
+        id: stamp
+        continue-on-error: true
+        working-directory: drive-gateway
+        run: node --test tests/stamp-core.test.mjs tests/stamp-routes.test.mjs tests/stamp-e2e.test.mjs tests/stamp-profile-routes.test.mjs tests/document-stamp-routes.test.mjs tests/stamp-audit.test.mjs tests/access-authority-session.test.mjs tests/stamp-session-authority.test.mjs tests/electronic-stamp-router.test.mjs
+      - name: Dispatcher contract tests
+        id: dispatcher
+        continue-on-error: true
+        working-directory: drive-gateway
+        run: node --test tests/feature-module-dispatcher.test.mjs tests/feature-module-route-table.test.mjs
+      - name: Require all contract suites
+        if: always()
+        env:
+          PDF_OUTCOME: ${{ steps.pdf.outcome }}
+          STAMP_OUTCOME: ${{ steps.stamp.outcome }}
+          DISPATCHER_OUTCOME: ${{ steps.dispatcher.outcome }}
+        run: |
+          test "$PDF_OUTCOME" = "success"
+          test "$STAMP_OUTCOME" = "success"
+          test "$DISPATCHER_OUTCOME" = "success"
+
+      - name: Write contract results to a temporary report
+        if: always()
+        env:
+          PDF_OUTCOME: ${{ steps.pdf.outcome }}
+          STAMP_OUTCOME: ${{ steps.stamp.outcome }}
+          DISPATCHER_OUTCOME: ${{ steps.dispatcher.outcome }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const report = {
+            workflow: "pr1179-contract-probe",
+            sourceCommit: process.env.GITHUB_SHA,
+            recordedAt: new Date().toISOString(),
+            suites: {
+              pdfEmailLinkSigningContract: process.env.PDF_OUTCOME || "unknown",
+              existingStampTests: process.env.STAMP_OUTCOME || "unknown",
+              dispatcherContracts: process.env.DISPATCHER_OUTCOME || "unknown"
+            }
+          };
+          fs.writeFileSync(process.env.RUNNER_TEMP + "/pr1179-contract-result.json", JSON.stringify(report, null, 2) + "\n");
+          NODE
+      - name: Upload contract results artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr1179-contract-results
+          path: ${{ runner.temp }}/pr1179-contract-result.json
+          if-no-files-found: error
+          retention-days: 14
