@@ -58,8 +58,6 @@ export function createAccessAuthoritySessionRoute({authenticateFirebaseRequest,v
   if(id&&!await readAccessAuthoritySession(env,uid,id,now().getTime()))return json({ok:false,error:"The access-authority session expired. Refresh the verified authority list and select again.",reasonCode:"ACCESS_AUTHORITY_REQUIRED"},409,corsHeaders(request));
   const sessionId=id||Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,"0")).join("");
   const selectedAt=now().toISOString(),expiresAtMs=now().getTime()+TTL*1000;
-  try{await writeStrongSession(env,uid,sessionId,{uid,sessionId,authorityRole:null,pending:true,selectedAt,expiresAtMs})}
-  catch{return json({ok:false,error:"Strongly consistent access-authority session storage is unavailable.",reasonCode:"ACCESS_AUTHORITY_STORAGE_UNAVAILABLE"},503,corsHeaders(request))}
   let verified;
   try{
    verified=await verifyAuthority(env,claims,registryEntry.title);
