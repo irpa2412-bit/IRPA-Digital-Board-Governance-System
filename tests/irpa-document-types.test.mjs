@@ -20,4 +20,6 @@ test("amounts render in words for TZS and USD with minor units",()=>{
  assert.equal(amountInWords(1250.5,"TZS"),"one thousand two hundred fifty Tanzanian shillings and fifty cents only");
  assert.equal(amountInWords(20,"USD"),"twenty US dollars only");
  assert.throws(()=>amountInWords(-1,"TZS"));
+ assert.equal(amountInWords(1.999,"TZS"),"two Tanzanian shillings only");
+ assert.throws(()=>amountInWords(10,"EUR"));
 });
