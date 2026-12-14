@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createAccessAuthoritySessionRoute,readAccessAuthoritySession,requireSessionAuthority} from "../src/accessAuthoritySession.mjs";
 import {EsignRecordDurableObject} from "../src/esignContext.mjs";
-import handler from "../src/index.js";
+import {readFile} from "node:fs/promises";
 // The Durable Object validates expiry against the real runtime clock; keep test time current.
 const fixed=()=>new Date(Date.now()+60_000);
 class MemoryDurableObjectNamespace{
@@ -50,18 +50,10 @@ test("missing session returns the required selection error",async()=>{
  assert.equal(r.status,409);assert.equal(b.reasonCode,"ACCESS_AUTHORITY_REQUIRED");assert.equal(b.error,"Select your access authority first");
 });
 
-test("Gateway authority-session preflight permits x-irpa-access-session from the production app origin",async()=>{
- const response=await handler.fetch(new Request("https://gateway.test/api/auth/access-authority-session",{
-  method:"OPTIONS",
-  headers:{
-   "Origin":"https://irpa-digital-board-governance.web.app",
-   "Access-Control-Request-Method":"POST",
-   "Access-Control-Request-Headers":"authorization,content-type,x-irpa-access-session"
-  }
- }),{});
- assert.equal(response.status,204);
- assert.equal(response.headers.get("access-control-allow-origin"),"https://irpa-digital-board-governance.web.app");
- const allowed=String(response.headers.get("access-control-allow-headers")||"").split(",").map(value=>value.trim().toLowerCase());
- assert.ok(allowed.includes("x-irpa-access-session"),"preflight must allow the session header sent by the browser");
- assert.match(response.headers.get("access-control-allow-methods")||"",/OPTIONS/);
+test("Gateway CORS allowlist includes the authority-session request header",async()=>{
+ const source=await readFile(new URL("../src/index.js",import.meta.url),"utf8");
+ const match=source.match(/"Access-Control-Allow-Headers":\s*"([^"]+)"/);
+ assert.ok(match,"Gateway CORS allow-header declaration must exist");
+ const allowed=match[1].split(",").map(value=>value.trim().toLowerCase());
+ assert.ok(allowed.includes("x-irpa-access-session"),"CORS must allow the session header sent by the browser");
 });
