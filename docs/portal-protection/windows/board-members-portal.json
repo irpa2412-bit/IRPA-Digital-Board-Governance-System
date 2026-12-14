@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-14T08:25:29.788Z",
-  "expiresAt": "2026-12-17T08:25:29.788Z",
-  "lastActivityAt": "2026-12-14T08:25:29.788Z",
+  "openedAt": "2026-12-14T08:25:11Z",
+  "expiresAt": "2026-12-17T08:25:11Z",
+  "lastActivityAt": "2026-12-14T08:25:11Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged.",
@@ -70,6 +70,15 @@
       "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-14T08:25:11Z",
+      "expiresAt": "2026-12-17T08:25:11Z",
+      "actor": "Daniel Mollel",
+      "approvedBy": "Owner written approval received 14 December 2026",
+      "prNumber": 1179,
+      "action": "one-time owner-approved 72-hour repair-window renewal",
+      "description": "Renewed only the Board Members Portal shared src/App.jsx owner window named by PR #1179's protection check. Existing scope, gates, lock tests and prohibited-change boundaries are unchanged. Automatic expiry: 2026-12-17T08:25:11Z."
     }
   ],
   "emergencyExpiresAt": null,
