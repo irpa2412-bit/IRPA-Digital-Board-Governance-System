@@ -4403,8 +4403,8 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
 }
 
 
-export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUid,ownerEmail,department,portal,registrationNumber}) {
-  const project=getFirebaseProjectId(env),token=await getFirestoreAdminAccessToken(env);
+export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUid,ownerEmail,department,portal,registrationNumber},{getProjectId=getFirebaseProjectId,getAdminToken=getFirestoreAdminAccessToken,fetchImpl=fetch}={}) {
+  const project=getProjectId(env),token=await getAdminToken(env);
   const specId=String(type||"").replace(/[^A-Z0-9_]/g,"");
   if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(specId)||!Number.isInteger(year)||year<2000||year>9999)throw new Error("Invalid IRPA document type or year.");
   const counterId="IRPA-"+specId+"-"+year;
@@ -4412,10 +4412,10 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
   const code={CASH_RECEIPT:"CR",PURCHASE_ORDER:"PO",PAYMENT_VOUCHER:"PV",REQUEST_FOR_QUOTATION:"RFQ",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DONOR_INVOICE_FUND_REQUEST:"DFR",PETTY_CASH_IMPREST_VOUCHER:"PCV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",DONOR_FINANCIAL_REPORT:"DFRPT",DOCUMENT_REGISTER:"REG"}[specId];
   if(!code)throw new Error("Unsupported IRPA document type.");
   for(let attempt=0;attempt<6;attempt++){
-    const begun=await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:beginTransaction`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
+    const begun=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:beginTransaction`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
     if(!begun.ok)throw new Error("Unable to begin IRPA document issuance transaction.");
     const {transaction}=await begun.json();
-    const read=await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:batchGet`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({documents:[counterName],transaction})});
+    const read=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:batchGet`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({documents:[counterName],transaction})});
     if(!read.ok)throw new Error("Unable to read the IRPA document sequence transactionally.");
     const rows=await read.json(),found=rows.find(x=>x.found)?.found;
     const next=Number(found?.fields?.lastSequence?.integerValue||0)+1;
@@ -4435,7 +4435,7 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
     const counterWrite={update:{name:counterName,fields:{documentType:{stringValue:specId},year:{integerValue:String(year)},lastSequence:{integerValue:String(next)},updatedAt:{timestampValue:issuedAt}}}};
     counterWrite.currentDocument=found?{updateTime:found.updateTime}:{exists:false};
     const writes=[counterWrite,{update:{name:`projects/${project}/databases/(default)/documents/documents/${documentId}`,fields:fieldsToFs(record)},currentDocument:{exists:false}},{update:{name:`projects/${project}/databases/(default)/documents/audit/${auditId}`,fields:fieldsToFs(audit)},currentDocument:{exists:false}}];
-    const committed=await fetch(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:commit`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({transaction,writes})});
+    const committed=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:commit`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({transaction,writes})});
     if(committed.ok)return{...record,verificationToken,amountInWords:fields.amountInWords||null};
     const failure=await committed.json().catch(()=>({}));
     if(committed.status!==409&&failure?.error?.status!=="ABORTED")throw new Error("Atomic IRPA document issuance failed: "+String(failure?.error?.message||committed.status).slice(0,240));
