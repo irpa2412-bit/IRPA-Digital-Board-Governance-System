@@ -22,10 +22,18 @@ test("production minified bundle completes authenticated Create Drive file with 
 
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
-    if (["localhost", "127.0.0.1"].includes(url.hostname)) {
-      return route.continue();
+    const gatewayPath = url.pathname.replace(/^\\/__irpa_gateway/, "");
+    const localFrontendRequest = ["localhost", "127.0.0.1"].includes(url.hostname);
+    const mockedGatewayPaths = new Set([
+      "/api/documents/next-reference",
+      "/api/upload-controlled-document",
+      "/api/upload-controlled-document/register"
+    ]);
+    // Intercept same-origin Gateway proxy calls before allowing local Vite assets
+    // through. Continuing every localhost request first bypasses the mocked API.
+    if (!mockedGatewayPaths.has(gatewayPath)) {
+      return localFrontendRequest ? route.continue() : route.abort();
     }
-    const gatewayPath = url.pathname.replace(/^\/__irpa_gateway/, "");
     if (gatewayPath === "/api/documents/next-reference") {
       gatewayCalls.push({ path: url.pathname, body: route.request().postDataJSON() });
       const authorization = route.request().headers()["authorization"] || "";
