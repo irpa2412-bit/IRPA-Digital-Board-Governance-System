@@ -168,15 +168,17 @@ test("Documents one-time deploy is path-scoped, protected and preserves live rel
 });
 
 
-test("Documents issuance module remains OFF in both Wrangler environments and production deployment verifies OFF",()=>{
+test("Documents issuance is enabled only in production and deployment verifies activation",()=>{
  const root=new URL("../../",import.meta.url);
  const wrangler=fs.readFileSync(new URL("drive-gateway/wrangler.toml",root),"utf8");
  const workflow=fs.readFileSync(new URL(".github/workflows/document-issuance-production-deploy.yml",root),"utf8");
  const trigger=JSON.parse(fs.readFileSync(new URL("docs/probe/document-issuance/deploy-trigger.json",root),"utf8"));
  const lifecycle=fs.readFileSync(new URL("drive-gateway/src/documentLifecycle.mjs",root),"utf8");
- assert.equal((wrangler.match(/DOCUMENT_ISSUANCE_MODULE_ENABLED = "false"/g)||[]).length,2);
- assert.equal(trigger.documentIssuanceModuleEnabled,false);
+ assert.equal((wrangler.match(/DOCUMENT_ISSUANCE_MODULE_ENABLED = "true"/g)||[]).length,1);
+ assert.equal((wrangler.match(/DOCUMENT_ISSUANCE_MODULE_ENABLED = "false"/g)||[]).length,1);
+ assert.equal(trigger.documentIssuanceModuleEnabled,true);
  assert.match(workflow,/documentIssuanceModuleEnabled!==false/);
- assert.match(workflow,/documentIssuanceModuleEnabled===false/);
+ assert.match(workflow,/documentIssuanceModuleEnabled===true/);
+ assert.match(workflow,/DOCUMENT_ISSUANCE_MODULE_ENABLED:true/);
  assert.match(lifecycle,/env\?\.DOCUMENT_ISSUANCE_MODULE_ENABLED!=="true"/);
 });
