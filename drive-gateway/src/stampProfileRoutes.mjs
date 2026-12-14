@@ -74,6 +74,30 @@ async function disable(ctx, user) {
   }
   return json(200, { ok: true, enabled: false, auditId });
 }
+async function setInk(request, ctx, user) {
+  const current = await ctx.meta.get("stampAssets", ASSET_ID);
+  if (!current?.storageId || current.enabled !== true) throw new HttpError(409, "An enabled Executive Director stamp image is required before setting ink colour.");
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  const image = sniffImage(bytes);
+  if (!image.bytes.length || image.bytes.length > 4 * 1024 * 1024) throw new HttpError(413, "Rendered stamp ink image must not exceed 4 MB.");
+  const mode = String(request.headers.get("x-irpa-stamp-ink-mode") || "light-blue");
+  const color = String(request.headers.get("x-irpa-stamp-ink-color") || "#5AA9E6");
+  if (!["light-blue", "original", "custom"].includes(mode) || !/^#[0-9a-f]{6}$/i.test(color)) throw new HttpError(400, "Stamp ink settings are invalid.");
+  const hash = await sha256(image.bytes);
+  const stored = await ctx.storage.put({
+    path: "executive-director-stamp/ink/" + randomHex(16) + "." + image.extension,
+    bytes: image.bytes,
+    contentType: image.contentType,
+    metadata: { purpose: "derived-stamp-ink-image", sourceSha256: current.sha256, sha256: hash, ownerUid: user.uid, inkMode: mode, inkColor: color }
+  });
+  const auditId = await audit(ctx, user, "UPDATE_STAMP_INK", current.sha256 || "", hash);
+  await ctx.meta.update("stampAssets", ASSET_ID, {
+    ...current, inkStorageId: stored.id, inkContentType: image.contentType,
+    inkSha256: hash, inkMode: mode, inkColor: color,
+    inkUpdatedBy: user.uid, inkUpdatedAt: ctx.now().toISOString()
+  });
+  return json(200, { ok: true, mode, color, sha256: hash, auditId });
+}
 async function getImage(ctx) {
   const current = await ctx.meta.get("stampAssets", ASSET_ID);
   if (!current?.storageId) throw new HttpError(404, "Executive Director stamp image not found.");
@@ -87,7 +111,9 @@ async function getImage(ctx) {
     "cache-control": "no-store, private",
     "x-content-type-options": "nosniff",
     "x-irpa-stamp-enabled": current.enabled === true ? "true" : "false",
-    "x-irpa-stamp-sha256": hash
+    "x-irpa-stamp-sha256": hash,
+    "x-irpa-stamp-ink-mode": current.inkMode || "light-blue",
+    "x-irpa-stamp-ink-color": current.inkColor || "#5AA9E6"
   }});
 }
 async function remove(ctx, user) {
@@ -111,6 +137,7 @@ export async function routeStampProfileRequest(request, ctx) {
   const { pathname } = new URL(request.url);
   const routes = new Map([
     ["/api/admin-profile/upload-stamp-image", "upload"],
+    ["/api/admin-profile/set-stamp-ink", "ink"],
     ["/api/admin-profile/disable-stamp-image", "disable"],
     ["/api/admin-profile/stamp-image", "get"],
     ["/api/admin-profile/remove-stamp-image", "remove"]
@@ -121,6 +148,7 @@ export async function routeStampProfileRequest(request, ctx) {
   if (request.method !== expected) throw new HttpError(405, "Method not allowed.");
   const user = await authorizeStampUser(await requireUser(request, ctx), ctx);
   if (action === "upload") return upload(request, ctx, user);
+  if (action === "ink") return setInk(request, ctx, user);
   if (action === "disable") return disable(ctx, user);
   if (action === "get") return getImage(ctx);
   return remove(ctx, user);
