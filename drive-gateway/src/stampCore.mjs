@@ -1,4 +1,4 @@
-import { PDFDocument } from "pdf-lib";
+import { PDFDocument, degrees } from "pdf-lib";
 import JSZip from "jszip";
 import { validateDocxPackage } from "./docxSigning.mjs";
 import { getPdfFieldBox } from "./pdf.mjs";
@@ -51,8 +51,12 @@ export async function stampPdf(input, stampImage, placement = {}) {
   if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0 || x < 0 || y < 0 || x + width > pageWidth || y + height > pageHeight) {
     throw new Error("Stamp placement is outside the selected PDF page.");
   }
+  const rotation = Number(placement.rotation ?? 0);
+  const opacity = Number(placement.opacity ?? 1);
+  if (!Number.isFinite(rotation) || Math.abs(rotation) > 3600) throw new Error("Stamp rotation must be a finite angle between -3600 and 3600 degrees.");
+  if (!Number.isFinite(opacity) || opacity < 0 || opacity > 1) throw new Error("Stamp opacity must be between 0 and 1.");
   const embedded = image.extension === "png" ? await pdf.embedPng(image.bytes) : await pdf.embedJpg(image.bytes);
-  page.drawImage(embedded, { x, y, width, height });
+  page.drawImage(embedded, { x, y, width, height, rotate: degrees(rotation), opacity });
   return pdf.save();
 }
 
