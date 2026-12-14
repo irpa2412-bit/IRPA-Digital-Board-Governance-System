@@ -35,10 +35,9 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
   window.addEventListener("focus",verifySession);
   return()=>{active=false;window.removeEventListener("focus",verifySession)};
  },[selectedAuthority,uid]);
- const roles=roleValues(selectedAuthority,profile?.role,profile?.roles,profile?.assignedRoles,employee?.role,employee?.roles,employee?.assignedRoles);
- const isExecutive=String(selectedAuthority||"").trim()==="Executive Director"&&roles.includes("Executive Director");
- const canEmployee=admin||isExecutive||roles.some(r=>["Director Finance and Administration","Director of Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"].includes(r));
- const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
+ const roles=roleValues(selectedAuthority);
+ const canEmployee=admin||authorityHasCapability(selectedAuthority,"employee-records-admin");
+ const canBoard=admin||authorityHasCapability(selectedAuthority,"board-records-admin");
  const permitted=canEmployee||canBoard;
  const stampApi=async(action,{method="POST",body=null,contentType="application/octet-stream"}={})=>{
    const started=performance.now();
