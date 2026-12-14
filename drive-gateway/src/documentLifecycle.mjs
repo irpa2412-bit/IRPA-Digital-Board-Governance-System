@@ -211,7 +211,7 @@ export function createDocumentLifecycleRouter(deps) {
         if(fields[key]!==undefined){
           const value=clean(fields[key]);
           const parsed=new Date(value+"T00:00:00.000Z");
-          if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)||Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==value)return deps.json({ok:false,error:"Invalid date value for "+key+"."},400,deps.corsHeaders(request));
+          if(value.length!==10||Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==value)return deps.json({ok:false,error:"Invalid date value for "+key+"."},400,deps.corsHeaders(request));
           fields[key]=value;
         }
       }
