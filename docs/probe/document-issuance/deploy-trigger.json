@@ -9,9 +9,5 @@
   "productionDataMutation": false,
   "gatewayAndFrontendRollbackRequired": true,
   "documentIssuanceModuleEnabled": true,
-fix/documents-merge-trigger-authorization-20261214
-  "releaseRequestId": "PR1191-960b895f-20261214-merge-safe-retry5"
-
   "releaseRequestId": "PR1191-960b895f-PR1205-7b0a83a4-20261214-live-release"
-main
 }
