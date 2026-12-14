@@ -1022,8 +1022,7 @@ useEffect(()=>{
         const adminEmployeeAuthorized=Boolean(adminEmployee)&&(["active","activated"].includes(String(adminEmployee?.status||"").trim().toLowerCase())||String(adminEmployee?.employmentStatus||"").trim().toLowerCase()==="active"||String(adminEmployee?.registrationStatus||"").trim().toLowerCase()==="activated");
         const adminAuditorAuthorized=Boolean(adminAuditor)&&adminAuditor.active!==false&&(["active","activated"].includes(String(adminAuditor?.status||"").trim().toLowerCase())||String(adminAuditor?.registrationStatus||"").trim().toLowerCase()==="activated"||adminAuditor.accountActivated===true);
         const verifiedProfile=adminMemberAuthorized?resolvedMember:null,verifiedEmployee=adminEmployeeAuthorized?adminEmployee:null,verifiedAuditor=adminAuditorAuthorized?adminAuditor:null;
-        const claimsProfile={roles:serverRoles};
-        const assignedRoles=[...new Set([...resolveLoginCategories(verifiedProfile,verifiedEmployee,false),...resolveLoginCategories(claimsProfile,null,false),...resolveLoginCategories(adminDirect,null,false),"Administrator"].filter(role=>String(role||"").trim()))];
+        const assignedRoles=["Administrator"];
         setEmployee(verifiedEmployee);
         if(verifiedAuditor)setProfile(prev=>({...prev,...verifiedAuditor}));
         setProfile({... (verifiedProfile||verifiedEmployee||verifiedAuditor||adminDirect||{}),uid:u.uid,email:u.email||resolvedMember?.email||adminEmployee?.email||adminDirect?.email||"",role:assignedRoles[0]||"Administrator",roles:assignedRoles,serverAuthorizedRoles:serverRoles,authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],administratorAvailable:true,authorizationType:"administrator",enrollmentType:verifiedAuditor&&!verifiedProfile&&!verifiedEmployee?"auditor":verifiedEmployee&&!verifiedProfile?"employee":"member",identityResolution:loginContext?.identityResolution||null});
