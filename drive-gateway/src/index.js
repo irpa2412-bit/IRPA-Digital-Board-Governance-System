@@ -1,3 +1,4 @@
+// @role-capability generic-signing-and-email-link
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
