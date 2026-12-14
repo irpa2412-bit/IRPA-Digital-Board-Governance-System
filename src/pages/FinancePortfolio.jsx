@@ -6,7 +6,7 @@ import FinanceAccountingEngine from"../components/FinanceAccountingEngine";
 import FinanceTechnologyOperations from"../components/FinanceTechnologyOperations";
 import DonorFunderRelations from"../components/DonorFunderRelations";
 import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
-import IrpaDocumentIssueWorkspace from "../components/IrpaDocumentIssueWorkspace";
+import IrpaDocumentIssueWorkspace from "../documents/IrpaDocumentIssueWorkspace";
 const REGISTERS=[
 {id:"budgets",label:"Budgets",collection:COLLECTIONS.financeBudgets,stages:["Draft","Submitted for Board Approval","Board Approved","Active","Closed"]},
 {id:"transactions",label:"Transactions",collection:COLLECTIONS.financeTransactions,stages:["Draft","Pending Approval","Approved","Posted","Reconciled"]},
