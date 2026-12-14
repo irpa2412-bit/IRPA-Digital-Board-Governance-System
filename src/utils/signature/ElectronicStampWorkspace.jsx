@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { getIdToken } from "firebase/auth";
-import { auth } from "../firebase/config";
-import { getGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
-import { getAccessAuthoritySession } from "../firebase/data";
+import { auth } from "../../firebase/config";
+import { getGoogleDriveGatewayUrl } from "../../firebase/gatewayUrl";
+import { getAccessAuthoritySession } from "../../firebase/data";
 
 const clean = value => String(value ?? "").trim();
 const requestId = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
