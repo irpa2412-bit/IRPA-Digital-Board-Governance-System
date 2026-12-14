@@ -265,26 +265,29 @@ export function createDocumentLifecycleRouter(deps) {
       if(fields.periodStart&&fields.periodEnd&&fields.periodEnd<fields.periodStart)return deps.json({ok:false,error:"The reporting period end date cannot precede its start date."},400,deps.corsHeaders(request));
       const classification=fields.classification===undefined?"Internal":clean(fields.classification);
       if(!CLASSIFICATIONS.has(classification))return deps.json({ok:false,error:"Invalid document classification."},400,deps.corsHeaders(request));
-      const linkedSource={
-        REQUEST_FOR_QUOTATION:{field:"procurementRequestReference",type:"PROCUREMENT_REQUEST"},
-        PURCHASE_ORDER:{field:"requestForQuotationReference",type:"REQUEST_FOR_QUOTATION"},
-        GOODS_SERVICES_RECEIVED_NOTE:{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},
-        DELIVERY_NOTE:{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},
-        INVOICE:{field:"deliveryNoteReference",type:"DELIVERY_NOTE"},
-        PAYMENT_VOUCHER:{field:"invoiceReference",type:"INVOICE"},
-        CASH_RECEIPT:{field:"donorFundRequestReference",type:"DONOR_INVOICE_FUND_REQUEST"}
-      }[type];
-      if(linkedSource){
-        if(typeof deps.findIrpaDocumentByReference!=="function")return deps.json({ok:false,error:"Linked document verification is not configured."},503,deps.corsHeaders(request));
+      const linkedSources={
+        REQUEST_FOR_QUOTATION:[{field:"procurementRequestReference",type:"PROCUREMENT_REQUEST"}],
+        PURCHASE_ORDER:[{field:"requestForQuotationReference",type:"REQUEST_FOR_QUOTATION"}],
+        GOODS_SERVICES_RECEIVED_NOTE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"}],
+        DELIVERY_NOTE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"}],
+        INVOICE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},{field:"deliveryNoteReference",type:"DELIVERY_NOTE"}],
+        PAYMENT_VOUCHER:[{field:"goodsReceivedNoteReference",type:"GOODS_SERVICES_RECEIVED_NOTE"},{field:"invoiceReference",type:"INVOICE"}],
+        CASH_RECEIPT:[{field:"donorFundRequestReference",type:"DONOR_INVOICE_FUND_REQUEST"}]
+      }[type]||[];
+      if(linkedSources.length&&typeof deps.findIrpaDocumentByReference!=="function")return deps.json({ok:false,error:"Linked document verification is not configured."},503,deps.corsHeaders(request));
+      for(const linkedSource of linkedSources){
         const source=await deps.findIrpaDocumentByReference(env,fields[linkedSource.field]);
-        if(!source)return deps.json({ok:false,error:"The linked source document reference was not found."},404,deps.corsHeaders(request));
-        if(clean(source.documentType)!==linkedSource.type)return deps.json({ok:false,error:"The linked source reference is not the required preceding document type."},409,deps.corsHeaders(request));
+        if(!source)return deps.json({ok:false,error:"The linked source document reference was not found: "+linkedSource.field+"."},404,deps.corsHeaders(request));
+        if(clean(source.documentType)!==linkedSource.type)return deps.json({ok:false,error:"The linked source reference is not the required preceding document type: "+linkedSource.field+"."},409,deps.corsHeaders(request));
         if(!canRead(identity,source).allowed)return deps.json({ok:false,error:"Access to the linked source document is required."},403,deps.corsHeaders(request));
         const sourceReady=source.issuanceStatus?clean(source.issuanceStatus)==="ISSUED":["ISSUED","WORKING","PENDING_SIGNATURE","SIGNED","POST_SIGNATURE","FINAL_ARCHIVE"].includes(clean(source.status));
         if(!sourceReady)return deps.json({ok:false,error:"The linked source document is not in an eligible workflow state."},409,deps.corsHeaders(request));
-        fields.linkedSourceDocumentId=source.documentId;
-        fields.linkedSourceDocumentType=source.documentType;
-        fields.linkedSourceDocumentReference=source.reference;
+        fields.linkedSourceDocumentIds??=[];
+        fields.linkedSourceDocumentIds.push(source.documentId);
+        fields.linkedSourceDocumentTypes??=[];
+        fields.linkedSourceDocumentTypes.push(source.documentType);
+        fields.linkedSourceDocumentReferences??=[];
+        fields.linkedSourceDocumentReferences.push(source.reference);
       }
       for(const moneyKey of ["amount","estimatedAmount","taxAmount"]){
         if(fields[moneyKey]!==undefined){
