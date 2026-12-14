@@ -1,19 +1,47 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,formatDocumentReference,amountInWords,documentPortalFor} from "../src/documents/irpaDocumentTypes.mjs";
-test("ten document types have unique type-specific codes and portal assignments",()=>{
- assert.equal(Object.keys(IRPA_DOCUMENT_TYPES).length,10);
- assert.equal(new Set(Object.values(IRPA_DOCUMENT_TYPES).map(x=>x.code)).size,10);
+import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed} from "../src/documents/irpaDocumentTypes.mjs";
+test("thirteen document types have unique type-specific codes and portal assignments",()=>{
+ assert.equal(Object.keys(IRPA_DOCUMENT_TYPES).length,13);
+ assert.equal(new Set(Object.values(IRPA_DOCUMENT_TYPES).map(x=>x.code)).size,13);
  for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){assert.ok(spec.label);assert.ok(spec.fields.length);assert.ok(spec.portal);assert.equal(documentPortalFor(type),spec.portal);}
+});
+test("new procurement request, delivery note and invoice types have their assigned destinations",()=>{
+ assert.equal(documentPortalFor("PROCUREMENT_REQUEST"),"All IRPA Profiles");
+ assert.equal(documentPortalFor("REQUEST_FOR_QUOTATION"),"All IRPA Profiles");
+ assert.equal(documentPortalFor("DELIVERY_NOTE"),"Procurement Portal");
+ assert.equal(documentPortalFor("INVOICE"),"Finance Portfolio");
+});
+test("all-profile forms require an active IRPA identity but no selected departmental authority",()=>{
+ const active={uid:"member-1",roles:[],department:"Community Development"};
+ assert.equal(documentIssueAllowed(active,null,"PROCUREMENT_REQUEST"),true);
+ assert.equal(documentIssueAllowed(active,null,"REQUEST_FOR_QUOTATION"),true);
+ assert.equal(documentIssueAllowed({...active,uid:""},null,"PROCUREMENT_REQUEST"),false);
+});
+test("finance and procurement forms are limited to their assigned active authority",()=>{
+ const finance={uid:"finance-1",roles:[],department:"Finance & Administration",unit:"Finance Unit"};
+ const procurement={uid:"procurement-1",roles:[],department:"Finance & Administration",unit:"Procurement Unit"};
+ assert.equal(documentIssueAllowed(finance,null,"PAYMENT_VOUCHER"),true);
+ assert.equal(documentIssueAllowed(finance,null,"INVOICE"),true);
+ assert.equal(documentIssueAllowed(finance,null,"DELIVERY_NOTE"),false);
+ assert.equal(documentIssueAllowed(procurement,null,"PURCHASE_ORDER"),true);
+ assert.equal(documentIssueAllowed(procurement,null,"DELIVERY_NOTE"),true);
+ assert.equal(documentIssueAllowed(procurement,null,"CASH_RECEIPT"),false);
+ assert.equal(documentIssueAllowed({uid:"ed-1"}, {authorityRole:"Executive Director"},"PAYMENT_VOUCHER"),true);
 });
 test("type-specific references are year-scoped and six-digit sequential identifiers",()=>{
  assert.equal(formatDocumentReference("PURCHASE_ORDER",2026,1),"IRPA-PO-2026-000001");
  assert.equal(formatDocumentReference("CASH_RECEIPT",2026,42),"IRPA-CR-2026-000042");
+ assert.equal(formatDocumentReference("PROCUREMENT_REQUEST",2026,1),"IRPA-PRQ-2026-000001");
+ assert.equal(formatDocumentReference("DELIVERY_NOTE",2026,1),"IRPA-DN-2026-000001");
+ assert.equal(formatDocumentReference("INVOICE",2026,1),"IRPA-INV-2026-000001");
  assert.throws(()=>formatDocumentReference("UNKNOWN",2026,1));
 });
-test("registration number is the approved NGO registration number",()=>{for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){assert.equal(spec.registration?IRPA_REGISTRATION_NUMBER:null,spec.registration? "00NGO/R/5491":null);}});
+test("registration number is the approved NGO registration number",()=>{
+ for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){assert.equal(spec.registration?IRPA_REGISTRATION_NUMBER:null,spec.registration?"00NGO/R/5491":null);}
+});
 test("procurement and donor workflows retain required linked-record order",()=>{
- assert.deepEqual(IRPA_WORKFLOWS.procurement,["REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","PAYMENT_VOUCHER"]);
+ assert.deepEqual(IRPA_WORKFLOWS.procurement,["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","INVOICE","PAYMENT_VOUCHER"]);
  assert.deepEqual(IRPA_WORKFLOWS.donorFunding,["DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT"]);
 });
 test("amounts render in words for TZS and USD with minor units",()=>{
