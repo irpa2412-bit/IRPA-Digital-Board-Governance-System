@@ -58,6 +58,7 @@ for (const fixture of fixtures) {
       : fixture.label === "director" ? ["Executive Director"]
       : fixture.label === "staff" ? ["Programme Officer"] : [];
     await mockAccessAuthoritySession(page, authorityRegistry.filter(authority => authorityTitles.includes(authority.title)));
+    await page.route("**/api/invitations/session-state", route => route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,session:null})}));
     await page.goto("/");
     await page.locator('.auth-card input[type="email"]').fill(fixture.email);
     await page.locator('.auth-card input[type="password"]').fill(fixture.password);
