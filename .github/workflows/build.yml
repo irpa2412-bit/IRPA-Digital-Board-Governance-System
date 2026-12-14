@@ -62,6 +62,8 @@ jobs:
         run: npm install
       - name: PWA install/offline contract tests
         run: node --test tests/pwa-install-offline.test.mjs
+      - name: Cloudflare frontend deployment asset URL contract tests
+        run: node --test tests/cloudflare-frontend-asset-versioning.test.mjs
       - name: PCU governance engine unit tests
         run: npm run test:pcu-engine
       - name: Executive Director stamp upload UI and Gateway route regression
