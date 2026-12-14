@@ -60,7 +60,7 @@ test("flag-on dispatch passes one restricted context with no delete capability",
 
 test("a module cannot access a Firestore collection outside its declaration", async () => {
   const context = createRestrictedFeatureModuleContext("word-signing", baseContext());
-  await assert.rejects(() => context.firestore.get("members", "uid-1"), error => error.code === "FEATURE_MODULE_COLLECTION_FORBIDDEN" && error.status === 403);
+  assert.throws(() => context.firestore.get("members", "uid-1"), error => error.code === "FEATURE_MODULE_COLLECTION_FORBIDDEN" && error.status === 403);
   assert.deepEqual(await context.firestore.get("wordSigning_envelopes", "env-1"), { collection: "wordSigning_envelopes", id: "env-1" });
 });
 
