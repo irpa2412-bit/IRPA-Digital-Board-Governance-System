@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
 const fixture = {
   email: "irpa-browser-fixture-multi-role@example.test",
@@ -47,6 +48,7 @@ const stampPng = Buffer.from(
 );
 
 async function signInAsExecutiveDirector(page) {
+  await mockAccessAuthoritySession(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   await page.locator('.auth-card input[type="email"]').fill(fixture.email);
