@@ -1,0 +1,22 @@
+# IRPA-DBGS Work Ledger
+
+This file was not present on `main` when the authorised queue began on 2026-12-14. It is being established in the first queue PR.
+
+| Queue item | PR | Status | Merge commit | Worker version ID | Next |
+|---|---:|---|---|---|---|
+| INK — light-blue stamp ink | Pending | In progress on `feat/stamp-light-blue-ink`; implementation and required suites being prepared | Pending | Pending | B1 — non-destructive PDF stamp module |
+| B1 — versioned PDF stamp module | Pending | Not started | Pending | Pending | B2 — DOCX stamp module |
+| B2 — Word stamp module | Pending | Not started | Pending | Pending | PR-C — Signature Portal stamp UI |
+| PR-C — Signature Portal stamp UI | Pending | Not started | Pending | Pending | PR-A — dedicated Word signing |
+| PR-A — Word signing workflow | Pending | Not started | Pending | Pending | FLAG PR — prepare only, do not merge |
+| FLAG PR — module enablement | Pending | Not started; must remain unmerged and flags OFF | N/A | N/A | Await explicit owner approval |
+
+## Standing invariants
+
+- No Firestore rules deployment; rules changes are diff-only.
+- No secrets read or changed; no variable changes except pipeline-managed `GIT_SHA`.
+- No record deletion. Stamp and Word modules expose no delete capability.
+- No changes to PDF email-link signing, removed review gate, link rules, completion, or My Documents delivery.
+- All feature flags remain OFF. No paid or third-party services.
+- Existing TRIAL fixtures remain untouched.
+- Stamp authority is enforced server-side by importing the corrected ED check; modules must not duplicate role logic.
