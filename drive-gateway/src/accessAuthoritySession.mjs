@@ -85,9 +85,19 @@ export async function requireSessionAuthority({env,user,expectedRole,sessionId,n
  return session;
 }
 
-export async function requireSessionCapability({env,user,sessionId,capability,now=Date.now()}){
+export async function requireSessionCapability({env,user,sessionId,capability,verifyAuthority,now=Date.now()}){
  const session=await readAccessAuthoritySession(env,user?.uid,sessionId,now);
  if(!session){const error=new HttpError(403,"Select your access authority first.");error.code="ACCESS_AUTHORITY_REQUIRED";throw error;}
+ if(typeof verifyAuthority!=="function"){
+  const error=new HttpError(503,"Current authority verification is unavailable.");error.code="ACCESS_AUTHORITY_RESOLUTION_FAILED";throw error;
+ }
+ let current;
+ try{current=await verifyAuthority(session.authorityRole)}catch{
+  const error=new HttpError(403,"The selected authority is no longer held by this authenticated account.");error.code="ACCESS_AUTHORITY_STALE";throw error;
+ }
+ if(!current?.verified||current.authorityRole!==session.authorityRole){
+  const error=new HttpError(403,"The selected authority is no longer held by this authenticated account.");error.code="ACCESS_AUTHORITY_STALE";throw error;
+ }
  if(!authorityHasCapability(session.authorityRole,capability)){
   const error=new HttpError(403,"The selected access authority does not have the required capability.");
   error.code="ACCESS_AUTHORITY_CAPABILITY_REQUIRED";
