@@ -207,6 +207,17 @@ export function createDocumentLifecycleRouter(deps) {
         if(value===undefined||value===null||String(value).trim()==="")return deps.json({ok:false,error:"Required field missing: "+key},400,deps.corsHeaders(request));
         fields[key]=typeof value==="string"?value.trim():value;
       }
+      for(const key of ["date","closingDate","retirementDate","periodStart","periodEnd"]){
+        if(fields[key]!==undefined){
+          const value=clean(fields[key]);
+          const parsed=new Date(value+"T00:00:00.000Z");
+          if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)||Number.isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==value)return deps.json({ok:false,error:"Invalid date value for "+key+"."},400,deps.corsHeaders(request));
+          fields[key]=value;
+        }
+      }
+      if(fields.periodStart&&fields.periodEnd&&fields.periodEnd<fields.periodStart)return deps.json({ok:false,error:"The reporting period end date cannot precede its start date."},400,deps.corsHeaders(request));
+      const classification=fields.classification===undefined?"Internal":clean(fields.classification);
+      if(!CLASSIFICATIONS.has(classification))return deps.json({ok:false,error:"Invalid document classification."},400,deps.corsHeaders(request));
       const linkedSource={
         PURCHASE_ORDER:{field:"requestForQuotationReference",type:"REQUEST_FOR_QUOTATION"},
         GOODS_SERVICES_RECEIVED_NOTE:{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},
@@ -226,7 +237,8 @@ export function createDocumentLifecycleRouter(deps) {
         fields.linkedSourceDocumentReference=source.reference;
       }
       const amount=fields.amount===undefined?null:Number(fields.amount);
-      if(fields.amount!==undefined&&(!Number.isFinite(amount)||amount<0))return deps.json({ok:false,error:"Amount must be a valid non-negative number."},400,deps.corsHeaders(request));
+      if(fields.amount!==undefined&&(!Number.isFinite(amount)||amount<0||amount>999999999999.99))return deps.json({ok:false,error:"Amount must be a valid non-negative monetary value."},400,deps.corsHeaders(request));
+      if(amount!==null)fields.amount=amount;
       const currency=clean(fields.currency||"TZS").toUpperCase();
       let words=null;
       if(amount!==null){try{words=amountInWords(amount,currency);}catch(error){return deps.json({ok:false,error:error.message},400,deps.corsHeaders(request));}}
@@ -239,10 +251,11 @@ export function createDocumentLifecycleRouter(deps) {
         (spec.department==="Administration"&&normalizedRoles.some(role=>["administrator","document registrar","records officer"].includes(role)));
       if(!roleAllowed)return deps.json({ok:false,error:"An active role in the responsible document unit is required to issue this form.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       const policyIdentity={...identity,roles:[...(identity.roles||[]),...(spec.department==="Finance"?["finance"]:spec.department==="Procurement"?["procurement"]:["administrator"])]};
-      const policy=canUpload(policyIdentity,{classification:"Internal",documentType:spec.department==="Administration"?"Administrative":spec.department,archiveCategory,contentType:"application/pdf"});
+      const policy=canUpload(policyIdentity,{classification,documentType:spec.department==="Administration"?"Administrative":spec.department,archiveCategory,contentType:"application/pdf"});
       if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       if(typeof deps.issueIrpaDocument!=="function")return deps.json({ok:false,error:"Atomic IRPA document issuance is not configured."},503,deps.corsHeaders(request));
       fields.currency=currency;
+      fields.classification=classification;
       if(words)fields.amountInWords=words;
       const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification:"Internal",archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null});
       return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus},201,deps.corsHeaders(request));
