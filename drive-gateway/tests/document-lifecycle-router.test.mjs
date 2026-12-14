@@ -445,10 +445,10 @@ test("public QR verification rejects unknown tokens without disclosing document 
 });
 
 
-test("Finance and Procurement department users cannot issue typed IRPA forms; Executive Director authority is required",async()=>{
+test("Finance authority cannot issue governance register forms",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"};
  const router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant",receivedBy:"Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"DOCUMENT_REGISTER",fields:{date:"2026-12-14",title:"Register entry",documentType:"Policy",classification:"Internal",custodian:"Records"}}),env);
  assert.equal(response.status,403);
  assert.equal(state.writes.length,0);
 });
