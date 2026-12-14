@@ -595,7 +595,18 @@ async function createFeatureModuleContext(moduleName, env) {
     }),
     clock: () => new Date(),
     id: () => crypto.randomUUID(),
-    verifyExecutiveDirector: async user => verifyGatewaySigningAuthority(env, user, "Executive Director")
+    verifyExecutiveDirector: async user => {
+      const identity = await assertActiveVerifiedFirebaseIdentity(user, uid => getFirebaseAuthUserByUid(env, uid));
+      const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
+      return { ...identity, ...authority };
+    },
+    verifyStampSessionAuthority: async (user, sessionId) => {
+      try {
+        return await readAccessAuthoritySession(env, user?.uid, sessionId);
+      } catch {
+        return null;
+      }
+    }
   });
 }
 
