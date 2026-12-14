@@ -88,3 +88,12 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 - The `d554185` App change was comment-only. The substantive access-gate symbol binding and ED/Board Secretary office descriptions were introduced in earlier commits. The repair-window renewals were owner-approved on 14 Dec 2026.
 - Meeting Portal isolation guard fails by design on role-separation PRs because they change non-meeting paths; it is not a required check. The guard was not weakened, disabled or bypassed, and no Meeting Portal source file was changed by #1179.
 - The document-pathway V2 release value reported by production health is separate from the feature-module flags; this follow-up does not enable any feature-module flag.
+
+## 2026-12-14 — PR #1183 merge and stamp upload UI defect
+
+- PR [#1183](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1183) was merged at **2026-12-14T10:49:16Z**. Merge commit: `850c3c8183f938088c753ca1bfe8b8bfee37579c`.
+- Authenticated-browser run [#49264641440](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49264641440) completed with **27 failed and 54 passed**. The Administrative Directory category tests passed. The stamp upload panel failed because `manageStamp()` called `saveStampInk(uploadedFile)` although `uploadedFile` was not defined. The upload request and stored-image refresh reached the fixture; the undefined reference prevented the expected success UI.
+- The focused correction is on branch `fix/stamp-upload-undefined-reference-20261214`: commit `e302e590ba3fa8706ce71bf017c91c653e0a5552` removes the redundant undefined-variable call. `loadStampImage()` already persists the derived ink image when the Gateway response does not report a saved ink derivative; if it reports one saved, no second save is needed.
+- Regression coverage is added in commit `c5988ff9d2240e28d22fe1d17ff35383d0712225`: the upload handler must refresh the stored image and must not reference `uploadedFile` or call the separate ink-settings save path.
+- The correction has not yet been merged or deployed. Do not report the stamp panel as fixed in production until the PR checks, merge, frontend deployment, and live build stamp are verified.
+- The stamp-specific production read-only probe and PR-comment step were skipped by the owner's 14 Dec decision. No Gateway CORS allowlist, Firestore rules, secrets, Worker variables, or feature-module flags were changed.

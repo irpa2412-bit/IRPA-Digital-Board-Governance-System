@@ -112,7 +112,6 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        setStampFile(null);
        const refreshed=await loadStampImage();
        if(!refreshed)throw new Error("Upload succeeded, but the stored stamp preview could not be refreshed. Use View stored image and check the displayed error.");
-       await saveStampInk(uploadedFile);
        setStampExists(true);
        setStampEnabled(true);
        setStampMessage("Stamp image uploaded, stored and enabled. Preview refreshed.");
