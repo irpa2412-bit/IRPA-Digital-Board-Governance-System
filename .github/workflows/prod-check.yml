@@ -35,7 +35,7 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require("node:fs");
-          const base = process.env.GATEWAY_URL.replace(/\\/+$/, "");
+          const base = process.env.GATEWAY_URL.replace(/\/+$/, "");
           const expectedCommit = process.env.EXPECTED_WORKER_COMMIT;
           const checks = [];
           async function get(label, path, expectedStatus, validate = () => true) {
@@ -120,12 +120,12 @@ jobs:
             completedAt: new Date().toISOString()
           };
           fs.mkdirSync("docs/probe/prod-check", { recursive: true });
-          fs.writeFileSync("docs/probe/prod-check/result.json", JSON.stringify(result, null, 2) + "\\n");
+          fs.writeFileSync("docs/probe/prod-check/result.json", JSON.stringify(result, null, 2) + "\n");
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            "## Read-only production probe\\n\\n" +
+            "## Read-only production probe\n\n" +
             checks.map(check => "- " + (check.passed ? "PASS" : "FAIL") + ": " + check.name +
-              " (HTTP " + String(check.actualStatus) + ")").join("\\n") +
-            "\\n\\nProduction writes/deletes: 0.\\n");
+              " (HTTP " + String(check.actualStatus) + ")").join("\n") +
+            "\n\nProduction writes/deletes: 0.\n");
           if (failures) process.exitCode = 1;
           NODE
       - name: Commit machine-readable probe result
