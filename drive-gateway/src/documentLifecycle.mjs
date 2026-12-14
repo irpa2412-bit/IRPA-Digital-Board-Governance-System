@@ -1,5 +1,5 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, documentAuthorityAllows } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -241,8 +241,11 @@ export function createDocumentLifecycleRouter(deps) {
       const data=await request.json();
       const type=clean(data.documentType),spec=IRPA_DOCUMENT_TYPES[type];
       if(!spec)return deps.json({ok:false,error:"Unsupported IRPA document type."},400,deps.corsHeaders(request));
-      const authorityDenied=await requireDocumentAuthority("Executive Director","ISSUE",type);
-      if(authorityDenied)return authorityDenied;
+      const authoritySession=typeof deps.getDocumentAuthoritySession==="function"
+        ?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+      if(!documentIssueAllowed(identity,authoritySession,type)){
+        return deps.json({ok:false,error:"The active IRPA profile or selected access authority does not permit issuing this document type.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
+      }
 
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
       const fields={};
@@ -251,7 +254,7 @@ export function createDocumentLifecycleRouter(deps) {
         if(value===undefined||value===null||String(value).trim()==="")return deps.json({ok:false,error:"Required field missing: "+key},400,deps.corsHeaders(request));
         fields[key]=typeof value==="string"?value.trim():value;
       }
-      for(const key of ["date","closingDate","retirementDate","periodStart","periodEnd"]){
+      for(const key of ["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]){
         if(fields[key]!==undefined){
           const value=clean(fields[key]);
           const parsed=new Date(value+"T00:00:00.000Z");
@@ -260,42 +263,62 @@ export function createDocumentLifecycleRouter(deps) {
         }
       }
       if(fields.periodStart&&fields.periodEnd&&fields.periodEnd<fields.periodStart)return deps.json({ok:false,error:"The reporting period end date cannot precede its start date."},400,deps.corsHeaders(request));
-      const classification=fields.classification===undefined?"Internal":clean(fields.classification);
+      const classification=fields.classification===undefined?(spec.issueScope==="ALL_IRPA_USERS"?"Internal":"Confidential"):clean(fields.classification);
       if(!CLASSIFICATIONS.has(classification))return deps.json({ok:false,error:"Invalid document classification."},400,deps.corsHeaders(request));
-      const linkedSource={
-        PURCHASE_ORDER:{field:"requestForQuotationReference",type:"REQUEST_FOR_QUOTATION"},
-        GOODS_SERVICES_RECEIVED_NOTE:{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},
-        PAYMENT_VOUCHER:{field:"goodsReceivedNoteReference",type:"GOODS_SERVICES_RECEIVED_NOTE"},
-        CASH_RECEIPT:{field:"donorFundRequestReference",type:"DONOR_INVOICE_FUND_REQUEST"}
-      }[type];
-      if(linkedSource){
-        if(typeof deps.findIrpaDocumentByReference!=="function")return deps.json({ok:false,error:"Linked document verification is not configured."},503,deps.corsHeaders(request));
+      const linkedSources={
+        REQUEST_FOR_QUOTATION:[{field:"procurementRequestReference",type:"PROCUREMENT_REQUEST"}],
+        PURCHASE_ORDER:[{field:"requestForQuotationReference",type:"REQUEST_FOR_QUOTATION"}],
+        GOODS_SERVICES_RECEIVED_NOTE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"}],
+        DELIVERY_NOTE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"}],
+        INVOICE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},{field:"deliveryNoteReference",type:"DELIVERY_NOTE"}],
+        PAYMENT_VOUCHER:[{field:"goodsReceivedNoteReference",type:"GOODS_SERVICES_RECEIVED_NOTE"},{field:"invoiceReference",type:"INVOICE"}],
+        CASH_RECEIPT:[{field:"donorFundRequestReference",type:"DONOR_INVOICE_FUND_REQUEST"}]
+      }[type]||[];
+      if(linkedSources.length&&typeof deps.findIrpaDocumentByReference!=="function")return deps.json({ok:false,error:"Linked document verification is not configured."},503,deps.corsHeaders(request));
+      for(const linkedSource of linkedSources){
         const source=await deps.findIrpaDocumentByReference(env,fields[linkedSource.field]);
-        if(!source)return deps.json({ok:false,error:"The linked source document reference was not found."},404,deps.corsHeaders(request));
-        if(clean(source.documentType)!==linkedSource.type)return deps.json({ok:false,error:"The linked source reference is not the required preceding document type."},409,deps.corsHeaders(request));
+        if(!source)return deps.json({ok:false,error:"The linked source document reference was not found: "+linkedSource.field+"."},404,deps.corsHeaders(request));
+        if(clean(source.documentType)!==linkedSource.type)return deps.json({ok:false,error:"The linked source reference is not the required preceding document type: "+linkedSource.field+"."},409,deps.corsHeaders(request));
         if(!canRead(identity,source).allowed)return deps.json({ok:false,error:"Access to the linked source document is required."},403,deps.corsHeaders(request));
         const sourceReady=source.issuanceStatus?clean(source.issuanceStatus)==="ISSUED":["ISSUED","WORKING","PENDING_SIGNATURE","SIGNED","POST_SIGNATURE","FINAL_ARCHIVE"].includes(clean(source.status));
         if(!sourceReady)return deps.json({ok:false,error:"The linked source document is not in an eligible workflow state."},409,deps.corsHeaders(request));
-        fields.linkedSourceDocumentId=source.documentId;
-        fields.linkedSourceDocumentType=source.documentType;
-        fields.linkedSourceDocumentReference=source.reference;
+        fields.linkedSourceDocumentIds??=[];
+        fields.linkedSourceDocumentIds.push(source.documentId);
+        fields.linkedSourceDocumentTypes??=[];
+        fields.linkedSourceDocumentTypes.push(source.documentType);
+        fields.linkedSourceDocumentReferences??=[];
+        fields.linkedSourceDocumentReferences.push(source.reference);
+        // Preserve the legacy singular fields for existing single-link consumers.
+        if(!fields.linkedSourceDocumentId){
+          fields.linkedSourceDocumentId=source.documentId;
+          fields.linkedSourceDocumentType=source.documentType;
+          fields.linkedSourceDocumentReference=source.reference;
+        }
       }
-      const amount=fields.amount===undefined?null:Number(fields.amount);
-      if(fields.amount!==undefined&&(!Number.isFinite(amount)||amount<0||amount>999999999999.99))return deps.json({ok:false,error:"Amount must be a valid non-negative monetary value."},400,deps.corsHeaders(request));
-      if(amount!==null)fields.amount=amount;
+      for(const moneyKey of ["amount","estimatedAmount","taxAmount"]){
+        if(fields[moneyKey]!==undefined){
+          const numeric=Number(fields[moneyKey]);
+          if(!Number.isFinite(numeric)||numeric<0||numeric>999999999999.99)return deps.json({ok:false,error:"Amount must be a valid non-negative monetary value: "+moneyKey+"."},400,deps.corsHeaders(request));
+          fields[moneyKey]=numeric;
+        }
+      }
+      const amount=fields.amount===undefined?(fields.estimatedAmount===undefined?null:fields.estimatedAmount):fields.amount;
       const currency=clean(fields.currency||"TZS").toUpperCase();
       if(!["TZS","USD"].includes(currency))return deps.json({ok:false,error:"Currency must be TZS or USD."},400,deps.corsHeaders(request));
       let words=null;
       if(amount!==null){try{words=amountInWords(amount,currency);}catch(error){return deps.json({ok:false,error:error.message},400,deps.corsHeaders(request));}}
       const archiveCategory=spec.department==="Finance"?"Finance Documents":spec.department==="Procurement"?"Procurement Documents":"Governance Documents";
-      const policyIdentity={...identity,roles:[...(identity.roles||[]),...(spec.department==="Finance"?["finance"]:spec.department==="Procurement"?["procurement"]:["administrator"])]};
-      const policy=canUpload(policyIdentity,{classification,documentType:spec.department==="Administration"?"Administrative":spec.department,archiveCategory,contentType:"application/pdf"});
+      // Issuance authorization is checked above against the active identity and
+      // verified access-authority session. Apply upload-format/classification
+      // controls without manufacturing Finance/Procurement roles for the caller.
+      const policy=canUpload(identity,{classification,documentType:"Administrative",archiveCategory:"Administrative Documents",contentType:"application/pdf"});
       if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       if(typeof deps.issueIrpaDocument!=="function")return deps.json({ok:false,error:"Atomic IRPA document issuance is not configured."},503,deps.corsHeaders(request));
       fields.currency=currency;
       fields.classification=classification;
+      fields.authorizedRoles=documentReadRolesForType(type);
       if(words)fields.amountInWords=words;
-      const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification:"Internal",archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null});
+      const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null});
       return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus},201,deps.corsHeaders(request));
     }
 
