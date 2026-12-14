@@ -186,8 +186,8 @@ export function createDocumentLifecycleRouter(deps) {
     const url=new URL(request.url);
     const pathname=url.pathname.replace(/\/+$/,"")||"/";
     const method=request.method;
-    if(pathname==="/api/document-lifecycle/verify"&&method==="GET"){
-      const token=url.searchParams.get("token")||"";
+    if((pathname==="/api/document-lifecycle/verify"||pathname.startsWith("/v/"))&&method==="GET"){
+      const token=pathname.startsWith("/v/")?pathname.slice(3):(url.searchParams.get("token")||"");
       if(typeof deps.verifyIrpaDocument!=="function")return deps.json({ok:false,error:"Public document verification is not configured."},503,deps.corsHeaders(request));
       const result=await deps.verifyIrpaDocument(env,token);
       if(!result)return deps.json({ok:true,valid:false},200,deps.corsHeaders(request));
@@ -245,7 +245,7 @@ export function createDocumentLifecycleRouter(deps) {
       fields.currency=currency;
       if(words)fields.amountInWords=words;
       const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification:"Internal",archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null});
-      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/api/document-lifecycle/verify?token="+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus},201,deps.corsHeaders(request));
+      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus},201,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/attach-issued-pdf"&&method==="POST"){
