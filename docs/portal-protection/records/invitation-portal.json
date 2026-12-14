@@ -89,6 +89,16 @@
       "command": "renew",
       "reason": "documents pathway rebuild, canary verification and rollout",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-14T08:43:07.888Z",
+      "expiresAt": "2026-12-17T08:43:07.888Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Invitation Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692667159",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
