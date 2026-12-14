@@ -43,3 +43,13 @@ export async function requireSessionAuthority({kv,user,expectedRole,sessionId,no
  if(session.authorityRole!==expectedRole){const error=new HttpError(403,"The current access authority does not permit this action.");error.code="ACCESS_AUTHORITY_MISMATCH";throw error;}
  return session;
 }
+
+export function assertOwnerSigningSessionCurrent(expected,current){
+ if(!expected||!current||String(expected.revision||"")!==String(current.revision||"")||
+    String(expected.authorityRole||"")!==String(current.authorityRole||"")){
+  const error=new HttpError(409,"Your access authority changed while this signing screen was open. Reload the signing screen and confirm the current authority before signing.");
+  error.code="ACCESS_AUTHORITY_CHANGED";
+  throw error;
+ }
+ return true;
+}
