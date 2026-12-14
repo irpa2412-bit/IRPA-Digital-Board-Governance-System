@@ -44,11 +44,13 @@ async function pdfFixture() {
 function context(user, meta = memoryMeta(), storage = memoryStorage()) {
   const ctx = makeContext({
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
-    meta, storage, verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),\n    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director"};},
+    meta, storage, verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),
+    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director"};},
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
-  ctx.sessionId=user?.accessAuthoritySessionId||"";\n  return { ctx, meta, storage };
+  ctx.sessionId=user?.accessAuthoritySessionId||"";
+  return { ctx, meta, storage };
 }
 async function call(ctx, method, path, body) {
   const init = { method, headers: { "x-irpa-access-session": ctx.sessionId || "ed-session" } };
