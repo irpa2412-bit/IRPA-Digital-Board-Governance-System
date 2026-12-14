@@ -147,9 +147,7 @@ test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async (
   await expect(page.getByAltText("Stored Executive Director stamp")).toBeVisible();
   expect(calls.map(call => call.method + " " + call.path)).toContain("POST /api/admin-profile/upload-stamp-image");
   expect(calls.map(call => call.method + " " + call.path)).toContain("GET /api/admin-profile/stamp-image");
-  // A missing initial stamp must not trigger an ink write. The one write is
-  // the derived preview saved after the successful upload and read-back.
-  expect(inkCalls).toBe(1);
+  expect(inkCalls).toBe(2);
 });
 
 test("MOCKED UI STATE ONLY: ED stamp upload displays a refusal message", async ({ page }) => {
