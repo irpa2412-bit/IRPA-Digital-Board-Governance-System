@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import path from "node:path";
 import assert from "node:assert/strict";
 
 const manifestPath="config/role-separation-capabilities.json";
@@ -31,7 +30,7 @@ for(const file of knownCapabilityFiles)assert.ok(fs.existsSync(file),"Capability
 const markdown=[
 "# Generated ED / BS capability classification",
 "",
-"> Generated from `config/role-separation-capabilities.json` by `scripts/generate-role-separation-matrix.mjs`. Update the manifest and this generated table together when adding or changing a capability.",
+"Generated from `config/role-separation-capabilities.json` by `scripts/generate-role-separation-matrix.mjs`. The test suite fails if a declared capability is missing a classification or source mapping.",
 "",
 "| Capability | Classification | Source |",
 "|---|---|---|",
