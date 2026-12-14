@@ -14,7 +14,7 @@ The dispatcher creates one context only after a module's flag is enabled. It wra
   - `wordSigning_audit` — read, list, create, update
 - Storage paths:
   - Write: `word-signing/versions/*`
-  - Read: none
+  - Read: `word-signing/versions/*`
 - Capabilities:
   - `authenticate(request)`: existing Gateway Firebase token verification and activated-user check.
   - `verifyExecutiveDirector(user)`: existing Gateway member/employee authority resolver, available for workflows that require ED authority.
@@ -34,7 +34,7 @@ The dispatcher creates one context only after a module's flag is enabled. It wra
   - `stampVersions_versions` — read, list, create, update
   - `stampVersions_audit` — read, list, create, update
 - Storage paths:
-  - Read: `executive-director-stamp/images/*` (existing Executive Director stamp image objects only; caller must supply the stored object ID)
+  - Read: `electronic-stamp/versions/*` and `executive-director-stamp/images/*` (existing Executive Director stamp image objects only; caller must supply the stored object ID)
   - Write: `electronic-stamp/versions/*`
 - Capabilities:
   - `authenticate(request)`: existing Gateway Firebase token verification and activated-user check.
