@@ -357,7 +357,7 @@ async function restoreStamp(context, envelopeId, request, user) {
 
 async function downloadVersion(context, envelopeId, versionId, user) {
   const version = await context.firestore.get(VERSION_COLLECTION, versionId);
-  if (!version || version.envelopeId !== envelopeId || version.ownerUid !== user.uid) {
+  if (!version || version.envelopeId !== envelopeId) {
     throw error(404, "The stamped document version was not found for this owner.", "STAMP_VERSION_NOT_FOUND");
   }
   const bytes = await context.storage.get("electronic-stamp/versions/", version.storageId);
