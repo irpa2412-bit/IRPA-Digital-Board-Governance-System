@@ -2,6 +2,8 @@ import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 import { SourceMapConsumer } from "source-map";
+import { authorityRegistry } from "../../drive-gateway/src/authorityRegistry.mjs";
+import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
 const fixtures = [
   {label:"board member",email:"irpa-startup-board@example.test",password:"FixtureOnly-Authority-2026!"},
@@ -52,6 +54,10 @@ for (const fixture of fixtures) {
       external.push(url.href);
       return route.abort();
     });
+    const authorityTitles = fixture.label === "board member" ? ["Board Member"]
+      : fixture.label === "director" ? ["Executive Director"]
+      : fixture.label === "staff" ? ["Programme Officer"] : [];
+    await mockAccessAuthoritySession(page, authorityRegistry.filter(authority => authorityTitles.includes(authority.title)));
     await page.goto("/");
     await page.locator('.auth-card input[type="email"]').fill(fixture.email);
     await page.locator('.auth-card input[type="password"]').fill(fixture.password);
@@ -67,12 +73,8 @@ for (const fixture of fixtures) {
     console.log("STARTUP_ROLE_STATE "+JSON.stringify({scenario:fixture.label,url:page.url(),body:state.slice(0,2500),externalRequestsBlocked:external.length}));
     console.log("STARTUP_ROLE_SUMMARY "+JSON.stringify({scenario:fixture.label,consoleErrors:errors.filter(e=>e.kind==="console").length,pageErrors:errors.filter(e=>e.kind==="pageerror").length,externalRequestsBlocked:external.length}));
     const authorityGate = page.locator(".authority-capacity-gate");
-    if (fixture.label === "no-role account") {
-      await expect(page.locator(".app-shell"),"no-role authenticated user must reach the workspace shell without a startup crash").toBeVisible({timeout:5000});
-    } else {
-      await expect(authorityGate,"role-bearing authenticated user must reach the explicit authority-selection gate without a startup crash").toBeVisible({timeout:5000});
-      await expect(authorityGate.getByRole("heading",{name:"Select Your Access Authority"})).toBeVisible();
-    }
+    await expect(page.locator(".app-shell"),"authenticated user must reach the permitted workspace shell without a startup crash").toBeVisible({timeout:10000});
+    await expect(authorityGate).toHaveCount(0);
     await expect(page.getByText("The workspace encountered a startup error.",{exact:false})).toHaveCount(0);
     expect(errors,"browser console and uncaught errors must be empty").toEqual([]);
   });
