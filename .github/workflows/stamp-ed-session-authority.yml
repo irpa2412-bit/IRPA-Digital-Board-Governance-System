@@ -1,0 +1,51 @@
+name: Stamp ED session authority gate
+
+on:
+  push:
+    branches:
+      - fix/stamp-ed-session-authority
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stamp-ed-session-authority-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  stamp-and-signing-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Gateway dependencies
+        working-directory: drive-gateway
+        run: npm ci --no-audit --no-fund
+      - name: Run PDF email-link signing contract suite
+        working-directory: drive-gateway
+        run: node --test tests/email-signing-contract.test.mjs
+      - name: Run existing stamp and new session-authority suites
+        working-directory: drive-gateway
+        run: >
+          node --test
+          tests/stamp-core.test.mjs
+          tests/stamp-routes.test.mjs
+          tests/stamp-e2e.test.mjs
+          tests/stamp-profile-routes.test.mjs
+          tests/document-stamp-routes.test.mjs
+          tests/stamp-audit.test.mjs
+          tests/stamp-session-authority.test.mjs
+          tests/electronic-stamp-router.test.mjs
+      - name: Run feature-module dispatch contracts
+        working-directory: drive-gateway
+        run: node --test tests/feature-module-dispatcher.test.mjs tests/feature-module-route-table.test.mjs
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run authority-gate and stamp UI regressions
+        run: node --test tests/authority-selection-gate.test.mjs tests/admin-stamp-upload-ui.test.mjs
