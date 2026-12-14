@@ -1,7 +1,7 @@
 export const IRPA_DOCUMENT_TYPES = Object.freeze({
   PROCUREMENT_REQUEST:{label:"Procurement Request",code:"PRQ",portal:"All IRPA Profiles",department:"Procurement",issueScope:"ALL_IRPA_USERS",fields:["date","requester","department","unit","title","description","estimatedAmount","currency","procurementMethod","requiredByDate"],registration:true},
   REQUEST_FOR_QUOTATION:{label:"Request for Quotation",code:"RFQ",portal:"All IRPA Profiles",department:"Procurement",issueScope:"ALL_IRPA_USERS",fields:["date","procurementRequestReference","supplier","items","closingDate","deliveryTerms","issuedBy"],registration:true},
-  PURCHASE_ORDER:{label:"Purchase Order",code:"PO",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT",fields:["date","supplier","items","amount","currency","deliveryTerms","approvedBy","requestForQuotationReference"],registration:true},
+  PURCHASE_ORDER:{label:"Purchase Order",code:"PO",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT_APPROVER",fields:["date","supplier","items","amount","currency","deliveryTerms","approvedBy","requestForQuotationReference"],registration:true},
   GOODS_SERVICES_RECEIVED_NOTE:{label:"Goods/Services Received Note",code:"GRN",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT",fields:["date","purchaseOrderReference","supplier","items","receivedBy","inspection"],registration:true},
   DELIVERY_NOTE:{label:"Delivery Note",code:"DN",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT",fields:["date","deliveryNoteNumber","purchaseOrderReference","supplier","items","deliveredBy","receivedBy","condition","inspection"],registration:true},
   PAYMENT_VOUCHER:{label:"Payment Voucher",code:"PV",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","payee","amount","currency","purpose","accountCode","preparedBy","approvedBy","goodsReceivedNoteReference","invoiceReference"],registration:true},
@@ -49,9 +49,13 @@ export function documentIssueAllowed(identity,authoritySession,type){
    (["Finance & Administration","Finance and Administration"].includes(identity.department)&&["Finance Unit","Accounting Unit"].includes(identity.unit));
  }
  if(spec.issueScope==="PROCUREMENT"){
-  const allowed=["procurement officer","procurement manager","procurement team member","executive director","director livestock","livestock director","director internal oversight","internal oversight director","director finance & administration","director human resources","director outreach","director community development","director environment","director operations","outreach director","community development director","environment director"];
+  const allowed=["procurement officer","procurement manager","procurement team member","executive director"];
   return allowed.includes(normalizedAuthority)||allowed.some(role=>roles.has(role))||
    (["Finance & Administration","Finance and Administration"].includes(identity.department)&&identity.unit==="Procurement Unit");
+ }
+ if(spec.issueScope==="PROCUREMENT_APPROVER"){
+  const allowed=["procurement manager","executive director","director livestock","livestock director","director internal oversight","internal oversight director","director finance & administration","director human resources","director outreach","director community development","director environment","director operations","outreach director","community development director","environment director"];
+  return allowed.includes(normalizedAuthority)||allowed.some(role=>roles.has(role));
  }
  if(spec.issueScope==="GOVERNANCE")return ["Executive Director","Board Secretary"].includes(authority);
  return false;
