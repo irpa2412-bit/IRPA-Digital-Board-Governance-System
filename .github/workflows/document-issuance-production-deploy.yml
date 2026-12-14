@@ -124,6 +124,9 @@ jobs:
           console.log(JSON.stringify({gatewayCommit:h.commit,gatewayVersion,frontendBuild,frontendVersion,documentPathwayV2Enabled:h.documentPathwayV2Enabled,documentPathwayV2Mode:h.documentPathwayV2Mode,canaryCount:0}));
           NODE
 
+      - name: Install locked frontend dependencies
+        run: npm ci
+
       - name: Build frontend against the verified live Gateway state
         env:
           VITE_BUILD_COMMIT: ${{ github.sha }}
