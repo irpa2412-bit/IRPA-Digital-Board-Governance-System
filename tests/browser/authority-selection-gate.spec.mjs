@@ -1,27 +1,33 @@
 import { test, expect } from "@playwright/test";
 import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
+import { authorityRegistry } from "../../drive-gateway/src/authorityRegistry.mjs";
 
 const fixtures = {
   two: {
     email: "irpa-browser-fixture-two-role@example.test",
-    password: "FixtureOnly-Authority-2026!"
+    password: "FixtureOnly-Authority-2026!",
+    authorityTitles: ["Executive Director", "Board Secretary"]
   },
   multi: {
     email: "irpa-browser-fixture-multi-role@example.test",
-    password: "FixtureOnly-Authority-2026!"
+    password: "FixtureOnly-Authority-2026!",
+    authorityTitles: ["Executive Director", "Board Secretary", "Administrator"]
   },
   single: {
     email: "irpa-browser-fixture-one-role@example.test",
-    password: "FixtureOnly-Authority-2026!"
+    password: "FixtureOnly-Authority-2026!",
+    authorityTitles: ["Executive Director"]
   },
   none: {
     email: "irpa-browser-fixture-no-role@example.test",
-    password: "FixtureOnly-Authority-2026!"
+    password: "FixtureOnly-Authority-2026!",
+    authorityTitles: []
   }
 };
 
 async function signIn(page, fixture) {
-  const gatewayFixture = await mockAccessAuthoritySession(page);
+  const authorities = authorityRegistry.filter(authority => fixture.authorityTitles.includes(authority.title));
+  const gatewayFixture = await mockAccessAuthoritySession(page, authorities);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.locator('.auth-card input[type="email"]').fill(fixture.email);
@@ -150,15 +156,20 @@ test("multi-role administrator identity must explicitly choose an authority and 
   await openMeetingPortalFromMobileNavigation(page);
 });
 
-test("one-role account must explicitly choose its sole registered authority on a phone viewport", async ({ page }) => {
-  await signIn(page, fixtures.single);
+test("one-role account activates its sole registered authority only after Gateway verification", async ({ page }) => {
+  const gatewayFixture = await signIn(page, fixtures.single);
   const gate = page.locator(".authority-capacity-gate");
-  await expect(gate).toBeVisible({ timeout: 45000 });
-  await expect(gate.locator(".authority-capacity-option")).toHaveCount(1);
-  await gate.getByRole("radio", { name: /Executive Director/ }).click();
-  await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
   await expect(gate).toHaveCount(0);
-  await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 30000 });
+  await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 45000 });
+  await expect(page.locator(".login-category-pill")).toHaveText("Executive Director");
+  const session = await page.evaluate(() => ({
+    authority: sessionStorage.getItem("irpaActiveAccessAuthority"),
+    sessionId: sessionStorage.getItem("irpaAccessAuthoritySessionId"),
+    state: sessionStorage.getItem("irpaAccessAuthoritySelectionState")
+  }));
+  expect(session).toEqual({ authority: "Executive Director", sessionId: expect.any(String), state: "SERVER_VERIFIED" });
+  expect(gatewayFixture.selections).toEqual(["Executive Director"]);
+  await page.setViewportSize({ width: 390, height: 844 });
   await openMeetingPortalFromMobileNavigation(page);
 });
 
