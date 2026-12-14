@@ -6,7 +6,7 @@ function routeLines(source) {
   return source.split("\n").filter(line =>
     /pathname\s*(?:===|\.startsWith\()/.test(line) &&
     !line.includes("/api/word-signing") &&
-    !line.includes("/api/electronic-stamp")
+    !line.includes("/api/electronic-stamp") &&\n    !line.includes("/api/auth/access-authority-session")
   );
 }
 
