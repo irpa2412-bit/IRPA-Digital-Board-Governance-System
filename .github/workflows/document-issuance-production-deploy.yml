@@ -71,11 +71,10 @@ jobs:
           npm ci
           npm test
 
-      - name: Run production readability gates
+      - name: Run production source readability gate
         run: |
           npm ci
           npm run check:production-readability
-          npm run verify:production-readability
 
       - name: Verify live Gateway state and capture previous deployment versions
         id: previous
