@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createAccessAuthoritySessionRoute,readAccessAuthoritySession,requireSessionAuthority} from "../src/accessAuthoritySession.mjs";
 import {EsignRecordDurableObject} from "../src/esignContext.mjs";
+import handler from "../src/index.js";
 const fixed=()=>new Date("2026-12-14T04:00:00.000Z");
 class MemoryDurableObjectNamespace{
  constructor(){this.instances=new Map();}
@@ -48,10 +49,18 @@ test("missing session returns the required selection error",async()=>{
  assert.equal(r.status,409);assert.equal(b.reasonCode,"ACCESS_AUTHORITY_REQUIRED");assert.equal(b.error,"Select your access authority first");
 });
 
-test("Gateway CORS allowlist permits the authority-session header used by browser requests",async()=>{
- const source=await import("node:fs/promises").then(fs=>fs.readFile(new URL("../src/index.js",import.meta.url),"utf8"));
- const match=source.match(/"Access-Control-Allow-Headers":\s*"([^"]+)"/);
- assert.ok(match,"Gateway CORS allow-header declaration must exist");
- const allowed=match[1].split(",").map(value=>value.trim().toLowerCase());
- assert.ok(allowed.includes("x-irpa-access-session"),"CORS preflight must allow x-irpa-access-session");
+test("Gateway authority-session preflight permits x-irpa-access-session from the production app origin",async()=>{
+ const response=await handler.fetch(new Request("https://gateway.test/api/auth/access-authority-session",{
+  method:"OPTIONS",
+  headers:{
+   "Origin":"https://irpa-digital-board-governance.web.app",
+   "Access-Control-Request-Method":"POST",
+   "Access-Control-Request-Headers":"authorization,content-type,x-irpa-access-session"
+  }
+ }),{});
+ assert.equal(response.status,204);
+ assert.equal(response.headers.get("access-control-allow-origin"),"https://irpa-digital-board-governance.web.app");
+ const allowed=String(response.headers.get("access-control-allow-headers")||"").split(",").map(value=>value.trim().toLowerCase());
+ assert.ok(allowed.includes("x-irpa-access-session"),"preflight must allow the session header sent by the browser");
+ assert.match(response.headers.get("access-control-allow-methods")||"",/OPTIONS/);
 });
