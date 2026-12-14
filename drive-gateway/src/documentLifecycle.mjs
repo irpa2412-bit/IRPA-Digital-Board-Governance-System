@@ -254,7 +254,7 @@ export function createDocumentLifecycleRouter(deps) {
         if(value===undefined||value===null||String(value).trim()==="")return deps.json({ok:false,error:"Required field missing: "+key},400,deps.corsHeaders(request));
         fields[key]=typeof value==="string"?value.trim():value;
       }
-      for(const key of ["date","closingDate","retirementDate","periodStart","periodEnd"]){
+      for(const key of ["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]){
         if(fields[key]!==undefined){
           const value=clean(fields[key]);
           const parsed=new Date(value+"T00:00:00.000Z");
@@ -266,9 +266,12 @@ export function createDocumentLifecycleRouter(deps) {
       const classification=fields.classification===undefined?"Internal":clean(fields.classification);
       if(!CLASSIFICATIONS.has(classification))return deps.json({ok:false,error:"Invalid document classification."},400,deps.corsHeaders(request));
       const linkedSource={
+        REQUEST_FOR_QUOTATION:{field:"procurementRequestReference",type:"PROCUREMENT_REQUEST"},
         PURCHASE_ORDER:{field:"requestForQuotationReference",type:"REQUEST_FOR_QUOTATION"},
         GOODS_SERVICES_RECEIVED_NOTE:{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},
-        PAYMENT_VOUCHER:{field:"goodsReceivedNoteReference",type:"GOODS_SERVICES_RECEIVED_NOTE"},
+        DELIVERY_NOTE:{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},
+        INVOICE:{field:"deliveryNoteReference",type:"DELIVERY_NOTE"},
+        PAYMENT_VOUCHER:{field:"invoiceReference",type:"INVOICE"},
         CASH_RECEIPT:{field:"donorFundRequestReference",type:"DONOR_INVOICE_FUND_REQUEST"}
       }[type];
       if(linkedSource){
@@ -283,9 +286,14 @@ export function createDocumentLifecycleRouter(deps) {
         fields.linkedSourceDocumentType=source.documentType;
         fields.linkedSourceDocumentReference=source.reference;
       }
-      const amount=fields.amount===undefined?null:Number(fields.amount);
-      if(fields.amount!==undefined&&(!Number.isFinite(amount)||amount<0||amount>999999999999.99))return deps.json({ok:false,error:"Amount must be a valid non-negative monetary value."},400,deps.corsHeaders(request));
-      if(amount!==null)fields.amount=amount;
+      for(const moneyKey of ["amount","estimatedAmount","taxAmount"]){
+        if(fields[moneyKey]!==undefined){
+          const numeric=Number(fields[moneyKey]);
+          if(!Number.isFinite(numeric)||numeric<0||numeric>999999999999.99)return deps.json({ok:false,error:"Amount must be a valid non-negative monetary value: "+moneyKey+"."},400,deps.corsHeaders(request));
+          fields[moneyKey]=numeric;
+        }
+      }
+      const amount=fields.amount===undefined?(fields.estimatedAmount===undefined?null:fields.estimatedAmount):fields.amount;
       const currency=clean(fields.currency||"TZS").toUpperCase();
       if(!["TZS","USD"].includes(currency))return deps.json({ok:false,error:"Currency must be TZS or USD."},400,deps.corsHeaders(request));
       let words=null;
