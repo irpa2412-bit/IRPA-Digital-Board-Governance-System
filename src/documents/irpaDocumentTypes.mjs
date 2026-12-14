@@ -57,7 +57,7 @@ export function documentReadRolesForType(type){
 }
 export function documentIssueAllowed(identity,authoritySession,type){
  const spec=IRPA_DOCUMENT_TYPES[type];if(!spec||!identity?.uid)return false;
- if(spec.issueScope==="ALL_IRPA_USERS")return true;
+ if(spec.issueScope==="ALL_IRPA_USERS")return ["EMPLOYEE","MEMBER","ADMINISTRATOR"].includes(identity.actorType);
  const authority=String(authoritySession?.authorityRole||"").trim();
  return Boolean(authority)&&documentAuthorizedRolesForType(type).includes(authority);
 }
