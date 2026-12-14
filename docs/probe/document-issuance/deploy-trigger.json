@@ -9,5 +9,5 @@
   "productionDataMutation": false,
   "gatewayAndFrontendRollbackRequired": true,
   "documentIssuanceModuleEnabled": true,
-  "releaseRequestId": "PR1191-960b895f-20261214-live-flag-preflight-retry4"
+  "releaseRequestId": "PR1191-960b895f-PR1205-7b0a83a4-20261214-live-release"
 }
