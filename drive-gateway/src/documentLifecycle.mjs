@@ -195,6 +195,7 @@ async function listIssuedRegisterRecords(deps,env) {
   return rows.filter(row=>row.document).map(row=>deps.firestoreDocumentToPlain(row.document)||{})
     .filter(doc=>IRPA_DOCUMENT_TYPES[clean(doc.documentType)])
     .map(doc=>({
+      documentId:clean(doc.documentId),
       reference:clean(doc.reference||doc.documentId),
       documentType:clean(doc.documentType),
       issuedAt:clean(doc.issuedAt||doc.createdAt),
@@ -325,7 +326,10 @@ export function createDocumentLifecycleRouter(deps) {
     }
 
     if(pathname==="/api/document-lifecycle/issued-register"&&method==="POST"){
-      const authorityDenied=await requireDocumentAuthority("Board Secretary","GOVERNANCE_REGISTER","DOCUMENT_REGISTER");
+      const session=typeof deps.getDocumentAuthoritySession==="function"?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+      const expectedRole=String(session?.authorityRole||"");
+      if(!["Executive Director","Board Secretary"].includes(expectedRole))return deps.json({ok:false,error:"Executive Director or Board Secretary authority is required for the issued-document register.",code:"DOCUMENT_REGISTER_FORBIDDEN"},403,deps.corsHeaders(request));
+      const authorityDenied=await requireDocumentAuthority(expectedRole,"GOVERNANCE_REGISTER","DOCUMENT_REGISTER");
       if(authorityDenied)return authorityDenied;
       const documents=await listIssuedRegisterRecords(deps,env);
       const byType={},byStatus={};
