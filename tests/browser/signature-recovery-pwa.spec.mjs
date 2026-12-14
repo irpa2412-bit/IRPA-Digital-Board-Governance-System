@@ -9,18 +9,20 @@ const fixturePassword = "FixtureOnly-Password-2026!";
 test("Signature Recovery refresh makes two fresh authenticated requests on a mobile PWA shell", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const gateway = "https://irpa-google-drive-gateway.irpa-governance.workers.dev";
+  const gatewayPath = pathname => pathname.replace(/^\/__irpa_gateway/, "");
   let queueRequests = [];
   let failNext = false;
   await page.route("**/*", async route => {
     const url = new URL(route.request().url());
-    if (url.origin === gateway) {
+    if (url.origin === gateway || (url.origin === "http://127.0.0.1:4174" && url.pathname.startsWith("/__irpa_gateway"))) {
+      const path = gatewayPath(url.pathname);
       if (route.request().method() === "OPTIONS") {
         return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-methods": "GET, OPTIONS", "access-control-allow-headers": "authorization" } });
       }
-      if (url.pathname === "/health") {
+      if (path === "/health") {
         return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization,content-type" }, body: JSON.stringify({ ok: true, version: "worker-fixture-v2", commit: "worker-fixture-v2" }) });
       }
-      if (url.pathname === "/api/recovery/envelopes") {
+      if (path === "/api/recovery/envelopes") {
         const headers = await route.request().allHeaders();
         queueRequests.push({ authorization: headers.authorization || "" });
         if (failNext) {

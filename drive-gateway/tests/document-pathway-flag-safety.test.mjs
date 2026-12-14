@@ -177,7 +177,7 @@ test("Documents issuance is enabled only in production and deployment verifies a
  assert.equal((wrangler.match(/DOCUMENT_ISSUANCE_MODULE_ENABLED = "true"/g)||[]).length,1);
  assert.equal((wrangler.match(/DOCUMENT_ISSUANCE_MODULE_ENABLED = "false"/g)||[]).length,1);
  assert.equal(trigger.documentIssuanceModuleEnabled,true);
- assert.match(workflow,/documentIssuanceModuleEnabled!==false/);
+ assert.match(workflow,/typeof h\.documentIssuanceModuleEnabled!=="boolean"/);
  assert.match(workflow,/documentIssuanceModuleEnabled===true/);
  assert.match(workflow,/DOCUMENT_ISSUANCE_MODULE_ENABLED:true/);
  assert.match(lifecycle,/env\?\.DOCUMENT_ISSUANCE_MODULE_ENABLED!=="true"/);

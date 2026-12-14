@@ -91,7 +91,7 @@ jobs:
           const fs=require("node:fs");
           const h=JSON.parse(fs.readFileSync("/tmp/gateway-before.json","utf8"));
           if(h.ok!==true||h.environment==="staging"||!h.commit)throw new Error("PRODUCTION_GATEWAY_HEALTH_INVALID");
-          if(h.documentIssuanceModuleEnabled!==false)throw new Error("LIVE_DOCUMENT_ISSUANCE_MODULE_MUST_REMAIN_OFF");
+          if(typeof h.documentIssuanceModuleEnabled!=="boolean")throw new Error("LIVE_DOCUMENT_ISSUANCE_MODULE_STATE_UNREADABLE");
           if(typeof h.documentPathwayV2Enabled!=="boolean"||!["disabled","all-users"].includes(String(h.documentPathwayV2Mode))||Number(h.documentPathwayV2CanaryCount)!==0)throw new Error("LIVE_DOCUMENT_PATHWAY_FLAGS_NOT_SAFE_TO_PRESERVE");
           if(h.documentPathwayV2Enabled!==(h.documentPathwayV2Mode==="all-users"))throw new Error("LIVE_DOCUMENT_PATHWAY_FLAG_MODE_MISMATCH");
           const gw=JSON.parse(fs.readFileSync("/tmp/gateway-deployments-before.json","utf8"));
