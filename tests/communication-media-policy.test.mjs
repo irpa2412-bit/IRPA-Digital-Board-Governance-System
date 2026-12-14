@@ -385,8 +385,8 @@ test("Communication and Media Archive is provisioned and verified before media u
 });
 
 test("media upload and download both enforce registered communications roles at the gateway",()=>{
- assert.ok(gateway.includes("async function authorizeCommunicationMediaDownload(env,claims)"));
- assert.ok(gateway.includes('purpose === "Communication Media" && !(await authorizeCommunicationMediaDownload(env, claims))'));
+ assert.ok(gateway.includes("async function authorizeCommunicationMediaDownload(env,claims,sessionId)"));
+ assert.ok(gateway.includes('purpose === "Communication Media" && !(await authorizeCommunicationMediaDownload(env, claims, request.headers.get("x-irpa-access-session")))'));
  assert.ok(gateway.includes('if (purpose === "Communication Media" && !(await authorizeCommunicationMediaDownload(env, claims)))'));
  assert.ok(gateway.includes("Your registered IRPA role does not permit communications media uploads."));
  assert.ok(gateway.includes("Your registered IRPA role does not permit access to the communications media archive."));
