@@ -1,0 +1,35 @@
+{
+  "generatedAt": "2026-12-14T02:16:00.317Z",
+  "projectId": "irpa-digital-board-governance",
+  "executiveDirector": {
+    "uid": "UQxfLOXCl7bEQ7KNM6Tt4eKoJlg1",
+    "sourceCollection": "employees",
+    "email": "molleld@irpa.or.tz",
+    "role": "Executive Director",
+    "active": null
+  },
+  "stampStatusRead": {
+    "route": "GET /api/admin-profile/stamp-image",
+    "httpStatus": 200,
+    "enabledHeader": "true",
+    "enabled": true,
+    "sha256Header": "20ae07c3cc2113114fee1d8d03cb64f23e1d98622c95a1e9bf289570a5ec7f3f",
+    "computedImageSha256": "20ae07c3cc2113114fee1d8d03cb64f23e1d98622c95a1e9bf289570a5ec7f3f",
+    "imageBytesRead": true
+  },
+  "storageRecord": {
+    "location": "Cloudflare Gateway Durable Object (ESIGN_DO), not Firestore",
+    "rawRecordFields": "Not directly accessible to a GitHub Actions workflow using only the Firebase service-account credential.",
+    "storedObjectPath": null,
+    "storageId": null,
+    "updatedAt": null,
+    "disabledAt": null
+  },
+  "auditEvents": {
+    "collection": "stampAudit in the same Gateway Durable Object metadata store",
+    "events": [],
+    "available": false,
+    "reason": "No existing read-only Gateway route exposes the Durable Object stamp audit collection. The Firebase service account can read Firestore but cannot read ESIGN_DO storage."
+  },
+  "conclusion": "The live Gateway status response is authoritative for the enabled flag. This probe does not claim raw Durable Object fields or audit history that the existing API does not expose."
+}
