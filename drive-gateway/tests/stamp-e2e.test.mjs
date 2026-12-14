@@ -6,8 +6,8 @@ import { makeContext, route } from "../src/router.mjs";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 import { sha256 } from "../src/stampCore.mjs";
 
-const ed = { uid: "stamp-e2e-ed", role: "Executive Director", roles: ["Executive Director"] };
-const nonEd = { uid: "stamp-e2e-secretary", role: "Board Secretary", roles: ["Board Secretary"] };
+const ed = { uid: "stamp-e2e-ed", role: "Executive Director", roles: ["Executive Director"], sessionAuthority:"Executive Director", accessAuthoritySessionId:"ed-session" };
+const nonEd = { uid: "stamp-e2e-secretary", role: "Board Secretary", roles: ["Board Secretary"], sessionAuthority:"Board Secretary", accessAuthoritySessionId:"bs-session" };
 const EAT = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} EAT$/;
 
 function stampImage() {
@@ -53,11 +53,11 @@ function setup(user = ed) {
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
     meta,
     storage,
-    verifyUser: async () => user,
+    verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),\n    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director"};},
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
-  return { ctx, meta, storage };
+  ctx.sessionId=user?.accessAuthoritySessionId||"";\n  return { ctx, meta, storage };
 }
 
 async function seedStampAsset(state, enabled = true) {
@@ -98,7 +98,7 @@ function post(path, user = ed, body = {}) {
     method: "POST",
     headers: {
       authorization: "Bearer " + user.uid,
-      "content-type": "application/json"
+      "content-type": "application/json",\n      "x-irpa-access-session": user.accessAuthoritySessionId || "ed-session"
     },
     body: JSON.stringify(body)
   });
