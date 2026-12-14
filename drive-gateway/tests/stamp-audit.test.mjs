@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { authorizeStampUser, buildAuditEntry, requireExecutiveDirector } from "../src/stampAudit.mjs";
 import { HttpError } from "../src/util.mjs";
 
+const sessionRequest = role => new Request("https://gateway.test/api/stamp", { method: "POST", headers: role ? { "x-irpa-session-id": "test-session-1234567890" } : {} });
+
 const executiveDirector = {
   uid: "stamp-audit-ed",
   role: "Executive Director",
@@ -98,6 +100,7 @@ test("dual-role user is allowed only after the shared Gateway ED resolver confir
   };
   const auditEvents = [];
   const authorized = await authorizeStampUser(user, {
+    verifyStampSessionAuthority: async () => ({ authorityRole: "Executive Director" }),
     verifyExecutiveDirector: async caller => {
       assert.equal(caller.uid, user.uid);
       return { authorityRole: " Executive Director ", emailVerified: true, disabled: false };
@@ -114,16 +117,18 @@ test("Board Secretary alone remains denied and creates a structured denial audit
   const auditEvents = [];
   await assert.rejects(
     authorizeStampUser(user, {
+      verifyStampSessionAuthority: async () => ({ authorityRole: "Board Secretary" }),
       verifyExecutiveDirector: async () => {
         throw Object.assign(new HttpError(403, "role mismatch"), { code: "STAMP_ED_ROLE_REQUIRED" });
       },
       meta: { create: async (collection, id, event) => auditEvents.push({ collection, id, event }) }
     }),
-    error => error.status === 403 && error.code === "STAMP_ED_ROLE_REQUIRED" &&
-      error.message === "No Executive Director role resolved for this account."
+    sessionRequest("Board Secretary")
+  ),
+    error => error.status === 403 && error.code === "STAMP_ED_AUTHORITY_REQUIRED"
   );
   assert.equal(auditEvents.length, 1);
   assert.equal(auditEvents[0].event.action, "STAMP_AUTHORIZATION_DENIED");
-  assert.equal(auditEvents[0].event.reasonCode, "STAMP_ED_ROLE_REQUIRED");
+  assert.equal(auditEvents[0].event.reasonCode, "STAMP_ED_AUTHORITY_REQUIRED");
   assert.equal(auditEvents[0].event.userUid, user.uid);
 });
