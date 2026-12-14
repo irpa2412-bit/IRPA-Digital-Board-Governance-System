@@ -44,14 +44,14 @@ async function pdfFixture() {
 function context(user, meta = memoryMeta(), storage = memoryStorage()) {
   const ctx = makeContext({
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
-    meta, storage, verifyUser: async () => user,
+    meta, storage, verifyUser: async () => user, verifyStampSessionAuthority: async () => ({ authorityRole: user?.role || "" }),
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
   return { ctx, meta, storage };
 }
 async function call(ctx, method, path, body) {
-  const init = { method, headers: {} };
+  const init = { method, headers: { "x-irpa-session-id": "test-session-1234567890" } };
   if (body instanceof FormData || body instanceof Uint8Array) init.body = body;
   else if (body !== undefined) { init.headers["content-type"] = "application/json"; init.body = JSON.stringify(body); }
   return route(new Request("https://gateway.test" + path, init), ctx);
