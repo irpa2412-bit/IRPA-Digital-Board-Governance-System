@@ -1,0 +1,14 @@
+{
+  "purpose": "single authorized production Gateway deployment for PR #1178 light-blue stamp ink",
+  "authorizationMarker": "IRPA-STAMP-INK-DEPLOY-ONCE",
+  "deploymentWorkflow": ".github/workflows/cloudflare-production-gateway.yml",
+  "scope": "Gateway Worker deployment only",
+  "permittedDeploymentVariable": "GIT_SHA",
+  "featureFlagsChanged": false,
+  "firebaseSecretsReadOrChanged": false,
+  "firestoreWritesOrRulesDeployment": false,
+  "trialFixturesTouched": false,
+  "pdfSigningCodeChanged": false,
+  "readOnlyProbeRetry": false,
+  "note": "Deploy only the merged PR #1178 stamp ink implementation. Preserve all existing Worker variables and feature flags; GIT_SHA is the only deployment variable. Skip broad automatic Gateway deployment."
+}
