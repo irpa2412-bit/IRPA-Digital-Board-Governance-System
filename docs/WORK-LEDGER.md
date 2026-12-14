@@ -47,3 +47,20 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 - Renewed record: `docs/portal-protection/windows/board-members-portal.json` only — Board Members Portal shared `src/App.jsx` owner window, because the PR #1179 protection failure named this record.
 - New expiry: **2026-12-17T08:25:11Z** (72 hours from approval). Existing scope, gates, lock tests, inactivity/warning behavior and prohibited-change boundaries are preserved.
 - PR coverage: #1179 only. PR #1180 had no protection check naming this record at the time of inspection; no comment or record change was made for #1180.
+
+
+## 2026-12-14 — eight owner-approved PR #1179 repair-window renewals
+
+- Owner approval: Daniel Mollel's written approval on 14 December 2026 authorises all eight standard 72-hour renewals, preserving each existing scope, gate, lock test and prohibited-change boundary. Exact owner comments were posted individually on PR #1179; each renewal workflow completed successfully before the next comment was posted.
+- Protected file context: shared `src/App.jsx` access-gate binding; no protection policy, 72-hour rule, lock test or prohibited-change boundary was altered.
+- Renewals on PR #1179 (each expires exactly 72 hours after its recorded workflow timestamp):
+  - Board Members Portal — expires **2026-12-17T08:41:32.877Z** — [owner comment](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692617756).
+  - Communication and Media Portal — expires **2026-12-17T08:42:02.290Z** — [owner comment](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692639696).
+  - GIS Mapping — expires **2026-12-17T08:42:25.170Z** — [owner comment](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692650858).
+  - Grants Intelligence and Funding Opportunities Portal — expires **2026-12-17T08:42:44.817Z** — [owner comment](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692658783).
+  - Invitation Portal — expires **2026-12-17T08:43:07.888Z** — [owner comment](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692667159).
+  - Meeting Portal — expires **2026-12-17T08:43:30.112Z** — [owner comment](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692675875).
+  - Members and Employees Portal — expires **2026-12-17T08:43:52.267Z** — [owner comment](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692684060).
+  - Signature Portal — expires **2026-12-17T08:44:12.972Z** — [owner comment](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692692048).
+- Each renewal workflow reported success and the corresponding window JSON was read back from `feat/role-separation`. The workflow commits were serialized on PR #1179; the seven early concurrent comments were cancelled by GitHub's concurrency handling and were re-posted sequentially after the preceding renewal completed. No window was omitted.
+- No merge or deployment is recorded by this entry; CI validation remains pending.
