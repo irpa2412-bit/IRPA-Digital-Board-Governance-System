@@ -1,7 +1,7 @@
 {
   "workflow": "IRPA Production Read-only Module and PDF Signing Probe",
-  "expectedWorkerCommit": "53d8759c0da1460ff8600666dd981f9a2e95f99d",
-  "actualWorkerCommit": "53d8759c0da1460ff8600666dd981f9a2e95f99d",
+  "expectedWorkerCommit": "2524aaf1042daed1cec93b268210b0fdf6df84e5",
+  "actualWorkerCommit": "2524aaf1042daed1cec93b268210b0fdf6df84e5",
   "productionHealth": "PASS",
   "productionDataWrites": 0,
   "productionStorageWrites": 0,
@@ -14,8 +14,8 @@
       "path": "/health",
       "expectedStatus": 200,
       "actualStatus": 200,
-      "expectedCommit": "53d8759c0da1460ff8600666dd981f9a2e95f99d",
-      "actualCommit": "53d8759c0da1460ff8600666dd981f9a2e95f99d",
+      "expectedCommit": "2524aaf1042daed1cec93b268210b0fdf6df84e5",
+      "actualCommit": "2524aaf1042daed1cec93b268210b0fdf6df84e5",
       "passed": true
     },
     {
@@ -62,5 +62,5 @@
       "responseCode": "TOKEN_INVALID"
     }
   ],
-  "completedAt": "2026-12-14T02:24:56.711Z"
+  "completedAt": "2026-12-14T03:03:45.762Z"
 }
