@@ -27,9 +27,7 @@ export async function shareLifecycleDocument(documentId,targetUid){return post("
 
 export async function hideLifecyclePdfFromProfile(documentId){return post("/api/document-lifecycle/profile-hide",{documentId});}
 
-export async function allocateIrpaDocumentReference(documentType,amount,currency="TZS"){
- return post("/api/document-lifecycle/allocate-reference",{documentType,amount,currency});
-}
+
 
 export async function issueIrpaDocument(documentType,fields){
  return post("/api/document-lifecycle/issue",{documentType,fields});
