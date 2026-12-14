@@ -147,7 +147,7 @@ export async function routeStampProfileRequest(request, ctx) {
   if (!action) return null;
   const expected = action === "get" ? "GET" : "POST";
   if (request.method !== expected) throw new HttpError(405, "Method not allowed.");
-  const user = await authorizeStampUser(await requireUser(request, ctx), ctx);
+  const user = await authorizeStampUser(await requireUser(request, ctx), ctx, request);
   if (action === "upload") return upload(request, ctx, user);
   if (action === "ink") return setInk(request, ctx, user);
   if (action === "disable") return disable(ctx, user);
