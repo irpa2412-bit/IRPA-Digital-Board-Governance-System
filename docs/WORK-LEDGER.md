@@ -39,3 +39,11 @@ This file was not present on `main` when the authorised queue began on 2026-12-1
 - Gate wording: exact ED and BS office definitions are displayed on the access authority gate and Authorized user - access categories card.
 - Cross-authority cases are recorded as **needs decision**; no existing access has been removed.
 - Status: documentation, gate descriptions and classification tests in progress; stamp session enforcement and full test validation remain outstanding.
+
+
+## 2026-12-14 — owner-approved PR #1179 repair-window renewal
+
+- Owner approval: Daniel Mollel, written confirmation received 14 December 2026 at 2026-12-14T08:25:11Z; exact command posted as a top-level owner comment on PR #1179 (comment ID 7692261660).
+- Renewed record: `docs/portal-protection/windows/board-members-portal.json` only — Board Members Portal shared `src/App.jsx` owner window, because the PR #1179 protection failure named this record.
+- New expiry: **2026-12-17T08:25:11Z** (72 hours from approval). Existing scope, gates, lock tests, inactivity/warning behavior and prohibited-change boundaries are preserved.
+- PR coverage: #1179 only. PR #1180 had no protection check naming this record at the time of inspection; no comment or record change was made for #1180.
