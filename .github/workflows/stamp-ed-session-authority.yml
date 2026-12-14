@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: stamp-ed-session-authority-${{ github.ref }}
+  group: stamp-ed-session-authority-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
