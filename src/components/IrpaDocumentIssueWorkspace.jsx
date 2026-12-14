@@ -29,7 +29,8 @@ const fieldLabel=value=>String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>
 const moneyField=new Set(["amount"]);
 const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd"]);
 const multiField=new Set(["items","travelDates","inspection"]);
-const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
+const classificationOptions=["Public","Internal","Confidential","Restricted"];
+const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":key==="classification"?"Internal":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
 
 async function renderLetterheadPdf({spec,fields,issued}){
  const pdf=await PDFDocument.create(),page=pdf.addPage([mm(210),mm(297)]);
@@ -124,7 +125,7 @@ export default function IrpaDocumentIssueWorkspace({portal}){
    <div className="form-grid" style={{marginTop:12}}>
     {spec?.fields.map(key=><div className={"form-field "+(multiField.has(key)?"form-field-wide":"")} key={key}>
      <label>{fieldLabel(key)}</label>
-     {multiField.has(key)?<textarea rows={3} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>:key==="currency"?<select value={values[key]||"TZS"} onChange={event=>setField(key,event.target.value)}><option value="TZS">TZS — Tanzanian shillings</option><option value="USD">USD — US dollars</option></select>:
+     {multiField.has(key)?<textarea rows={3} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>:key==="currency"?<select value={values[key]||"TZS"} onChange={event=>setField(key,event.target.value)}><option value="TZS">TZS — Tanzanian shillings</option><option value="USD">USD — US dollars</option></select>:key==="classification"?<select value={values[key]||"Internal"} onChange={event=>setField(key,event.target.value)}>{classificationOptions.map(option=><option key={option} value={option}>{option}</option>)}</select>:
       <input type={dateField.has(key)?"date":moneyField.has(key)?"number":"text"} min={moneyField.has(key)?"0":undefined} step={moneyField.has(key)?"0.01":undefined} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>}
     </div>)}
    </div>
