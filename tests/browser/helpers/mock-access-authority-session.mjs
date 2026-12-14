@@ -1,6 +1,9 @@
-// Test-only Gateway authority-session fixture for browser tests that use Firebase emulators.
-export async function mockAccessAuthoritySession(page) {
+// Test-only Gateway authority-session fixture for Firebase-emulator browser tests.
+export async function mockAccessAuthoritySession(page, authorities = []) {
   let session = null;
+  let nextFailure = null;
+  const selections = [];
+
   await page.route("**/api/auth/access-authority-session", async route => {
     const request = route.request();
     const headers = request.headers();
@@ -11,16 +14,30 @@ export async function mockAccessAuthoritySession(page) {
         body: JSON.stringify({ ok: false, error: "Authentication is required.", reasonCode: "AUTHENTICATION_REQUIRED" })
       });
     }
+
     if (request.method() === "POST") {
       const body = request.postDataJSON() || {};
       const authorityRole = String(body.authorityRole || "").trim();
-      if (!authorityRole) {
+      selections.push(authorityRole);
+
+      if (nextFailure) {
+        const message = nextFailure;
+        nextFailure = null;
+        return route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ ok: false, error: message, reasonCode: "GATEWAY_UNAVAILABLE" })
+        });
+      }
+
+      if (!authorityRole || !authorities.some(authority => authority.title === authorityRole)) {
         return route.fulfill({
           status: 403,
           contentType: "application/json",
           body: JSON.stringify({ ok: false, error: "The selected access authority is not supported.", reasonCode: "AUTHORITY_NOT_HELD" })
         });
       }
+
       const sessionId = "fixture-access-session-" + authorityRole.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       session = {
         uid: "authenticated-browser-fixture",
@@ -36,24 +53,27 @@ export async function mockAccessAuthoritySession(page) {
         body: JSON.stringify({ ok: true, sessionId, session })
       });
     }
+
     if (request.method() === "GET") {
-      if (session && headers["x-irpa-access-session"] === session.sessionId) {
-        return route.fulfill({
-          status: 200,
-          contentType: "application/json",
-          body: JSON.stringify({ ok: true, session })
-        });
-      }
+      const verifiedSession = session && headers["x-irpa-access-session"] === session.sessionId ? session : null;
       return route.fulfill({
-        status: 409,
+        status: 200,
         contentType: "application/json",
-        body: JSON.stringify({ ok: false, error: "Select your access authority first.", reasonCode: "ACCESS_AUTHORITY_REQUIRED" })
+        body: JSON.stringify({ ok: true, authorities, session: verifiedSession })
       });
     }
+
     return route.fulfill({
       status: 405,
       contentType: "application/json",
       body: JSON.stringify({ ok: false, error: "Method not allowed." })
     });
   });
+
+  return {
+    selections,
+    failNextSelection(message = "Gateway temporarily unavailable") {
+      nextFailure = message;
+    }
+  };
 }

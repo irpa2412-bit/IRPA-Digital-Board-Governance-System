@@ -50,7 +50,8 @@ test("portal uses the controlled lifecycle archive and limits uploads to interna
 });
 
 test("Research authority can reach Documents and the Policies and Strategic Plans sub-portal",()=>{
- assert.match(app,/RESEARCH_AUTHORITY_ROLES\.includes\(selected\)\?\["Dashboard","Documents","Policies and Strategic Plans","Research, Statistics and Knowledge"/);
+ assert.match(app,/const research=authorityHasCapability\(selected,"research-portal"\)/);
+ assert.match(app,/if\(research\)return\[\.\.\.new Set\(\[\.\.\.m,"Authorization & Approvals"\]\)\]/);
  assert.ok(app.includes('"Documents","Policies and Strategic Plans","Signature Platform"'));
 });
 
@@ -81,15 +82,16 @@ test("Policies and Strategic Plans remains authority-scoped while every IRPA mem
  assert.ok(app.includes('"Documents","Policies and Strategic Plans","Signature Platform"'));
  assert.ok(app.includes('const MEETING_PORTAL_MODULES=["Meetings","Meeting Room","Participants","Resolutions","Voting","Actions","Decisions"]'));
  assert.ok(app.includes('if(!selected)return ["Dashboard","Role Descriptions"]'));
- assert.ok(app.includes('meetingProfileAccess?["Dashboard","Role Descriptions",...MEETING_PORTAL_MODULES]:["Dashboard"]'));
- assert.ok(app.includes("const meetingProfileAccess=Boolean(profile?.uid||employee?.uid);"));
+ assert.ok(app.includes('const meetingPortalModules=meetingProfileAccess?["Dashboard","Role Descriptions",...MEETING_PORTAL_MODULES]:["Dashboard"]'));
+ assert.ok(app.includes("const meetingProfileAccess=Boolean(profile?.meetingIdentityAvailable===true||employee?.uid);"));
  assert.ok(app.includes("const portalAccessFrozen=!sessionAdministrator&&!selectedAuthority&&!meetingInviteSession&&!meetingProfileAccess;"));
- assert.ok(app.includes("const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;"));
+ assert.ok(app.includes('const authoritySelectionRequired=!meetingInviteSession&&gateMode==="SELECT"&&!selectedAuthority;'));
  assert.ok(app.includes("meetingProfileAccess?ALL_MODULES:ALL_MODULES.filter(module=>!MEETING_PORTAL_MODULES.includes(module))"));
  assert.ok(!app.includes("meetingProfileAccess=!sessionAdministrator&&(profile?.meetingIdentityAvailable===true||profile?.status===\"Active\""));
- assert.ok(app.includes('registeredPortalModules=meetingProfileAccess&&!sessionAdministrator&&Boolean(selectedAuthority)'));
+ assert.ok(app.includes('registeredPortalModules=meetingProfileAccess&&!sessionAdministrator&&Boolean(selectedAuthority)?registeredPortals.filter'));
  assert.ok(!app.includes("modules=sessionAdministrator?[...ALL_MODULES"));
- assert.ok(app.includes('RESEARCH_AUTHORITY_ROLES.includes(selected)?["Dashboard","Documents","Policies and Strategic Plans"'));
+ assert.ok(app.includes('const research=authorityHasCapability(selected,"research-portal")'));
+ assert.ok(app.includes('if(research)return[...new Set([...m,"Authorization & Approvals"])]'));
  assert.ok(app.includes('Object.entries(NAV).map'));
 });
 

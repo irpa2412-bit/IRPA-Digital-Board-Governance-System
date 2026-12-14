@@ -1,12 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {authorityHasCapability} from "../drive-gateway/src/authorityRegistry.mjs";
 const app=readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
 const employees=readFileSync(new URL("../src/pages/Employees.jsx",import.meta.url),"utf8");
 const rules=readFileSync(new URL("../firestore.rules",import.meta.url),"utf8");
 test("GIS workspace is separately navigable and only rendered for GIS-authorized modules",()=>{
  assert.ok(app.includes('FIELD:["GIS Mapping"]'));
- assert.ok(app.includes('const GIS_MAPPING_ROLES='));
+ assert.ok(app.includes('if(authorityHasCapability(selected,"gis-mapping")'),"GIS access is resolved from the selected authority capability");
  assert.ok(app.includes('m.push("GIS Mapping")'));
  assert.ok(app.includes('modules=sessionAdministrator ?'),"verified administrator sessions receive the complete portal module set");
  assert.ok(app.includes('ALL_MODULES.filter(module=>!MEETING_PORTAL_MODULES.includes(module))'));

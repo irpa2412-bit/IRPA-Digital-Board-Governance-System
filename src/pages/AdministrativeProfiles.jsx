@@ -7,6 +7,7 @@ import{auth,db}from"../firebase/config";
 import{getIdToken}from"firebase/auth";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{getAccessAuthoritySession}from"../firebase/data";
+import{authorityHasCapability}from"../../drive-gateway/src/authorityRegistry.mjs";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/personnelArchiveStorage";
 import{DEFAULT_STAMP_INK,recolorStampPixels}from"../../shared/stampInk.mjs";
@@ -18,7 +19,6 @@ const BOARD_REQUIRED=["Nomination / Appointment","Acceptance of Appointment","Qu
 const blank={particulars:"",physicalAddress:"",postalAddress:"",emailAddress:"",phone:"",registrationNumber:"",titleOccupation:"",institutionalDesignation:"",department:"",unit:"",appointmentDate:"",tenureStart:"",tenureEnd:"",status:"Active",nationality:"",notes:""};
 const clean=v=>String(v??"").trim();
 const safeId=v=>clean(v).replace(/[^A-Za-z0-9_-]/g,"-").slice(0,100);
-function roleValues(...values){return values.flatMap(v=>Array.isArray(v)?v:clean(v).split(",")).map(clean).filter(Boolean);}
 function activeRecord(r){return ["Active","Activated","Registered"].includes(clean(r?.status))||["Active","Activated","Registered"].includes(clean(r?.employmentStatus))||clean(r?.registrationStatus)==="Activated";}
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
  const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false),[stampOriginalBlob,setStampOriginalBlob]=useState(null),[stampInkMode,setStampInkMode]=useState("light-blue"),[stampInkColor,setStampInkColor]=useState(DEFAULT_STAMP_INK),[stampInkDirty,setStampInkDirty]=useState(false),[stampSessionVerified,setStampSessionVerified]=useState(false);
@@ -26,18 +26,16 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  useEffect(()=>{
   let active=true;
   const verifySession=async()=>{
-   if(String(selectedAuthority||"").trim()!=="Executive Director"){if(active)setStampSessionVerified(false);return;}
-   try{const session=await getAccessAuthoritySession();if(active)setStampSessionVerified(session?.authorityRole==="Executive Director");}
+   if(!authorityHasCapability(selectedAuthority,"institutional-stamp")){if(active)setStampSessionVerified(false);return;}
+   try{const session=await getAccessAuthoritySession();if(active)setStampSessionVerified(session?.authorityRole===selectedAuthority&&session?.capabilities?.includes("institutional-stamp")===true);}
    catch{if(active)setStampSessionVerified(false);}
   };
   verifySession();
   window.addEventListener("focus",verifySession);
   return()=>{active=false;window.removeEventListener("focus",verifySession)};
  },[selectedAuthority,uid]);
- const roles=roleValues(selectedAuthority,profile?.role,profile?.roles,profile?.assignedRoles,employee?.role,employee?.roles,employee?.assignedRoles);
- const isExecutive=String(selectedAuthority||"").trim()==="Executive Director"&&roles.includes("Executive Director");
- const canEmployee=admin||isExecutive||roles.some(r=>["Director Finance and Administration","Director of Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"].includes(r));
- const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
+ const canEmployee=admin||authorityHasCapability(selectedAuthority,"employee-records-admin");
+ const canBoard=admin||authorityHasCapability(selectedAuthority,"board-records-admin");
  const permitted=canEmployee||canBoard;
  const stampApi=async(action,{method="POST",body=null,contentType="application/octet-stream"}={})=>{
    const started=performance.now();
@@ -48,7 +46,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    const updateDiagnostic=patch=>setStampDiagnostics(items=>items.map(item=>item.id===requestId?{...item,...patch}:item));
    const pendingTimer=window.setTimeout(()=>updateDiagnostic({status:"pending >15s",elapsedMs:Math.round(performance.now()-started),outcome:"Request is taking longer than expected"}),15000);
    try{
-     if(!auth.currentUser)throw new Error("Authentication is missing. Sign in again before managing the Executive Director stamp.");
+     if(!auth.currentUser)throw new Error("Authentication is missing. Sign in again before managing the institutional stamp.");
      let token;
      try{token=await getIdToken(auth.currentUser);}catch{throw new Error("Your authentication token could not be refreshed. Sign in again and retry.");}
      if(!token)throw new Error("Your authentication token is missing. Sign in again and retry.");
@@ -121,13 +119,13 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        const response=await stampApi(action+"-stamp-image");
        const result=await response.json().catch(()=>({}));
        if(result.ok!==true)throw new Error(result.error||"The Gateway did not confirm the stamp image change.");
-       if(action==="remove"){setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);setStampMessage("Executive Director stamp image removed.");}
-       if(action==="disable"){setStampEnabled(false);await loadStampImage();setStampMessage("Executive Director stamp image disabled.");}
+       if(action==="remove"){setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);setStampMessage("institutional stamp image removed.");}
+       if(action==="disable"){setStampEnabled(false);await loadStampImage();setStampMessage("institutional stamp image disabled.");}
      }
    }catch(error){setStampError(error?.message||"The stamp image operation was refused.");setStampMessage("");}
    finally{setStampBusy(false);}
  }
- useEffect(()=>{if(isExecutive)loadStampImage();else{setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);}},[isExecutive]);
+ useEffect(()=>{if(stampSessionVerified)loadStampImage();else{setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);}},[stampSessionVerified]);
  const sourceRecords=selectedType==="EMPLOYEE"?employees:members;
  const availableRecords=useMemo(()=>sourceRecords.filter(r=>{
    const isBoard=r.boardMember===true||r.role==="Board Member"||Boolean(r.boardPosition);
@@ -240,7 +238,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  if(!permitted)return <div className="page"><div className="panel"><h1>Administrative Profiles &amp; Archives</h1><p>This workspace is restricted to designated HR records custodians, the Board Secretary, Executive Director and system administrators.</p></div></div>;
  return <div className="page members-personnel-page">
   <div className="page-header"><div><span className="eyebrow">RESTRICTED INSTITUTIONAL RECORDS</span><h1>Administrative Profiles &amp; Archives</h1><p>Separate administrative records. Existing member and employee workspaces are not modified by this module.</p></div></div>
-  {isExecutive&&stampSessionVerified&&<div className="panel"><div className="panel-header"><div><h2>Executive Director electronic stamp</h2><span>Manage the institutional stamp image used by document stamping.</span></div></div>
+  {stampSessionVerified&&<div className="panel"><div className="panel-header"><div><h2>Institutional stamp</h2><span>Manage the institutional stamp image used by document stamping.</span></div></div>
    <div className="form-grid"><div className="form-field"><label>Upload / replace stamp image (PNG or JPEG)</label><input type="file" accept="image/png,image/jpeg,.png,.jpg,.jpeg" data-irpa-no-gate onChange={e=>{setStampFile(e.target.files?.[0]||null);setStampError("");setStampMessage(e.target.files?.[0]?"Ready to upload: "+e.target.files[0].name:"");}}/><small>Image type is verified by the Gateway from its file signature. The original upload is retained unchanged.</small></div><div className="form-field"><label>Stored stamp status</label><strong>{stampExists?(stampEnabled?"Enabled":"Disabled"):"No stored image"}</strong></div><div className="form-field"><label>Ink colour</label><select value={stampInkMode} onChange={e=>previewStampInk(e.target.value,stampInkColor)}><option value="light-blue">Light blue (default)</option><option value="original">Original colours</option><option value="custom">Custom</option></select></div>{stampInkMode==="custom"&&<div className="form-field"><label>Custom ink colour</label><input type="color" value={stampInkColor} onChange={e=>previewStampInk("custom",e.target.value)}/></div>}</div>
    <div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:12}}><button type="button" onClick={()=>manageStamp("upload")} disabled={stampBusy||!stampFile}>{stampBusy?(stampFile?"Uploading…":"Processing…"):"Upload / Replace"}</button><button type="button" className="secondary-button" onClick={loadStampImage} disabled={stampBusy}>View stored image</button><button type="button" className="secondary-button" onClick={saveStampInk} disabled={stampBusy||!stampOriginalBlob||!stampInkDirty}>Save ink setting</button><button type="button" className="secondary-button" onClick={()=>manageStamp("disable")} disabled={stampBusy||!stampExists||!stampEnabled}>Disable stamp</button><button type="button" className="secondary-button" onClick={()=>manageStamp("remove")} disabled={stampBusy||!stampExists}>Remove stamp</button></div>
    {stampError&&<details className="stamp-technical-details" style={{marginTop:10}}>
@@ -254,7 +252,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      {stampDiagnostics.length?<ul aria-live="polite">{stampDiagnostics.map(item=><li key={item.id}>{item.timestamp} · {item.method} {item.endpoint} · {String(item.status)} · {item.elapsedMs} ms · {item.outcome}</li>)}</ul>:<p>No stamp requests recorded.</p>}
     </section>}
    </div>}
-   {stampPreview&&<div style={{marginTop:14}}><img src={stampPreview} alt="Stored Executive Director stamp" style={{display:"block",maxWidth:260,maxHeight:160,objectFit:"contain",border:"1px solid var(--border-color, #ccc)",padding:8,borderRadius:8}}/></div>}
+   {stampPreview&&<div style={{marginTop:14}}><img src={stampPreview} alt="Stored institutional stamp" style={{display:"block",maxWidth:260,maxHeight:160,objectFit:"contain",border:"1px solid var(--border-color, #ccc)",padding:8,borderRadius:8}}/></div>}
    {stampError&&<div className="error-message action-feedback" role="alert">{stampError}</div>}{stampMessage&&<div className="success-message action-feedback" role="status">{stampMessage}</div>}
   </div>}
   <div className="panel"><div className="panel-header"><div><h2>Administrative record directory</h2><span>Profile owners are excluded from their own administrative records and archives.</span></div></div>

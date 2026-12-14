@@ -19,7 +19,7 @@ const baseContext = () => ({
   mailer: { sendInvitation: async () => ({ ok: true }) },
   clock: () => new Date("2026-12-14T00:00:00.000Z"),
   id: () => "test-id",
-  verifyExecutiveDirector: async () => ({ authorityRole: "Executive Director" }),
+  verifyStampCapability: async () => ({ authorityRole: "Executive Director", capabilities: ["institutional-stamp"] }),
   verifyStampSessionAuthority: async () => ({ authorityRole: "Executive Director" })
 });
 

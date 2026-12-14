@@ -1,14 +1,14 @@
 import { HttpError, sha256Hex } from "./util.mjs";
-import { gatewayAuthorityCandidates, normalizeGatewayAuthority } from "./signatureAuthority.mjs";
+import { authorityHasCapability } from "./authorityRegistry.mjs";
 
 export const STAMP_AUDIT_ACTIONS = Object.freeze(["STAMP", "REMOVE_STAMP"]);
 export const STAMP_DOCUMENT_TYPES = Object.freeze(["pdf", "docx"]);
 
 /**
  * Stamp authority is deliberately narrower than general Gateway administration.
- * The verified identity must carry the institutional Executive Director role.
+ * The current Gateway session must carry the institutional-stamp capability.
  */
-export function requireExecutiveDirector(user) {
+export function requireStampCapability(user) {
   if (user?.disabled === true) {
     const error = new HttpError(403, "Disabled Firebase accounts cannot manage document stamps.");
     error.code = "STAMP_AUTH_ACCOUNT_DISABLED";
@@ -19,10 +19,9 @@ export function requireExecutiveDirector(user) {
     error.code = "STAMP_EMAIL_UNVERIFIED";
     throw error;
   }
-  const values = gatewayAuthorityCandidates(user);
-  if (!values.includes(normalizeGatewayAuthority("Executive Director"))) {
-    const error = new HttpError(403, "No Executive Director role resolved for this account.");
-    error.code = "STAMP_ED_ROLE_REQUIRED";
+  if (!authorityHasCapability(user?.role, "institutional-stamp") || !Array.isArray(user?.capabilities) || !user.capabilities.includes("institutional-stamp")) {
+    const error = new HttpError(403, "The selected access authority does not have the institutional-stamp capability.");
+    error.code = "ACCESS_AUTHORITY_CAPABILITY_REQUIRED";
     throw error;
   }
   if (typeof user?.uid !== "string" || !user.uid.trim()) {
@@ -51,7 +50,7 @@ export async function buildStampAuditEntry({
   afterBytes,
   now = new Date()
 }) {
-  requireExecutiveDirector(user);
+  requireStampCapability(user);
   if (!STAMP_AUDIT_ACTIONS.includes(action)) throw new HttpError(400, "Invalid stamp audit action.");
   const id = String(documentId ?? "").trim();
   if (!id || id.length > 160) throw new HttpError(400, "A valid document identifier is required.");

@@ -301,6 +301,24 @@ export async function selectAccessAuthoritySession(authorityRole){
  return result.session;
 }
 
+export async function getVerifiedAccessAuthorities(){
+ const user=auth.currentUser;if(!user?.uid)throw new Error("Authentication is required.");
+ let sessionId="";try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+ const token=await user.getIdToken();
+ const response=await fetch(getGoogleDriveGatewayUrl()+"/api/auth/access-authority-session",{
+  method:"GET",headers:{"Authorization":"Bearer "+token,...(sessionId?{"x-irpa-access-session":sessionId}:{})}
+ });
+ const result=await response.json().catch(()=>({}));
+ if(!response.ok||result.ok!==true)throw new Error(result.error||"The Gateway could not verify this account's access authorities.");
+ const authorities=Array.isArray(result.authorities)?result.authorities:[];
+ for(const authority of authorities){
+  if(!authority?.id||!authority?.title||!String(authority.description||"").trim()||!Array.isArray(authority.capabilities)){
+   throw new Error("The Gateway returned an incomplete access-authority registry entry. Access is blocked.");
+  }
+ }
+ return {authorities,session:result.session||null};
+}
+
 export async function getAccessAuthoritySession(){
  const user=auth.currentUser;if(!user?.uid)return null;
  let sessionId="";try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
@@ -410,7 +428,7 @@ export async function getCurrentInductionContext(){
     const accountType=matchedEmployees.length&&matchedMembers.length?"Employee & Member":matchedEmployees.length?"Employee":matchedMembers.length?"Member":String(invitation?.accountType||invitation?.memberType||"").trim();
     return {
       uid,email:invitationEmail,fullName:invitationName,
-      roles:roles.length?roles:["Board Member","Executive Director","Director","Finance","Procurement","Human Resources","Programme & Technical","Operations","Field","General Employee"],
+      roles,
       role:roles.join(" • "),department:String(invitation?.department||"").trim(),
       unit:String(invitation?.unit||"").trim(),registrationNumber:"",
       accountType,accountTypeOptions:accountType?[accountType]:["Member","Employee"],

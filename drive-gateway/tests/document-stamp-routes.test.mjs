@@ -45,7 +45,7 @@ function context(user, meta = memoryMeta(), storage = memoryStorage()) {
   const ctx = makeContext({
     env: { IRPA_ENVIRONMENT: "test", DRIVE_MOCK: "true" },
     meta, storage, verifyUser: async request => ({...user,accessAuthoritySessionId:request.headers.get("x-irpa-access-session")||user.accessAuthoritySessionId}),
-    verifyExecutiveDirector: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("ED session required"),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return {authorityRole:"Executive Director",emailVerified:true,disabled:false};},
+    verifyStampCapability: async current => {if(current.sessionAuthority!=="Executive Director"||current.accessAuthoritySessionId!=="ed-session")throw Object.assign(new Error("Stamp capability required"),{status:403,code:"ACCESS_AUTHORITY_CAPABILITY_REQUIRED"});return {authorityRole:"Executive Director",capabilities:["institutional-stamp"],emailVerified:true,disabled:false};},
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
@@ -112,7 +112,7 @@ test("Executive Director can upload, view, replace, disable and remove the stamp
   assert.equal(documentAudits.length, 2);
   assert.deepEqual(documentAudits.map(row => row.action).sort(), ["REMOVE_STAMP", "STAMP"]);
   for (const audit of documentAudits) {
-    assert.equal(audit.user.uid, ed.uid);
+    assert.equal(audit.userUid, ed.uid);
     assert.equal(audit.documentId, "DOC-123");
     assert.match(audit.timestampEAT, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} EAT$/);
     assert.match(audit.sha256Before, /^[a-f0-9]{64}$/);

@@ -41,10 +41,10 @@ async function stampDocument(request, ctx, user, documentId) {
 
   const asset = await ctx.meta.get("stampAssets", ASSET_ID);
   if (!asset?.storageId || asset.enabled !== true) {
-    throw new HttpError(409, "The Executive Director stamp image is not available or is disabled.");
+    throw new HttpError(409, "The institutional stamp image is not available or is disabled.");
   }
   const stampImage = await ctx.storage.get(asset.storageId);
-  if (!stampImage) throw new HttpError(502, "The stored Executive Director stamp image is missing.");
+  if (!stampImage) throw new HttpError(502, "The stored institutional stamp image is missing.");
   const body = await request.json().catch(() => ({}));
   const placement = body?.placement && typeof body.placement === "object" ? body.placement : {};
   const stampedBytes = format === "pdf"
@@ -74,6 +74,7 @@ async function stampDocument(request, ctx, user, documentId) {
       stampOriginalStorageId: originalId || savedOriginal.id,
       stampOriginalSha256: originalHash,
       stampAppliedBy: user.uid,
+      stampAppliedAuthority: user.role,
       stampAppliedAt: ctx.now().toISOString()
     });
   } catch (error) {
@@ -92,7 +93,7 @@ async function removeStamp(ctx, user, documentId) {
     throw new HttpError(404, "Stored document not found.");
   }
   if (!document.stampOriginalStorageId || !document.stampOriginalSha256) {
-    throw new HttpError(409, "This document has no removable Executive Director stamp.");
+    throw new HttpError(409, "This document has no removable institutional stamp.");
   }
   const currentBytes = await ctx.storage.get(document.primaryStorageId);
   const originalBytes = await ctx.storage.get(document.stampOriginalStorageId);
@@ -116,7 +117,11 @@ async function removeStamp(ctx, user, documentId) {
       stampOriginalStorageId: null,
       stampOriginalSha256: null,
       stampAppliedBy: null,
-      stampAppliedAt: null
+      stampAppliedAuthority: null,
+      stampAppliedAt: null,
+      stampRemovedBy: user.uid,
+      stampRemovedAuthority: user.role,
+      stampRemovedAt: ctx.now().toISOString()
     });
   } catch (error) {
     if (auditId) await ctx.meta.delete("stampAudit", auditId).catch(() => {});

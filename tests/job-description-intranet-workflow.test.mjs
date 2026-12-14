@@ -7,7 +7,7 @@ const rules=fs.readFileSync("firestore.rules","utf8");
 const stagingRules=fs.readFileSync("firestore.staging.rules","utf8");
 test("Executive Director has a dedicated intranet job-description administration route",()=>{
  assert.match(app,/Job Description Administration/);
- assert.match(app,/selectedAuthority==="Executive Director"/);
+ assert.match(app,/authorityHasCapability\(selectedAuthority,"job-description-amendment"\)/);
  assert.match(page,/ED_APPROVED_PENDING_ADMIN_DISTRIBUTION/);
 });
 test("Executive Director alone determines the designated position-holder and approves assignment evidence",()=>{

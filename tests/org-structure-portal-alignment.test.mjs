@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import {authorityHasCapability,resolveAuthorityRegistryEntry} from "../drive-gateway/src/authorityRegistry.mjs";
 
 const app = fs.readFileSync("src/App.jsx", "utf8");
 const catalogue = JSON.parse(fs.readFileSync("config/org-structure-authority.json", "utf8"));
@@ -82,7 +83,7 @@ test("Executive Office is central and is not counted as a fourteenth directorate
 });
 
 test("Research authority receives Documents and Policies and Strategic Plans access", () => {
-  assert.match(app,/RESEARCH_AUTHORITY_ROLES\.includes\(selected\)\?\["Dashboard","Documents","Policies and Strategic Plans","Research, Statistics and Knowledge"/);
+  assert.match(app,/const research=authorityHasCapability\(selected,"research-portal"\)/);
 });
 
 test("portal routing has exactly one authoritative role-to-directorate map", () => {
@@ -96,12 +97,14 @@ test("ambiguous role titles are absent from role-gated portal and workflow array
   for (const alias of ambiguous) {
     assert.ok(!roleBlock.includes(`"${alias}":`), `${alias} must not route to a portal`);
   }
-  for (const name of ["PROCUREMENT_APPROVAL_ROLES", "RESEARCH_AUTHORITY_ROLES", "COMMUNICATIONS_ROLES"]) {
-    const start = app.indexOf(`const ${name}=`);
-    assert.ok(start >= 0, `${name} must remain explicit`);
-    const end = app.indexOf("];", start);
-    assert.ok(end > start, `${name} must be a bounded role list`);
-    const block = app.slice(start, end);
-    for (const alias of ambiguous) assert.ok(!block.includes(`"${alias}"`), `${alias} must not grant ${name}`);
+  assert.match(app,/authorityHasCapability\(selected,"procurement-portal"\)/);
+  assert.match(app,/authorityHasCapability\(selected,"procurement-approval"\)/);
+  assert.match(app,/authorityHasCapability\(selected,"communications-portal"\)/);
+  for (const alias of ambiguous) {
+    const entry=resolveAuthorityRegistryEntry(alias);
+    assert.ok(!entry || entry.capabilities.length===0, `${alias} must not inherit a canonical role's capabilities`);
+    for (const capability of ["procurement-approval","research-portal","communications-portal","gis-mapping"]) {
+      assert.equal(authorityHasCapability(alias,capability),false, `${alias} must not grant ${capability}`);
+    }
   }
 });

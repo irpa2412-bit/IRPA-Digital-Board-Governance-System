@@ -2,12 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {authorizeStampUser} from "../src/stampAudit.mjs";
-import {requireSessionAuthority} from "../src/accessAuthoritySession.mjs";
+import {requireSessionCapability} from "../src/accessAuthoritySession.mjs";
 import {EsignRecordDurableObject,readAccessAuthoritySession,writeAccessAuthoritySession} from "../src/esignContext.mjs";
 
-const uid="dual-role-ed";
+const uid="dual-duty-test-account";
 const sessionId="session-1234567890";
-const ed={uid,role:"Executive Director",roles:["Executive Director","Board Secretary"],emailVerified:true,accessAuthoritySessionId:sessionId};
+const dualDuty={uid,role:"Board Secretary",roles:["Executive Director","Board Secretary"],emailVerified:true,accessAuthoritySessionId:sessionId};
 class MemoryDurableObjectNamespace{
  constructor(){this.instances=new Map();}
  idFromName(name){return name;}
@@ -24,9 +24,12 @@ class MemoryDurableObjectNamespace{
 const env={ESIGN_DO:new MemoryDurableObjectNamespace()};
 const context={
  env,
- verifyExecutiveDirector:async user=>{
-  const session=await requireSessionAuthority({env,user,expectedRole:"Executive Director",sessionId:user.accessAuthoritySessionId});
-  return {authorityRole:session.authorityRole,emailVerified:true,disabled:false};
+ verifyStampCapability:async user=>{
+  const session=await requireSessionCapability({
+   env,user,sessionId:user.accessAuthoritySessionId,capability:"institutional-stamp",
+   verifyAuthority:async role=>({verified:["Executive Director","Board Secretary"].includes(role),authorityRole:role})
+  });
+  return {authorityRole:session.authorityRole,capabilities:session.capabilities,emailVerified:true,disabled:false};
  },
  meta:{create:async()=>{}}
 };
@@ -35,31 +38,39 @@ async function setAuthority(authorityRole){
 }
 
 test("strongly consistent ESIGN_DO session storage versions every authority switch",async()=>{
- const first=await setAuthority("Executive Director");
- assert.equal(first.version,1);
- const second=await setAuthority("Board Secretary");
- assert.equal(second.version,2);
- const third=await setAuthority("Executive Director");
- assert.equal(third.version,3);
+ const first=await setAuthority("Executive Director");assert.equal(first.version,1);
+ const second=await setAuthority("Board Secretary");assert.equal(second.version,2);
+ const third=await setAuthority("Executive Director");assert.equal(third.version,3);
  const current=await readAccessAuthoritySession(env,uid,sessionId);
- assert.equal(current.authorityRole,"Executive Director");
- assert.equal(current.version,3);
+ assert.equal(current.authorityRole,"Executive Director");assert.equal(current.version,3);
 });
 
-test("switch ED to BS and the very next stamp request is denied; BS to ED is allowed",async()=>{
+test("stamp capability follows the selected authority, not all account duties",async()=>{
  await setAuthority("Executive Director");
- assert.equal((await authorizeStampUser(ed,context)).uid,uid);
+ const authorized=await authorizeStampUser(dualDuty,context);
+ assert.equal(authorized.role,"Executive Director");
+ assert.deepEqual(authorized.roles,["Executive Director"]);
  await setAuthority("Board Secretary");
- await assert.rejects(()=>authorizeStampUser(ed,context),error=>error.status===403&&error.code==="ACCESS_AUTHORITY_MISMATCH");
+ await assert.rejects(()=>authorizeStampUser(dualDuty,context),error=>error.status===403&&error.code==="ACCESS_AUTHORITY_CAPABILITY_REQUIRED");
  await setAuthority("Executive Director");
- assert.equal((await authorizeStampUser(ed,context)).uid,uid);
+ assert.equal((await authorizeStampUser(dualDuty,context)).role,"Executive Director");
 });
 
-test("stamp session authority is read from ESIGN_DO and never from eventually consistent KV",async()=>{
+test("a removed authority makes a previously selected session stale",async()=>{
+ await setAuthority("Executive Director");
+ const held=false;
+ await assert.rejects(()=>requireSessionCapability({
+  env,user:dualDuty,sessionId,capability:"institutional-stamp",
+  verifyAuthority:async role=>({verified:held&&role==="Executive Director",authorityRole:role})
+ }),error=>error.code==="ACCESS_AUTHORITY_STALE");
+});
+
+test("stamp authorization reads the current strongly consistent session and registry capability",async()=>{
  const gateway=await readFile(new URL("../src/index.js",import.meta.url),"utf8");
  const module=await readFile(new URL("../src/accessAuthoritySession.mjs",import.meta.url),"utf8");
- assert.match(gateway,/readAccessAuthoritySession\(\s*env,/);
- assert.match(gateway,/requireSessionAuthority\(\{\s*env,/);
+ assert.match(gateway,/requireSessionCapability\(\{\s*env,user/);
+ assert.match(gateway,/verifyStampCapability/);
  assert.match(module,/readStrongSession\(env,uid,id\)/);
+ assert.match(module,/authorityHasCapability\(session\.authorityRole,capability\)/);
  assert.doesNotMatch(module,/DRIVE_KV/);
 });
