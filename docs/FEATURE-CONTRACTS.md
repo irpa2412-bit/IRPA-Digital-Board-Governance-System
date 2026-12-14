@@ -39,7 +39,7 @@ The dispatcher creates one context only after a module's flag is enabled. It wra
 - Capabilities:
   - `authenticate(request)`: existing Gateway Firebase token verification and activated-user check.
   - `verifyExecutiveDirector(user)`: existing corrected Gateway authority resolver; modules must call this for ED-only actions. It is not a local role-policy implementation.
-  - `verifyStampSessionAuthority(user, sessionId)`: reads the authenticated UID-scoped, server-held access-gate selection from the existing DRIVE_KV binding. Every stamp action must require the current session selection to be Executive Director as well as a successful `verifyExecutiveDirector(user)` result.
+  - `verifyStampSessionAuthority(user, sessionId)`: reads the authenticated UID- and per-session-scoped selection from the already-bound `ESIGN_DO` Durable Object. Its strongly consistent, versioned read/write path is authoritative; stamp authorization fails closed if the record is missing, pending, expired, or unavailable. Every stamp action must require the current session selection to be Executive Director as well as a successful `verifyExecutiveDirector(user)` result.
   - Access-gate selection is registered through `/api/session/access-authority`; changing the selected role invalidates the previous session selection before verifying and storing the new one. No stamp-specific authority selector or substitute role is permitted.
   - `firestore`: collection-limited read/list/create/update only for the three declared `stampVersions_*` collections.
   - `storage.get(path, id)`: read an existing stamp image only when the path is under `executive-director-stamp/assets/`.
