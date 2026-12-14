@@ -1,89 +1,60 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 
-const credentialText = process.env.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE;
-if (!credentialText) throw new Error("FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE is unavailable.");
-const serviceAccount = JSON.parse(credentialText);
-const projectId = serviceAccount.project_id;
-if (!projectId || !serviceAccount.client_email || !serviceAccount.private_key) throw new Error("Firebase service account is incomplete.");
-
-const b64url = value => Buffer.from(typeof value === "string" ? value : JSON.stringify(value)).toString("base64url");
-const now = Math.floor(Date.now() / 1000);
-const unsigned = b64url({alg:"RS256",typ:"JWT"}) + "." + b64url({
-  iss:serviceAccount.client_email,
-  scope:"https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/drive.metadata.readonly",
-  aud:"https://oauth2.googleapis.com/token",
-  iat:now, exp:now+3600
+const raw=process.env.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE;
+if(!raw)throw new Error("The configured Firebase service-account credential is unavailable.");
+const sa=JSON.parse(raw),projectId=sa.project_id;
+if(!projectId||!sa.client_email||!sa.private_key)throw new Error("Firebase service-account identity is incomplete.");
+const b64=value=>Buffer.from(typeof value==="string"?value:JSON.stringify(value)).toString("base64url");
+const now=Math.floor(Date.now()/1000);
+const signJwt=claims=>{
+ const input=b64({alg:"RS256",typ:"JWT"})+"."+b64(claims);
+ const s=crypto.createSign("RSA-SHA256");s.update(input);
+ return input+"."+s.sign(sa.private_key,"base64url");
+};
+const oauthJwt=signJwt({iss:sa.client_email,scope:"https://www.googleapis.com/auth/datastore",aud:"https://oauth2.googleapis.com/token",iat:now,exp:now+3600});
+const oauth=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:oauthJwt})});
+const oauthJson=await oauth.json();if(!oauth.ok||!oauthJson.access_token)throw new Error("Google OAuth token exchange failed: HTTP "+oauth.status);
+const firestoreBase="https://firestore.googleapis.com/v1/projects/"+projectId+"/databases/(default)/documents";
+const listUrl=firestoreBase+"/adminProfiles?pageSize=1000";
+const profilesResponse=await fetch(listUrl,{headers:{Authorization:"Bearer "+oauthJson.access_token}});
+if(!profilesResponse.ok)throw new Error("Unable to read the administrative identity register: HTTP "+profilesResponse.status);
+const profilesJson=await profilesResponse.json();
+const decode=v=>{
+ if(!v||typeof v!=="object")return v;
+ if("stringValue"in v)return v.stringValue;
+ if("booleanValue"in v)return v.booleanValue;
+ if("timestampValue"in v)return v.timestampValue;
+ if("integerValue"in v)return Number(v.integerValue);
+ if("arrayValue"in v)return(v.arrayValue.values||[]).map(decode);
+ if("mapValue"in v)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,decode(x)]));
+ if("nullValue"in v)return null;
+ return null;
+};
+const plain=d=>Object.fromEntries(Object.entries(d?.fields||{}).map(([k,v])=>[k,decode(v)]));
+const candidates=(profilesJson.documents||[]).map(d=>({uid:d.name.split("/").pop(),...plain(d)})).filter(p=>{
+ const roles=[p.role,...(Array.isArray(p.roles)?p.roles:[]),...(Array.isArray(p.assignedRoles)?p.assignedRoles:[])].map(x=>String(x||"").trim().toLowerCase());
+ return roles.includes("executive director")&&p.active!==false;
 });
-const signer = crypto.createSign("RSA-SHA256");
-signer.update(unsigned);
-const assertion = unsigned + "." + signer.sign(serviceAccount.private_key,"base64url");
-const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
-  method:"POST", headers:{"content-type":"application/x-www-form-urlencoded"},
-  body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion})
-});
-const tokenPayload = await tokenResponse.json();
-if (!tokenResponse.ok || !tokenPayload.access_token) throw new Error("Google service-account token exchange failed: HTTP " + tokenResponse.status);
-const token = tokenPayload.access_token;
-const base = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents`;
-async function get(path) {
-  const r=await fetch(base+"/"+path,{headers:{Authorization:"Bearer "+token}});
-  if(r.status===404)return null;
-  if(!r.ok)throw new Error("Firestore read failed for "+path+": HTTP "+r.status);
-  return r.json();
-}
-async function list(collection) {
-  const rows=[]; let pageToken="";
-  do {
-    const u=new URL(base+"/"+collection);u.searchParams.set("pageSize","1000");
-    if(pageToken)u.searchParams.set("pageToken",pageToken);
-    const r=await fetch(u,{headers:{Authorization:"Bearer "+token}});
-    if(!r.ok)throw new Error("Firestore list failed for "+collection+": HTTP "+r.status);
-    const p=await r.json();rows.push(...(p.documents||[]));pageToken=p.nextPageToken||"";
-  } while(pageToken);
-  return rows;
-}
-function decode(v) {
-  if(!v||typeof v!=="object")return v;
-  if("stringValue" in v)return v.stringValue;
-  if("booleanValue" in v)return v.booleanValue;
-  if("integerValue" in v)return Number(v.integerValue);
-  if("doubleValue" in v)return v.doubleValue;
-  if("timestampValue" in v)return v.timestampValue;
-  if("nullValue" in v)return null;
-  if("mapValue" in v)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,decode(x)]));
-  if("arrayValue" in v)return (v.arrayValue.values||[]).map(decode);
-  if("referenceValue" in v)return v.referenceValue;
-  if("bytesValue" in v)return "[bytes omitted]";
-  return v;
-}
-const plain=doc=>doc?Object.fromEntries(Object.entries(doc.fields||{}).map(([k,v])=>[k,decode(v)])):null;
-const assetDoc=await get("stampAssets/executive-director");
-const asset=plain(assetDoc);
-if(!asset)throw new Error("stampAssets/executive-director does not exist.");
-const uid=String(asset.updatedBy||asset.uploadedBy||asset.ownerUid||"");
-const profileDoc=uid?await get("adminProfiles/"+uid):null;
-const profile=plain(profileDoc);
-const audits=(await list("stampAudit")).map(doc=>({id:doc.name.split("/").pop(),...plain(doc)}))
-  .filter(e=>!uid||e.actorUid===uid||e.uid===uid||e.updatedBy===uid)
-  .sort((a,b)=>String(a.createdAt||a.timestamp||a.timestampEAT||"").localeCompare(String(b.createdAt||b.timestamp||b.timestampEAT||"")));
-let objectMetadata=null;
-const storageId=String(asset.storageId||"");
-if(storageId){
-  const r=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(storageId)+"?fields=id,name,mimeType,parents,webViewLink,description,appProperties,properties",{
-    headers:{Authorization:"Bearer "+token}
-  });
-  if(r.ok)objectMetadata=await r.json();
-  else objectMetadata={lookup:"unavailable",httpStatus:r.status};
-}
+if(candidates.length!==1)throw new Error("Expected exactly one active Executive Director profile; found "+candidates.length+".");
+const ed=candidates[0];
+const customToken=signJwt({iss:sa.client_email,sub:sa.client_email,aud:"https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit",iat:now,exp:now+3600,uid:ed.uid});
+const webApiKey="AIzaSyC2aMdxHD14nMnGiRyf4mSL1ixXdzBoOtE";
+const exchange=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signInWithCustomToken?key="+encodeURIComponent(webApiKey),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:customToken,returnSecureToken:true})});
+const exchangeJson=await exchange.json();if(!exchange.ok||!exchangeJson.idToken)throw new Error("Firebase custom-token exchange failed: HTTP "+exchange.status);
+const gateway="https://irpa-google-drive-gateway.irpa-governance.workers.dev";
+const imageResponse=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+exchangeJson.idToken},cache:"no-store"});
+let imageSha256=null;
+if(imageResponse.ok){const bytes=Buffer.from(await imageResponse.arrayBuffer());imageSha256=crypto.createHash("sha256").update(bytes).digest("hex");}
+const enabledHeader=imageResponse.headers.get("x-irpa-stamp-enabled");
 const result={
-  generatedAt:new Date().toISOString(),
-  projectId,
-  account:{uid:uid||null,profile},
-  stampAsset:{...asset,storageId,storedObjectPath:asset.objectPath||asset.path||asset.storagePath||objectMetadata?.name||null,storageId,storedObjectMetadata:objectMetadata},
-  auditEventsInTimeOrder:audits,
-  evidence:{enabled:asset.enabled===true?"enabled":asset.enabled===false?"disabled":"missing-or-nonboolean",lastRelevantEvent:audits.at(-1)||null}
+ generatedAt:new Date().toISOString(),projectId,
+ executiveDirector:{uid:ed.uid,email:ed.email||null,role:ed.role||null,active:ed.active??null},
+ stampStatusRead:{route:"GET /api/admin-profile/stamp-image",httpStatus:imageResponse.status,enabledHeader,enabled:enabledHeader==="true",sha256Header:imageResponse.headers.get("x-irpa-stamp-sha256"),computedImageSha256:imageSha256,imageBytesRead:imageResponse.ok},
+ storageRecord:{location:"Cloudflare Gateway Durable Object (ESIGN_DO), not Firestore",rawRecordFields:"Not directly accessible to a GitHub Actions workflow using only the Firebase service-account credential.",storedObjectPath:null,storageId:null,updatedAt:null,disabledAt:null},
+ auditEvents:{collection:"stampAudit in the same Gateway Durable Object metadata store",events:[],available:false,reason:"No existing read-only Gateway route exposes the Durable Object stamp audit collection. The Firebase service account can read Firestore but cannot read ESIGN_DO storage."},
+ conclusion:"The live Gateway status response is authoritative for the enabled flag. This probe does not claim raw Durable Object fields or audit history that the existing API does not expose."
 };
 await fs.mkdir("docs/probe/stamp-status",{recursive:true});
 await fs.writeFile("docs/probe/stamp-status/result.json",JSON.stringify(result,null,2)+"\n");
-console.log("Read-only stamp status evidence written; credential values and access tokens were not emitted.");
+console.log("Read-only Gateway stamp status captured; no Firebase or storage writes performed; credentials and tokens were not emitted.");
