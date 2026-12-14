@@ -72,7 +72,12 @@ export function createRestrictedFeatureModuleContext(moduleName, base) {
     mailer: base.mailer,
     clock: base.clock,
     id: base.id,
-    verifyExecutiveDirector: base.verifyExecutiveDirector
+    verifyExecutiveDirector: base.verifyExecutiveDirector,
+    ...(module.name === "electronic-stamp" ? {
+      signedDocuments: Object.freeze({ readCompletedPdf: base.signedDocuments?.readCompletedPdf }),
+      stampImages: Object.freeze({ readEnabled: base.stampImages?.readEnabled }),
+      myDocuments: Object.freeze({ createStampedVersionRecord: base.myDocuments?.createStampedVersionRecord })
+    } : {})
   });
 }
 
