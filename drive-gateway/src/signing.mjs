@@ -254,6 +254,8 @@ export async function createEnvelope(ctx,user,body){
     const authorityRole=String(ownerAuthoritySession.authorityRole||"").trim();
     if(!authorityRole)throw new HttpError(403,"Select your access authority first.");
     const resolvedAt=ctx.now().toISOString();
+    ownerSigner.name=String(user?.name||user?.email||ownerSigner.name||"").trim();
+    ownerSigner.email=String(user?.email||ownerSigner.email||"").trim().toLowerCase();
     ownerSigner.title=authorityRole;
     ownerSigner.signerName=ownerSigner.name;
     ownerSigner.signerTitle=authorityRole;
