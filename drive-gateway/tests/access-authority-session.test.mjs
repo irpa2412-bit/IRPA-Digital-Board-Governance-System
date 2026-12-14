@@ -12,7 +12,8 @@ import {
  authorityRegistry,
  authorityGateMode,
  authorityHasCapability,
- resolveAuthorityRegistryEntry
+ resolveAuthorityRegistryEntry,
+ validateAuthorityRegistry
 } from "../src/authorityRegistry.mjs";
 import {EsignRecordDurableObject} from "../src/esignContext.mjs";
 
@@ -142,7 +143,7 @@ test("authority registry contains every approved organisational role and rejects
   assert.ok(entry.description.trim(),"Missing description for "+role.title);
   assert.ok(Array.isArray(entry.capabilities),"Missing capabilities for "+role.title);
  }
- assert.throws(()=>resolveAuthorityRegistryEntry("Unregistered New Authority"));
+ assert.equal(resolveAuthorityRegistryEntry("Unregistered New Authority"),null);
 });
 
 test("authority source files contain no hard-coded account email, UID or personal-name exception",async()=>{
