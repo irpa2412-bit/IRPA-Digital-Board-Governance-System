@@ -404,3 +404,8 @@ export function validateAuthorityRegistry() {
   }
   return true;
 }
+
+export function authorityGateMode(authorities) {
+  const count = Array.isArray(authorities) ? authorities.length : 0;
+  return count === 0 ? "REFUSED" : count === 1 ? "AUTO" : "SELECT";
+}
