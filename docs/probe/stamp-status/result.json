@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-14T02:22:18.434Z",
+  "generatedAt": "2026-12-14T02:24:25.168Z",
   "projectId": "irpa-digital-board-governance",
   "gatewayHealth": {
     "httpStatus": 200,
     "ok": true,
-    "commit": "82f6bcc854a1d1815e84fe590aec04c44d324326",
-    "expectedCommit": "82f6bcc854a1d1815e84fe590aec04c44d324326",
+    "commit": "53d8759c0da1460ff8600666dd981f9a2e95f99d",
+    "expectedCommit": "53d8759c0da1460ff8600666dd981f9a2e95f99d",
     "commitMatches": true
   },
   "executiveDirector": {
@@ -21,8 +21,15 @@
     "enabledHeader": "true",
     "enabled": true,
     "accessControlAllowOrigin": "https://irpa-digital-board-governance.web.app",
-    "accessControlExposeHeaders": null,
-    "enabledHeaderExposed": false,
+    "accessControlExposeHeaders": "x-irpa-stamp-enabled, x-irpa-stamp-sha256",
+    "preflight": {
+      "httpStatus": 204,
+      "allowOrigin": "https://irpa-digital-board-governance.web.app",
+      "allowHeaders": "Authorization, Content-Type, X-IRPA-Invitation-Version, x-signing-token",
+      "allowMethods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+      "passed": true
+    },
+    "enabledHeaderExposed": true,
     "sha256Header": "20ae07c3cc2113114fee1d8d03cb64f23e1d98622c95a1e9bf289570a5ec7f3f",
     "computedImageSha256": "20ae07c3cc2113114fee1d8d03cb64f23e1d98622c95a1e9bf289570a5ec7f3f",
     "imageBytesRead": true
