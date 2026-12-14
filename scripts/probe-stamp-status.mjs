@@ -16,10 +16,11 @@ const oauthJwt=signJwt({iss:sa.client_email,scope:"https://www.googleapis.com/au
 const oauth=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:oauthJwt})});
 const oauthJson=await oauth.json();if(!oauth.ok||!oauthJson.access_token)throw new Error("Google OAuth token exchange failed: HTTP "+oauth.status);
 const firestoreBase="https://firestore.googleapis.com/v1/projects/"+projectId+"/databases/(default)/documents";
-const listUrl=firestoreBase+"/adminProfiles?pageSize=1000";
-const profilesResponse=await fetch(listUrl,{headers:{Authorization:"Bearer "+oauthJson.access_token}});
-if(!profilesResponse.ok)throw new Error("Unable to read the administrative identity register: HTTP "+profilesResponse.status);
-const profilesJson=await profilesResponse.json();
+async function listProfiles(collection){
+ const response=await fetch(firestoreBase+"/"+collection+"?pageSize=1000",{headers:{Authorization:"Bearer "+oauthJson.access_token}});
+ if(!response.ok)throw new Error("Unable to read the "+collection+" identity register: HTTP "+response.status);
+ const payload=await response.json();return(payload.documents||[]).map(d=>({uid:d.name.split("/").pop(),collection,...plain(d)}));
+}
 const decode=v=>{
  if(!v||typeof v!=="object")return v;
  if("stringValue"in v)return v.stringValue;
@@ -32,8 +33,9 @@ const decode=v=>{
  return null;
 };
 const plain=d=>Object.fromEntries(Object.entries(d?.fields||{}).map(([k,v])=>[k,decode(v)]));
-const candidates=(profilesJson.documents||[]).map(d=>({uid:d.name.split("/").pop(),...plain(d)})).filter(p=>{
- const roles=[p.role,...(Array.isArray(p.roles)?p.roles:[]),...(Array.isArray(p.assignedRoles)?p.assignedRoles:[])].map(x=>String(x||"").trim().toLowerCase());
+const allProfiles=[...(await listProfiles("employees")),...(await listProfiles("members")),...(await listProfiles("adminProfiles"))];
+const candidates=allProfiles.filter(p=>{
+ const roles=[p.role,p.institutionalDesignation,p.designation,p.position,...(Array.isArray(p.roles)?p.roles:[]),...(Array.isArray(p.assignedRoles)?p.assignedRoles:[]),...(Array.isArray(p.selectedRoles)?p.selectedRoles:[])].map(x=>String(x||"").trim().toLowerCase());
  return roles.includes("executive director")&&p.active!==false;
 });
 if(candidates.length!==1)throw new Error("Expected exactly one active Executive Director profile; found "+candidates.length+".");
@@ -49,7 +51,7 @@ if(imageResponse.ok){const bytes=Buffer.from(await imageResponse.arrayBuffer());
 const enabledHeader=imageResponse.headers.get("x-irpa-stamp-enabled");
 const result={
  generatedAt:new Date().toISOString(),projectId,
- executiveDirector:{uid:ed.uid,email:ed.email||null,role:ed.role||null,active:ed.active??null},
+ executiveDirector:{uid:ed.uid,sourceCollection:ed.collection,email:ed.email||null,role:ed.role||ed.institutionalDesignation||null,active:ed.active??null},
  stampStatusRead:{route:"GET /api/admin-profile/stamp-image",httpStatus:imageResponse.status,enabledHeader,enabled:enabledHeader==="true",sha256Header:imageResponse.headers.get("x-irpa-stamp-sha256"),computedImageSha256:imageSha256,imageBytesRead:imageResponse.ok},
  storageRecord:{location:"Cloudflare Gateway Durable Object (ESIGN_DO), not Firestore",rawRecordFields:"Not directly accessible to a GitHub Actions workflow using only the Firebase service-account credential.",storedObjectPath:null,storageId:null,updatedAt:null,disabledAt:null},
  auditEvents:{collection:"stampAudit in the same Gateway Durable Object metadata store",events:[],available:false,reason:"No existing read-only Gateway route exposes the Durable Object stamp audit collection. The Firebase service account can read Firestore but cannot read ESIGN_DO storage."},
