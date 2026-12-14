@@ -110,10 +110,6 @@ jobs:
           ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/playwright" node_modules/playwright
           ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" node_modules/.bin/playwright
           "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Reproduce upload pathway against unminified bundle and source maps
-        env:
-          VITE_DIAGNOSTIC_UNMINIFIED: "true"
-        run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs --list tests/browser/admin-stamp-directory-mocked-ui-state.spec.mjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/admin-stamp-directory-mocked-ui-state.spec.mjs --workers=1"
       - name: Authenticate against isolated Firebase Auth and Firestore emulators; run full suite three times at mobile, tablet and desktop sizes
         if: ${{ !cancelled() }}
         run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs --repeat-each=3 --workers=1"
