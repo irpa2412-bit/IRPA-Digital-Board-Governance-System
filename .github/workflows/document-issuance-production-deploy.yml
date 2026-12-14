@@ -71,6 +71,7 @@ jobs:
           npm ci
           npm test
 
+fix/documents-narrow-deploy-trigger-20261214b
       - name: Run production readability gates
         run: |
           npm ci
@@ -78,6 +79,8 @@ jobs:
           npm run check:production-readability
           npm run verify:production-readability
 
+
+main
       - name: Verify live Gateway state and capture previous deployment versions
         id: previous
         env:
@@ -131,6 +134,25 @@ jobs:
           console.log(JSON.stringify({gatewayCommit:h.commit,gatewayVersion,frontendBuild,frontendVersion,documentPathwayV2Enabled:h.documentPathwayV2Enabled,documentPathwayV2Mode:h.documentPathwayV2Mode,canaryCount:0}));
           NODE
 
+      - name: Build frontend against the verified live Gateway state
+        env:
+          VITE_BUILD_COMMIT: ${{ github.sha }}
+          VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: ${{ steps.previous.outputs.gateway_v2 }}
+          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
+          VITE_GOOGLE_DRIVE_GATEWAY_URL: ${{ secrets.VITE_GOOGLE_DRIVE_GATEWAY_URL }}
+          VITE_GATEWAY_ORIGIN: ${{ secrets.VITE_GATEWAY_ORIGIN || 'https://irpa-google-drive-gateway.irpa-governance.workers.dev' }}
+          VITE_GOOGLE_WEATHER_API_KEY: ${{ secrets.VITE_GOOGLE_WEATHER_API_KEY }}
+          VITE_GRANT_CRAWLER_WORKER_URL: https://irpa-grant-crawler-production.irpa-governance.workers.dev
+          VITE_GRANT_ASSISTANT_WORKER_URL: https://irpa-dbgs-grant-crawler.irpa-governance.workers.dev
+        run: |
+          set -euo pipefail
+          VITE_BUILD_TIME="$(date -u +'%Y-%m-%dT%H:%M:%SZ')" npm run build
+          test -s dist/index.html
+          grep -Fq "content=\"$GITHUB_SHA\"" dist/index.html
+          test -d dist/assets
+          npm run check:production-readability
+          npm run verify:production-readability
+
       - name: Deploy Gateway Worker with Documents issuance enabled; preserve all unrelated flags
         id: gateway
         working-directory: drive-gateway
@@ -173,24 +195,6 @@ jobs:
           test -s /tmp/gateway-after.json
           node -e 'const h=require("/tmp/gateway-after.json");if(h.commit!==process.env.GIT_SHA||h.environment==="staging"||h.documentIssuanceModuleEnabled!==true)process.exit(1);'
           if ((SECONDS>=deadline)); then echo "Gateway health verification timed out." >&2; exit 1; fi
-
-      - name: Build frontend against the verified live Gateway state
-        env:
-          VITE_BUILD_COMMIT: ${{ github.sha }}
-          VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: ${{ steps.previous.outputs.gateway_v2 }}
-          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
-          VITE_GOOGLE_DRIVE_GATEWAY_URL: ${{ secrets.VITE_GOOGLE_DRIVE_GATEWAY_URL }}
-          VITE_GATEWAY_ORIGIN: ${{ secrets.VITE_GATEWAY_ORIGIN || 'https://irpa-google-drive-gateway.irpa-governance.workers.dev' }}
-          VITE_GOOGLE_WEATHER_API_KEY: ${{ secrets.VITE_GOOGLE_WEATHER_API_KEY }}
-          VITE_GRANT_CRAWLER_WORKER_URL: https://irpa-grant-crawler-production.irpa-governance.workers.dev
-          VITE_GRANT_ASSISTANT_WORKER_URL: https://irpa-dbgs-grant-crawler.irpa-governance.workers.dev
-        run: |
-          set -euo pipefail
-          VITE_BUILD_TIME="$(date -u +'%Y-%m-%dT%H:%M:%SZ')" npm run build
-          test -s dist/index.html
-          grep -Fq "content=\"$GITHUB_SHA\"" dist/index.html
-          test -d dist/assets
-          npm run verify:production-readability
 
       - name: Deploy frontend Worker
         id: frontend
