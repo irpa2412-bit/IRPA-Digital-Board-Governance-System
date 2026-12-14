@@ -72,6 +72,7 @@ import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, clas
 // UID reconciliation only links existing Firebase Authentication accounts to institutional register records. No Firebase accounts are created.
 import { diagnoseControlledDocument } from "./controlledDocumentDiagnostics.mjs";
 import { createLoginContextRoute } from "./loginContext.mjs";
+import { createAccessAuthoritySessionRoute, getAccessAuthoritySession } from "./accessAuthoritySession.mjs";
 import { createBootstrapPrimaryAdministratorRoute } from "./adminIdentity.mjs";
 import { createPasswordRecoveryRouter } from "./passwordRecovery.mjs";
 import { createSignatureRecoveryRouter } from "./signatureRecovery.mjs";
@@ -190,6 +191,59 @@ const loginContextRoute = createLoginContextRoute({
   firestoreDocumentToPlain,
   json,
   corsHeaders
+});
+
+const accessAuthoritySessionRoute = createAccessAuthoritySessionRoute({
+  authenticateFirebaseRequest,
+  verifyAuthority: async (env, claims, authorityRole) => {
+    const verified = await verifyGatewaySigningAuthority(env, {
+      uid:String(claims?.user_id || ""),
+      email:String(claims?.email || ""),
+      token:claims?.token
+    }, authorityRole);
+    return verified;
+  },
+  resolveOwner: async (env, claims, verified) => {
+    const identity = await resolveActivatedIdentity({
+      env, claims, getFirestoreAdminAccessToken, getFirestoreDocument,
+      getInstitutionalProfileForUser, getFirestoreDocumentsByEmail
+    });
+    const collectionName = String(verified?.authoritySourceCollection || "");
+    let record = collectionName === "members" ? identity.memberRecord :
+      collectionName === "employees" ? identity.employeeRecord :
+      collectionName === "adminProfiles" ? identity.adminRecord : null;
+    const expectedId = String(verified?.authoritySourceRecordId || "").trim();
+    if (!record || (expectedId && String(record.name || "").split("/").pop() !== expectedId)) {
+      if (!["members","employees","adminProfiles"].includes(collectionName) || !expectedId) {
+        throw new Error("The selected authority profile could not be resolved.");
+      }
+      const adminToken = await getFirestoreAdminAccessToken(env);
+      record = await getFirestoreDocument(env, collectionName + "/" + expectedId, adminToken);
+    }
+    const profile = firestoreDocumentToPlain(record) || {};
+    const name = String(profile.fullName || profile.name || profile.displayName ||
+      [profile.firstName,profile.middleName,profile.lastName].filter(Boolean).join(" ")).trim();
+    return {name,email:String(claims?.email || "").trim().toLowerCase()};
+  },
+  recordAudit: async (env, claims, details) => {
+    const adminToken = await getFirestoreAdminAccessToken(env);
+    const eventId = "access-authority-rejected-" + Date.now() + "-" + crypto.randomUUID().slice(0,10);
+    const fields = signatureDraftFirestoreValue({
+      action:"ACCESS_AUTHORITY_SESSION_REJECTED",
+      collection:"accessAuthoritySessions",
+      recordId:String(claims?.user_id || ""),
+      actorUid:String(claims?.user_id || ""),
+      actorEmail:String(claims?.email || "").trim().toLowerCase() || null,
+      details,
+      createdAt:new Date().toISOString()
+    }).mapValue.fields;
+    const response = await fetch("https://firestore.googleapis.com/v1/projects/" + getFirebaseProjectId(env) +
+      "/databases/(default)/documents/audit?documentId=" + encodeURIComponent(eventId), {
+      method:"POST",headers:{Authorization:"Bearer " + adminToken,"Content-Type":"application/json"},
+      body:JSON.stringify({fields})
+    });
+    if (!response.ok) throw new Error("Access-authority rejection audit could not be persisted.");
+  }
 });
 
 const bootstrapPrimaryAdministratorRoute = createBootstrapPrimaryAdministratorRoute({
@@ -378,9 +432,12 @@ async function verifyGatewaySigningAuthority(env,user,manualAuthorityIdentificat
     const roleFields=detailRecord?["role","boardPosition","designation","jobTitle","position","title","authorityRole","unit","unitName","roles","assignedRoles","selectedRoles","roleAssignments"].filter(field=>Object.prototype.hasOwnProperty.call(detailRecord,field)).join(", "):"none";
     throw Object.assign(new Error("SYSTEM VERIFICATION FAILED: "+reason+" (collection: "+(detailRecord?.sourceCollection||"members/employees")+"; record ID: "+(detailRecord?.id||"none")+"; role fields present: "+(roleFields||"none") + ")."),{status:403});
   }
+  const authorityRole=String(resolveGatewayAuthorityLabel(match,input)||match.role||match.boardPosition||match.designation||match.jobTitle||match.position||match.title||manualAuthorityIdentification).trim();
+  const authoritySlug=value=>String(value||"").toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,48);
   return{
     verified:true,
-    authorityRole:String(resolveGatewayAuthorityLabel(match,input)||match.role||match.boardPosition||match.designation||match.jobTitle||match.position||match.title||manualAuthorityIdentification).trim(),
+    authorityId:String(match.accessAuthorityId||match.authorityId||("IRPA-AUTH-"+authoritySlug(authorityRole)+(match.unit?"-"+authoritySlug(match.unit):""))),
+    authorityRole,
     authorityDepartment:String(match.department||"").trim(),
     authorityUnit:String(match.unit||match.unitName||"").trim(),
     authoritySourceCollection:match.sourceCollection,
@@ -621,6 +678,7 @@ export default {
       if (pathname === "/api/auth/password-reset/prepare" || pathname === "/api/auth/password-reset/clear") return await passwordRecoveryRouter(request, env, pathname);
       if (pathname === "/api/auth/bootstrap-primary-administrator") return await bootstrapPrimaryAdministratorRoute(request, env);
       if (pathname === "/api/auth/login-context") return await loginContextRoute(request, env);
+      if (pathname === "/api/auth/access-authority-session") return await accessAuthoritySessionRoute(request, env);
 
       if (pathname === "/api/system/release-readiness") return await createReleaseReadinessRoute({ authenticateFirebaseRequest, getFirestoreDocument, systemDiagnosticsRoute, actualDataAccessRoute, reconcileSignatureDocumentIds, corsHeaders })(request, env);
       if (pathname === "/api/signature-pathway/emergency-storage") return await emergencyStorageDiscoveryRoute(request, env);
