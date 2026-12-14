@@ -37,7 +37,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      let token;
      try{token=await getIdToken(auth.currentUser);}catch{throw new Error("Your authentication token could not be refreshed. Sign in again and retry.");}
      if(!token)throw new Error("Your authentication token is missing. Sign in again and retry.");
-     const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{})},body});
+     const response=await fetch(url,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":contentType}:{}),...(action==="set-stamp-ink"?{"x-irpa-stamp-ink-mode":stampInkMode,"x-irpa-stamp-ink-color":stampInkColor}:{})},body});
      window.clearTimeout(pendingTimer);
      updateDiagnostic({status:response.status,elapsedMs:Math.round(performance.now()-started),outcome:response.ok?"Request completed successfully":"Request was refused by the server"});
      if(!response.ok){
@@ -66,11 +66,11 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    try{const response=await stampApi("stamp-image",{method:"GET"});const blob=await response.blob();setStampOriginalBlob(blob);const mode=response.headers.get("x-irpa-stamp-ink-mode")||"light-blue",color=response.headers.get("x-irpa-stamp-ink-color")||DEFAULT_STAMP_INK;setStampInkMode(mode);setStampInkColor(color);const preview=await renderStampPreview(blob,mode,color),url=URL.createObjectURL(preview);setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return url;});setStampInkDirty(false);setStampEnabled(response.headers.get("x-irpa-stamp-enabled")==="true");setStampExists(true);return true;}
    catch(error){setStampPreview(old=>{if(old)URL.revokeObjectURL(old);return "";});setStampExists(false);setStampEnabled(false);if(error?.status!==404)setStampError(error?.message||"Unable to retrieve the stored stamp image.");return false;}
  }
- async function saveStampInk(){
-   if(!stampOriginalBlob)return;
+ async function saveStampInk(sourceBlob=stampOriginalBlob){
+   if(!sourceBlob)return;
    setStampBusy(true);setStampError("");setStampMessage("Applying stamp ink preview and saving settings…");
    try{
-     const rendered=await renderStampPreview(stampOriginalBlob,stampInkMode,stampInkColor);
+     const rendered=await renderStampPreview(sourceBlob,stampInkMode,stampInkColor);
      const response=await stampApi("set-stamp-ink",{body:rendered,contentType:"image/png"});
      const result=await response.json().catch(()=>({}));
      if(result.ok!==true)throw new Error(result.error||"The Gateway did not confirm the stamp ink setting.");
@@ -98,7 +98,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        setStampFile(null);
        const refreshed=await loadStampImage();
        if(!refreshed)throw new Error("Upload succeeded, but the stored stamp preview could not be refreshed. Use View stored image and check the displayed error.");
-       await saveStampInk();
+       await saveStampInk(uploadedFile);
        setStampExists(true);
        setStampEnabled(true);
        setStampMessage("Stamp image uploaded, stored and enabled. Preview refreshed.");
