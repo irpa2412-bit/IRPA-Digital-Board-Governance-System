@@ -72,6 +72,7 @@ import { authorizeIdentityReconciliation, classifyRegisteredIdentityRecord, clas
 // UID reconciliation only links existing Firebase Authentication accounts to institutional register records. No Firebase accounts are created.
 import { diagnoseControlledDocument } from "./controlledDocumentDiagnostics.mjs";
 import { createLoginContextRoute } from "./loginContext.mjs";
+import { createAccessAuthoritySessionRoute, requireSessionAuthority } from "./accessAuthoritySession.mjs";
 import { createBootstrapPrimaryAdministratorRoute } from "./adminIdentity.mjs";
 import { createPasswordRecoveryRouter } from "./passwordRecovery.mjs";
 import { createSignatureRecoveryRouter } from "./signatureRecovery.mjs";
@@ -188,6 +189,18 @@ const loginContextRoute = createLoginContextRoute({
   getFirestoreDocument,
   getFirestoreDocumentsByField,
   firestoreDocumentToPlain,
+  json,
+  corsHeaders
+});
+
+const accessAuthoritySessionRoute = createAccessAuthoritySessionRoute({
+  authenticateFirebaseRequest,
+  verifyAuthority: async (env, claims, authorityRole) => verifyGatewaySigningAuthority(env, {
+    uid:String(claims?.user_id || ""),
+    email:String(claims?.email || ""),
+    token:claims?.token,
+    firebaseClaims:claims?.firebaseClaims || {}
+  }, authorityRole),
   json,
   corsHeaders
 });
@@ -575,6 +588,10 @@ export default {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
+    if (url.pathname === "/api/auth/access-authority-session") {
+      try { return await accessAuthoritySessionRoute(request, env); }
+      catch (error) { return json({ok:false,error:"Access-authority session could not be saved.",reasonCode:"ACCESS_AUTHORITY_SESSION_FAILED"},Number(error?.status)||503,corsHeaders(request)); }
+    }
 
     const featureModuleResponse = await dispatchFeatureModule(request, env, url.pathname, moduleName => createFeatureModuleContext(moduleName, env));
     if (featureModuleResponse) return featureModuleResponse;
@@ -884,15 +901,21 @@ export default {
               const adminData=firestoreDocumentToPlain(admin)||{};
               const ownerProfile={...adminData,...memberData,...employeeData};
               const roleValues=[adminData,memberData,employeeData].flatMap(record=>[record.role,record.roles,record.assignedRoles]).flatMap(value=>Array.isArray(value)?value:typeof value==="string"?value.split(","):[]).map(value=>String(value||"").trim()).filter(Boolean);
-              return {uid:claims.user_id,email:claims.email||"",emailVerified:claims.firebaseClaims?.emailVerified===true,name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,role:ownerProfile.role||"",roles:[...new Set(roleValues)],assignedRoles:[...new Set(roleValues)],isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
+              return {uid:claims.user_id,email:claims.email||"",emailVerified:claims.firebaseClaims?.emailVerified===true,name:String(ownerProfile.displayName||ownerProfile.fullName||ownerProfile.name||claims.name||claims.email||"IRPA Document Owner"),token:claims.token,role:ownerProfile.role||"",roles:[...new Set(roleValues)],assignedRoles:[...new Set(roleValues)],accessAuthoritySessionId:String(req.headers.get("x-irpa-access-session")||""),isAdmin:Boolean(admin?.fields?.active?.booleanValue),isOwner:adminData.isOwner===true||String(adminData.role||"").trim().toLowerCase()==="owner"||ownerProfile.isOwner===true||String(ownerProfile.role||"").trim().toLowerCase()==="owner"};
             },
             verifyExecutiveDirector: async user => {
+              await requireSessionAuthority({
+                kv:env.DRIVE_KV,
+                user,
+                expectedRole:"Executive Director",
+                sessionId:user?.accessAuthoritySessionId
+              });
               const identity = await assertActiveVerifiedFirebaseIdentity(
                 user,
                 uid => getFirebaseAuthUserByUid(env, uid)
               );
               const authority = await verifyGatewaySigningAuthority(env, user, "Executive Director");
-              return { ...identity, ...authority };
+              return { ...identity, ...authority, authorityRole:"Executive Director", authoritySource:"access authority gate session" };
             },
             sendInvitationAudit: async details => {
               const message=buildSigningInvitationAuditMessage(details);
