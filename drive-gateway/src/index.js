@@ -107,6 +107,7 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
 const documentLifecycleRouter = createDocumentLifecycleRouter({
   getFirebaseProjectId: env => getFirebaseProjectId(env),
   verifyCanonicalSignatureEnvelope,
+  getDocumentAuthoritySession: async ({request,env,identity}) => readAccessAuthoritySession(env,identity.uid,String(request.headers.get("x-irpa-access-session")||"").trim()),
   verifyDocumentAuthority: async ({request,env,claims,identity,expectedRole}) => {
     const sessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
     const user={uid:identity.uid,email:identity.email,token:claims.token};
