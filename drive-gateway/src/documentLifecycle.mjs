@@ -219,6 +219,9 @@ export function createDocumentLifecycleRouter(deps) {
       if(!result)return deps.json({ok:true,valid:false},200,deps.corsHeaders(request));
       return deps.json({ok:true,...result},200,deps.corsHeaders(request));
     }
+    if(["/api/document-lifecycle/issue","/api/document-lifecycle/attach-issued-pdf","/api/document-lifecycle/approve-issued","/api/document-lifecycle/void-issued","/api/document-lifecycle/issued-register"].includes(pathname)&&env?.DOCUMENT_ISSUANCE_MODULE_ENABLED!=="true"){
+      return deps.json({ok:false,error:"The IRPA document issuance module is disabled.",code:"DOCUMENT_ISSUANCE_MODULE_DISABLED"},404,deps.corsHeaders(request));
+    }
     const claims=await deps.authenticateFirebaseRequest(request,env);
     const identity=await getIdentity(deps,env,claims);
     const requireDocumentAuthority=async(expectedRole,action,type)=>{
