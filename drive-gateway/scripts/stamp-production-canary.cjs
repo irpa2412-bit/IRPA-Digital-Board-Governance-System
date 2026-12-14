@@ -10,7 +10,7 @@ const suffix=Date.now().toString(36),docIds=[],sha=b=>crypto.createHash("sha256"
 const serviceAccount=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
 if(serviceAccount.project_id!==projectId)throw Error("SERVICE_ACCOUNT_PROJECT_MISMATCH");
 const app=initializeApp({credential:cert(serviceAccount),projectId}),auth=getAuth(app),db=getFirestore(app);
-let edToken="",edSessionId="",asset=false,edCreated=false,nonEdCreated=false,memberCreated=false,edMemberCreated=false,adminBefore=null,adminExisted=false;
+let edToken="",edSessionId="",edCreated=false,nonEdCreated=false,memberCreated=false,edMemberCreated=false,adminBefore=null,adminExisted=false;
 let healthBefore=null,workerBefore=null,primaryError=null;
 async function health(){const r=await fetch(gateway+"/health");if(!r.ok)throw Error("HEALTH_HTTP_"+r.status);const h=await r.json();if(h.ok!==true||h.environment==="staging"||!h.commit)throw Error("HEALTH_INVALID");return h;}
 async function worker(){const r=await fetch("https://api.cloudflare.com/client/v4/accounts/"+process.env.CLOUDFLARE_ACCOUNT_ID+"/workers/scripts/irpa-google-drive-gateway/deployments",{headers:{Authorization:"Bearer "+process.env.CLOUDFLARE_API_TOKEN}});const j=await r.json();const d=j.result?.deployments?.[0],v=d?.versions?.find(x=>Number(x.percentage)===100)?.version_id;if(!r.ok||!j.success||!d?.id||!v)throw Error("WORKER_VERSION_UNVERIFIED");return{version:v,id:d.id};}
@@ -46,14 +46,11 @@ async function main(){
  const nonEdModule=await call("/api/electronic-stamp/envelopes/ZZ-STAMP-CANARY-"+suffix+"/versions",{token:nonEdToken,method:"GET"});
  if(nonEdModule.status!==403)throw Error("ELECTRONIC_STAMP_NON_ED_DENIAL_FAILED_HTTP_"+nonEdModule.status);
  const prior=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+edToken},cache:"no-store"});
- if(prior.status===200){
-  const existingEnabled=prior.headers.get("x-irpa-stamp-enabled")==="true";
-  if(!existingEnabled)throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_IS_DISABLED");
- }else if(prior.status===404){
-  asset=true;
-  const im=await call("/api/admin-profile/upload-stamp-image",{body:png(),headers:{"content-type":"image/png"}});
-  if(im.status!==200||!im.json.enabled)throw Error("STAMP_IMAGE_UPLOAD_HTTP_"+im.status);
- }else throw Error("EXISTING_STAMP_IMAGE_READ_FAILED_HTTP_"+prior.status);
+ if(prior.status!==200)throw Error(prior.status===404?"EXECUTIVE_DIRECTOR_STAMP_IMAGE_NOT_STORED":"EXISTING_STAMP_IMAGE_READ_FAILED_HTTP_"+prior.status);
+ const priorBytes=Buffer.from(await prior.arrayBuffer()),priorHash=sha(priorBytes);
+ if(prior.headers.get("x-irpa-stamp-enabled")!=="true")throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_IS_DISABLED");
+ if(prior.headers.get("x-irpa-stamp-sha256")!==priorHash)throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_HASH_MISMATCH");
+ if(prior.headers.get("x-irpa-stamp-ink-saved")!=="true")throw Error("EXECUTIVE_DIRECTOR_STAMP_INK_NOT_SAVED");
  const p=await pdf(),w=await docx(),P=await upload("ZZ-STAMP-CANARY-"+suffix+".pdf",p,"application/pdf"),D=await upload("ZZ-STAMP-CANARY-"+suffix+".docx",w,"application/vnd.openxmlformats-officedocument.wordprocessingml.document");
  const ps=await call("/api/documents/"+P.id+"/stamp",{body:JSON.stringify({placement:{page:1,x:25,y:25,width:70,height:40}}),headers:{"content-type":"application/json"}});
  const ds=await call("/api/documents/"+D.id+"/stamp",{body:JSON.stringify({placement:{paragraphIndex:0,width:70,height:40}}),headers:{"content-type":"application/json"}});
@@ -74,7 +71,7 @@ async function main(){
  finally{
   const errors=[];
   for(const id of docIds){try{const r=await call("/api/documents/"+id+"/cleanup-fixture");if(r.status!==200||!r.json.cleaned)throw Error("HTTP_"+r.status);}catch(e){errors.push("document cleanup "+id+": "+e.message);}}
-  if(asset&&edToken){try{const r=await call("/api/admin-profile/remove-stamp-image");if(r.status!==200||!r.json.removed){if(r.status!==404)throw Error("HTTP_"+r.status);}}catch(e){errors.push("temporary stamp asset cleanup: "+e.message);}}
+
   try{const ref=db.collection("adminProfiles").doc(edUid);if(adminExisted)await ref.set(adminBefore);else await ref.delete();}catch(e){errors.push("ED role restore: "+e.message);}
   try{if(memberCreated)await db.collection("members").doc(nonEdUid).delete();}catch(e){errors.push("non-ED member cleanup: "+e.message);}
   try{if(edMemberCreated)await db.collection("members").doc(edUid).delete();}catch(e){errors.push("ED member cleanup: "+e.message);}
