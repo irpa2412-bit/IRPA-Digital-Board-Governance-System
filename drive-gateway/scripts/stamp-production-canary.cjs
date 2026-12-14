@@ -46,10 +46,14 @@ async function main(){
  const nonEdModule=await call("/api/electronic-stamp/envelopes/ZZ-STAMP-CANARY-"+suffix+"/versions",{token:nonEdToken,method:"GET"});
  if(nonEdModule.status!==403)throw Error("ELECTRONIC_STAMP_NON_ED_DENIAL_FAILED_HTTP_"+nonEdModule.status);
  const prior=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+edToken},cache:"no-store"});
- if(prior.status===200){priorStamp=Buffer.from(await prior.arrayBuffer());priorStampEnabled=prior.headers.get("x-irpa-stamp-enabled")==="true";}
- else if(prior.status!==404)throw Error("EXISTING_STAMP_IMAGE_READ_FAILED_HTTP_"+prior.status);
- const im=await call("/api/admin-profile/upload-stamp-image",{body:png(),headers:{"content-type":"image/png"}});
- if(im.status!==200||!im.json.enabled)throw Error("STAMP_IMAGE_UPLOAD_HTTP_"+im.status);asset=true;
+ if(prior.status===200){
+  priorStamp=Buffer.from(await prior.arrayBuffer());priorStampEnabled=prior.headers.get("x-irpa-stamp-enabled")==="true";
+  if(!priorStampEnabled)throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_IS_DISABLED");
+ }else if(prior.status===404){
+  asset=true;
+  const im=await call("/api/admin-profile/upload-stamp-image",{body:png(),headers:{"content-type":"image/png"}});
+  if(im.status!==200||!im.json.enabled)throw Error("STAMP_IMAGE_UPLOAD_HTTP_"+im.status);
+ }else throw Error("EXISTING_STAMP_IMAGE_READ_FAILED_HTTP_"+prior.status);
  const p=await pdf(),w=await docx(),P=await upload("ZZ-STAMP-CANARY-"+suffix+".pdf",p,"application/pdf"),D=await upload("ZZ-STAMP-CANARY-"+suffix+".docx",w,"application/vnd.openxmlformats-officedocument.wordprocessingml.document");
  const ps=await call("/api/documents/"+P.id+"/stamp",{body:JSON.stringify({placement:{page:1,x:25,y:25,width:70,height:40}}),headers:{"content-type":"application/json"}});
  const ds=await call("/api/documents/"+D.id+"/stamp",{body:JSON.stringify({placement:{paragraphIndex:0,width:70,height:40}}),headers:{"content-type":"application/json"}});
@@ -70,7 +74,7 @@ async function main(){
  finally{
   const errors=[];
   for(const id of docIds){try{const r=await call("/api/documents/"+id+"/cleanup-fixture");if(r.status!==200||!r.json.cleaned)throw Error("HTTP_"+r.status);}catch(e){errors.push("document cleanup "+id+": "+e.message);}}
-  if(asset&&edToken){try{if(priorStamp){const restored=await call("/api/admin-profile/upload-stamp-image",{body:priorStamp,headers:{"content-type":"image/png"}});if(restored.status!==200)throw Error("RESTORE_HTTP_"+restored.status);if(!priorStampEnabled){const disabled=await call("/api/admin-profile/disable-stamp-image");if(disabled.status!==200)throw Error("DISABLE_RESTORE_HTTP_"+disabled.status);}}else{const r=await call("/api/admin-profile/remove-stamp-image");if(r.status!==200||!r.json.removed)throw Error("HTTP_"+r.status);}}catch(e){errors.push("stamp asset restore: "+e.message);}}
+  if(asset&&edToken){try{const r=await call("/api/admin-profile/remove-stamp-image");if(r.status!==200||!r.json.removed)throw Error("HTTP_"+r.status);}catch(e){errors.push("temporary stamp asset cleanup: "+e.message);}}
   try{const ref=db.collection("adminProfiles").doc(edUid);if(adminExisted)await ref.set(adminBefore);else await ref.delete();}catch(e){errors.push("ED role restore: "+e.message);}
   try{if(memberCreated)await db.collection("members").doc(nonEdUid).delete();}catch(e){errors.push("non-ED member cleanup: "+e.message);}
   try{if(edMemberCreated)await db.collection("members").doc(edUid).delete();}catch(e){errors.push("ED member cleanup: "+e.message);}
