@@ -20,6 +20,7 @@ on:
       - ".github/workflows/stamp-light-blue-ink.yml"
       - "docs/probe/stamp-light-blue-ink/**"
       - "docs/WORK-LEDGER.md"
+
   pull_request:
     paths:
       - "shared/stampInk.mjs"
