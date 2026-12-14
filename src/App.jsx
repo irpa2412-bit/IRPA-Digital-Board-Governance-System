@@ -1,3 +1,9 @@
+// @role-capability access-authority-gate
+// @role-capability authorized-access-categories-card
+// @role-capability ed-management-portals
+// @role-capability bs-governance-portals
+// @role-capability administrative-profiles-archives
+// @role-capability dashboard-reports-actions-counts
 // Extensible portal hierarchy registry: add future sub-portals under their parent here.
 // Every registered child is kept out of the top-level Portals navigator and exposed in the in-portal navigator.
 const PORTAL_ROLLER_GROUPS=[["Meetings",["Meeting Room","Participants","Resolutions","Voting","Actions","Decisions"]],["Documents",["My Documents","Department Documents","Shared With Me","Signing Workspace","Post-Signature Work","Final Archive","Upload Document","Retrieve Archived Documents"]],["Induction and Orientation",["Induction Applications"]]];
