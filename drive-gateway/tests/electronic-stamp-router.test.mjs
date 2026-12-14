@@ -41,6 +41,9 @@ async function makeFixture(options = {}) {
       verified: options.authorityRole !== "Board Secretary",
       authorityRole: options.authorityRole || "Executive Director"
     }),
+    verifyStampSessionAuthority: async (_user, sessionId) => sessionId === "fixture-ed-session"
+      ? { authorityRole: options.sessionAuthorityRole || "Executive Director" }
+      : null,
     signedDocuments: {
       async readCompletedPdf(envelopeId) {
         signedReadCount++;
@@ -153,7 +156,7 @@ function makeRequest(method, action, body) {
   const path = "/api/electronic-stamp/envelopes/" + ENVELOPE_ID + (action ? "/" + action : "");
   return new Request("https://gateway.test" + path, {
     method,
-    headers: body === undefined ? {} : { "content-type": "application/json" },
+    headers: { "x-irpa-access-session": "fixture-ed-session", ...(body === undefined ? {} : { "content-type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
 }
@@ -265,6 +268,28 @@ test("remove restores the original as a new version, supersedes the previous ver
   assert.equal(fixture.state.storageObjects.size, 2);
   assert.equal(fixture.state.myDocuments.size, 2);
   assert.equal(fixture.state.auditCalls.length, 2);
+});
+
+test("missing or non-ED active authority session is denied before reading documents", async () => {
+  const missing = await makeFixture();
+  const missingResponse = await handleElectronicStampRoute(
+    new Request("https://gateway.test/api/electronic-stamp/envelopes/" + ENVELOPE_ID + "/versions"),
+    missing.context
+  );
+  assert.equal(missingResponse.status, 403);
+  assert.equal((await missingResponse.json()).code, "STAMP_ED_AUTHORITY_REQUIRED");
+  assert.equal(missing.state.signedReadCount, 0);
+  assert.equal(missing.state.stampReadCount, 0);
+
+  const boardSecretary = await makeFixture({ sessionAuthorityRole: "Board Secretary" });
+  const denied = await handleElectronicStampRoute(
+    makeRequest("POST", "apply", { requestId: "session-denied-0001" }),
+    boardSecretary.context
+  );
+  assert.equal(denied.status, 403);
+  assert.equal((await denied.json()).code, "STAMP_ED_AUTHORITY_REQUIRED");
+  assert.equal(boardSecretary.state.signedReadCount, 0);
+  assert.equal(boardSecretary.state.stampReadCount, 0);
 });
 
 test("non-Executive-Director authority is denied before reading the signed PDF or stamp image", async () => {
