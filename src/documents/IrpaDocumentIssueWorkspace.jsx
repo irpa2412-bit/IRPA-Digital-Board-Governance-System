@@ -1,7 +1,7 @@
-import React,{useMemo,useState}from"react";
+import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,attachIssuedIrpaDocumentPdf} from "../firebase/documentLifecycle";
+import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
 const IRPA_LOGO_BASE64=[
@@ -84,11 +84,26 @@ function downloadIssuedPdf(bytes,reference){
 }
 
 export default function IrpaDocumentIssueWorkspace({portal}){
- const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>!portal||spec.portal===portal),[portal]);
+ const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>portal==="Documents Portal"||!portal||spec.portal===portal),[portal]);
  const [type,setType]=useState(entries[0]?.[0]||"");
  const spec=IRPA_DOCUMENT_TYPES[type]||entries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
+ const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
+ const [voidReason,setVoidReason]=useState("");
+ const [registerRows,setRegisterRows]=useState([]);
+ const [registerSummary,setRegisterSummary]=useState(null);
+ const [registerBusy,setRegisterBusy]=useState(false);
+ const [registerError,setRegisterError]=useState("");
+ const isExecutiveDirector=activeAuthority==="Executive Director";
+ const isBoardSecretary=portal==="Documents Portal"&&activeAuthority==="Board Secretary";
+ useEffect(()=>{
+  if(!isBoardSecretary)return;
+  let active=true;
+  listIssuedIrpaDocumentRegister().then(result=>{if(active){setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);setRegisterError("");}}).catch(err=>{if(active)setRegisterError(err?.message||"The Board Secretary register could not be loaded.");});
+  return()=>{active=false;};
+ },[isBoardSecretary]);
+
  const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setMessage("");setError("");};
  const setField=(key,value)=>setValues(old=>({...old,[key]:value}));
  const words=values.amount!==undefined&&values.amount!==""?(()=>{try{return amountInWords(Number(values.amount),String(values.currency||"TZS").toUpperCase())}catch{return "Enter a valid amount and currency."}})():"";
@@ -99,10 +114,36 @@ export default function IrpaDocumentIssueWorkspace({portal}){
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes);
    downloadIssuedPdf(pdfBytes,pending.result.reference);
-   setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED"});
+   setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING"});
    setPendingIssue(null);
    setMessage("Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+pending.result.reference);
   }catch(err){setError(err?.message||"PDF archival failed. The allocated reference remains pending; retry the archive step.");}
+  finally{setBusy(false);}
+ };
+ const refreshRegister=async()=>{
+  setRegisterBusy(true);setRegisterError("");
+  try{const result=await listIssuedIrpaDocumentRegister();setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);}
+  catch(err){setRegisterError(err?.message||"The Board Secretary register could not be refreshed.");}
+  finally{setRegisterBusy(false);}
+ };
+ const exportRegister=()=>{
+  const columns=["reference","documentType","issuedAt","amount","currency","status","approvalStatus"];
+  const csv=[columns.join(","),...registerRows.map(row=>columns.map(key=>{const value=row[key]??"";return '"'+String(value).replaceAll('"','""')+'"';}).join(","))].join("\r\n");
+  const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),anchor=document.createElement("a");
+  anchor.href=url;anchor.download="IRPA-issued-document-register.csv";document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+ };
+ const approveIssued=async()=>{
+  if(!issued?.documentId)return;
+  setBusy(true);setError("");setMessage("");
+  try{const result=await approveIssuedIrpaDocument(issued.documentId);setIssued(old=>({...old,approvalStatus:result.approvalStatus||"APPROVED"}));setMessage("Executive Director approval recorded for "+issued.reference+".");}
+  catch(err){setError(err?.message||"The issued document could not be approved.");}
+  finally{setBusy(false);}
+ };
+ const voidIssued=async()=>{
+  if(!issued?.documentId)return;
+  setBusy(true);setError("");setMessage("");
+  try{const result=await voidIssuedIrpaDocument(issued.documentId,voidReason);setIssued(old=>({...old,status:"VOID",approvalStatus:"VOID"}));setMessage("Document "+(result.reference||issued.reference)+" was voided and audited.");setVoidReason("");}
+  catch(err){setError(err?.message||"The issued document could not be voided.");}
   finally{setBusy(false);}
  };
  const submit=async event=>{
@@ -116,6 +157,17 @@ export default function IrpaDocumentIssueWorkspace({portal}){
    await archivePending(pending);
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
  };
+ if(!isExecutiveDirector&&!isBoardSecretary)return null;
+ if(isBoardSecretary)return <section className="panel" style={{marginBottom:14}}>
+  <span className="eyebrow">BOARD SECRETARY · GOVERNANCE REGISTER</span>
+  <h3 style={{margin:"5px 0"}}>IRPA Issued Document Register</h3>
+  <p className="panel-description">Read-only register and report. The Gateway returns only document reference, type, issue date, amount, currency and status fields.</p>
+  <div className="form-actions"><button type="button" onClick={refreshRegister} disabled={registerBusy}>{registerBusy?"Refreshing…":"Refresh register"}</button><button type="button" onClick={exportRegister} disabled={!registerRows.length}>Export CSV report</button></div>
+  {registerError&&<div className="error-message action-feedback" role="alert">{registerError}</div>}
+  {registerSummary&&<p role="status">Records: {registerSummary.total||0} · {Object.entries(registerSummary.byStatus||{}).map(([status,count])=>status+" "+count).join(" · ")}</p>}
+  <div style={{overflowX:"auto"}}><table><thead><tr><th>Reference</th><th>Type</th><th>Issued</th><th>Amount</th><th>Status</th><th>Approval</th></tr></thead><tbody>{registerRows.map(row=><tr key={row.reference}><td>{row.reference}</td><td>{fieldLabel(row.documentType)}</td><td>{row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</td><td>{row.status||"—"}</td><td>{row.approvalStatus||"—"}</td></tr>)}</tbody></table></div>
+  {!registerRows.length&&!registerError&&<p>No issued IRPA documents are recorded yet.</p>}
+ </section>;
  return <section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
@@ -135,6 +187,6 @@ export default function IrpaDocumentIssueWorkspace({portal}){
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {pendingIssue&&<div className="auth-message" style={{marginTop:10}}><strong>PDF archive pending</strong><p>Reference: {pendingIssue.result.reference}. The number is reserved and the record is not marked issued until the PDF is archived.</p><button type="button" disabled={busy} onClick={()=>archivePending(pendingIssue)}>{busy?"Archiving…":"Retry PDF archive"}</button></div>}
-  {issued&&<div className="auth-message" style={{marginTop:10}}><strong>Issued record</strong><p>Reference: {issued.reference}</p><p>Status: {issued.status}</p><p>Verification URL: {issued.verificationUrl}</p></div>}
+  {issued&&<div className="auth-message" style={{marginTop:10}}><strong>Issued record</strong><p>Reference: {issued.reference}</p><p>Status: {issued.status}</p><p>Verification URL: {issued.verificationUrl}</p><p>Approval: {issued.approvalStatus||"PENDING"}</p>{issued.status!=="VOID"&&<div className="form-actions"><button type="button" disabled={busy||issued.approvalStatus==="APPROVED"} onClick={approveIssued}>{busy?"Saving…":"Approve document"}</button><input aria-label="Reason for voiding document" value={voidReason} onChange={event=>setVoidReason(event.target.value)} placeholder="Reason required to void" /><button type="button" disabled={busy||!voidReason.trim()} onClick={voidIssued}>Void document</button></div>}</div>}
  </section>;
 }
