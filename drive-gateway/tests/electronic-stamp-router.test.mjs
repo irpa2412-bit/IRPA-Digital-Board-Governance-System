@@ -188,6 +188,49 @@ test("apply creates a version, verified My Documents record and audit; same requ
   assert.equal(fixture.state.auditCalls.length, 1);
 });
 
+test("stamped version download returns verified PDF bytes and refuses a corrupted stored object", async () => {
+  const fixture = await makeFixture();
+  const applied = await handleElectronicStampRoute(
+    makeRequest("POST", "apply", { requestId: "download-request-0001" }),
+    fixture.context
+  );
+  assert.equal(applied.status, 201);
+  const appliedBody = await applied.json();
+  const versionId = appliedBody.version.versionId;
+  const download = await handleElectronicStampRoute(
+    makeRequest("GET", "versions/" + versionId + "/download"),
+    fixture.context
+  );
+  assert.equal(download.status, 200);
+  assert.equal(download.headers.get("content-type"), "application/pdf");
+  assert.equal(download.headers.get("x-irpa-stamp-sha256"), appliedBody.version.stampedSha256);
+  assert.equal(await sha256(new Uint8Array(await download.arrayBuffer())), appliedBody.version.stampedSha256);
+
+  const stored = fixture.state.storageObjects.get(appliedBody.version.storageId);
+  stored.bytes[0] = stored.bytes[0] ^ 1;
+  const corrupted = await handleElectronicStampRoute(
+    makeRequest("GET", "versions/" + versionId + "/download"),
+    fixture.context
+  );
+  assert.equal(corrupted.status, 409);
+  assert.equal((await corrupted.json()).code, "STAMP_VERSION_DOWNLOAD_HASH_MISMATCH");
+});
+
+test("stamped version download cannot cross envelope boundaries", async () => {
+  const fixture = await makeFixture();
+  const applied = await handleElectronicStampRoute(
+    makeRequest("POST", "apply", { requestId: "download-request-0002" }),
+    fixture.context
+  );
+  const body = await applied.json();
+  const response = await handleElectronicStampRoute(
+    new Request("https://gateway.test/api/electronic-stamp/envelopes/other-envelope/versions/" + body.version.versionId + "/download"),
+    fixture.context
+  );
+  assert.equal(response.status, 404);
+  assert.equal((await response.json()).code, "STAMP_VERSION_NOT_FOUND");
+});
+
 test("preview returns a stamped PDF without creating versions, storage objects, My Documents or audit records", async () => {
   const fixture = await makeFixture();
   const response = await handleElectronicStampRoute(makeRequest("POST", "preview", { page: 1, x: 36, y: 36, width: 120, height: 48 }), fixture.context);
