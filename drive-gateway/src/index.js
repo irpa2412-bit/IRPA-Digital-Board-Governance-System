@@ -588,11 +588,13 @@ async function registerAccessAuthoritySession(request, env) {
   }
   if (!env.DRIVE_KV) return Response.json({ ok: false, error: "Session authority storage is unavailable." }, { status: 503, headers: corsHeaders(request) });
   const user = { uid: claims.user_id, token: claims.token, email: claims.email || "", emailVerified: claims.firebaseClaims?.emailVerified === true, firebaseClaims: claims.firebaseClaims || {} };
+  const sessionKey = "irpa:access-authority-session:" + user.uid + ":" + sessionId;
+  await env.DRIVE_KV.put(sessionKey, JSON.stringify({ uid: user.uid, authorityRole: null, pending: true, selectedAt: new Date().toISOString() }), { expirationTtl: 28800 });
   let resolved;
   try { resolved = await verifyGatewaySigningAuthority(env, user, requestedRole); }
   catch { return Response.json({ ok: false, error: "The selected access authority is not registered to this authenticated account." }, { status: 403, headers: corsHeaders(request) }); }
   const record = { uid: user.uid, authorityRole: resolved.authorityRole, selectedAt: new Date().toISOString() };
-  await env.DRIVE_KV.put("irpa:access-authority-session:" + user.uid + ":" + sessionId, JSON.stringify(record), { expirationTtl: 28800 });
+  await env.DRIVE_KV.put(sessionKey, JSON.stringify(record), { expirationTtl: 28800 });
   return Response.json({ ok: true, authorityRole: record.authorityRole, expiresInSeconds: 28800 }, { status: 200, headers: corsHeaders(request) });
 }
 
