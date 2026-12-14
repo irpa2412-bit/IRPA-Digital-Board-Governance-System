@@ -49,8 +49,9 @@ function WebAppNavigationRoller({active,modules,onNavigate,liveDay,liveDate,live
 
 import "./styles/portal-readability-standard.css";
 
-import React,{useEffect,useMemo,useState}from"react";const DocumentLifecycleModule=React.lazy(()=>import("./pages/DocumentLifecycleModule"));const PoliciesStrategicPlanPortal=React.lazy(()=>import("./pages/PoliciesStrategicPlanPortal"));import Invitations from"./pages/Invitations";import Employees from"./pages/Employees";import BoardMembers from"./pages/BoardMembers";import AdministrativeProfiles from"./pages/AdministrativeProfiles";import Members from"./pages/Members";import EmployeePayments from"./pages/EmployeePayments";import Meetings from"./pages/Meetings";import MeetingRoom from"./pages/MeetingRoom";import Resolutions from"./pages/Resolutions";import Voting from"./pages/Voting";import OperationalGateways from"./pages/OperationalGateways";import OperationalGatewaysParticipants from"./pages/OperationalGatewaysParticipants";import AuthorizationApprovals from"./pages/AuthorizationApprovals";import SignaturePlatformWithUpload from"./pages/SignaturePlatformWithUpload";import EmailSigningReadOnlyPage from"./pages/EmailSigningReadOnlyPage";import FinancePortfolio from"./pages/FinancePortfolio";import ProcurementPortal from"./pages/ProcurementPortal";import Settings from"./pages/Settings";import ITOperationsPortal from"./pages/ITOperationsPortal";import InductionOrientation from"./pages/InductionOrientation";import InductionAdmin from"./pages/InductionAdmin";import ExternalAuditorPortal from"./pages/ExternalAuditorPortal";import AuditorsSpecialInvitees from"./pages/AuditorsSpecialInvitees";const ResearchStatisticsKnowledgePortal=React.lazy(()=>import("./pages/ResearchStatisticsKnowledgePortal"));const GrantIntelligencePortal=React.lazy(()=>import("./pages/GrantIntelligencePortal"));import GrantOpportunityNotifications from "./components/GrantOpportunityNotifications";import CommunicationMediaPortal from "./pages/CommunicationMediaPortal";import GISMappingPortal from "./pages/GISMappingPortal";import AddAdministratorPortal from"./pages/AddAdministratorPortal";import DepartmentArchiveRegistry from"./components/DepartmentArchiveRegistry";import DepartmentPortalBuilder,{DepartmentPortalWorkspace}from"./components/DepartmentPortalBuilder";import MeetingEntryGateway from"./pages/MeetingEntryGateway";import ModuleInterlinkBar from"./components/ModuleInterlinkBar";import OrganisationalRelationshipSupport from"./components/OrganisationalRelationshipSupport";import PortalDocumentAccessPoint from"./components/PortalDocumentAccessPoint";import DocumentRetrievalAccessPoint from"./components/DocumentRetrievalAccessPoint";import{ResearchPortalAlert,ResearchUpdatesPanel}from"./components/ResearchInformationGovernance";import{observeAuthState,loginWithEmail,loginWithGoogle,completeGoogleRedirect,registerWithEmail,sendPasswordReset,sendAdminMagicLink,isMagicLink,completeMagicLink,completeInvitationToken,configureInvitationPassword,getInvitationSessionState,logout,beginPasswordResetMobileVerification,verifyPasswordResetMobileOtp,clearPasswordAttemptState}from"./firebase/auth";import{getAdminProfile,getCurrentMemberProfile,getCurrentEmployeeProfile,getCurrentAuditorProfile,resolveAuthenticatedLoginContext,getCurrentInductionContext,getRecords,COLLECTIONS,selectAccessAuthoritySession}from"./firebase/data";import{provisionCurrentMemberFromInvitationV2}from"./firebase/invitationWorkflow";import{collection,doc,getDoc,getDocs}from"firebase/firestore";import{auth,db}from"./firebase/config";import FieldEntryDataGate from "./FieldEntryDataGate";
+import React,{useEffect,useMemo,useState}from"react";const DocumentLifecycleModule=React.lazy(()=>import("./pages/DocumentLifecycleModule"));const PoliciesStrategicPlanPortal=React.lazy(()=>import("./pages/PoliciesStrategicPlanPortal"));import Invitations from"./pages/Invitations";import Employees from"./pages/Employees";import BoardMembers from"./pages/BoardMembers";import AdministrativeProfiles from"./pages/AdministrativeProfiles";import Members from"./pages/Members";import EmployeePayments from"./pages/EmployeePayments";import Meetings from"./pages/Meetings";import MeetingRoom from"./pages/MeetingRoom";import Resolutions from"./pages/Resolutions";import Voting from"./pages/Voting";import OperationalGateways from"./pages/OperationalGateways";import OperationalGatewaysParticipants from"./pages/OperationalGatewaysParticipants";import AuthorizationApprovals from"./pages/AuthorizationApprovals";import SignaturePlatformWithUpload from"./pages/SignaturePlatformWithUpload";import EmailSigningReadOnlyPage from"./pages/EmailSigningReadOnlyPage";import FinancePortfolio from"./pages/FinancePortfolio";import ProcurementPortal from"./pages/ProcurementPortal";import Settings from"./pages/Settings";import ITOperationsPortal from"./pages/ITOperationsPortal";import InductionOrientation from"./pages/InductionOrientation";import InductionAdmin from"./pages/InductionAdmin";import ExternalAuditorPortal from"./pages/ExternalAuditorPortal";import AuditorsSpecialInvitees from"./pages/AuditorsSpecialInvitees";const ResearchStatisticsKnowledgePortal=React.lazy(()=>import("./pages/ResearchStatisticsKnowledgePortal"));const GrantIntelligencePortal=React.lazy(()=>import("./pages/GrantIntelligencePortal"));import GrantOpportunityNotifications from "./components/GrantOpportunityNotifications";import CommunicationMediaPortal from "./pages/CommunicationMediaPortal";import GISMappingPortal from "./pages/GISMappingPortal";import AddAdministratorPortal from"./pages/AddAdministratorPortal";import DepartmentArchiveRegistry from"./components/DepartmentArchiveRegistry";import DepartmentPortalBuilder,{DepartmentPortalWorkspace}from"./components/DepartmentPortalBuilder";import MeetingEntryGateway from"./pages/MeetingEntryGateway";import ModuleInterlinkBar from"./components/ModuleInterlinkBar";import OrganisationalRelationshipSupport from"./components/OrganisationalRelationshipSupport";import PortalDocumentAccessPoint from"./components/PortalDocumentAccessPoint";import DocumentRetrievalAccessPoint from"./components/DocumentRetrievalAccessPoint";import{ResearchPortalAlert,ResearchUpdatesPanel}from"./components/ResearchInformationGovernance";import{observeAuthState,loginWithEmail,loginWithGoogle,completeGoogleRedirect,registerWithEmail,sendPasswordReset,sendAdminMagicLink,isMagicLink,completeMagicLink,completeInvitationToken,configureInvitationPassword,getInvitationSessionState,logout,beginPasswordResetMobileVerification,verifyPasswordResetMobileOtp,clearPasswordAttemptState}from"./firebase/auth";import{getAdminProfile,getCurrentMemberProfile,getCurrentEmployeeProfile,getCurrentAuditorProfile,resolveAuthenticatedLoginContext,getCurrentInductionContext,getRecords,COLLECTIONS,selectAccessAuthoritySession,getVerifiedAccessAuthorities}from"./firebase/data";import{provisionCurrentMemberFromInvitationV2}from"./firebase/invitationWorkflow";import{collection,doc,getDoc,getDocs}from"firebase/firestore";import{auth,db}from"./firebase/config";import FieldEntryDataGate from "./FieldEntryDataGate";
 import authorityConfig from "../config/org-structure-authority.json";
+import {authorityHasCapability} from "../drive-gateway/src/authorityRegistry.mjs";
 import GatewaySigningPortal from "./pages/GatewaySigningPortal";
 import RoleJobDescriptionPortal from "./pages/RoleJobDescriptionPortal";
 import JobDescriptionWorkflowPortal from "./pages/JobDescriptionWorkflowPortal";
@@ -598,25 +599,19 @@ function LiveWeatherPanel(){
 }
 const IRPA_SESSION_RECOVERY_KEY="irpaSessionRecovery";const IRPA_INACTIVITY_LIMIT_MS=5*60*1000;const IRPA_RECOVERY_MAX_AGE_MS=24*60*60*1000;function readIrpaRecovery(){try{const raw=window.localStorage.getItem(IRPA_SESSION_RECOVERY_KEY);if(!raw)return null;const value=JSON.parse(raw);if(!value||Date.now()-Number(value.savedAt||0)>IRPA_RECOVERY_MAX_AGE_MS){window.localStorage.removeItem(IRPA_SESSION_RECOVERY_KEY);return null}const safe={uid:String(value.uid||"").slice(0,128),active:String(value.active||"").slice(0,120),authority:String(value.authority||"").slice(0,120),savedAt:Number(value.savedAt)||Date.now()};window.localStorage.setItem(IRPA_SESSION_RECOVERY_KEY,JSON.stringify(safe));return safe}catch{return null}}function writeIrpaRecovery(snapshot){try{const safe={uid:String(snapshot?.uid||"").slice(0,128),active:String(snapshot?.active||"").slice(0,120),authority:String(snapshot?.authority||"").slice(0,120),savedAt:Date.now()};window.localStorage.setItem(IRPA_SESSION_RECOVERY_KEY,JSON.stringify(safe))}catch{}}
 
-function authorityOfficeDescription(role){const value=String(role||"").trim();if(value==="Executive Director")return "Day-to-day supervisor and accounting officer of IRPA";if(value==="Board Secretary")return "Operational officer reporting to and receiving instructions from the Board";return ""}
-function AuthorityCapacityGate({authorities,categories,onConfirm,onSignOut,initialAuthority="",onCancel}) {
-  const fallback=(Array.isArray(categories)?categories:[]).map(role=>({
-    id:"IRPA-AUTH-"+String(role).toUpperCase().replace(/[^A-Z0-9]+/g,"-"),
-    authorityId:"IRPA-AUTH-"+String(role).toUpperCase().replace(/[^A-Z0-9]+/g,"-"),
-    role,pathway:"Institutional Governance Workspace",source:"Verified login context",active:true
-  }));
-  const normalizedAuthorities=[...new Map((Array.isArray(authorities)&&authorities.length?authorities:fallback)
-    .filter(a=>a?.active!==false&&a?.role)
-    .map(a=>[String(a.authorityId||a.id||a.role),a])).values()];
-  const initialSelection=normalizedAuthorities.find(a=>String(a.role||"").trim()===String(initialAuthority||"").trim());
-  const[selected,setSelected]=useState(()=>initialSelection?String(initialSelection.authorityId||initialSelection.id):"");
+function AuthorityCapacityGate({authorities,onConfirm,onSignOut,initialAuthority="",onCancel,statusMessage=""}) {
+  const source=Array.isArray(authorities)?authorities:[];
+  const registryValid=source.every(authority=>authority?.id&&authority?.title&&String(authority.description||"").trim()&&Array.isArray(authority.capabilities));
+  const normalizedAuthorities=registryValid?[...new Map(source.map(authority=>[String(authority.id),authority])).values()]:[];
+  const initialSelection=normalizedAuthorities.find(authority=>authority.title===String(initialAuthority||"").trim());
+  const[selected,setSelected]=useState(()=>initialSelection?String(initialSelection.id):"");
   const[busy,setBusy]=useState(false);
   const[feedback,setFeedback]=useState("");
-  const selectedAuthority=normalizedAuthorities.find(a=>String(a.authorityId||a.id)===selected);
+  const selectedAuthority=normalizedAuthorities.find(authority=>String(authority.id)===selected);
   const choose=value=>{
     if(busy)return;
     const id=String(value||"");
-    if(!normalizedAuthorities.some(a=>String(a.authorityId||a.id)===id))return;
+    if(!normalizedAuthorities.some(authority=>String(authority.id)===id))return;
     setSelected(id);
     setFeedback("");
   };
@@ -633,40 +628,38 @@ function AuthorityCapacityGate({authorities,categories,onConfirm,onSignOut,initi
   };
   return <div className="authority-capacity-gate" role="dialog" aria-modal="true" aria-labelledby="authority-gate-title" aria-describedby="authority-gate-description">
     <section className="authority-capacity-card">
-      {normalizedAuthorities.length===0?<>
+      {!registryValid||normalizedAuthorities.length===0?<>
         <div className="authority-capacity-kicker">IRPA-DBGS · ACCESS GATEWAY</div>
         <h1 id="authority-gate-title">Access Authority Unavailable</h1>
-        <p id="authority-gate-description">Authentication succeeded, but the server did not return a registered access authority. No internal pathway is opened.</p>
-        <div className="authority-capacity-feedback error" role="alert"><strong>ENTRY BLOCKED</strong><span>Sign out and contact the IRPA administrator to verify the institutional register.</span></div>
+        <p id="authority-gate-description">{statusMessage||(!registryValid?"The Gateway returned an incomplete authority registry entry. No internal pathway is opened.":"No active approved access authority is registered to this authenticated account. No internal pathway is opened.")}</p>
+        <div className="authority-capacity-feedback error" role="alert"><strong>ENTRY BLOCKED</strong><span>Access remains refused until the authenticated institutional register and authority description are verified.</span></div>
         <button type="button" className="authority-capacity-signout" onClick={onSignOut}>Sign Out</button>
       </>:<>
         <div className="authority-capacity-kicker">IRPA-DBGS · SECURE ACCESS GATEWAY</div>
         <h1 id="authority-gate-title">{initialAuthority?"Switch Access Authority":"Select Your Access Authority"}</h1>
         <p id="authority-gate-description">{initialAuthority
           ?"Choose the office to use for this session. The Gateway verifies and persists the new authority before your active access category changes."
-          :"Your credentials have been authenticated and the IRPA authorization registry has returned the access authorities attached to this account. Select the authority for this session. The Gateway verifies and persists your selection before opening the corresponding workspace."}</p>
+          :"The Gateway has verified the authorities attached to this authenticated account. Select exactly one authority for this session. The Gateway verifies and persists your selection before opening the corresponding workspace."}</p>
         <div className="authority-capacity-status">
           <span className="authority-capacity-status-dot" aria-hidden="true"></span>
-          <div><strong>{selectedAuthority?"AUTHORITY SELECTED":"IDENTIFICATION VERIFIED · AUTHORITY SELECTION REQUIRED"}</strong><small>{selectedAuthority?selectedAuthority.authorityId:"Select one registered access authority below."}</small></div>
+          <div><strong>{selectedAuthority?"AUTHORITY SELECTED":"IDENTIFICATION VERIFIED · AUTHORITY SELECTION REQUIRED"}</strong><small>{selectedAuthority?selectedAuthority.id:"Select one verified authority below."}</small></div>
         </div>
         <div className="authority-capacity-options" role="radiogroup" aria-label="Verified access authorities">
-          {normalizedAuthorities.map(a=>{
-            const id=String(a.authorityId||a.id);
-            const officeDescription=authorityOfficeDescription(a.role);
-            const descriptionId="authority-option-description-"+String(a.role||"").toLowerCase().replace(/[^a-z0-9]+/g,"-");
-            return <button key={id} type="button" className={selected===id?"authority-capacity-option selected":"authority-capacity-option"} onClick={()=>choose(id)} aria-pressed={selected===id} role="radio" aria-checked={selected===id} aria-describedby={officeDescription?descriptionId:undefined} disabled={busy}>
-              <span>{a.role}</span>
-              {officeDescription&&<small id={descriptionId} className="authority-capacity-office-description">{officeDescription}</small>}
-              <small>{id} · {a.pathway||"Authorized pathway"}</small>
+          {normalizedAuthorities.map(authority=>{
+            const descriptionId="authority-option-description-"+String(authority.id).toLowerCase().replace(/[^a-z0-9]+/g,"-");
+            return <button key={authority.id} type="button" className={selected===authority.id?"authority-capacity-option selected":"authority-capacity-option"} onClick={()=>choose(authority.id)} aria-pressed={selected===authority.id} role="radio" aria-checked={selected===authority.id} aria-describedby={descriptionId} disabled={busy}>
+              <span>{authority.title}</span>
+              <small id={descriptionId} className="authority-capacity-office-description">{authority.description}</small>
+              <small>{authority.id} · {authority.capabilities.length?authority.capabilities.join(", "):"No elevated capabilities"}</small>
             </button>;
           })}
         </div>
-        {selectedAuthority&&<div className="authority-capacity-feedback" role="status"><strong>PATHWAY READY</strong><span>{selectedAuthority.authorityId} → {selectedAuthority.pathway}</span></div>}
+        {selectedAuthority&&<div className="authority-capacity-feedback" role="status"><strong>PATHWAY READY</strong><span>{selectedAuthority.title} · Gateway verification required before entry</span></div>}
         {feedback&&<div className="authority-capacity-feedback error" role="alert" aria-live="assertive"><strong>AUTHORITY VERIFICATION MESSAGE</strong><span>{feedback}</span></div>}
         <button type="button" className="authority-capacity-confirm" disabled={!selectedAuthority||busy} onClick={verify}>{busy?"Verifying Authority…":"Enter Authorized Pathway"}</button>
         {onCancel&&<button type="button" className="secondary-button" onClick={onCancel} disabled={busy}>Cancel</button>}
         <button type="button" className="authority-capacity-signout" onClick={onSignOut} disabled={busy}>Sign Out</button>
-        <small className="authority-capacity-note">This gateway does not grant permissions. It selects one server-verified access authority and routes the session into the corresponding internal or departmental workspace.</small>
+        <small className="authority-capacity-note">The selected authority is the only authority active in this Gateway session. Switching is verified server-side before the browser adopts the new authority.</small>
       </>}
     </section>
   </div>;
@@ -742,7 +735,52 @@ function GlobalWorkspaceSearch({modules,onNavigate}){
  </div></>
 }
 
-function Shell({user,profile,admin,employee,inductionComplete,onInductionComplete,buttonFeedback,setButtonFeedback,registeredPortals,setRegisteredPortals}){const authorityCategories=resolveLoginCategories(profile,employee,admin);const authorityRecords=[...new Map([...authorityCategories.map(role=>({id:"IRPA-AUTH-"+String(role).toUpperCase().replace(/[^A-Z0-9]+/g,"-"),authorityId:"IRPA-AUTH-"+String(role).toUpperCase().replace(/[^A-Z0-9]+/g,"-"),role,pathway:"Institutional Governance Workspace",active:true})),...(Array.isArray(profile?.authorities)?profile.authorities:[])].filter(a=>a?.role).map(a=>[String(a.role).trim(),a])).values()];const[storedAuthority,setStoredAuthority]=useState("");const[authoritySwitchOpen,setAuthoritySwitchOpen]=useState(false);const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator");useEffect(()=>{let disposed=false;if(!user){setRegisteredPortals([]);return()=>{disposed=true}}getDocs(collection(db,"portalDefinitions")).then(snapshot=>{if(!disposed)setRegisteredPortals(snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(portal=>String(portal.status||"").toLowerCase()==="active"))}).catch(error=>{console.warn("Department portal registry unavailable.",error);if(!disposed)setRegisteredPortals([])});return()=>{disposed=true}},[user,sessionAdministrator]);const selectedAuthority=sessionAdministrator?"Administrator":(storedAuthority!=="Administrator"&&(authorityCategories.includes(storedAuthority)||authorityRecords.some(a=>a?.active!==false&&String(a.role||"").trim()===storedAuthority))?storedAuthority:"");// PR #1179 post-renewal repair activity: persist the selected authority with Gateway before browser activation; keep this flow server-session-bound.
+function Shell({user,profile,admin,employee,inductionComplete,onInductionComplete,buttonFeedback,setButtonFeedback,registeredPortals,setRegisteredPortals}){
+const[verifiedAuthorityRecords,setVerifiedAuthorityRecords]=useState([]);
+const[authorityResolutionState,setAuthorityResolutionState]=useState("LOADING");
+const[authorityResolutionMessage,setAuthorityResolutionMessage]=useState("");
+const[storedAuthority,setStoredAuthority]=useState("");
+const[authoritySwitchOpen,setAuthoritySwitchOpen]=useState(false);
+const authorityRecords=verifiedAuthorityRecords;
+const authorityCategories=authorityRecords.map(authority=>authority.title);
+const selectedAuthority=authorityRecords.some(authority=>authority.title===storedAuthority)?storedAuthority:"";
+const sessionAdministrator=authorityHasCapability(selectedAuthority,"administrator");
+useEffect(()=>{
+ let disposed=false;
+ if(!user){setVerifiedAuthorityRecords([]);setStoredAuthority("");setAuthorityResolutionState("LOADING");setAuthorityResolutionMessage("");return()=>{disposed=true};}
+ setAuthorityResolutionState("LOADING");setAuthorityResolutionMessage("");
+ getVerifiedAccessAuthorities().then(async result=>{
+  if(disposed)return;
+  const authorities=result.authorities;
+  setVerifiedAuthorityRecords(authorities);
+  let session=result.session;
+  if(!session&&authorities.length===1){
+   session=await selectAccessAuthoritySession(authorities[0].title);
+   if(session?.authorityRole!==authorities[0].title)throw new Error("The Gateway did not confirm the sole verified authority.");
+  }
+  if(disposed)return;
+  if(session&&authorities.some(authority=>authority.title===session.authorityRole)){
+   try{
+    window.sessionStorage.setItem("irpaActiveAccessAuthority",session.authorityRole);
+    window.sessionStorage.setItem("irpaActiveAccessAuthorityId",String(session.authorityId||""));
+    window.sessionStorage.setItem("irpaAccessAuthoritySelectionState","SERVER_VERIFIED");
+   }catch{}
+   setStoredAuthority(session.authorityRole);
+  }else{
+   setStoredAuthority("");
+   try{window.sessionStorage.removeItem("irpaActiveAccessAuthority");window.sessionStorage.removeItem("irpaActiveAccessAuthorityId");window.sessionStorage.removeItem("irpaAccessAuthoritySelectionState")}catch{}
+  }
+  setAuthorityResolutionState("READY");
+ }).catch(error=>{
+  if(disposed)return;
+  setVerifiedAuthorityRecords([]);
+  setStoredAuthority("");
+  setAuthorityResolutionMessage(error?.message||"The Gateway could not verify this account's access authorities.");
+  setAuthorityResolutionState("ERROR");
+ });
+ return()=>{disposed=true};
+},[user?.uid]);
+useEffect(()=>{let disposed=false;if(!user){setRegisteredPortals([]);return()=>{disposed=true}}getDocs(collection(db,"portalDefinitions")).then(snapshot=>{if(!disposed)setRegisteredPortals(snapshot.docs.map(item=>({id:item.id,...item.data()})).filter(portal=>String(portal.status||"").toLowerCase()==="active"))}).catch(error=>{console.warn("Department portal registry unavailable.",error);if(!disposed)setRegisteredPortals([])});return()=>{disposed=true}},[user,sessionAdministrator]);// PR #1179 post-renewal repair activity: persist the selected authority with Gateway before browser activation; keep this flow server-session-bound.
 const confirmInitialAuthority=async authority=>{
  if(!authority)return;
  const role=String(authority.role||"").trim();
@@ -836,7 +874,7 @@ useEffect(()=>{
   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")interruption()});
   return()=>{window.clearInterval(interval);window.clearInterval(checkpoint);events.forEach(type=>window.removeEventListener(type,activity));window.removeEventListener("beforeunload",interruption);};
 },[user?.uid,user?.email,active,selectedAuthority]);
-useEffect(()=>{const handler=()=>onInductionComplete?.();window.addEventListener("irpa:induction-completed",handler);return()=>window.removeEventListener("irpa:induction-completed",handler)},[onInductionComplete]);useEffect(()=>{if(portalAccessFrozen&&active!=="Dashboard")setActive("Dashboard");else if(!modules.includes(active))setActive(modules[0]||"Dashboard")},[modules,active,portalAccessFrozen]);useEffect(()=>{const navigate=e=>{const detail=e?.detail;const target=typeof detail==="string"?detail:detail?.module;if(target&&modules.includes(target))setActive(target)};window.addEventListener("irpa:navigate",navigate);return()=>window.removeEventListener("irpa:navigate",navigate)},[modules]);const groups=[...Object.entries(NAV).map(([title,items])=>[title,sortNavigationItems(items.filter(x=>modules.includes(x)))]).filter(([,items])=>items.length),...(registeredPortalModules.length?[["Department Portals",sortNavigationItems(registeredPortalModules.filter(x=>modules.includes(x)))]]:[])];const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;if(authoritySelectionRequired||authoritySwitchOpen)return <AuthorityCapacityGate authorities={authorityRecords} categories={authorityCategories} initialAuthority={authoritySwitchOpen?selectedAuthority:""} onConfirm={confirmInitialAuthority} onSignOut={logout} onCancel={authoritySwitchOpen?()=>setAuthoritySwitchOpen(false):undefined}/>;const NAV_ICONS={Dashboard:"home","Board Members Registration":"groups","Members & Personnel":"groups",Invitations:"mail",Meetings:"calendar",Resolutions:"check",Voting:"vote",Participants:"person-add","Authorization & Approvals":"check","Signature Platform":"signature","Induction and Orientation":"person-add","Induction Applications":"clipboard",Downloads:"download","Finance Portfolio":"finance",Procurement:"cart","Employee Payments":"finance",Reports:"analytics","Audit Trail":"audit",Settings:"settings","Add Administrator":"person-add","Department and Archive Registry":"document","Administrative Profiles & Archives":"archive",Documents:"document",Actions:"list","Risk Register":"risk"};
+useEffect(()=>{const handler=()=>onInductionComplete?.();window.addEventListener("irpa:induction-completed",handler);return()=>window.removeEventListener("irpa:induction-completed",handler)},[onInductionComplete]);useEffect(()=>{if(portalAccessFrozen&&active!=="Dashboard")setActive("Dashboard");else if(!modules.includes(active))setActive(modules[0]||"Dashboard")},[modules,active,portalAccessFrozen]);useEffect(()=>{const navigate=e=>{const detail=e?.detail;const target=typeof detail==="string"?detail:detail?.module;if(target&&modules.includes(target))setActive(target)};window.addEventListener("irpa:navigate",navigate);return()=>window.removeEventListener("irpa:navigate",navigate)},[modules]);const groups=[...Object.entries(NAV).map(([title,items])=>[title,sortNavigationItems(items.filter(x=>modules.includes(x)))]).filter(([,items])=>items.length),...(registeredPortalModules.length?[["Department Portals",sortNavigationItems(registeredPortalModules.filter(x=>modules.includes(x)))]]:[])];const authoritySelectionRequired=!meetingInviteSession&&authorityCategories.length>1&&!selectedAuthority;const authorityAccessRefused=!meetingInviteSession&&authorityResolutionState==="READY"&&authorityCategories.length===0;if(!meetingInviteSession&&authorityResolutionState==="LOADING")return <div className="authority-capacity-gate" role="status" aria-live="polite"><section className="authority-capacity-card"><h1>Verifying Access Authorities</h1><p>The Gateway is checking the authenticated account's current institutional authorities. No internal pathway is opened until verification completes.</p></section></div>;if(authorityAccessRefused||authorityResolutionState==="ERROR"||authoritySelectionRequired||authoritySwitchOpen)return <AuthorityCapacityGate authorities={authorityRecords} statusMessage={authorityResolutionMessage} initialAuthority={authoritySwitchOpen?selectedAuthority:""} onConfirm={confirmInitialAuthority} onSignOut={logout} onCancel={authoritySwitchOpen?()=>setAuthoritySwitchOpen(false):undefined}/>;const NAV_ICONS={Dashboard:"home","Board Members Registration":"groups","Members & Personnel":"groups",Invitations:"mail",Meetings:"calendar",Resolutions:"check",Voting:"vote",Participants:"person-add","Authorization & Approvals":"check","Signature Platform":"signature","Induction and Orientation":"person-add","Induction Applications":"clipboard",Downloads:"download","Finance Portfolio":"finance",Procurement:"cart","Employee Payments":"finance",Reports:"analytics","Audit Trail":"audit",Settings:"settings","Add Administrator":"person-add","Department and Archive Registry":"document","Administrative Profiles & Archives":"archive",Documents:"document",Actions:"list","Risk Register":"risk"};
 const NAV_ICON_PATHS={
 home:<><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.5V21h13V9.5"/><path d="M9.5 21v-6h5v6"/></>,
 groups:<><circle cx="9" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M3 20c.8-4 3-6 6-6s5.2 2 6 6"/><path d="M14 14c3.4.2 5.4 2.1 6 5"/></>,
