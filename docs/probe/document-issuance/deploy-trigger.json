@@ -9,5 +9,5 @@
   "productionDataMutation": false,
   "gatewayAndFrontendRollbackRequired": true,
   "documentIssuanceModuleEnabled": true,
-  "releaseRequestId": "PR1208-4a54448b87a3b226da3d75e469a751b953821bce-production-release-20261214"
+  "releaseRequestId": "feat-documents-live-20261214-52f4456eb552e0b46956d981a527cc9c9647e78c"
 }
