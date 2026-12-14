@@ -1,7 +1,7 @@
 import React,{useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "../documents/irpaDocumentTypes.mjs";
-import {issueIrpaDocument} from "../firebase/documentLifecycle";
+import {issueIrpaDocument,attachIssuedIrpaDocumentPdf} from "../firebase/documentLifecycle";
 
 const mm=value=>value*72/25.4;
 const fieldLabel=value=>String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
@@ -33,7 +33,7 @@ async function renderLetterheadPdf({spec,fields,issued}){
   y-=mm(5);
   for(const line of lines){page.drawText(line.trim(),{x:mm(30),y,size:9,font:regular,color:ink});y-=mm(4.5);}
   y-=mm(2);
-  if(y<mm(40)){page.addPage([mm(210),mm(297)]);y=mm(250);}
+  if(y<mm(40))throw new Error("The form content exceeds the one-page letterhead layout; shorten the long text fields and issue again.");
  }
  if(fields.amount!==undefined){
   const words=amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase());
@@ -61,9 +61,10 @@ export default function IrpaDocumentIssueWorkspace({portal}){
   try{
    const result=await issueIrpaDocument(type,values);
    const pdfBytes=await renderLetterheadPdf({spec,fields:values,issued:{...result,issuedAt:new Date().toISOString()}});
+   await attachIssuedIrpaDocumentPdf(result.documentId,pdfBytes);
    const blob=new Blob([pdfBytes],{type:"application/pdf"}),url=URL.createObjectURL(blob),a=document.createElement("a");
    a.href=url;a.download=result.reference+".pdf";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
-   setIssued(result);setMessage("Document issued and the letterhead PDF was generated. Reference: "+result.reference);
+   setIssued(result);setMessage("Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+result.reference);
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");}
   finally{setBusy(false);}
  };
