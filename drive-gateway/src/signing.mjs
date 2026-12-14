@@ -1,4 +1,5 @@
 // @role-capability generic-signing-and-email-link
+import { assertOwnerSigningSessionCurrent } from "./accessAuthoritySession.mjs";
 import {sealAndPersist,rollbackCryptographicEvidence,importPublicKeyJwk,verifyCryptographicEvidence} from "./cryptographicGate.mjs";import {Conflict,VersionConflict} from "./adapters.mjs";import {archivePath,parseArchiveSelection} from "./archives.mjs";import {buildSignedPdf,validateSignatureInput} from "./pdf.mjs";import {HttpError,ID_RE,canonicalJson,cleanSegment,cleanText,randomHex,safeEqual,sha256Hex,validateEmail,validateName} from "./util.mjs";
 import {createEmailSigningToken,genericEmailSigningFailure} from "./emailSigningLinks.mjs";
 import {
@@ -191,6 +192,15 @@ export async function createEnvelope(ctx,user,body){
   if(!["Sequential","Parallel"].includes(signingMode))throw new HttpError(400,"Unsupported signing mode.");
   if(!Array.isArray(input)||input.length<1)throw new HttpError(400,"Provide at least one signer.");
   const cryptoRequired=["staging","production"].includes(ctx.env?.IRPA_ENVIRONMENT)||(ctx.env?.DRIVE_MOCK==="false"&&ctx.allowReturnTokens!==true);
+  const ownerEmail=String(user?.email||"").trim().toLowerCase();
+  const ownerSignerRequested=input.some(signer=>String(signer?.uid||"").trim()===String(user?.uid||"")||
+    (ownerEmail&&String(signer?.email||"").trim().toLowerCase()===ownerEmail&&String(body?.ownerPreSignEmail||"").trim().toLowerCase()===ownerEmail));
+  const ownerAuthoritySession=ownerSignerRequested&&typeof ctx.getAccessAuthoritySession==="function"?await ctx.getAccessAuthoritySession(user):null;
+  if(cryptoRequired&&ownerSignerRequested&&typeof ctx.getAccessAuthoritySession==="function"&&!ownerAuthoritySession){
+    const error=new HttpError(403,"Select your access authority first.");
+    error.code="ACCESS_AUTHORITY_REQUIRED";
+    throw error;
+  }
   if(cryptoRequired&&input.some(s=>s?.identityType!=="email-link"||s?.uid))throw new HttpError(400,"Every staging and production signer must use a verified email-link identity.");
   // Email-link possession is transaction-scoped mailbox control, not an authority-register lookup.
   const sourceBytes=await ctx.storage.get(doc.primaryStorageId);
@@ -238,6 +248,23 @@ export async function createEnvelope(ctx,user,body){
     if(!ownerPreSignSigner||ownerPreSignSigner.order!==firstOrder)throw new HttpError(400,"The document owner must be the first signing participant.");
     if(!fields.some(field=>field.signerId===ownerPreSignSigner.id&&field.type==="Signature"&&field.required===true))throw new HttpError(400,"The document owner must have a required Signature field before invitations can be deferred.");
   }
+  const ownerSignerIndex=ownerPreSignIndex>=0?ownerPreSignIndex:signers.findIndex(signer=>String(signer.uid||"")===String(user.uid||""));
+  if(ownerAuthoritySession&&ownerSignerIndex>=0){
+    const ownerSigner=signers[ownerSignerIndex];
+    const authorityRole=String(ownerAuthoritySession.authorityRole||"").trim();
+    if(!authorityRole)throw new HttpError(403,"Select your access authority first.");
+    const resolvedAt=ctx.now().toISOString();
+    ownerSigner.name=String(user?.name||user?.email||ownerSigner.name||"").trim();
+    ownerSigner.email=String(user?.email||ownerSigner.email||"").trim().toLowerCase();
+    ownerSigner.title=authorityRole;
+    ownerSigner.signerName=ownerSigner.name;
+    ownerSigner.signerTitle=authorityRole;
+    ownerSigner.signerEmail=ownerSigner.email;
+    ownerSigner.authoritySource="access authority gate session";
+    ownerSigner.resolvedAt=resolvedAt;
+    ownerSigner.declaredParticulars={...(ownerSigner.declaredParticulars||{}),name:ownerSigner.name,title:authorityRole};
+    ownerSigner.roleAssignments=[{role:authorityRole,title:authorityRole,capacity:"",occupation:""}];
+  }
   for(const signer of signers){
     const assignments=Array.isArray(signer.roleAssignments)&&signer.roleAssignments.length?signer.roleAssignments:[{role:"Signer"}];
     for(let roleAssignmentIndex=0;assignments.length>1&&roleAssignmentIndex<assignments.length;roleAssignmentIndex++){
@@ -245,9 +272,9 @@ export async function createEnvelope(ctx,user,body){
     }
   }
   const sourceHash=doc.sha256||doc.hash||await sha256Hex(sourceBytes),sourceSize=doc.fileSize??doc.byteLength??doc.size??sourceBytes.byteLength;
-  const e={id,dataEnvironment,environmentRecordedAt:ctx.now().toISOString(),emailSigningModule,externalReference:externalReference||null,documentId:doc.id,documentHash:sourceHash,sha256:sourceHash,byteLength:sourceSize,documentSize:sourceSize,title:doc.title,fileName:doc.fileName,classification:doc.classification,ownerName:String(user.name||user.email||"IRPA Document Owner"),ownerEmail:String(user.email||"").trim().toLowerCase(),createdByEmail:String(user.email||"").trim().toLowerCase(),createdBy:user.uid,status:"Sent",signingMode,signers,fields,archiveTargets:archives,createdAt:ctx.now().toISOString(),expiresAt:new Date(ctx.now().getTime()+ctx.config.ttlDays*86400000).toISOString(),events:[],completion:null};
+  const e={id,dataEnvironment,environmentRecordedAt:ctx.now().toISOString(),emailSigningModule,externalReference:externalReference||null,documentId:doc.id,documentHash:sourceHash,sha256:sourceHash,byteLength:sourceSize,documentSize:sourceSize,title:doc.title,fileName:doc.fileName,classification:doc.classification,ownerName:String(user.name||user.email||"IRPA Document Owner"),ownerEmail:String(user.email||"").trim().toLowerCase(),createdByEmail:String(user.email||"").trim().toLowerCase(),createdBy:user.uid,...(ownerAuthoritySession?{createdByAuthority:ownerAuthoritySession.authorityRole,authoritySource:"access authority gate session",authoritySessionRevision:ownerAuthoritySession.revision}:{}),status:"Sent",signingMode,signers,fields,archiveTargets:archives,createdAt:ctx.now().toISOString(),expiresAt:new Date(ctx.now().getTime()+ctx.config.ttlDays*86400000).toISOString(),events:[],completion:null};
   for(const signer of e.signers){if(signer.identityType==="email-link"){delete signer.tokenExpiresAt;delete signer.emailLinkExpiresAt;}else{const ttlDays=ctx.config.ttlDays||14;signer.tokenExpiresAt=new Date(ctx.now().getTime()+ttlDays*86400000).toISOString();}}
-  e.events=await chainEvents([],{type:"envelope.created",at:e.createdAt,actor:user.uid,documentHash:sourceHash,signerCount:signers.length});
+  e.events=await chainEvents([],{type:"envelope.created",at:e.createdAt,actor:user.uid,documentHash:sourceHash,signerCount:signers.length,...(ownerAuthoritySession?{authorityRole:ownerAuthoritySession.authorityRole,authoritySource:"access authority gate session"}:{})});
   let reservationKey=null;
   if(externalReference){
     reservationKey=await sha256Hex(user.uid+"\\n"+externalReference);
@@ -430,6 +457,10 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
   if(consent!==true)throw new HttpError(400,"Consent to sign electronically is required.");
   if(signatureConfirmed!==true&&Array.isArray(fieldApplications)&&fieldApplications.length>0)throw new HttpError(400,"A signature field cannot be applied without an explicit Confirm action.");
   const sig=signature?.type==="field-applications"&&Array.isArray(fieldApplications)&&fieldApplications.length?await validateSignatureInput({type:"drawn",value:fieldApplications[0]?.value}):await validateSignatureInput(signature),loaded=await load(ctx,token),e0=loaded.env,s0=loaded.signer;
+  if(s0.authoritySource==="access authority gate session"){
+    const currentSession=typeof ctx.getAccessAuthoritySession==="function"?await ctx.getAccessAuthoritySession(user):null;
+    assertOwnerSigningSessionCurrent({authorityRole:s0.signerTitle,revision:e0.authoritySessionRevision},currentSession);
+  }
   if(s0.identityType==="email-link"){const legacyOpenedSession=s0.emailLinkStatus==="opened"&&!s0.emailLinkSessionHash;const activeSession=loaded.session?.status==="active"||(!loaded.session&&s0.emailLinkSessionStatus==="active")||legacyOpenedSession;if(loaded.tokenKind!=="session"||!activeSession)throw new HttpError(401,"Open the document to sign before submitting. (SESSION_REQUIRED)");}
   else assertSignerAuthentication(s0,user);
   if(!await verifyChain(e0.events))throw new HttpError(409,"Signing audit chain failed verification.");
@@ -472,7 +503,7 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
       events=await chainEvents(events,{type:"signer.role_assignment.completed",signerId:s.id,at,roleAssignmentIndex:assignment.roleAssignmentIndex,role:assignment.role,capacity:assignment.capacity,fieldIds:assignment.fieldIds,signatureFieldHashes:assignment.signatureFieldHashes});
     }
     if(s.identityType==="email-link")events=await chainEvents(events,{type:"signer.name_match_assessed",signerId:s.id,at,method:signerNameMatch.method,version:signerNameMatch.version,matched:signerNameMatch.matched,matchStatus:signerNameMatch.matched?"MATCHED":"VARIANCE_RECORDED",assignedName:String(s.name||s.declaredParticulars?.name||""),presentedName:declared.name,accessIp:ip||null,userAgent:s.userAgent||null});
-    events=await chainEvents(events,{type:"signer.signed",signerId:s.id,at,ip:ip||null,signatureType:sig.type,signatureHash:await sha256Hex(sig.value),identityType:s.identityType,roleAssignments:s.roleAssignments||[],roleAssignmentEvidence,signerDeclarations:declared,signerNameMatch:s.signerNameMatch||null,declarationDiscrepancy:s.declarationDiscrepancy});
+    events=await chainEvents(events,{type:"signer.signed",signerId:s.id,at,ip:ip||null,signatureType:sig.type,signatureHash:await sha256Hex(sig.value),identityType:s.identityType,authorityRole:s.signerTitle||null,authoritySource:s.authoritySource||null,roleAssignments:s.roleAssignments||[],roleAssignmentEvidence,signerDeclarations:declared,signerNameMatch:s.signerNameMatch||null,declarationDiscrepancy:s.declarationDiscrepancy});
     return{patch:{signers:cur.signers,status:last?"Completing":"InProgress",events},result:{idempotent:false,winner:last,status:last?"Completing":"InProgress"}};
   });
   if(out.idempotent)return{ok:true,idempotent:true,status:out.status,completed:out.status==="Completed"};
