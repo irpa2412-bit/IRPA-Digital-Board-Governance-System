@@ -43,6 +43,7 @@ function validatePlacement(body = {}) {
 
 async function readOriginal(context, envelopeId, user) {
   const original = await context.signedDocuments.readCompletedPdf(envelopeId, user);
+  if (original?.sealVerified !== true) throw error(409, "The completed signed PDF seal has not been verified.", "SIGNED_ORIGINAL_SEAL_UNVERIFIED");
   if (!(original?.bytes instanceof Uint8Array) || !original.bytes.length) {
     throw error(409, "The verified completed signed PDF is unavailable.", "SIGNED_ORIGINAL_UNAVAILABLE");
   }
