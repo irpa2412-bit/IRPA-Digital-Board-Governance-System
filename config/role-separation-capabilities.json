@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "capabilities": [
+    {"id":"access-authority-gate","authority":"both","source":"src/App.jsx:AuthorityCapacityGate"},
+    {"id":"authorized-access-categories-card","authority":"both","source":"src/App.jsx:LoginCategoryBadges"},
+    {"id":"ed-management-portals","authority":"ED-only","source":"src/App.jsx:memberModules"},
+    {"id":"bs-governance-portals","authority":"BS-only","source":"src/App.jsx:memberModules"},
+    {"id":"institutional-stamp-profile","authority":"ED-only","source":"drive-gateway/src/stampProfileRoutes.mjs"},
+    {"id":"institutional-document-stamp","authority":"ED-only","source":"drive-gateway/src/stampRoutes.mjs"},
+    {"id":"board-instruction-and-reporting-routes","authority":"unclear","source":"drive-gateway/src/router.mjs"},
+    {"id":"meeting-chair-secretary-administrator","authority":"unclear","source":"src/pages/MeetingRoom.jsx"},
+    {"id":"finance-executive-approval","authority":"ED-only","source":"src/pages/FinancePortfolio.jsx"},
+    {"id":"administrative-profiles-archives","authority":"both","source":"src/App.jsx;firestore.rules"},
+    {"id":"governance-archive-read","authority":"both","source":"firestore.rules"},
+    {"id":"finance-archive-read","authority":"ED-only","source":"firestore.rules"},
+    {"id":"procurement-archive-read","authority":"ED-only","source":"firestore.rules"},
+    {"id":"job-description-amendment","authority":"ED-only","source":"firestore.rules;src/pages/JobDescriptionWorkflowPortal.jsx"},
+    {"id":"generic-signing-and-email-link","authority":"unclear","source":"drive-gateway/src/index.js;drive-gateway/src/signing.mjs"},
+    {"id":"my-documents-signature-queues","authority":"unclear","source":"drive-gateway/src/signatureWorkflowVisibility.mjs"},
+    {"id":"dashboard-reports-actions-counts","authority":"unclear","source":"src/App.jsx"}
+  ]
+}
