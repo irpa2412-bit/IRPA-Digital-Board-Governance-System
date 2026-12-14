@@ -4,6 +4,25 @@ on:
   pull_request:
     branches:
       - main
+    paths:
+      - ".github/workflows/stamp-ed-session-authority.yml"
+      - ".github/workflows/stamp-light-blue-ink.yml"
+      - "docs/FEATURE-CONTRACTS.md"
+      - "docs/WORK-LEDGER.md"
+      - "drive-gateway/src/index.js"
+      - "drive-gateway/src/stamp*.mjs"
+      - "drive-gateway/src/electronic-stamp/**"
+      - "drive-gateway/src/featureModuleDispatcher.mjs"
+      - "drive-gateway/tests/*stamp*.test.mjs"
+      - "drive-gateway/tests/electronic-stamp-router.test.mjs"
+      - "drive-gateway/tests/feature-module-dispatcher.test.mjs"
+      - "drive-gateway/tests/feature-module-route-table.test.mjs"
+      - "src/App.jsx"
+      - "src/pages/AdministrativeProfiles.jsx"
+      - "src/pages/SignaturePlatformWithUpload.jsx"
+      - "src/pages/DocumentLifecycleModule.jsx"
+      - "tests/authority-selection-gate.test.mjs"
+      - "tests/admin-stamp-upload-ui.test.mjs"
 
 permissions:
   contents: read
