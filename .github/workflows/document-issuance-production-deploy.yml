@@ -74,6 +74,7 @@ jobs:
       - name: Run production readability gates
         run: |
           npm ci
+          npm run build
           npm run check:production-readability
           npm run verify:production-readability
 
