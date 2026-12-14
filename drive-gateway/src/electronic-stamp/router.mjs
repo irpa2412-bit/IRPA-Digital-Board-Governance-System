@@ -355,6 +355,28 @@ async function restoreStamp(context, envelopeId, request, user) {
   return json(201, { ok: true, idempotent: false, restored: true, version });
 }
 
+async function downloadVersion(context, envelopeId, versionId, user) {
+  const version = await context.firestore.get(VERSION_COLLECTION, versionId);
+  if (!version || version.envelopeId !== envelopeId || version.ownerUid !== user.uid) {
+    throw error(404, "The stamped document version was not found for this owner.", "STAMP_VERSION_NOT_FOUND");
+  }
+  const bytes = await context.storage.get("electronic-stamp/versions/", version.storageId);
+  if (!(bytes instanceof Uint8Array) || !bytes.length ||
+      await sha256(bytes) !== String(version.stampedSha256 || "").toLowerCase()) {
+    throw error(409, "The stored stamped PDF failed SHA-256 verification.", "STAMP_VERSION_DOWNLOAD_HASH_MISMATCH");
+  }
+  const fileName = String(version.fileName || ("stamped-" + versionId + ".pdf")).replace(/[\\r\\n"]/g, "_");
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      "content-type": "application/pdf",
+      "content-disposition": 'attachment; filename="' + fileName + '"',
+      "cache-control": "no-store",
+      "x-irpa-stamp-sha256": version.stampedSha256
+    }
+  });
+}
+
 export async function handleElectronicStampRoute(request, context) {
   if (!context || typeof context.authenticate !== "function" ||
       typeof context.verifyExecutiveDirector !== "function" ||
@@ -376,10 +398,12 @@ export async function handleElectronicStampRoute(request, context) {
     const authority = await context.verifyExecutiveDirector(user);
     if (authority?.verified !== true) throw error(403, "Executive Director authority is required.", "ED_AUTHORITY_REQUIRED");
     const { pathname } = new URL(request.url);
-    const match = pathname.match(/^\/api\/electronic-stamp\/envelopes\/([A-Za-z0-9_-]{3,120})(?:\/(apply|preview|remove|versions))?$/);
+    const match = pathname.match(/^\/api\/electronic-stamp\/envelopes\/([A-Za-z0-9_-]{3,120})(?:\/(apply|preview|remove|versions)(?:\/([A-Za-z0-9_-]{3,120})\/download)?)?$/);
     if (!match) return json(404, { ok: false, error: "Electronic stamp route not found." });
     const envelopeId = match[1];
     const action = match[2] || "versions";
+    const versionId = match[3] || "";
+    if (action === "versions" && versionId && request.method === "GET") return await downloadVersion(context, envelopeId, versionId, user);
     if (action === "versions" && request.method === "GET") {
       const rows = await getVersions(context, envelopeId);
       return json(200, { ok: true, envelopeId, versions: rows });
