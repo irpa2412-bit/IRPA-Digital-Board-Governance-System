@@ -19,22 +19,6 @@ on:
       - "drive-gateway/tests/document-stamp-routes.test.mjs"
       - ".github/workflows/stamp-light-blue-ink.yml"
       - "docs/probe/stamp-light-blue-ink/**"
-      - "docs/WORK-LEDGER.md"
-
-  pull_request:
-    paths:
-      - "shared/stampInk.mjs"
-      - "src/pages/AdministrativeProfiles.jsx"
-      - "drive-gateway/src/stampProfileRoutes.mjs"
-      - "drive-gateway/src/documentStampRoutes.mjs"
-      - "drive-gateway/src/index.js"
-      - "tests/stamp-ink*.test.mjs"
-      - "tests/admin-stamp-upload-ui.test.mjs"
-      - "drive-gateway/tests/stamp-core.test.mjs"
-      - "drive-gateway/tests/stamp-routes.test.mjs"
-      - "drive-gateway/tests/stamp-e2e.test.mjs"
-      - "drive-gateway/tests/stamp-profile-routes.test.mjs"
-      - "drive-gateway/tests/document-stamp-routes.test.mjs"
 
 permissions:
   contents: write
@@ -73,7 +57,7 @@ jobs:
         id: ink
         run: node --test tests/stamp-ink.test.mjs tests/stamp-ink-integration.test.mjs tests/admin-stamp-upload-ui.test.mjs
       - name: Commit machine-readable result on push
-        if: "${{ always() && github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'ci: record stamp light-blue ink') }}"
+        if: "${{ always() && github.event_name == 'push' && !startsWith(github.event.head_commit.message, 'ci: record stamp light-blue ink') && !hashFiles('docs/probe/stamp-light-blue-ink/result.json') }}"
         env:
           PDF_RESULT: ${{ steps.pdf.outcome }}
           STAMP_RESULT: ${{ steps.stamp.outcome }}
