@@ -1,4 +1,3 @@
-// @role-capability meeting-chair-secretary-administrator
 import React,{useEffect,useMemo,useRef,useState}from"react";
 import{auth,db}from"../firebase/config";
 import{callMeetingService,assessMeetingQuorum}from"../firebase/meetingGatewayApi";
