@@ -96,7 +96,7 @@ export default function IrpaDocumentIssueWorkspace({portal}){
   if(!pending)return;
   setBusy(true);setError("");setMessage("");
   try{
-   const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result,issuedAt:new Date().toISOString()}});
+   const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes);
    downloadIssuedPdf(pdfBytes,pending.result.reference);
    setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED"});
