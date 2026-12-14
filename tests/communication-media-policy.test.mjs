@@ -26,7 +26,7 @@ const readability=read("../src/styles/readability-harmony.css");
 test("communications portal stays integrated in the existing app with role-based navigation",()=>{
  assert.ok(app.includes('import CommunicationMediaPortal from "./pages/CommunicationMediaPortal"'));
  assert.ok(app.includes('COMMUNICATIONS:["Communication & Media"]'));
- assert.ok(app.includes('if(COMMUNICATIONS_ROLES.includes(selected))m.push("Communication & Media")'));
+ assert.ok(app.includes('if(authorityHasCapability(selected,"communications-portal"))m.push("Communication & Media")'));
  assert.ok(app.includes('active==="Communication & Media"&&<CommunicationMediaPortal'));
  assert.ok(portal.includes("if(!authorized)return"));
 });
