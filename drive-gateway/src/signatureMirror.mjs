@@ -102,7 +102,7 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
       documentReference:clean(existing.documentReference||existing.envelopeReference||envelope.externalReference),
       documentTitle:clean(existing.title||envelope.title),
       signerUid:signer.profileUid||signer.uid||null,signerId:assignedSigner?.id||null,signerIdentityType:assignedSigner?.identityType||"email-link",signerEmail:signer.email||"",signerName:signer.name||"",
-      workflowRole:signer.role||signer.action||"",
+      workflowRole:signer.action||"",
       signatureAuthority:signer.authorityVerified?signer.authorityRole:"",
       signatureAuthorityVerificationStatus:signer.authorityVerified?"Verified":"NotVerified",
       ownerDeclaredParticulars:assignedSigner?.declaredParticulars||{},
