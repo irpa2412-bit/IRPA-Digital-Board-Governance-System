@@ -4,13 +4,13 @@ const {getAuth}=require("firebase-admin/auth");
 const {getFirestore}=require("firebase-admin/firestore");
 const {PDFDocument}=require("pdf-lib"),JSZip=require("jszip");
 const gateway=process.env.GATEWAY_URL.replace(/\/+$/,""),projectId="irpa-digital-board-governance";
-const edUid="zz-test-profile-owner",edEmail="zz-test-profile-owner@example.invalid";
-const nonEdUid="zz-test-member-noncanary",nonEdEmail="zz-test-member-noncanary@example.invalid";
+const edUid="zz-stamp-release-canary",edEmail="zz-stamp-release-canary@example.invalid";
+const nonEdUid="zz-stamp-release-non-ed",nonEdEmail="zz-stamp-release-non-ed@example.invalid";
 const suffix=Date.now().toString(36),docIds=[],sha=b=>crypto.createHash("sha256").update(b).digest("hex");
 const serviceAccount=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
 if(serviceAccount.project_id!==projectId)throw Error("SERVICE_ACCOUNT_PROJECT_MISMATCH");
 const app=initializeApp({credential:cert(serviceAccount),projectId}),auth=getAuth(app),db=getFirestore(app);
-let edToken="",asset=false,priorStamp=null,priorStampEnabled=false,edCreated=false,nonEdCreated=false,memberCreated=false,adminBefore=null,adminExisted=false;
+let edToken="",edSessionId="",asset=false,priorStamp=null,priorStampEnabled=false,edCreated=false,nonEdCreated=false,memberCreated=false,adminBefore=null,adminExisted=false;
 let healthBefore=null,workerBefore=null,primaryError=null;
 async function health(){const r=await fetch(gateway+"/health");if(!r.ok)throw Error("HEALTH_HTTP_"+r.status);const h=await r.json();if(h.ok!==true||h.environment==="staging"||!h.commit)throw Error("HEALTH_INVALID");return h;}
 async function worker(){const r=await fetch("https://api.cloudflare.com/client/v4/accounts/"+process.env.CLOUDFLARE_ACCOUNT_ID+"/workers/scripts/irpa-google-drive-gateway/deployments",{headers:{Authorization:"Bearer "+process.env.CLOUDFLARE_API_TOKEN}});const j=await r.json();const d=j.result?.deployments?.[0],v=d?.versions?.find(x=>Number(x.percentage)===100)?.version_id;if(!r.ok||!j.success||!d?.id||!v)throw Error("WORKER_VERSION_UNVERIFIED");return{version:v,id:d.id};}
@@ -24,7 +24,7 @@ async function docx(){const z=new JSZip();z.file("[Content_Types].xml",'<?xml ve
 async function upload(name,bytes,mime){const form=new FormData();form.set("file",new Blob([bytes],{type:mime}),name);form.set("documentId","DOC-STAMP-CANARY-"+suffix+(name.endsWith(".docx")?"-DOCX":"-PDF"));form.set("title","Stamp production fixture");form.set("classification","Internal");form.set("archives","administrative-documents");form.set("fixture","true");const r=await fetch(gateway+"/api/documents",{method:"POST",headers:{Authorization:"Bearer "+edToken},body:form});const j=await r.json();if(r.status!==201||!j.ok||!j.fixture||j.sha256!==sha(bytes))throw Error("UPLOAD_"+name+"_HTTP_"+r.status+"_"+(j.error||"FAILED"));docIds.push(j.documentId);return{id:j.documentId,hash:j.sha256};}
 async function main(){
  healthBefore=await health();workerBefore=await worker();
- if(healthBefore.commit!==process.env.GITHUB_SHA)throw Error("WORKER_COMMIT_DOES_NOT_MATCH_CHECKED_OUT_MAIN");
+ const expectedCommit=process.env.EXPECTED_COMMIT||process.env.GITHUB_SHA;if(healthBefore.commit!==expectedCommit)throw Error("WORKER_COMMIT_DOES_NOT_MATCH_CHECKED_OUT_MAIN");
  edCreated=await ensure(edUid,edEmail,"ED");nonEdCreated=await ensure(nonEdUid,nonEdEmail,"NON_ED");
  const admin=db.collection("adminProfiles").doc(edUid),snap=await admin.get();adminExisted=snap.exists;adminBefore=snap.exists?snap.data():null;
  if(adminExisted&&!adminBefore.fixture&&!adminBefore.stampCanaryFixture)throw Error("ED_FIXTURE_PROFILE_CONFLICT");
@@ -33,6 +33,15 @@ async function main(){
  if(ms.exists){const m=ms.data();if(m.email!==nonEdEmail||!m.fixture||m.recordOrigin!=="TRIAL")throw Error("NON_ED_FIXTURE_PROFILE_CONFLICT");}
  else{await member.create({uid:nonEdUid,email:nonEdEmail,status:"Active",registrationStatus:"Activated",fixture:true,recordOrigin:"TRIAL"});memberCreated=true;}
  edToken=await token(edUid);const nonEdToken=await token(nonEdUid);
+ const selected=await call("/api/auth/access-authority-session",{body:JSON.stringify({authorityRole:"Executive Director"}),headers:{"content-type":"application/json"}});
+ if(selected.status!==200||selected.json.ok!==true||selected.json.session?.authorityRole!=="Executive Director"||!selected.json.sessionId)throw Error("ED_ACCESS_AUTHORITY_SESSION_FAILED_HTTP_"+selected.status);
+ edSessionId=selected.json.sessionId;
+ const moduleWithoutSession=await call("/api/electronic-stamp/envelopes/ZZ-STAMP-CANARY-"+suffix+"/versions",{method:"GET"});
+ if(moduleWithoutSession.status!==403||moduleWithoutSession.json.code!=="STAMP_ED_AUTHORITY_REQUIRED")throw Error("ELECTRONIC_STAMP_SESSION_GATE_FAILED_HTTP_"+moduleWithoutSession.status);
+ const moduleVersions=await call("/api/electronic-stamp/envelopes/ZZ-STAMP-CANARY-"+suffix+"/versions",{method:"GET",headers:{"x-irpa-access-session":edSessionId}});
+ if(moduleVersions.status!==200||moduleVersions.json.ok!==true||!Array.isArray(moduleVersions.json.versions))throw Error("ELECTRONIC_STAMP_MODULE_LIVE_ROUTE_FAILED_HTTP_"+moduleVersions.status);
+ const nonEdModule=await call("/api/electronic-stamp/envelopes/ZZ-STAMP-CANARY-"+suffix+"/versions",{token:nonEdToken,method:"GET"});
+ if(nonEdModule.status!==403)throw Error("ELECTRONIC_STAMP_NON_ED_DENIAL_FAILED_HTTP_"+nonEdModule.status);
  const prior=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+edToken},cache:"no-store"});
  if(prior.status===200){priorStamp=Buffer.from(await prior.arrayBuffer());priorStampEnabled=prior.headers.get("x-irpa-stamp-enabled")==="true";}
  else if(prior.status!==404)throw Error("EXISTING_STAMP_IMAGE_READ_FAILED_HTTP_"+prior.status);
@@ -51,7 +60,7 @@ async function main(){
  if(dr.status!==200||!dr.json.verified||dr.json.restoredSha256!==D.hash||!dr.json.auditId)throw Error("DOCX_RESTORATION_HASH_MISMATCH");
  if(new Set([ps.json.auditId,ds.json.auditId,pr.json.auditId,dr.json.auditId]).size!==4)throw Error("AUDIT_ENTRY_IDS_NOT_UNIQUE");
  console.log("STAMP_PRODUCTION_CANARY=PASS");
- fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"### Production stamp canary\n- PDF stamp/remove and original SHA-256 restoration: PASS\n- DOCX stamp/remove and original SHA-256 restoration: PASS\n- Non-ED stamp/remove refusal on both: PASS (403)\n- Legacy .doc exact refusal: PASS\n- Four distinct stamp/remove audit entry IDs: PASS\n");
+ fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"### Production stamp canary\n- PDF stamp/remove and original SHA-256 restoration: PASS\n- DOCX stamp/remove and original SHA-256 restoration: PASS\n- Non-ED stamp/remove refusal on both: PASS (403)\n- Legacy .doc exact refusal: PASS\n- Four distinct stamp/remove audit entry IDs: PASS\n- Versioned electronic-stamp module: live ED session required and accepted; non-ED denied: PASS\n");
 }
 (async()=>{
  try{await main();}catch(e){primaryError=e;console.error("STAMP_PRODUCTION_CANARY=FAIL "+e.message);}
