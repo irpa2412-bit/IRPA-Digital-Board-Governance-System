@@ -11,8 +11,8 @@ const RUN=String(process.env.GITHUB_RUN_ID||Date.now()).replace(/[^A-Za-z0-9_-]/
 const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
 const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
 
-async function signIn(browser,email,password,label){
- if(!email||!password)throw new Error("Missing protected production E2E credentials for "+label);
+async function signIn(browser,request,email,password,label){
+ if(!email||!password)throw new Error("Missing run-scoped production E2E credentials for "+label);
  const context=await browser.newContext({viewport:{width:1440,height:960}});
  const page=await context.newPage();
  await page.goto(BASE_URL,{waitUntil:"domcontentloaded"});
@@ -21,15 +21,15 @@ async function signIn(browser,email,password,label){
  await page.getByRole("button",{name:"Sign In Securely"}).click();
  await expect(page.locator(".topbar h2")).toBeVisible({timeout:60000});
 
- const token=await page.evaluate(()=>{
-  for(const key of Object.keys(localStorage)){
-   if(!key.startsWith("firebase:authUser:"))continue;
-   try{const value=JSON.parse(localStorage.getItem(key)||"null");const token=value?.stsTokenManager?.accessToken;if(token)return token;}catch{}
-  }
-  return "";
+ const apiKey=String(process.env.FIREBASE_WEB_API_KEY||"");
+ if(!apiKey)throw new Error("FIREBASE_WEB_API_KEY is required for the authenticated production API probe.");
+ const authResponse=await request.post("https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key="+encodeURIComponent(apiKey),{
+  data:{email,password,returnSecureToken:true}
  });
- if(!token)throw new Error("Firebase ID token was not available after "+label+" sign-in.");
- return {context,page,token};
+ const authBody=await authResponse.json().catch(()=>({}));
+ if(authResponse.status()!==200||!authBody.idToken)throw new Error("Firebase Auth REST sign-in failed for "+label+": HTTP "+authResponse.status()+" "+(authBody.error?.message||"ID_TOKEN_MISSING"));
+ console.log("E2E_AUTH_RESULT="+label+":HTTP "+authResponse.status());
+ return {context,page,token:authBody.idToken};
 }
 async function captureRoleMenu(user,label,role,sessionId){
  mkdirSync("test-results/role-menus",{recursive:true});
@@ -105,8 +105,8 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
 
 test("production E2E: 13 IRPA document types, role access, register, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
  expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(13);
- const ed=await signIn(browser,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director");
- const board=await signIn(browser,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary");
+ const ed=await signIn(browser,request,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director");
+ const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary");
  const edSession=await authoritySession(request,ed.token,"Executive Director");
  const boardSession=await authoritySession(request,board.token,"Board Secretary");
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
