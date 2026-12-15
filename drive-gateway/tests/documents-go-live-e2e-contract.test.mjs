@@ -60,6 +60,7 @@ test("Gateway production deploys are limited to Worker runtime/config changes",a
  assert.ok(noSecret.includes("config/documents-pathway-release.json"));
  assert.ok(!standard.includes(".github/workflows/cloudflare-gateway-deploy.yml"));
  assert.ok(!noSecret.includes(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml"));
+ assert.ok(!noSecret.includes("contains(join(github.event.head_commit.modified, ','), 'drive-gateway/'"));
  assert.ok(noSecret.includes(".github/workflows/stamp-production-canary.yml"));
  assert.ok(noSecret.includes(".github/workflows/cloudflare-pages-deploy.yml"));
  assert.ok(e2e.includes("drive-gateway/(src/|wrangler[.]toml$|package(-lock)?[.]json$)"));
