@@ -523,6 +523,9 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   const afterRemove=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:cashId});
   expect(afterRemove.status).toBe(200);
   expect(afterRemove.body.document.stampOriginalSha256??null).toBeNull();
+ }catch(error){
+  await dumpFailureEvidence(ed.page,edFailureEvidence,"production E2E assertion failure");
+  throw error;
  }finally{
   const cleanupFailures=[];
   for(const id of [...new Set(created)].reverse()){
