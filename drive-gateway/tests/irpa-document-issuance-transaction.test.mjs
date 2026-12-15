@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {issueIrpaDocumentTransaction,verifyIrpaDocumentToken} from "../src/index.js";
+import {issueIrpaDocumentTransaction,verifyIrpaDocumentToken,findIrpaDocumentByReference} from "../src/index.js";
 import {createHash} from "node:crypto";
 
 const env={};
@@ -157,4 +157,41 @@ test("all 13 document types issue with their canonical type code and fixture-onl
   assert.equal(committed.writes[1].update.name.endsWith("/"+fixtureDocumentId),true,type);
   assert.equal(committed.writes[1].update.fields.fixture.booleanValue,true,type);
  }
+});
+
+
+test("linked document reference lookup accepts generated IRPA references and queries Firestore exactly",async()=>{
+ let requested=null;
+ const reference="IRPA-PRQ-2026-000001";
+ const fetchImpl=async(url,options={})=>{
+  requested={url:String(url),body:JSON.parse(options.body)};
+  return new Response(JSON.stringify([{document:{name:"projects/demo-project/databases/(default)/documents/documents/DOC-TEST-CANARY-PRQ",fields:{
+   documentId:{stringValue:"DOC-TEST-CANARY-PRQ"},
+   reference:{stringValue:reference},
+   documentType:{stringValue:"PROCUREMENT_REQUEST"},
+   issuanceStatus:{stringValue:"ISSUED"},
+   ownerUid:{stringValue:"owner-1"}
+  }}}]),{status:200});
+ };
+ const found=await findIrpaDocumentByReference(env,reference,{
+  getProjectId:()=>"demo-project",
+  getAdminToken:async()=>"admin-token",
+  fetchImpl
+ });
+ assert.equal(found.documentId,"DOC-TEST-CANARY-PRQ");
+ assert.equal(found.reference,reference);
+ assert.equal(found.documentType,"PROCUREMENT_REQUEST");
+ assert.equal(requested.body.structuredQuery.where.fieldFilter.field.fieldPath,"reference");
+ assert.equal(requested.body.structuredQuery.where.fieldFilter.value.stringValue,reference);
+});
+
+test("linked document reference lookup rejects malformed references before Firestore access",async()=>{
+ let calls=0;
+ const found=await findIrpaDocumentByReference(env,"IRPA-PRQ-2026-ABC001",{
+  getProjectId:()=>"demo-project",
+  getAdminToken:async()=>"admin-token",
+  fetchImpl:async()=>{calls++;throw new Error("Firestore must not be queried for malformed references");}
+ });
+ assert.equal(found,null);
+ assert.equal(calls,0);
 });
