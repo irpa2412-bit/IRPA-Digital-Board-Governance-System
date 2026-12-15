@@ -24,7 +24,7 @@ async function logPageDiagnostics(page,label){
  console.log("DOCUMENTS_E2E_DIAGNOSTICS="+JSON.stringify({label,...state}));
  return state;
 }
-\nasync function signIn(browser,request,email,password,label,authorityRole){
+async function signIn(browser,request,email,password,label,authorityRole){
  if(!email||!password)throw new Error("Missing run-scoped production E2E credentials for "+label);
  const context=await browser.newContext({viewport:{width:1440,height:960}});
  const page=await context.newPage();
