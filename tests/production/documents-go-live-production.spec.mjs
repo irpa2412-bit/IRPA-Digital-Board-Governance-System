@@ -176,6 +176,13 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   },uiId);
   await expect(ed.page.locator(".topbar h2")).toBeVisible({timeout:45000});
   await expect(ed.page.getByRole("dialog",{name:"Select Your Access Authority"})).toHaveCount(0);
+  // Documents opens its portal-specific data-entry gate on selection. Choose designated trial data through visible controls; do not seed gate/session state in the test.
+  const dataGate=ed.page.getByRole("dialog",{name:"Confirm this portal’s data environment"});
+  await expect(dataGate).toBeVisible({timeout:30000});
+  await dataGate.locator('input[name="irpa-data-type"][value="documents"]').check();
+  await dataGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
+  await dataGate.getByRole("button",{name:"Confirm environment and continue"}).click();
+  await expect(dataGate).toHaveCount(0,{timeout:30000});
   const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
   await expect(issuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible({timeout:60000});
   await issuePanel.locator(".form-grid .form-field").nth(0).locator("input").fill("2026-12-15");
