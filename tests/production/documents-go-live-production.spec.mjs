@@ -165,8 +165,27 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    expect(verified.valid).toBe(true);
    console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type,documentId:id,issueStatus:issued.status,attachStatus:attached.status,downloadStatus:downloaded.status,verifyStatus:verify.status(),sha256:attached.body.sha256,amountInWords:words,letterheadLogoPixels:renderedLetterhead.logoPixels}));
   }
-  // Exercise the actual issued-document register in the Documents Portal. This is a register view, not an issuing form.
-  const enterDocumentsPortal=async user=>{
+  const register=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
+  expect(register.status,JSON.stringify(register.body)).toBe(200);
+  for(const type of types)expect(register.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);
+  expect(register.body.documents).toHaveLength(types.length);
+  console.log("ISSUED_REGISTER_RESULT="+JSON.stringify({status:register.status,count:register.body.documents.length,all12DocumentTypesPresent:true}));
+
+  const boardRegister=await post(request,"/api/document-lifecycle/issued-register",board.token,boardSession,{});
+  expect(boardRegister.status,JSON.stringify(boardRegister.body)).toBe(200);
+  expect(boardRegister.body.documents.some(row=>row.documentId===canaryId("CASH_RECEIPT"))).toBe(true);
+
+  // The production API register above is the source of truth. Production
+  // TRIAL mode intentionally routes the browser to the isolated staging
+  // Gateway, so feed that verified production response into the UI contract
+  // test rather than mixing production identities with staging storage.
+  const trialGateway="https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev";
+  const installRegisterUiFixture=async(user,payload)=>{
+   await user.page.route(trialGateway+"/health",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})}));
+   await user.page.route(trialGateway+"/api/document-lifecycle/issued-register",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload)}));
+  };
+  const enterDocumentsPortal=async(user,payload)=>{
+   await installRegisterUiFixture(user,payload);
    await user.page.evaluate(()=>window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"})));
    await expect(user.page.locator(".topbar h2")).toHaveText("Documents Portal",{timeout:45000});
    const gate=user.page.locator('[data-irpa-field-gate="true"]');
@@ -183,7 +202,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    await expect(registerPanel.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
    return registerPanel;
   };
-  const edRegister=await enterDocumentsPortal(ed);
+  const edRegister=await enterDocumentsPortal(ed,register.body);
   const edRegisterTable=edRegister.locator("table");
   await expect(edRegisterTable.locator("tbody tr")).toHaveCount(types.length,{timeout:60000});
   for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
@@ -203,7 +222,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   await expect(edRegisterTable.locator("tbody tr")).toHaveCount(types.length);
   console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all12TypesPresent:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
 
-  const boardRegisterPanel=await enterDocumentsPortal(board);
+  const boardRegisterPanel=await enterDocumentsPortal(board,boardRegister.body);
   const boardRegisterTable=boardRegisterPanel.locator("table");
   await expect(boardRegisterTable.locator("tbody tr")).toHaveCount(types.length,{timeout:60000});
   await expect(boardRegisterPanel.getByRole("button",{name:"Approve"})).toHaveCount(0);
@@ -211,15 +230,6 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   await expect(board.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
   console.log("BOARD_SECRETARY_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,readOnly:true,issuePanelAbsent:true}));
 
-  const register=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
-  expect(register.status,JSON.stringify(register.body)).toBe(200);
-  for(const type of types)expect(register.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);
-  expect(register.body.documents).toHaveLength(types.length);
-  console.log("ISSUED_REGISTER_RESULT="+JSON.stringify({status:register.status,count:register.body.documents.length,all12DocumentTypesPresent:true}));
-
-  const boardRegister=await post(request,"/api/document-lifecycle/issued-register",board.token,boardSession,{});
-  expect(boardRegister.status,JSON.stringify(boardRegister.body)).toBe(200);
-  expect(boardRegister.body.documents.some(row=>row.documentId===canaryId("CASH_RECEIPT"))).toBe(true);
   const boardVoid=await post(request,"/api/document-lifecycle/void-issued",board.token,boardSession,{documentId:canaryId("CASH_RECEIPT"),reason:"Board Secretary must remain read-only."});
   expect(boardVoid.status).toBe(403);
   console.log("BOARD_SECRETARY_READ_ONLY_RESULT="+JSON.stringify({registerStatus:boardRegister.status,canRead:true,voidStatus:boardVoid.status,voidDenied:boardVoid.status===403}));
