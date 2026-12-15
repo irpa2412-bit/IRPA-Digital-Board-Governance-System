@@ -83,7 +83,7 @@ async function signIn(browser,request,email,password,label,authorityRole){
  const authBody=await authResponse.json().catch(()=>({}));
  if(authResponse.status()!==200||!authBody.idToken)throw new Error("Firebase Auth REST sign-in failed for "+label+": HTTP "+authResponse.status()+" "+(authBody.error?.message||"ID_TOKEN_MISSING"));
  console.log("E2E_AUTH_RESULT="+label+":HTTP "+authResponse.status());
- return {context,page,token:authBody.idToken};
+ return {context,page,token:authBody.idToken,authorityRole};
 }
 async function captureRoleMenu(user,label,role,sessionId){
  mkdirSync("test-results/role-menus",{recursive:true});
@@ -162,6 +162,8 @@ test("production E2E: 12 issued document types plus Document Register, role acce
  const edFailureEvidence=attachFailureDiagnostics(ed.page);
  const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
  const financeOfficer=await signIn(browser,request,process.env.IRPA_E2E_FINANCE_OFFICER_EMAIL,process.env.IRPA_E2E_FINANCE_OFFICER_PASSWORD,"finance-officer","Finance Officer");
+ board.failureEvidence=attachFailureDiagnostics(board.page);
+ financeOfficer.failureEvidence=attachFailureDiagnostics(financeOfficer.page);
  const edSession=await authoritySession(request,ed.token,"Executive Director");
  const boardSession=await authoritySession(request,board.token,"Board Secretary");
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
@@ -378,7 +380,16 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    // The independent ED/Board Secretary API assertions above already queried
    // the production Gateway; this narrow read-only fixture feeds those exact
    // production rows to the TRIAL UI without allowing any UI writes to staging.
-   user.registerUiEvidence={requests:0,responses:[]};
+   user.registerUiEvidence={requests:0,responses:[],healthRequests:0};
+   // Every role that enters the Documents UI needs the same isolated TRIAL
+   // module-status response. Without this, Board Secretary's API read passes
+   // while the lazy UI workspace stays disabled and never renders its panel.
+   await user.page.unroute(trialGateway+"/health");
+   await user.page.route(trialGateway+"/health",async route=>{
+    if(await fulfillUiPreflight(route))return;
+    user.registerUiEvidence.healthRequests++;
+    await fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true});
+   });
    await user.page.unroute(trialGateway+"/api/document-lifecycle/issued-register");
    await user.page.route(trialGateway+"/api/document-lifecycle/issued-register",async route=>{
     if(await fulfillUiPreflight(route))return;
@@ -402,8 +413,23 @@ test("production E2E: 12 issued document types plus Document Register, role acce
     await confirm.click();
     await expect(gate).toHaveCount(0,{timeout:30000});
    }
+   await expect.poll(()=>user.registerUiEvidence.healthRequests,{timeout:30000,message:"Documents module health fixture must be reached after the data gate"}).toBeGreaterThan(0);
+   const authorityContext=await user.page.evaluate(()=>({
+    activeAuthority:window.sessionStorage.getItem("irpaActiveAccessAuthority"),
+    accessSessionPresent:Boolean(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")),
+    environment:window.sessionStorage.getItem("irpaDataEnvironment")
+   }));
+   console.log("DOCUMENT_REGISTER_UI_ROLE_CONTEXT="+JSON.stringify({expectedRole:user.authorityRole||null,...authorityContext,healthRequests:user.registerUiEvidence.healthRequests}));
+   expect(authorityContext.activeAuthority).toBe(user.authorityRole);
+   expect(authorityContext.accessSessionPresent).toBe(true);
    const registerPanel=user.page.locator("section.panel").filter({has:user.page.getByRole("heading",{name:"IRPA Issued Document Register"})});
-   await expect(registerPanel.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
+   try{
+    await expect(registerPanel.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
+   }catch(error){
+    await logPageDiagnostics(user.page,"register-panel-missing-"+user.authorityRole);
+    if(user.failureEvidence)await dumpFailureEvidence(user.page,user.failureEvidence,"register-panel-missing-"+user.authorityRole);
+    throw error;
+   }
    // The panel may have mounted with the original empty TRIAL response before
    // the production rows existed. Force a fresh read after the fixture swap.
    const refresh=user.page.waitForResponse(response=>response.url()===trialGateway+"/api/document-lifecycle/issued-register"&&response.request().method()==="POST",{timeout:30000});
@@ -567,7 +593,12 @@ test("production E2E: 12 issued document types plus Document Register, role acce
  }finally{
   // Do not leave route handlers attached to the page while Playwright closes
   // the test step/context. Ignore already-completed or concurrently removed routes.
-  await Promise.all([ed.page,board.page,financeOfficer.page].map(page=>page.unrouteAll({behavior:"ignoreErrors"})));
+  await Promise.all([ed.page,board.page,financeOfficer.page].map(async page=>{
+   // Drain in-flight callbacks before the test step/context is allowed to end.
+   await page.unrouteAll({behavior:"wait"});
+   // Then remove any residual handler state without propagating late route errors.
+   await page.unrouteAll({behavior:"ignoreErrors"});
+  }));
   const cleanupFailures=[];
   for(const id of [...new Set(created)].reverse()){
    const cleanup=await post(request,"/api/documents/"+id+"/cleanup-fixture",ed.token,edSession,{});
