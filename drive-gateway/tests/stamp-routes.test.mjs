@@ -192,4 +192,11 @@ test("ED can stamp and remove a Drive-issued PDF while preserving the immutable 
   assert.deepEqual(await state.storage.get(restored.fileId),original);
   assert.deepEqual(await state.storage.get(source.id),original);
   assert.equal((await state.meta.list("stampAudit")).length,2);
+  assert.equal(restored.stampHistoryStorageRefs.length,1);
+  const stampedFileId=stampedRecord.fileId;
+  assert.ok(await state.storage.get(stampedFileId),"the stamped derivative remains available for audit");
+  const cleaned=await request(state.ctx,"/api/documents/DOC-ISSUED-CANARY-1/cleanup-fixture");
+  assert.equal(cleaned.status,200);
+  assert.equal(await state.storage.get(source.id),null,"canary cleanup may delete only its original fixture");
+  assert.equal(await state.storage.get(stampedFileId),null,"canary cleanup removes the retained stamped derivative");
 });
