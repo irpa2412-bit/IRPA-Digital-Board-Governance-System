@@ -10,6 +10,12 @@ const GATEWAY_URL=String(process.env.GATEWAY_URL||"https://irpa-google-drive-gat
 const RUN=String(process.env.GITHUB_RUN_ID||Date.now()).replace(/[^A-Za-z0-9_-]/g,"").slice(-10);
 const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
 const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
+const apiIssuedTypes=Object.freeze([
+ "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
+ "INVOICE","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
+ "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"
+]);
+const documentCheckAccounting=Object.freeze({registered:13,apiIssued:12,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:13});
 
 
 async function logPageDiagnostics(page,label){
@@ -143,11 +149,12 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   expect(letterheadPng.length).toBeGreaterThan(1000);
   expect(renderedLetterhead.logoPixels).toBeGreaterThan(100);
 
-  const types=[
-   "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
-   "INVOICE","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
-   "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"
-  ];
+  const types=apiIssuedTypes;
+  expect(apiIssuedTypes).toHaveLength(documentCheckAccounting.apiIssued);
+  expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(documentCheckAccounting.registered);
+  expect(documentCheckAccounting.totalChecks).toBe(documentCheckAccounting.apiIssued+1);
+  expect(documentCheckAccounting.uiRegisterType).toBe("DOCUMENT_REGISTER");
+  expect(apiIssuedTypes.every(type=>IRPA_DOCUMENT_TYPES[type]?.registration!==false)).toBe(true);
   const references={};
   const results={};
   const rejectedRegisterIssue=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{documentType:"DOCUMENT_REGISTER",fields:valuesFor("DOCUMENT_REGISTER",references)});
@@ -183,7 +190,6 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    expect(verified.valid).toBe(true);
    console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type,documentId:id,issueStatus:issued.status,attachStatus:attached.status,downloadStatus:downloaded.status,verifyStatus:verify.status(),sha256:attached.body.sha256,amountInWords:words,letterheadLogoPixels:renderedLetterhead.logoPixels}));
   }
-  fix/documents-e2e-navigation-diagnostics-20261215
   // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
   const uiId=canaryId("DOCUMENT_REGISTER");
   // Use the actual user-facing portal navigator. The source has no separate
