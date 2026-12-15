@@ -83,7 +83,7 @@ async function signIn(browser,request,email,password,label,authorityRole){
  const authBody=await authResponse.json().catch(()=>({}));
  if(authResponse.status()!==200||!authBody.idToken)throw new Error("Firebase Auth REST sign-in failed for "+label+": HTTP "+authResponse.status()+" "+(authBody.error?.message||"ID_TOKEN_MISSING"));
  console.log("E2E_AUTH_RESULT="+label+":HTTP "+authResponse.status());
- return {context,page,token:authBody.idToken};
+ return {context,page,token:authBody.idToken,authorityRole};
 }
 async function captureRoleMenu(user,label,role,sessionId){
  mkdirSync("test-results/role-menus",{recursive:true});
@@ -418,6 +418,8 @@ test("production E2E: 12 issued document types plus Document Register, role acce
     environment:window.sessionStorage.getItem("irpaDataEnvironment")
    }));
    console.log("DOCUMENT_REGISTER_UI_ROLE_CONTEXT="+JSON.stringify({expectedRole:user.authorityRole||null,...authorityContext,healthRequests:user.registerUiEvidence.healthRequests}));
+   expect(authorityContext.activeAuthority).toBe(user.authorityRole);
+   expect(authorityContext.accessSessionPresent).toBe(true);
    const registerPanel=user.page.locator("section.panel").filter({has:user.page.getByRole("heading",{name:"IRPA Issued Document Register"})});
    await expect(registerPanel.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
    // The panel may have mounted with the original empty TRIAL response before
