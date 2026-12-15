@@ -49,6 +49,17 @@ async function dumpFailureEvidence(page,evidence,label){
  const pageText=await page.locator("body").innerText({timeout:5000}).catch(error=>"<page text unavailable: "+error.message+">");
  console.log("DOCUMENTS_E2E_FAILURE_DUMP="+JSON.stringify({label,url:page.url(),pageText,requests:evidence.requests,console:evidence.console}));
 }
+async function dumpRegisterDiagnostics(page,evidence,label,registerPanel){
+ const state=await page.evaluate(()=>{
+  const visible=el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return s.display!=="none"&&s.visibility!=="hidden"&&r.width>0&&r.height>0;};
+  const panel=[...document.querySelectorAll("section.panel")].find(el=>/IRPA Issued Document Register/.test(el.innerText||""));
+  const table=panel?.querySelector("table");
+  const controls=[...(panel?.querySelectorAll("input,select,button")||[])].filter(visible).map(el=>({tag:el.tagName,label:el.getAttribute("aria-label")||el.labels?.[0]?.innerText||el.innerText||"",value:el.value??null,disabled:!!el.disabled}));
+  return {url:location.href,pageText:(document.body?.innerText||"").slice(0,20000),tableText:table?.innerText||null,rowCount:table?.querySelectorAll("tbody tr").length??0,controls};
+ });
+ const panelText=registerPanel?await registerPanel.innerText().catch(()=>null):null;
+ console.log("DOCUMENT_REGISTER_FAILURE_DIAGNOSTICS="+JSON.stringify({label,...state,panelText,registerRequests:evidence.requests.filter(x=>x.url.includes("/api/document-lifecycle/issued-register"))}));
+}
 async function signIn(browser,request,email,password,label,authorityRole){
  if(!email||!password)throw new Error("Missing run-scoped production E2E credentials for "+label);
  const context=await browser.newContext({viewport:{width:1440,height:960}});
@@ -232,14 +243,16 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    await route.fulfill({status:204,headers:uiCorsHeaders,body:""});
    return true;
   };
-  const uiFixture={issuePayload:null,pdfBase64:"",pdfSha256:"",documentId:uiId,registerPayload:{ok:true,documents:[],summary:{total:0}},registerRequests:0};
+  const uiFixture={issuePayload:null,pdfBase64:"",pdfSha256:"",documentId:uiId,registerPayload:{ok:true,documents:[],summary:{total:0}},registerRequests:0,registerResponses:[]};
   await ed.page.route(trialGateway+"/health",route=>fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true}));
   // Isolate the register read at first render: the live UI otherwise sends its production Firebase token to staging and receives TOKEN_INVALID.
   await ed.page.route(trialGateway+"/api/document-lifecycle/issued-register",async route=>{
    if(await fulfillUiPreflight(route))return;
    // Route handlers remain side-effect-light: no expect(), test.step(), or nested test reporting.
    uiFixture.registerRequests++;
-   await fulfillUiJson(route,200,uiFixture.registerPayload);
+   const payload=uiFixture.registerPayload;
+   uiFixture.registerResponses.push({status:200,total:payload?.documents?.length??0,source:"isolated TRIAL UI read fixture"});
+   await fulfillUiJson(route,200,payload);
   });
   await ed.page.route(trialGateway+"/api/document-lifecycle/issue",async route=>{
    if(await fulfillUiPreflight(route))return;
@@ -361,8 +374,19 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   // The production API register above is the source of truth. The UI contract
   // fixture below remains isolated from both live production and staging writes.
   const installRegisterUiFixture=async(user,payload)=>{
-   if(user!==ed)throw new Error("Unexpected user for the isolated Documents register fixture.");
-   uiFixture.registerPayload=payload;
+   // The UI is explicitly in TRIAL, so its browser request targets staging.
+   // The independent ED/Board Secretary API assertions above already queried
+   // the production Gateway; this narrow read-only fixture feeds those exact
+   // production rows to the TRIAL UI without allowing any UI writes to staging.
+   user.registerUiEvidence={requests:0,responses:[]};
+   await user.page.unroute(trialGateway+"/api/document-lifecycle/issued-register");
+   await user.page.route(trialGateway+"/api/document-lifecycle/issued-register",async route=>{
+    if(await fulfillUiPreflight(route))return;
+    user.registerUiEvidence.requests++;
+    const responseBody=payload;
+    user.registerUiEvidence.responses.push({status:200,total:responseBody?.documents?.length??0});
+    await fulfillUiJson(route,200,responseBody);
+   });
   };
   const enterDocumentsPortal=async(user,payload)=>{
    await installRegisterUiFixture(user,payload);
@@ -380,6 +404,15 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    }
    const registerPanel=user.page.locator("section.panel").filter({has:user.page.getByRole("heading",{name:"IRPA Issued Document Register"})});
    await expect(registerPanel.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
+   // The panel may have mounted with the original empty TRIAL response before
+   // the production rows existed. Force a fresh read after the fixture swap.
+   const refresh=user.page.waitForResponse(response=>response.url()===trialGateway+"/api/document-lifecycle/issued-register"&&response.request().method()==="POST",{timeout:30000});
+   await registerPanel.getByRole("button",{name:"Refresh register"}).click();
+   const refreshed=await refresh;
+   const refreshedBody=await refreshed.json().catch(()=>({}));
+   expect(refreshed.status(),JSON.stringify(refreshedBody)).toBe(200);
+   expect(refreshedBody.documents?.length??0).toBe(payload.documents.length);
+   expect(user.registerUiEvidence.requests).toBeGreaterThan(0);
    return registerPanel;
   };
   const edRegister=await enterDocumentsPortal(ed,registerUiPayload);
@@ -390,7 +423,8 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   mkdirSync("test-results/document-register",{recursive:true});
   await edRegister.screenshot({path:"test-results/document-register/executive-director-register.png"});
   for(const type of types){
-   await expect(edRegisterTable).toContainText(references[type]);
+   try{await expect(edRegisterTable).toContainText(references[type]);}
+   catch(error){await dumpRegisterDiagnostics(ed.page,edFailureEvidence,"ED register missing "+type,edRegister);throw error;}
    const row=edRegisterTable.locator("tbody tr").filter({hasText:references[type]});
    await expect(row).toHaveCount(1);
    const screenshotPath="test-results/document-register/"+type+".png";
@@ -527,6 +561,9 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await dumpFailureEvidence(ed.page,edFailureEvidence,"production E2E assertion failure");
   throw error;
  }finally{
+  // Do not leave route handlers attached to the page while Playwright closes
+  // the test step/context. Ignore already-completed or concurrently removed routes.
+  await Promise.all([ed.page,board.page,financeOfficer.page].map(page=>page.unrouteAll({behavior:"ignoreErrors"})));
   const cleanupFailures=[];
   for(const id of [...new Set(created)].reverse()){
    const cleanup=await post(request,"/api/documents/"+id+"/cleanup-fixture",ed.token,edSession,{});
