@@ -106,6 +106,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
  const [moduleEnabled,setModuleEnabled]=useState(false);
  useEffect(()=>{
+  if(moduleEnabled)return;
   let active=true,attempts=0,retryTimer=null;
   const refreshModuleStatus=()=>{
    let environment="";
