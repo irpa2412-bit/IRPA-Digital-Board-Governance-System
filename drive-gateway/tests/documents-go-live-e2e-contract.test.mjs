@@ -60,7 +60,9 @@ test("13-check accounting is 12 API issue types plus DOCUMENT_REGISTER through t
  assert.match(types,/DOCUMENT_REGISTER:[^\n]*issueScope:"GOVERNANCE"/);
  const worker=await readFile(fileURLToPath(new URL("../src/documentLifecycle.mjs",import.meta.url)),"utf8");
  assert.match(worker,/IRPA_DOCUMENT_TYPES\[type\]/);
- assert.match(worker,/requireDocumentAuthority\("Executive Director","ISSUE",type\)/);
+ assert.match(worker,/documentIssueAllowed\(identity,authoritySession,type\)/);
+ assert.match(worker,/type==="DOCUMENT_REGISTER"\|\|spec\.registration===false/);
+ assert.match(worker,/requireDocumentAuthority\(expectedRole,"GOVERNANCE_REGISTER","DOCUMENT_REGISTER"\)/);
  assert.match(worker,/DOCUMENT_REGISTER/);
 });
 
