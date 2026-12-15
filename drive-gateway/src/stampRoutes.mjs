@@ -128,7 +128,7 @@ async function removeStamp(ctx, user, documentId) {
   const originalReference=document.stampOriginalStorageRef
     ? storage.normalize(document.stampOriginalStorageRef)
     : document.stampOriginalStorageId
-      ? legacyStorageReference(storage,document.stampOriginalStorageId)
+      ? legacyStorageReference(storage,document.stampOriginalStorageId,document.stampOriginalStorageProvider)
       : null;
   if(!originalReference||!document.stampOriginalSha256) {
     throw new HttpError(409,"This document has no removable Executive Director stamp.");
