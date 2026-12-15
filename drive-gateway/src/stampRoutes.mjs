@@ -160,9 +160,15 @@ async function removeStamp(ctx, user, documentId) {
 }
 
 async function cleanupFixture(ctx,user,documentId){
-  const meta=documentMeta(ctx),document=await meta.get("documents",documentId);
+  let meta=documentMeta(ctx),document=await meta.get("documents",documentId);
+  // Older stamp canaries wrote upload fixtures to the Durable Object metadata
+  // store. Permit cleanup of those exact marked DOC-*-CANARY-* records only.
+  if(!document&&ctx.meta&&ctx.meta!==meta){
+    const legacy=await ctx.meta.get("documents",documentId);
+    if(legacy){meta=ctx.meta;document=legacy;}
+  }
   if(!document||!/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]*$/.test(documentId)||document.ownerUid!==user.uid||document.fixture!==true){
-    throw new HttpError(403,"Only a marked document-canary fixture may be cleaned up.");
+    throw new HttpError(403,"Only a marked document-canary fixture owned by this ED account may be cleaned up.");
   }
   const refs=[document.storageReference,document.stampOriginalStorageRef,
     ...(Array.isArray(document.stampHistoryStorageRefs)?document.stampHistoryStorageRefs:[]),
@@ -181,12 +187,26 @@ async function cleanupFixture(ctx,user,documentId){
   return{ok:true,documentId,cleaned:true,removedStorageObjects:unique.size};
 }
 
+async function cleanupOwnedStampCanaryFixtures(ctx,user){
+  if(typeof ctx.meta?.list!=="function")throw new HttpError(503,"Stamp canary fixture index is unavailable.");
+  const rows=await ctx.meta.list("documents");
+  const targets=rows.filter(row=>
+    /^DOC-STAMP-CANARY-[A-Za-z0-9_-]+$/.test(String(row.id||""))&&
+    row.ownerUid===user.uid&&row.fixture===true
+  );
+  const cleaned=[];
+  for(const row of targets)cleaned.push(await cleanupFixture(ctx,user,String(row.id)));
+  return{ok:true,cleaned:cleaned.length,documentIds:cleaned.map(row=>row.documentId)};
+}
+
 export async function routeStampRequest(request, ctx) {
   const { pathname } = new URL(request.url);
+  const bulkCleanup=pathname==="/api/documents/cleanup-stamp-canary-fixtures";
   const match = pathname.match(/^\/api\/documents\/([A-Za-z0-9_-]{3,64})\/(stamp|remove-stamp|cleanup-fixture)$/);
-  if (!match) return null;
+  if (!match&&!bulkCleanup) return null;
   if (request.method !== "POST") throw new HttpError(405, "Method not allowed.");
   const user = await authorizeStampUser(await requireUser(request, ctx), ctx);
+  if(bulkCleanup)return Response.json(await cleanupOwnedStampCanaryFixtures(ctx,user));
   if(match[2]==="stamp")return Response.json(await stampDocument(request,ctx,user,match[1]));
   if(match[2]==="remove-stamp")return Response.json(await removeStamp(ctx,user,match[1]));
   return Response.json(await cleanupFixture(ctx,user,match[1]));
