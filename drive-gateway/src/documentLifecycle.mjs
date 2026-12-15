@@ -250,9 +250,9 @@ export function createDocumentLifecycleRouter(deps) {
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
       const fixtureDocumentId=clean(data.canaryDocumentId);
       if(data.canaryDocumentId!==undefined&&(
-        identity.uid!=="zz-documents-go-live-ed"||
+        String(authoritySession?.authorityRole||"")!=="Executive Director"||
         !/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]+$/.test(fixtureDocumentId)
-      ))return deps.json({ok:false,error:"Only the dedicated document-go-live ED fixture may issue DOC-*-CANARY-* records."},403,deps.corsHeaders(request));
+      ))return deps.json({ok:false,error:"Only the selected Executive Director authority may issue DOC-*-CANARY-* records."},403,deps.corsHeaders(request));
       const fields={};
       for(const key of spec.fields){
         const value=input[key];
