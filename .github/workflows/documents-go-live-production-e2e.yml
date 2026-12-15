@@ -81,8 +81,6 @@ jobs:
           IRPA_E2E_ED_PASSWORD: ${{ secrets.IRPA_E2E_ED_PASSWORD }}
           IRPA_E2E_BOARD_SECRETARY_EMAIL: ${{ secrets.IRPA_E2E_BOARD_SECRETARY_EMAIL }}
           IRPA_E2E_BOARD_SECRETARY_PASSWORD: ${{ secrets.IRPA_E2E_BOARD_SECRETARY_PASSWORD }}
-          IRPA_E2E_NON_ED_EMAIL: ${{ secrets.IRPA_E2E_NON_ED_EMAIL }}
-          IRPA_E2E_NON_ED_PASSWORD: ${{ secrets.IRPA_E2E_NON_ED_PASSWORD }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: npx playwright test --config=playwright.documents-go-live.config.mjs
       - name: Upload role-menu screenshots, PDFs and Playwright evidence
