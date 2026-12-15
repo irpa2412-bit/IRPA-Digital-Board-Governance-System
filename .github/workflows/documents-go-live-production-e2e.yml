@@ -6,7 +6,7 @@ on:
     paths:
       - "tests/production/documents-go-live-production.spec.mjs"
       - "src/documents/IrpaDocumentIssueWorkspace.jsx"
-      - "drive-gateway/src/documentLifecycle.mjs"
+      - "drive-gateway/src/**"
       - "scripts/production-document-e2e-fixtures.cjs"
       - "playwright.documents-go-live.config.mjs"
       - ".github/workflows/documents-go-live-production-e2e.yml"
@@ -17,7 +17,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: irpa-documents-go-live-production-e2e-${{ github.event.workflow_run.head_sha || github.sha }}
+  group: irpa-documents-go-live-production-e2e-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -67,7 +67,10 @@ jobs:
             return 1
           }
           if [ "$needs_frontend" = true ]; then wait_for_workflow "Deploy IRPA Governance Frontend to Cloudflare Workers"; fi
-          if [ "$needs_gateway" = true ]; then wait_for_workflow "Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"; fi
+          if [ "$needs_gateway" = true ]; then
+            wait_for_workflow "Deploy IRPA Google Drive Gateway"
+            wait_for_workflow "Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"
+          fi
           echo "Production deployment prerequisites verified for changed components."
       - name: Install locked application dependencies
         run: npm ci
