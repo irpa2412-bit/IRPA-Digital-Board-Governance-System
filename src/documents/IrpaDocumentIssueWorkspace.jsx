@@ -8,12 +8,22 @@ const mm=value=>value*72/25.4;
 async function loadLetterheadPng(){
  const response=await fetch("/assets/letterhead.svg",{cache:"no-store"});
  if(!response.ok)throw new Error("The shared IRPA letterhead asset could not be loaded (HTTP "+response.status+").");
- const bitmap=await createImageBitmap(await response.blob());
- const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;
- const context=canvas.getContext("2d");if(!context)throw new Error("Letterhead rendering is unavailable in this browser.");
- context.drawImage(bitmap,0,0,1588,2246);bitmap.close?.();
- const png=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Unable to render the shared letterhead asset.")),"image/png"));
- return new Uint8Array(await png.arrayBuffer());
+ const imageUrl=URL.createObjectURL(await response.blob());
+ const image=new Image();
+ image.decoding="async";
+ try{
+  image.src=imageUrl;
+  await image.decode();
+  const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;
+  const context=canvas.getContext("2d");if(!context)throw new Error("Letterhead rendering is unavailable in this browser.");
+  context.drawImage(image,0,0,1588,2246);
+  const png=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Unable to render the shared letterhead asset.")),"image/png"));
+  return new Uint8Array(await png.arrayBuffer());
+ }catch(error){
+  throw new Error("The shared IRPA letterhead SVG could not be decoded for PDF rendering.",{cause:error});
+ }finally{
+  URL.revokeObjectURL(imageUrl);
+ }
 }
 const fieldLabel=value=>String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
 const moneyField=new Set(["amount","estimatedAmount","taxAmount"]);
