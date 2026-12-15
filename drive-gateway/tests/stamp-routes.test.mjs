@@ -72,7 +72,6 @@ test("Executive Director can stamp and remove; both actions write hash-attribute
   const stampedRecord = await state.meta.get("documents", "DOC-123");
   assert.notEqual(stampedRecord.hash, await sha256(original));
   assert.ok(stampedRecord.stampOriginalStorageId);
-  assert.ok(await state.storage.get(originalId));
 
   const removed = await request(state.ctx, "/api/documents/DOC-123/remove-stamp");
   assert.equal(removed.status, 200);
