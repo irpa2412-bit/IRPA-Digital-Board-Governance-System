@@ -92,7 +92,7 @@ export function createR2StorageAdapter(bucket) {
     async put({path,bytes,contentType,metadata={}}){
       await bucket.put(String(path),bytes,{httpMetadata:{contentType},customMetadata:Object.fromEntries(Object.entries(metadata).map(([key,value])=>[key,String(value)]))});
       return{id:String(path),link:"r2://"+String(path)};
-    }
+    },
     async delete(id){await bucket.delete(String(id));}
   };
 }
