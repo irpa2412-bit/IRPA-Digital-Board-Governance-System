@@ -487,11 +487,12 @@ test("Payment Voucher requires both the Goods/Services Received Note and Invoice
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"PAYMENT_VOUCHER",fields:{date:"2026-12-14",payee:"Supplier",amount:"100",currency:"TZS",purpose:"Payment",accountCode:"6100",preparedBy:"Finance Officer",approvedBy:"Executive Director",goodsReceivedNoteReference:"IRPA-GRN-2026-000001",invoiceReference:"IRPA-INV-2026-000001"}}),env);
  assert.equal(response.status,201);
 });
-test("Document Register preserves its selected classification in the atomic issuance payload",async()=>{
+test("Document Register is a read-only register, not an issuable type, even for Board Secretary",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Board Secretary"},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"DOCUMENT_REGISTER",fields:{date:"2026-12-14",title:"Policy register",documentType:"Policy",classification:"Public",custodian:"Records"}}),env);
- assert.equal(response.status,201);
- assert.equal(state.issueInput.fields.classification,"Public");
+ assert.equal(response.status,400);
+ assert.equal((await response.json()).code,"DOCUMENT_REGISTER_NOT_ISSUABLE");
+ assert.equal(state.writes.length,0);
 });
 test("Finance identity cannot issue a Finance form without its verified active authority session",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));

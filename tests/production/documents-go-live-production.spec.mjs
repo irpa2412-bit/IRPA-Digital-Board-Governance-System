@@ -106,10 +106,11 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
  return Buffer.from(await pdf.save());
 }
 
-test("production E2E: 13 IRPA document types, role access, register, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
+test("production E2E: 12 issued document types plus Document Register, role access, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
  expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(13);
  const ed=await signIn(browser,request,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director","Executive Director");
  const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
+ const financeOfficer=await signIn(browser,request,process.env.IRPA_E2E_FINANCE_OFFICER_EMAIL,process.env.IRPA_E2E_FINANCE_OFFICER_PASSWORD,"finance-officer","Finance Officer");
  const edSession=await authoritySession(request,ed.token,"Executive Director");
  const boardSession=await authoritySession(request,board.token,"Board Secretary");
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
@@ -136,6 +137,10 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   ];
   const references={};
   const results={};
+  const rejectedRegisterIssue=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{documentType:"DOCUMENT_REGISTER",fields:valuesFor("DOCUMENT_REGISTER",references)});
+  expect(rejectedRegisterIssue.status,JSON.stringify(rejectedRegisterIssue.body)).toBe(400);
+  expect(rejectedRegisterIssue.body.code).toBe("DOCUMENT_REGISTER_NOT_ISSUABLE");
+  console.log("DOCUMENT_REGISTER_NOT_ISSUABLE_RESULT="+JSON.stringify({status:rejectedRegisterIssue.status,code:rejectedRegisterIssue.body.code}));
   for(const type of types){
    const id=canaryId(type);
    const fields=valuesFor(type,references);
@@ -165,60 +170,121 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    expect(verified.valid).toBe(true);
    console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type,documentId:id,issueStatus:issued.status,attachStatus:attached.status,downloadStatus:downloaded.status,verifyStatus:verify.status(),sha256:attached.body.sha256,amountInWords:words,letterheadLogoPixels:renderedLetterhead.logoPixels}));
   }
-  // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
-  const uiId=canaryId("DOCUMENT_REGISTER");
-  // Keep the authenticated page and server-verified authority session alive. Navigate through the SPA event instead of reloading the root URL, which re-enters the sign-in/authority gateway.
-  await ed.page.evaluate(documentId=>{
-   const url=new URL(window.location.href);
-   url.searchParams.set("canaryDocumentId",documentId);
-   window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);
-   window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"}));
-  },uiId);
-  await expect(ed.page.locator(".topbar h2")).toBeVisible({timeout:45000});
-  await expect(ed.page.getByRole("dialog",{name:"Select Your Access Authority"})).toHaveCount(0);
-  // Documents opens its portal-specific data-entry gate on selection. Choose designated trial data through visible controls; do not seed gate/session state in the test.
-  const dataGate=ed.page.getByRole("dialog",{name:"Confirm this portal’s data environment"});
-  await expect(dataGate).toBeVisible({timeout:30000});
-  await dataGate.locator('input[name="irpa-data-type"][value="documents"]').check();
-  await dataGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
-  await dataGate.getByRole("button",{name:"Confirm environment and continue"}).click();
-  await expect(dataGate).toHaveCount(0,{timeout:30000});
-  const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
-  await expect(issuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible({timeout:60000});
-  await issuePanel.locator(".form-grid .form-field").nth(0).locator("input").fill("2026-12-15");
-  await issuePanel.locator(".form-grid .form-field").nth(1).locator("input").fill("IRPA production canary document register");
-  await issuePanel.locator(".form-grid .form-field").nth(2).locator("input").fill("CASH_RECEIPT");
-  await issuePanel.locator(".form-grid .form-field").nth(3).locator("select").selectOption("Internal");
-  await issuePanel.locator(".form-grid .form-field").nth(4).locator("input").fill("IRPA E2E Custodian");
-  created.push(uiId);
-  await issuePanel.getByRole("button",{name:"Issue document and generate PDF"}).click();
-  await expect(issuePanel.locator(".success-message")).toContainText("Document issued, PDF archived",{timeout:90000});
-  console.log("DOCUMENT_FORM_RESULT="+JSON.stringify({documentId:uiId,saveAndIssue:"PASS",successMessage:"Document issued, PDF archived"}));
-  const uiDocument=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:uiId});
-  expect(uiDocument.status,JSON.stringify(uiDocument.body)).toBe(200);
-  expect(uiDocument.body.document.fileId).toBeTruthy();
-  const uiDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId:uiId,fileId:uiDocument.body.document.fileId});
-  expect(uiDownload.status,JSON.stringify(uiDownload.body)).toBe(200);
-  const uiPdf=Buffer.from(uiDownload.body.base64,"base64");
-  expect(sha(uiPdf)).toBe(uiDownload.body.sha256);
-  await PDFDocument.load(uiPdf);
-  expect(amountInWords(1000,"TZS")).toMatch(/one thousand/i);
-
   const register=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
   expect(register.status,JSON.stringify(register.body)).toBe(200);
   for(const type of types)expect(register.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);
-  expect(register.body.documents.some(row=>row.documentId===uiId)).toBe(true);
-  console.log("ISSUED_REGISTER_RESULT="+JSON.stringify({status:register.status,count:register.body.documents.length,all13TypesPresent:true,uiDocumentPresent:true}));
+  expect(register.body.documents.filter(row=>types.some(type=>row.documentId===canaryId(type)))).toHaveLength(types.length);
+  console.log("ISSUED_REGISTER_RESULT="+JSON.stringify({status:register.status,count:register.body.documents.length,all12DocumentTypesPresent:true}));
 
   const boardRegister=await post(request,"/api/document-lifecycle/issued-register",board.token,boardSession,{});
   expect(boardRegister.status,JSON.stringify(boardRegister.body)).toBe(200);
-  expect(boardRegister.body.documents.some(row=>row.documentId===canaryId("CASH_RECEIPT"))).toBe(true);
-  const boardVoid=await post(request,"/api/document-lifecycle/void-issued",board.token,boardSession,{documentId:canaryId("DOCUMENT_REGISTER"),reason:"Board Secretary must remain read-only."});
+  for(const type of types)expect(boardRegister.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);
+  const canaryRegisterRows=register.body.documents.filter(row=>types.some(type=>row.documentId===canaryId(type)));
+  const boardCanaryRegisterRows=boardRegister.body.documents.filter(row=>types.some(type=>row.documentId===canaryId(type)));
+  const registerUiPayload={...register.body,documents:canaryRegisterRows,summary:{total:canaryRegisterRows.length,byStatus:Object.fromEntries([...new Set(canaryRegisterRows.map(row=>row.status))].map(status=>[status,canaryRegisterRows.filter(row=>row.status===status).length]))}};
+  const boardRegisterUiPayload={...boardRegister.body,documents:boardCanaryRegisterRows,summary:{total:boardCanaryRegisterRows.length,byStatus:Object.fromEntries([...new Set(boardCanaryRegisterRows.map(row=>row.status))].map(status=>[status,boardCanaryRegisterRows.filter(row=>row.status===status).length]))}};
+
+  // The production API register above is the source of truth. Production
+  // TRIAL mode intentionally routes the browser to the isolated staging
+  // Gateway, so feed that verified production response into the UI contract
+  // test rather than mixing production identities with staging storage.
+  const trialGateway="https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev";
+  const installRegisterUiFixture=async(user,payload)=>{
+   await user.page.route(trialGateway+"/health",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})}));
+   await user.page.route(trialGateway+"/api/document-lifecycle/issued-register",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload)}));
+  };
+  const enterDocumentsPortal=async(user,payload)=>{
+   await installRegisterUiFixture(user,payload);
+   await user.page.evaluate(()=>window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"})));
+   await expect(user.page.locator(".topbar h2")).toHaveText("Documents Portal",{timeout:45000});
+   const gate=user.page.locator('[data-irpa-field-gate="true"]');
+   if(await gate.count()){
+    await expect(gate).toBeVisible({timeout:30000});
+    await gate.locator('input[name="irpa-data-type"][value="documents"]').check();
+    await gate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
+    const confirm=gate.getByRole("button",{name:"Confirm environment and continue"});
+    await expect(confirm).toBeEnabled({timeout:30000});
+    await confirm.click();
+    await expect(gate).toHaveCount(0,{timeout:30000});
+   }
+   const registerPanel=user.page.locator("section.panel").filter({has:user.page.getByRole("heading",{name:"IRPA Issued Document Register"})});
+   await expect(registerPanel.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
+   return registerPanel;
+  };
+  const edRegister=await enterDocumentsPortal(ed,registerUiPayload);
+  await expect(ed.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
+  const edRegisterTable=edRegister.locator("table");
+  mkdirSync("test-results/document-register",{recursive:true});
+  await edRegister.screenshot({path:"test-results/document-register/executive-director-register.png"});
+  for(const type of types){
+   await expect(edRegisterTable).toContainText(references[type]);
+   const row=edRegisterTable.locator("tbody tr").filter({hasText:references[type]});
+   await expect(row).toHaveCount(1);
+   const screenshotPath="test-results/document-register/"+type+".png";
+   await row.screenshot({path:screenshotPath});
+   console.log("DOCUMENT_REGISTER_ROW_SCREENSHOT="+type+":"+screenshotPath);
+  }
+  const typeFilter=edRegister.getByLabel("Filter by document type");
+  await typeFilter.selectOption("CASH_RECEIPT");
+  await expect(edRegisterTable).toContainText(references.CASH_RECEIPT);
+  await typeFilter.selectOption("ALL");
+  const statusFilter=edRegister.getByLabel("Filter by status");
+  await statusFilter.selectOption("ISSUED");
+  for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
+  await statusFilter.selectOption("ALL");
+  const search=edRegister.getByLabel("Search register");
+  await search.fill(references.CASH_RECEIPT);
+  await expect(edRegisterTable.locator("tbody tr")).toHaveCount(1);
+  await expect(edRegisterTable).toContainText(references.CASH_RECEIPT);
+  await search.fill("");
+  for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
+  console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all12TypesPresent:true,issuePanelAbsent:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
+
+  await ed.page.evaluate(()=>window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Dashboard"})));
+  await expect(ed.page.locator(".topbar h2")).toHaveText("Dashboard",{timeout:30000});
+  await ed.page.evaluate(()=>{
+   window.history.replaceState({},document.title,window.location.pathname+window.location.search+"#/documents/document-register");
+   window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"}));
+  });
+  await expect(ed.page.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
+  await expect(ed.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
+  console.log("DOCUMENT_REGISTER_ROUTE_RESULT="+JSON.stringify({directLink:"#/documents/document-register",registerVisible:true,issuePanelAbsent:true}));
+
+  const boardRegisterPanel=await enterDocumentsPortal(board,boardRegisterUiPayload);
+  const boardRegisterTable=boardRegisterPanel.locator("table");
+  await boardRegisterPanel.screenshot({path:"test-results/document-register/board-secretary-read-only-register.png"});
+  for(const type of types)await expect(boardRegisterTable).toContainText(references[type]);
+  console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type:"DOCUMENT_REGISTER",kind:"read-only issued-document register",executiveDirector:"PASS",boardSecretary:"PASS",screenshotArtifacts:["test-results/document-register/executive-director-register.png","test-results/document-register/board-secretary-read-only-register.png"]}));
+  await expect(boardRegisterPanel.getByRole("button",{name:"Approve"})).toHaveCount(0);
+  await expect(boardRegisterPanel.getByRole("button",{name:"Void"})).toHaveCount(0);
+  await expect(board.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
+  console.log("BOARD_SECRETARY_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,readOnly:true,issuePanelAbsent:true}));
+
+  await financeOfficer.page.route(trialGateway+"/health",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})}));
+  await financeOfficer.page.evaluate(()=>window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"})));
+  await expect(financeOfficer.page.locator(".topbar h2")).toHaveText("Documents Portal",{timeout:45000});
+  const financeGate=financeOfficer.page.locator('[data-irpa-field-gate="true"]');
+  if(await financeGate.count()){
+   await expect(financeGate).toBeVisible({timeout:30000});
+   await financeGate.locator('input[name="irpa-data-type"][value="documents"]').check();
+   await financeGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
+   const healthRefresh=financeOfficer.page.waitForResponse(response=>response.url()===trialGateway+"/health"&&response.request().method()==="GET");
+   const confirm=financeGate.getByRole("button",{name:"Confirm environment and continue"});
+   await expect(confirm).toBeEnabled({timeout:30000});
+   await confirm.click();
+   await expect(financeGate).toHaveCount(0,{timeout:30000});
+   await healthRefresh;
+  }
+  await expect(financeOfficer.page.getByRole("heading",{name:"IRPA Issued Document Register"})).toHaveCount(0,{timeout:30000});
+  await expect(financeOfficer.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
+  console.log("NON_ED_REGISTER_VISIBILITY_RESULT="+JSON.stringify({role:"Finance Officer",registerVisible:false,issuePanelVisible:false}));
+
+  const boardVoid=await post(request,"/api/document-lifecycle/void-issued",board.token,boardSession,{documentId:canaryId("CASH_RECEIPT"),reason:"Board Secretary must remain read-only."});
   expect(boardVoid.status).toBe(403);
   console.log("BOARD_SECRETARY_READ_ONLY_RESULT="+JSON.stringify({registerStatus:boardRegister.status,canRead:true,voidStatus:boardVoid.status,voidDenied:boardVoid.status===403}));
 
   const cashId=canaryId("CASH_RECEIPT");
-  const stampTargets=[...types.map(canaryId),uiId];
+  const stampTargets=types.map(canaryId);
   for(const documentId of stampTargets){
    const original=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
    expect(original.status,JSON.stringify(original.body)).toBe(200);
@@ -255,14 +321,14 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    console.log("STAMP_LIFECYCLE_RESULT="+JSON.stringify({documentId,stampStatus:stamped.status,removeStatus:removed.status,originalSha256:original.body.document.sha256,restoredSha256:removed.body.restoredSha256,restoredHashMatches:removed.body.restoredSha256===original.body.document.sha256}));
    expect(sha(Buffer.from(restoredDownload.body.base64,"base64"))).toBe(original.body.document.sha256);
   }
-  const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:uiId,reason:"Automated production canary cleanup validation."});
+  const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:canaryId("CASH_RECEIPT"),reason:"Automated production canary cleanup validation."});
   expect(voidResult.status,JSON.stringify(voidResult.body)).toBe(200);
   expect(voidResult.body.issuanceStatus).toBe("VOID");
-  const voidedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:uiId});
+  const voidedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:canaryId("CASH_RECEIPT")});
   expect(voidedRecord.body.document.voidReason).toContain("Automated production canary cleanup validation.");
 
   const parallel=await Promise.all(Array.from({length:4},(_,index)=>{
-   const type="DOCUMENT_REGISTER",id=canaryId("PARALLEL-"+index);
+   const type="CASH_RECEIPT",id=canaryId("PARALLEL-"+index);
    return post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
     documentType:type,fields:valuesFor(type,references),canaryDocumentId:id
    }).then(result=>{if(result.status===201)created.push(id);return{id,result};});
@@ -286,7 +352,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    }else if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
   }
   console.log("DOCUMENT_CANARY_CLEANUP="+(cleanupFailures.length?"FAIL":"PASS")+" count="+(created.length-cleanupFailures.length)+" prefix=DOC-GOLIVE-CANARY-");
-  await ed.context.close();await board.context.close();
+  await ed.context.close();await board.context.close();await financeOfficer.context.close();
   expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
  }
 });

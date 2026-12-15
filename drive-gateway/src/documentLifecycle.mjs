@@ -246,6 +246,7 @@ export function createDocumentLifecycleRouter(deps) {
       if(!documentIssueAllowed(identity,authoritySession,type)){
         return deps.json({ok:false,error:"The active IRPA profile or selected access authority does not permit issuing this document type.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       }
+      if(type==="DOCUMENT_REGISTER"||spec.registration===false)return deps.json({ok:false,error:"The Document Register is a read-only register, not an issuable document type.",code:"DOCUMENT_REGISTER_NOT_ISSUABLE"},400,deps.corsHeaders(request));
 
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
       const fixtureDocumentId=clean(data.canaryDocumentId);

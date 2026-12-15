@@ -13,12 +13,19 @@ test("production document E2E suite has valid JavaScript syntax",()=>{
  assert.equal(result.status,0,result.stderr||result.stdout);
 });
 
-test("production E2E waits for both deployments and uploads role-menu evidence",async()=>{
+test("production E2E runs once per relevant push, waits for matching changed-component deployments and uploads role-menu evidence",async()=>{
  const source=await readFile(workflow,"utf8");
- assert.match(source,/workflow_run:/);
- assert.match(source,/Deploy IRPA Gateway to Cloudflare Production \(No Secret Sync\)/);
- assert.doesNotMatch(source,/Deploy IRPA Google Drive Gateway/);
- assert.match(source,/Deploy IRPA Governance Frontend to Cloudflare Workers/);
+ assert.match(source,/on:\s+push:/);
+ assert.ok(source.includes("workflow_dispatch:"));
+ assert.doesNotMatch(source,/workflow_run:/);
+ assert.ok(source.includes("Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"));
+ assert.ok(source.includes("Deploy IRPA Governance Frontend to Cloudflare Workers"));
+ assert.ok(source.includes("Wait for matching production deployments for changed components"));
+ assert.ok(source.includes("needs_frontend=true"));
+ assert.ok(source.includes("needs_gateway=true"));
+ assert.ok(source.includes("wait_for_workflow"));
+ assert.ok(source.includes('if [ "$needs_frontend" = true ]'));
+ assert.ok(source.includes('if [ "$needs_gateway" = true ]'));
  assert.ok(source.includes("test-results/"));
  const suiteText=await readFile(suite,"utf8");
  assert.match(suiteText,/role-menus/);

@@ -5,14 +5,12 @@ on:
     branches: [main]
     paths:
       - "tests/production/documents-go-live-production.spec.mjs"
-      - "playwright.documents-go-live.config.mjs"
+      - "src/documents/IrpaDocumentIssueWorkspace.jsx"
+      - "drive-gateway/src/documentLifecycle.mjs"
       - "scripts/production-document-e2e-fixtures.cjs"
-      - "drive-gateway/tests/documents-go-live-e2e-contract.test.mjs"
+      - "playwright.documents-go-live.config.mjs"
+      - ".github/workflows/documents-go-live-production-e2e.yml"
   workflow_dispatch:
-  workflow_run:
-    workflows: ["Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)", "Deploy IRPA Governance Frontend to Cloudflare Workers"]
-    types: [completed]
-    branches: [main]
 
 permissions:
   contents: read
@@ -24,7 +22,7 @@ concurrency:
 
 jobs:
   production-e2e:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (contains(fromJSON('["Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)","Deploy IRPA Governance Frontend to Cloudflare Workers"]'), github.event.workflow_run.name) && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
     name: Verify 13 document types and ED stamp lifecycle in production
     runs-on: ubuntu-24.04
     environment: production
@@ -32,32 +30,45 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-      - name: Wait for the matching production frontend deployment
-        if: ${{ github.event_name == 'workflow_run' }}
+      - name: Wait for matching production deployments for changed components
+        if: ${{ github.event_name == 'push' }}
         env:
           GH_TOKEN: ${{ github.token }}
-          EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
+          EXPECTED_COMMIT: ${{ github.sha }}
+          BASE_SHA: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          for attempt in $(seq 1 30); do
-            result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$EXPECTED_COMMIT&per_page=100" --jq '[.workflow_runs[] | select(.name == "Deploy IRPA Governance Frontend to Cloudflare Workers" and .head_sha == env.EXPECTED_COMMIT)] | sort_by(.run_number) | last | .conclusion // ""')"
-            if [ "$result" = "success" ]; then
-              echo "Matching production frontend deployment succeeded for $EXPECTED_COMMIT."
-              exit 0
-            fi
-            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
-              echo "::error::Matching production frontend deployment concluded $result."
-              exit 1
-            fi
-            sleep 10
-          done
-          echo "::error::Matching production frontend deployment did not complete within 5 minutes."
-          exit 1
+          changed="$(git diff --name-only "$BASE_SHA" "$EXPECTED_COMMIT")"
+          needs_frontend=false
+          needs_gateway=false
+          if grep -Eq '^(src/|public/|index.html$|vite.config.js$|package(-lock)?\.json$)' <<< "$changed"; then needs_frontend=true; fi
+          if grep -Eq '^(drive-gateway/|\.github/workflows/(cloudflare-gateway-deploy|cloudflare-production-gateway-no-secret-sync)\.yml$)' <<< "$changed"; then needs_gateway=true; fi
+          wait_for_workflow() {
+            local workflow_name="$1"
+            for attempt in $(seq 1 30); do
+              result="$(WORKFLOW_NAME="$workflow_name" gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$EXPECTED_COMMIT&per_page=100" --jq '[.workflow_runs[] | select(.name == env.WORKFLOW_NAME and .head_sha == env.EXPECTED_COMMIT)] | sort_by(.run_number) | last | .conclusion // ""')"
+              if [ "$result" = "success" ]; then
+                echo "Matching production deployment succeeded: $workflow_name ($EXPECTED_COMMIT)."
+                return 0
+              fi
+              if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+                echo "::error::Production deployment $workflow_name concluded $result."
+                return 1
+              fi
+              sleep 10
+            done
+            echo "::error::Matching production deployment did not complete: $workflow_name."
+            return 1
+          }
+          if [ "$needs_frontend" = true ]; then wait_for_workflow "Deploy IRPA Governance Frontend to Cloudflare Workers"; fi
+          if [ "$needs_gateway" = true ]; then wait_for_workflow "Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"; fi
+          echo "Production deployment prerequisites verified for changed components."
       - name: Install locked application dependencies
         run: npm ci
       - name: Install Firebase Admin fixture dependencies
