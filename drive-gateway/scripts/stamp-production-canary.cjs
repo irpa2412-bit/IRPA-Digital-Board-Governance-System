@@ -43,6 +43,8 @@ async function main(){
  if(nonEdModule.status!==404&&nonEdModule.status!==410)throw Error("ELECTRONIC_STAMP_MODULE_NOT_DISABLED_FOR_NON_ED_HTTP_"+nonEdModule.status);
  const prior=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+edToken,"x-irpa-access-session":edSessionId},cache:"no-store"});
  if(prior.status!==200)throw Error(prior.status===404?"EXECUTIVE_DIRECTOR_STAMP_IMAGE_NOT_STORED":"EXISTING_STAMP_IMAGE_READ_FAILED_HTTP_"+prior.status);
+ const nonEdProfile=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+nonEdToken},cache:"no-store"});
+ if(nonEdProfile.status!==403)throw Error("ADMIN_PROFILE_STAMP_IMAGE_NON_ED_NOT_REFUSED_HTTP_"+nonEdProfile.status);
  const priorBytes=Buffer.from(await prior.arrayBuffer()),priorHash=sha(priorBytes);
  if(prior.headers.get("x-irpa-stamp-enabled")!=="true")throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_IS_DISABLED");
  if(prior.headers.get("x-irpa-stamp-sha256")!==priorHash)throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_HASH_MISMATCH");
