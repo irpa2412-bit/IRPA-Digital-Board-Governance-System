@@ -134,3 +134,27 @@ test("public QR verification returns only the reference, type, date, amount, cur
  assert.equal(Object.hasOwn(result,"ownerEmail"),false);
  assert.equal(Object.hasOwn(result,"registrationNumber"),false);
 });
+
+test("all 13 document types issue with their canonical type code and fixture-only canary ID",async()=>{
+ const {IRPA_DOCUMENT_TYPES}=await import("../../src/documents/irpaDocumentTypes.mjs");
+ for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){
+  let committed=null;
+  const fetchImpl=async(url,options={})=>{
+   const target=String(url);
+   if(target.endsWith("documents:beginTransaction"))return new Response(JSON.stringify({transaction:"type-tx"}),{status:200});
+   if(target.endsWith("documents:batchGet"))return new Response(JSON.stringify([{missing:{name:"counter"}}]),{status:200});
+   if(target.endsWith("documents:commit")){committed=JSON.parse(options.body);return new Response(JSON.stringify({writeResults:[]}),{status:200});}
+   throw new Error("Unexpected Firestore request: "+target);
+  };
+  const fixtureDocumentId="DOC-TEST-CANARY-"+type;
+  const issued=await issueIrpaDocumentTransaction(env,{
+   type,year:2026,fields:{title:"Canary "+type},ownerUid:"owner-1",ownerEmail:"owner@example.invalid",
+   department:spec.department,portal:spec.portal,registrationNumber:spec.registration? "00NGO/R/5491":null,
+   fixtureDocumentId
+  },{getProjectId:()=>"demo-project",getAdminToken:async()=>"admin-token",fetchImpl});
+  assert.equal(issued.reference,"IRPA-"+spec.code+"-2026-000001",type);
+  assert.equal(issued.documentId,fixtureDocumentId,type);
+  assert.equal(committed.writes[1].update.name.endsWith("/"+fixtureDocumentId),true,type);
+  assert.equal(committed.writes[1].update.fields.fixture.booleanValue,true,type);
+ }
+});
