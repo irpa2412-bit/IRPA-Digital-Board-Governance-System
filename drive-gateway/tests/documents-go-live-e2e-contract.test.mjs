@@ -15,26 +15,26 @@ test("production document E2E suite has valid JavaScript syntax",()=>{
 
 test("production E2E runs once per relevant push, waits for matching changed-component deployments and uploads role-menu evidence",async()=>{
  const source=await readFile(workflow,"utf8");
- assert.match(source,/on:\\n  push:/);
- assert.match(source,/workflow_dispatch:/);
+ assert.match(source,/on:\s+push:/);
+ assert.ok(source.includes("workflow_dispatch:"));
  assert.doesNotMatch(source,/workflow_run:/);
- assert.match(source,/Deploy IRPA Gateway to Cloudflare Production \\(No Secret Sync\\)/);
- assert.match(source,/Deploy IRPA Governance Frontend to Cloudflare Workers/);
- assert.match(source,/Wait for matching production deployments for changed components/);
- assert.match(source,/needs_frontend=true/);
- assert.match(source,/needs_gateway=true/);
- assert.match(source,/wait_for_workflow/);
- assert.match(source,/if \\[ "\\$needs_frontend" = true \\]/);
- assert.match(source,/if \\[ "\\$needs_gateway" = true \\]/);
+ assert.ok(source.includes("Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"));
+ assert.ok(source.includes("Deploy IRPA Governance Frontend to Cloudflare Workers"));
+ assert.ok(source.includes("Wait for matching production deployments for changed components"));
+ assert.ok(source.includes("needs_frontend=true"));
+ assert.ok(source.includes("needs_gateway=true"));
+ assert.ok(source.includes("wait_for_workflow"));
+ assert.ok(source.includes('if [ "$needs_frontend" = true ]'));
+ assert.ok(source.includes('if [ "$needs_gateway" = true ]'));
  assert.ok(source.includes("test-results/"));
  const suiteText=await readFile(suite,"utf8");
  assert.match(suiteText,/role-menus/);
  assert.match(source,/FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE/);
- assert.match(source,/production-document-e2e-fixtures\\.cjs setup/);
- assert.match(source,/production-document-e2e-fixtures\\.cjs cleanup/);
- assert.doesNotMatch(source,/secrets\\.IRPA_E2E_ED_EMAIL/);
+ assert.match(source,/production-document-e2e-fixtures\.cjs setup/);
+ assert.match(source,/production-document-e2e-fixtures\.cjs cleanup/);
+ assert.doesNotMatch(source,/secrets\.IRPA_E2E_ED_EMAIL/);
  const configText=await readFile(config,"utf8");
- assert.match(configText,/tests\\/production/);
+ assert.match(configText,/tests\/production/);
 });
 
 test("production E2E limits cleanup to explicit canary document IDs",async()=>{
