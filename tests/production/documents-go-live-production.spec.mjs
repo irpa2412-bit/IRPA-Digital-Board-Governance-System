@@ -162,6 +162,8 @@ test("production E2E: 12 issued document types plus Document Register, role acce
  const edFailureEvidence=attachFailureDiagnostics(ed.page);
  const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
  const financeOfficer=await signIn(browser,request,process.env.IRPA_E2E_FINANCE_OFFICER_EMAIL,process.env.IRPA_E2E_FINANCE_OFFICER_PASSWORD,"finance-officer","Finance Officer");
+ board.failureEvidence=attachFailureDiagnostics(board.page);
+ financeOfficer.failureEvidence=attachFailureDiagnostics(financeOfficer.page);
  const edSession=await authoritySession(request,ed.token,"Executive Director");
  const boardSession=await authoritySession(request,board.token,"Board Secretary");
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
@@ -421,7 +423,13 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    expect(authorityContext.activeAuthority).toBe(user.authorityRole);
    expect(authorityContext.accessSessionPresent).toBe(true);
    const registerPanel=user.page.locator("section.panel").filter({has:user.page.getByRole("heading",{name:"IRPA Issued Document Register"})});
-   await expect(registerPanel.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
+   try{
+    await expect(registerPanel.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
+   }catch(error){
+    await logPageDiagnostics(user.page,"register-panel-missing-"+user.authorityRole);
+    if(user.failureEvidence)await dumpFailureEvidence(user.page,user.failureEvidence,"register-panel-missing-"+user.authorityRole);
+    throw error;
+   }
    // The panel may have mounted with the original empty TRIAL response before
    // the production rows existed. Force a fresh read after the fixture swap.
    const refresh=user.page.waitForResponse(response=>response.url()===trialGateway+"/api/document-lifecycle/issued-register"&&response.request().method()==="POST",{timeout:30000});
