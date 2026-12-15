@@ -42,6 +42,7 @@ async function captureRoleMenu(user,label,role,sessionId){
  await expect(user.page.locator(".topbar h2")).toBeVisible({timeout:45000});
  await expect(user.page.locator("body")).toContainText(role,{timeout:15000});
  await user.page.screenshot({path:"test-results/role-menus/"+label+".png",fullPage:true});
+ console.log("ROLE_MENU_SCREENSHOT="+label+":test-results/role-menus/"+label+".png");
 }
 async function authoritySession(request,token,role){
  const response=await request.post(GATEWAY_URL+"/api/auth/access-authority-session",{
@@ -159,6 +160,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    const verified=await verify.json();
    expect(verify.status()).toBe(200);
    expect(verified.valid).toBe(true);
+   console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type,documentId:id,issueStatus:issued.status,attachStatus:attached.status,downloadStatus:downloaded.status,verifyStatus:verify.status(),sha256:attached.body.sha256,amountInWords:words,letterheadLogoPixels:renderedLetterhead.logoPixels}));
   }
   // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
   const uiId=canaryId("DOCUMENT_REGISTER");
@@ -173,6 +175,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   created.push(uiId);
   await issuePanel.getByRole("button",{name:"Issue document and generate PDF"}).click();
   await expect(issuePanel.locator(".success-message")).toContainText("Document issued, PDF archived",{timeout:90000});
+  console.log("DOCUMENT_FORM_RESULT="+JSON.stringify({documentId:uiId,saveAndIssue:"PASS",successMessage:"Document issued, PDF archived"}));
   const uiDocument=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:uiId});
   expect(uiDocument.status,JSON.stringify(uiDocument.body)).toBe(200);
   expect(uiDocument.body.document.fileId).toBeTruthy();
@@ -187,12 +190,14 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   expect(register.status,JSON.stringify(register.body)).toBe(200);
   for(const type of types)expect(register.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);
   expect(register.body.documents.some(row=>row.documentId===uiId)).toBe(true);
+  console.log("ISSUED_REGISTER_RESULT="+JSON.stringify({status:register.status,count:register.body.documents.length,all13TypesPresent:true,uiDocumentPresent:true}));
 
   const boardRegister=await post(request,"/api/document-lifecycle/issued-register",board.token,boardSession,{});
   expect(boardRegister.status,JSON.stringify(boardRegister.body)).toBe(200);
   expect(boardRegister.body.documents.some(row=>row.documentId===canaryId("CASH_RECEIPT"))).toBe(true);
   const boardVoid=await post(request,"/api/document-lifecycle/void-issued",board.token,boardSession,{documentId:canaryId("DOCUMENT_REGISTER"),reason:"Board Secretary must remain read-only."});
   expect(boardVoid.status).toBe(403);
+  console.log("BOARD_SECRETARY_READ_ONLY_RESULT="+JSON.stringify({registerStatus:boardRegister.status,canRead:true,voidStatus:boardVoid.status,voidDenied:boardVoid.status===403}));
 
   const cashId=canaryId("CASH_RECEIPT");
   const stampTargets=[...types.map(canaryId),uiId];
@@ -229,6 +234,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    expect(restored.body.document.stampOriginalSha256??null).toBeNull();
    const restoredDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId,fileId:restored.body.document.fileId});
    expect(restoredDownload.status,JSON.stringify(restoredDownload.body)).toBe(200);
+   console.log("STAMP_LIFECYCLE_RESULT="+JSON.stringify({documentId,stampStatus:stamped.status,removeStatus:removed.status,originalSha256:original.body.document.sha256,restoredSha256:removed.body.restoredSha256,restoredHashMatches:removed.body.restoredSha256===original.body.document.sha256}));
    expect(sha(Buffer.from(restoredDownload.body.base64,"base64"))).toBe(original.body.document.sha256);
   }
   const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:uiId,reason:"Automated production canary cleanup validation."});
@@ -247,6 +253,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   const parallelReferences=parallel.map(item=>item.result.body.reference);
   expect(new Set(parallelReferences).size).toBe(parallelReferences.length);
   expect(new Set(parallel.map(item=>item.result.body.documentId)).size).toBe(parallel.length);
+  console.log("PARALLEL_UID_RESULT="+JSON.stringify({requested:parallel.length,uniqueReferences:new Set(parallelReferences).size,uniqueDocumentIds:new Set(parallel.map(item=>item.result.body.documentId)).size}));
 
   const afterRemove=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:cashId});
   expect(afterRemove.status).toBe(200);
