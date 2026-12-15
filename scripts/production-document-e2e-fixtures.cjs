@@ -87,7 +87,7 @@ async function cleanup(identity) {
   }
   try {
     const user = await auth.getUser(identity.uid);
-    if (user.email === identity.email && user.customClaims?.irpaE2EFixture === true && user.customClaims?.irpaFixtureRunId === RUN_ID) await auth.deleteUser(identity.uid);
+    if (user.email === identity.email && user.displayName === "IRPA production E2E " + identity.role && (user.customClaims?.irpaE2EFixture === true || user.customClaims?.irpaFixtureRunId === RUN_ID)) await auth.deleteUser(identity.uid);
   } catch (error) {
     if (error.code !== "auth/user-not-found") throw error;
   }
@@ -101,6 +101,7 @@ async function main() {
         identity.password = crypto.randomBytes(32).toString("base64url") + "Aa1!";
         await provision(identity);
       }
+      for (const identity of identities) console.log("::add-mask::" + identity.password);
       const env = [
         ["IRPA_E2E_ED_EMAIL", identities[0].email],
         ["IRPA_E2E_ED_PASSWORD", identities[0].password],
