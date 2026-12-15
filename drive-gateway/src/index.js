@@ -4685,13 +4685,13 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
 }
 
 
-export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUid,ownerEmail,department,portal,registrationNumber},{getProjectId=getFirebaseProjectId,getAdminToken=getFirestoreAdminAccessToken,fetchImpl=fetch}={}) {
+export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUid,ownerEmail,department,portal,registrationNumber,fixtureDocumentId},{getProjectId=getFirebaseProjectId,getAdminToken=getFirestoreAdminAccessToken,fetchImpl=fetch}={}) {
   const project=getProjectId(env),token=await getAdminToken(env);
   const specId=String(type||"").replace(/[^A-Z0-9_]/g,"");
   if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(specId)||!Number.isInteger(year)||year<2000||year>9999)throw new Error("Invalid IRPA document type or year.");
   const counterId="IRPA-"+specId+"-"+year;
   const counterName=`projects/${project}/databases/(default)/documents/documentSequences/${counterId}`;
-  const code={CASH_RECEIPT:"CR",PURCHASE_ORDER:"PO",PAYMENT_VOUCHER:"PV",REQUEST_FOR_QUOTATION:"RFQ",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DONOR_INVOICE_FUND_REQUEST:"DFR",PETTY_CASH_IMPREST_VOUCHER:"PCV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",DONOR_FINANCIAL_REPORT:"DFRPT",DOCUMENT_REGISTER:"REG"}[specId];
+  const code={PROCUREMENT_REQUEST:"PRQ",REQUEST_FOR_QUOTATION:"RFQ",PURCHASE_ORDER:"PO",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DELIVERY_NOTE:"DN",PAYMENT_VOUCHER:"PV",DONOR_INVOICE_FUND_REQUEST:"DFR",CASH_RECEIPT:"CR",INVOICE:"INV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",PETTY_CASH_IMPREST_VOUCHER:"PCV",DONOR_FINANCIAL_REPORT:"DFRPT",DOCUMENT_REGISTER:"REG"}[specId];
   if(!code)throw new Error("Unsupported IRPA document type.");
   for(let attempt=0;attempt<6;attempt++){
     const begun=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:beginTransaction`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
@@ -4703,13 +4703,13 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
     const next=Number(found?.fields?.lastSequence?.integerValue||0)+1;
     if(!Number.isSafeInteger(next)||next<1)throw new Error("Invalid IRPA document sequence counter.");
     const reference=`IRPA-${code}-${year}-${String(next).padStart(6,"0")}`;
-    const documentId="IRPA-"+crypto.randomUUID().replace(/-/g,"").slice(0,24).toUpperCase();
+    const documentId=fixtureDocumentId||("IRPA-"+crypto.randomUUID().replace(/-/g,"").slice(0,24).toUpperCase());
     const tokenBytes=crypto.getRandomValues(new Uint8Array(30));
     const verificationToken=btoa(String.fromCharCode(...tokenBytes)).replaceAll("+","-").replaceAll("/","_").replace(/=+$/g,"");
     const tokenDigest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verificationToken));
     const verificationTokenHash=Array.from(new Uint8Array(tokenDigest),b=>b.toString(16).padStart(2,"0")).join("");
     const issuedAt=new Date().toISOString();
-    const record={...fields,documentId,reference,documentType:specId,documentTypeCode:code,sequence:next,sequenceYear:year,ownerUid,ownerEmail:ownerEmail||null,department:department||null,portal,registrationNumber:registrationNumber||null,verificationTokenHash,issuedAt,status:"WORKING",issuanceStatus:"PENDING_PDF",approvalStatus:"PENDING",createdAt:issuedAt,updatedAt:issuedAt};
+    const record={...fields,documentId,reference,documentType:specId,documentTypeCode:code,sequence:next,sequenceYear:year,ownerUid,ownerEmail:ownerEmail||null,department:department||null,portal,registrationNumber:registrationNumber||null,fixture:Boolean(fixtureDocumentId),verificationTokenHash,issuedAt,status:"WORKING",issuanceStatus:"PENDING_PDF",approvalStatus:"PENDING",createdAt:issuedAt,updatedAt:issuedAt};
     const auditId=Date.now()+"-"+crypto.randomUUID();
     const audit={action:"IRPA_DOCUMENT_ISSUED",collection:"documents",recordId:documentId,details:{documentType:specId,reference,sequence:next,year},actorUid:ownerUid,actorEmail:ownerEmail||null,createdAt:issuedAt};
     const fs=(value)=>{if(value===null||value===undefined)return{nullValue:null};if(typeof value==="boolean")return{booleanValue:value};if(typeof value==="number"&&Number.isInteger(value))return{integerValue:String(value)};if(typeof value==="number")return{doubleValue:value};if(Array.isArray(value))return{arrayValue:{values:value.map(fs)}};if(typeof value==="object")return{mapValue:{fields:Object.fromEntries(Object.entries(value).map(([k,v])=>[k,fs(v)]))}};return{stringValue:String(value)}};
