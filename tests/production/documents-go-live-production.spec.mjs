@@ -199,7 +199,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    const original=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
    expect(original.status,JSON.stringify(original.body)).toBe(200);
    expect(original.body.document.fileId).toBeTruthy();
-   const stamped=await post(request,"/api/documents/"+documentId+"/stamp",ed.token,edSession,{placement:{page:1,x:400,y:80,width:100,height:55}});
+   const stamped=await post(request,"/api/documents/"+documentId+"/stamp",ed.token,edSession,{});
    expect(stamped.status,JSON.stringify(stamped.body)).toBe(200);
    expect(stamped.body.storageProvider).toBe("drive");
    expect(stamped.body.auditId).toBeTruthy();
