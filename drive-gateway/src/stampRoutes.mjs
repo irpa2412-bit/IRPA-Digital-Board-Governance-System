@@ -22,13 +22,19 @@ function documentReference(document) {
 }
 function referencePatch(reference, document) {
   const link=reference.provider==="drive"?"https://drive.google.com/file/d/"+reference.fileId+"/view":null;
+  const legacyDriveAlias=reference.provider==="drive"&&(
+    document.legacyPrimaryStorageAlias===true||
+    (!document.fileId&&!document.storageReference&&Boolean(document.primaryStorageId))
+  );
   return {
     storageReference:reference,
+    storageProvider:reference.provider,
+    legacyPrimaryStorageAlias:legacyDriveAlias,
     fileId:reference.provider==="drive"?reference.fileId:null,
     fileUrl:reference.provider==="drive"?"drive://"+reference.fileId:null,
     webViewLink:link,
     archiveFileWebViewLink:link,
-    primaryStorageId:reference.provider==="r2"?reference.primaryStorageId:null
+    primaryStorageId:reference.provider==="r2"?reference.primaryStorageId:(legacyDriveAlias?reference.fileId:null)
   };
 }
 async function writeAudit(ctx, user, documentId, action, beforeBytes, afterBytes) {
@@ -95,7 +101,7 @@ async function stampDocument(request, ctx, user, documentId) {
       ...referencePatch(stampedReference,document),
       hash:stampedHash,
       stampOriginalStorageRef:originalReference,
-      stampOriginalStorageId:originalReference.provider==="r2"?originalReference.primaryStorageId:null,
+      stampOriginalStorageId:originalReference.provider==="r2"?originalReference.primaryStorageId:(document.legacyPrimaryStorageAlias===true||(!document.fileId&&!document.storageReference&&Boolean(document.primaryStorageId)&&!storage.hasR2)?originalReference.fileId:null),
       stampOriginalSha256:originalHash,
       stampAppliedBy:user.uid,
       stampAppliedAt:ctx.now().toISOString()
