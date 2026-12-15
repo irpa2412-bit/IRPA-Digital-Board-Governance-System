@@ -21,7 +21,9 @@ test("service worker source uses only the build placeholder and excludes privile
   assert.doesNotMatch(source, /const BUILD_KEY="(?!__IRPA_BUILD_COMMIT__")[^"]+";/);
   assert.doesNotMatch(source, /20261126-refresh-pwa-1/);
   assert.match(source, /self\.skipWaiting\(\)/);
-  assert.match(source, /self\.clients\.claim\(\)/);\n  assert.match(source, /key!==CACHE_NAME/);\n  assert.match(source, /CACHE_PREFIX\\+BUILD_KEY/);
+  assert.match(source, /self\.clients\.claim\(\)/);
+  assert.match(source, /key!==CACHE_NAME/);
+  assert.match(source, /CACHE_PREFIX\\+BUILD_KEY/);
   assert.match(source, /p\.startsWith\("\/api\/"\)/);
   for (const path of ["/", "/index.html", "/offline.html", "/manifest.webmanifest", "/install.js"]) assert.ok(source.includes(path));
   assert.match(source, /signature/);
