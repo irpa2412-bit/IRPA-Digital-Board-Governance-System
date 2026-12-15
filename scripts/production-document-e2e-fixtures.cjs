@@ -14,7 +14,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 
 const identities = [
-  { key: "ED", uid: "zz-document-e2e-" + RUN_ID + "-ed", email: "zz-document-e2e-" + RUN_ID + "-ed@example.invalid", role: "Executive Director", admin: true },
+  { key: "ED", uid: "zz-document-e2e-" + RUN_ID + "-ed", email: "zz-document-e2e-" + RUN_ID + "-ed@example.invalid", role: "Executive Director", admin: false },
   { key: "BOARD_SECRETARY", uid: "zz-document-e2e-" + RUN_ID + "-board-secretary", email: "zz-document-e2e-" + RUN_ID + "-board-secretary@example.invalid", role: "Board Secretary", admin: false }
 ];
 
@@ -67,7 +67,7 @@ async function provision(identity) {
     if (error.code !== "auth/user-not-found") throw error;
     user = await auth.createUser({ uid: identity.uid, email: identity.email, password: identity.password, emailVerified: true, disabled: false, displayName: "IRPA production E2E " + identity.role });
   }
-  await auth.setCustomUserClaims(identity.uid, { ...(user.customClaims || {}), irpaE2EFixture: true, irpaFixtureRunId: RUN_ID, irpaFixtureRole: identity.role });
+  await auth.setCustomUserClaims(identity.uid, { ...(user.customClaims || {}), irpaE2EFixture: true, irpaFixtureRunId: RUN_ID, irpaFixtureRole: identity.role, irpaRoles: [identity.role] });
   await memberRef.set(fixtureData(identity), { merge: false });
   if (identity.admin) await adminRef.set({ ...fixtureData(identity), active: true, isOwner: true, accountActivated: true, ownerAuthorization: "TRIAL_FIXTURE_ONLY" }, { merge: false });
 }
