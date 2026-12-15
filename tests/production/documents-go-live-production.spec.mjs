@@ -167,7 +167,15 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   }
   // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
   const uiId=canaryId("DOCUMENT_REGISTER");
-  await ed.page.goto(BASE_URL+"/?adminModule=Documents&canaryDocumentId="+encodeURIComponent(uiId)+"#/documents/document-register",{waitUntil:"domcontentloaded"});
+  // Keep the authenticated page and server-verified authority session alive. Navigate through the SPA event instead of reloading the root URL, which re-enters the sign-in/authority gateway.
+  await ed.page.evaluate(documentId=>{
+   const url=new URL(window.location.href);
+   url.searchParams.set("canaryDocumentId",documentId);
+   window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);
+   window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"}));
+  },uiId);
+  await expect(ed.page.locator(".topbar h2")).toBeVisible({timeout:45000});
+  await expect(ed.page.getByRole("dialog",{name:"Select Your Access Authority"})).toHaveCount(0);
   const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
   await expect(issuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible({timeout:60000});
   await issuePanel.locator(".form-grid .form-field").nth(0).locator("input").fill("2026-12-15");
