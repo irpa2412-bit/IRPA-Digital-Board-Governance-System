@@ -110,6 +110,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
  expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(13);
  const ed=await signIn(browser,request,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director","Executive Director");
  const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
+ const financeOfficer=await signIn(browser,request,process.env.IRPA_E2E_FINANCE_OFFICER_EMAIL,process.env.IRPA_E2E_FINANCE_OFFICER_PASSWORD,"finance-officer","Finance Officer");
  const edSession=await authoritySession(request,ed.token,"Executive Director");
  const boardSession=await authoritySession(request,board.token,"Board Secretary");
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
@@ -240,6 +241,25 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await expect(board.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
   console.log("BOARD_SECRETARY_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,readOnly:true,issuePanelAbsent:true}));
 
+  await financeOfficer.page.route(trialGateway+"/health",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})}));
+  await financeOfficer.page.evaluate(()=>window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"})));
+  await expect(financeOfficer.page.locator(".topbar h2")).toHaveText("Documents Portal",{timeout:45000});
+  const financeGate=financeOfficer.page.locator('[data-irpa-field-gate="true"]');
+  if(await financeGate.count()){
+   await expect(financeGate).toBeVisible({timeout:30000});
+   await financeGate.locator('input[name="irpa-data-type"][value="documents"]').check();
+   await financeGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
+   const healthRefresh=financeOfficer.page.waitForResponse(response=>response.url()===trialGateway+"/health"&&response.request().method()==="GET");
+   const confirm=financeGate.getByRole("button",{name:"Confirm environment and continue"});
+   await expect(confirm).toBeEnabled({timeout:30000});
+   await confirm.click();
+   await expect(financeGate).toHaveCount(0,{timeout:30000});
+   await healthRefresh;
+  }
+  await expect(financeOfficer.page.getByRole("heading",{name:"IRPA Issued Document Register"})).toHaveCount(0,{timeout:30000});
+  await expect(financeOfficer.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
+  console.log("NON_ED_REGISTER_VISIBILITY_RESULT="+JSON.stringify({role:"Finance Officer",registerVisible:false,issuePanelVisible:false}));
+
   const boardVoid=await post(request,"/api/document-lifecycle/void-issued",board.token,boardSession,{documentId:canaryId("CASH_RECEIPT"),reason:"Board Secretary must remain read-only."});
   expect(boardVoid.status).toBe(403);
   console.log("BOARD_SECRETARY_READ_ONLY_RESULT="+JSON.stringify({registerStatus:boardRegister.status,canRead:true,voidStatus:boardVoid.status,voidDenied:boardVoid.status===403}));
@@ -313,7 +333,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    }else if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
   }
   console.log("DOCUMENT_CANARY_CLEANUP="+(cleanupFailures.length?"FAIL":"PASS")+" count="+(created.length-cleanupFailures.length)+" prefix=DOC-GOLIVE-CANARY-");
-  await ed.context.close();await board.context.close();
+  await ed.context.close();await board.context.close();await financeOfficer.context.close();
   expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
  }
 });
