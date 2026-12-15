@@ -195,23 +195,46 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   const boardVoid=await post(request,"/api/document-lifecycle/void-issued",board.token,boardSession,{documentId:canaryId("DOCUMENT_REGISTER"),reason:"Board Secretary must remain read-only."});
   expect(boardVoid.status).toBe(403);
 
-  const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:canaryId("DOCUMENT_REGISTER"),reason:"Automated production canary cleanup validation."});
+  const cashId=canaryId("CASH_RECEIPT");
+  const stampTargets=[...types.map(canaryId),uiId];
+  for(const documentId of stampTargets){
+   const original=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
+   expect(original.status,JSON.stringify(original.body)).toBe(200);
+   expect(original.body.document.fileId).toBeTruthy();
+   const stamped=await post(request,"/api/documents/"+documentId+"/stamp",ed.token,edSession,{placement:{page:1,x:400,y:80,width:100,height:55}});
+   expect(stamped.status,JSON.stringify(stamped.body)).toBe(200);
+   expect(stamped.body.storageProvider).toBe("drive");
+   expect(stamped.body.auditId).toBeTruthy();
+   expect(stamped.body.originalSha256).toBe(original.body.document.sha256);
+   if(documentId===cashId){
+    const refused=await post(request,"/api/documents/"+cashId+"/stamp",nonEd.token,"",{});
+    expect(refused.status).toBe(403);
+    const refusedRemove=await post(request,"/api/documents/"+cashId+"/remove-stamp",nonEd.token,"",{});
+    expect(refusedRemove.status).toBe(403);
+   }
+   const stampedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
+   expect(stampedRecord.status).toBe(200);
+   expect(stampedRecord.body.document.fileId).not.toBe(original.body.document.fileId);
+   const stampedDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId,fileId:stampedRecord.body.document.fileId});
+   expect(stampedDownload.status,JSON.stringify(stampedDownload.body)).toBe(200);
+   const stampedBytes=Buffer.from(stampedDownload.body.base64,"base64");
+   expect(sha(stampedBytes)).toBe(stamped.body.sha256);
+   await PDFDocument.load(stampedBytes);
+   const removed=await post(request,"/api/documents/"+documentId+"/remove-stamp",ed.token,edSession,{});
+   expect(removed.status,JSON.stringify(removed.body)).toBe(200);
+   expect(removed.body.verified).toBe(true);
+   expect(removed.body.restoredSha256).toBe(stamped.body.originalSha256);
+   const restored=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
+   expect(restored.status).toBe(200);
+   expect(restored.body.document.fileId).toBe(original.body.document.fileId);
+   expect(restored.body.document.stampOriginalSha256??null).toBeNull();
+   const restoredDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId,fileId:restored.body.document.fileId});
+   expect(restoredDownload.status,JSON.stringify(restoredDownload.body)).toBe(200);
+   expect(sha(Buffer.from(restoredDownload.body.base64,"base64"))).toBe(original.body.document.sha256);
+  }
+  const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:uiId,reason:"Automated production canary cleanup validation."});
   expect(voidResult.status,JSON.stringify(voidResult.body)).toBe(200);
   expect(voidResult.body.issuanceStatus).toBe("VOID");
-
-  const cashId=canaryId("CASH_RECEIPT");
-  const stamped=await post(request,"/api/documents/"+cashId+"/stamp",ed.token,edSession,{placement:{page:1,x:400,y:80,width:100,height:55}});
-  expect(stamped.status,JSON.stringify(stamped.body)).toBe(200);
-  expect(stamped.body.storageProvider).toBe("drive");
-  expect(stamped.body.auditId).toBeTruthy();
-  const refused=await post(request,"/api/documents/"+cashId+"/stamp",nonEd.token,"",{});
-  expect(refused.status).toBe(403);
-  const refusedRemove=await post(request,"/api/documents/"+cashId+"/remove-stamp",nonEd.token,"",{});
-  expect(refusedRemove.status).toBe(403);
-  const removed=await post(request,"/api/documents/"+cashId+"/remove-stamp",ed.token,edSession,{});
-  expect(removed.status,JSON.stringify(removed.body)).toBe(200);
-  expect(removed.body.verified).toBe(true);
-  expect(removed.body.restoredSha256).toBe(stamped.body.originalSha256);
 
   const parallel=await Promise.all(Array.from({length:4},(_,index)=>{
    const type="DOCUMENT_REGISTER",id=canaryId("PARALLEL-"+index);
