@@ -1,133 +1,114 @@
-# IRPA-DBGS Go-Live Enforcement Report — 2026-12-15
+# IRPA-DBGS Go-Live Work Report — 2026-12-15
 
 **Branch:** `fix/documents-stamp-enforce-20261215`  
-**Base:** `status/report-20261215`  
 **Repository:** `irpa2412-bit/IRPA-Digital-Board-Governance-System`  
-**Assessment:** 15 December 2026  
-**Outcome:** BLOCKED — no application code, production data, secrets, settings, or deployments changed.
+**Review gate:** no production letterhead use, issuance, or migration before the exact reply `LETTERHEAD APPROVED`.  
+**Current disposition:** REVIEW DRAFT COMMITTED; production deployment and migration NOT RUN.
 
-## 1. Executive result
+## 1. Work completed in this continuation
 
-| Workstream | Result | Evidence / blocker |
-|---|---|---|
-| Retrieve approved shared letterhead PDF | NOT VERIFIED | Earlier conversation context identifies `ITPA_Letter_to_ILRI_PRM_Training_Request.pdf`, but the file is not attached to this conversation and is absent from the searchable Library. Exact-name search returned no result; recursive PDF Library listing returned 46 files and no matching letterhead. |
-| Search repository/history for approved letterhead | PARTIAL / NOT FOUND | Current main tree contains only the placeholder `public/assets/letterhead.svg`, `public/irpa-logo.jpg`, `public/irpa-logo.svg`, and `docs/IRPA-DOCUMENT-LETTERHEAD.md`. The complete Git history for `public/assets/letterhead.svg` contains only the commit that introduced the placeholder. Branch-name search for letterhead returned no branches. |
-| Search Cloudflare R2 / Firebase Storage / Google Drive archive | NOT VERIFIED | No connected R2, Firebase Storage, or Google Drive read/search connector is available in this execution environment. The GitHub connector cannot enumerate those stores. No third-party browser automation was used. |
-| Install approved single letterhead asset | NOT DONE | The only retrievable candidate, `A Letter Head Draft.docx` (193,600 bytes), is a draft, not the identified PDF. Its rendered PDF shows the logo overlapping the header text and a very faint watermark. It is not safe to install as approved artwork. |
-| Issued PDF → ED stamp handoff | CONFIRMED DEFECT; NOT FIXED | Issued document records store Google Drive `fileId` and status `WORKING`; active `stampRoutes.mjs` requires `status === "Stored"` and R2 `primaryStorageId`. No shared storage-reference migration is implemented. |
-| Versioned `/api/electronic-stamp` OFF | NOT DONE | `drive-gateway/wrangler.toml` sets the production flag to `true`; both production deploy workflows explicitly pass `ELECTRONIC_STAMP_MODULE_ENABLED:true`. |
-| Administrative Profiles stamp stays live | SOURCE-VERIFIED | `router.mjs` dispatches `routeStampProfileRequest` and `routeStampRequest` separately. The Administrative Profiles routes are not gated by the versioned module flag. No live endpoint probe was possible. |
-| Production Playwright bulk E2E | NOT RUN | No production fixture-account browser sessions or authorized Playwright execution path were available through the connected tools. No role screenshots or production canary records were created. |
-| Commit / merge / deploy | NOT DONE | This branch contains only this evidence report. No PR was opened, no checks were bypassed, and no production deployment was initiated. |
+| Item | Verified result |
+|---|---|
+| A4 letterhead source | Added `public/assets/letterhead.svg` as one shared, replaceable A4 review asset. It references the repository's existing IRPA logo asset and contains the contact lines transcribed from the Library draft. |
+| Layout review | Generated one 3-page PDF and three page PNGs locally. Visually inspected Cash Receipt, Purchase Order, and Payment Voucher. Logo, organization name, contact block, and rule do not overlap; faint watermark uses the same emblem. |
+| Source provenance | Added `docs/letterhead-source/README.md` with original DOCX filename, SHA-256, extracted emblem SHA-256, source limitations, and approval status. |
+| Preview provenance | Added `docs/letterhead-preview/README.md` explaining the review-only render and the limitation on committing binary previews through the available GitHub file interface. |
+| Replacement guidance | Added README instructions for replacing the single shared asset with approved artwork and validating the full 13-type matrix. |
+| Production module config | Changed `drive-gateway/wrangler.toml` production `ELECTRONIC_STAMP_MODULE_ENABLED` to `false`. |
+| Production deploy workflow 1 | Changed the deployment argument in `.github/workflows/cloudflare-gateway-deploy.yml` to pass `ELECTRONIC_STAMP_MODULE_ENABLED:false`. |
+| Production deploy workflow 2 | NOT changed. An attempted update to `.github/workflows/cloudflare-production-gateway-no-secret-sync.yml` was blocked by the connected GitHub write safety gate. Its existing deploy step still explicitly passes `ELECTRONIC_STAMP_MODULE_ENABLED:true`. |
+| Real migration | NOT RUN. No migration dry-run workflow/script was added or dispatched, so counts are unavailable. |
+| Production E2E | NOT RUN. No new production records or fixture accounts were created. |
+| Production deployment | NOT RUN. No merge, deployment, secrets, Firestore rules, or production data changes were made. |
 
-## 2. Letterhead retrieval and preview
+## 2. Letterhead preview
 
-### 2.1 Previously shared file
+The locally generated review PDF is:
 
-The prior conversation identifies the reference filename as:
+- `/mnt/data/irpa-letterhead-review/IRPA-letterhead-document-previews-20261215.pdf`
+- `/mnt/data/irpa-letterhead-review/cash-receipt-preview.png`
+- `/mnt/data/irpa-letterhead-review/purchase-order-preview.png`
+- `/mnt/data/irpa-letterhead-review/payment-voucher-preview.png`
 
-`ITPA_Letter_to_ILRI_PRM_Training_Request.pdf`
+SHA-256:
+- PDF: `e50f212ce466009674f37e3da90e9a625438768adbdc3d671e5993f00fed4f`
+- Cash Receipt PNG: `b83ad0cf44585c0bc4686804835079675767b0f1f4857c34964ea9de9d8efab0`
+- Purchase Order PNG: `d6d02730889f55238d35a2e9fb3855c45db92cf2ec3cba7bf31c9a7df514f377`
+- Payment Voucher PNG: `dbfbdf7c3de88de1aa028734868cb2df7d94b5ae460f9123ee074fc918d21043`
 
-The current Files Library exact-name search returned no result. The current conversation file list is empty. A recursive Library PDF listing returned 46 PDFs and no matching filename or letterhead-named PDF. This does not prove the file is absent from external institutional storage.
+The two embedded images in `A Letter Head Draft.docx` were visually inspected and are identical copies of the IRPA emblem. The draft header supplies:
+- Sokoine Road, House No. 1, Longido, Arusha, Tanzania
+- irpa.or.tz
+- info@irpa.or.tz
+- +255 784 777 760
 
-The earlier conversation summary records that the PDF had been inspected and its embedded logo and watermark extracted into an uncommitted working tree. Those extracted files are not available in the current runtime or current repository tree.
+The earlier referenced `ITPA_Letter_to_ILRI_PRM_Training_Request.pdf` was not available in the current mounted files or searchable Library results. The original draft DOCX binary was not copied into the repository because the connected GitHub file interface used here supports UTF-8 text writes only; its exact source filename and SHA-256 are recorded in `docs/letterhead-source/README.md`. The draft does not contain separate watermark artwork; the preview uses the same emblem at low opacity.
 
-### 2.2 Repository and other candidate assets
+**Approval state: NOT APPROVED.** The preview is for review only and is not used to issue any production document. Binary PDF/PNG previews are available as verified local attachments in the task response, but were not committed to GitHub. The committed preview directory contains the provenance README, not those binary files.
 
-The recursive main-tree inspection found:
-- `public/assets/letterhead.svg` — placeholder only.
-- `public/irpa-logo.jpg` and `public/irpa-logo.svg` — logo assets, not a complete letterhead.
-- `docs/IRPA-DOCUMENT-LETTERHEAD.md` — instructions confirming that the SVG is intentionally neutral placeholder artwork and should be replaced by the approved artwork.
+## 3. Stamp handoff and migration
 
-GitHub history for `public/assets/letterhead.svg` contains only commit `6f8dca66cd608a3721dd005760a91ad0bd43c863`, whose entire patch creates the placeholder. No letterhead-named branch was found.
+The previously inspected architecture mismatch remains unresolved:
+- Document issuance writes PDFs to Google Drive and stores a Drive `fileId` / `drive://...` reference.
+- The active stored-document stamp route requires `status === "Stored"` and an R2 `primaryStorageId`, then reads and writes through the R2 storage adapter.
+- These are different storage contracts. A field rename alone is not a safe migration.
 
-The Library also contains `A Letter Head Draft.docx` (193,600 bytes). It contains two embedded logo PNGs (100,509 bytes and 75,952 bytes). The extracted logo preview is `/mnt/data/image1.png`. The DOCX was rendered locally to a one-page PDF (148 KB) and PNG preview to inspect the layout. The rendered header has the logo overlapping the organization name/address text; a very faint centered watermark appears lower on the page. This candidate is not approved for production use and was not copied into the repository.
+No provider-aware storage-reference abstraction, data migration, or migration dry-run was implemented in this continuation. No production document was read, modified, moved, deleted, or re-issued. No SHA-256 migration counts are available.
 
-- Draft source: `A Letter Head Draft.docx`, 193,600 bytes.
-- Rendered inspection PDF: `/mnt/data/letterhead-preview/A Letter Head Draft.pdf`, 148 KB.
-- Rendered inspection PNG: `/mnt/data/letterhead-preview/header-preview.png`, 96 KB.
-- Extracted logo PNG: `/mnt/data/image1.png`, 99 KB.
+**Dry-run counts:** to migrate: NOT MEASURED; skipped: NOT MEASURED; failed: NOT MEASURED. These are not zero counts. The real migration remains prohibited until `LETTERHEAD APPROVED`.
 
-**GO-LIVE BLOCKER:** The approved PDF and its extracted original artwork were not retrievable from the current session/Library or Git repository. R2, Firebase Storage and Google Drive archive contents could not be inspected with available connected tools. Do not replace the placeholder with the defective draft or a logo-only asset. The shared letterhead must remain a go-live blocker until the approved source is recovered and visually checked.
+A safe implementation still needs to: read each original from its actual provider; verify the recorded SHA-256; write a canonical provider-qualified reference without deleting the Drive original; read back and verify the canonical object; atomically update metadata with an audit record; and prove apply/remove-stamp, signing, Word-signing, and archive retrieval regressions.
 
-### 2.3 Preview limitation
+## 4. Versioned electronic-stamp module
 
-The available preview is a diagnostic rendering of the draft DOCX, not the approved original PDF and not a production-generated IRPA document. It must not be used as proof of approved letterhead.
+Source changes committed:
+- `drive-gateway/wrangler.toml`: production flag is now `false`.
+- `.github/workflows/cloudflare-gateway-deploy.yml`: deployment argument is now `false`.
 
-## 3. Stamp handoff — verified architecture defect
+Remaining blocker:
+- `.github/workflows/cloudflare-production-gateway-no-secret-sync.yml` still passes `ELECTRONIC_STAMP_MODULE_ENABLED:true`. The connector blocked the attempted file update. Therefore the production flag is not consistently OFF across all deployment paths and this branch is not safe to merge/deploy yet.
 
-### 3.1 Issuance storage contract
+The Worker dispatcher source returns HTTP 404 when the flag is not exactly `"true"`. The main router separately dispatches the Administrative Profiles stamp-profile route and the stored-document stamp route before the versioned feature-module dispatch. This is source-level evidence only. A live HTTP probe could not be completed: the execution environment could not resolve the production Worker hostname. No claim is made that production currently returns 404 or that the Administrative Profiles route has been live-probed.
 
-Inspected `drive-gateway/src/documentLifecycle.mjs`:
-- `POST /api/document-lifecycle/attach-issued-pdf` uploads the generated PDF to Google Drive.
-- It stores the returned Drive ID in `fileId`.
-- It sets `fileUrl` to `drive://<fileId>`.
-- It sets `status: "WORKING"` and `issuanceStatus: "ISSUED"`.
-- It stores the PDF SHA-256 in `sha256`.
+Additional incompatibility: the existing production stamp canary currently expects `/api/electronic-stamp` to be live and returns PASS only when the versioned module accepts an ED session. That canary must be revised to expect the versioned module to be disabled while independently proving the Administrative Profiles stamp route remains live, before a production deployment is safe.
 
-### 3.2 Active stamp route contract
+## 5. Production E2E, merge and deployment
 
-Inspected `drive-gateway/src/router.mjs`, `drive-gateway/src/stampRoutes.mjs`, and `drive-gateway/src/adapters.mjs`:
-- `router.mjs` dispatches `routeStampRequest` from `stampRoutes.mjs`.
-- `stampRoutes.mjs` accepts `POST /api/documents/:documentId/stamp` and `POST /api/documents/:documentId/remove-stamp`.
-- `stampDocument` rejects records unless `status === "Stored"` and `primaryStorageId` is present.
-- It reads bytes using `ctx.storage.get(primaryStorageId)`; the active esign context storage adapter is R2-backed.
-- It writes stamped and original objects to the R2-backed storage adapter and updates `primaryStorageId`.
-- It preserves the pre-stamp original and SHA-256, creates `STAMP` / `REMOVE_STAMP` audit records, verifies restoration, and restricts the routes through `authorizeStampUser` to the ED.
+NOT RUN:
+- no authenticated Playwright production session was available through the connected GitHub tools;
+- no ED, Board Secretary, Finance, or Procurement canary fixtures were created;
+- no 13-type role/menu, save, PDF, UID, register, QR, void, or read-only matrix was executed;
+- no parallel UID test, amount-in-words test, stamp/remove test, or non-ED refusal test was executed;
+- no role screenshots or E2E artifacts were captured;
+- no `DOC-*-CANARY-*` production records were created or cleaned up;
+- no migration dry-run was dispatched;
+- no production deploy or post-deploy smoke test was run.
 
-This is not the same storage contract as document issuance. The mismatch is not just a field alias: the lifecycle download path expects a Google Drive `fileId`, while stamp processing expects R2 bytes addressed by `primaryStorageId`. Changing only the field name would risk broken retrieval and archive integrity.
+A live production GET probe to the Worker hostname also failed at DNS resolution in this execution environment. This is an environment connectivity failure, not evidence of an application HTTP response.
 
-### 3.3 Required safe implementation, not performed
+## 6. Commits made on the branch
 
-A correct fix requires a single explicit storage-reference abstraction with provider and immutable object key/ID, used by:
-- issuance PDF attachment;
-- document read/download and register retrieval;
-- stamp apply/remove;
-- original preservation and SHA-256 verification;
-- archive and signed-document pathways.
+- `874bf83c834d829462b518891f78d477f4a3c977` — initial evidence report.
+- `c9961e3a5c346c736e59a440cdcc5d7f0b1e922b` — shared A4 letterhead review asset.
+- `ed8961248d87387c4f3168c47bf2dd685ddbacc3` — production Worker config flag set false.
+- `1a3d0dcb971da2b92108d5d0c5c7431215d60882` — primary Gateway deploy workflow passes false.
+- `cc2003fd12e3aee3ae8677dcb555e616a548da65` — letterhead source provenance.
+- `df1d5b3807d1317b54e90adf3fa97ba0b3ed1212` — preview provenance.
+- `6bb16cfb3293492d080906e9f2b541e3f8e748db` — README replacement procedure.
+- This report is updated in the current branch after these changes.
 
-The migration must be idempotent and non-destructive: read and verify the existing Drive original, write/read-back the canonical object, verify its hash, atomically update the Firestore reference with an audit entry, and retain the old Drive archive object. It must not delete or overwrite the original. Existing signature, Word-signing and stamp routes require regression coverage before release.
+## 7. Items requiring human action and exact reason
 
-**No document migration was run.** No production data was read or changed.
+1. Review the three attached letterhead previews and reply exactly `LETTERHEAD APPROVED` only if the artwork and contact details are correct. This is the explicit gate for the real migration and production issuance using the new asset.
+2. Supply or restore the referenced ILRI letter PDF if its specific artwork/text must be incorporated; it was not available to this execution.
+3. Approve the production PR only after the second deployment workflow and stamp canary are corrected and all required CI checks are green. Current production configuration paths are inconsistent.
 
-## 4. Versioned electronic-stamp module flag
+## 8. ED hand-back checklist (after code and deployment gates are green)
 
-Source evidence:
-- `drive-gateway/wrangler.toml`: production `ELECTRONIC_STAMP_MODULE_ENABLED = "true"`; staging is false.
-- `.github/workflows/cloudflare-gateway-deploy.yml`: production deployment passes `ELECTRONIC_STAMP_MODULE_ENABLED:true`.
-- `.github/workflows/cloudflare-production-gateway-no-secret-sync.yml`: production deployment passes `ELECTRONIC_STAMP_MODULE_ENABLED:true`.
-- `drive-gateway/src/featureModuleDispatcher.mjs`: when the flag is not exactly `"true"`, the versioned module dispatcher returns HTTP 404 before constructing the module context.
-- `drive-gateway/src/router.mjs`: separately dispatches the Administrative Profiles stamp-profile routes and the stored-document stamp routes.
+1. Sign in to production with the verified Executive Director authority.
+2. Open Administrative Profiles & Archives and verify the stored ED stamp image and enabled state.
+3. Open a clearly marked canary document created through the normal approval workflow and confirm its original PDF opens.
+4. Apply the ED stamp, retrieve the stamped copy, and verify the before/after SHA-256 and audit record.
+5. Remove the stamp and verify the restored original SHA-256; confirm a non-ED receives HTTP 403.
 
-Therefore the versioned module is configured ON by source/deploy configuration. The Administrative Profiles stamp is a separate route family and is not disabled merely by setting the versioned module flag OFF.
-
-**No flag was changed and no production HTTP 404 probe was run.** Turning it OFF safely requires updating every production deployment path and its expected canary behavior, then deploying once under the serialized Gateway deployment workflow and probing both route families.
-
-## 5. Production E2E and deployment
-
-### Production browser tests
-
-NOT RUN. The requested role-based Playwright matrix requires isolated, authenticated ED, Board Secretary, Finance and Procurement fixture sessions and browser execution against the real portal. The available GitHub connection can inspect source and Actions records but does not provide a live authenticated browser session or a workflow-dispatch action in this execution. No fake login, guessed credentials or real office-holder session was used.
-
-No screenshots were captured. No `DOC-*-CANARY-*` records were created, and no production records were cleaned up.
-
-### Build, test, merge and deploy
-
-NOT RUN. No application code was changed, so no PR or deployment was appropriate. No workflow was cancelled or bypassed. No Firestore rules, production settings, secrets, Cloudflare variables or Worker deployments were changed.
-
-## 6. Remaining human / infrastructure requirements
-
-1. Restore the approved `ITPA_Letter_to_ILRI_PRM_Training_Request.pdf` or its extracted original logo/watermark into an accessible repository or connected Library location; validate the actual artwork before replacement.
-2. Provide a supported read-only route for the authorized engineer/workflow to inspect production R2, Firebase Storage and Drive archive metadata before designing the migration. No destructive migration should run without a verified inventory and rollback evidence.
-3. Ensure isolated fixture identities and browser-session setup are available to a repository-owned Playwright workflow for ED, Board Secretary, Finance and Procurement. Do not use real user credentials in test artifacts.
-4. Keep production deployment gated by green checks, the existing production reviewer, serialized Worker deployment and post-deploy evidence. No bypass or direct manual flag override was used.
-
-## 7. Five-line ED acceptance checklist (after the fixes are deployed)
-
-1. Sign in to the production portal with the real Executive Director account and select the verified **Executive Director** access authority.
-2. Open **Portal navigator → Administrative Profiles & Archives → Executive Director electronic stamp**; upload/replace the approved stamp PNG/JPEG and verify the stored-image preview and enabled status.
-3. Open **Finance Portfolio → Cash Receipt**, complete a clearly marked test receipt with authorized test values, save/issue it, and confirm the UID and Document Register entry.
-4. From the issued-document approval workflow, open that Cash Receipt PDF, apply the ED stamp, then retrieve the stamped copy and verify its audit/hash evidence.
-5. Scan the QR code on the issued PDF using a separate device/browser and confirm the public verification page reports the correct IRPA reference and current status.
-
-**Final verdict:** BLOCKED. The letterhead source is not retrievable from available files; the Drive/R2 storage-reference mismatch is confirmed but not migrated; the versioned module remains configured ON; production browser E2E, merge and deployment were not performed. The branch contains this report only.
+**Final disposition:** review letterhead draft committed; letterhead previews rendered and visually checked locally; two production source paths set to disable the versioned module, but one deploy workflow still explicitly enables it; stamp storage abstraction and migration dry-run remain unimplemented; no production E2E, merge, deployment, or migration performed.
