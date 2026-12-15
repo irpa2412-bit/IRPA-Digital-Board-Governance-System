@@ -113,13 +113,18 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
  await captureRoleMenu(nonEd,"non-ed","Finance Personnel","");
  const created=[];
  try{
-  const letterheadPng=await ed.page.evaluate(async()=>{
+  const renderedLetterhead=await ed.page.evaluate(async()=>{
    const image=new Image();image.src="/assets/letterhead.svg";await image.decode();
    const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;
    const context=canvas.getContext("2d");context.drawImage(image,0,0,1588,2246);
-   return canvas.toDataURL("image/png").split(",")[1];
-  }).then(value=>Buffer.from(value,"base64"));
+   const pixels=context.getImageData(136,68,232,254).data;
+   let logoPixels=0;
+   for(let index=0;index<pixels.length;index+=4)if(pixels[index]<245||pixels[index+1]<245||pixels[index+2]<245)logoPixels++;
+   return {base64:canvas.toDataURL("image/png").split(",")[1],logoPixels};
+  });
+  const letterheadPng=Buffer.from(renderedLetterhead.base64,"base64");
   expect(letterheadPng.length).toBeGreaterThan(1000);
+  expect(renderedLetterhead.logoPixels).toBeGreaterThan(100);
 
   const types=[
    "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
