@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+
+const suite=fileURLToPath(new URL("../../tests/production/documents-go-live-production.spec.mjs",import.meta.url));
+const workflow=fileURLToPath(new URL("../../.github/workflows/documents-go-live-production-e2e.yml",import.meta.url));
+const config=fileURLToPath(new URL("../../playwright.documents-go-live.config.mjs",import.meta.url));
+
+test("production document E2E suite has valid JavaScript syntax",()=>{
+ const result=spawnSync(process.execPath,["--check",suite],{encoding:"utf8"});
+ assert.equal(result.status,0,result.stderr||result.stdout);
+});
+
+test("production E2E waits for both deployments and uploads role-menu evidence",async()=>{
+ const source=await readFile(workflow,"utf8");
+ assert.match(source,/workflow_run:/);
+ assert.match(source,/Deploy IRPA Google Drive Gateway/);
+ assert.match(source,/Deploy IRPA Governance Frontend to Cloudflare Workers/);
+ assert.match(source,/role-menus/);
+ assert.match(source,/IRPA_E2E_ED_EMAIL/);
+ assert.match(source,/IRPA_E2E_BOARD_SECRETARY_EMAIL/);
+ assert.match(source,/IRPA_E2E_NON_ED_EMAIL/);
+ const configText=await readFile(config,"utf8");
+ assert.match(configText,/tests\/production/);
+});
+
+test("production E2E limits cleanup to explicit canary document IDs",async()=>{
+ const source=await readFile(suite,"utf8");
+ assert.match(source,/DOC-GOLIVE-CANARY-/);
+ assert.match(source,/cleanup-fixture/);
+ assert.match(source,/only DOC-\*-CANARY-\* production fixtures/);
+ assert.match(source,/encodeQrMatrix/);
+ assert.match(source,/amountInWords/);
+});
