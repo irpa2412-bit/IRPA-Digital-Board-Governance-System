@@ -152,7 +152,8 @@ async function cleanupFixture(ctx,user,documentId){
   const refs=[document.storageReference,document.stampOriginalStorageRef,
     document.fileId?{provider:"drive",fileId:document.fileId}:null,
     document.primaryStorageId?{provider:"r2",primaryStorageId:document.primaryStorageId}:null,
-    document.stampOriginalStorageId?{provider:"r2",primaryStorageId:document.stampOriginalStorageId}:null];
+    document.stampOriginalStorageId?{provider:"r2",primaryStorageId:document.stampOriginalStorageId}:null,
+    ...(Array.isArray(document.archives)?document.archives.map(item=>item?.id?{provider:"drive",fileId:item.id}:null):[])];
   const unique=new Map();
   for(const raw of refs){const ref=storageReferences(ctx).normalize(raw);if(ref)unique.set(ref.provider==="drive"?"drive:"+ref.fileId:"r2:"+ref.primaryStorageId,ref);}
   for(const ref of unique.values()){
