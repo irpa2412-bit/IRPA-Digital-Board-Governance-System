@@ -272,8 +272,13 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await uiFields.nth(3).locator("input").fill("Operations");
   await uiFields.nth(4).locator("input").fill("IRPA production UI canary document");
   const descriptionControl=uiFields.nth(5).locator("input,textarea");
-  await expect(descriptionControl,"Procurement Request description field must render exactly one editable control").toHaveCount(1,{timeout:10000});
+  await expect(descriptionControl,"Procurement Request description field must render exactly one control").toHaveCount(1,{timeout:10000});
+  await expect(descriptionControl,"Procurement Request description field must be editable before interaction").toBeEditable({timeout:10000});
+  const descriptionTag=await descriptionControl.evaluate(element=>element.tagName.toLowerCase());
+  console.log("DOCUMENT_FORM_DESCRIPTION_CONTROL="+JSON.stringify({tag:descriptionTag,editable:true,timeoutMs:15000}));
   await descriptionControl.fill("Automated production UI renderer and PDF archive contract.",{timeout:15000});
+  await expect(descriptionControl,"Procurement Request description must retain the entered value").toHaveValue("Automated production UI renderer and PDF archive contract.",{timeout:10000});
+  console.log("DOCUMENT_FORM_DESCRIPTION_FILL=PASS tag="+descriptionTag);
   await uiFields.nth(6).locator("input").fill("1000");
   await uiFields.nth(7).locator("select").selectOption("TZS");
   await uiFields.nth(8).locator("input").fill("Competitive quotations");
