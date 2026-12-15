@@ -184,11 +184,10 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   // "Issue document" menu entry: the issue form is rendered as Documents page content.
   try{
    await logPageDiagnostics(ed.page,"before-portal-navigation");
-   await ed.page.getByRole("button",{name:"Portals",exact:true}).click();
-   await logPageDiagnostics(ed.page,"portal-navigator-open");
-   const portalSheet=ed.page.getByRole("dialog",{name:"Mobile navigation"});
-   await expect(portalSheet).toBeVisible();
-   await portalSheet.getByRole("button",{name:"Documents Portal",exact:true}).click();
+   const portalNavigation=ed.page.locator(".sidebar nav");
+   await expect(portalNavigation).toBeVisible();
+   await logPageDiagnostics(ed.page,"portal-navigator-visible");
+   await portalNavigation.getByRole("button",{name:"Documents Portal",exact:true}).click();
    await expect(ed.page.locator(".topbar h2")).toContainText("Documents",{timeout:30000});
    await logPageDiagnostics(ed.page,"documents-portal-selected");
    await expect(ed.page.getByRole("dialog",{name:"Select Your Access Authority"})).toHaveCount(0);
@@ -197,7 +196,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    await logPageDiagnostics(ed.page,"documents-data-gate-open");
    await dataGate.locator('input[name="irpa-data-type"][value="documents"]').check();
    await dataGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
-   await dataGate.getByRole("button",{name:"Enter Trial Data Gate"}).click();
+   await dataGate.getByRole("button",{name:"Confirm environment and continue"}).click();
    await expect(dataGate).toHaveCount(0,{timeout:30000});
    await logPageDiagnostics(ed.page,"documents-data-gate-closed");
    // Issue an IRPA Document is a page section, not a menu item in App.jsx.
