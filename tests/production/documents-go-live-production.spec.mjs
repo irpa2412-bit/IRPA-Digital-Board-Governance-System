@@ -191,7 +191,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type,documentId:id,issueStatus:issued.status,attachStatus:attached.status,downloadStatus:downloaded.status,verifyStatus:verify.status(),sha256:attached.body.sha256,amountInWords:words,letterheadLogoPixels:renderedLetterhead.logoPixels}));
   }
   // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
-  const uiId=canaryId("CASH_RECEIPT");
+  const uiId=canaryId("PROCUREMENT_REQUEST");
   // Trial Gateway deliberately disables live issuance. Exercise the production
   // UI renderer with an isolated browser fixture; keep all UI writes mocked.
   // Production persistence, download, verification and stamping are asserted
@@ -263,11 +263,18 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   }
   const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
   await expect(issuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible();
-  await issuePanel.locator(".form-grid .form-field").nth(0).locator("input").fill("2026-12-15");
-  await issuePanel.locator(".form-grid .form-field").nth(1).locator("input").fill("IRPA production canary document register");
-  await issuePanel.locator(".form-grid .form-field").nth(2).locator("input").fill("CASH_RECEIPT");
-  await issuePanel.locator(".form-grid .form-field").nth(3).locator("select").selectOption("Internal");
-  await issuePanel.locator(".form-grid .form-field").nth(4).locator("input").fill("IRPA E2E Custodian");
+  await issuePanel.locator("form > .form-field select").selectOption("PROCUREMENT_REQUEST");
+  const uiFields=issuePanel.locator(".form-grid .form-field");
+  await uiFields.nth(0).locator("input").fill("2026-12-15");
+  await uiFields.nth(1).locator("input").fill("IRPA E2E Custodian");
+  await uiFields.nth(2).locator("input").fill("Procurement");
+  await uiFields.nth(3).locator("input").fill("Operations");
+  await uiFields.nth(4).locator("input").fill("IRPA production UI canary document");
+  await uiFields.nth(5).locator("textarea").fill("Automated production UI renderer and PDF archive contract.");
+  await uiFields.nth(6).locator("input").fill("1000");
+  await uiFields.nth(7).locator("select").selectOption("TZS");
+  await uiFields.nth(8).locator("input").fill("Competitive quotations");
+  await uiFields.nth(9).locator("input").fill("2026-12-30");
   await ed.page.evaluate(id=>{
    const url=new URL(window.location.href);url.searchParams.set("canaryDocumentId",id);
    window.history.replaceState({},document.title,url.pathname+url.search+url.hash);
@@ -275,7 +282,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await issuePanel.getByRole("button",{name:"Issue document and generate PDF"}).click();
   await expect(issuePanel.locator(".success-message")).toContainText("Document issued, PDF archived",{timeout:90000});
   console.log("DOCUMENT_FORM_RESULT="+JSON.stringify({documentId:uiId,saveAndIssue:"PASS",successMessage:"Document issued, PDF archived"}));
-  expect(uiFixture.issuePayload.documentType).toBe("CASH_RECEIPT");
+  expect(uiFixture.issuePayload.documentType).toBe("PROCUREMENT_REQUEST");
   expect(uiFixture.documentId).toBe(uiId);
   expect(uiFixture.pdfBase64).toBeTruthy();
   const uiPdf=Buffer.from(uiFixture.pdfBase64,"base64");
