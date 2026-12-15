@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "drive-gateway/**"
+      - "!drive-gateway/tests/**"
       - ".github/workflows/cloudflare-gateway-deploy.yml"
       - "config/documents-pathway-release.json"
   workflow_dispatch:
