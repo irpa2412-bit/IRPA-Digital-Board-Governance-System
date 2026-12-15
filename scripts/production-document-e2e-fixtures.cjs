@@ -15,7 +15,8 @@ const db = getFirestore(app);
 
 const identities = [
   { key: "ED", uid: "zz-document-e2e-" + RUN_ID + "-ed", email: "zz-document-e2e-" + RUN_ID + "-ed@example.invalid", role: "Executive Director", admin: false },
-  { key: "BOARD_SECRETARY", uid: "zz-document-e2e-" + RUN_ID + "-board-secretary", email: "zz-document-e2e-" + RUN_ID + "-board-secretary@example.invalid", role: "Board Secretary", admin: false }
+  { key: "BOARD_SECRETARY", uid: "zz-document-e2e-" + RUN_ID + "-board-secretary", email: "zz-document-e2e-" + RUN_ID + "-board-secretary@example.invalid", role: "Board Secretary", admin: false },
+  { key: "FINANCE_OFFICER", uid: "zz-document-e2e-" + RUN_ID + "-finance-officer", email: "zz-document-e2e-" + RUN_ID + "-finance-officer@example.invalid", role: "Finance Officer", admin: false }
 ];
 
 function fixtureData(identity) {
@@ -106,7 +107,9 @@ async function main() {
         ["IRPA_E2E_ED_EMAIL", identities[0].email],
         ["IRPA_E2E_ED_PASSWORD", identities[0].password],
         ["IRPA_E2E_BOARD_SECRETARY_EMAIL", identities[1].email],
-        ["IRPA_E2E_BOARD_SECRETARY_PASSWORD", identities[1].password]
+        ["IRPA_E2E_BOARD_SECRETARY_PASSWORD", identities[1].password],
+        ["IRPA_E2E_FINANCE_OFFICER_EMAIL", identities[2].email],
+        ["IRPA_E2E_FINANCE_OFFICER_PASSWORD", identities[2].password]
       ].map(([key, value]) => key + "=" + value).join("\n") + "\n";
       if (!process.env.GITHUB_ENV) throw new Error("GITHUB_ENV_NOT_AVAILABLE");
       fs.appendFileSync(process.env.GITHUB_ENV, env, { mode: 0o600 });
