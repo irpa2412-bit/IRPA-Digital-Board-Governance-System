@@ -2,12 +2,28 @@
 import { HttpError, randomHex, requireUser } from "./util.mjs";
 import { authorizeStampUser, buildAuditEntry } from "./stampAudit.mjs";
 import { detectFormat, stampPdf, stampDocx, sha256, restoreOriginal } from "./stampCore.mjs";
+import { createStorageReference } from "./storageReference.mjs";
 
 const ASSET_ID = "executive-director";
 const safeName = value => String(value || "document").replace(/[\\/:*?"<>|\\r\\n]/g, "-").slice(0, 160);
 const storagePath = (kind, documentId, fileName) =>
   "executive-director-stamp/" + kind + "/" + documentId + "-" + randomHex(10) + "-" + safeName(fileName);
+const documentMeta = ctx => ctx.documentMeta || ctx.meta;
+const storageReferences = ctx => ctx.storageReferences || createStorageReference({drive:ctx.storage,r2:ctx.r2Storage});
 
+function documentReference(document) {
+  return storageReferences({storageReferences:document.__storageReferences}).normalize(document.storageReference)
+    || (document.fileId ? {provider:"drive",fileId:String(document.fileId)}
+      : document.primaryStorageId ? {provider:"r2",primaryStorageId:String(document.primaryStorageId)} : null);
+}
+function referencePatch(reference, document) {
+  return {
+    storageReference:reference,
+    fileId:reference.provider==="drive"?reference.fileId:null,
+    fileUrl:reference.provider==="drive"?"drive://"+reference.fileId:null,
+    primaryStorageId:reference.provider==="r2"?reference.primaryStorageId:null
+  };
+}
 async function writeAudit(ctx, user, documentId, action, beforeBytes, afterBytes) {
   const entry = buildAuditEntry({
     user, documentId, action,
@@ -20,22 +36,29 @@ async function writeAudit(ctx, user, documentId, action, beforeBytes, afterBytes
 }
 
 async function stampDocument(request, ctx, user, documentId) {
-  const document = await ctx.meta.get("documents", documentId);
-  if (!document || document.status !== "Stored" || !document.primaryStorageId) {
-    throw new HttpError(404, "Stored document not found.");
+  const meta=documentMeta(ctx),storage=storageReferences(ctx);
+  const document = await meta.get("documents", documentId);
+  const reference = document && documentReference({...document,__storageReferences:storage});
+  const issued = String(document?.issuanceStatus||"").toUpperCase()==="ISSUED";
+  if (!document || (!issued && document.status !== "Stored") || !reference) {
+    throw new HttpError(404, "Stored or issued document not found.");
   }
-  const currentBytes = await ctx.storage.get(document.primaryStorageId);
+  const currentBytes = await storage.read(reference);
   if (!currentBytes) throw new HttpError(502, "The stored document bytes are missing.");
 
-  const originalId = document.stampOriginalStorageId || null;
-  const originalBytes = originalId ? await ctx.storage.get(originalId) : currentBytes;
+  const originalReference = document.stampOriginalStorageRef
+    ? storage.normalize(document.stampOriginalStorageRef)
+    : document.stampOriginalStorageId
+      ? {provider:"r2",primaryStorageId:String(document.stampOriginalStorageId)}
+      : reference;
+  const originalBytes = await storage.read(originalReference);
   if (!originalBytes) throw new HttpError(502, "The preserved original document bytes are missing.");
   const format = detectFormat(originalBytes, document.fileName);
-  const originalHash = await sha256(originalBytes);
-  if (originalId && originalHash !== String(document.stampOriginalSha256 || "").toLowerCase()) {
+  const originalHash = await storage.hash(originalBytes);
+  if (document.stampOriginalSha256 && originalHash !== String(document.stampOriginalSha256).toLowerCase()) {
     throw new HttpError(409, "The preserved original document failed SHA-256 verification.");
   }
-  if (!originalId && document.hash && await sha256(currentBytes) !== String(document.hash).toLowerCase()) {
+  if (!document.stampOriginalSha256 && document.hash && await storage.hash(currentBytes) !== String(document.hash).toLowerCase()) {
     throw new HttpError(409, "The stored document failed SHA-256 verification before stamping.");
   }
 
@@ -50,101 +73,97 @@ async function stampDocument(request, ctx, user, documentId) {
   const stampedBytes = format === "pdf"
     ? await stampPdf(originalBytes, stampImage, placement)
     : await stampDocx(originalBytes, stampImage, placement);
-  const stampedHash = await sha256(stampedBytes);
+  const stampedHash = await storage.hash(stampedBytes);
 
-  const savedOriginal = originalId ? null : await ctx.storage.put({
-    path: storagePath("originals", documentId, document.fileName),
-    bytes: originalBytes,
-    contentType: format === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    metadata: { documentId, purpose: "immutable-pre-stamp-original", sha256: originalHash, ownerUid: document.ownerUid || "" }
+  const stampedReference = await storage.write(reference,{
+    path:storagePath("documents",documentId,document.fileName),
+    bytes:stampedBytes,
+    contentType:format==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    metadata:{documentId,purpose:"executive-director-stamped-copy",sha256:stampedHash,ownerUid:document.ownerUid||""}
   });
-  let stampedStorage;
   let auditId;
   try {
-    stampedStorage = await ctx.storage.put({
-      path: storagePath("documents", documentId, document.fileName),
-      bytes: stampedBytes,
-      contentType: format === "pdf" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      metadata: { documentId, purpose: "executive-director-stamped-copy", sha256: stampedHash, ownerUid: document.ownerUid || "" }
-    });
     auditId = await writeAudit(ctx, user, documentId, "STAMP", currentBytes, stampedBytes);
-    await ctx.meta.update("documents", documentId, {
-      primaryStorageId: stampedStorage.id,
-      hash: stampedHash,
-      stampOriginalStorageId: originalId || savedOriginal.id,
-      stampOriginalSha256: originalHash,
-      stampAppliedBy: user.uid,
-      stampAppliedAt: ctx.now().toISOString()
+    await meta.update("documents", documentId, {
+      ...referencePatch(stampedReference,document),
+      hash:stampedHash,
+      stampOriginalStorageRef:originalReference,
+      stampOriginalStorageId:originalReference.provider==="r2"?originalReference.primaryStorageId:null,
+      stampOriginalSha256:originalHash,
+      stampAppliedBy:user.uid,
+      stampAppliedAt:ctx.now().toISOString()
     });
   } catch (error) {
     if (auditId) await ctx.meta.delete("stampAudit", auditId).catch(() => {});
-    if (stampedStorage?.id) await ctx.storage.delete(stampedStorage.id).catch(() => {});
-    if (savedOriginal?.id) await ctx.storage.delete(savedOriginal.id).catch(() => {});
     throw error;
   }
-  await ctx.storage.delete(document.primaryStorageId).catch(() => {});
-  return { ok: true, documentId, format, sha256: stampedHash, originalSha256: originalHash, auditId };
+  // The source object is immutable: the stamped copy is a new object and the original remains stored.
+  return {ok:true,documentId,format,sha256:stampedHash,originalSha256:originalHash,auditId,storageProvider:stampedReference.provider};
 }
 
 async function removeStamp(ctx, user, documentId) {
-  const document = await ctx.meta.get("documents", documentId);
-  if (!document || document.status !== "Stored" || !document.primaryStorageId) {
-    throw new HttpError(404, "Stored document not found.");
+  const meta=documentMeta(ctx),storage=storageReferences(ctx);
+  const document=await meta.get("documents",documentId);
+  const currentReference=document&&documentReference({...document,__storageReferences:storage});
+  if(!document||(!document.issuanceStatus&&document.status!=="Stored")||!currentReference) {
+    throw new HttpError(404,"Stored or issued document not found.");
   }
-  if (!document.stampOriginalStorageId || !document.stampOriginalSha256) {
-    throw new HttpError(409, "This document has no removable Executive Director stamp.");
+  const originalReference=document.stampOriginalStorageRef
+    ? storage.normalize(document.stampOriginalStorageRef)
+    : document.stampOriginalStorageId
+      ? {provider:"r2",primaryStorageId:String(document.stampOriginalStorageId)}
+      : null;
+  if(!originalReference||!document.stampOriginalSha256) {
+    throw new HttpError(409,"This document has no removable Executive Director stamp.");
   }
-  const currentBytes = await ctx.storage.get(document.primaryStorageId);
-  const originalBytes = await ctx.storage.get(document.stampOriginalStorageId);
-  if (!currentBytes || !originalBytes) throw new HttpError(502, "The stamped document or preserved original is missing.");
-  const restoredBytes = await restoreOriginal(originalBytes, document.stampOriginalSha256);
-  const restoredHash = await sha256(restoredBytes);
-  const restoredStorage = await ctx.storage.put({
-    path: storagePath("restored", documentId, document.fileName),
-    bytes: restoredBytes,
-    contentType: detectFormat(restoredBytes, document.fileName) === "pdf"
-      ? "application/pdf"
-      : "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    metadata: { documentId, purpose: "verified-restored-original", sha256: restoredHash, ownerUid: document.ownerUid || "" }
-  });
+  const currentBytes=await storage.read(currentReference);
+  const originalBytes=await storage.read(originalReference);
+  if(!currentBytes||!originalBytes)throw new HttpError(502,"The stamped document or preserved original is missing.");
+  const restoredBytes=await restoreOriginal(originalBytes,document.stampOriginalSha256);
+  const restoredHash=await storage.hash(restoredBytes);
   let auditId;
   try {
-    auditId = await writeAudit(ctx, user, documentId, "REMOVE_STAMP", currentBytes, restoredBytes);
-    await ctx.meta.update("documents", documentId, {
-      primaryStorageId: restoredStorage.id,
-      hash: restoredHash,
-      stampOriginalStorageId: null,
-      stampOriginalSha256: null,
-      stampAppliedBy: null,
-      stampAppliedAt: null
+    auditId=await writeAudit(ctx,user,documentId,"REMOVE_STAMP",currentBytes,restoredBytes);
+    await meta.update("documents",documentId,{
+      ...referencePatch(originalReference,document),
+      hash:restoredHash,
+      stampOriginalStorageRef:null,
+      stampOriginalStorageId:null,
+      stampOriginalSha256:null,
+      stampAppliedBy:null,
+      stampAppliedAt:null
     });
-  } catch (error) {
-    if (auditId) await ctx.meta.delete("stampAudit", auditId).catch(() => {});
-    await ctx.storage.delete(restoredStorage.id).catch(() => {});
+  } catch(error) {
+    if(auditId)await ctx.meta.delete("stampAudit",auditId).catch(()=>{});
     throw error;
   }
-  await ctx.storage.delete(document.primaryStorageId).catch(() => {});
-  await ctx.storage.delete(document.stampOriginalStorageId).catch(() => {});
-  return { ok: true, documentId, restoredSha256: restoredHash, verified: true, auditId };
+  // Removing the stamp restores the immutable original reference; neither object is deleted.
+  return {ok:true,documentId,restoredSha256:restoredHash,verified:true,auditId,storageProvider:originalReference.provider};
 }
 
 async function cleanupFixture(ctx,user,documentId){
-  // Cleanup is still behind the unchanged server-verified ED authority check above.
-  // It may remove only fixture records owned by this exact authenticated canary user.
-  const document=await ctx.meta.get("documents",documentId);
-  if(!document||!documentId.startsWith("DOC-STAMP-CANARY-")||document.ownerUid!==user.uid||document.fixture!==true){
-    throw new HttpError(403,"Only a marked stamp-canary fixture document may be cleaned up.");
+  const meta=documentMeta(ctx),document=await meta.get("documents",documentId);
+  if(!document||!/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]*$/.test(documentId)||document.ownerUid!==user.uid||document.fixture!==true){
+    throw new HttpError(403,"Only a marked document-canary fixture may be cleaned up.");
   }
-  const storageIds=new Set([document.primaryStorageId,document.stampOriginalStorageId,...(Array.isArray(document.archives)?document.archives.map(item=>item?.id):[])].filter(Boolean));
-  for(const id of storageIds)await ctx.storage.delete(id);
+  const refs=[document.storageReference,document.stampOriginalStorageRef,
+    document.fileId?{provider:"drive",fileId:document.fileId}:null,
+    document.primaryStorageId?{provider:"r2",primaryStorageId:document.primaryStorageId}:null,
+    document.stampOriginalStorageId?{provider:"r2",primaryStorageId:document.stampOriginalStorageId}:null];
+  const unique=new Map();
+  for(const raw of refs){const ref=storageReferences(ctx).normalize(raw);if(ref)unique.set(ref.provider==="drive"?"drive:"+ref.fileId:"r2:"+ref.primaryStorageId,ref);}
+  for(const ref of unique.values()){
+    if(ref.provider==="drive")await ctx.storage.delete(ref.fileId);
+    else if(ctx.r2Storage?.delete)await ctx.r2Storage.delete(ref.primaryStorageId);
+  }
   for(const row of await ctx.meta.list("stampAudit"))if(row.documentId===documentId)await ctx.meta.delete("stampAudit",row.id);
-  await ctx.meta.delete("documents",documentId);
-  return{ok:true,documentId,cleaned:true,removedStorageObjects:storageIds.size};
+  await meta.delete("documents",documentId);
+  return{ok:true,documentId,cleaned:true,removedStorageObjects:unique.size};
 }
 
 export async function routeStampRequest(request, ctx) {
   const { pathname } = new URL(request.url);
-  const match = pathname.match(/^\/api\/documents\/([A-Za-z0-9_-]{3,64})\/(stamp|remove-stamp|cleanup-fixture)$/);
+  const match = pathname.match(/^\\/api\\/documents\\/([A-Za-z0-9_-]{3,64})\\/(stamp|remove-stamp|cleanup-fixture)$/);
   if (!match) return null;
   if (request.method !== "POST") throw new HttpError(405, "Method not allowed.");
   const user = await authorizeStampUser(await requireUser(request, ctx), ctx);
