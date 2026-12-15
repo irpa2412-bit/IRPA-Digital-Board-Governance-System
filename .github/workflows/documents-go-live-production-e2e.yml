@@ -52,17 +52,16 @@ jobs:
           exit 1
       - name: Install locked application dependencies
         run: npm ci
-      - name: Require dedicated production E2E identities
+      - name: Install Firebase Admin fixture dependencies
+        id: install-fixture-deps
+        run: npm --prefix functions install --omit=dev --no-audit --no-fund
+      - name: Provision isolated production E2E identities from existing service account
         env:
-          IRPA_E2E_ED_EMAIL: ${{ secrets.IRPA_E2E_ED_EMAIL }}
-          IRPA_E2E_ED_PASSWORD: ${{ secrets.IRPA_E2E_ED_PASSWORD }}
-          IRPA_E2E_BOARD_SECRETARY_EMAIL: ${{ secrets.IRPA_E2E_BOARD_SECRETARY_EMAIL }}
-          IRPA_E2E_BOARD_SECRETARY_PASSWORD: ${{ secrets.IRPA_E2E_BOARD_SECRETARY_PASSWORD }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
-          for name in IRPA_E2E_ED_EMAIL IRPA_E2E_ED_PASSWORD IRPA_E2E_BOARD_SECRETARY_EMAIL IRPA_E2E_BOARD_SECRETARY_PASSWORD; do
-            if [ -z "$(printenv "$name" || true)" ]; then echo "::error::Missing protected production secret $name"; exit 1; fi
-          done
+          NODE_PATH="$GITHUB_WORKSPACE/functions/node_modules" node scripts/production-document-e2e-fixtures.cjs setup
       - name: Install isolated Playwright runner and Chromium
         run: |
           set -euo pipefail
@@ -84,6 +83,14 @@ jobs:
           IRPA_E2E_BOARD_SECRETARY_PASSWORD: ${{ secrets.IRPA_E2E_BOARD_SECRETARY_PASSWORD }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: npx playwright test --config=playwright.documents-go-live.config.mjs
+      - name: Clean up isolated production E2E identities
+        if: always() && steps.install-fixture-deps.outcome == 'success'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          NODE_PATH="$GITHUB_WORKSPACE/functions/node_modules" node scripts/production-document-e2e-fixtures.cjs cleanup
       - name: Upload role-menu screenshots, PDFs and Playwright evidence
         if: always()
         uses: actions/upload-artifact@v4
