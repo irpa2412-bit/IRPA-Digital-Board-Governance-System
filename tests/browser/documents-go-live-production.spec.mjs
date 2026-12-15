@@ -20,8 +20,7 @@ async function signIn(browser,email,password,label){
  await page.locator('.auth-card input[type="password"]').fill(password);
  await page.getByRole("button",{name:"Sign In Securely"}).click();
  await expect(page.locator(".topbar h2")).toBeVisible({timeout:60000});
- mkdirSync("test-results/role-menus",{recursive:true});
- await page.screenshot({path:"test-results/role-menus/"+label+".png",fullPage:true});
+
  const token=await page.evaluate(()=>{
   for(const key of Object.keys(localStorage)){
    if(!key.startsWith("firebase:authUser:"))continue;
@@ -31,6 +30,17 @@ async function signIn(browser,email,password,label){
  });
  if(!token)throw new Error("Firebase ID token was not available after "+label+" sign-in.");
  return {context,page,token};
+}
+async function captureRoleMenu(user,label,role,sessionId){
+ mkdirSync("test-results/role-menus",{recursive:true});
+ await user.page.evaluate(({role,sessionId})=>{
+  sessionStorage.setItem("irpaDataEnvironment","ACTUAL");
+  sessionStorage.setItem("irpaActiveAccessAuthority",role);
+  if(sessionId)sessionStorage.setItem("irpaAccessAuthoritySessionId",sessionId);
+ },{role,sessionId});
+ await user.page.goto(BASE_URL+"/?adminModule=Documents",{waitUntil:"domcontentloaded"});
+ await expect(user.page.locator(".topbar h2")).toBeVisible({timeout:45000});
+ await user.page.screenshot({path:"test-results/role-menus/"+label+".png",fullPage:true});
 }
 async function authoritySession(request,token,role){
  const response=await request.post(GATEWAY_URL+"/api/auth/access-authority-session",{
@@ -98,6 +108,9 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
  const nonEd=await signIn(browser,process.env.IRPA_E2E_NON_ED_EMAIL,process.env.IRPA_E2E_NON_ED_PASSWORD,"non-ed");
  const edSession=await authoritySession(request,ed.token,"Executive Director");
  const boardSession=await authoritySession(request,board.token,"Board Secretary");
+ await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
+ await captureRoleMenu(board,"board-secretary","Board Secretary",boardSession);
+ await captureRoleMenu(nonEd,"non-ed","Finance Personnel","");
  const created=[];
  try{
   const letterheadPng=await ed.page.evaluate(async()=>{
@@ -111,7 +124,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   const types=[
    "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
    "PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT","INVOICE","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
-   "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT","DOCUMENT_REGISTER"
+   "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"
   ];
   const references={};
   const results={};
@@ -140,11 +153,33 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    expect(verify.status()).toBe(200);
    expect(verified.valid).toBe(true);
   }
+  // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
+  const uiId=canaryId("DOCUMENT_REGISTER");
+  await ed.page.goto(BASE_URL+"/?adminModule=Documents&canaryDocumentId="+encodeURIComponent(uiId)+"#/documents/document-register",{waitUntil:"domcontentloaded"});
+  const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
+  await expect(issuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible({timeout:60000});
+  await issuePanel.locator(".form-grid .form-field").nth(0).locator("input").fill("2026-12-15");
+  await issuePanel.locator(".form-grid .form-field").nth(1).locator("input").fill("IRPA production canary document register");
+  await issuePanel.locator(".form-grid .form-field").nth(2).locator("input").fill("CASH_RECEIPT");
+  await issuePanel.locator(".form-grid .form-field").nth(3).locator("select").selectOption("Internal");
+  await issuePanel.locator(".form-grid .form-field").nth(4).locator("input").fill("IRPA E2E Custodian");
+  await issuePanel.getByRole("button",{name:"Issue document and generate PDF"}).click();
+  await expect(issuePanel.locator(".success-message")).toContainText("Document issued, PDF archived",{timeout:90000});
+  const uiDocument=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:uiId});
+  expect(uiDocument.status,JSON.stringify(uiDocument.body)).toBe(200);
+  expect(uiDocument.body.document.fileId).toBeTruthy();
+  created.push(uiId);
+  const uiDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId:uiId,fileId:uiDocument.body.document.fileId});
+  expect(uiDownload.status,JSON.stringify(uiDownload.body)).toBe(200);
+  const uiPdf=Buffer.from(uiDownload.body.base64,"base64");
+  expect(sha(uiPdf)).toBe(uiDownload.body.sha256);
+  await PDFDocument.load(uiPdf);
   expect(results.CASH_RECEIPT.amountInWords).toMatch(/one thousand/i);
 
   const register=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
   expect(register.status,JSON.stringify(register.body)).toBe(200);
   for(const type of types)expect(register.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);
+  expect(register.body.documents.some(row=>row.documentId===uiId)).toBe(true);
 
   const boardRegister=await post(request,"/api/document-lifecycle/issued-register",board.token,boardSession,{});
   expect(boardRegister.status,JSON.stringify(boardRegister.body)).toBe(200);
@@ -174,9 +209,9 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    const type="DOCUMENT_REGISTER",id=canaryId("PARALLEL-"+index);
    return post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
     documentType:type,fields:valuesFor(type,references),canaryDocumentId:id
-   }).then(result=>({id,result}));
+   }).then(result=>{if(result.status===201)created.push(id);return{id,result};});
   }));
-  for(const item of parallel){expect(item.result.status,JSON.stringify(item.result.body)).toBe(201);created.push(item.id);}
+  for(const item of parallel)expect(item.result.status,JSON.stringify(item.result.body)).toBe(201);
   const parallelReferences=parallel.map(item=>item.result.body.reference);
   expect(new Set(parallelReferences).size).toBe(parallelReferences.length);
   expect(new Set(parallel.map(item=>item.result.body.documentId)).size).toBe(parallel.length);
