@@ -129,6 +129,10 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   resolveActivatedIdentity,
   getDriveAccessToken,
   driveFetch,
+  storageReferences: env => {
+    const storageContext=buildEsignContext({env,verifyUser:async()=>null,sendInvitation:async()=>{},logger:console,driveHelpers:{getDriveAccessToken,driveFetch}});
+    return createStorageReference({drive:storageContext.storage,r2:createR2StorageAdapter(env.DOCUMENTS_R2||env.DOCUMENTS_BUCKET)});
+  },
   findOrCreateFolder,
   updateFirestoreDocument,
   firestoreDocumentToPlain,
