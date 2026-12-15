@@ -30,6 +30,25 @@ async function logPageDiagnostics(page,label){
  console.log("DOCUMENTS_E2E_DIAGNOSTICS="+JSON.stringify({label,...state}));
  return state;
 }
+function attachFailureDiagnostics(page){
+ const evidence={requests:[],console:[]};
+ page.on("request",request=>evidence.requests.push({method:request.method(),url:request.url(),status:null,body:null}));
+ page.on("response",async response=>{
+  const request=response.request();
+  const entry=[...evidence.requests].reverse().find(item=>item.url===request.url()&&item.method===request.method()&&item.status===null);
+  const body=await response.text().catch(error=>"<response body unavailable: "+error.message+">");
+  if(entry){entry.status=response.status();entry.body=body.slice(0,12000);}
+  else evidence.requests.push({method:request.method(),url:request.url(),status:response.status(),body:body.slice(0,12000)});
+ });
+ page.on("requestfailed",request=>evidence.requests.push({method:request.method(),url:request.url(),status:"FAILED",body:request.failure()?.errorText||null}));
+ page.on("console",message=>{if(message.type()==="error")evidence.console.push({text:message.text(),location:message.location()});});
+ page.on("pageerror",error=>evidence.console.push({text:error.message,stack:error.stack||null}));
+ return evidence;
+}
+async function dumpFailureEvidence(page,evidence,label){
+ const pageText=await page.locator("body").innerText({timeout:5000}).catch(error=>"<page text unavailable: "+error.message+">");
+ console.log("DOCUMENTS_E2E_FAILURE_DUMP="+JSON.stringify({label,url:page.url(),pageText,requests:evidence.requests,console:evidence.console}));
+}
 async function signIn(browser,request,email,password,label,authorityRole){
  if(!email||!password)throw new Error("Missing run-scoped production E2E credentials for "+label);
  const context=await browser.newContext({viewport:{width:1440,height:960}});
@@ -129,6 +148,7 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
 test("production E2E: 12 issued document types plus Document Register, role access, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
  expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(13);
  const ed=await signIn(browser,request,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director","Executive Director");
+ const edFailureEvidence=attachFailureDiagnostics(ed.page);
  const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
  const financeOfficer=await signIn(browser,request,process.env.IRPA_E2E_FINANCE_OFFICER_EMAIL,process.env.IRPA_E2E_FINANCE_OFFICER_PASSWORD,"finance-officer","Finance Officer");
  const edSession=await authoritySession(request,ed.token,"Executive Director");
@@ -217,8 +237,9 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   // Isolate the register read at first render: the live UI otherwise sends its production Firebase token to staging and receives TOKEN_INVALID.
   await ed.page.route(trialGateway+"/api/document-lifecycle/issued-register",async route=>{
    if(await fulfillUiPreflight(route))return;
+   // Route handlers remain side-effect-light: no expect(), test.step(), or nested test reporting.
    uiFixture.registerRequests++;
-   return fulfillUiJson(route,200,uiFixture.registerPayload);
+   await fulfillUiJson(route,200,uiFixture.registerPayload);
   });
   await ed.page.route(trialGateway+"/api/document-lifecycle/issue",async route=>{
    if(await fulfillUiPreflight(route))return;
@@ -233,6 +254,8 @@ test("production E2E: 12 issued document types plus Document Register, role acce
     verificationToken:"UI-FIXTURE-"+process.env.GITHUB_RUN_ID
    });
   });
+  const uiRoutePatterns=[trialGateway+"/health",trialGateway+"/api/document-lifecycle/issued-register",trialGateway+"/api/document-lifecycle/issue",trialGateway+"/api/document-lifecycle/attach-issued-pdf"];
+  const removeUiRoutes=async()=>{for(const pattern of uiRoutePatterns)await ed.page.unroute(pattern);};
   await ed.page.route(trialGateway+"/api/document-lifecycle/attach-issued-pdf",async route=>{
    if(await fulfillUiPreflight(route))return;
    const body=route.request().postDataJSON();
@@ -259,15 +282,22 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    await logPageDiagnostics(ed.page,"documents-data-gate-open");
    await dataGate.locator('input[name="irpa-data-type"][value="documents"]').check();
    await dataGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
+   const registerResponsePromise=ed.page.waitForResponse(response=>response.url()===trialGateway+"/api/document-lifecycle/issued-register"&&response.request().method()==="POST",{timeout:30000});
    await dataGate.getByRole("button",{name:"Confirm environment and continue"}).click();
    await expect(dataGate).toHaveCount(0,{timeout:30000});
+   const registerResponse=await registerResponsePromise;
+   const registerFixtureBody=await registerResponse.json();
+   expect(registerResponse.status(),JSON.stringify(registerFixtureBody)).toBe(200);
+   expect(registerFixtureBody).toMatchObject({ok:true,documents:[],summary:{total:0}});
+   expect(uiFixture.registerRequests,"TRIAL issued-register route handler must count the request").toBeGreaterThan(0);
    await logPageDiagnostics(ed.page,"documents-data-gate-closed");
-   expect(uiFixture.registerRequests,"TRIAL issued-register request must be served by the isolated fixture before the issue form is exercised").toBeGreaterThan(0);
    console.log("DOCUMENT_TRIAL_REGISTER_FIXTURE=PASS requests="+uiFixture.registerRequests);
    // Issue an IRPA Document is a page section, not a menu item in App.jsx.
    await logPageDiagnostics(ed.page,"immediately-before-issue-panel-assertion");
   }catch(error){
    await logPageDiagnostics(ed.page,"navigation-failure-handler");
+   await dumpFailureEvidence(ed.page,edFailureEvidence,"documents-portal-navigation");
+   await removeUiRoutes();
    throw error;
   }
   const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
@@ -310,6 +340,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    browserMutation:"isolated mock only",pdfGenerated:true,
    sha256:uiFixture.pdfSha256,validPdf:true
   }));
+  await removeUiRoutes();
 
 
   // Main production issued-register assertions follow.
