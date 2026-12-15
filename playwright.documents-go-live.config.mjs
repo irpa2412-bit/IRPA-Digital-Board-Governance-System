@@ -11,7 +11,7 @@ export default defineConfig({
   reporter:[["list"],["json",{outputFile:"test-results/documents-go-live-results.json"}]],
   outputDir:"test-results/playwright",
   use:{
-    baseURL:"https://irpa-digital-board-governance.web.app",
+    baseURL:"https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev",
     browserName:"chromium",
     headless:true,
     trace:"retain-on-failure",
