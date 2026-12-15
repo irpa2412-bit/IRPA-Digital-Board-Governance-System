@@ -15,10 +15,10 @@ const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
 async function logPageDiagnostics(page,label){
  const state=await page.evaluate(()=>{
   const visible=el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return s.display!=="none"&&s.visibility!=="hidden"&&Number(s.opacity||1)>0&&r.width>0&&r.height>0};
-  const texts=selector=>[...document.querySelectorAll(selector)].filter(visible).map(el=>(el.innerText||el.getAttribute("aria-label")||el.textContent||"").replace(/\\s+/g," ").trim()).filter(Boolean);
-  const dialogs=[...document.querySelectorAll('[role="dialog"],[role="alertdialog"],[role="alert"],[role="status"],[aria-modal="true"],.modal,.overlay,.banner')].filter(visible).map(el=>(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim()).filter(Boolean);
+  const texts=selector=>[...document.querySelectorAll(selector)].filter(visible).map(el=>(el.innerText||el.getAttribute("aria-label")||el.textContent||"").replace(/\s+/g," ").trim()).filter(Boolean);
+  const dialogs=[...document.querySelectorAll('[role="dialog"],[role="alertdialog"],[role="alert"],[role="status"],[aria-modal="true"],.modal,.overlay,.banner')].filter(visible).map(el=>(el.innerText||el.textContent||"").replace(/\s+/g," ").trim()).filter(Boolean);
   const selected=document.querySelector('[aria-label="Navigate to a sub-portal within the current portal"]');
-  const active=[...document.querySelectorAll('nav button.active,aside button.active,[aria-current="page"],[aria-selected="true"]')].filter(visible).map(el=>(el.innerText||el.getAttribute("aria-label")||"").replace(/\\s+/g," ").trim());
+  const active=[...document.querySelectorAll('nav button.active,aside button.active,[aria-current="page"],[aria-selected="true"]')].filter(visible).map(el=>(el.innerText||el.getAttribute("aria-label")||"").replace(/\s+/g," ").trim());
   return {url:location.href,headings:texts("h1,h2,h3"),buttons:texts("button"),links:texts("a"),dialogs,activePortal:document.querySelector(".topbar h2")?.innerText||null,activeMenuItems:active,portalNavigator:selected?{value:selected.value,options:[...selected.options].map(o=>o.text)}:null,dataGate:{dialogVisible:[...document.querySelectorAll('[role="dialog"]')].some(el=>visible(el)&&/data environment/i.test(el.innerText||"")),sessionStorageEnvironment:sessionStorage.getItem("irpaDataEnvironment"),localStorageEnvironment:localStorage.getItem("irpaDataEnvironment"),visibleGateText:dialogs.filter(x=>/environment|trial data|actual data/i.test(x))}};
  });
  console.log("DOCUMENTS_E2E_DIAGNOSTICS="+JSON.stringify({label,...state}));
