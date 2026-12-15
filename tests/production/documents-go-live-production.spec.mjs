@@ -11,7 +11,20 @@ const RUN=String(process.env.GITHUB_RUN_ID||Date.now()).replace(/[^A-Za-z0-9_-]/
 const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
 const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
 
-async function signIn(browser,request,email,password,label,authorityRole){
+
+async function logPageDiagnostics(page,label){
+ const state=await page.evaluate(()=>{
+  const visible=el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return s.display!=="none"&&s.visibility!=="hidden"&&Number(s.opacity||1)>0&&r.width>0&&r.height>0};
+  const texts=selector=>[...document.querySelectorAll(selector)].filter(visible).map(el=>(el.innerText||el.getAttribute("aria-label")||el.textContent||"").replace(/\\s+/g," ").trim()).filter(Boolean);
+  const dialogs=[...document.querySelectorAll('[role="dialog"],[role="alertdialog"],[role="alert"],[role="status"],[aria-modal="true"],.modal,.overlay,.banner')].filter(visible).map(el=>(el.innerText||el.textContent||"").replace(/\\s+/g," ").trim()).filter(Boolean);
+  const selected=document.querySelector('[aria-label="Navigate to a sub-portal within the current portal"]');
+  const active=[...document.querySelectorAll('nav button.active,aside button.active,[aria-current="page"],[aria-selected="true"]')].filter(visible).map(el=>(el.innerText||el.getAttribute("aria-label")||"").replace(/\\s+/g," ").trim());
+  return {url:location.href,headings:texts("h1,h2,h3"),buttons:texts("button"),links:texts("a"),dialogs,activePortal:document.querySelector(".topbar h2")?.innerText||null,activeMenuItems:active,portalNavigator:selected?{value:selected.value,options:[...selected.options].map(o=>o.text)}:null,dataGate:{dialogVisible:[...document.querySelectorAll('[role="dialog"]')].some(el=>visible(el)&&/data environment/i.test(el.innerText||"")),sessionStorageEnvironment:sessionStorage.getItem("irpaDataEnvironment"),localStorageEnvironment:localStorage.getItem("irpaDataEnvironment"),visibleGateText:dialogs.filter(x=>/environment|trial data|actual data/i.test(x))}};
+ });
+ console.log("DOCUMENTS_E2E_DIAGNOSTICS="+JSON.stringify({label,...state}));
+ return state;
+}
+\nasync function signIn(browser,request,email,password,label,authorityRole){
  if(!email||!password)throw new Error("Missing run-scoped production E2E credentials for "+label);
  const context=await browser.newContext({viewport:{width:1440,height:960}});
  const page=await context.newPage();
@@ -167,24 +180,34 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   }
   // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
   const uiId=canaryId("DOCUMENT_REGISTER");
-  // Keep the authenticated page and server-verified authority session alive. Navigate through the SPA event instead of reloading the root URL, which re-enters the sign-in/authority gateway.
-  await ed.page.evaluate(documentId=>{
-   const url=new URL(window.location.href);
-   url.searchParams.set("canaryDocumentId",documentId);
-   window.history.replaceState(window.history.state,"",url.pathname+url.search+url.hash);
-   window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"}));
-  },uiId);
-  await expect(ed.page.locator(".topbar h2")).toBeVisible({timeout:45000});
-  await expect(ed.page.getByRole("dialog",{name:"Select Your Access Authority"})).toHaveCount(0);
-  // Documents opens its portal-specific data-entry gate on selection. Choose designated trial data through visible controls; do not seed gate/session state in the test.
-  const dataGate=ed.page.getByRole("dialog",{name:"Confirm this portal’s data environment"});
-  await expect(dataGate).toBeVisible({timeout:30000});
-  await dataGate.locator('input[name="irpa-data-type"][value="documents"]').check();
-  await dataGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
-  await dataGate.getByRole("button",{name:"Confirm environment and continue"}).click();
-  await expect(dataGate).toHaveCount(0,{timeout:30000});
+  // Use the actual user-facing portal navigator. The source has no separate
+  // "Issue document" menu entry: the issue form is rendered as Documents page content.
+  try{
+   await logPageDiagnostics(ed.page,"before-portal-navigation");
+   await ed.page.getByRole("button",{name:"Portals",exact:true}).click();
+   await logPageDiagnostics(ed.page,"portal-navigator-open");
+   const portalSheet=ed.page.getByRole("dialog",{name:"Mobile navigation"});
+   await expect(portalSheet).toBeVisible();
+   await portalSheet.getByRole("button",{name:"Documents Portal",exact:true}).click();
+   await expect(ed.page.locator(".topbar h2")).toContainText("Documents",{timeout:30000});
+   await logPageDiagnostics(ed.page,"documents-portal-selected");
+   await expect(ed.page.getByRole("dialog",{name:"Select Your Access Authority"})).toHaveCount(0);
+   const dataGate=ed.page.getByRole("dialog",{name:"Confirm this portal’s data environment"});
+   await expect(dataGate).toBeVisible({timeout:30000});
+   await logPageDiagnostics(ed.page,"documents-data-gate-open");
+   await dataGate.locator('input[name="irpa-data-type"][value="documents"]').check();
+   await dataGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
+   await dataGate.getByRole("button",{name:"Enter Trial Data Gate"}).click();
+   await expect(dataGate).toHaveCount(0,{timeout:30000});
+   await logPageDiagnostics(ed.page,"documents-data-gate-closed");
+   // Issue an IRPA Document is a page section, not a menu item in App.jsx.
+   await logPageDiagnostics(ed.page,"immediately-before-issue-panel-assertion");
+  }catch(error){
+   await logPageDiagnostics(ed.page,"navigation-failure-handler");
+   throw error;
+  }
   const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
-  await expect(issuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible({timeout:60000});
+  await expect(issuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible();
   await issuePanel.locator(".form-grid .form-field").nth(0).locator("input").fill("2026-12-15");
   await issuePanel.locator(".form-grid .form-field").nth(1).locator("input").fill("IRPA production canary document register");
   await issuePanel.locator(".form-grid .form-field").nth(2).locator("input").fill("CASH_RECEIPT");
