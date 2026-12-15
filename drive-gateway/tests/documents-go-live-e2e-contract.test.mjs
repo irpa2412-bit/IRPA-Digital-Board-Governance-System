@@ -60,7 +60,7 @@ test("production E2E form locators match rendered controls and fail fast",async(
  assert.match(suiteText,/descriptionControl\.fill\([^;]+\{timeout:15000\}\)/);
  assert.match(configText,/actionTimeout:15\*1000/);
  assert.match(configText,/navigationTimeout:30\*1000/);
- assert.match(suiteText,/const stampTargets=\\[cashId\\]/);
+ assert.ok(suiteText.includes("const stampTargets=[cashId]"));
 });
 
 test("production E2E limits cleanup to explicit canary document IDs",async()=>{
