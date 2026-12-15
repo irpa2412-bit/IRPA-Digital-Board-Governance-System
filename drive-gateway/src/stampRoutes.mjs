@@ -102,6 +102,7 @@ async function stampDocument(request, ctx, user, documentId) {
     await meta.update("documents", documentId, {
       ...referencePatch(stampedReference,document),
       hash:stampedHash,
+      sha256:stampedHash,
       stampOriginalStorageRef:originalReference,
       stampOriginalStorageProvider:originalReference.provider,
       stampHistoryStorageRefs:[...(Array.isArray(document.stampHistoryStorageRefs)?document.stampHistoryStorageRefs:[]),stampedReference],
@@ -144,6 +145,7 @@ async function removeStamp(ctx, user, documentId) {
     await meta.update("documents",documentId,{
       ...referencePatch(originalReference,document),
       hash:restoredHash,
+      sha256:restoredHash,
       stampOriginalStorageRef:null,
       stampOriginalStorageProvider:null,
       stampOriginalStorageId:null,
