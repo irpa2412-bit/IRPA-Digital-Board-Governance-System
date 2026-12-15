@@ -28,6 +28,7 @@ export function createStorageReference({drive,r2}) {
     return {ref,adapter};
   };
   return Object.freeze({
+    hasR2:Boolean(r2),
     normalize:normalizeReference,
     async read(reference) {
       const {ref,adapter}=adapterFor(reference);
