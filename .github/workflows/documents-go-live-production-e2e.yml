@@ -2,12 +2,13 @@ name: IRPA Documents Go-Live Production E2E
 
 on:
   workflow_run:
-    workflows: ["Deploy IRPA Google Drive Gateway"]
+    workflows: ["Deploy IRPA Google Drive Gateway", "Deploy IRPA Governance Frontend to Cloudflare Workers"]
     types: [completed]
     branches: [main]
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: irpa-documents-go-live-production-e2e
@@ -28,6 +29,26 @@ jobs:
         with:
           node-version: "22"
           cache: npm
+      - name: Wait for the matching production frontend deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$EXPECTED_COMMIT&per_page=100" --jq '[.workflow_runs[] | select(.name == "Deploy IRPA Governance Frontend to Cloudflare Workers" and .head_sha == env.EXPECTED_COMMIT)] | sort_by(.run_number) | last | .conclusion // ""')"
+            if [ "$result" = "success" ]; then
+              echo "Matching production frontend deployment succeeded for $EXPECTED_COMMIT."
+              exit 0
+            fi
+            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              echo "::error::Matching production frontend deployment concluded $result."
+              exit 1
+            fi
+            sleep 20
+          done
+          echo "::error::Matching production frontend deployment did not complete within 20 minutes."
+          exit 1
       - name: Install locked application dependencies
         run: npm ci
       - name: Require dedicated production E2E identities
@@ -56,7 +77,7 @@ jobs:
           "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install --with-deps chromium
       - name: Run production document E2E
         env:
-          PRODUCTION_APP_URL: https://irpa-digital-board-governance.web.app
+          PRODUCTION_APP_URL: https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev
           GATEWAY_URL: https://irpa-google-drive-gateway.irpa-governance.workers.dev
           IRPA_E2E_ED_EMAIL: ${{ secrets.IRPA_E2E_ED_EMAIL }}
           IRPA_E2E_ED_PASSWORD: ${{ secrets.IRPA_E2E_ED_PASSWORD }}
