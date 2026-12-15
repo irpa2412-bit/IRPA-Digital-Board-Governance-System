@@ -270,7 +270,9 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await uiFields.nth(2).locator("input").fill("Procurement");
   await uiFields.nth(3).locator("input").fill("Operations");
   await uiFields.nth(4).locator("input").fill("IRPA production UI canary document");
-  await uiFields.nth(5).locator("textarea").fill("Automated production UI renderer and PDF archive contract.");
+  const descriptionControl=uiFields.nth(5).locator("input,textarea");
+  await expect(descriptionControl,"Procurement Request description field must render exactly one editable control").toHaveCount(1,{timeout:10000});
+  await descriptionControl.fill("Automated production UI renderer and PDF archive contract.",{timeout:15000});
   await uiFields.nth(6).locator("input").fill("1000");
   await uiFields.nth(7).locator("select").selectOption("TZS");
   await uiFields.nth(8).locator("input").fill("Competitive quotations");
