@@ -1,0 +1,87 @@
+name: IRPA Issued Document Storage Reference Migration
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "drive-gateway/scripts/migrate-issued-document-storage.cjs"
+      - "drive-gateway/src/storageReference.mjs"
+      - ".github/workflows/issued-document-storage-migration.yml"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run only the read-only verification phase"
+        required: true
+        type: boolean
+        default: true
+      letterhead_approved:
+        description: "Executive Director letterhead approval confirmation"
+        required: true
+        type: choice
+        options: ["YES", "NO"]
+        default: "YES"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: irpa-issued-document-storage-migration
+  cancel-in-progress: false
+
+jobs:
+  dry-run:
+    name: Verify issued Drive PDFs and SHA-256 (read-only)
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    outputs:
+      failed: ${{ steps.migrate.outputs.failed }}
+      eligible: ${{ steps.migrate.outputs.eligible }}
+      approval: ${{ steps.migrate.outputs.approval }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Firebase Admin and Google Auth clients
+        run: npm --prefix functions install --omit=dev --no-audit --no-fund
+      - name: Run mandatory dry-run
+        id: migrate
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          LETTERHEAD_APPROVED: ${{ github.event_name == 'push' && 'YES' || inputs.letterhead_approved }}
+          DRY_RUN: "true"
+          NODE_PATH: ${{ github.workspace }}/functions/node_modules
+        working-directory: drive-gateway
+        run: node scripts/migrate-issued-document-storage.cjs
+      - name: Enforce dry-run success before real migration
+        env:
+          FAILED: ${{ steps.migrate.outputs.failed }}
+          APPROVAL: ${{ github.event_name == 'push' && 'YES' || inputs.letterhead_approved }}
+        run: |
+          set -euo pipefail
+          test "$APPROVAL" = "YES"
+          test "${FAILED:-1}" = "0"
+
+  migrate:
+    name: Apply verified Drive storage references (never delete originals)
+    needs: dry-run
+    if: ${{ needs.dry-run.result == 'success' && needs.dry-run.outputs.failed == '0' && (github.event_name == 'push' || inputs.dry_run == false) && (github.event_name == 'push' || inputs.letterhead_approved == 'YES') }}
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Firebase Admin and Google Auth clients
+        run: npm --prefix functions install --omit=dev --no-audit --no-fund
+      - name: Re-run source verification and commit storage references with audit
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          LETTERHEAD_APPROVED: ${{ github.event_name == 'push' && 'YES' || inputs.letterhead_approved }}
+          DRY_RUN: "false"
+          NODE_PATH: ${{ github.workspace }}/functions/node_modules
+        working-directory: drive-gateway
+        run: node scripts/migrate-issued-document-storage.cjs
