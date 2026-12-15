@@ -42,8 +42,9 @@ test("Firestore document adapter reads and updates issued-document records only"
   });
   const document=await meta.get("documents","DOC-1");
   assert.equal(document.fileId,"drive-file");
-  await meta.update("documents","DOC-1",{stampAppliedBy:"ed",stampOriginalSha256:"a".repeat(64)});
+  await meta.update("documents","DOC-1",{stampAppliedBy:"ed",stampOriginalSha256:"a".repeat(64),stampOriginalStorageId:null});
   assert.equal(calls[1][0],"update");
-  assert.deepEqual(calls[1][3],["stampAppliedBy","stampOriginalSha256"]);
+  assert.deepEqual(calls[1][3],["stampAppliedBy","stampOriginalSha256","stampOriginalStorageId"]);
+  assert.deepEqual(calls[1][2].stampOriginalStorageId,{nullValue:"NULL_VALUE"});
   await assert.rejects(()=>meta.update("stampAudit","x",{}),/Only issued-document metadata/);
 });
