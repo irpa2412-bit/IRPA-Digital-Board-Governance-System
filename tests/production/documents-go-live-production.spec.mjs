@@ -208,9 +208,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    return registerPanel;
   };
   const edRegister=await enterDocumentsPortal(ed,register.body);
-  const edIssuePanel=ed.page.locator("section.panel").filter({has:ed.page.getByRole("heading",{name:"Issue an IRPA Document"})});
-  await expect(edIssuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible();
-  await expect(edIssuePanel.locator("select").first().locator("option[value=\"DOCUMENT_REGISTER\"]")).toHaveCount(0);
+  await expect(ed.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
   const edRegisterTable=edRegister.locator("table");
   mkdirSync("test-results/document-register",{recursive:true});
   await edRegister.screenshot({path:"test-results/document-register/executive-director-register.png"});
@@ -236,7 +234,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await expect(edRegisterTable).toContainText(references.CASH_RECEIPT);
   await search.fill("");
   for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
-  console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all12TypesPresent:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
+  console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all12TypesPresent:true,issuePanelAbsent:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
 
   await ed.page.evaluate(()=>window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Dashboard"})));
   await expect(ed.page.locator(".topbar h2")).toHaveText("Dashboard",{timeout:30000});
