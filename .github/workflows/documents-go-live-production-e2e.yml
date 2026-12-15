@@ -80,8 +80,8 @@ jobs:
           # Wait only for deployment workflows that the changed paths actually trigger.
           # Only Worker source, Wrangler config, package manifests and release config
           # trigger Gateway deployments; test-only files never deploy production.
-          if grep -Eq '^drive-gateway/(src/|wrangler\\.toml$|package(-lock)?\\.json$)' <<< "$changed" || grep -Fxq 'config/documents-pathway-release.json' <<< "$changed"; then needs_gateway_worker=true; fi
-          if grep -Eq '^drive-gateway/(src/|wrangler\\.toml$|package(-lock)?\\.json$)' <<< "$changed" || grep -Fxq 'config/documents-pathway-release.json' <<< "$changed" || grep -Fxq '.github/workflows/stamp-production-canary.yml' <<< "$changed" || grep -Fxq '.github/workflows/cloudflare-pages-deploy.yml' <<< "$changed"; then needs_gateway_no_secret_sync=true; fi
+          if grep -Eq '^drive-gateway/(src/|wrangler[.]toml|package(-lock)?[.]json)' <<< "$changed" || grep -Fxq 'config/documents-pathway-release.json' <<< "$changed"; then needs_gateway_worker=true; fi
+          if grep -Eq '^drive-gateway/(src/|wrangler[.]toml|package(-lock)?[.]json)' <<< "$changed" || grep -Fxq 'config/documents-pathway-release.json' <<< "$changed" || grep -Fxq '.github/workflows/stamp-production-canary.yml' <<< "$changed" || grep -Fxq '.github/workflows/cloudflare-pages-deploy.yml' <<< "$changed"; then needs_gateway_no_secret_sync=true; fi
           wait_for_workflow() {
             local workflow_name="$1"
             for attempt in $(seq 1 30); do
