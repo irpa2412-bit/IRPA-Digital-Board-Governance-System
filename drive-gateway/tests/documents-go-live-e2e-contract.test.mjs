@@ -43,11 +43,29 @@ test("production E2E waits only for deployment workflows triggered by changed pa
  assert.match(configText,/tests\/production/);
 });
 
-test("workflow-only Documents E2E edits do not trigger a production Gateway deployment",async()=>{
- const deploy=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-production-gateway-no-secret-sync.yml",import.meta.url)),"utf8");
- assert.doesNotMatch(deploy,/\.github\/workflows\/documents-go-live-production-e2e\.yml/);
- assert.match(deploy,/Workflow-only edits must not trigger a production Worker deployment/);
- assert.match(deploy,/contains\(join\(github\.event\.head_commit\.modified, ','\), 'drive-gateway\/'\)/);
+test("Gateway production deploys are limited to Worker runtime/config changes",async()=>{
+ const standard=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-gateway-deploy.yml",import.meta.url)),"utf8");
+ const noSecret=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-production-gateway-no-secret-sync.yml",import.meta.url)),"utf8");
+ const e2e=await readFile(workflow,"utf8");
+ for(const source of [standard,noSecret]){
+  assert.ok(source.includes("drive-gateway/src/**"));
+  assert.ok(source.includes("drive-gateway/wrangler.toml"));
+  assert.ok(source.includes("drive-gateway/package.json"));
+  assert.ok(source.includes("drive-gateway/package-lock.json"));
+  assert.ok(!source.includes("drive-gateway/**"));
+  assert.ok(!source.includes("drive-gateway/tests"));
+  assert.ok(!source.includes("drive-gateway/test"));
+ }
+ assert.ok(standard.includes("config/documents-pathway-release.json"));
+ assert.ok(noSecret.includes("config/documents-pathway-release.json"));
+ assert.ok(!standard.includes(".github/workflows/cloudflare-gateway-deploy.yml"));
+ assert.ok(!noSecret.includes(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml"));
+ assert.ok(!noSecret.includes("contains(join(github.event.head_commit.modified, ','), 'drive-gateway/'"));
+ assert.ok(noSecret.includes(".github/workflows/stamp-production-canary.yml"));
+ assert.ok(noSecret.includes(".github/workflows/cloudflare-pages-deploy.yml"));
+ assert.ok(e2e.includes("drive-gateway/(src/|wrangler[.]toml$|package(-lock)?[.]json$)"));
+ assert.ok(!e2e.includes("grep -Eq '^drive-gateway/'"));
+ assert.ok(e2e.includes("gateway_runtime_changed"));
 });
 
 test("production E2E form locators match rendered controls and fail fast",async()=>{

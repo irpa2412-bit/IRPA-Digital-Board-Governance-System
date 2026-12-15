@@ -77,12 +77,16 @@ jobs:
           needs_gateway_worker=false
           needs_gateway_no_secret_sync=false
           if grep -Eq '^(src/|public/|index.html$|vite.config.js$|package(-lock)?\.json$)' <<< "$changed"; then needs_frontend=true; fi
-          # Wait only for deployment workflows that the changed paths actually trigger.
-          # drive-gateway/** triggers both Gateway deploy workflows; the workflow
-          # files have distinct path filters and must not cause a wait for an
-          # unrelated workflow that GitHub will never start.
-          if grep -Eq '^drive-gateway/' <<< "$changed" || grep -Fxq '.github/workflows/cloudflare-gateway-deploy.yml' <<< "$changed"; then needs_gateway_worker=true; fi
-          if grep -Eq '^drive-gateway/' <<< "$changed" || grep -Fxq '.github/workflows/stamp-production-canary.yml' <<< "$changed" || grep -Fxq '.github/workflows/cloudflare-pages-deploy.yml' <<< "$changed"; then needs_gateway_no_secret_sync=true; fi
+          # Match the production Gateway deploy workflows' exact runtime/config path filters.
+          # Test, documentation and deployment-workflow-only edits must never wait
+          # for a Worker deployment that GitHub will not start.
+          gateway_runtime_changed=false
+          if grep -Eq '^drive-gateway/(src/|wrangler[.]toml$|package(-lock)?[.]json$)' <<< "$changed" || grep -Fxq 'config/documents-pathway-release.json' <<< "$changed"; then gateway_runtime_changed=true; fi
+          if [ "$gateway_runtime_changed" = true ]; then
+            needs_gateway_worker=true
+            needs_gateway_no_secret_sync=true
+          fi
+          if grep -Fxq '.github/workflows/stamp-production-canary.yml' <<< "$changed" || grep -Fxq '.github/workflows/cloudflare-pages-deploy.yml' <<< "$changed"; then needs_gateway_no_secret_sync=true; fi
           wait_for_workflow() {
             local workflow_name="$1"
             for attempt in $(seq 1 30); do
