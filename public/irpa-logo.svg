@@ -1,18 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="660" height="742" viewBox="0 0 660 742" role="img" aria-labelledby="title desc">
-<title id="title">Improvement of Rangeland in Pastoral Areas emblem</title>
-<desc id="desc">A green and gold circular institutional emblem with a tree, pastoral landscape and IRPA lettering.</desc>
-<rect width="660" height="742" fill="#ffffff"/>
-<circle cx="330" cy="320" r="270" fill="#fffdf5" stroke="#c69a36" stroke-width="18"/>
-<circle cx="330" cy="320" r="245" fill="#eaf2e6" stroke="#176437" stroke-width="10"/>
-<path d="M115 420 Q330 345 545 420 L545 495 L115 495Z" fill="#b8cf9e"/>
-<path d="M150 410 Q330 330 510 410" fill="none" stroke="#176437" stroke-width="13"/>
-<path d="M330 350 L330 160 M330 220 Q255 205 220 120 Q295 112 330 185 M330 240 Q405 220 440 130 Q365 120 330 195" fill="#4b8b4d" stroke="#176437" stroke-width="12" stroke-linejoin="round"/>
-<path d="M160 400 Q205 345 265 390 L300 430 L245 445 L175 440Z" fill="#fff" stroke="#176437" stroke-width="9"/>
-<path d="M215 390 L245 360 L275 390 L260 430" fill="#fff" stroke="#176437" stroke-width="8"/>
-<path d="M360 405 Q420 340 485 390 L520 430 L465 450 L380 440Z" fill="#fff" stroke="#176437" stroke-width="9"/>
-<path d="M455 390 L495 360 L525 395 L500 430" fill="#fff" stroke="#176437" stroke-width="8"/>
-<path d="M195 440 L195 490 M260 440 L260 490 M405 440 L405 490 M470 440 L470 490" fill="none" stroke="#176437" stroke-width="10"/>
-<text x="330" y="570" text-anchor="middle" font-family="Arial,sans-serif" font-size="72" font-weight="700" fill="#176437">IRPA</text>
-<text x="330" y="625" text-anchor="middle" font-family="Arial,sans-serif" font-size="23" fill="#25352c">IMPROVEMENT OF RANGELAND</text>
-<text x="330" y="655" text-anchor="middle" font-family="Arial,sans-serif" font-size="23" fill="#25352c">IN PASTORAL AREAS</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="110" viewBox="0 0 520 110" role="img" aria-labelledby="title desc">
+<title id="title">IRPA wordmark</title><desc id="desc">Text-only institutional wordmark; genuine emblem pending.</desc>
+<rect width="520" height="110" fill="#fff"/>
+<text x="16" y="49" font-family="Arial,Helvetica,sans-serif" font-size="38" font-weight="700" fill="#176437">IRPA</text>
+<text x="16" y="76" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="600" fill="#25352c">IMPROVEMENT OF RANGELAND IN PASTORAL AREAS</text>
 </svg>
