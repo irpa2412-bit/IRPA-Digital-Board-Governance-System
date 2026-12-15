@@ -79,6 +79,7 @@ async function authoritySession(request,token,role){
 }
 async function post(request,path,token,sessionId,body){
  const response=await request.post(GATEWAY_URL+path,{
+  timeout:90_000,
   headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(sessionId?{"x-irpa-access-session":sessionId}:{})},
   data:body
  });
