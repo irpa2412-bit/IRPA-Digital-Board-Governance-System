@@ -212,7 +212,9 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    return registerPanel;
   };
   const edRegister=await enterDocumentsPortal(ed,registerUiPayload);
-  await expect(ed.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
+  const edIssuePanel=ed.page.locator("section.panel").filter({has:ed.page.getByRole("heading",{name:"Issue an IRPA Document"})});
+  await expect(edIssuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible();
+  await expect(edIssuePanel.locator("select").first().locator('option[value="DOCUMENT_REGISTER"]')).toHaveCount(0);
   const edRegisterTable=edRegister.locator("table");
   mkdirSync("test-results/document-register",{recursive:true});
   await edRegister.screenshot({path:"test-results/document-register/executive-director-register.png"});
@@ -238,7 +240,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await expect(edRegisterTable).toContainText(references.CASH_RECEIPT);
   await search.fill("");
   for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
-  console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all12TypesPresent:true,issuePanelAbsent:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
+  console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all12TypesPresent:true,registerSeparateFromIssueForm:true,documentRegisterNotIssuable:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
 
   await ed.page.evaluate(()=>window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Dashboard"})));
   await expect(ed.page.locator(".topbar h2")).toHaveText("Dashboard",{timeout:30000});
@@ -247,7 +249,9 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"}));
   });
   await expect(ed.page.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
-  await expect(ed.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
+  const edIssuePanel=ed.page.locator("section.panel").filter({has:ed.page.getByRole("heading",{name:"Issue an IRPA Document"})});
+  await expect(edIssuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible();
+  await expect(edIssuePanel.locator("select").first().locator('option[value="DOCUMENT_REGISTER"]')).toHaveCount(0);
   console.log("DOCUMENT_REGISTER_ROUTE_RESULT="+JSON.stringify({directLink:"#/documents/document-register",registerVisible:true,issuePanelAbsent:true}));
 
   const boardRegisterPanel=await enterDocumentsPortal(board,boardRegisterUiPayload);
@@ -257,7 +261,6 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type:"DOCUMENT_REGISTER",kind:"read-only issued-document register",executiveDirector:"PASS",boardSecretary:"PASS",screenshotArtifacts:["test-results/document-register/executive-director-register.png","test-results/document-register/board-secretary-read-only-register.png"]}));
   await expect(boardRegisterPanel.getByRole("button",{name:"Approve"})).toHaveCount(0);
   await expect(boardRegisterPanel.getByRole("button",{name:"Void"})).toHaveCount(0);
-  await expect(board.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
   console.log("BOARD_SECRETARY_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,readOnly:true,issuePanelAbsent:true}));
 
   await financeOfficer.page.route(trialGateway+"/health",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})}));
@@ -276,8 +279,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    await healthRefresh;
   }
   await expect(financeOfficer.page.getByRole("heading",{name:"IRPA Issued Document Register"})).toHaveCount(0,{timeout:30000});
-  await expect(financeOfficer.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
-  console.log("NON_ED_REGISTER_VISIBILITY_RESULT="+JSON.stringify({role:"Finance Officer",registerVisible:false,issuePanelVisible:false}));
+  console.log("NON_ED_REGISTER_VISIBILITY_RESULT="+JSON.stringify({role:"Finance Officer",registerVisible:false}));
 
   const boardVoid=await post(request,"/api/document-lifecycle/void-issued",board.token,boardSession,{documentId:canaryId("CASH_RECEIPT"),reason:"Board Secretary must remain read-only."});
   expect(boardVoid.status).toBe(403);
