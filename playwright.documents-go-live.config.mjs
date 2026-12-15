@@ -1,7 +1,7 @@
 import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
-  testDir:"./tests/browser",
+  testDir:"./tests/production",
   testMatch:"documents-go-live-production.spec.mjs",
   timeout:15*60*1000,
   expect:{timeout:30000},
