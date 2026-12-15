@@ -191,7 +191,38 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type,documentId:id,issueStatus:issued.status,attachStatus:attached.status,downloadStatus:downloaded.status,verifyStatus:verify.status(),sha256:attached.body.sha256,amountInWords:words,letterheadLogoPixels:renderedLetterhead.logoPixels}));
   }
   // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
-  const uiId=canaryId("DOCUMENT_REGISTER");
+  const uiId=canaryId("CASH_RECEIPT");
+  // Trial Gateway deliberately disables live issuance. Exercise the production
+  // UI renderer with an isolated browser fixture; keep all UI writes mocked.
+  // Production persistence, download, verification and stamping are asserted
+  // independently against the live Gateway above and below.
+  const trialGateway="https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev";
+  const uiFixture={issuePayload:null,pdfBase64:"",pdfSha256:"",documentId:uiId};
+  await ed.page.route(trialGateway+"/health",route=>route.fulfill({
+   status:200,contentType:"application/json",
+   body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})
+  }));
+  await ed.page.route(trialGateway+"/api/document-lifecycle/issue",async route=>{
+   const body=route.request().postDataJSON();
+   uiFixture.issuePayload=body;
+   const id=String(body.canaryDocumentId||uiId);
+   uiFixture.documentId=id;
+   return route.fulfill({status:201,contentType:"application/json",body:JSON.stringify({
+    ok:true,documentId:id,reference:"IRPA-UI-FIXTURE-"+process.env.GITHUB_RUN_ID,
+    issuedAt:"2026-12-15T00:00:00.000Z",
+    verificationUrl:"https://irpa.or.tz/verify?token=UI-FIXTURE-"+process.env.GITHUB_RUN_ID,
+    verificationToken:"UI-FIXTURE-"+process.env.GITHUB_RUN_ID
+   })});
+  });
+  await ed.page.route(trialGateway+"/api/document-lifecycle/attach-issued-pdf",async route=>{
+   const body=route.request().postDataJSON();
+   uiFixture.pdfBase64=String(body.base64||"");
+   uiFixture.pdfSha256=sha(Buffer.from(uiFixture.pdfBase64,"base64"));
+   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({
+    ok:true,fileId:"ui-fixture-file-"+process.env.GITHUB_RUN_ID,
+    sha256:uiFixture.pdfSha256,issuanceStatus:"ISSUED"
+   })});
+  });
   // Use the actual user-facing portal navigator. The source has no separate
   // "Issue document" menu entry: the issue form is rendered as Documents page content.
   try{
@@ -224,19 +255,25 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await issuePanel.locator(".form-grid .form-field").nth(2).locator("input").fill("CASH_RECEIPT");
   await issuePanel.locator(".form-grid .form-field").nth(3).locator("select").selectOption("Internal");
   await issuePanel.locator(".form-grid .form-field").nth(4).locator("input").fill("IRPA E2E Custodian");
-  created.push(uiId);
+  await ed.page.evaluate(id=>{
+   const url=new URL(window.location.href);url.searchParams.set("canaryDocumentId",id);
+   window.history.replaceState({},document.title,url.pathname+url.search+url.hash);
+  },uiId);
   await issuePanel.getByRole("button",{name:"Issue document and generate PDF"}).click();
   await expect(issuePanel.locator(".success-message")).toContainText("Document issued, PDF archived",{timeout:90000});
   console.log("DOCUMENT_FORM_RESULT="+JSON.stringify({documentId:uiId,saveAndIssue:"PASS",successMessage:"Document issued, PDF archived"}));
-  const uiDocument=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:uiId});
-  expect(uiDocument.status,JSON.stringify(uiDocument.body)).toBe(200);
-  expect(uiDocument.body.document.fileId).toBeTruthy();
-  const uiDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId:uiId,fileId:uiDocument.body.document.fileId});
-  expect(uiDownload.status,JSON.stringify(uiDownload.body)).toBe(200);
-  const uiPdf=Buffer.from(uiDownload.body.base64,"base64");
-  expect(sha(uiPdf)).toBe(uiDownload.body.sha256);
+  expect(uiFixture.issuePayload.documentType).toBe("CASH_RECEIPT");
+  expect(uiFixture.documentId).toBe(uiId);
+  expect(uiFixture.pdfBase64).toBeTruthy();
+  const uiPdf=Buffer.from(uiFixture.pdfBase64,"base64");
+  expect(sha(uiPdf)).toBe(uiFixture.pdfSha256);
   await PDFDocument.load(uiPdf);
   expect(amountInWords(1000,"TZS")).toMatch(/one thousand/i);
+  console.log("DOCUMENT_FORM_PDF_FIXTURE_RESULT="+JSON.stringify({
+   documentType:uiFixture.issuePayload.documentType,
+   browserMutation:"isolated mock only",pdfGenerated:true,
+   sha256:uiFixture.pdfSha256,validPdf:true
+  }));
 
 
   main
