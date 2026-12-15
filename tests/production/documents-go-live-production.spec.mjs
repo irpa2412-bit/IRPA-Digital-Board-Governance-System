@@ -140,6 +140,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    });
    expect(issued.status,JSON.stringify(issued.body)).toBe(201);
    expect(issued.body.documentId).toBe(id);
+   if(fields.amount!==undefined)expect(issued.body.amountInWords).toMatch(/one thousand/i);
    created.push(id);
    references[type]=issued.body.reference;
    results[type]=issued.body;
