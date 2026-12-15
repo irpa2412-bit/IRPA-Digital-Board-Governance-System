@@ -37,14 +37,14 @@ async function main(){
  const selected=await call("/api/auth/access-authority-session",{body:JSON.stringify({authorityRole:"Executive Director"}),headers:{"content-type":"application/json","x-irpa-access-session":edSessionId}});
  if(selected.status!==200||selected.json.ok!==true||selected.json.session?.authorityRole!=="Executive Director"||!selected.json.sessionId)throw Error("ED_ACCESS_AUTHORITY_SESSION_FAILED_HTTP_"+selected.status);
  edSessionId=selected.json.sessionId;
- const moduleWithoutSession=await call("/api/electronic-stamp/envelopes/ZZ-STAMP-CANARY-"+suffix+"/versions",{method:"GET"});
- if(moduleWithoutSession.status!==403||moduleWithoutSession.json.code!=="STAMP_ED_AUTHORITY_REQUIRED")throw Error("ELECTRONIC_STAMP_SESSION_GATE_FAILED_HTTP_"+moduleWithoutSession.status);
- const moduleVersions=await call("/api/electronic-stamp/envelopes/ZZ-STAMP-CANARY-"+suffix+"/versions",{method:"GET",headers:{"x-irpa-access-session":edSessionId}});
- if(moduleVersions.status!==200||moduleVersions.json.ok!==true||!Array.isArray(moduleVersions.json.versions))throw Error("ELECTRONIC_STAMP_MODULE_LIVE_ROUTE_FAILED_HTTP_"+moduleVersions.status);
+ const versionedStamp=await call("/api/electronic-stamp/envelopes/ZZ-STAMP-CANARY-"+suffix+"/versions",{method:"GET",headers:{"x-irpa-access-session":edSessionId}});
+ if(versionedStamp.status!==404&&versionedStamp.status!==410)throw Error("ELECTRONIC_STAMP_MODULE_NOT_DISABLED_HTTP_"+versionedStamp.status);
  const nonEdModule=await call("/api/electronic-stamp/envelopes/ZZ-STAMP-CANARY-"+suffix+"/versions",{token:nonEdToken,method:"GET"});
- if(nonEdModule.status!==403)throw Error("ELECTRONIC_STAMP_NON_ED_DENIAL_FAILED_HTTP_"+nonEdModule.status);
+ if(nonEdModule.status!==404&&nonEdModule.status!==410)throw Error("ELECTRONIC_STAMP_MODULE_NOT_DISABLED_FOR_NON_ED_HTTP_"+nonEdModule.status);
  const prior=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+edToken,"x-irpa-access-session":edSessionId},cache:"no-store"});
  if(prior.status!==200)throw Error(prior.status===404?"EXECUTIVE_DIRECTOR_STAMP_IMAGE_NOT_STORED":"EXISTING_STAMP_IMAGE_READ_FAILED_HTTP_"+prior.status);
+ const nonEdProfile=await fetch(gateway+"/api/admin-profile/stamp-image",{headers:{Authorization:"Bearer "+nonEdToken},cache:"no-store"});
+ if(nonEdProfile.status!==403)throw Error("ADMIN_PROFILE_STAMP_IMAGE_NON_ED_NOT_REFUSED_HTTP_"+nonEdProfile.status);
  const priorBytes=Buffer.from(await prior.arrayBuffer()),priorHash=sha(priorBytes);
  if(prior.headers.get("x-irpa-stamp-enabled")!=="true")throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_IS_DISABLED");
  if(prior.headers.get("x-irpa-stamp-sha256")!==priorHash)throw Error("EXISTING_EXECUTIVE_DIRECTOR_STAMP_HASH_MISMATCH");
@@ -62,7 +62,7 @@ async function main(){
  if(dr.status!==200||!dr.json.verified||dr.json.restoredSha256!==D.hash||!dr.json.auditId)throw Error("DOCX_RESTORATION_HASH_MISMATCH");
  if(new Set([ps.json.auditId,ds.json.auditId,pr.json.auditId,dr.json.auditId]).size!==4)throw Error("AUDIT_ENTRY_IDS_NOT_UNIQUE");
  console.log("STAMP_PRODUCTION_CANARY=PASS");
- fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"### Production stamp canary\n- PDF stamp/remove and original SHA-256 restoration: PASS\n- DOCX stamp/remove and original SHA-256 restoration: PASS\n- Non-ED stamp/remove refusal on both: PASS (403)\n- Legacy .doc exact refusal: PASS\n- Four distinct stamp/remove audit entry IDs: PASS\n- Versioned electronic-stamp module: live ED session required and accepted; non-ED denied: PASS\n");
+ fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"### Production stamp canary\n- PDF stamp/remove and original SHA-256 restoration: PASS\n- DOCX stamp/remove and original SHA-256 restoration: PASS\n- Non-ED stamp/remove refusal on both: PASS (403)\n- Legacy .doc exact refusal: PASS\n- Four distinct stamp/remove audit entry IDs: PASS\n- Versioned electronic-stamp module: disabled (404/410) for ED and non-ED: PASS\n");
 }
 (async()=>{
  try{await main();}catch(e){primaryError=e;console.error("STAMP_PRODUCTION_CANARY=FAIL "+e.message);}
