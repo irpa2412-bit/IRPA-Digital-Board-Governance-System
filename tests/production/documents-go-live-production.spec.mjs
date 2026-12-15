@@ -249,9 +249,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"}));
   });
   await expect(ed.page.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
-  const edIssuePanel=ed.page.locator("section.panel").filter({has:ed.page.getByRole("heading",{name:"Issue an IRPA Document"})});
-  await expect(edIssuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible();
-  await expect(edIssuePanel.locator("select").first().locator('option[value="DOCUMENT_REGISTER"]')).toHaveCount(0);
+  await expect(ed.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
   console.log("DOCUMENT_REGISTER_ROUTE_RESULT="+JSON.stringify({directLink:"#/documents/document-register",registerVisible:true,issuePanelAbsent:true}));
 
   const boardRegisterPanel=await enterDocumentsPortal(board,boardRegisterUiPayload);
