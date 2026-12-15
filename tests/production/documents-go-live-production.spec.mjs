@@ -238,6 +238,16 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
   console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all12TypesPresent:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
 
+  await ed.page.evaluate(()=>{
+   window.history.replaceState({},document.title,window.location.pathname+window.location.search+"#/documents/document-register");
+   window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Dashboard"}));
+  });
+  await expect(ed.page.locator(".topbar h2")).toHaveText("Dashboard",{timeout:30000});
+  await ed.page.evaluate(()=>window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"})));
+  await expect(ed.page.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
+  await expect(ed.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
+  console.log("DOCUMENT_REGISTER_ROUTE_RESULT="+JSON.stringify({directLink:"#/documents/document-register",registerVisible:true,issuePanelAbsent:true}));
+
   const boardRegisterPanel=await enterDocumentsPortal(board,boardRegister.body);
   const boardRegisterTable=boardRegisterPanel.locator("table");
   await boardRegisterPanel.screenshot({path:"test-results/document-register/board-secretary-read-only-register.png"});
