@@ -28,11 +28,12 @@
 - Primary Gateway deploy workflow: previously OFF (as recorded in PR #1215).
 - Secondary no-secret-sync production workflow: main had an explicit ON override; this branch changes it to OFF.
 - No deployment has been run from this branch. Therefore this report does not claim the live Worker has the new branch's effective flag.
-- Revised production stamp canary has not yet been implemented. It must expect versioned `/api/electronic-stamp` disabled while separately verifying the Administrative Profiles stamp route is available and ED-only.
+- The production stamp canary was revised in commits `007e81fa2d90532e547dfcf66eb3210691044359` and `f95ee6d4ad59b27676de2453b7dec4e3b5f28836`: it now expects the versioned `/api/electronic-stamp` route to return disabled (404/410), verifies the Administrative Profiles stamp image remains readable by the ED, and checks non-ED denial. A source-level regression assertion was added in `d7d9dbb5c64b2654f145c8932b1dc9084d9f290b`. The revised canary has not been executed against production.
 
 ## Storage abstraction and migration
 
 Not implemented or run in this release pass:
+- Provider-aware Drive/R2 storage reference. The active stamp route uses the `ctx.storage` R2 adapter and expects `documents.status === "Stored"` plus `primaryStorageId`; issued-document lifecycle records are stored in Firestore with Drive `fileId` and different issuance/status fields. The runtime stamp context currently exposes Drive-backed `ctx.storage` only for the legacy e-sign storage adapter, and the issuance route does not attach that adapter to the new stamp route. A safe implementation needs an explicit provider adapter plus transactional Firestore document/audit integration; no storage mutation was attempted.
 - Provider-aware storage abstraction supporting Drive `fileId` and R2 `primaryStorageId`.
 - Dry-run migration workflow with `dry_run` and `letterhead_approved=YES` inputs.
 - Read-back SHA-256 verification, durable audit records, and migrated/skipped/failed counts.
@@ -51,7 +52,13 @@ Not run:
 - Migration dry-run or real migration.
 - Worker/frontend deployment, production smoke test, or final canary.
 
-No Actions run links, migration counts, or screenshot artifact paths are claimed because no corresponding runs have been triggered or completed.
+No migration counts or screenshot artifact paths exist. The PR checks for the latest commit `d7d9dbb5c64b2654f145c8932b1dc9084d9f290b` were still queued/in progress at the last poll; the `Authorization Functions Integration Gate` completed successfully, and `Staging Gateway E2E and Deploy` was skipped. Latest Actions run links: [PR 1179 contract probe](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49467076808), [Authentication and Identity Parity Tests](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49467076780), [IRPA Security Baseline Gate](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49467076761), [PDF E-Signature Tests](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49467076969). These are PR CI runs, not deployment, migration, E2E or canary evidence.
+
+## Additional canary changes
+
+- `drive-gateway/scripts/stamp-production-canary.cjs`: versioned module must be disabled (404/410); non-ED must be refused by the Administrative Profiles stamp-image endpoint.
+- `drive-gateway/tests/stamp-production-canary-script.test.mjs`: source contract assertions for the revised canary.
+- Commits: `007e81fa2d90532e547dfcf66eb3210691044359`, `f95ee6d4ad59b27676de2453b7dec4e3b5f28836`, `d7d9dbb5c64b2654f145c8932b1dc9084d9f290b`.
 
 ## Files changed in this branch
 
