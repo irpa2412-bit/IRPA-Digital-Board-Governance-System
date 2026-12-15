@@ -60,6 +60,8 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install
+      - name: Production build
+        run: npm run build
       - name: PWA install/offline contract tests
         run: node --test tests/pwa-install-offline.test.mjs
       - name: Cloudflare frontend deployment asset URL contract tests
@@ -74,8 +76,6 @@ jobs:
         run: node scripts/check-relative-import-cycles.mjs src/components/ControlledDocumentUpload.jsx
       - name: Mandatory full-source readability and contrast check
         run: npm run check:production-readability
-      - name: Production build
-        run: npm run build
       - name: Verify Firebase Hosting and offline assets
         run: |
           test -f dist/index.html

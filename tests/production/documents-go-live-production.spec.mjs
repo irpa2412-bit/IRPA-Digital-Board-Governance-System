@@ -10,7 +10,26 @@ const GATEWAY_URL=String(process.env.GATEWAY_URL||"https://irpa-google-drive-gat
 const RUN=String(process.env.GITHUB_RUN_ID||Date.now()).replace(/[^A-Za-z0-9_-]/g,"").slice(-10);
 const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
 const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
+const apiIssuedTypes=Object.freeze([
+ "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
+ "INVOICE","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
+ "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"
+]);
+const documentCheckAccounting=Object.freeze({registered:13,apiIssued:12,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:13});
 
+
+async function logPageDiagnostics(page,label){
+ const state=await page.evaluate(()=>{
+  const visible=el=>{const s=getComputedStyle(el),r=el.getBoundingClientRect();return s.display!=="none"&&s.visibility!=="hidden"&&Number(s.opacity||1)>0&&r.width>0&&r.height>0};
+  const texts=selector=>[...document.querySelectorAll(selector)].filter(visible).map(el=>(el.innerText||el.getAttribute("aria-label")||el.textContent||"").replace(/\s+/g," ").trim()).filter(Boolean);
+  const dialogs=[...document.querySelectorAll('[role="dialog"],[role="alertdialog"],[role="alert"],[role="status"],[aria-modal="true"],.modal,.overlay,.banner')].filter(visible).map(el=>(el.innerText||el.textContent||"").replace(/\s+/g," ").trim()).filter(Boolean);
+  const selected=document.querySelector('[aria-label="Navigate to a sub-portal within the current portal"]');
+  const active=[...document.querySelectorAll('nav button.active,aside button.active,[aria-current="page"],[aria-selected="true"]')].filter(visible).map(el=>(el.innerText||el.getAttribute("aria-label")||"").replace(/\s+/g," ").trim());
+  return {url:location.href,headings:texts("h1,h2,h3"),buttons:texts("button"),links:texts("a"),dialogs,activePortal:document.querySelector(".topbar h2")?.innerText||null,activeMenuItems:active,portalNavigator:selected?{value:selected.value,options:[...selected.options].map(o=>o.text)}:null,dataGate:{dialogVisible:[...document.querySelectorAll('[role="dialog"]')].some(el=>visible(el)&&/data environment/i.test(el.innerText||"")),sessionStorageEnvironment:sessionStorage.getItem("irpaDataEnvironment"),localStorageEnvironment:localStorage.getItem("irpaDataEnvironment"),visibleGateText:dialogs.filter(x=>/environment|trial data|actual data/i.test(x))}};
+ });
+ console.log("DOCUMENTS_E2E_DIAGNOSTICS="+JSON.stringify({label,...state}));
+ return state;
+}
 async function signIn(browser,request,email,password,label,authorityRole){
  if(!email||!password)throw new Error("Missing run-scoped production E2E credentials for "+label);
  const context=await browser.newContext({viewport:{width:1440,height:960}});
@@ -130,11 +149,12 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   expect(letterheadPng.length).toBeGreaterThan(1000);
   expect(renderedLetterhead.logoPixels).toBeGreaterThan(100);
 
-  const types=[
-   "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
-   "INVOICE","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
-   "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"
-  ];
+  const types=apiIssuedTypes;
+  expect(apiIssuedTypes).toHaveLength(documentCheckAccounting.apiIssued);
+  expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(documentCheckAccounting.registered);
+  expect(documentCheckAccounting.totalChecks).toBe(documentCheckAccounting.apiIssued+1);
+  expect(documentCheckAccounting.uiRegisterType).toBe("DOCUMENT_REGISTER");
+  expect(apiIssuedTypes.every(type=>IRPA_DOCUMENT_TYPES[type]?.registration!==false)).toBe(true);
   const references={};
   const results={};
   const rejectedRegisterIssue=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{documentType:"DOCUMENT_REGISTER",fields:valuesFor("DOCUMENT_REGISTER",references)});
@@ -170,6 +190,56 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    expect(verified.valid).toBe(true);
    console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type,documentId:id,issueStatus:issued.status,attachStatus:attached.status,downloadStatus:downloaded.status,verifyStatus:verify.status(),sha256:attached.body.sha256,amountInWords:words,letterheadLogoPixels:renderedLetterhead.logoPixels}));
   }
+  // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
+  const uiId=canaryId("DOCUMENT_REGISTER");
+  // Use the actual user-facing portal navigator. The source has no separate
+  // "Issue document" menu entry: the issue form is rendered as Documents page content.
+  try{
+   await logPageDiagnostics(ed.page,"before-portal-navigation");
+   const portalNavigation=ed.page.locator(".sidebar nav");
+   await expect(portalNavigation).toBeVisible();
+   await logPageDiagnostics(ed.page,"portal-navigator-visible");
+   await portalNavigation.getByRole("button",{name:"Documents Portal",exact:true}).click();
+   await expect(ed.page.locator(".topbar h2")).toContainText("Documents",{timeout:30000});
+   await logPageDiagnostics(ed.page,"documents-portal-selected");
+   await expect(ed.page.getByRole("dialog",{name:"Select Your Access Authority"})).toHaveCount(0);
+   const dataGate=ed.page.getByRole("dialog",{name:"Confirm this portal’s data environment"});
+   await expect(dataGate).toBeVisible({timeout:30000});
+   await logPageDiagnostics(ed.page,"documents-data-gate-open");
+   await dataGate.locator('input[name="irpa-data-type"][value="documents"]').check();
+   await dataGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
+   await dataGate.getByRole("button",{name:"Confirm environment and continue"}).click();
+   await expect(dataGate).toHaveCount(0,{timeout:30000});
+   await logPageDiagnostics(ed.page,"documents-data-gate-closed");
+   // Issue an IRPA Document is a page section, not a menu item in App.jsx.
+   await logPageDiagnostics(ed.page,"immediately-before-issue-panel-assertion");
+  }catch(error){
+   await logPageDiagnostics(ed.page,"navigation-failure-handler");
+   throw error;
+  }
+  const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
+  await expect(issuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible();
+  await issuePanel.locator(".form-grid .form-field").nth(0).locator("input").fill("2026-12-15");
+  await issuePanel.locator(".form-grid .form-field").nth(1).locator("input").fill("IRPA production canary document register");
+  await issuePanel.locator(".form-grid .form-field").nth(2).locator("input").fill("CASH_RECEIPT");
+  await issuePanel.locator(".form-grid .form-field").nth(3).locator("select").selectOption("Internal");
+  await issuePanel.locator(".form-grid .form-field").nth(4).locator("input").fill("IRPA E2E Custodian");
+  created.push(uiId);
+  await issuePanel.getByRole("button",{name:"Issue document and generate PDF"}).click();
+  await expect(issuePanel.locator(".success-message")).toContainText("Document issued, PDF archived",{timeout:90000});
+  console.log("DOCUMENT_FORM_RESULT="+JSON.stringify({documentId:uiId,saveAndIssue:"PASS",successMessage:"Document issued, PDF archived"}));
+  const uiDocument=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:uiId});
+  expect(uiDocument.status,JSON.stringify(uiDocument.body)).toBe(200);
+  expect(uiDocument.body.document.fileId).toBeTruthy();
+  const uiDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId:uiId,fileId:uiDocument.body.document.fileId});
+  expect(uiDownload.status,JSON.stringify(uiDownload.body)).toBe(200);
+  const uiPdf=Buffer.from(uiDownload.body.base64,"base64");
+  expect(sha(uiPdf)).toBe(uiDownload.body.sha256);
+  await PDFDocument.load(uiPdf);
+  expect(amountInWords(1000,"TZS")).toMatch(/one thousand/i);
+
+
+  main
   const register=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
   expect(register.status,JSON.stringify(register.body)).toBe(200);
   for(const type of types)expect(register.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);

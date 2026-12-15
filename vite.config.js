@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import { resolve } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
 import react from "@vitejs/plugin-react";
 
 const STAGING_PROJECT_ID = "irpa-dbg-staging-a73ec";
@@ -33,7 +34,15 @@ export default defineConfig(({ mode }) => {
       "__IRPA_STAGING_BUILD__": JSON.stringify(stagingBuild),
       "__IRPA_DEFAULT_GATEWAY_URL__": JSON.stringify(stagingBuild ? STAGING_GATEWAY_URL : PRODUCTION_GATEWAY_URL)
     },
-    plugins: [react()],
+    plugins: [react(), {
+      name: "irpa-commit-keyed-service-worker",
+      closeBundle() {
+        const workerPath = resolve(process.cwd(), "dist/sw.js");
+        const source = readFileSync(workerPath, "utf8");
+        if (!source.includes("__IRPA_BUILD_COMMIT__")) throw new Error("Service worker build-key placeholder is missing.");
+        writeFileSync(workerPath, source.replaceAll("__IRPA_BUILD_COMMIT__", assetBuildId));
+      }
+    }],
     resolve: {
       alias: {
         "firebase/storage": "/src/firebase/signatureStorage.js"
