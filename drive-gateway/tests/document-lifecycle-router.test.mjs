@@ -627,3 +627,27 @@ test("issued document download reads and verifies R2 primaryStorageId through th
   assert.deepEqual(Buffer.from(body.base64,"base64"),Buffer.from(bytes));
   assert.equal(state.driveReads,0,"R2 retrieval must not call the Drive adapter");
 });
+
+test("Executive Director can create only marked DOC-*-CANARY-* lifecycle upload fixtures for stamp verification",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
+ const deps=makeDeps(state);
+ deps.allowedContentTypes.add("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+ const router=createDocumentLifecycleRouter(deps);
+ const response=await router(req("/api/document-lifecycle/upload",{canaryDocumentId:"DOC-STAMP-CANARY-TEST-DOCX",fileName:"ZZ-STAMP-CANARY-TEST.docx",contentType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",base64:btoa("docx-fixture"),title:"Stamp canary DOCX",documentType:"Administrative",archiveCategory:"Administrative Documents",classification:"Internal"}),env);
+ assert.equal(response.status,201);
+ const result=await response.json();
+ assert.equal(result.documentId,"DOC-STAMP-CANARY-TEST-DOCX");
+ assert.equal(state.docs[result.documentId].plain.fixture,true);
+ assert.equal(state.docs[result.documentId].plain.recordOrigin,"TRIAL");
+ assert.equal(state.docs[result.documentId].plain.status,"Stored");
+ assert.equal(state.docs[result.documentId].plain.fileId,"drive-upload-1");
+});
+test("non-ED authority cannot create DOC-*-CANARY-* lifecycle upload fixtures",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"};
+ const deps=makeDeps(state);
+ deps.allowedContentTypes.add("application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+ const router=createDocumentLifecycleRouter(deps);
+ const response=await router(req("/api/document-lifecycle/upload",{canaryDocumentId:"DOC-STAMP-CANARY-TEST-DOCX",fileName:"ZZ-STAMP-CANARY-TEST.docx",contentType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",base64:btoa("docx-fixture"),title:"Stamp canary DOCX",documentType:"Administrative",archiveCategory:"Administrative Documents",classification:"Internal"}),env);
+ assert.equal(response.status,403);
+ assert.deepEqual(state.writes,[]);
+});
