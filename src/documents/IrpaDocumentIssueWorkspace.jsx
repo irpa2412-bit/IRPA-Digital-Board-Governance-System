@@ -9,9 +9,9 @@ async function loadLetterheadPng(){
  const response=await fetch("/assets/letterhead.svg",{cache:"no-store"});
  if(!response.ok)throw new Error("The shared IRPA letterhead asset could not be loaded (HTTP "+response.status+").");
  const bitmap=await createImageBitmap(await response.blob());
- const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=300;
+ const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;
  const context=canvas.getContext("2d");if(!context)throw new Error("Letterhead rendering is unavailable in this browser.");
- context.drawImage(bitmap,0,0,1600,300);bitmap.close?.();
+ context.drawImage(bitmap,0,0,1588,2246);bitmap.close?.();
  const png=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Unable to render the shared letterhead asset.")),"image/png"));
  return new Uint8Array(await png.arrayBuffer());
 }
@@ -27,7 +27,7 @@ async function renderLetterheadPdf({spec,fields,issued}){
  const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
  const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42);
  const letterheadImage=await pdf.embedPng(await loadLetterheadPng());
- page.drawImage(letterheadImage,{x:mm(25),y:mm(260),width:mm(160),height:mm(30)});
+ page.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
  page.drawText(spec.label.toUpperCase(),{x:mm(25),y:mm(242),size:14,font:bold,color:ink});
  page.drawText("Reference: "+issued.reference,{x:mm(25),y:mm(232),size:9,font:bold,color:ink});
  page.drawText("Date issued: "+new Date(issued.issuedAt||Date.now()).toLocaleDateString("en-GB"),{x:mm(25),y:mm(225),size:9,font:regular,color:muted});
@@ -55,9 +55,6 @@ async function renderLetterheadPdf({spec,fields,issued}){
   page.drawText("Amount in words: "+words,{x:mm(25),y:Math.max(mm(34),y-mm(2)),size:9,font:bold,color:ink,maxWidth:mm(160)});
  }
  if(spec.registration)page.drawText("NGO Registration No.: "+IRPA_REGISTRATION_NUMBER,{x:mm(25),y:mm(31),size:8,font:regular,color:muted});
- page.drawLine({start:{x:mm(25),y:mm(24)},end:{x:mm(185),y:mm(24)},thickness:.5,color:muted});
- page.drawText("Improvement of Rangeland in Pastoral Areas (IRPA)  |  irpa.or.tz  |  info@irpa.or.tz",{x:mm(25),y:mm(17),size:7.8,font:regular,color:muted});
- page.drawText(" +255 784 777 760  |  IRPA: ‘Pastoral Prosperity’",{x:mm(25),y:mm(12),size:7.8,font:regular,color:muted});
  page.drawText("Verify: "+issued.verificationUrl,{x:mm(25),y:mm(6),size:5.5,font:regular,color:muted,maxWidth:mm(160)});
  return await pdf.save();
 }
