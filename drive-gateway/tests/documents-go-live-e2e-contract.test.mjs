@@ -81,6 +81,16 @@ test("production E2E form locators match rendered controls and fail fast",async(
  assert.ok(suiteText.includes("const stampTargets=[cashId]"));
 });
 
+test("letterhead SVG decoding uses browser Image.decode and API cleanup has a separate request timeout",async()=>{
+ const ui=await readFile(fileURLToPath(new URL("../../src/documents/IrpaDocumentIssueWorkspace.jsx",import.meta.url)),"utf8");
+ const suiteText=await readFile(suite,"utf8");
+ assert.match(ui,/const image=new Image\(\)/);
+ assert.match(ui,/await image\.decode\(\)/);
+ assert.match(ui,/URL\.revokeObjectURL\(imageUrl\)/);
+ assert.doesNotMatch(ui,/createImageBitmap\(/);
+ assert.match(suiteText,/timeout:90_000/);
+});
+
 test("production E2E limits cleanup to explicit canary document IDs",async()=>{
  const source=await readFile(suite,"utf8");
  assert.match(source,/DOC-GOLIVE-CANARY-/);
