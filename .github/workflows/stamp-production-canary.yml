@@ -3,7 +3,7 @@ name: IRPA Electronic Stamp Production Canary
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Deploy IRPA Google Drive Gateway"]
+    workflows: ["Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"]
     types: [completed]
     branches: [main]
 
