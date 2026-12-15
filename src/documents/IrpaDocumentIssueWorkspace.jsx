@@ -6,25 +6,27 @@ import {encodeQrMatrix} from "./qrCode.mjs";
 
 const mm=value=>value*72/25.4;
 async function loadLetterheadPng(){
- const response=await fetch("/assets/letterhead.svg",{cache:"no-store"});
- if(!response.ok)throw new Error("The shared IRPA letterhead asset could not be loaded (HTTP "+response.status+").");
- const imageUrl=URL.createObjectURL(await response.blob());
- const image=new Image();
- image.decoding="async";
  try{
-  image.src=imageUrl;
-  await image.decode();
-  const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;
-  const context=canvas.getContext("2d");if(!context)throw new Error("Letterhead rendering is unavailable in this browser.");
-  context.drawImage(image,0,0,1588,2246);
-  const png=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("Unable to render the shared letterhead asset.")),"image/png"));
-  return new Uint8Array(await png.arrayBuffer());
+  const response=await fetch("/assets/letterhead.svg",{cache:"no-store"});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const imageUrl=URL.createObjectURL(await response.blob());
+  const image=new Image();
+  image.decoding="async";
+  try{
+   image.src=imageUrl;
+   await image.decode();
+   const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;
+   const context=canvas.getContext("2d");if(!context)throw new Error("Canvas unavailable");
+   context.drawImage(image,0,0,1588,2246);
+   const png=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error("PNG conversion failed")),"image/png"));
+   return new Uint8Array(await png.arrayBuffer());
+  }finally{URL.revokeObjectURL(imageUrl);}
  }catch(error){
-  throw new Error("The shared IRPA letterhead SVG could not be decoded for PDF rendering.",{cause:error});
- }finally{
-  URL.revokeObjectURL(imageUrl);
+  console.warn("IRPA_LETTERHEAD_IMAGE_FALLBACK",error?.message||error);
+  return null;
  }
 }
+
 const fieldLabel=value=>String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
 const moneyField=new Set(["amount","estimatedAmount","taxAmount"]);
 const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]);
@@ -36,8 +38,18 @@ async function renderLetterheadPdf({spec,fields,issued}){
  const pdf=await PDFDocument.create(),page=pdf.addPage([mm(210),mm(297)]);
  const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
  const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42);
- const letterheadImage=await pdf.embedPng(await loadLetterheadPng());
- page.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
+ const letterheadBytes=await loadLetterheadPng();
+ if(letterheadBytes){
+  const letterheadImage=await pdf.embedPng(letterheadBytes);
+  page.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
+ }else{
+  // Image assets are decorative: a text-only institutional header must never block PDF archival.
+  page.drawText("IMPROVEMENT OF RANGELAND",{x:mm(25),y:mm(276),size:16,font:bold,color:rgb(.09,.39,.22)});
+  page.drawText("IN PASTORAL AREAS (IRPA)",{x:mm(25),y:mm(268),size:16,font:bold,color:rgb(.09,.39,.22)});
+  page.drawText("Sokoine Road, House No. 1, Longido, Arusha, Tanzania",{x:mm(25),y:mm(260),size:8,font:regular,color:muted});
+  page.drawText("irpa.or.tz  |  info@irpa.or.tz  |  +255 784 777 760",{x:mm(25),y:mm(255),size:8,font:regular,color:muted});
+  page.drawLine({start:{x:mm(25),y:mm(251)},end:{x:mm(185),y:mm(251)},thickness:1,color:rgb(.09,.39,.22)});
+ }
  page.drawText(spec.label.toUpperCase(),{x:mm(25),y:mm(242),size:14,font:bold,color:ink});
  page.drawText("Reference: "+issued.reference,{x:mm(25),y:mm(232),size:9,font:bold,color:ink});
  page.drawText("Date issued: "+new Date(issued.issuedAt||Date.now()).toLocaleDateString("en-GB"),{x:mm(25),y:mm(225),size:9,font:regular,color:muted});
