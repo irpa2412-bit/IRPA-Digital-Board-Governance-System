@@ -1,0 +1,95 @@
+name: IRPA Documents Go-Live Production E2E
+
+on:
+  workflow_run:
+    workflows: ["Deploy IRPA Google Drive Gateway", "Deploy IRPA Governance Frontend to Cloudflare Workers"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: irpa-documents-go-live-production-e2e
+  cancel-in-progress: false
+
+jobs:
+  production-e2e:
+    if: ${{ github.event.workflow_run.name == 'Deploy IRPA Google Drive Gateway' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' }}
+    name: Verify 13 document types and ED stamp lifecycle in production
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Wait for the matching production frontend deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$EXPECTED_COMMIT&per_page=100" --jq '[.workflow_runs[] | select(.name == "Deploy IRPA Governance Frontend to Cloudflare Workers" and .head_sha == env.EXPECTED_COMMIT)] | sort_by(.run_number) | last | .conclusion // ""')"
+            if [ "$result" = "success" ]; then
+              echo "Matching production frontend deployment succeeded for $EXPECTED_COMMIT."
+              exit 0
+            fi
+            if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+              echo "::error::Matching production frontend deployment concluded $result."
+              exit 1
+            fi
+            sleep 20
+          done
+          echo "::error::Matching production frontend deployment did not complete within 20 minutes."
+          exit 1
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Require dedicated production E2E identities
+        env:
+          IRPA_E2E_ED_EMAIL: ${{ secrets.IRPA_E2E_ED_EMAIL }}
+          IRPA_E2E_ED_PASSWORD: ${{ secrets.IRPA_E2E_ED_PASSWORD }}
+          IRPA_E2E_BOARD_SECRETARY_EMAIL: ${{ secrets.IRPA_E2E_BOARD_SECRETARY_EMAIL }}
+          IRPA_E2E_BOARD_SECRETARY_PASSWORD: ${{ secrets.IRPA_E2E_BOARD_SECRETARY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in IRPA_E2E_ED_EMAIL IRPA_E2E_ED_PASSWORD IRPA_E2E_BOARD_SECRETARY_EMAIL IRPA_E2E_BOARD_SECRETARY_PASSWORD; do
+            if [ -z "$(printenv "$name" || true)" ]; then echo "::error::Missing protected production secret $name"; exit 1; fi
+          done
+      - name: Install isolated Playwright runner and Chromium
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_PREFIX="$RUNNER_TEMP/irpa-documents-playwright"
+          mkdir -p "$PLAYWRIGHT_PREFIX"
+          npm install --prefix "$PLAYWRIGHT_PREFIX" --no-save --package-lock=false @playwright/test@1.56.1
+          mkdir -p node_modules/@playwright node_modules/.bin
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/@playwright/test" node_modules/@playwright/test
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/playwright" node_modules/playwright
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" node_modules/.bin/playwright
+          "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run production document E2E
+        env:
+          PRODUCTION_APP_URL: https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev
+          GATEWAY_URL: https://irpa-google-drive-gateway.irpa-governance.workers.dev
+          IRPA_E2E_ED_EMAIL: ${{ secrets.IRPA_E2E_ED_EMAIL }}
+          IRPA_E2E_ED_PASSWORD: ${{ secrets.IRPA_E2E_ED_PASSWORD }}
+          IRPA_E2E_BOARD_SECRETARY_EMAIL: ${{ secrets.IRPA_E2E_BOARD_SECRETARY_EMAIL }}
+          IRPA_E2E_BOARD_SECRETARY_PASSWORD: ${{ secrets.IRPA_E2E_BOARD_SECRETARY_PASSWORD }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: npx playwright test --config=playwright.documents-go-live.config.mjs
+      - name: Upload role-menu screenshots, PDFs and Playwright evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: irpa-documents-go-live-production-e2e-${{ github.run_id }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 30

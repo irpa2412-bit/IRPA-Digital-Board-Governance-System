@@ -248,6 +248,11 @@ export function createDocumentLifecycleRouter(deps) {
       }
 
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
+      const fixtureDocumentId=clean(data.canaryDocumentId);
+      if(data.canaryDocumentId!==undefined&&(
+        String(authoritySession?.authorityRole||"")!=="Executive Director"||
+        !/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]+$/.test(fixtureDocumentId)
+      ))return deps.json({ok:false,error:"Only the selected Executive Director authority may issue DOC-*-CANARY-* records."},403,deps.corsHeaders(request));
       const fields={};
       for(const key of spec.fields){
         const value=input[key];
@@ -318,7 +323,7 @@ export function createDocumentLifecycleRouter(deps) {
       fields.classification=classification;
       fields.authorizedRoles=documentReadRolesForType(type);
       if(words)fields.amountInWords=words;
-      const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null});
+      const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null,fixtureDocumentId:fixtureDocumentId||undefined});
       return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus},201,deps.corsHeaders(request));
     }
 
@@ -501,10 +506,44 @@ export function createDocumentLifecycleRouter(deps) {
 
     if(pathname==="/api/document-lifecycle/download"&&method==="POST"){
       const data=await request.json();const documentId=cleanId(data.documentId);const suppliedFileId=cleanId(data.fileId);
+      const suppliedStorageId=String(data.primaryStorageId||"").trim();
       if(!documentId)return deps.json({ok:false,error:"Document ID is required."},400,deps.corsHeaders(request));
       const document=await getPlainDocument(deps,env,claims,documentId);
       if(!document)return deps.json({ok:false,error:"Document registry record was not found."},404,deps.corsHeaders(request));
       const access=canRead(identity,document);if(!access.allowed)return deps.json({ok:false,error:access.reason},403,deps.corsHeaders(request));
+      if(typeof deps.storageReferences==="function"){
+        const storage=await deps.storageReferences(env);
+        let reference=storage.normalize(document.storageReference);
+        if(!reference&&document.fileId)reference={provider:"drive",fileId:String(document.fileId)};
+        if(!reference&&document.primaryStorageId){
+          const provider=document.storageProvider||(storage.hasR2?"r2":"drive");
+          reference=provider==="r2"?{provider:"r2",primaryStorageId:String(document.primaryStorageId)}:{provider:"drive",fileId:String(document.primaryStorageId)};
+        }
+        if(!reference)return deps.json({ok:false,error:"The controlled document has no supported storage reference."},409,deps.corsHeaders(request));
+        const expectedStorageId=reference.provider==="drive"?reference.fileId:reference.primaryStorageId;
+        if((suppliedFileId&&suppliedFileId!==expectedStorageId)||(suppliedStorageId&&suppliedStorageId!==expectedStorageId)){
+          return deps.json({ok:false,error:"The supplied storage ID does not match the controlled document record."},409,deps.corsHeaders(request));
+        }
+        let metadata=null;
+        if(reference.provider==="drive"){
+          const accessToken=await deps.getDriveAccessToken(env);
+          metadata=await deps.driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(reference.fileId)+"?fields=id,name,mimeType,size,description,trashed");
+          let description={};try{description=JSON.parse(metadata.description||"{}");}catch{}
+          if(!description.irpaGovernance||description.documentId!==documentId)return deps.json({ok:false,error:"The requested file is not the registered IRPA lifecycle file."},403,deps.corsHeaders(request));
+        }
+        const bytes=await storage.read(reference);
+        if(!bytes)return deps.json({ok:false,error:"The registered document file was not found in its storage provider."},404,deps.corsHeaders(request));
+        const actualHash=await storage.hash(bytes);
+        if(document.sha256&&actualHash!==document.sha256)return deps.json({ok:false,error:"Document integrity verification failed."},409,deps.corsHeaders(request));
+        let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
+        return deps.json({
+          ok:true,fileId:reference.provider==="drive"?reference.fileId:null,
+          primaryStorageId:reference.provider==="r2"?reference.primaryStorageId:null,
+          storageReference:reference,fileName:metadata?.name||document.fileName||documentId+".pdf",
+          contentType:metadata?.mimeType||document.contentType||"application/pdf",
+          base64:btoa(binary),sha256:actualHash
+        },200,deps.corsHeaders(request));
+      }
       if(!suppliedFileId||suppliedFileId!==cleanId(document.fileId))return deps.json({ok:false,error:"The supplied Drive file does not match the controlled document record."},409,deps.corsHeaders(request));
       const accessToken=await deps.getDriveAccessToken(env);
       const metadata=await deps.driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(suppliedFileId)+"?fields=id,name,mimeType,size,description,trashed");

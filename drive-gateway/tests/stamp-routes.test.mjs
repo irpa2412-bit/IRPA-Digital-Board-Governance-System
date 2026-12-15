@@ -4,9 +4,11 @@ import { PDFDocument } from "pdf-lib";
 import { makeContext, route } from "../src/router.mjs";
 import { memoryMeta, memoryStorage } from "../src/adapters.mjs";
 import { sha256 } from "../src/stampCore.mjs";
+import { createStorageReference } from "../src/storageReference.mjs";
 
 const ed = { uid: "stamp-route-ed", role: "Executive Director", roles: ["Executive Director"], sessionAuthority:"Executive Director", accessAuthoritySessionId:"ed-session" };
 const nonEd = { uid: "stamp-route-secretary", role: "Board Secretary", roles: ["Board Secretary"], sessionAuthority:"Board Secretary", accessAuthoritySessionId:"bs-session" };
+const stateOriginalIds=new Map();
 
 function pngFixture() {
   return new Uint8Array(Buffer.from(
@@ -29,6 +31,8 @@ function setup(user) {
     now: () => new Date("2026-12-09T05:00:00.000Z"),
     logger: { error() {} }
   });
+  ctx.r2Storage=storage;
+  ctx.storageReferences=createStorageReference({drive:storage,r2:storage});
   ctx.accessSessionId=user?.accessAuthoritySessionId||"";
   return { ctx, meta, storage };
 }
@@ -41,6 +45,7 @@ async function seed({ meta, storage }, bytes) {
   const original = await storage.put({
     path: "documents/DOC-123.pdf", bytes, contentType: "application/pdf", metadata: {}
   });
+  stateOriginalIds.set("DOC-123",original.id);
   const image = await storage.put({
     path: "stamp.png", bytes: pngFixture(), contentType: "image/png", metadata: {}
   });
@@ -74,6 +79,7 @@ test("Executive Director can stamp and remove; both actions write hash-attribute
   const restored = await state.meta.get("documents", "DOC-123");
   assert.equal(restored.hash, await sha256(original));
   assert.deepEqual(await state.storage.get(restored.primaryStorageId), original);
+  assert.ok(await state.storage.get(stateOriginalIds.get("DOC-123")),"the immutable original remains stored after stamp removal");
 
   const audits = await state.meta.list("stampAudit");
   assert.equal(audits.length, 2);
@@ -155,4 +161,42 @@ test("canary cleanup refuses non-canary IDs and documents not owned by the authe
     assert.ok(await state.meta.get("documents",id));
     assert.ok(await state.storage.get(stored.id));
   }
+});
+
+test("ED can stamp and remove a Drive-issued PDF while preserving the immutable source file",async()=>{
+  const state=setup(ed),original=await pdfFixture();
+  const source=await state.storage.put({path:"issued/DOC-ISSUED-CANARY-1.pdf",bytes:original,contentType:"application/pdf",metadata:{irpaGovernance:true,documentId:"DOC-ISSUED-CANARY-1"}});
+  const image=await state.storage.put({path:"stamp/ed.png",bytes:pngFixture(),contentType:"image/png",metadata:{}});
+  await state.meta.create("stampAssets","executive-director",{storageId:image.id,contentType:"image/png",enabled:true});
+  await state.meta.create("documents","DOC-ISSUED-CANARY-1",{
+    id:"DOC-ISSUED-CANARY-1",status:"WORKING",issuanceStatus:"ISSUED",fixture:true,ownerUid:ed.uid,
+    fileName:"IRPA-issued.pdf",fileId:source.id,fileUrl:"drive://"+source.id,hash:await sha256(original)
+  });
+  const stamped=await request(state.ctx,"/api/documents/DOC-ISSUED-CANARY-1/stamp",{
+    placement:{page:1,x:20,y:20,width:50,height:30}
+  });
+  assert.equal(stamped.status,200);
+  const stampBody=await stamped.json();
+  assert.equal(stampBody.storageProvider,"drive");
+  const stampedRecord=await state.meta.get("documents","DOC-ISSUED-CANARY-1");
+  assert.notEqual(stampedRecord.fileId,source.id);
+  assert.ok(stampedRecord.fileId);
+  assert.ok(stampedRecord.webViewLink.includes(stampedRecord.fileId));
+  assert.deepEqual(await state.storage.get(source.id),original,"the original Drive file must remain untouched");
+  assert.equal(stampedRecord.stampOriginalStorageRef.fileId,source.id);
+  const removed=await request(state.ctx,"/api/documents/DOC-ISSUED-CANARY-1/remove-stamp");
+  assert.equal(removed.status,200);
+  assert.equal((await removed.json()).restoredSha256,await sha256(original));
+  const restored=await state.meta.get("documents","DOC-ISSUED-CANARY-1");
+  assert.equal(restored.fileId,source.id);
+  assert.deepEqual(await state.storage.get(restored.fileId),original);
+  assert.deepEqual(await state.storage.get(source.id),original);
+  assert.equal((await state.meta.list("stampAudit")).length,2);
+  assert.equal(restored.stampHistoryStorageRefs.length,1);
+  const stampedFileId=stampedRecord.fileId;
+  assert.ok(await state.storage.get(stampedFileId),"the stamped derivative remains available for audit");
+  const cleaned=await request(state.ctx,"/api/documents/DOC-ISSUED-CANARY-1/cleanup-fixture");
+  assert.equal(cleaned.status,200);
+  assert.equal(await state.storage.get(source.id),null,"canary cleanup may delete only its original fixture");
+  assert.equal(await state.storage.get(stampedFileId),null,"canary cleanup removes the retained stamped derivative");
 });
