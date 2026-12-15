@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "tests/production/documents-go-live-production.spec.mjs"
+      - "src/documents/IrpaDocumentIssueWorkspace.jsx"
       - "playwright.documents-go-live.config.mjs"
       - "scripts/production-document-e2e-fixtures.cjs"
       - "drive-gateway/tests/documents-go-live-e2e-contract.test.mjs"
@@ -38,7 +39,7 @@ jobs:
           node-version: "22"
           cache: npm
       - name: Wait for the matching production frontend deployment
-        if: ${{ github.event_name == 'workflow_run' }}
+        if: ${{ github.event_name == 'workflow_run' || github.event_name == 'push' }}
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
