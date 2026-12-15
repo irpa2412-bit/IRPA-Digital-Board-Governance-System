@@ -296,7 +296,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   }));
 
 
-  main
+  // Main production issued-register assertions follow.
   const register=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
   expect(register.status,JSON.stringify(register.body)).toBe(200);
   for(const type of types)expect(register.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);

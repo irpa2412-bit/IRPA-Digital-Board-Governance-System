@@ -43,7 +43,11 @@ jobs:
           set -euo pipefail
           node --check tests/production/documents-go-live-production.spec.mjs
           node --check playwright.documents-go-live.config.mjs
-          echo "Documents production E2E source syntax verified; no live production fixture or data was touched."
+          if grep -nE '^[[:space:]]*main[[:space:]]*' tests/production/documents-go-live-production.spec.mjs; then
+            echo "::error::Unexpected bare main expression in production E2E source."
+            exit 1
+          fi
+          echo "Documents production E2E source syntax and stray-identifier guard verified; no live production fixture or data was touched."
 
   production-e2e:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
