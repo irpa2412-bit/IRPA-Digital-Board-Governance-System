@@ -4,8 +4,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "drive-gateway/**"
-      - ".github/workflows/cloudflare-gateway-deploy.yml"
+      - "drive-gateway/src/**"
+      - "drive-gateway/wrangler.toml"
+      - "drive-gateway/package.json"
+      - "drive-gateway/package-lock.json"
       - "config/documents-pathway-release.json"
   workflow_dispatch:
 
