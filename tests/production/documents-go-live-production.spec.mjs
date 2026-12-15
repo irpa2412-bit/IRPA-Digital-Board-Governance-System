@@ -1,0 +1,231 @@
+import { test, expect } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+import crypto from "node:crypto";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { IRPA_DOCUMENT_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
+import { encodeQrMatrix } from "../../src/documents/qrCode.mjs";
+
+const BASE_URL=String(process.env.PRODUCTION_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/+$/,"");
+const GATEWAY_URL=String(process.env.GATEWAY_URL||"https://irpa-google-drive-gateway.irpa-governance.workers.dev").replace(/\/+$/,"");
+const RUN=String(process.env.GITHUB_RUN_ID||Date.now()).replace(/[^A-Za-z0-9_-]/g,"").slice(-10);
+const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
+const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
+
+async function signIn(browser,email,password,label){
+ if(!email||!password)throw new Error("Missing protected production E2E credentials for "+label);
+ const context=await browser.newContext({viewport:{width:1440,height:960}});
+ const page=await context.newPage();
+ await page.goto(BASE_URL,{waitUntil:"domcontentloaded"});
+ await page.locator('.auth-card input[type="email"]').fill(email);
+ await page.locator('.auth-card input[type="password"]').fill(password);
+ await page.getByRole("button",{name:"Sign In Securely"}).click();
+ await expect(page.locator(".topbar h2")).toBeVisible({timeout:60000});
+
+ const token=await page.evaluate(()=>{
+  for(const key of Object.keys(localStorage)){
+   if(!key.startsWith("firebase:authUser:"))continue;
+   try{const value=JSON.parse(localStorage.getItem(key)||"null");const token=value?.stsTokenManager?.accessToken;if(token)return token;}catch{}
+  }
+  return "";
+ });
+ if(!token)throw new Error("Firebase ID token was not available after "+label+" sign-in.");
+ return {context,page,token};
+}
+async function captureRoleMenu(user,label,role,sessionId){
+ mkdirSync("test-results/role-menus",{recursive:true});
+ await user.page.evaluate(({role,sessionId})=>{
+  sessionStorage.setItem("irpaDataEnvironment","ACTUAL");
+  sessionStorage.setItem("irpaActiveAccessAuthority",role);
+  if(sessionId)sessionStorage.setItem("irpaAccessAuthoritySessionId",sessionId);
+ },{role,sessionId});
+ await user.page.goto(BASE_URL+"/?adminModule=Documents",{waitUntil:"domcontentloaded"});
+ await expect(user.page.locator(".topbar h2")).toBeVisible({timeout:45000});
+ await user.page.screenshot({path:"test-results/role-menus/"+label+".png",fullPage:true});
+}
+async function authoritySession(request,token,role){
+ const response=await request.post(GATEWAY_URL+"/api/auth/access-authority-session",{
+  headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+  data:{authorityRole:role}
+ });
+ const body=await response.json().catch(()=>({}));
+ expect(response.status(),JSON.stringify(body)).toBe(200);
+ expect(body.ok).toBe(true);
+ expect(body.sessionId).toBeTruthy();
+ return body.sessionId;
+}
+async function post(request,path,token,sessionId,body){
+ const response=await request.post(GATEWAY_URL+path,{
+  headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(sessionId?{"x-irpa-access-session":sessionId}:{})},
+  data:body
+ });
+ return {status:response.status(),body:await response.json().catch(()=>({}))};
+}
+function valuesFor(type,refs){
+ const spec=IRPA_DOCUMENT_TYPES[type],values={};
+ for(const field of spec.fields){
+  if(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate","travelDates"].includes(field))values[field]="2026-12-15";
+  else if(["amount","estimatedAmount","taxAmount"].includes(field))values[field]=1000;
+  else if(field==="currency")values[field]="TZS";
+  else if(field==="items")values[field]="IRPA canary item";
+  else if(field==="documentType")values[field]="CASH_RECEIPT";
+  else if(field==="procurementRequestReference")values[field]=refs.PROCUREMENT_REQUEST;
+  else if(field==="requestForQuotationReference")values[field]=refs.REQUEST_FOR_QUOTATION;
+  else if(field==="purchaseOrderReference")values[field]=refs.PURCHASE_ORDER;
+  else if(field==="deliveryNoteReference")values[field]=refs.DELIVERY_NOTE;
+  else if(field==="goodsReceivedNoteReference")values[field]=refs.GOODS_SERVICES_RECEIVED_NOTE;
+  else if(field==="invoiceReference")values[field]=refs.INVOICE;
+  else if(field==="donorFundRequestReference")values[field]=refs.DONOR_INVOICE_FUND_REQUEST;
+  else if(field==="title")values[field]="IRPA production canary "+type;
+  else if(field==="classification")values[field]="Internal";
+  else values[field]="IRPA canary "+field;
+ }
+ values.classification="Internal";
+ values.currency=values.currency||"TZS";
+ return values;
+}
+async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference,amountInWords){
+ const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
+ const sheet=pdf.addPage([595.28,841.89]);
+ const header=await pdf.embedPng(letterheadPng);
+ sheet.drawImage(header,{x:0,y:728,width:595.28,height:112});
+ sheet.drawText("IRPA CONTROLLED DOCUMENT",{x:42,y:690,size:15,font});
+ sheet.drawText("Reference: "+reference,{x:42,y:662,size:10,font});
+ sheet.drawText("Document UID: "+documentId,{x:42,y:644,size:9,font});
+ if(amountInWords)sheet.drawText("Amount in words: "+amountInWords,{x:42,y:624,size:9,font,maxWidth:480});
+ const matrix=encodeQrMatrix(verificationUrl),cell=2.2,total=matrix.length*cell;
+ for(let y=0;y<matrix.length;y++)for(let x=0;x<matrix[y].length;x++)if(matrix[y][x]){
+  sheet.drawRectangle({x:470+x*cell,y:36+(matrix.length-1-y)*cell,width:cell,height:cell,color:rgb(0,0,0)});
+ }
+ sheet.drawText("Scan to verify",{x:470,y:24,size:7,font});
+ sheet.drawText("Original institutional record",{x:42,y:42,size:8,font});
+ return Buffer.from(await pdf.save());
+}
+
+test("production E2E: 13 IRPA document types, role access, register, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
+ expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(13);
+ const ed=await signIn(browser,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director");
+ const board=await signIn(browser,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary");
+ const nonEd=await signIn(browser,process.env.IRPA_E2E_NON_ED_EMAIL,process.env.IRPA_E2E_NON_ED_PASSWORD,"non-ed");
+ const edSession=await authoritySession(request,ed.token,"Executive Director");
+ const boardSession=await authoritySession(request,board.token,"Board Secretary");
+ await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
+ await captureRoleMenu(board,"board-secretary","Board Secretary",boardSession);
+ await captureRoleMenu(nonEd,"non-ed","Finance Personnel","");
+ const created=[];
+ try{
+  const letterheadPng=await ed.page.evaluate(async()=>{
+   const image=new Image();image.src="/assets/letterhead.svg";await image.decode();
+   const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=300;
+   const context=canvas.getContext("2d");context.drawImage(image,0,0,1600,300);
+   return canvas.toDataURL("image/png").split(",")[1];
+  }).then(value=>Buffer.from(value,"base64"));
+  expect(letterheadPng.length).toBeGreaterThan(1000);
+
+  const types=[
+   "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
+   "PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT","INVOICE","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
+   "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"
+  ];
+  const references={};
+  const results={};
+  for(const type of types){
+   const id=canaryId(type);
+   const issued=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
+    documentType:type,fields:valuesFor(type,references),canaryDocumentId:id
+   });
+   expect(issued.status,JSON.stringify(issued.body)).toBe(201);
+   expect(issued.body.documentId).toBe(id);
+   created.push(id);
+   references[type]=issued.body.reference;
+   results[type]=issued.body;
+   const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,issued.body.amountInWords);
+   expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
+   const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,edSession,{documentId:id,base64:pdf.toString("base64")});
+   expect(attached.status,JSON.stringify(attached.body)).toBe(200);
+   expect(attached.body.sha256).toBe(sha(pdf));
+   const downloaded=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId:id,fileId:attached.body.fileId});
+   expect(downloaded.status,JSON.stringify(downloaded.body)).toBe(200);
+   const downloadedBytes=Buffer.from(downloaded.body.base64,"base64");
+   expect(sha(downloadedBytes)).toBe(attached.body.sha256);
+   await PDFDocument.load(downloadedBytes);
+   const verify=await request.get(GATEWAY_URL+"/api/document-lifecycle/verify?token="+encodeURIComponent(issued.body.verificationToken));
+   const verified=await verify.json();
+   expect(verify.status()).toBe(200);
+   expect(verified.valid).toBe(true);
+  }
+  // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
+  const uiId=canaryId("DOCUMENT_REGISTER");
+  await ed.page.goto(BASE_URL+"/?adminModule=Documents&canaryDocumentId="+encodeURIComponent(uiId)+"#/documents/document-register",{waitUntil:"domcontentloaded"});
+  const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
+  await expect(issuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible({timeout:60000});
+  await issuePanel.locator(".form-grid .form-field").nth(0).locator("input").fill("2026-12-15");
+  await issuePanel.locator(".form-grid .form-field").nth(1).locator("input").fill("IRPA production canary document register");
+  await issuePanel.locator(".form-grid .form-field").nth(2).locator("input").fill("CASH_RECEIPT");
+  await issuePanel.locator(".form-grid .form-field").nth(3).locator("select").selectOption("Internal");
+  await issuePanel.locator(".form-grid .form-field").nth(4).locator("input").fill("IRPA E2E Custodian");
+  await issuePanel.getByRole("button",{name:"Issue document and generate PDF"}).click();
+  await expect(issuePanel.locator(".success-message")).toContainText("Document issued, PDF archived",{timeout:90000});
+  const uiDocument=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:uiId});
+  expect(uiDocument.status,JSON.stringify(uiDocument.body)).toBe(200);
+  expect(uiDocument.body.document.fileId).toBeTruthy();
+  created.push(uiId);
+  const uiDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId:uiId,fileId:uiDocument.body.document.fileId});
+  expect(uiDownload.status,JSON.stringify(uiDownload.body)).toBe(200);
+  const uiPdf=Buffer.from(uiDownload.body.base64,"base64");
+  expect(sha(uiPdf)).toBe(uiDownload.body.sha256);
+  await PDFDocument.load(uiPdf);
+  expect(results.CASH_RECEIPT.amountInWords).toMatch(/one thousand/i);
+
+  const register=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
+  expect(register.status,JSON.stringify(register.body)).toBe(200);
+  for(const type of types)expect(register.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);
+  expect(register.body.documents.some(row=>row.documentId===uiId)).toBe(true);
+
+  const boardRegister=await post(request,"/api/document-lifecycle/issued-register",board.token,boardSession,{});
+  expect(boardRegister.status,JSON.stringify(boardRegister.body)).toBe(200);
+  expect(boardRegister.body.documents.some(row=>row.documentId===canaryId("CASH_RECEIPT"))).toBe(true);
+  const boardVoid=await post(request,"/api/document-lifecycle/void-issued",board.token,boardSession,{documentId:canaryId("DOCUMENT_REGISTER"),reason:"Board Secretary must remain read-only."});
+  expect(boardVoid.status).toBe(403);
+
+  const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:canaryId("DOCUMENT_REGISTER"),reason:"Automated production canary cleanup validation."});
+  expect(voidResult.status,JSON.stringify(voidResult.body)).toBe(200);
+  expect(voidResult.body.issuanceStatus).toBe("VOID");
+
+  const cashId=canaryId("CASH_RECEIPT");
+  const stamped=await post(request,"/api/documents/"+cashId+"/stamp",ed.token,edSession,{placement:{page:1,x:400,y:80,width:100,height:55}});
+  expect(stamped.status,JSON.stringify(stamped.body)).toBe(200);
+  expect(stamped.body.storageProvider).toBe("drive");
+  expect(stamped.body.auditId).toBeTruthy();
+  const refused=await post(request,"/api/documents/"+cashId+"/stamp",nonEd.token,"",{});
+  expect(refused.status).toBe(403);
+  const refusedRemove=await post(request,"/api/documents/"+cashId+"/remove-stamp",nonEd.token,"",{});
+  expect(refusedRemove.status).toBe(403);
+  const removed=await post(request,"/api/documents/"+cashId+"/remove-stamp",ed.token,edSession,{});
+  expect(removed.status,JSON.stringify(removed.body)).toBe(200);
+  expect(removed.body.verified).toBe(true);
+  expect(removed.body.restoredSha256).toBe(stamped.body.originalSha256);
+
+  const parallel=await Promise.all(Array.from({length:4},(_,index)=>{
+   const type="DOCUMENT_REGISTER",id=canaryId("PARALLEL-"+index);
+   return post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
+    documentType:type,fields:valuesFor(type,references),canaryDocumentId:id
+   }).then(result=>{if(result.status===201)created.push(id);return{id,result};});
+  }));
+  for(const item of parallel)expect(item.result.status,JSON.stringify(item.result.body)).toBe(201);
+  const parallelReferences=parallel.map(item=>item.result.body.reference);
+  expect(new Set(parallelReferences).size).toBe(parallelReferences.length);
+  expect(new Set(parallel.map(item=>item.result.body.documentId)).size).toBe(parallel.length);
+
+  const afterRemove=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:cashId});
+  expect(afterRemove.status).toBe(200);
+  expect(afterRemove.body.document.stampOriginalSha256??null).toBeNull();
+ }finally{
+  const cleanupFailures=[];
+  for(const id of [...new Set(created)].reverse()){
+   const cleanup=await post(request,"/api/documents/"+id+"/cleanup-fixture",ed.token,edSession,{});
+   if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
+  }
+  await ed.context.close();await board.context.close();await nonEd.context.close();
+  expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
+ }
+});
