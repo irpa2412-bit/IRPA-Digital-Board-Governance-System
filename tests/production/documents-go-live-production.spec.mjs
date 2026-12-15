@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import crypto from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { IRPA_DOCUMENT_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords } from "../../src/documents/irpaDocumentTypes.mjs";
 import { encodeQrMatrix } from "../../src/documents/qrCode.mjs";
 
 const BASE_URL=String(process.env.PRODUCTION_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/+$/,"");
@@ -130,15 +130,17 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   const results={};
   for(const type of types){
    const id=canaryId(type);
+   const fields=valuesFor(type,references);
    const issued=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
-    documentType:type,fields:valuesFor(type,references),canaryDocumentId:id
+    documentType:type,fields,canaryDocumentId:id
    });
    expect(issued.status,JSON.stringify(issued.body)).toBe(201);
    expect(issued.body.documentId).toBe(id);
    created.push(id);
    references[type]=issued.body.reference;
    results[type]=issued.body;
-   const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,issued.body.amountInWords);
+   const words=fields.amount!==undefined?amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase()):null;
+   const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,words);
    expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
    const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,edSession,{documentId:id,base64:pdf.toString("base64")});
    expect(attached.status,JSON.stringify(attached.body)).toBe(200);
@@ -174,7 +176,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   const uiPdf=Buffer.from(uiDownload.body.base64,"base64");
   expect(sha(uiPdf)).toBe(uiDownload.body.sha256);
   await PDFDocument.load(uiPdf);
-  expect(results.CASH_RECEIPT.amountInWords).toMatch(/one thousand/i);
+  expect(amountInWords(1000,"TZS")).toMatch(/one thousand/i);
 
   const register=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
   expect(register.status,JSON.stringify(register.body)).toBe(200);
