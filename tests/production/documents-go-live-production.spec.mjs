@@ -65,7 +65,7 @@ function valuesFor(type,refs){
  const spec=IRPA_DOCUMENT_TYPES[type],values={};
  for(const field of spec.fields){
   if(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate","travelDates"].includes(field))values[field]="2026-12-15";
-  else if(["amount","estimatedAmount","taxAmount"].includes(field))values[field]=1000;
+  else if(["amount","estimatedAmount","taxAmount","openingBalance","fundsReceived","expenditure","closingBalance"].includes(field))values[field]=1000;
   else if(field==="currency")values[field]="TZS";
   else if(field==="items")values[field]="IRPA canary item";
   else if(field==="documentType")values[field]="CASH_RECEIPT";
