@@ -165,12 +165,12 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   await issuePanel.locator(".form-grid .form-field").nth(2).locator("input").fill("CASH_RECEIPT");
   await issuePanel.locator(".form-grid .form-field").nth(3).locator("select").selectOption("Internal");
   await issuePanel.locator(".form-grid .form-field").nth(4).locator("input").fill("IRPA E2E Custodian");
+  created.push(uiId);
   await issuePanel.getByRole("button",{name:"Issue document and generate PDF"}).click();
   await expect(issuePanel.locator(".success-message")).toContainText("Document issued, PDF archived",{timeout:90000});
   const uiDocument=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:uiId});
   expect(uiDocument.status,JSON.stringify(uiDocument.body)).toBe(200);
   expect(uiDocument.body.document.fileId).toBeTruthy();
-  created.push(uiId);
   const uiDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId:uiId,fileId:uiDocument.body.document.fileId});
   expect(uiDownload.status,JSON.stringify(uiDownload.body)).toBe(200);
   const uiPdf=Buffer.from(uiDownload.body.base64,"base64");
@@ -225,7 +225,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   const cleanupFailures=[];
   for(const id of [...new Set(created)].reverse()){
    const cleanup=await post(request,"/api/documents/"+id+"/cleanup-fixture",ed.token,edSession,{});
-   if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
+   if(cleanup.status!==404&&(cleanup.status!==200||cleanup.body.cleaned!==true))cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
   }
   await ed.context.close();await board.context.close();await nonEd.context.close();
   expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
