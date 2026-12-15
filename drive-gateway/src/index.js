@@ -80,6 +80,7 @@ import { createSignatureRecoveryRouter } from "./signatureRecovery.mjs";
 import { isEsignPath } from "./esignPathPolicy.mjs";
 import { createAccountBackupRouter } from "./accountBackup.mjs";
 import { createGisUnitRouter } from "./gisUnit.mjs";
+import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAdapter } from "./storageReference.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -1290,6 +1291,17 @@ export default {
             verifySigningAuthority: (user, manualAuthority) => verifyGatewaySigningAuthority(env, user, manualAuthority),
             driveHelpers: {getDriveAccessToken,driveFetch}
           });
+          // Stamp operations share the signing Drive adapter but use the issued-document Firestore register.
+          ctx.documentMeta=createFirestoreDocumentMeta({
+            env,
+            getFirestoreAdminAccessToken,
+            getFirestoreDocument,
+            updateFirestoreDocument,
+            firestoreDocumentToPlain,
+            fetchImpl:fetch
+          });
+          ctx.r2Storage=createR2StorageAdapter(env.DOCUMENTS_R2||env.DOCUMENTS_BUCKET);
+          ctx.storageReferences=createStorageReference({drive:ctx.storage,r2:ctx.r2Storage});
           const emailRouteUrl = new URL(request.url);
           const emailToken = request.headers.get("x-signing-token") || "";
           const emailRouteJson = (payload,status=200) => json(payload,status,corsHeaders(request));
