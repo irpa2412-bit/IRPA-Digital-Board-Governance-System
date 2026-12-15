@@ -179,6 +179,10 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   const boardRegister=await post(request,"/api/document-lifecycle/issued-register",board.token,boardSession,{});
   expect(boardRegister.status,JSON.stringify(boardRegister.body)).toBe(200);
   for(const type of types)expect(boardRegister.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);
+  const canaryRegisterRows=register.body.documents.filter(row=>types.some(type=>row.documentId===canaryId(type)));
+  const boardCanaryRegisterRows=boardRegister.body.documents.filter(row=>types.some(type=>row.documentId===canaryId(type)));
+  const registerUiPayload={...register.body,documents:canaryRegisterRows,summary:{total:canaryRegisterRows.length,byStatus:Object.fromEntries([...new Set(canaryRegisterRows.map(row=>row.status))].map(status=>[status,canaryRegisterRows.filter(row=>row.status===status).length]))}};
+  const boardRegisterUiPayload={...boardRegister.body,documents:boardCanaryRegisterRows,summary:{total:boardCanaryRegisterRows.length,byStatus:Object.fromEntries([...new Set(boardCanaryRegisterRows.map(row=>row.status))].map(status=>[status,boardCanaryRegisterRows.filter(row=>row.status===status).length]))}};
 
   // The production API register above is the source of truth. Production
   // TRIAL mode intentionally routes the browser to the isolated staging
@@ -207,7 +211,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    await expect(registerPanel.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
    return registerPanel;
   };
-  const edRegister=await enterDocumentsPortal(ed,register.body);
+  const edRegister=await enterDocumentsPortal(ed,registerUiPayload);
   await expect(ed.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
   const edRegisterTable=edRegister.locator("table");
   mkdirSync("test-results/document-register",{recursive:true});
@@ -246,7 +250,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await expect(ed.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
   console.log("DOCUMENT_REGISTER_ROUTE_RESULT="+JSON.stringify({directLink:"#/documents/document-register",registerVisible:true,issuePanelAbsent:true}));
 
-  const boardRegisterPanel=await enterDocumentsPortal(board,boardRegister.body);
+  const boardRegisterPanel=await enterDocumentsPortal(board,boardRegisterUiPayload);
   const boardRegisterTable=boardRegisterPanel.locator("table");
   await boardRegisterPanel.screenshot({path:"test-results/document-register/board-secretary-read-only-register.png"});
   for(const type of types)await expect(boardRegisterTable).toContainText(references[type]);
