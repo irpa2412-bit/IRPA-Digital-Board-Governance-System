@@ -18,7 +18,7 @@ test("production E2E waits for both deployments and uploads role-menu evidence",
  assert.match(source,/workflow_run:/);
  assert.match(source,/Deploy IRPA Google Drive Gateway/);
  assert.match(source,/Deploy IRPA Governance Frontend to Cloudflare Workers/);
- assert.match(source,/test-results\\//);
+ assert.ok(source.includes("test-results/"));
  const suiteText=await readFile(suite,"utf8");
  assert.match(suiteText,/role-menus/);
  assert.match(source,/IRPA_E2E_ED_EMAIL/);
