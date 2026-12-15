@@ -66,6 +66,12 @@ test("Gateway production deploys are limited to Worker runtime/config changes",a
  assert.ok(e2e.includes("drive-gateway/(src/|wrangler[.]toml$|package(-lock)?[.]json$)"));
  assert.ok(!e2e.includes("grep -Eq '^drive-gateway/'"));
  assert.ok(e2e.includes("gateway_runtime_changed"));
+ const pages=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-pages-deploy.yml",import.meta.url)),"utf8");
+ assert.ok(pages.includes("drive-gateway/src drive-gateway/wrangler.toml drive-gateway/package.json drive-gateway/package-lock.json config/documents-pathway-release.json"));
+ assert.ok(!pages.includes("-- drive-gateway config/documents-pathway-release.json"));
+ assert.ok(pages.includes("steps.gateway-preflight.outputs.gateway_changed == 'true'"));
+ assert.match(pages,/cd drive-gateway\\s+npm ci\\s+npx --yes wrangler deploy/);
+
 });
 
 test("production E2E form locators match rendered controls and fail fast",async()=>{
