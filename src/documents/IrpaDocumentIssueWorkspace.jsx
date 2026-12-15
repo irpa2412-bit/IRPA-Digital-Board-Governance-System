@@ -67,7 +67,7 @@ function downloadIssuedPdf(bytes,reference){
 
 export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
- const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>!portal||spec.portal===portal),[portal]);
+ const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key,spec])=>key!=="DOCUMENT_REGISTER"&&(!portal||spec.portal===portal)),[portal]);
  const isExecutiveDirector=activeAuthority==="Executive Director";
 
  const financeRoles=["Finance Personnel","Finance Manager","Accountant","Finance Officer","Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"];
