@@ -63,7 +63,7 @@ async function main(){
  const old=await fetch(gateway+"/api/documents",{method:"POST",headers:{Authorization:"Bearer "+edToken},body:oldForm}),oldJson=await old.json();if(old.status!==415||oldJson.error!=="Save as .docx to stamp")throw Error("DOC_REFUSAL_NOT_EXACT");
  const pr=await call("/api/documents/"+P.id+"/remove-stamp",{headers:{"x-irpa-access-session":edSessionId}}),dr=await call("/api/documents/"+D.id+"/remove-stamp",{headers:{"x-irpa-access-session":edSessionId}});
  if(pr.status!==200||!pr.json.verified||pr.json.restoredSha256!==P.hash||!pr.json.auditId)throw Error("PDF_RESTORATION_HASH_MISMATCH");
- if(dr.status!==200||!dr.json.verified||dr.json.restoredSha256!==D.hash||!dr.json.auditId)throw Error("DOCX_RESTORATION_HASH_MISMATCH");
+ if(dr.status!==200||!dr.json.verified||dr.json.restoredSha256!==D.hash||!dr.json.auditId)throw Error("DOCX_RESTORATION_HASH_MISMATCH "+JSON.stringify({status:dr.status,verified:dr.json.verified,restoredSha256:dr.json.restoredSha256,expectedSha256:D.hash,auditId:dr.json.auditId,error:dr.json.error||null,body:dr.json}));
  if(new Set([ps.json.auditId,ds.json.auditId,pr.json.auditId,dr.json.auditId]).size!==4)throw Error("AUDIT_ENTRY_IDS_NOT_UNIQUE");
  console.log("STAMP_PRODUCTION_CANARY=PASS");
  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,"### Production stamp canary\n- PDF stamp/remove and original SHA-256 restoration: PASS\n- DOCX stamp/remove and original SHA-256 restoration: PASS\n- Non-ED stamp/remove refusal on both: PASS (403)\n- Legacy .doc exact refusal: PASS\n- Four distinct stamp/remove audit entry IDs: PASS\n- Versioned electronic-stamp module: disabled (404/410) for ED and non-ED: PASS\n");
