@@ -45,3 +45,13 @@ test("production E2E limits cleanup to explicit canary document IDs",async()=>{
  assert.match(source,/encodeQrMatrix/);
  assert.match(source,/amountInWords/);
 });
+
+test("service-worker cache key is derived from the Vite asset build ID, never a fixed release string",async()=>{
+ const swText=await readFile(new URL("../../public/sw.js",import.meta.url),"utf8");
+ const viteText=await readFile(new URL("../../vite.config.js",import.meta.url),"utf8");
+ assert.match(swText,/const BUILD_KEY="__IRPA_BUILD_COMMIT__";/);
+ assert.doesNotMatch(swText,/const BUILD_KEY="(?!__IRPA_BUILD_COMMIT__)[^"]{6,}";/);
+ assert.match(viteText,/const assetBuildId = String\(process\.env\.GITHUB_SHA/);
+ assert.match(viteText,/irpa-commit-keyed-service-worker/);
+ assert.match(viteText,/BUILD_KEY=.*assetBuildId/);
+});
