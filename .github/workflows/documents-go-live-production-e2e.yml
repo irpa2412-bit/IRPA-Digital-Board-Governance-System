@@ -78,10 +78,6 @@ jobs:
         env:
           PRODUCTION_APP_URL: https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev
           GATEWAY_URL: https://irpa-google-drive-gateway.irpa-governance.workers.dev
-          IRPA_E2E_ED_EMAIL: ${{ secrets.IRPA_E2E_ED_EMAIL }}
-          IRPA_E2E_ED_PASSWORD: ${{ secrets.IRPA_E2E_ED_PASSWORD }}
-          IRPA_E2E_BOARD_SECRETARY_EMAIL: ${{ secrets.IRPA_E2E_BOARD_SECRETARY_EMAIL }}
-          IRPA_E2E_BOARD_SECRETARY_PASSWORD: ${{ secrets.IRPA_E2E_BOARD_SECRETARY_PASSWORD }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: npx playwright test --config=playwright.documents-go-live.config.mjs
       - name: Clean up isolated production E2E identities
