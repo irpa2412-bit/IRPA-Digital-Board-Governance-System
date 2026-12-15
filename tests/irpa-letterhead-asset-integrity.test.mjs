@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join } from "node:path";
 const walk = dir => readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(join(dir,e.name)):[join(dir,e.name)]);
 test("public image assets have valid signatures and SVGs contain no corrupt image data",()=>{
@@ -32,4 +33,10 @@ test("no source or public asset references the corrupt legacy JPG",()=>{
  for(const path of [...walk("public"),...walk("src")]){
   if(/\.(svg|jsx|js|mjs|json|html|css)$/i.test(path)) assert.doesNotMatch(readFileSync(path,"utf8"),/\/irpa-logo\.jpg/i,path);
  }
+});
+
+test("committed IRPA logo matches the recorded SHA-256 when present",()=>{
+ if(!existsSync("public/irpa-logo.png")) return;
+ const actual=createHash("sha256").update(readFileSync("public/irpa-logo.png")).digest("hex");
+ assert.equal(actual,"26b5295739c8e860ec5dba22d57c45ef88d738d319e66dde0d8a456bbf43126a");
 });
