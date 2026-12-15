@@ -12,7 +12,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: irpa-documents-go-live-production-e2e
+  group: irpa-documents-go-live-production-e2e-${{ github.event.workflow_run.head_sha || github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -36,7 +36,7 @@ jobs:
           EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
         run: |
           set -euo pipefail
-          for attempt in $(seq 1 60); do
+          for attempt in $(seq 1 30); do
             result="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$EXPECTED_COMMIT&per_page=100" --jq '[.workflow_runs[] | select(.name == "Deploy IRPA Governance Frontend to Cloudflare Workers" and .head_sha == env.EXPECTED_COMMIT)] | sort_by(.run_number) | last | .conclusion // ""')"
             if [ "$result" = "success" ]; then
               echo "Matching production frontend deployment succeeded for $EXPECTED_COMMIT."
@@ -46,9 +46,9 @@ jobs:
               echo "::error::Matching production frontend deployment concluded $result."
               exit 1
             fi
-            sleep 20
+            sleep 10
           done
-          echo "::error::Matching production frontend deployment did not complete within 20 minutes."
+          echo "::error::Matching production frontend deployment did not complete within 5 minutes."
           exit 1
       - name: Install locked application dependencies
         run: npm ci
