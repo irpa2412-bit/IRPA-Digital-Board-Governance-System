@@ -50,6 +50,18 @@ test("workflow-only Documents E2E edits do not trigger a production Gateway depl
  assert.match(deploy,/contains\(join\(github\.event\.head_commit\.modified, ','\), 'drive-gateway\/'\)/);
 });
 
+test("production Gateway deployments ignore Gateway test-only paths",async()=>{
+ const standard=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-gateway-deploy.yml",import.meta.url)),"utf8");
+ const noSecret=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-production-gateway-no-secret-sync.yml",import.meta.url)),"utf8");
+ assert.ok(!standard.includes('"drive-gateway/**"'));
+ assert.ok(standard.includes('"drive-gateway/src/**"'));
+ assert.ok(!noSecret.includes("'drive-gateway/**'"));
+ assert.ok(noSecret.includes("'drive-gateway/src/**'"));
+ assert.ok(!standard.includes("'.github/workflows/cloudflare-gateway-deploy.yml'"));
+ assert.ok(!noSecret.includes("'.github/workflows/cloudflare-production-gateway-no-secret-sync.yml'"));
+ assert.ok(!noSecret.includes("'.github/workflows/documents-go-live-production-e2e.yml'"));
+});
+
 test("production E2E limits cleanup to explicit canary document IDs",async()=>{
  const source=await readFile(suite,"utf8");
  assert.match(source,/DOC-GOLIVE-CANARY-/);
