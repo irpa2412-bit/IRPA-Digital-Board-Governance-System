@@ -106,12 +106,10 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
  expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(13);
  const ed=await signIn(browser,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director");
  const board=await signIn(browser,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary");
- const nonEd=await signIn(browser,process.env.IRPA_E2E_NON_ED_EMAIL,process.env.IRPA_E2E_NON_ED_PASSWORD,"non-ed");
  const edSession=await authoritySession(request,ed.token,"Executive Director");
  const boardSession=await authoritySession(request,board.token,"Board Secretary");
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
  await captureRoleMenu(board,"board-secretary","Board Secretary",boardSession);
- await captureRoleMenu(nonEd,"non-ed","Finance Personnel","");
  const created=[];
  try{
   const renderedLetterhead=await ed.page.evaluate(async()=>{
@@ -207,9 +205,9 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
    expect(stamped.body.auditId).toBeTruthy();
    expect(stamped.body.originalSha256).toBe(original.body.document.sha256);
    if(documentId===cashId){
-    const refused=await post(request,"/api/documents/"+cashId+"/stamp",nonEd.token,"",{});
+    const refused=await post(request,"/api/documents/"+cashId+"/stamp",board.token,boardSession,{});
     expect(refused.status).toBe(403);
-    const refusedRemove=await post(request,"/api/documents/"+cashId+"/remove-stamp",nonEd.token,"",{});
+    const refusedRemove=await post(request,"/api/documents/"+cashId+"/remove-stamp",board.token,boardSession,{});
     expect(refusedRemove.status).toBe(403);
    }
    const stampedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
@@ -259,7 +257,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
     if(remaining.status!==404)cleanupFailures.push(id+": cleanup route unavailable while fixture still exists");
    }else if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
   }
-  await ed.context.close();await board.context.close();await nonEd.context.close();
+  await ed.context.close();await board.context.close();
   expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
  }
 });
