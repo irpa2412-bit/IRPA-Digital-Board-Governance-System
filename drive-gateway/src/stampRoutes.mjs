@@ -17,10 +17,13 @@ function documentReference(document) {
       : document.primaryStorageId ? {provider:"r2",primaryStorageId:String(document.primaryStorageId)} : null);
 }
 function referencePatch(reference, document) {
+  const link=reference.provider==="drive"?"https://drive.google.com/file/d/"+reference.fileId+"/view":null;
   return {
     storageReference:reference,
     fileId:reference.provider==="drive"?reference.fileId:null,
     fileUrl:reference.provider==="drive"?"drive://"+reference.fileId:null,
+    webViewLink:link,
+    archiveFileWebViewLink:link,
     primaryStorageId:reference.provider==="r2"?reference.primaryStorageId:null
   };
 }
@@ -79,7 +82,7 @@ async function stampDocument(request, ctx, user, documentId) {
     path:storagePath("documents",documentId,document.fileName),
     bytes:stampedBytes,
     contentType:format==="pdf"?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    metadata:{documentId,purpose:"executive-director-stamped-copy",sha256:stampedHash,ownerUid:document.ownerUid||""}
+    metadata:{irpaGovernance:true,irpaDocumentLifecycle:true,irpaIssuedDocument:true,documentId,purpose:"executive-director-stamped-copy",sha256:stampedHash,ownerUid:document.ownerUid||""}
   });
   let auditId;
   try {
