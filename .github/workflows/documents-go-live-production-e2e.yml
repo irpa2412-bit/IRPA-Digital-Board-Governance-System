@@ -43,7 +43,121 @@ jobs:
           set -euo pipefail
           node --check tests/production/documents-go-live-production.spec.mjs
           node --check playwright.documents-go-live.config.mjs
-          echo "Documents production E2E source syntax verified; no live production fixture or data was touched."
+          if grep -nE '^[[:space:]]*main[[:space:]]*
+
+  production-e2e:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
+    name: Verify 13 document types and ED stamp lifecycle in production
+    runs-on: ubuntu-24.04
+    environment: production
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Wait for matching production deployments for changed components
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_COMMIT: ${{ github.sha }}
+          BASE_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          changed="$(git diff --name-only "$BASE_SHA" "$EXPECTED_COMMIT")"
+          needs_frontend=false
+          needs_gateway_worker=false
+          needs_gateway_no_secret_sync=false
+          if grep -Eq '^(src/|public/|index.html$|vite.config.js$|package(-lock)?\.json$)' <<< "$changed"; then needs_frontend=true; fi
+          # Wait only for deployment workflows that the changed paths actually trigger.
+          # drive-gateway/** triggers both Gateway deploy workflows; the workflow
+          # files have distinct path filters and must not cause a wait for an
+          # unrelated workflow that GitHub will never start.
+          if grep -Eq '^drive-gateway/' <<< "$changed" || grep -Fxq '.github/workflows/cloudflare-gateway-deploy.yml' <<< "$changed"; then needs_gateway_worker=true; fi
+          if grep -Eq '^drive-gateway/' <<< "$changed" || grep -Fxq '.github/workflows/stamp-production-canary.yml' <<< "$changed" || grep -Fxq '.github/workflows/cloudflare-pages-deploy.yml' <<< "$changed"; then needs_gateway_no_secret_sync=true; fi
+          wait_for_workflow() {
+            local workflow_name="$1"
+            for attempt in $(seq 1 30); do
+              result="$(WORKFLOW_NAME="$workflow_name" gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$EXPECTED_COMMIT&per_page=100" --jq '[.workflow_runs[] | select(.name == env.WORKFLOW_NAME and .head_sha == env.EXPECTED_COMMIT)] | sort_by(.run_number) | last | .conclusion // ""')"
+              if [ "$result" = "success" ]; then
+                echo "Matching production deployment succeeded: $workflow_name ($EXPECTED_COMMIT)."
+                return 0
+              fi
+              if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
+                echo "::error::Production deployment $workflow_name concluded $result."
+                return 1
+              fi
+              sleep 10
+            done
+            echo "::error::Matching production deployment did not complete: $workflow_name."
+            return 1
+          }
+          if [ "$needs_frontend" = true ]; then wait_for_workflow "Deploy IRPA Governance Frontend to Cloudflare Workers"; fi
+          if [ "$needs_gateway_worker" = true ]; then
+            wait_for_workflow "Deploy IRPA Google Drive Gateway"
+          fi
+          if [ "$needs_gateway_no_secret_sync" = true ]; then
+            wait_for_workflow "Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"
+          fi
+          echo "Production deployment prerequisites verified for changed components."
+      - name: Install locked application dependencies
+        run: npm ci
+      - name: Install Firebase Admin fixture dependencies
+        id: install-fixture-deps
+        run: npm --prefix functions install --omit=dev --no-audit --no-fund
+      - name: Provision isolated production E2E identities from existing service account
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          node --check scripts/production-document-e2e-fixtures.cjs
+          NODE_PATH="$GITHUB_WORKSPACE/functions/node_modules" node scripts/production-document-e2e-fixtures.cjs setup
+      - name: Install isolated Playwright runner and Chromium
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_PREFIX="$RUNNER_TEMP/irpa-documents-playwright"
+          mkdir -p "$PLAYWRIGHT_PREFIX"
+          npm install --prefix "$PLAYWRIGHT_PREFIX" --no-save --package-lock=false @playwright/test@1.56.1
+          mkdir -p node_modules/@playwright node_modules/.bin
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/@playwright/test" node_modules/@playwright/test
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/playwright" node_modules/playwright
+          ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" node_modules/.bin/playwright
+          "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Run production document E2E
+        env:
+          PRODUCTION_APP_URL: https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev
+          GATEWAY_URL: https://irpa-google-drive-gateway.irpa-governance.workers.dev
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          FIREBASE_WEB_API_KEY: "AIzaSyC2aMdxHD14nMnGiRyf4mSL1ixXdzBoOtE"
+        run: npx playwright test --config=playwright.documents-go-live.config.mjs
+      - name: Clean up isolated production E2E identities
+        if: always() && steps.install-fixture-deps.outcome == 'success'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          NODE_PATH="$GITHUB_WORKSPACE/functions/node_modules" node scripts/production-document-e2e-fixtures.cjs cleanup
+      - name: Upload role-menu screenshots, PDFs and Playwright evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: irpa-documents-go-live-production-e2e-${{ github.run_id }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 30
+ tests/production/documents-go-live-production.spec.mjs; then
+            echo "::error::Unexpected bare `main` expression in production E2E source."
+            exit 1
+          fi
+          echo "Documents production E2E source syntax and stray-identifier guard verified; no live production fixture or data was touched."
 
   production-e2e:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
