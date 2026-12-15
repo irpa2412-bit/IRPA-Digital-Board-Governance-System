@@ -8,6 +8,7 @@ on:
       - "firestore.indexes.json"
       - "storage.rules"
       - "drive-gateway/**"
+      # Editing this workflow intentionally triggers deployment so coordinated Gateway releases share one commit SHA.
       # Verification-only workflows, automated tests, and documentation do not ship frontend code.
       - ".github/workflows/*verification*.yml"
       - ".github/workflows/*verify*.yml"

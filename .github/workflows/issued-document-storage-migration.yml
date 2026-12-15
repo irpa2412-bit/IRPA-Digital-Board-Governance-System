@@ -7,6 +7,10 @@ on:
       - "drive-gateway/scripts/migrate-issued-document-storage.cjs"
       - "drive-gateway/src/storageReference.mjs"
       - ".github/workflows/issued-document-storage-migration.yml"
+  workflow_run:
+    workflows: ["Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -40,6 +44,8 @@ jobs:
       approval: ${{ steps.migrate.outputs.approval }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -48,7 +54,7 @@ jobs:
       - name: Wait for the matching production Gateway deployment
         env:
           GATEWAY_URL: https://irpa-google-drive-gateway.irpa-governance.workers.dev
-          EXPECTED_COMMIT: ${{ github.sha }}
+          EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -66,7 +72,7 @@ jobs:
         id: migrate
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-          LETTERHEAD_APPROVED: ${{ github.event_name == 'push' && 'YES' || inputs.letterhead_approved }}
+          LETTERHEAD_APPROVED: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && 'YES' || inputs.letterhead_approved }}
           DRY_RUN: "true"
           NODE_PATH: ${{ github.workspace }}/functions/node_modules
         working-directory: drive-gateway
@@ -74,7 +80,7 @@ jobs:
       - name: Enforce dry-run success before real migration
         env:
           FAILED: ${{ steps.migrate.outputs.failed }}
-          APPROVAL: ${{ github.event_name == 'push' && 'YES' || inputs.letterhead_approved }}
+          APPROVAL: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && 'YES' || inputs.letterhead_approved }}
         run: |
           set -euo pipefail
           test "$APPROVAL" = "YES"
