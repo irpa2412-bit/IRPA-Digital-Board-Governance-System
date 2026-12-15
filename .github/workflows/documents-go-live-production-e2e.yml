@@ -154,7 +154,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
  tests/production/documents-go-live-production.spec.mjs; then
-            echo "::error::Unexpected bare `main` expression in production E2E source."
+            echo "::error::Unexpected bare main expression in production E2E source."
             exit 1
           fi
           echo "Documents production E2E source syntax and stray-identifier guard verified; no live production fixture or data was touched."
