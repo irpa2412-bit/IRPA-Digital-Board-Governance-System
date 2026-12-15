@@ -212,8 +212,13 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    await route.fulfill({status:204,headers:uiCorsHeaders,body:""});
    return true;
   };
-  const uiFixture={issuePayload:null,pdfBase64:"",pdfSha256:"",documentId:uiId};
+  const uiFixture={issuePayload:null,pdfBase64:"",pdfSha256:"",documentId:uiId,registerPayload:{ok:true,documents:[],summary:{total:0}}};
   await ed.page.route(trialGateway+"/health",route=>fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true}));
+  // Isolate the register read at first render: the live UI otherwise sends its production Firebase token to staging and receives TOKEN_INVALID.
+  await ed.page.route(trialGateway+"/api/document-lifecycle/issued-register",async route=>{
+   if(await fulfillUiPreflight(route))return;
+   return fulfillUiJson(route,200,uiFixture.registerPayload);
+  });
   await ed.page.route(trialGateway+"/api/document-lifecycle/issue",async route=>{
    if(await fulfillUiPreflight(route))return;
    const body=route.request().postDataJSON();
@@ -322,11 +327,8 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   // The production API register above is the source of truth. The UI contract
   // fixture below remains isolated from both live production and staging writes.
   const installRegisterUiFixture=async(user,payload)=>{
-   await user.page.route(trialGateway+"/health",route=>fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true}));
-   await user.page.route(trialGateway+"/api/document-lifecycle/issued-register",async route=>{
-    if(await fulfillUiPreflight(route))return;
-    return fulfillUiJson(route,200,payload);
-   });
+   if(user!==ed)throw new Error("Unexpected user for the isolated Documents register fixture.");
+   uiFixture.registerPayload=payload;
   };
   const enterDocumentsPortal=async(user,payload)=>{
    await installRegisterUiFixture(user,payload);
