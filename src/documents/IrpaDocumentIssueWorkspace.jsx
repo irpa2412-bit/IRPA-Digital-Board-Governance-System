@@ -170,7 +170,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   if(pendingIssue){setError("Complete the pending PDF archive before issuing another document.");return;}
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
-   const result=await issueIrpaDocument(type,values);
+   const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
+   const result=await issueIrpaDocument(type,values,canaryDocumentId);
    const pending={result,spec,fields:{...values}};
    setPendingIssue(pending);
    await archivePending(pending);
