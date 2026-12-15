@@ -248,6 +248,16 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    window.history.replaceState({},document.title,window.location.pathname+window.location.search+"#/documents/document-register");
    window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"}));
   });
+  const directRegisterGate=ed.page.locator('[data-irpa-field-gate="true"]');
+  if(await directRegisterGate.count()){
+   await expect(directRegisterGate).toBeVisible({timeout:30000});
+   await directRegisterGate.locator('input[name="irpa-data-type"][value="documents"]').check();
+   await directRegisterGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
+   const confirm=directRegisterGate.getByRole("button",{name:"Confirm environment and continue"});
+   await expect(confirm).toBeEnabled({timeout:30000});
+   await confirm.click();
+   await expect(directRegisterGate).toHaveCount(0,{timeout:30000});
+  }
   await expect(ed.page.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
   await expect(ed.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
   console.log("DOCUMENT_REGISTER_ROUTE_RESULT="+JSON.stringify({directLink:"#/documents/document-register",registerVisible:true,issuePanelAbsent:true}));
