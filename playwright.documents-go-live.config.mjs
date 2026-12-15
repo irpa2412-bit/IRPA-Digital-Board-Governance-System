@@ -5,7 +5,6 @@ export default defineConfig({
   testMatch:"documents-go-live-production.spec.mjs",
   timeout:15*60*1000,
   expect:{timeout:30000},
-  timeout:15*60*1000,
   actionTimeout:15*1000,
   navigationTimeout:30*1000,
   fullyParallel:false,
