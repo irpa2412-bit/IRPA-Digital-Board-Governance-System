@@ -5,7 +5,7 @@ import { detectFormat, stampPdf, stampDocx, sha256, restoreOriginal } from "./st
 import { createStorageReference } from "./storageReference.mjs";
 
 const ASSET_ID = "executive-director";
-const safeName = value => String(value || "document").replace(/[\\/:*?"<>|\\r\\n]/g, "-").slice(0, 160);
+const safeName = value => String(value || "document").replace(/[\/:*?"<>|\\r\\n]/g, "-").slice(0, 160);
 const storagePath = (kind, documentId, fileName) =>
   "executive-director-stamp/" + kind + "/" + documentId + "-" + randomHex(10) + "-" + safeName(fileName);
 const documentMeta = ctx => ctx.documentMeta || ctx.meta;
@@ -163,7 +163,7 @@ async function cleanupFixture(ctx,user,documentId){
 
 export async function routeStampRequest(request, ctx) {
   const { pathname } = new URL(request.url);
-  const match = pathname.match(/^\\/api\\/documents\\/([A-Za-z0-9_-]{3,64})\\/(stamp|remove-stamp|cleanup-fixture)$/);
+  const match = pathname.match(/^\/api\/documents\/([A-Za-z0-9_-]{3,64})\/(stamp|remove-stamp|cleanup-fixture)$/);
   if (!match) return null;
   if (request.method !== "POST") throw new HttpError(405, "Method not allowed.");
   const user = await authorizeStampUser(await requireUser(request, ctx), ctx);
