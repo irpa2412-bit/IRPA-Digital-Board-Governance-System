@@ -71,7 +71,7 @@ test("PWA worker activates immediately, claims clients, versions its cache and b
  assert.match(sw,/self\.clients\.claim\(\)/);
  assert.match(sw,/p\.startsWith\("\/api\/"\)/);
  assert.match(sw,/CACHE_PREFIX\+BUILD_KEY/);
- assert.match(sw,/BUILD_KEY="20261126-refresh-pwa-1"/);
+ assert.match(sw,/const BUILD_KEY="__IRPA_BUILD_COMMIT__";/);\n assert.doesNotMatch(sw,/const BUILD_KEY="(?!__IRPA_BUILD_COMMIT__")[^"]+";/);\n assert.doesNotMatch(sw,/20261126-refresh-pwa-1/);
  assert.match(main,/serviceWorker\.register/);
  assert.match(install,/serviceWorker\.register/);
  assert.match(main,/updateViaCache: "none"/);
