@@ -1,6 +1,13 @@
 name: IRPA Documents Go-Live Production E2E
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "tests/production/documents-go-live-production.spec.mjs"
+      - "playwright.documents-go-live.config.mjs"
+      - "scripts/production-document-e2e-fixtures.cjs"
+      - "drive-gateway/tests/documents-go-live-e2e-contract.test.mjs"
   workflow_dispatch:
   workflow_run:
     workflows: ["Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)", "Deploy IRPA Governance Frontend to Cloudflare Workers"]
@@ -17,7 +24,7 @@ concurrency:
 
 jobs:
   production-e2e:
-    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.name == 'Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' || (github.event.workflow_run.name == 'Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
     name: Verify 13 document types and ED stamp lifecycle in production
     runs-on: ubuntu-24.04
     environment: production
@@ -31,6 +38,7 @@ jobs:
           node-version: "22"
           cache: npm
       - name: Wait for the matching production frontend deployment
+        if: ${{ github.event_name == 'workflow_run' }}
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
