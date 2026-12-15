@@ -11,14 +11,16 @@ const storagePath = (kind, documentId, fileName) =>
 const documentMeta = ctx => ctx.documentMeta || ctx.meta;
 const storageReferences = ctx => ctx.storageReferences || createStorageReference({drive:ctx.storage,r2:ctx.r2Storage});
 
-function legacyStorageReference(storage,id) {
+function legacyStorageReference(storage,id,provider) {
+  if(provider==="r2")return {provider:"r2",primaryStorageId:String(id)};
+  if(provider==="drive")return {provider:"drive",fileId:String(id)};
   return storage.hasR2?{provider:"r2",primaryStorageId:String(id)}:{provider:"drive",fileId:String(id)};
 }
 function documentReference(document) {
   const storage=document.__storageReferences;
   return storage.normalize(document.storageReference)
     || (document.fileId ? {provider:"drive",fileId:String(document.fileId)}
-      : document.primaryStorageId ? legacyStorageReference(storage,document.primaryStorageId) : null);
+      : document.primaryStorageId ? legacyStorageReference(storage,document.primaryStorageId,document.storageProvider) : null);
 }
 function referencePatch(reference, document) {
   const link=reference.provider==="drive"?"https://drive.google.com/file/d/"+reference.fileId+"/view":null;
@@ -62,7 +64,7 @@ async function stampDocument(request, ctx, user, documentId) {
   const originalReference = document.stampOriginalStorageRef
     ? storage.normalize(document.stampOriginalStorageRef)
     : document.stampOriginalStorageId
-      ? legacyStorageReference(storage,document.stampOriginalStorageId)
+      ? legacyStorageReference(storage,document.stampOriginalStorageId,document.stampOriginalStorageProvider)
       : reference;
   const originalBytes = await storage.read(originalReference);
   if (!originalBytes) throw new HttpError(502, "The preserved original document bytes are missing.");
@@ -101,6 +103,7 @@ async function stampDocument(request, ctx, user, documentId) {
       ...referencePatch(stampedReference,document),
       hash:stampedHash,
       stampOriginalStorageRef:originalReference,
+      stampOriginalStorageProvider:originalReference.provider,
       stampHistoryStorageRefs:[...(Array.isArray(document.stampHistoryStorageRefs)?document.stampHistoryStorageRefs:[]),stampedReference],
       stampOriginalStorageId:originalReference.provider==="r2"?originalReference.primaryStorageId:(document.legacyPrimaryStorageAlias===true||(!document.fileId&&!document.storageReference&&Boolean(document.primaryStorageId)&&!storage.hasR2)?originalReference.fileId:null),
       stampOriginalSha256:originalHash,
@@ -142,6 +145,7 @@ async function removeStamp(ctx, user, documentId) {
       ...referencePatch(originalReference,document),
       hash:restoredHash,
       stampOriginalStorageRef:null,
+      stampOriginalStorageProvider:null,
       stampOriginalStorageId:null,
       stampOriginalSha256:null,
       stampAppliedBy:null,
@@ -163,8 +167,8 @@ async function cleanupFixture(ctx,user,documentId){
   const refs=[document.storageReference,document.stampOriginalStorageRef,
     ...(Array.isArray(document.stampHistoryStorageRefs)?document.stampHistoryStorageRefs:[]),
     document.fileId?{provider:"drive",fileId:document.fileId}:null,
-    document.primaryStorageId?legacyStorageReference(storageReferences(ctx),document.primaryStorageId):null,
-    document.stampOriginalStorageId?legacyStorageReference(storageReferences(ctx),document.stampOriginalStorageId):null,
+    document.primaryStorageId?legacyStorageReference(storageReferences(ctx),document.primaryStorageId,document.storageProvider):null,
+    document.stampOriginalStorageId?legacyStorageReference(storageReferences(ctx),document.stampOriginalStorageId,document.stampOriginalStorageProvider):null,
     ...(Array.isArray(document.archives)?document.archives.map(item=>item?.id?{provider:"drive",fileId:item.id}:null):[])];
   const unique=new Map();
   for(const raw of refs){const ref=storageReferences(ctx).normalize(raw);if(ref)unique.set(ref.provider==="drive"?"drive:"+ref.fileId:"r2:"+ref.primaryStorageId,ref);}
