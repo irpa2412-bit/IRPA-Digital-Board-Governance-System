@@ -191,7 +191,51 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type,documentId:id,issueStatus:issued.status,attachStatus:attached.status,downloadStatus:downloaded.status,verifyStatus:verify.status(),sha256:attached.body.sha256,amountInWords:words,letterheadLogoPixels:renderedLetterhead.logoPixels}));
   }
   // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
-  const uiId=canaryId("DOCUMENT_REGISTER");
+  const uiId=canaryId("PROCUREMENT_REQUEST");
+  // Trial Gateway deliberately disables live issuance. Exercise the production
+  // UI renderer with an isolated browser fixture; keep all UI writes mocked.
+  // Production persistence, download, verification and stamping are asserted
+  // independently against the live Gateway above and below.
+  const trialGateway="https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev";
+  const uiCorsHeaders={
+   "access-control-allow-origin":"https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev",
+   "access-control-allow-methods":"GET, POST, OPTIONS",
+   "access-control-allow-headers":"Authorization, Content-Type, X-IRPA-Access-Session",
+   "access-control-max-age":"600","vary":"Origin"
+  };
+  const fulfillUiJson=(route,status,payload)=>route.fulfill({
+   status,headers:uiCorsHeaders,contentType:"application/json",body:JSON.stringify(payload)
+  });
+  const fulfillUiPreflight=async route=>{
+   if(route.request().method()!=="OPTIONS")return false;
+   await route.fulfill({status:204,headers:uiCorsHeaders,body:""});
+   return true;
+  };
+  const uiFixture={issuePayload:null,pdfBase64:"",pdfSha256:"",documentId:uiId};
+  await ed.page.route(trialGateway+"/health",route=>fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true}));
+  await ed.page.route(trialGateway+"/api/document-lifecycle/issue",async route=>{
+   if(await fulfillUiPreflight(route))return;
+   const body=route.request().postDataJSON();
+   uiFixture.issuePayload=body;
+   const id=String(body.canaryDocumentId||uiId);
+   uiFixture.documentId=id;
+   return fulfillUiJson(route,201,{
+    ok:true,documentId:id,reference:"IRPA-UI-FIXTURE-"+process.env.GITHUB_RUN_ID,
+    issuedAt:"2026-12-15T00:00:00.000Z",
+    verificationUrl:"https://irpa.or.tz/verify?token=UI-FIXTURE-"+process.env.GITHUB_RUN_ID,
+    verificationToken:"UI-FIXTURE-"+process.env.GITHUB_RUN_ID
+   });
+  });
+  await ed.page.route(trialGateway+"/api/document-lifecycle/attach-issued-pdf",async route=>{
+   if(await fulfillUiPreflight(route))return;
+   const body=route.request().postDataJSON();
+   uiFixture.pdfBase64=String(body.base64||"");
+   uiFixture.pdfSha256=sha(Buffer.from(uiFixture.pdfBase64,"base64"));
+   return fulfillUiJson(route,200,{
+    ok:true,fileId:"ui-fixture-file-"+process.env.GITHUB_RUN_ID,
+    sha256:uiFixture.pdfSha256,issuanceStatus:"ISSUED"
+   });
+  });
   // Use the actual user-facing portal navigator. The source has no separate
   // "Issue document" menu entry: the issue form is rendered as Documents page content.
   try{
@@ -219,24 +263,37 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   }
   const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
   await expect(issuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible();
-  await issuePanel.locator(".form-grid .form-field").nth(0).locator("input").fill("2026-12-15");
-  await issuePanel.locator(".form-grid .form-field").nth(1).locator("input").fill("IRPA production canary document register");
-  await issuePanel.locator(".form-grid .form-field").nth(2).locator("input").fill("CASH_RECEIPT");
-  await issuePanel.locator(".form-grid .form-field").nth(3).locator("select").selectOption("Internal");
-  await issuePanel.locator(".form-grid .form-field").nth(4).locator("input").fill("IRPA E2E Custodian");
-  created.push(uiId);
+  await issuePanel.locator("form > .form-field select").selectOption("PROCUREMENT_REQUEST");
+  const uiFields=issuePanel.locator(".form-grid .form-field");
+  await uiFields.nth(0).locator("input").fill("2026-12-15");
+  await uiFields.nth(1).locator("input").fill("IRPA E2E Custodian");
+  await uiFields.nth(2).locator("input").fill("Procurement");
+  await uiFields.nth(3).locator("input").fill("Operations");
+  await uiFields.nth(4).locator("input").fill("IRPA production UI canary document");
+  await uiFields.nth(5).locator("textarea").fill("Automated production UI renderer and PDF archive contract.");
+  await uiFields.nth(6).locator("input").fill("1000");
+  await uiFields.nth(7).locator("select").selectOption("TZS");
+  await uiFields.nth(8).locator("input").fill("Competitive quotations");
+  await uiFields.nth(9).locator("input").fill("2026-12-30");
+  await ed.page.evaluate(id=>{
+   const url=new URL(window.location.href);url.searchParams.set("canaryDocumentId",id);
+   window.history.replaceState({},document.title,url.pathname+url.search+url.hash);
+  },uiId);
   await issuePanel.getByRole("button",{name:"Issue document and generate PDF"}).click();
   await expect(issuePanel.locator(".success-message")).toContainText("Document issued, PDF archived",{timeout:90000});
   console.log("DOCUMENT_FORM_RESULT="+JSON.stringify({documentId:uiId,saveAndIssue:"PASS",successMessage:"Document issued, PDF archived"}));
-  const uiDocument=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:uiId});
-  expect(uiDocument.status,JSON.stringify(uiDocument.body)).toBe(200);
-  expect(uiDocument.body.document.fileId).toBeTruthy();
-  const uiDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId:uiId,fileId:uiDocument.body.document.fileId});
-  expect(uiDownload.status,JSON.stringify(uiDownload.body)).toBe(200);
-  const uiPdf=Buffer.from(uiDownload.body.base64,"base64");
-  expect(sha(uiPdf)).toBe(uiDownload.body.sha256);
+  expect(uiFixture.issuePayload.documentType).toBe("PROCUREMENT_REQUEST");
+  expect(uiFixture.documentId).toBe(uiId);
+  expect(uiFixture.pdfBase64).toBeTruthy();
+  const uiPdf=Buffer.from(uiFixture.pdfBase64,"base64");
+  expect(sha(uiPdf)).toBe(uiFixture.pdfSha256);
   await PDFDocument.load(uiPdf);
   expect(amountInWords(1000,"TZS")).toMatch(/one thousand/i);
+  console.log("DOCUMENT_FORM_PDF_FIXTURE_RESULT="+JSON.stringify({
+   documentType:uiFixture.issuePayload.documentType,
+   browserMutation:"isolated mock only",pdfGenerated:true,
+   sha256:uiFixture.pdfSha256,validPdf:true
+  }));
 
 
   main
@@ -254,14 +311,14 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   const registerUiPayload={...register.body,documents:canaryRegisterRows,summary:{total:canaryRegisterRows.length,byStatus:Object.fromEntries([...new Set(canaryRegisterRows.map(row=>row.status))].map(status=>[status,canaryRegisterRows.filter(row=>row.status===status).length]))}};
   const boardRegisterUiPayload={...boardRegister.body,documents:boardCanaryRegisterRows,summary:{total:boardCanaryRegisterRows.length,byStatus:Object.fromEntries([...new Set(boardCanaryRegisterRows.map(row=>row.status))].map(status=>[status,boardCanaryRegisterRows.filter(row=>row.status===status).length]))}};
 
-  // The production API register above is the source of truth. Production
-  // TRIAL mode intentionally routes the browser to the isolated staging
-  // Gateway, so feed that verified production response into the UI contract
-  // test rather than mixing production identities with staging storage.
-  const trialGateway="https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev";
+  // The production API register above is the source of truth. The UI contract
+  // fixture below remains isolated from both live production and staging writes.
   const installRegisterUiFixture=async(user,payload)=>{
-   await user.page.route(trialGateway+"/health",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})}));
-   await user.page.route(trialGateway+"/api/document-lifecycle/issued-register",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload)}));
+   await user.page.route(trialGateway+"/health",route=>fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true}));
+   await user.page.route(trialGateway+"/api/document-lifecycle/issued-register",async route=>{
+    if(await fulfillUiPreflight(route))return;
+    return fulfillUiJson(route,200,payload);
+   });
   };
   const enterDocumentsPortal=async(user,payload)=>{
    await installRegisterUiFixture(user,payload);
@@ -341,7 +398,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await expect(boardRegisterPanel.getByRole("button",{name:"Void"})).toHaveCount(0);
   console.log("BOARD_SECRETARY_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,readOnly:true}));
 
-  await financeOfficer.page.route(trialGateway+"/health",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})}));
+  await financeOfficer.page.route(trialGateway+"/health",route=>fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true}));
   await financeOfficer.page.evaluate(()=>window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"})));
   await expect(financeOfficer.page.locator(".topbar h2")).toHaveText("Documents Portal",{timeout:45000});
   const financeGate=financeOfficer.page.locator('[data-irpa-field-gate="true"]');
