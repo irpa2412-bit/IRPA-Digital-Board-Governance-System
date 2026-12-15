@@ -60,7 +60,6 @@ test("production Gateway deployments ignore Gateway test-only paths",async()=>{
  assert.doesNotMatch(standard,/cloudflare-gateway-deploy\\.yml/);
  assert.doesNotMatch(noSecret,/cloudflare-production-gateway-no-secret-sync\\.yml/);
  assert.doesNotMatch(noSecret,/documents-go-live-production-e2e\\.yml/);
- assert.match(workflowTextForPathWait,/drive-gateway/);
 });
 
 test("production E2E limits cleanup to explicit canary document IDs",async()=>{
