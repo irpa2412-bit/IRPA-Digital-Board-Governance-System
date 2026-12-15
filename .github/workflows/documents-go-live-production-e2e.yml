@@ -61,6 +61,7 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
+          node --check scripts/production-document-e2e-fixtures.cjs
           NODE_PATH="$GITHUB_WORKSPACE/functions/node_modules" node scripts/production-document-e2e-fixtures.cjs setup
       - name: Install isolated Playwright runner and Chromium
         run: |
