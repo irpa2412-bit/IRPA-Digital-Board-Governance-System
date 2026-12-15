@@ -137,6 +137,10 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   ];
   const references={};
   const results={};
+  const rejectedRegisterIssue=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{documentType:"DOCUMENT_REGISTER",fields:valuesFor("DOCUMENT_REGISTER",references)});
+  expect(rejectedRegisterIssue.status,JSON.stringify(rejectedRegisterIssue.body)).toBe(400);
+  expect(rejectedRegisterIssue.body.code).toBe("DOCUMENT_REGISTER_NOT_ISSUABLE");
+  console.log("DOCUMENT_REGISTER_NOT_ISSUABLE_RESULT="+JSON.stringify({status:rejectedRegisterIssue.status,code:rejectedRegisterIssue.body.code}));
   for(const type of types){
    const id=canaryId(type);
    const fields=valuesFor(type,references);
@@ -204,6 +208,9 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    return registerPanel;
   };
   const edRegister=await enterDocumentsPortal(ed,register.body);
+  const edIssuePanel=ed.page.locator("section.panel").filter({has:ed.page.getByRole("heading",{name:"Issue an IRPA Document"})});
+  await expect(edIssuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible();
+  await expect(edIssuePanel.locator("select").first().locator("option[value=\"DOCUMENT_REGISTER\"]")).toHaveCount(0);
   const edRegisterTable=edRegister.locator("table");
   mkdirSync("test-results/document-register",{recursive:true});
   await edRegister.screenshot({path:"test-results/document-register/executive-director-register.png"});
