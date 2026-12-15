@@ -87,7 +87,7 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
  const sheet=pdf.addPage([595.28,841.89]);
  const header=await pdf.embedPng(letterheadPng);
- sheet.drawImage(header,{x:0,y:728,width:595.28,height:112});
+ sheet.drawImage(header,{x:0,y:0,width:595.28,height:841.89});
  sheet.drawText("IRPA CONTROLLED DOCUMENT",{x:42,y:690,size:15,font});
  sheet.drawText("Reference: "+reference,{x:42,y:662,size:10,font});
  sheet.drawText("Document UID: "+documentId,{x:42,y:644,size:9,font});
@@ -115,8 +115,8 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
  try{
   const letterheadPng=await ed.page.evaluate(async()=>{
    const image=new Image();image.src="/assets/letterhead.svg";await image.decode();
-   const canvas=document.createElement("canvas");canvas.width=1600;canvas.height=300;
-   const context=canvas.getContext("2d");context.drawImage(image,0,0,1600,300);
+   const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;
+   const context=canvas.getContext("2d");context.drawImage(image,0,0,1588,2246);
    return canvas.toDataURL("image/png").split(",")[1];
   }).then(value=>Buffer.from(value,"base64"));
   expect(letterheadPng.length).toBeGreaterThan(1000);
