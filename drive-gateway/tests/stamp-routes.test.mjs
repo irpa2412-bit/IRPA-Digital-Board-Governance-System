@@ -54,7 +54,7 @@ async function seed({ meta, storage }, bytes) {
   });
   await meta.create("documents", "DOC-123", {
     id: "DOC-123", status: "Stored", ownerUid: ed.uid, fileName: "minutes.pdf",
-    primaryStorageId: original.id, hash: await sha256(bytes)
+    primaryStorageId: original.id, hash: await sha256(bytes), sha256: await sha256(bytes)
   });
 }
 
@@ -71,6 +71,7 @@ test("Executive Director can stamp and remove; both actions write hash-attribute
   assert.equal(stampBody.ok, true);
   const stampedRecord = await state.meta.get("documents", "DOC-123");
   assert.notEqual(stampedRecord.hash, await sha256(original));
+  assert.equal(stampedRecord.sha256, stampBody.sha256, "download integrity metadata must match the stamped bytes");
   assert.ok(stampedRecord.stampOriginalStorageId);
 
   const removed = await request(state.ctx, "/api/documents/DOC-123/remove-stamp");
@@ -78,6 +79,7 @@ test("Executive Director can stamp and remove; both actions write hash-attribute
   assert.equal((await removed.json()).verified, true);
   const restored = await state.meta.get("documents", "DOC-123");
   assert.equal(restored.hash, await sha256(original));
+  assert.equal(restored.sha256, await sha256(original), "download integrity metadata must return to the original bytes");
   assert.deepEqual(await state.storage.get(restored.primaryStorageId), original);
   assert.ok(await state.storage.get(stateOriginalIds.get("DOC-123")),"the immutable original remains stored after stamp removal");
 
