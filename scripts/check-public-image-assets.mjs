@@ -1,4 +1,5 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, extname } from "node:path";
 const root = "public";
 const failures = [];
@@ -25,5 +26,10 @@ function walk(dir) {
   }
 }
 walk(root);
+const expectedLogoSha256 = "26b5295739c8e860ec5dba22d57c45ef88d738d319e66dde0d8a456bbf43126a";
+if (existsSync("public/irpa-logo.png")) {
+  const actual = createHash("sha256").update(readFileSync("public/irpa-logo.png")).digest("hex");
+  if (actual !== expectedLogoSha256) failures.push("public/irpa-logo.png: SHA-256 mismatch; expected " + expectedLogoSha256 + ", got " + actual);
+}
 if (failures.length) { console.error(failures.join("\n")); process.exit(1); }
 console.log("PUBLIC_IMAGE_ASSETS_VALID");
