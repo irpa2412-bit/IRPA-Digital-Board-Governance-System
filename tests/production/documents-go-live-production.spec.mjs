@@ -267,6 +267,7 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
     if(remaining.status!==404)cleanupFailures.push(id+": cleanup route unavailable while fixture still exists");
    }else if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
   }
+  console.log("DOCUMENT_CANARY_CLEANUP="+(cleanupFailures.length?"FAIL":"PASS")+" count="+(created.length-cleanupFailures.length)+" prefix=DOC-GOLIVE-CANARY-");
   await ed.context.close();await board.context.close();
   expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
  }

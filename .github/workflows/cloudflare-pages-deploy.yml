@@ -11,6 +11,7 @@ on:
       # Editing this workflow intentionally triggers deployment so coordinated Gateway releases share one commit SHA.
       # The production document E2E gate requires exact Gateway/frontend commit parity.
       # Workflow changes must deploy both Workers so the per-commit E2E gate has matching frontend assets.
+      # Production Playwright runner image changes also trigger a same-commit frontend build.
       # Verification-only workflows, automated tests, and documentation do not ship frontend code.
       - ".github/workflows/*verification*.yml"
       - ".github/workflows/*verify*.yml"
