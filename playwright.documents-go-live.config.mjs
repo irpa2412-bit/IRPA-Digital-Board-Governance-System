@@ -5,8 +5,6 @@ export default defineConfig({
   testMatch:"documents-go-live-production.spec.mjs",
   timeout:15*60*1000,
   expect:{timeout:30000},
-  actionTimeout:15*1000,
-  navigationTimeout:30*1000,
   fullyParallel:false,
   workers:1,
   retries:0,
@@ -16,6 +14,8 @@ export default defineConfig({
     baseURL:"https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev",
     browserName:"chromium",
     headless:true,
+    actionTimeout:15*1000,
+    navigationTimeout:30*1000,
     trace:"retain-on-failure",
     screenshot:"only-on-failure",
     video:"retain-on-failure"
