@@ -70,7 +70,9 @@ test("Gateway production deploys are limited to Worker runtime/config changes",a
  assert.ok(pages.includes("drive-gateway/src drive-gateway/wrangler.toml drive-gateway/package.json drive-gateway/package-lock.json config/documents-pathway-release.json"));
  assert.ok(!pages.includes("-- drive-gateway config/documents-pathway-release.json"));
  assert.ok(pages.includes("steps.gateway-preflight.outputs.gateway_changed == 'true'"));
- assert.ok(pages.includes("          cd drive-gateway\\n          npm ci\\n          npx --yes wrangler deploy"));
+ assert.ok(pages.includes(`          cd drive-gateway
+          npm ci
+          npx --yes wrangler deploy`));
 
 });
 
