@@ -78,7 +78,12 @@ test("PWA worker activates the deployed build and removes the previous shell cac
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const result = await page.evaluate(async () => {
-    const oldCache = "irpa-dbgs-shell-old-deploy-fixture";\n    const workerResponse = await fetch("/sw.js", { cache: "no-store" });\n    if (!workerResponse.ok) throw new Error("Could not inspect built service worker.");\n    const workerSource = await workerResponse.text();\n    const buildKey = workerSource.match(/const BUILD_KEY="([^"]+)";/)?.[1];\n    if (!buildKey || buildKey === "__IRPA_BUILD_COMMIT__" || buildKey === "20261126-refresh-pwa-1") throw new Error("Deployed service worker does not contain a build-derived cache key.");
+    const oldCache = "irpa-dbgs-shell-old-deploy-fixture";
+    const workerResponse = await fetch("/sw.js", { cache: "no-store" });
+    if (!workerResponse.ok) throw new Error("Could not inspect built service worker.");
+    const workerSource = await workerResponse.text();
+    const buildKey = workerSource.match(/const BUILD_KEY="([^"]+)";/)?.[1];
+    if (!buildKey || buildKey === "__IRPA_BUILD_COMMIT__" || buildKey === "20261126-refresh-pwa-1") throw new Error("Deployed service worker does not contain a build-derived cache key.");
     await globalThis.caches.open(oldCache);
     const registration = await globalThis.navigator.serviceWorker.register("/sw.js?v=new-deploy-fixture", { scope: "/", updateViaCache: "none" });
     await registration.update();
@@ -97,7 +102,8 @@ test("PWA worker activates the deployed build and removes the previous shell cac
     return {
       activeScript: current?.active?.scriptURL || "",
       oldCachePresent: (await globalThis.caches.keys()).includes(oldCache),
-      newCachePresent: (await globalThis.caches.keys()).includes("irpa-dbgs-shell-" + buildKey),\n      buildKey
+      newCachePresent: (await globalThis.caches.keys()).includes("irpa-dbgs-shell-" + buildKey),
+      buildKey
     };
   });
   expect(result.activeScript).toContain("new-deploy-fixture");
