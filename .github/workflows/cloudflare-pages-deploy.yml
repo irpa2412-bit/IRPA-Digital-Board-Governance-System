@@ -12,6 +12,7 @@ on:
       # The production document E2E gate requires exact Gateway/frontend commit parity.
       # Workflow changes must deploy both Workers so the per-commit E2E gate has matching frontend assets.
       # Production Playwright runner image changes also trigger a same-commit frontend build.
+      # E2E authentication probes use the public Firebase Web API key from the production app configuration.
       # Verification-only workflows, automated tests, and documentation do not ship frontend code.
       - ".github/workflows/*verification*.yml"
       - ".github/workflows/*verify*.yml"
