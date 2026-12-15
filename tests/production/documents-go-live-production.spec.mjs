@@ -38,12 +38,10 @@ async function signIn(browser,request,email,password,label,authorityRole){
 }
 async function captureRoleMenu(user,label,role,sessionId){
  mkdirSync("test-results/role-menus",{recursive:true});
- await user.page.evaluate(({role,sessionId})=>{
-  sessionStorage.setItem("irpaDataEnvironment","ACTUAL");
-  sessionStorage.setItem("irpaActiveAccessAuthority",role);
-  if(sessionId)sessionStorage.setItem("irpaAccessAuthoritySessionId",sessionId);
- },{role,sessionId});
- await user.page.goto(BASE_URL+"/?adminModule=Documents",{waitUntil:"domcontentloaded"});
+ // signIn() has already selected the server-verified authority and confirmed
+ // that the authenticated workspace is visible. Keep that live page/context:
+ // reloading the root URL re-enters the authority gate and invalidates the
+ // screenshot flow instead of capturing the selected authority's menu.
  await expect(user.page.locator(".topbar h2")).toBeVisible({timeout:45000});
  await expect(user.page.locator("body")).toContainText(role,{timeout:15000});
  await user.page.screenshot({path:"test-results/role-menus/"+label+".png",fullPage:true});
