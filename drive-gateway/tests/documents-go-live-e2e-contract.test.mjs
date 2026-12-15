@@ -50,6 +50,19 @@ test("workflow-only Documents E2E edits do not trigger a production Gateway depl
  assert.match(deploy,/contains\(join\(github\.event\.head_commit\.modified, ','\), 'drive-gateway\/'\)/);
 });
 
+test("production E2E form locators match rendered controls and fail fast",async()=>{
+ const suiteText=await readFile(suite,"utf8");
+ const ui=await readFile(fileURLToPath(new URL("../../src/documents/IrpaDocumentIssueWorkspace.jsx",import.meta.url)),"utf8");
+ const configText=await readFile(config,"utf8");
+ assert.match(ui,/const multiField=new Set\(\["items","travelDates","inspection"\]\)/);
+ assert.match(suiteText,/const descriptionControl=uiFields\.nth\(5\)\.locator\("input,textarea"\)/);
+ assert.doesNotMatch(suiteText,/uiFields\.nth\(5\)\.locator\("textarea"\)/);
+ assert.match(suiteText,/descriptionControl\.fill\([^;]+\{timeout:15000\}\)/);
+ assert.match(configText,/actionTimeout:15\*1000/);
+ assert.match(configText,/navigationTimeout:30\*1000/);
+ assert.ok(suiteText.includes("const stampTargets=[cashId]"));
+});
+
 test("production E2E limits cleanup to explicit canary document IDs",async()=>{
  const source=await readFile(suite,"utf8");
  assert.match(source,/DOC-GOLIVE-CANARY-/);
