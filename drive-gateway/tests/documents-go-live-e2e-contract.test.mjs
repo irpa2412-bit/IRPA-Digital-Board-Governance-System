@@ -38,3 +38,29 @@ test("production E2E limits cleanup to explicit canary document IDs",async()=>{
  assert.match(source,/encodeQrMatrix/);
  assert.match(source,/amountInWords/);
 });
+
+test("13-check accounting is 12 API issue types plus DOCUMENT_REGISTER through the UI and Worker governance scope",async()=>{
+ const suiteText=await readFile(suite,"utf8");
+ assert.match(suiteText,/apiIssuedTypes/);
+ assert.match(suiteText,/registered:13,apiIssued:12,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:13/);
+ assert.match(suiteText,/Issue an IRPA Document/);
+ assert.match(suiteText,/DOCUMENT_REGISTER/);
+ const types=await readFile(fileURLToPath(new URL("../../src/documents/irpaDocumentTypes.mjs",import.meta.url)),"utf8");
+ assert.match(types,/DOCUMENT_REGISTER:[^\n]*issueScope:"GOVERNANCE"/);
+ const worker=await readFile(fileURLToPath(new URL("../src/documentLifecycle.mjs",import.meta.url)),"utf8");
+ assert.match(worker,/IRPA_DOCUMENT_TYPES\[type\]/);
+ assert.match(worker,/requireDocumentAuthority\("Executive Director","ISSUE",type\)/);
+ assert.match(worker,/DOCUMENT_REGISTER/);
+});
+
+test("service worker cache is commit-keyed and immediately activates while deleting prior IRPA shell caches",async()=>{
+ const sw=await readFile(fileURLToPath(new URL("../../public/sw.js",import.meta.url)),"utf8");
+ const vite=await readFile(fileURLToPath(new URL("../../vite.config.js",import.meta.url)),"utf8");
+ assert.match(sw,/__IRPA_BUILD_COMMIT__/);
+ assert.doesNotMatch(sw,/20261126-refresh-pwa-1/);
+ assert.match(sw,/self\.skipWaiting\(\)/);
+ assert.match(sw,/self\.clients\.claim\(\)/);
+ assert.match(sw,/key!==CACHE_NAME/);
+ assert.match(vite,/irpa-commit-keyed-service-worker/);
+ assert.match(vite,/source\.replaceAll\("__IRPA_BUILD_COMMIT__", assetBuildId\)/);
+});
