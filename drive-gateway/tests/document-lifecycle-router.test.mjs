@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createDocumentLifecycleRouter, buildMultipartBody } from "../src/documentLifecycle.mjs";
 import { resolveActivatedIdentity } from "../src/identityResolver.mjs";
+import { createStorageReference } from "../src/storageReference.mjs";
+import { sha256 } from "../src/stampCore.mjs";
 
 function plain(fields){return Object.fromEntries(Object.entries(fields||{}).map(([k,v])=>[k,v?.stringValue??v?.booleanValue??v?.integerValue??(v?.arrayValue?.values||undefined)]));}
 function makeDeps(state){
@@ -595,4 +597,33 @@ test("unauthenticated users cannot issue IRPA documents",async()=>{
  deps.authenticateFirebaseRequest=async()=>{throw Object.assign(new Error("Authentication is required."),{status:401});};
  const router=createDocumentLifecycleRouter(deps);
  await assert.rejects(router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{}}),env),/Authentication is required/);
+});
+
+test("issued document download reads and verifies R2 primaryStorageId through the shared provider interface",async()=>{
+  const bytes=new TextEncoder().encode("%PDF-1.7 IRPA R2 retrieval fixture");
+  const storageId="issued/2026/DOC-R2-1.pdf";
+  const state={docs:{"DOC-R2-1":{plain:{
+    documentId:"DOC-R2-1",ownerUid:"emp-1",status:"WORKING",issuanceStatus:"ISSUED",
+    fileName:"DOC-R2-1.pdf",contentType:"application/pdf",storageProvider:"r2",
+    primaryStorageId:storageId,storageReference:{provider:"r2",primaryStorageId:storageId},
+    sha256:await sha256(bytes)
+  }}},writes:[],deletedFiles:[],driveReads:0};
+  const deps=makeDeps(state);
+  deps.storageReferences=()=>createStorageReference({r2:{
+    get:async id=>id===storageId?bytes:null,
+    put:async({path})=>({id:path}),
+    delete:async()=>{}
+  }});
+  deps.getDriveAccessToken=async()=>{state.driveReads++;return "drive-token";};
+  const router=createDocumentLifecycleRouter(deps);
+  const response=await router(req("/api/document-lifecycle/download",{documentId:"DOC-R2-1"}),env);
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.storageReference.provider,"r2");
+  assert.equal(body.primaryStorageId,storageId);
+  assert.equal(body.fileId,null);
+  assert.equal(body.fileName,"DOC-R2-1.pdf");
+  assert.equal(body.sha256,await sha256(bytes));
+  assert.deepEqual(Buffer.from(body.base64,"base64"),Buffer.from(bytes));
+  assert.equal(state.driveReads,0,"R2 retrieval must not call the Drive adapter");
 });
