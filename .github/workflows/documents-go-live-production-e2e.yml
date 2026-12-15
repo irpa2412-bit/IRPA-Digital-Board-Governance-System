@@ -79,6 +79,7 @@ jobs:
           PRODUCTION_APP_URL: https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev
           GATEWAY_URL: https://irpa-google-drive-gateway.irpa-governance.workers.dev
           GITHUB_RUN_ID: ${{ github.run_id }}
+          FIREBASE_WEB_API_KEY: "AIzaSyC2aMdxHD14nMnGiRyf4mSL1ixXdzBoOtE"
         run: npx playwright test --config=playwright.documents-go-live.config.mjs
       - name: Clean up isolated production E2E identities
         if: always() && steps.install-fixture-deps.outcome == 'success'
