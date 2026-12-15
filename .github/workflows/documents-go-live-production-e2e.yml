@@ -47,8 +47,8 @@ jobs:
           changed="$(git diff --name-only "$BASE_SHA" "$EXPECTED_COMMIT")"
           needs_frontend=false
           needs_gateway=false
-          if grep -Eq '^(src/|public/|index.html$|vite.config.js$|package(-lock)?\.json$)' <<< "$changed"; then needs_frontend=true; fi
-          if grep -Eq '^(drive-gateway/|\.github/workflows/(cloudflare-gateway-deploy|cloudflare-production-gateway-no-secret-sync|documents-go-live-production-e2e)\.yml$)' <<< "$changed"; then needs_gateway=true; fi
+          if grep -Eq '^(src/|public/|index.html$|vite.config.js$|package(-lock)?\.json$|\.github/workflows/documents-go-live-production-e2e\.yml$)' <<< "$changed"; then needs_frontend=true; fi
+          if grep -Eq '^(drive-gateway/|\.github/workflows/(cloudflare-gateway-deploy|cloudflare-production-gateway-no-secret-sync)\.yml$)' <<< "$changed"; then needs_gateway=true; fi
           wait_for_workflow() {
             local workflow_name="$1"
             for attempt in $(seq 1 30); do
