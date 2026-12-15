@@ -11,10 +11,14 @@ const storagePath = (kind, documentId, fileName) =>
 const documentMeta = ctx => ctx.documentMeta || ctx.meta;
 const storageReferences = ctx => ctx.storageReferences || createStorageReference({drive:ctx.storage,r2:ctx.r2Storage});
 
+function legacyStorageReference(storage,id) {
+  return storage.hasR2?{provider:"r2",primaryStorageId:String(id)}:{provider:"drive",fileId:String(id)};
+}
 function documentReference(document) {
-  return storageReferences({storageReferences:document.__storageReferences}).normalize(document.storageReference)
+  const storage=document.__storageReferences;
+  return storage.normalize(document.storageReference)
     || (document.fileId ? {provider:"drive",fileId:String(document.fileId)}
-      : document.primaryStorageId ? {provider:"r2",primaryStorageId:String(document.primaryStorageId)} : null);
+      : document.primaryStorageId ? legacyStorageReference(storage,document.primaryStorageId) : null);
 }
 function referencePatch(reference, document) {
   const link=reference.provider==="drive"?"https://drive.google.com/file/d/"+reference.fileId+"/view":null;
@@ -52,7 +56,7 @@ async function stampDocument(request, ctx, user, documentId) {
   const originalReference = document.stampOriginalStorageRef
     ? storage.normalize(document.stampOriginalStorageRef)
     : document.stampOriginalStorageId
-      ? {provider:"r2",primaryStorageId:String(document.stampOriginalStorageId)}
+      ? legacyStorageReference(storage,document.stampOriginalStorageId)
       : reference;
   const originalBytes = await storage.read(originalReference);
   if (!originalBytes) throw new HttpError(502, "The preserved original document bytes are missing.");
@@ -114,7 +118,7 @@ async function removeStamp(ctx, user, documentId) {
   const originalReference=document.stampOriginalStorageRef
     ? storage.normalize(document.stampOriginalStorageRef)
     : document.stampOriginalStorageId
-      ? {provider:"r2",primaryStorageId:String(document.stampOriginalStorageId)}
+      ? legacyStorageReference(storage,document.stampOriginalStorageId)
       : null;
   if(!originalReference||!document.stampOriginalSha256) {
     throw new HttpError(409,"This document has no removable Executive Director stamp.");
@@ -151,8 +155,8 @@ async function cleanupFixture(ctx,user,documentId){
   }
   const refs=[document.storageReference,document.stampOriginalStorageRef,
     document.fileId?{provider:"drive",fileId:document.fileId}:null,
-    document.primaryStorageId?{provider:"r2",primaryStorageId:document.primaryStorageId}:null,
-    document.stampOriginalStorageId?{provider:"r2",primaryStorageId:document.stampOriginalStorageId}:null,
+    document.primaryStorageId?legacyStorageReference(storageReferences(ctx),document.primaryStorageId):null,
+    document.stampOriginalStorageId?legacyStorageReference(storageReferences(ctx),document.stampOriginalStorageId):null,
     ...(Array.isArray(document.archives)?document.archives.map(item=>item?.id?{provider:"drive",fileId:item.id}:null):[])];
   const unique=new Map();
   for(const raw of refs){const ref=storageReferences(ctx).normalize(raw);if(ref)unique.set(ref.provider==="drive"?"drive:"+ref.fileId:"r2:"+ref.primaryStorageId,ref);}
