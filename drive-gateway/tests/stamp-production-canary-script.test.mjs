@@ -20,3 +20,14 @@ test("production stamp canary requires versioned stamp module disabled and Admin
   assert.match(source,/DOC-STAMP-CANARY-/);
   assert.doesNotMatch(source,/ELECTRONIC_STAMP_MODULE_LIVE_ROUTE_FAILED/);
 });
+
+test("production stamp canary uses issued-document PDF and marked lifecycle DOCX fixtures",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const script=fileURLToPath(new URL("../scripts/stamp-production-canary.cjs",import.meta.url));
+ const source=await readFile(script,"utf8");
+ assert.match(source,/api\/document-lifecycle\/issue/);
+ assert.match(source,/api\/document-lifecycle\/attach-issued-pdf/);
+ assert.match(source,/api\/document-lifecycle\/upload/);
+ assert.match(source,/cleanup-stamp-canary-fixtures/);
+ assert.match(source,/x-irpa-access-session/);
+});
