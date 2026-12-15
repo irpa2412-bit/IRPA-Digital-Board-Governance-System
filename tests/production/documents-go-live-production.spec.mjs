@@ -225,7 +225,10 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   const cleanupFailures=[];
   for(const id of [...new Set(created)].reverse()){
    const cleanup=await post(request,"/api/documents/"+id+"/cleanup-fixture",ed.token,edSession,{});
-   if(cleanup.status!==404&&(cleanup.status!==200||cleanup.body.cleaned!==true))cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
+   if(cleanup.status===404){
+    const remaining=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:id});
+    if(remaining.status!==404)cleanupFailures.push(id+": cleanup route unavailable while fixture still exists");
+   }else if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
   }
   await ed.context.close();await board.context.close();await nonEd.context.close();
   expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
