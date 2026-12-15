@@ -53,10 +53,12 @@ test("13-check accounting is 12 API issue types plus DOCUMENT_REGISTER through t
  assert.match(worker,/DOCUMENT_REGISTER/);
 });
 
-test("service worker cache is commit-keyed and immediately activates while deleting prior IRPA shell caches",async()=>{
+test("source service worker has exactly the build placeholder and preserves immediate activation and old-cache deletion",async()=>{
  const sw=await readFile(fileURLToPath(new URL("../../public/sw.js",import.meta.url)),"utf8");
  const vite=await readFile(fileURLToPath(new URL("../../vite.config.js",import.meta.url)),"utf8");
- assert.match(sw,/__IRPA_BUILD_COMMIT__/);
+ assert.match(sw,/const BUILD_KEY="__IRPA_BUILD_COMMIT__";/);
+ assert.equal((sw.match(/const BUILD_KEY=/g)||[]).length,1);
+ assert.doesNotMatch(sw,/const BUILD_KEY="(?!__IRPA_BUILD_COMMIT__")[^"]+";/);
  assert.doesNotMatch(sw,/20261126-refresh-pwa-1/);
  assert.match(sw,/self\.skipWaiting\(\)/);
  assert.match(sw,/self\.clients\.claim\(\)/);
