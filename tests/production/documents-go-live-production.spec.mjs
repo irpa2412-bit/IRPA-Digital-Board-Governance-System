@@ -234,6 +234,8 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:uiId,reason:"Automated production canary cleanup validation."});
   expect(voidResult.status,JSON.stringify(voidResult.body)).toBe(200);
   expect(voidResult.body.issuanceStatus).toBe("VOID");
+  const voidedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:uiId});
+  expect(voidedRecord.body.document.voidReason).toContain("Automated production canary cleanup validation.");
 
   const parallel=await Promise.all(Array.from({length:4},(_,index)=>{
    const type="DOCUMENT_REGISTER",id=canaryId("PARALLEL-"+index);
