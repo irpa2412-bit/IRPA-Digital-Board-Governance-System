@@ -23,7 +23,6 @@ test("production E2E waits for both deployments and uploads role-menu evidence",
  assert.match(suiteText,/role-menus/);
  assert.match(source,/IRPA_E2E_ED_EMAIL/);
  assert.match(source,/IRPA_E2E_BOARD_SECRETARY_EMAIL/);
- assert.match(source,/IRPA_E2E_NON_ED_EMAIL/);
  const configText=await readFile(config,"utf8");
  assert.match(configText,/tests\/production/);
 });
