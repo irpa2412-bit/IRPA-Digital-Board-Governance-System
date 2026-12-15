@@ -85,8 +85,15 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [moduleEnabled,setModuleEnabled]=useState(false);
  useEffect(()=>{
   let active=true;
-  getDocumentIssuanceModuleStatus().then(enabled=>{if(active)setModuleEnabled(enabled)}).catch(()=>{if(active)setModuleEnabled(false)});
-  return()=>{active=false;};
+  const refreshModuleStatus=()=>{
+   getDocumentIssuanceModuleStatus().then(enabled=>{if(active)setModuleEnabled(enabled)}).catch(()=>{if(active)setModuleEnabled(false)});
+  };
+  refreshModuleStatus();
+  // The Documents page mounts behind the portal data gate. Its first status
+  // check can therefore run before a gateway environment exists; retry only
+  // after the gate confirms the user's selected environment.
+  window.addEventListener("irpa:data-environment-changed",refreshModuleStatus);
+  return()=>{active=false;window.removeEventListener("irpa:data-environment-changed",refreshModuleStatus);};
  },[]);
 
  const [voidReason,setVoidReason]=useState("");
