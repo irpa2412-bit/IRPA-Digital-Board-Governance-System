@@ -62,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           for name in IRPA_E2E_ED_EMAIL IRPA_E2E_ED_PASSWORD IRPA_E2E_BOARD_SECRETARY_EMAIL IRPA_E2E_BOARD_SECRETARY_PASSWORD IRPA_E2E_NON_ED_EMAIL IRPA_E2E_NON_ED_PASSWORD; do
-            if [ -z "${!name:-}" ]; then echo "::error::Missing protected production secret $name"; exit 1; fi
+            if [ -z "$(printenv "$name" || true)" ]; then echo "::error::Missing protected production secret $name"; exit 1; fi
           done
       - name: Install isolated Playwright runner and Chromium
         run: |
