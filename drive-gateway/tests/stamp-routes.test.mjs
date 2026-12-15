@@ -163,3 +163,34 @@ test("canary cleanup refuses non-canary IDs and documents not owned by the authe
     assert.ok(await state.storage.get(stored.id));
   }
 });
+
+test("ED can stamp and remove a Drive-issued PDF while preserving the immutable source file",async()=>{
+  const state=setup(ed),original=await pdfFixture();
+  const source=await state.storage.put({path:"issued/DOC-ISSUED-CANARY-1.pdf",bytes:original,contentType:"application/pdf",metadata:{irpaGovernance:true,documentId:"DOC-ISSUED-CANARY-1"}});
+  const image=await state.storage.put({path:"stamp/ed.png",bytes:pngFixture(),contentType:"image/png",metadata:{}});
+  await state.meta.create("stampAssets","executive-director",{storageId:image.id,contentType:"image/png",enabled:true});
+  await state.meta.create("documents","DOC-ISSUED-CANARY-1",{
+    id:"DOC-ISSUED-CANARY-1",status:"WORKING",issuanceStatus:"ISSUED",fixture:true,ownerUid:ed.uid,
+    fileName:"IRPA-issued.pdf",fileId:source.id,fileUrl:"drive://"+source.id,hash:await sha256(original)
+  });
+  const stamped=await request(state.ctx,"/api/documents/DOC-ISSUED-CANARY-1/stamp",{
+    placement:{page:1,x:20,y:20,width:50,height:30}
+  });
+  assert.equal(stamped.status,200);
+  const stampBody=await stamped.json();
+  assert.equal(stampBody.storageProvider,"drive");
+  const stampedRecord=await state.meta.get("documents","DOC-ISSUED-CANARY-1");
+  assert.notEqual(stampedRecord.fileId,source.id);
+  assert.ok(stampedRecord.fileId);
+  assert.ok(stampedRecord.webViewLink.includes(stampedRecord.fileId));
+  assert.deepEqual(await state.storage.get(source.id),original,"the original Drive file must remain untouched");
+  assert.equal(stampedRecord.stampOriginalStorageRef.fileId,source.id);
+  const removed=await request(state.ctx,"/api/documents/DOC-ISSUED-CANARY-1/remove-stamp");
+  assert.equal(removed.status,200);
+  assert.equal((await removed.json()).restoredSha256,await sha256(original));
+  const restored=await state.meta.get("documents","DOC-ISSUED-CANARY-1");
+  assert.equal(restored.fileId,source.id);
+  assert.deepEqual(await state.storage.get(restored.fileId),original);
+  assert.deepEqual(await state.storage.get(source.id),original);
+  assert.equal((await state.meta.list("stampAudit")).length,2);
+});
