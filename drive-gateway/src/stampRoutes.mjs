@@ -101,6 +101,7 @@ async function stampDocument(request, ctx, user, documentId) {
       ...referencePatch(stampedReference,document),
       hash:stampedHash,
       stampOriginalStorageRef:originalReference,
+      stampHistoryStorageRefs:[...(Array.isArray(document.stampHistoryStorageRefs)?document.stampHistoryStorageRefs:[]),stampedReference],
       stampOriginalStorageId:originalReference.provider==="r2"?originalReference.primaryStorageId:(document.legacyPrimaryStorageAlias===true||(!document.fileId&&!document.storageReference&&Boolean(document.primaryStorageId)&&!storage.hasR2)?originalReference.fileId:null),
       stampOriginalSha256:originalHash,
       stampAppliedBy:user.uid,
@@ -160,6 +161,7 @@ async function cleanupFixture(ctx,user,documentId){
     throw new HttpError(403,"Only a marked document-canary fixture may be cleaned up.");
   }
   const refs=[document.storageReference,document.stampOriginalStorageRef,
+    ...(Array.isArray(document.stampHistoryStorageRefs)?document.stampHistoryStorageRefs:[]),
     document.fileId?{provider:"drive",fileId:document.fileId}:null,
     document.primaryStorageId?legacyStorageReference(storageReferences(ctx),document.primaryStorageId):null,
     document.stampOriginalStorageId?legacyStorageReference(storageReferences(ctx),document.stampOriginalStorageId):null,
