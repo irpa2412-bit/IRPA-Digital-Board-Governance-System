@@ -11,4 +11,4 @@ The review draft was composed from the genuine IRPA emblem extracted from the Li
 
 The original DOCX binary could not be copied into this repository through the connected GitHub file interface. This source record preserves its exact filename and SHA-256 for traceability; it does not claim the original DOCX is archived here.
 
-**Approval state: NOT APPROVED.** The review asset is for layout review only. Do not issue production documents or run the real storage migration until the Executive Director's explicit `LETTERHEAD APPROVED` reply.
+**Approval state: APPROVED by the Executive Director on 2026-12-15.** The approved shared letterhead asset is `public/assets/letterhead.svg`. This approval lifts the letterhead review gate; migration and production issuance remain subject to the implementation, dry-run, integrity, and release gates recorded in the go-live report.
