@@ -268,7 +268,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    });
   });
   const uiRoutePatterns=[trialGateway+"/health",trialGateway+"/api/document-lifecycle/issued-register",trialGateway+"/api/document-lifecycle/issue",trialGateway+"/api/document-lifecycle/attach-issued-pdf"];
-  const removeUiRoutes=async()=>{for(const pattern of uiRoutePatterns)await ed.page.unroute(pattern);};
+  const removeUiRoutes=async()=>{await ed.page.unrouteAll({behavior:"wait"});};
   await ed.page.route(trialGateway+"/api/document-lifecycle/attach-issued-pdf",async route=>{
    if(await fulfillUiPreflight(route))return;
    const body=route.request().postDataJSON();
@@ -447,12 +447,15 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
   console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all12TypesPresent:true,registerSeparateFromIssueForm:true,documentRegisterNotIssuable:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
 
-  await ed.page.evaluate(()=>window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Dashboard"})));
-  await expect(ed.page.locator(".topbar h2")).toHaveText("Dashboard",{timeout:30000});
-  await ed.page.evaluate(()=>{
-   window.history.replaceState({},document.title,window.location.pathname+window.location.search+"#/documents/document-register");
-   window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"}));
-  });
+  // Exercise the real deep link on a fresh document load, not replaceState +
+  // a synthetic portal event. The query parameter must remain before the hash.
+  const directRegisterUrl=new URL(ed.page.url());
+  directRegisterUrl.hash="#/documents/document-register";
+  console.log("DOCUMENT_REGISTER_DEEP_LINK_REQUEST="+directRegisterUrl.toString());
+  await ed.page.goto(directRegisterUrl.toString(),{waitUntil:"domcontentloaded"});
+  await expect(ed.page.locator(".sidebar nav")).toBeVisible({timeout:60000});
+  await expect(ed.page.getByRole("dialog",{name:"Select Your Access Authority"})).toHaveCount(0,{timeout:30000});
+  await expect(ed.page.locator(".topbar h2")).toHaveText("Documents Portal",{timeout:60000});
   const directRegisterGate=ed.page.locator('[data-irpa-field-gate="true"]');
   if(await directRegisterGate.count()){
    await expect(directRegisterGate).toBeVisible({timeout:30000});
@@ -463,6 +466,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    await confirm.click();
    await expect(directRegisterGate).toHaveCount(0,{timeout:30000});
   }
+  await logPageDiagnostics(ed.page,"direct-document-register-deep-link-loaded");
   await expect(ed.page.getByRole("heading",{name:"IRPA Issued Document Register"})).toBeVisible({timeout:60000});
   await expect(ed.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
   console.log("DOCUMENT_REGISTER_ROUTE_RESULT="+JSON.stringify({directLink:"#/documents/document-register",registerVisible:true,issuePanelAbsent:true}));

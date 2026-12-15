@@ -106,17 +106,26 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
  const [moduleEnabled,setModuleEnabled]=useState(false);
  useEffect(()=>{
-  let active=true;
+  if(moduleEnabled)return;
+  let active=true,attempts=0,retryTimer=null;
   const refreshModuleStatus=()=>{
-   getDocumentIssuanceModuleStatus().then(enabled=>{if(active)setModuleEnabled(enabled)}).catch(()=>{if(active)setModuleEnabled(false)});
+   let environment="";
+   try{environment=window.sessionStorage.getItem("irpaDataEnvironment")||""}catch{}
+   if(!environment)return;
+   getDocumentIssuanceModuleStatus().then(enabled=>{if(active&&enabled)setModuleEnabled(true)}).catch(()=>{});
   };
+  // Initial route loads can mount this lazy workspace just before the data
+  // gate writes the selected environment. Listen for the gate event and also
+  // retry briefly so a late lazy mount cannot miss that one-shot event.
   refreshModuleStatus();
-  // The Documents page mounts behind the portal data gate. Its first status
-  // check can therefore run before a gateway environment exists; retry only
-  // after the gate confirms the user's selected environment.
   window.addEventListener("irpa:data-environment-changed",refreshModuleStatus);
-  return()=>{active=false;window.removeEventListener("irpa:data-environment-changed",refreshModuleStatus);};
- },[]);
+  retryTimer=window.setInterval(()=>{
+   if(!active||attempts>=12){window.clearInterval(retryTimer);return;}
+   attempts++;
+   refreshModuleStatus();
+  },500);
+  return()=>{active=false;if(retryTimer)window.clearInterval(retryTimer);window.removeEventListener("irpa:data-environment-changed",refreshModuleStatus);};
+ },[moduleEnabled]);
 
  const [voidReason,setVoidReason]=useState("");
  const [registerRows,setRegisterRows]=useState([]);
