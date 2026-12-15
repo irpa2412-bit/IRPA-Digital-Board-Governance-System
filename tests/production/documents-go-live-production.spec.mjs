@@ -106,7 +106,7 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
  return Buffer.from(await pdf.save());
 }
 
-test("production E2E: 13 IRPA document types, role access, register, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
+test("production E2E: 12 issued document types plus Document Register, role access, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
  expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(13);
  const ed=await signIn(browser,request,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director","Executive Director");
  const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
@@ -204,7 +204,16 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
   };
   const edRegister=await enterDocumentsPortal(ed,register.body);
   const edRegisterTable=edRegister.locator("table");
-  for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
+  mkdirSync("test-results/document-register",{recursive:true});
+  await edRegister.screenshot({path:"test-results/document-register/executive-director-register.png"});
+  for(const type of types){
+   await expect(edRegisterTable).toContainText(references[type]);
+   const row=edRegisterTable.locator("tbody tr").filter({hasText:references[type]});
+   await expect(row).toHaveCount(1);
+   const screenshotPath="test-results/document-register/"+type+".png";
+   await row.screenshot({path:screenshotPath});
+   console.log("DOCUMENT_REGISTER_ROW_SCREENSHOT="+type+":"+screenshotPath);
+  }
   const typeFilter=edRegister.getByLabel("Filter by document type");
   await typeFilter.selectOption("CASH_RECEIPT");
   await expect(edRegisterTable).toContainText(references.CASH_RECEIPT);
@@ -223,7 +232,9 @@ test("production E2E: 13 IRPA document types, role access, register, QR, UID, vo
 
   const boardRegisterPanel=await enterDocumentsPortal(board,boardRegister.body);
   const boardRegisterTable=boardRegisterPanel.locator("table");
+  await boardRegisterPanel.screenshot({path:"test-results/document-register/board-secretary-read-only-register.png"});
   for(const type of types)await expect(boardRegisterTable).toContainText(references[type]);
+  console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type:"DOCUMENT_REGISTER",kind:"read-only issued-document register",executiveDirector:"PASS",boardSecretary:"PASS",screenshotArtifacts:["test-results/document-register/executive-director-register.png","test-results/document-register/board-secretary-read-only-register.png"]}));
   await expect(boardRegisterPanel.getByRole("button",{name:"Approve"})).toHaveCount(0);
   await expect(boardRegisterPanel.getByRole("button",{name:"Void"})).toHaveCount(0);
   await expect(board.page.getByRole("heading",{name:"Issue an IRPA Document"})).toHaveCount(0);
