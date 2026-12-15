@@ -23,6 +23,7 @@ test("production E2E runs once per relevant push and waits for both serialized G
  const gatewayMatcher=source.split("\\n").find(line=>line.includes("needs_gateway=true"));
  assert.match(frontendMatcher||"",/documents-go-live-production-e2e/);
  assert.doesNotMatch(gatewayMatcher||"",/documents-go-live-production-e2e/);
+ assert.ok(source.includes("grep -Ev '^drive-gateway/tests/'"));
  const oldGatewayWorkflow=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-gateway-deploy.yml",import.meta.url)),"utf8");
  const noSecretGatewayWorkflow=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-production-gateway-no-secret-sync.yml",import.meta.url)),"utf8");
  assert.ok(oldGatewayWorkflow.includes('"!drive-gateway/tests/**"'));
