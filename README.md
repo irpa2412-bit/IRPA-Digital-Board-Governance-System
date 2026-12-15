@@ -79,3 +79,18 @@ Before production use, verify Firebase Authentication providers, authorized doma
 The controlled repair branch contains the isolated PDF upload/e-signature implementation under `drive-gateway/src/`. Run `cd drive-gateway && npm install && npm test` for the 18-case CI suite. The module remains isolated until adapter and Worker-route integration is explicitly approved.
 <!-- Production deployment trigger: meeting register and participant selector repair, 2026-10-14 -->
 Staging acceptance re-run 2026-10-24.
+
+
+## Institutional document letterhead
+
+The single replaceable A4 letterhead source is `public/assets/letterhead.svg`. Document renderers should consume this shared asset rather than maintaining type-specific copies. The current branch asset is a **review draft**, not approved production stationery.
+
+To replace it with official artwork after approval:
+
+1. Obtain the final approved IRPA letterhead artwork (preferably SVG or a high-resolution transparent PNG) and record its source filename and SHA-256 under `docs/letterhead-source/`.
+2. Preserve the approved logo proportions and institutional contact lines; do not redraw or approximate the emblem.
+3. Replace `public/assets/letterhead.svg` with the approved artwork, retaining the same asset path so every document renderer continues to use one replaceable source.
+4. Render and visually inspect A4 previews for Cash Receipt, Purchase Order, Payment Voucher, and the remaining document types. Check logo/text overlap, watermark contrast, footer placement, and print margins.
+5. Run document-rendering tests and obtain written Executive Director approval before enabling production issuance or running the storage-reference migration.
+
+Never run the real migration or issue production documents using a new letterhead until the explicit approval phrase `LETTERHEAD APPROVED` has been received.
