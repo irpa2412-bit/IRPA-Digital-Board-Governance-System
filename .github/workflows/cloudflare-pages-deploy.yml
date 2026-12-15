@@ -8,6 +8,8 @@ on:
       - "firestore.indexes.json"
       - "storage.rules"
       - "drive-gateway/**"
+      # Editing this workflow intentionally triggers deployment so coordinated Gateway releases share one commit SHA.
+      # The production document E2E gate requires exact Gateway/frontend commit parity.
       # Verification-only workflows, automated tests, and documentation do not ship frontend code.
       - ".github/workflows/*verification*.yml"
       - ".github/workflows/*verify*.yml"
