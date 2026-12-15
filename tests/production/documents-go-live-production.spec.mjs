@@ -40,6 +40,7 @@ async function captureRoleMenu(user,label,role,sessionId){
  },{role,sessionId});
  await user.page.goto(BASE_URL+"/?adminModule=Documents",{waitUntil:"domcontentloaded"});
  await expect(user.page.locator(".topbar h2")).toBeVisible({timeout:45000});
+ await expect(user.page.locator("body")).toContainText(role,{timeout:15000});
  await user.page.screenshot({path:"test-results/role-menus/"+label+".png",fullPage:true});
 }
 async function authoritySession(request,token,role){
