@@ -291,11 +291,8 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   const registerUiPayload={...register.body,documents:canaryRegisterRows,summary:{total:canaryRegisterRows.length,byStatus:Object.fromEntries([...new Set(canaryRegisterRows.map(row=>row.status))].map(status=>[status,canaryRegisterRows.filter(row=>row.status===status).length]))}};
   const boardRegisterUiPayload={...boardRegister.body,documents:boardCanaryRegisterRows,summary:{total:boardCanaryRegisterRows.length,byStatus:Object.fromEntries([...new Set(boardCanaryRegisterRows.map(row=>row.status))].map(status=>[status,boardCanaryRegisterRows.filter(row=>row.status===status).length]))}};
 
-  // The production API register above is the source of truth. Production
-  // TRIAL mode intentionally routes the browser to the isolated staging
-  // Gateway, so feed that verified production response into the UI contract
-  // test rather than mixing production identities with staging storage.
-  const trialGateway="https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev";
+  // The production API register above is the source of truth. The UI contract
+  // fixture below remains isolated from both live production and staging writes.
   const installRegisterUiFixture=async(user,payload)=>{
    await user.page.route(trialGateway+"/health",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})}));
    await user.page.route(trialGateway+"/api/document-lifecycle/issued-register",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload)}));
