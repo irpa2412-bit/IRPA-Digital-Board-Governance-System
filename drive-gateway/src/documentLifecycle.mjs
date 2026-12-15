@@ -410,6 +410,18 @@ export function createDocumentLifecycleRouter(deps) {
       if(!bytes.length)return deps.json({ok:false,error:"Document content is required."},400,deps.corsHeaders(request));
       if(bytes.length>MAX_BYTES)return deps.json({ok:false,error:"Documents must not exceed 10 MB."},400,deps.corsHeaders(request));
       if(!deps.allowedContentTypes.has(contentType))return deps.json({ok:false,error:"The selected file format is not supported."},400,deps.corsHeaders(request));
+      const canaryDocumentId=clean(data.canaryDocumentId);
+      let canaryFixture=false;
+      if(data.canaryDocumentId!==undefined){
+        const authoritySession=typeof deps.getDocumentAuthoritySession==="function"
+          ?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+        if(String(data.canaryDocumentId)!==cleanId(data.canaryDocumentId)||
+          authoritySession?.authorityRole!=="Executive Director"||
+          !/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]+$/.test(canaryDocumentId)){
+          return deps.json({ok:false,error:"Only the selected Executive Director authority may create DOC-*-CANARY-* document fixtures."},403,deps.corsHeaders(request));
+        }
+        canaryFixture=true;
+      }
       const parentDocumentId=cleanId(data.parentDocumentId);
       let parentDocument=null;
       let policy={allowed:false,reason:"Document upload policy could not be verified."};
@@ -429,7 +441,7 @@ export function createDocumentLifecycleRouter(deps) {
       const category=clean(parentDocument?.archiveCategory||data.archiveCategory||"Administrative Documents");
       if(!CLASSIFICATIONS.has(classification)||!ARCHIVE_CATEGORIES.has(category))return deps.json({ok:false,error:"Invalid document archive classification or category."},400,deps.corsHeaders(request));
       if(parentDocument&&((clean(data.classification)&&clean(data.classification)!==classification)||(clean(data.archiveCategory)&&clean(data.archiveCategory)!==category)))return deps.json({ok:false,error:"A translated derivative must retain the source document's classification and archive category."},403,deps.corsHeaders(request));
-      const documentId="LIFE-"+crypto.randomUUID().replace(/-/g,"").slice(0,24);
+      const documentId=canaryFixture?canaryDocumentId:"LIFE-"+crypto.randomUUID().replace(/-/g,"").slice(0,24);
       const reference="IRPA-DOC-"+new Date().getUTCFullYear()+"-"+documentId.slice(-8).toUpperCase();
       const hash=await sha256(bytes);
       const accessToken=await deps.getDriveAccessToken(env);
@@ -452,7 +464,8 @@ export function createDocumentLifecycleRouter(deps) {
           record.translationDerivative=true;
           record.inheritedAccessFromDocumentId=parentDocument.documentId;
         }
-        record.archiveFolderId=archive.folderId;record.archiveUidLink="https://drive.google.com/drive/folders/"+encodeURIComponent(archive.folderId);record.archiveFileWebViewLink=uploaded.webViewLink||null;record.webViewLink=uploaded.webViewLink||null;record.fileUrl=uploaded.id?"drive://"+uploaded.id:null;record.recordOrigin=String(parentDocument?.recordOrigin||data.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION";
+        record.archiveFolderId=archive.folderId;record.archiveUidLink="https://drive.google.com/drive/folders/"+encodeURIComponent(archive.folderId);record.archiveFileWebViewLink=uploaded.webViewLink||null;record.webViewLink=uploaded.webViewLink||null;record.fileUrl=uploaded.id?"drive://"+uploaded.id:null;record.recordOrigin=canaryFixture?"TRIAL":String(parentDocument?.recordOrigin||data.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION";
+        if(canaryFixture){record.fixture=true;record.status="Stored";}
         await commitDocumentAndAudit(deps,env,claims,documentId,record,"UPLOADED",{reference,classification,archiveCategory:category,sha256:hash},{createOnly:true});
       } catch(error) {
         // Institutional document retention is non-destructive: a Drive object created
