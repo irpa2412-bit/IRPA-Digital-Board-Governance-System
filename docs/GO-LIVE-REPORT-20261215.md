@@ -19,7 +19,7 @@
 - `public/assets/letterhead.svg` is the shared A4 asset referenced for the document UI. Its title and description now record approval and the 13-type shared use.
 - `docs/letterhead-source/README.md` records approval date and source provenance.
 - The approved shared asset is intended to be consumed by all 13 document types; an automated 13-type render/use matrix has not yet been executed.
-- The review PDF and three PNG previews remain local review attachments. They have not been committed as repository binary assets in this change. The source DOCX is likewise not committed.
+- The review PDF and three PNG previews remain local review attachments. They have not been committed as base64 text; neither has the source DOCX or extracted `image1.png`. The GitHub connector can create base64 blobs, but this connector session cannot read the local attachment bytes to encode or hash them. The exact blocked files are `docs/letterhead-preview/cash-receipt-preview.png`, `docs/letterhead-preview/purchase-order-preview.png`, `docs/letterhead-preview/payment-voucher-preview.png`, `docs/letterhead-preview/IRPA-letterhead-document-previews-20261215.pdf`, `docs/letterhead-source/A Letter Head Draft.docx`, and `docs/letterhead-source/image1.png`. No replacement or guessed hashes were committed.
 - Byte identity between the extracted emblem and `public/irpa-logo.jpg` has not been established.
 
 ## Stamp module flag
@@ -65,7 +65,13 @@ No migration counts or screenshot artifact paths exist. The PR checks for the la
 - `.github/workflows/cloudflare-production-gateway-no-secret-sync.yml`: set the Wrangler override to `ELECTRONIC_STAMP_MODULE_ENABLED:false`.
 - `docs/letterhead-source/README.md`: record Executive Director approval dated 2026-12-15.
 - `public/assets/letterhead.svg`: remove draft/not-approved wording and mark the shared asset approved.
+- `drive-gateway/scripts/stamp-production-canary.cjs`: revised production flag and ED/non-ED checks.
+- `drive-gateway/tests/stamp-production-canary-script.test.mjs`: canary source contract assertions.
 - `docs/GO-LIVE-REPORT-20261215.md`: this report.
+
+## Connector-blocked file inputs
+
+The binary-to-base64 step is blocked because the connector exposes repository text files and Git objects, not the local bytes of the six review attachments listed above. The required workflow cannot safely verify the MANIFEST hashes or pixel-compare the source emblem until those exact bytes are available to the GitHub connector as base64 input. No retry using another tool was made.
 
 ## Remaining release gates
 
