@@ -197,31 +197,44 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   // Production persistence, download, verification and stamping are asserted
   // independently against the live Gateway above and below.
   const trialGateway="https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev";
+  const uiCorsHeaders={
+   "access-control-allow-origin":"https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev",
+   "access-control-allow-methods":"GET, POST, OPTIONS",
+   "access-control-allow-headers":"Authorization, Content-Type, X-IRPA-Access-Session",
+   "access-control-max-age":"600","vary":"Origin"
+  };
+  const fulfillUiJson=(route,status,payload)=>route.fulfill({
+   status,headers:uiCorsHeaders,contentType:"application/json",body:JSON.stringify(payload)
+  });
+  const fulfillUiPreflight=async route=>{
+   if(route.request().method()!=="OPTIONS")return false;
+   await route.fulfill({status:204,headers:uiCorsHeaders,body:""});
+   return true;
+  };
   const uiFixture={issuePayload:null,pdfBase64:"",pdfSha256:"",documentId:uiId};
-  await ed.page.route(trialGateway+"/health",route=>route.fulfill({
-   status:200,contentType:"application/json",
-   body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})
-  }));
+  await ed.page.route(trialGateway+"/health",route=>fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true}));
   await ed.page.route(trialGateway+"/api/document-lifecycle/issue",async route=>{
+   if(await fulfillUiPreflight(route))return;
    const body=route.request().postDataJSON();
    uiFixture.issuePayload=body;
    const id=String(body.canaryDocumentId||uiId);
    uiFixture.documentId=id;
-   return route.fulfill({status:201,contentType:"application/json",body:JSON.stringify({
+   return fulfillUiJson(route,201,{
     ok:true,documentId:id,reference:"IRPA-UI-FIXTURE-"+process.env.GITHUB_RUN_ID,
     issuedAt:"2026-12-15T00:00:00.000Z",
     verificationUrl:"https://irpa.or.tz/verify?token=UI-FIXTURE-"+process.env.GITHUB_RUN_ID,
     verificationToken:"UI-FIXTURE-"+process.env.GITHUB_RUN_ID
-   })});
+   });
   });
   await ed.page.route(trialGateway+"/api/document-lifecycle/attach-issued-pdf",async route=>{
+   if(await fulfillUiPreflight(route))return;
    const body=route.request().postDataJSON();
    uiFixture.pdfBase64=String(body.base64||"");
    uiFixture.pdfSha256=sha(Buffer.from(uiFixture.pdfBase64,"base64"));
-   return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({
+   return fulfillUiJson(route,200,{
     ok:true,fileId:"ui-fixture-file-"+process.env.GITHUB_RUN_ID,
     sha256:uiFixture.pdfSha256,issuanceStatus:"ISSUED"
-   })});
+   });
   });
   // Use the actual user-facing portal navigator. The source has no separate
   // "Issue document" menu entry: the issue form is rendered as Documents page content.
@@ -294,8 +307,11 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   // The production API register above is the source of truth. The UI contract
   // fixture below remains isolated from both live production and staging writes.
   const installRegisterUiFixture=async(user,payload)=>{
-   await user.page.route(trialGateway+"/health",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})}));
-   await user.page.route(trialGateway+"/api/document-lifecycle/issued-register",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify(payload)}));
+   await user.page.route(trialGateway+"/health",route=>fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true}));
+   await user.page.route(trialGateway+"/api/document-lifecycle/issued-register",async route=>{
+    if(await fulfillUiPreflight(route))return;
+    return fulfillUiJson(route,200,payload);
+   });
   };
   const enterDocumentsPortal=async(user,payload)=>{
    await installRegisterUiFixture(user,payload);
@@ -375,7 +391,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await expect(boardRegisterPanel.getByRole("button",{name:"Void"})).toHaveCount(0);
   console.log("BOARD_SECRETARY_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,readOnly:true}));
 
-  await financeOfficer.page.route(trialGateway+"/health",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true})}));
+  await financeOfficer.page.route(trialGateway+"/health",route=>fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true}));
   await financeOfficer.page.evaluate(()=>window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:"Documents"})));
   await expect(financeOfficer.page.locator(".topbar h2")).toHaveText("Documents Portal",{timeout:45000});
   const financeGate=financeOfficer.page.locator('[data-irpa-field-gate="true"]');
