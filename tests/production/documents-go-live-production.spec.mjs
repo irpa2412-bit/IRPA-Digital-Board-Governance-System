@@ -11,7 +11,7 @@ const RUN=String(process.env.GITHUB_RUN_ID||Date.now()).replace(/[^A-Za-z0-9_-]/
 const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
 const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
 
-async function signIn(browser,request,email,password,label){
+async function signIn(browser,request,email,password,label,authorityRole){
  if(!email||!password)throw new Error("Missing run-scoped production E2E credentials for "+label);
  const context=await browser.newContext({viewport:{width:1440,height:960}});
  const page=await context.newPage();
@@ -19,6 +19,11 @@ async function signIn(browser,request,email,password,label){
  await page.locator('.auth-card input[type="email"]').fill(email);
  await page.locator('.auth-card input[type="password"]').fill(password);
  await page.getByRole("button",{name:"Sign In Securely"}).click();
+ const authorityGate=page.getByRole("dialog",{name:"Select Your Access Authority"});
+ await expect(authorityGate).toBeVisible({timeout:60000});
+ await authorityGate.getByRole("radio",{name:new RegExp(authorityRole)}).click();
+ await authorityGate.getByRole("button",{name:"Enter Authorized Pathway"}).click();
+ await expect(authorityGate).toHaveCount(0,{timeout:60000});
  await expect(page.locator(".topbar h2")).toBeVisible({timeout:60000});
 
  const apiKey=String(process.env.FIREBASE_WEB_API_KEY||"");
@@ -105,8 +110,8 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
 
 test("production E2E: 13 IRPA document types, role access, register, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
  expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(13);
- const ed=await signIn(browser,request,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director");
- const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary");
+ const ed=await signIn(browser,request,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director","Executive Director");
+ const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
  const edSession=await authoritySession(request,ed.token,"Executive Director");
  const boardSession=await authoritySession(request,board.token,"Board Secretary");
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
