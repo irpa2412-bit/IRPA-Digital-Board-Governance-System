@@ -86,7 +86,11 @@ NOT RUN:
 
 A live production GET probe to the Worker hostname also failed at DNS resolution in this execution environment. This is an environment connectivity failure, not evidence of an application HTTP response.
 
-## 6. Commits made on the branch
+## 6. Review pull request
+
+Draft PR #1215 is open against `main`: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1215. It is intentionally draft and not merged. No pull-request workflow runs were returned for the current head commit at the time of this report; merge/deploy is withheld because the secondary deployment workflow and production stamp canary still conflict with the requested OFF state.
+
+## 7. Commits made on the branch
 
 - `874bf83c834d829462b518891f78d477f4a3c977` — initial evidence report.
 - `c9961e3a5c346c736e59a440cdcc5d7f0b1e922b` — shared A4 letterhead review asset.
@@ -97,13 +101,13 @@ A live production GET probe to the Worker hostname also failed at DNS resolution
 - `6bb16cfb3293492d080906e9f2b541e3f8e748db` — README replacement procedure.
 - This report is updated in the current branch after these changes.
 
-## 7. Items requiring human action and exact reason
+## 8. Items requiring human action and exact reason
 
 1. Review the three attached letterhead previews and reply exactly `LETTERHEAD APPROVED` only if the artwork and contact details are correct. This is the explicit gate for the real migration and production issuance using the new asset.
 2. Supply or restore the referenced ILRI letter PDF if its specific artwork/text must be incorporated; it was not available to this execution.
 3. Approve the production PR only after the second deployment workflow and stamp canary are corrected and all required CI checks are green. Current production configuration paths are inconsistent.
 
-## 8. ED hand-back checklist (after code and deployment gates are green)
+## 9. ED hand-back checklist (after code and deployment gates are green)
 
 1. Sign in to production with the verified Executive Director authority.
 2. Open Administrative Profiles & Archives and verify the stored ED stamp image and enabled state.
