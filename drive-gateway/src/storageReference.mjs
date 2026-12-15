@@ -53,7 +53,7 @@ export function createStorageReference({drive,r2}) {
 }
 
 function firestoreValue(value) {
-  if(value===null||value===undefined)return {nullValue:null};
+  if(value===null||value===undefined)return {nullValue:"NULL_VALUE"};
   if(typeof value==="boolean")return {booleanValue:value};
   if(typeof value==="number"&&Number.isInteger(value))return {integerValue:String(value)};
   if(typeof value==="number")return {doubleValue:value};
