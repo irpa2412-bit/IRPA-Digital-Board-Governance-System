@@ -1,7 +1,7 @@
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import {
   createDocumentRequest, assignDocumentRequest, decideDocumentRequest,
-  returnDocumentRequest, resubmitReturnedDocumentRequest
+  returnDocumentRequest, resubmitReturnedDocumentRequest, selectDocumentAuthoriser
 } from "./documentGovernance.mjs";
 
 const clean = value => String(value ?? "").trim();
@@ -28,11 +28,29 @@ export function createDocumentGovernanceRouter(deps) {
     }
     const profile = deps.firestoreDocumentToPlain(resolved.employeeRecord) || {};
     const now = () => Date.now();
-    const verifyEd = async () => {
-      if (typeof deps.verifyDocumentAuthority !== "function") throw Object.assign(new Error("Verified Executive Director authority is not configured."),{status:503,code:"DOCUMENT_AUTHORITY_UNAVAILABLE"});
-      const verified = await deps.verifyDocumentAuthority({request,env,claims,identity,expectedRole:"Executive Director"});
-      if (verified?.verified !== true || clean(verified.authorityRole) !== "Executive Director") throw Object.assign(new Error("A verified Executive Director access-authority session is required."),{status:403,code:"DOCUMENT_ED_APPROVAL_REQUIRED"});
-      return {...identity,authorityRole:"Executive Director",active:true,canAssign:true,authorised:true};
+    const verifyAuthority = async expectedRole => {
+      if (typeof deps.verifyDocumentAuthority !== "function") throw Object.assign(new Error("Verified document authority is not configured."),{status:503,code:"DOCUMENT_AUTHORITY_UNAVAILABLE"});
+      const verified = await deps.verifyDocumentAuthority({request,env,claims,identity,expectedRole});
+      if (verified?.verified !== true || clean(verified.authorityRole) !== expectedRole) throw Object.assign(new Error("A verified "+expectedRole+" access-authority session is required."),{status:403,code:"DOCUMENT_AUTHORITY_REQUIRED"});
+      return {...identity,authorityRole:expectedRole,active:true,canAssign:expectedRole==="Executive Director",authorised:true};
+    };
+    const verifyEd = () => verifyAuthority("Executive Director");
+    const rankedDirectorCandidates = async () => {
+      if (typeof deps.getFirestoreDocumentsByField !== "function" || typeof deps.getFirestoreAdminAccessToken !== "function") return [];
+      const token = await deps.getFirestoreAdminAccessToken(env);
+      const rows = await deps.getFirestoreDocumentsByField(env,"administrativeProfiles","recordType","EMPLOYEE",token,100);
+      return rows.map(row => deps.firestoreDocumentToPlain(row) || {}).map(profile => {
+        const authorityRole = clean(profile.institutionalDesignation || profile.authorityRole || profile.role || profile.position);
+        const status = clean(profile.status || profile.employmentStatus || profile.registrationStatus);
+        return {
+          uid:clean(profile.subjectUid || profile.uid),
+          authorityRole,
+          seniorityRank:profile.seniorityRank,
+          active:["Active","Activated","Registered"].includes(status),
+          availableForDocumentApproval:profile.documentApprovalAvailable !== false,
+          authorised:/director/i.test(authorityRole) && !/board secretary/i.test(authorityRole)
+        };
+      }).filter(candidate => candidate.uid && candidate.authorised);
     };
     const persist = async next => {
       const {id,_v,...patch}=next;
@@ -75,15 +93,22 @@ export function createDocumentGovernanceRouter(deps) {
         }
         if (action === "assign" && request.method === "POST") {
           const actor = await verifyEd();
-          if (record.requesterUid === uid) return deps.json({ok:false,error:"An Executive Director cannot approve or assign their own request. The authorised fallback offices must be configured before this request can be routed.",code:"ED_REQUEST_FALLBACK_UNCONFIGURED"},409,deps.corsHeaders(request));
           if (record.tier === "tier3") return deps.json({ok:false,error:"Tier 3 documents do not require Tier 1/2 Executive Director approval."},409,deps.corsHeaders(request));
-          const next = assignDocumentRequest(record,{actor,assignee:actor,clock:now});
+          let assignee = actor;
+          if (record.requesterUid === uid) {
+            const candidates = await rankedDirectorCandidates();
+            assignee = selectDocumentAuthoriser({requester:actor,candidates});
+            if (!assignee) return deps.json({ok:false,error:"No active, available, ranked director other than the requester is eligible to receive this request.",code:"DOCUMENT_NO_ELIGIBLE_DIRECTOR"},409,deps.corsHeaders(request));
+          }
+          const next = assignDocumentRequest(record,{actor,assignee,clock:now});
           const saved = await persist(next);
           return deps.json({ok:true,request:saved},200,deps.corsHeaders(request));
         }
         if (action === "decision" && request.method === "POST") {
-          const actor = await verifyEd();
           if (record.requesterUid === uid) return deps.json({ok:false,error:"Self-authorisation is prohibited.",code:"DOCUMENT_SELF_AUTHORISATION"},403,deps.corsHeaders(request));
+          if (record.assigneeUid !== uid) return deps.json({ok:false,error:"Only the currently assigned authority may decide this request.",code:"DOCUMENT_TASK_FORBIDDEN"},403,deps.corsHeaders(request));
+          const expectedRole = clean(record.assigneeRole || "Executive Director");
+          const actor = await verifyAuthority(expectedRole);
           const body = await request.json();
           const decision = clean(body.decision).toUpperCase();
           const next = decision === "RETURNED"
