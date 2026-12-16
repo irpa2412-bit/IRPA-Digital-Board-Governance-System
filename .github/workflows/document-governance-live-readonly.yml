@@ -1,0 +1,45 @@
+name: IRPA Stage 2 Live Read-Only Diagnostics
+
+on:
+  push:
+    branches:
+      - feat/document-governance-stage2-20261216
+    paths:
+      - ".github/workflows/document-governance-live-readonly.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: irpa-stage2-live-readonly-diagnostics
+  cancel-in-progress: false
+
+jobs:
+  live-read-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fetch live Gateway health without credentials or writes
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://irpa-google-drive-gateway.irpa-governance.workers.dev/health"
+          status="$(curl --silent --show-error --max-time 20 --output /tmp/gateway-health.json --write-out '%{http_code}' "$url")"
+          echo "Gateway health HTTP status: $status"
+          test "$status" = "200"
+          node <<'NODE'
+          const fs = require("node:fs");
+          const h = JSON.parse(fs.readFileSync("/tmp/gateway-health.json", "utf8"));
+          const required = ["ok", "environment", "commit", "documentIssuanceModuleEnabled",
+            "documentPathwayV2Enabled", "documentPathwayV2Mode", "documentPathwayV2CanaryCount"];
+          const missing = required.filter(k => h[k] === undefined);
+          if (missing.length) throw new Error("LIVE_HEALTH_FIELDS_MISSING_" + missing.join("_"));
+          if (h.ok !== true || h.environment !== "production") throw new Error("LIVE_GATEWAY_NOT_PRODUCTION_HEALTHY");
+          console.log(JSON.stringify({
+            ok: h.ok, environment: h.environment, commit: h.commit,
+            documentIssuanceModuleEnabled: h.documentIssuanceModuleEnabled,
+            documentPathwayV2Enabled: h.documentPathwayV2Enabled,
+            documentPathwayV2Mode: h.documentPathwayV2Mode,
+            documentPathwayV2CanaryCount: h.documentPathwayV2CanaryCount
+          }));
+          NODE
