@@ -662,7 +662,7 @@ const renderedLetterhead=await ed.page.evaluate(async()=>{
  }finally{
   // Do not leave route handlers attached to the page while Playwright closes
   // the test step/context. Ignore already-completed or concurrently removed routes.
-  await Promise.all([ed.page,board.page,financeOfficer.page].map(async page=>{
+  await Promise.all([ed.page,board.page,financeOfficer.page,governanceRequester.page,secondDirector.page].map(async page=>{
    // Drain in-flight callbacks before the test step/context is allowed to end.
    await page.unrouteAll({behavior:"wait"});
    // Then remove any residual handler state without propagating late route errors.
@@ -676,8 +676,11 @@ const renderedLetterhead=await ed.page.evaluate(async()=>{
     if(remaining.status!==404)cleanupFailures.push(id+": cleanup route unavailable while fixture still exists");
    }else if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
   }
+  const governanceCleanup=await post(request,"/api/document-governance/canary-cleanup",ed.token,edSession,{testRunId:RUN});
+  if(governanceCleanup.status!==200||governanceCleanup.body.ok!==true)cleanupFailures.push("Document Governance canary cleanup: HTTP "+governanceCleanup.status);
+  console.log("DOCUMENT_GOVERNANCE_CANARY_CLEANUP="+JSON.stringify(governanceCleanup.body));
   console.log("DOCUMENT_CANARY_CLEANUP="+(cleanupFailures.length?"FAIL":"PASS")+" count="+(created.length-cleanupFailures.length)+" prefix=DOC-GOLIVE-CANARY-");
-  await ed.context.close();await board.context.close();await financeOfficer.context.close();
+  await ed.context.close();await board.context.close();await financeOfficer.context.close();await governanceRequester.context.close();await secondDirector.context.close();
   expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
  }
 });
