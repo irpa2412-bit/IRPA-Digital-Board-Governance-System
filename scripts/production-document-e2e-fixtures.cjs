@@ -16,7 +16,8 @@ const db = getFirestore(app);
 const identities = [
   { key: "ED", uid: "zz-document-e2e-" + RUN_ID + "-ed", email: "zz-document-e2e-" + RUN_ID + "-ed@example.invalid", role: "Executive Director", admin: false },
   { key: "BOARD_SECRETARY", uid: "zz-document-e2e-" + RUN_ID + "-board-secretary", email: "zz-document-e2e-" + RUN_ID + "-board-secretary@example.invalid", role: "Board Secretary", admin: false },
-  { key: "FINANCE_OFFICER", uid: "zz-document-e2e-" + RUN_ID + "-finance-officer", email: "zz-document-e2e-" + RUN_ID + "-finance-officer@example.invalid", role: "Finance Officer", department: "Finance", admin: false }
+  { key: "FINANCE_OFFICER", uid: "zz-document-e2e-" + RUN_ID + "-finance-officer", email: "zz-document-e2e-" + RUN_ID + "-finance-officer@example.invalid", role: "Finance Officer", department: "Finance", admin: false },
+  { key: "PROCUREMENT_MANAGER", uid: "zz-document-e2e-" + RUN_ID + "-procurement-manager", email: "zz-document-e2e-" + RUN_ID + "-procurement-manager@example.invalid", role: "Procurement Manager", department: "Procurement", admin: false }
 ];
 
 function fixtureData(identity) {
@@ -110,11 +111,13 @@ async function main() {
         ["IRPA_E2E_BOARD_SECRETARY_EMAIL", identities[1].email],
         ["IRPA_E2E_BOARD_SECRETARY_PASSWORD", identities[1].password],
         ["IRPA_E2E_FINANCE_OFFICER_EMAIL", identities[2].email],
-        ["IRPA_E2E_FINANCE_OFFICER_PASSWORD", identities[2].password]
+        ["IRPA_E2E_FINANCE_OFFICER_PASSWORD", identities[2].password],
+        ["IRPA_E2E_PROCUREMENT_MANAGER_EMAIL", identities[3].email],
+        ["IRPA_E2E_PROCUREMENT_MANAGER_PASSWORD", identities[3].password]
       ].map(([key, value]) => key + "=" + value).join("\n") + "\n";
       if (!process.env.GITHUB_ENV) throw new Error("GITHUB_ENV_NOT_AVAILABLE");
       fs.appendFileSync(process.env.GITHUB_ENV, env, { mode: 0o600 });
-      console.log("PRODUCTION_DOCUMENT_E2E_FIXTURES=READY; roles=Executive Director,Board Secretary; scope=TRIAL; run=" + RUN_ID);
+      console.log("PRODUCTION_DOCUMENT_E2E_FIXTURES=READY; roles=Executive Director,Board Secretary,Finance Officer,Procurement Manager; scope=TRIAL; run=" + RUN_ID);
       return;
     }
     if (mode === "cleanup") {
