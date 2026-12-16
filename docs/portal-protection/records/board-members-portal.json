@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Board Members Portal"
     ],
-    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope.",
+    "reason": "Owner-authorised Board Members Portal controlled archive inbox presentation change. The archive retrieval workspace is organized into in-progress and completed views with pagination and secure PDF preview, while registered-profile authorization, classification and lifecycle policies remain unchanged.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -14,9 +14,10 @@
       "src/components/SharedDocumentUpload.jsx",
       "src/styles/portal-readability-standard.css",
       "src/firebase/auth.js",
-      "src/styles/tokens.css"
+      "src/styles/tokens.css",
+      "src/components/DocumentRetrievalAccessPoint.jsx"
     ],
-    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility.",
+    "expectedEffect": "Controlled archive records are presented in separate in-progress and completed inboxes, with an all-stages view, ten-record pagination and secure inline PDF review. Existing server-side registered-profile, classification, ownership, role and SHA-256 checks remain authoritative; no archive record or underlying file is changed.",
     "prohibitedChanges": [
       "Do not change another portal's internals.",
       "Do not weaken authentication, signing, invitation, deletion or deployment controls.",
@@ -31,7 +32,8 @@
       "Do not apply this stylesheet to GIS Mapping until its independent ownership contract is reconciled.",
       "Do not weaken portal lock tests, security gates or production deployment controls.",
       "Do not alter portal-specific authorization, permissions, data models or business workflows.",
-      "Do not introduce a synthetic identity or audit fixture into production builds."
+      "Do not introduce a synthetic identity or audit fixture into production builds.",
+      "Do not change Firestore rules, role grants, archive classifications, document lifecycle transitions, stored records or Drive objects."
     ],
     "lockTests": [
       "tests/org-structure-portal-alignment.test.mjs",
@@ -118,7 +120,7 @@
     "affectedPortals": [
       "Board Members Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged.",
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Owner-authorised archive inbox extension: src/components/DocumentRetrievalAccessPoint.jsx; no portal authority or record policy changes.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -130,7 +132,8 @@
       "src/pages/AuthorizationWorkflow.jsx",
       "src/firebase/authorizationWorkflow.js",
       "src/firebase/workflowLinks.js",
-      "src/components/SharedDocumentUpload.jsx"
+      "src/components/SharedDocumentUpload.jsx",
+      "src/components/DocumentRetrievalAccessPoint.jsx"
     ],
     "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.",
     "prohibitedChanges": [
@@ -174,6 +177,17 @@
       "lockTests": [
         "tests/org-structure-portal-alignment.test.mjs",
         "tests/signature-authority-matrix.test.mjs"
+      ]
+    },
+    {
+      "id": "BOARD-ARCHIVE-INBOX-2026-12-16",
+      "createdAt": "2026-12-16T17:28:49Z",
+      "affectedPortals": [
+        "Board Members Portal"
+      ],
+      "reason": "Owner-authorised controlled archive inbox and secure PDF preview presentation update. No access policy, records, rules or archive contents are changed.",
+      "files": [
+        "src/components/DocumentRetrievalAccessPoint.jsx"
       ]
     }
   ],
