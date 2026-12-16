@@ -550,6 +550,7 @@ export function createDocumentLifecycleRouter(deps) {
       const parentDocumentId=cleanId(data.parentDocumentId);
       let parentDocument=null;
       let cashReceiptEvidenceAuthorityRole="";
+      let uploadIdentity=identity;
       let policy={allowed:false,reason:"Document upload policy could not be verified."};
       if(parentDocumentId){
         parentDocument=await getPlainDocument(deps,env,claims,parentDocumentId);
@@ -570,6 +571,9 @@ export function createDocumentLifecycleRouter(deps) {
           if(issuerAuthority){
             const authorityDenied=await requireDocumentAuthority(cashReceiptEvidenceAuthorityRole,"ISSUE","CASH_RECEIPT");
             if(authorityDenied)return authorityDenied;
+            // A verified Cash Receipt issuer may file this evidence type only;
+            // do not persist or grant a general Finance role to the identity.
+            uploadIdentity={...identity,roles:[...new Set([...(identity.roles||[]),"finance"])]};
           }else{
             // Finance Officers may store supporting evidence but cannot issue
             // the receipt. Verify their selected session without applying the
@@ -587,7 +591,7 @@ export function createDocumentLifecycleRouter(deps) {
         // Evidence storage is a Finance-category document upload, not the act
         // of issuing a Cash Receipt. Finance category authorization remains
         // enforced by the active employee's Finance upload role.
-        policy=canUpload(identity,{...data,contentType});
+        policy=canUpload(uploadIdentity,{...data,contentType});
         if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_UPLOAD_FORBIDDEN",requestId},403,deps.corsHeaders(request));
       }
       const classification=clean(parentDocument?.classification||data.classification||"Internal");
@@ -602,7 +606,7 @@ export function createDocumentLifecycleRouter(deps) {
       let uploaded=null;
       try {
         uploaded=await uploadToDrive(deps,env,accessToken,{folderId:archive.folderId,fileName,contentType,bytes,description:{irpaGovernance:true,irpaDocumentLifecycle:true,documentId,reference,stage:"WORKING",ownerUid:parentDocument?.ownerUid||claims.user_id,classification,archiveCategory:category,accessPolicy:parentDocument?.accessPolicy||(classification==="Public"?"PUBLIC":classification==="Internal"?"IRPA_INTERNAL":"CONTROLLED"),authorizedUids:parentDocument?.authorizedUids||[claims.user_id],authorizedRoles:parentDocument?.authorizedRoles||[],authorizedDepartments:parentDocument?.authorizedDepartments||[],parentDocumentId:parentDocument?.documentId||null,translationDerivative:Boolean(parentDocument),sha256:hash}});
-        const record=buildDocumentRecord(identity,{...data,reference,classification,archiveCategory:category,documentType:parentDocument?.documentType||data.documentType,authorizedRoles:parentDocument?.authorizedRoles||data.authorizedRoles,authorizedDepartments:parentDocument?.authorizedDepartments||data.authorizedDepartments,parentDocumentId:parentDocument?.documentId||data.parentDocumentId},{documentId,fileId:uploaded.id,fileName,fileSize:bytes.length,sha256:hash,archivePath:archive.archivePath});
+        const record=buildDocumentRecord(uploadIdentity,{...data,reference,classification,archiveCategory:category,documentType:parentDocument?.documentType||data.documentType,authorizedRoles:parentDocument?.authorizedRoles||data.authorizedRoles,authorizedDepartments:parentDocument?.authorizedDepartments||data.authorizedDepartments,parentDocumentId:parentDocument?.documentId||data.parentDocumentId},{documentId,fileId:uploaded.id,fileName,fileSize:bytes.length,sha256:hash,archivePath:archive.archivePath});
         if(clean(data.documentType)==="CASH_RECEIPT_EVIDENCE"){
           record.authorizedRoles=[...IRPA_CASH_RECEIPT_RECONCILER_ROLES];
           record.authorizedDepartments=["Finance"];
