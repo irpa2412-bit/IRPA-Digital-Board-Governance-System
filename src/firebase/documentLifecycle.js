@@ -29,8 +29,8 @@ export async function hideLifecyclePdfFromProfile(documentId){return post("/api/
 
 
 
-export async function issueIrpaDocument(documentType,fields,canaryDocumentId,governanceRequestId){
- return post("/api/document-lifecycle/issue",{documentType,fields,...(canaryDocumentId?{canaryDocumentId}:{}),...(governanceRequestId?{governanceRequestId}:{})});
+export async function issueIrpaDocument(documentType,fields,canaryDocumentId){
+ return post("/api/document-lifecycle/issue",{documentType,fields,...(canaryDocumentId?{canaryDocumentId}:{})});
 }
 
 export async function attachIssuedIrpaDocumentPdf(documentId,bytes){
