@@ -45,10 +45,11 @@ export function canUpload(identity,{classification="Internal",documentType="Admi
   // with their exact corresponding department; department membership alone never grants access.
   const department=normalize(identity?.department).toLowerCase();
   const hasFinanceAuthority=hasAnyRole(["finance","administrator"])||(roleSet.has("finance officer")&&department==="finance");
+  const hasCashReceiptEvidenceAuthority=t==="CASH_RECEIPT_EVIDENCE"&&hasAnyRole(["executive director","director internal oversight","director of internal oversight","director finance & administration","director finance and administration","director of finance and administration"]);
   const hasResearchAuthority=hasAnyRole(["research","administrator"])||(roleSet.has("research officer")&&department==="research, statistics and knowledge");
   if(c==="Restricted"&&!hasAnyRole(["administrator","restricted","restricted_document_upload"]))return{allowed:false,code:"CATEGORY_RESTRICTED",reason:"Restricted document upload permission is required."};
   if((t==="Administrator"||a==="Administrator Documents")&&!hasAnyRole(["administrator","administrator_document_upload"]))return{allowed:false,code:"CATEGORY_ADMINISTRATOR",reason:"Administrator document upload permission is required."};
-  if(a==="Finance Documents"&&!hasFinanceAuthority)return{allowed:false,code:"CATEGORY_FINANCE",reason:"Finance document upload authority is required."};
+  if(a==="Finance Documents"&&!hasFinanceAuthority&&!hasCashReceiptEvidenceAuthority)return{allowed:false,code:"CATEGORY_FINANCE",reason:"Finance document upload authority is required."};
   if(a==="Procurement Documents"&&!hasAnyRole(["procurement","administrator"]))return{allowed:false,code:"CATEGORY_PROCUREMENT",reason:"Procurement document upload authority is required."};
   if((t==="Research Archive"||a==="Research Documents")&&!hasResearchAuthority)return{allowed:false,code:"CATEGORY_RESEARCH",reason:"Research Archive upload authority is required."};
   return{allowed:true};
