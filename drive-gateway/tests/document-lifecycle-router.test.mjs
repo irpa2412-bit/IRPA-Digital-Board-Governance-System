@@ -684,6 +684,22 @@ test("issued document download reads and verifies R2 primaryStorageId through th
   assert.equal(state.driveReads,0,"R2 retrieval must not call the Drive adapter");
 });
 
+test("verified Cash Receipt issuer may upload Finance evidence but receives no general Finance-category bypass",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],profileOwner:true,authorityRole:"Executive Director"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const evidence=await router(req("/api/document-lifecycle/upload",{canaryDocumentId:"DOC-CANARY-CASH-RECEIPT-EVIDENCE",fileName:"cash-receipt-evidence.pdf",contentType:"application/pdf",base64:btoa("evidence-fixture"),title:"Cash Receipt evidence canary",documentType:"CASH_RECEIPT_EVIDENCE",archiveCategory:"Finance Documents",classification:"Confidential"}),env);
+ assert.equal(evidence.status,201,JSON.stringify(await evidence.clone().json()));
+ const result=await evidence.json();
+ const stored=state.docs[result.documentId].plain;
+ assert.equal(stored.fixture,true);
+ assert.equal(stored.recordOrigin,"TRIAL");
+ assert.equal(stored.uploadedByAuthorityRole,"Executive Director");
+ assert.equal(stored.uploaderAuthorityVerified,true);
+ const ordinary=await router(req("/api/document-lifecycle/upload",{canaryDocumentId:"DOC-CANARY-ORDINARY-FINANCE",fileName:"ordinary-finance.pdf",contentType:"application/pdf",base64:btoa("ordinary-fixture"),title:"Ordinary Finance upload",documentType:"Finance",archiveCategory:"Finance Documents",classification:"Confidential"}),env);
+ assert.equal(ordinary.status,403);
+ assert.equal((await ordinary.json()).code,"CATEGORY_FINANCE");
+ assert.equal(Object.keys(state.docs).length,1,"only the explicitly authorised Cash Receipt evidence upload may be stored");
+});
 test("Executive Director can create only marked DOC-*-CANARY-* lifecycle upload fixtures for stamp verification",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
  const deps=makeDeps(state);
