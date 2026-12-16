@@ -230,49 +230,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   console.log("DOCUMENT_REGISTER_NOT_ISSUABLE_RESULT="+JSON.stringify({status:rejectedRegisterIssue.status,code:rejectedRegisterIssue.body.code}));
   expect(apiIssuedTypes).toHaveLength(documentCheckAccounting.apiIssued);
   expect(types).toHaveLength(documentCheckAccounting.liveIssueCanaries);
-  expect(documentCheckAccounting.protectedEvidenceTypes).toEqual(["CASH_RECEIPT"]);
-  // Cash Receipt evidence must be a genuine stored production record. The
-  // isolated production E2E may create only TRIAL canary evidence, which the
-  // Worker must reject; never manufacture a fake production financial source.
-  const cashEvidenceId=canaryId("CASH_RECEIPT_EVIDENCE");
-  const evidencePdf=await PDFDocument.create();
-  evidencePdf.addPage([595.28,841.89]);
-  const evidenceBytes=Buffer.from(await evidencePdf.save());
-  const evidenceUpload=await post(request,"/api/document-lifecycle/upload",ed.token,edSession,{
-   fileName:"cash-receipt-evidence-canary.pdf",
-   contentType:"application/pdf",
-   base64:evidenceBytes.toString("base64"),
-   title:"Cash Receipt evidence security canary",
-   documentType:"CASH_RECEIPT_EVIDENCE",
-   archiveCategory:"Finance Documents",
-   classification:"Confidential",
-   canaryDocumentId:cashEvidenceId
-  });
-  expect(evidenceUpload.status,JSON.stringify(evidenceUpload.body)).toBe(201);
-  expect(evidenceUpload.body.documentId).toBe(cashEvidenceId);
-  created.push(cashEvidenceId);
-  const cashReceiptFields=valuesFor("CASH_RECEIPT",references);
-  Object.assign(cashReceiptFields,{
-   incomeCategory:"MEMBERSHIP",
-   sourceReference:"CANARY-BANK-"+RUN,
-   evidenceDocumentId:cashEvidenceId,
-   evidenceReference:evidenceUpload.body.reference,
-   evidenceSha256:evidenceUpload.body.sha256,
-   evidenceFileName:"cash-receipt-evidence-canary.pdf",
-   evidenceFileId:evidenceUpload.body.fileId
-  });
-  const rejectedTrialEvidence=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
-   documentType:"CASH_RECEIPT",fields:cashReceiptFields,canaryDocumentId:canaryId("CASH_RECEIPT")
-  });
-  expect(rejectedTrialEvidence.status,JSON.stringify(rejectedTrialEvidence.body)).toBe(409);
-  expect(rejectedTrialEvidence.body.code).toBe("CASH_RECEIPT_EVIDENCE_REQUIRED");
-  console.log("CASH_RECEIPT_EVIDENCE_GUARD_RESULT="+JSON.stringify({status:rejectedTrialEvidence.status,code:rejectedTrialEvidence.body.code,trialEvidenceRejected:true,currency:"TZS"}));
-  const rejectedTrialEvidenceUsd=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
-   documentType:"CASH_RECEIPT",fields:{...cashReceiptFields,currency:"USD"},canaryDocumentId:canaryId("CASH_RECEIPT-USD")
-  });
-  expect(rejectedTrialEvidenceUsd.status,JSON.stringify(rejectedTrialEvidenceUsd.body)).toBe(409);
-  expect(rejectedTrialEvidenceUsd.body.code).toBe("CASH_RECEIPT_EVIDENCE_REQUIRED");
-  console.log("CASH_RECEIPT_EVIDENCE_GUARD_RESULT="+JSON.stringify({status:rejectedTrialEvidenceUsd.status,code:rejectedTrialEvidenceUsd.body.code,trialEvidenceRejected:true,currency:"USD"}));
+  // Cash Receipt is issued directly from payer/payment details; no evidence upload is required.
   for(const type of types){
    const id=canaryId(type);
    const fields=valuesFor(type,references);
