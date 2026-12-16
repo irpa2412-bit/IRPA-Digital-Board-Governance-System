@@ -80,7 +80,7 @@ test("rejection requires reason; reminders and emergency appeals are persisted a
  assert.equal(reminder.status,200);
  const appeal=await x.call("/api/document-governance/requests/"+id+"/appeal","employee-2","Programme Officer","POST",{authorityUid:"appeal-1",reason:"Emergency deadline"});
  assert.equal(appeal.status,200);
- assert.equal(x.notifications.length,1);
+ assert.equal(x.notifications.length,2);
  const timeline=await x.call("/api/document-governance/requests/"+id+"/timeline","employee-2","Programme Officer");
  assert.deepEqual(timeline.body.request.audit.slice(-2).map(e=>e.action),["REMINDER_SENT","EMERGENCY_APPEAL"]);
 });
@@ -110,5 +110,6 @@ test("enforcement switch defaults off; when on Tier 1/2 require matching approve
  assert.equal(await assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"",store:x.store}),null);
  x.env.DOCUMENT_GOVERNANCE_ENFORCED="true";
  await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
+ await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"INVOICE",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
  assert.equal(await assertGovernanceIssue({env:x.env,type:"GOODS_SERVICES_RECEIVED_NOTE",requestId:"",store:x.store}),null);
 });
