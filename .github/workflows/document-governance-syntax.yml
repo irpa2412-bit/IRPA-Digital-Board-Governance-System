@@ -33,3 +33,4 @@ jobs:
           node --check drive-gateway/src/index.js
           node --check drive-gateway/tests/document-governance-routes.test.mjs
           node --check drive-gateway/tests/document-governance-api.test.mjs
+          node --check drive-gateway/tests/document-governance.test.mjs
