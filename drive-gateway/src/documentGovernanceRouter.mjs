@@ -32,7 +32,7 @@ export function createDocumentGovernanceRouter(deps) {
       if (typeof deps.verifyDocumentAuthority !== "function") throw Object.assign(new Error("Verified Executive Director authority is not configured."),{status:503,code:"DOCUMENT_AUTHORITY_UNAVAILABLE"});
       const verified = await deps.verifyDocumentAuthority({request,env,claims,identity,expectedRole:"Executive Director"});
       if (verified?.verified !== true || clean(verified.authorityRole) !== "Executive Director") throw Object.assign(new Error("A verified Executive Director access-authority session is required."),{status:403,code:"DOCUMENT_ED_APPROVAL_REQUIRED"});
-      return {...identity,authorityRole:"Executive Director",active:true,canAssign:true};
+      return {...identity,authorityRole:"Executive Director",active:true,canAssign:true,authorised:true};
     };
     const persist = async next => {
       const {id,...patch}=next;
@@ -55,7 +55,7 @@ export function createDocumentGovernanceRouter(deps) {
       }
       if (path === "/api/document-governance/my-tasks" && request.method === "GET") {
         const requests = await store.list("documentGovernanceRequests");
-        const isEd = clean(identity.authorityRole) === "Executive Director";
+        let isEd = false;\n        if (clean(identity.authorityRole) === "Executive Director") { try { await verifyEd(); isEd = true; } catch {} }
         const tasks = requests.filter(item =>
           item.assigneeUid === uid && item.status === "ASSIGNED" ||
           item.requesterUid === uid && ["REQUESTED","RETURNED","APPROVED","REJECTED","ISSUED"].includes(item.status) ||
