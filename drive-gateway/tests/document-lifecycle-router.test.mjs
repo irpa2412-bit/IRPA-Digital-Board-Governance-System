@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createDocumentLifecycleRouter, buildMultipartBody } from "../src/documentLifecycle.mjs";
-import { documentAuthorizedRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";
+import { documentAuthorizedRolesForType, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES } from "../../src/documents/irpaDocumentTypes.mjs";
 import { resolveActivatedIdentity } from "../src/identityResolver.mjs";
 import { createStorageReference } from "../src/storageReference.mjs";
 import { sha256 } from "../src/stampCore.mjs";
@@ -14,13 +14,15 @@ function makeDeps(state){
     getFirebaseProjectId:()=> "demo-project",
     getDocumentAuthoritySession:async()=>state.authorityRole?({authorityRole:state.authorityRole}):null,
     verifyDocumentAuthority:async({expectedRole})=>{if(state.authorityRole!==expectedRole)throw Object.assign(new Error("The selected access authority does not permit this document action."),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return{verified:true,authorityRole:state.authorityRole};},
-    allowedContentTypes:new Set(["application/pdf","text/plain"]),
-    authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
+    allowedContentTypes:new Set(["application/pdf","text/plain","image/png","image/jpeg"]),
+    authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):state.reconcilerUser?({user_id:"finance-2",email:"finance2@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
     getFirestoreAdminAccessToken:async()=> "worker-admin-token",
     findIrpaDocumentByReference:async(_env,reference)=>state.linkedDocs?.[reference]||(state.linkedDoc?.reference===reference?state.linkedDoc:null),
-    issueIrpaDocument:async(_env,input)=>{state.issueInput=input;return {documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(40),issuedAt:"2026-12-14T00:00:00.000Z"};},
+    issueIrpaDocument:async(_env,input)=>{state.issueInput=input;return {...input.fields,documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(40),issuedAt:"2026-12-14T00:00:00.000Z"};},
+    getCashReceiptOfficialStamp:async()=>({verified:true,stampId:"executive-director",sha256:"b".repeat(64)}),
+    applyCashReceiptOfficialStamp:async({bytes})=>{state.cashReceiptStampApplications=(state.cashReceiptStampApplications||0)+1;return{bytes:new Uint8Array([37,80,68,70,45,49,46,55]),stampId:"executive-director",stampSha256:"b".repeat(64)};},
     verifyIrpaDocument:async(_env,token)=>token==="a".repeat(40)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"ISSUED"}):null,
-    getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
+    getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:["emp-1","finance-2"].includes(claims.user_id)?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
     resolveActivatedIdentity,
     getFirestoreDocument:async(_env,path)=>{
@@ -28,7 +30,7 @@ function makeDeps(state){
       if(path==="signatureProfiles/profile-owner-1")return state.profileOwner?{fields:{status:{stringValue:state.profileOwnerStatus||"Active"},fixture:{booleanValue:true},recordOrigin:{stringValue:"TRIAL"}}}:null;
       if(path==="adminProfiles/emp-1")return null;
       if(path==="members/emp-1")return null;
-      if(path==="employees/emp-1")return {fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}};
+      if(path==="employees/emp-1"||path==="employees/finance-2")return {fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}};
       if(path==="employees/research-1")return {fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}};
       if(path.startsWith("documents/"))return state.docs[path.split("/").pop()]||null;
       if(path.startsWith("signatureEnvelopes/"))return state.envelopes?.[path.split("/").pop()]?{plain:state.envelopes[path.split("/").pop()]}:null;
