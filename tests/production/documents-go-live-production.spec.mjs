@@ -166,6 +166,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
  financeOfficer.failureEvidence=attachFailureDiagnostics(financeOfficer.page);
  const edSession=await authoritySession(request,ed.token,"Executive Director");
  const boardSession=await authoritySession(request,board.token,"Board Secretary");
+  const financeSession=await authoritySession(request,financeOfficer.token,"Finance Officer");
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
  await captureRoleMenu(board,"board-secretary","Board Secretary",boardSession);
  const created=[];
@@ -205,7 +206,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   const evidencePdf=await PDFDocument.create();
   evidencePdf.addPage([595.28,841.89]);
   const evidenceBytes=Buffer.from(await evidencePdf.save());
-  const evidenceUpload=await post(request,"/api/document-lifecycle/upload",ed.token,edSession,{
+  const evidenceUpload=await post(request,"/api/document-lifecycle/upload",financeOfficer.token,financeSession,{
    fileName:"cash-receipt-evidence-canary.pdf",
    contentType:"application/pdf",
    base64:evidenceBytes.toString("base64"),
