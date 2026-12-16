@@ -102,6 +102,7 @@ export default function DocumentRetrievalAccessPoint(){
   const pageSize=10,pageCount=Math.max(1,Math.ceil(visible.length/pageSize));
   const pageRows=visible.slice((page-1)*pageSize,page*pageSize);
   useEffect(()=>setPage(1),[archive,classification,stage,search,inboxView]);
+  useEffect(()=>()=>{if(preview?.url)URL.revokeObjectURL(preview.url)},[preview?.url]);
 
   return <section className="document-retrieval-access-point" aria-label="Controlled document archive retrieval" style={{marginBottom:14}}>
     <div className="panel" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
@@ -164,7 +165,7 @@ export default function DocumentRetrievalAccessPoint(){
               <dt>Updated</dt><dd style={{margin:0}}>{readableDate(item.updatedAt||item.uploadedAt)}</dd>
               <dt>SHA-256</dt><dd style={{margin:0,overflowWrap:"anywhere"}}>{item.sha256||"Not recorded"}</dd>
             </dl>
-            <button type="button" onClick={()=>retrieve(item)} disabled={busy||!item.fileId||!item.documentId}>{busy?"Retrieving…":"Retrieve Document"}</button>
+            <button type="button" onClick={()=>retrieve(item)} disabled={busy||!item.fileId||!item.documentId}>{busy?"Retrieving…":"Review / Retrieve Document"}</button>
           </article>)}
         </div>}
         {visible.length>pageSize&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginTop:12}}><button type="button" className="secondary-button" disabled={page<=1} onClick={()=>setPage(value=>Math.max(1,value-1))}>Previous</button><span>Page {page} / {pageCount}</span><button type="button" className="secondary-button" disabled={page>=pageCount} onClick={()=>setPage(value=>Math.min(pageCount,value+1))}>Next</button></div>}
