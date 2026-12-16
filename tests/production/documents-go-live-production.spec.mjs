@@ -663,6 +663,9 @@ test("production E2E: 12 issued document types plus Document Register, role acce
     if(remaining.status!==404)cleanupFailures.push(id+": cleanup route unavailable while fixture still exists");
    }else if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
   }
+  const governanceCleanup=await post(request,"/api/document-governance/canary-cleanup",ed.token,edSession,{testRunId:RUN});
+  if(governanceCleanup.status!==200||governanceCleanup.body.ok!==true)cleanupFailures.push("Document Governance canary cleanup: HTTP "+governanceCleanup.status);
+  console.log("DOCUMENT_GOVERNANCE_CANARY_CLEANUP="+JSON.stringify(governanceCleanup.body));
   console.log("DOCUMENT_CANARY_CLEANUP="+(cleanupFailures.length?"FAIL":"PASS")+" count="+(created.length-cleanupFailures.length)+" prefix=DOC-GOLIVE-CANARY-");
   await ed.context.close();await board.context.close();await financeOfficer.context.close();await governanceRequester.context.close();await secondDirector.context.close();
   expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
