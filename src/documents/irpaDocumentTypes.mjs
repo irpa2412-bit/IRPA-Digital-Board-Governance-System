@@ -81,7 +81,6 @@ export function documentAuthorizedRolesForType(type){
  if(scope==="ALL_IRPA_USERS")return [];
  if(scope==="FINANCE")return [...FINANCE_AUTHORITY_ROLES];
  if(scope==="FINANCE_DIRECTORS")return [...IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES];
- if(scope==="FINANCE_DIRECTORS")return [...IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES];
  if(scope==="DONOR_INVOICE_SIGNATORY")return [...IRPA_INVOICE_SIGNATORY_ROLES];
  if(scope==="CASH_RECEIPT_DIRECTORATE")return [...IRPA_CASH_RECEIPT_ISSUER_ROLES];
  if(scope==="PROCUREMENT")return [...PROCUREMENT_AUTHORITY_ROLES];
