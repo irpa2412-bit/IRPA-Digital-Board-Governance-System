@@ -278,23 +278,38 @@ export async function resolveAuthenticatedLoginContext(){
 export async function selectAccessAuthoritySession(authorityRole){
  const user=auth.currentUser;if(!user?.uid)throw new Error("Authentication is required.");
  const role=String(authorityRole||"").trim();if(!role)throw new Error("Select your access authority first.");
- const token=await user.getIdToken();let sessionId="";
+ let token=await user.getIdToken();let sessionId="";
  try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
- const send=async id=>fetch(getGoogleDriveGatewayUrl()+"/api/auth/access-authority-session",{
+ const send=async(id,accessToken)=>fetch(getGoogleDriveGatewayUrl()+"/api/auth/access-authority-session",{
   method:"POST",
-  headers:{"Content-Type":"application/json","Authorization":"Bearer "+token,...(id?{"x-irpa-access-session":id}:{})},
-  body:JSON.stringify({authorityRole:role})
+  headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken,...(id?{"x-irpa-access-session":id}:{})},
+  body:JSON.stringify({authorityRole:role}),
+  cache:"no-store",
+  credentials:"omit"
  });
- let response=await send(sessionId);
- let result=await response.json().catch(()=>({}));
+ const readResponse=async response=>response.json().catch(()=>({}));
+ let response=await send(sessionId,token);
+ let result=await readResponse(response);
+ let tokenRefreshed=false;
+ const refreshTokenAndRetry=async()=>{
+  token=await user.getIdToken(true);
+  tokenRefreshed=true;
+  response=await send(sessionId,token);
+  result=await readResponse(response);
+ };
+ if(response.status===401&&result.reasonCode==="AUTHENTICATION_REQUIRED")await refreshTokenAndRetry();
  if(response.status===409&&result.reasonCode==="ACCESS_AUTHORITY_REQUIRED"&&sessionId){
   try{window.sessionStorage.removeItem("irpaAccessAuthoritySessionId")}catch{}
-  sessionId="";response=await send("");result=await response.json().catch(()=>({}));
+  sessionId="";
+  response=await send(sessionId,token);
+  result=await readResponse(response);
+  if(response.status===401&&result.reasonCode==="AUTHENTICATION_REQUIRED"&&!tokenRefreshed)await refreshTokenAndRetry();
  }
  if(!response.ok||result.ok!==true||!result.sessionId||result.session?.authorityRole!==role){
   const code=String(result.reasonCode||"");
   if(code==="AUTHORITY_NOT_HELD")throw new Error("The selected authority is not held by the authenticated account.");
   if(code==="ACCESS_AUTHORITY_REQUIRED")throw new Error("Select your access authority first");
+  if(code==="AUTHENTICATION_REQUIRED")throw new Error("The Gateway rejected the refreshed Firebase sign-in token. Sign out and sign in again.");
   throw new Error(result.error||"The Gateway could not establish the selected access-authority session.");
  }
  try{window.sessionStorage.setItem("irpaAccessAuthoritySessionId",result.sessionId)}catch{}

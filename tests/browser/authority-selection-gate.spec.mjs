@@ -20,8 +20,8 @@ const fixtures = {
   }
 };
 
-async function signIn(page, fixture) {
-  await mockAccessAuthoritySession(page);
+async function signIn(page, fixture, { mockGateway = true } = {}) {
+  if (mockGateway) await mockAccessAuthoritySession(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await page.locator('.auth-card input[type="email"]').fill(fixture.email);
@@ -104,4 +104,71 @@ test("no-role member receives Meeting Portal navigation without a fabricated aut
   await expect(page.locator(".authority-capacity-gate")).toHaveCount(0);
   await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 45000 });
   await openMeetingPortalFromMobileNavigation(page);
+});
+
+
+test("authority selection refreshes a rejected Firebase ID token once before opening the selected pathway", async ({ page }) => {
+  let postAttempts = 0;
+  let session = null;
+  await page.route("**/api/auth/access-authority-session", async route => {
+    const request = route.request();
+    const headers = request.headers();
+    if (!String(headers.authorization || "").startsWith("Bearer ")) {
+      return route.fulfill({
+        status: 401,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: false, error: "Authentication is required.", reasonCode: "AUTHENTICATION_REQUIRED" })
+      });
+    }
+    if (request.method() === "POST") {
+      postAttempts += 1;
+      if (postAttempts === 1) {
+        return route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ ok: false, error: "Authentication is required.", reasonCode: "AUTHENTICATION_REQUIRED" })
+        });
+      }
+      const authorityRole = String(request.postDataJSON()?.authorityRole || "").trim();
+      const sessionId = "fixture-refreshed-session-" + authorityRole.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const token = String(headers.authorization || "").replace(/^Bearer\s+/i, "");
+      const claims = JSON.parse(Buffer.from(token.split(".")[1] || "", "base64url").toString("utf8"));
+      const uid = String(claims.user_id || claims.sub || "").trim();
+      if (!uid) {
+        return route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ ok: false, error: "Authenticated Firebase UID is missing.", reasonCode: "AUTHENTICATION_REQUIRED" })
+        });
+      }
+      session = {
+        uid,
+        sessionId,
+        authorityRole,
+        revision: "fixture-refreshed-revision",
+        selectedAt: "2026-12-16T00:00:00.000Z",
+        expiresAt: "2026-12-16T23:59:59.000Z"
+      };
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, sessionId, session })
+      });
+    }
+    return route.fulfill({
+      status: 409,
+      contentType: "application/json",
+      body: JSON.stringify({ ok: false, error: "Select your access authority first.", reasonCode: "ACCESS_AUTHORITY_REQUIRED" })
+    });
+  });
+
+  await signIn(page, fixtures.single, { mockGateway: false });
+  const gate = page.locator(".authority-capacity-gate");
+  await expect(gate).toBeVisible({ timeout: 45000 });
+  await gate.getByRole("radio", { name: /Executive Director/ }).click();
+  await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
+  await expect(gate).toHaveCount(0);
+  expect(postAttempts).toBe(2);
+  expect(session?.authorityRole).toBe("Executive Director");
+  await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 30000 });
 });

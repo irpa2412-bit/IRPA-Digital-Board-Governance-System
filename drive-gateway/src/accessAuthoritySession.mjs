@@ -14,7 +14,25 @@ export async function readAccessAuthoritySession(env,uid,id,now=Date.now()){
 
 export function createAccessAuthoritySessionRoute({authenticateFirebaseRequest,verifyAuthority,recordAudit,json,corsHeaders,now=()=>new Date()}){
  return async function accessAuthoritySessionRoute(request,env){
-  let claims;try{claims=await authenticateFirebaseRequest(request,env)}catch{return json({ok:false,error:"Authentication is required.",reasonCode:"AUTHENTICATION_REQUIRED"},401,corsHeaders(request))}
+  let claims;
+  try {
+   claims=await authenticateFirebaseRequest(request,env);
+  } catch(error) {
+   const code=String(error?.code||"");
+   let failure;
+   if(code==="NOT_ACTIVATED") {
+    failure={status:403,error:"An active IRPA identity profile is required. Complete account activation or contact IRPA support.",reasonCode:"PORTAL_ACTIVATION_REQUIRED"};
+   } else if(code==="PROFILE_LOOKUP_FAILED") {
+    failure={status:503,error:"The Gateway could not verify the active IRPA identity profile. Retry; if the problem persists, contact IRPA support.",reasonCode:"PROFILE_LOOKUP_FAILED"};
+   } else if(code==="TOKEN_INVALID"||Number(error?.status)===401) {
+    failure={status:401,error:"Authentication is required. Refresh your IRPA sign-in session and retry.",reasonCode:"AUTHENTICATION_REQUIRED"};
+   } else if(Number(error?.status)===403) {
+    failure={status:403,error:"The authenticated account is not permitted to enter this IRPA workspace.",reasonCode:"AUTHENTICATION_FORBIDDEN"};
+   } else {
+    failure={status:503,error:"The Gateway could not complete authenticated identity verification. Retry; if the problem persists, contact IRPA support.",reasonCode:"AUTHENTICATION_VERIFICATION_FAILED"};
+   }
+   return json({ok:false,error:failure.error,reasonCode:failure.reasonCode},failure.status,corsHeaders(request));
+  }
   const uid=String(claims?.user_id||"").trim();if(!uid)return json({ok:false,error:"Authentication is required.",reasonCode:"AUTHENTICATION_REQUIRED"},401,corsHeaders(request));
   const id=String(request.headers.get("x-irpa-access-session")||"").trim();
   if(request.method==="GET"){

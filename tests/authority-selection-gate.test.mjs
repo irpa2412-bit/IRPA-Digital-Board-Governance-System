@@ -48,6 +48,9 @@ test("confirmed authority selection activates the selected role's navigation wit
   const loginReady = app.indexOf("setActiveAuthorityLoginRequired(false);", storedRole);
   assert.ok(storedRole >= 0 && loginReady > storedRole);
   assert.ok(app.includes("const session=await selectAccessAuthoritySession(role);"));
+  assert.ok(app.includes("session?.uid!==user?.uid||session?.authorityRole!==role"),"the server session must be bound to the signed-in account and selected authority");
+  assert.ok(app.includes("<strong>VERIFICATION PENDING</strong>"),"the UI must not claim the pathway is ready before server verification");
+  assert.ok(!app.includes("<strong>PATHWAY READY</strong>"),"a local authority selection must not be presented as a completed server verification");
   assert.ok(app.includes('const authorityProfile=selectedAuthority?{roles:[selectedAuthority],role:selectedAuthority}:null;'));
   assert.ok(app.includes('memberModules(profile,employee,selectedAuthority)'));
   assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator");'));
@@ -68,4 +71,14 @@ test("access gate authority selector import resolves to the exported Gateway ses
   assert.match(app, /import\s*\{[^}]*\bselectAccessAuthoritySession\b[^}]*\}\s*from\s*["']\.\/firebase\/data["']/s);
   assert.match(data, /export async function selectAccessAuthoritySession\s*\(/);
   assert.ok(app.includes("const session=await selectAccessAuthoritySession(role);"));
+});
+
+
+test("authority session retries one rejected Firebase token and keeps activation failures visible",()=>{
+  assert.ok(data.includes("user.getIdToken(true)"),"a 401 must trigger one forced Firebase ID-token refresh");
+  assert.ok(data.includes('response.status===401&&result.reasonCode==="AUTHENTICATION_REQUIRED"'),"the retry must be limited to an authentication 401");
+  assert.ok(data.includes("tokenRefreshed"),"the refreshed token must not be retried repeatedly");
+  assert.ok(data.includes("The Gateway rejected the refreshed Firebase sign-in token."),"a repeated 401 must produce an actionable sign-in message");
+  assert.ok(data.includes('reasonCode==="PORTAL_ACTIVATION_REQUIRED"')===false,"activation status is returned by the Gateway and is not client-relabelled as authentication");
+  assert.ok(app.includes('window.sessionStorage.removeItem("irpaAccessAuthoritySessionId");'),"a new Firebase identity must not inherit the prior authority-session handle");
 });
