@@ -62,7 +62,10 @@ async function dumpRegisterDiagnostics(page,evidence,label,registerPanel){
 }
 async function signIn(browser,request,email,password,label,authorityRole){
  if(!email||!password)throw new Error("Missing run-scoped production E2E credentials for "+label);
- const context=await browser.newContext({viewport:{width:1440,height:960}});
+ // Playwright page.route fixtures below must see every Gateway request. A previously
+ // installed service worker can bypass Playwright routing and send the isolated
+ // TRIAL UI download to the real staging Worker with a production Firebase token.
+ const context=await browser.newContext({viewport:{width:1440,height:960},serviceWorkers:"block"});
  const page=await context.newPage();
  await page.goto(BASE_URL,{waitUntil:"domcontentloaded"});
  await page.locator('.auth-card input[type="email"]').fill(email);
