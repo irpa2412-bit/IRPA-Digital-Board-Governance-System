@@ -472,7 +472,7 @@ test("public QR verification endpoint is read-only and does not require an authe
 });
 
 test("issued PDF is attached to the owner-held record and audited without creating a second document",async()=>{
- const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF"};
+ const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",issuerUid:"emp-1",issuerSignatureVerified:true,officialStampRequired:true,reconciliationStatus:"PENDING",classification:"Confidential",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF"};
  const state={docs:{[document.documentId]:{plain:document}},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
  const bytes=new TextEncoder().encode("%PDF-1.4\\nIRPA PDF");
  const response=await router(req("/api/document-lifecycle/attach-issued-pdf",{documentId:document.documentId,base64:btoa(String.fromCharCode(...bytes))}),env);
@@ -482,6 +482,8 @@ test("issued PDF is attached to the owner-held record and audited without creati
  assert.equal(result.fileId,"drive-upload-1");
  assert.equal(result.status,"WORKING");
  assert.equal(result.issuanceStatus,"ISSUED");
+ assert.equal(result.officialStampApplied,true);
+ assert.equal(state.cashReceiptStampApplications,1);
  assert.equal(state.writes.filter(row=>row.path.startsWith("documents/")).length,1);
  assert.equal(state.docs[document.documentId].plain.fileId,"drive-upload-1");
  assert.equal(state.writes.at(-1).fields.action.stringValue,"DOCUMENT_LIFECYCLE_ISSUED_PDF_ATTACHED");
@@ -522,14 +524,17 @@ test("Finance Officer cannot issue a Cash Receipt",async()=>{
  assert.equal(state.issueInput,undefined);
  assert.equal(state.writes.length,0);
 });
-test("ED, DIO and DFA can each issue Cash Receipts under their own verified authority",async()=>{
+test("ED, DIO and DFA can each issue non-donor Cash Receipts under their own verified authority",async()=>{
  for(const authorityRole of ["Executive Director","Director of Internal Oversight","Director of Finance and Administration"]){
-  const state={docs:{},writes:[],deletedFiles:[],authorityRole,linkedDoc:{documentId:"DFR-1",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",issuanceStatus:"ISSUED"}};
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole};
+  state.docs["evidence-1"]={plain:{documentId:"evidence-1",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"drive-evidence-1",sha256:"a".repeat(64),fileName:"evidence.pdf",status:"WORKING",recordOrigin:"PRODUCTION"}};
   const router=createDocumentLifecycleRouter(makeDeps(state));
-  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant receipt",receivedBy:authorityRole,donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Member",amount:"10",currency:"TZS",paymentMethod:"Cash",sourceReference:"CASH-BOOK-001",incomeCategory:"MEMBERSHIP",purpose:"Membership fee",receivedBy:authorityRole,evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"evidence.pdf"}}),env);
   assert.equal(response.status,201,authorityRole);
   assert.equal(state.issueInput.fields.classification,"Confidential");
   assert.ok(state.issueInput.fields.authorizedRoles.includes(authorityRole));
+  assert.equal(state.issueInput.fields.issuerAuthorityRole,authorityRole);
+  assert.equal(state.issueInput.fields.issuerSignatureVerified,true);
  }
 });
 test("Tier 1 and Tier 2 direct issue remains available when DOCUMENT_GOVERNANCE_ENFORCED is OFF",async()=>{
