@@ -79,9 +79,8 @@ test("Board Secretary is denied requests and receives only read-only board repor
 });
 test("rejection requires reason; reminders and emergency appeals are persisted and notified",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-2",{rights:{INVOICE:true}});
- const created=await x.call("/api/document-governance/requests","employee-2","Programme Officer","POST",{documentType:"INVOICE"});
+ const created=await x.call("/api/document-governance/requests","employee-2","Programme Officer","POST",{documentType:"INVOICE",authorisingOfficerUid:"director-1"});
  const id=created.body.request.id;
- await x.call("/api/document-governance/requests/"+id+"/assign","employee-2","Programme Officer","POST",{assigneeUid:"director-1"});
  const noReason=await x.call("/api/document-governance/requests/"+id+"/reject","director-1","Director Internal Oversight","POST",{});
  assert.equal(noReason.status,400);
  const reminder=await x.call("/api/document-governance/requests/"+id+"/remind","employee-2","Programme Officer","POST",{});
@@ -183,4 +182,12 @@ test("authoriser choices are document-specific and request creation assigns and 
  });
  assert.equal(invalid.status,403);
  assert.equal(invalid.body.code,"INVALID_DOCUMENT_AUTHORISER");
+});
+
+test("non-ED creators must select an eligible officer and non-approval document types cannot enter the request workflow",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true,GOODS_SERVICES_RECEIVED_NOTE:true}});
+ const missing=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER"});
+ assert.equal(missing.status,400);assert.equal(missing.body.code,"DOCUMENT_AUTHORISER_REQUIRED");
+ const direct=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"GOODS_SERVICES_RECEIVED_NOTE",authorisingOfficerUid:"director-1"});
+ assert.equal(direct.status,400);assert.equal(direct.body.code,"DOCUMENT_AUTHORIZATION_NOT_REQUIRED");
 });
