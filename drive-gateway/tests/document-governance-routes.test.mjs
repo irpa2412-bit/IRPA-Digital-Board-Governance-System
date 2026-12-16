@@ -160,3 +160,27 @@ test("authorised inbox separates new unassigned requests from assigned pending t
  const boardDenied=await x.call("/api/document-governance/inbox","board-1","Board Secretary");
  assert.equal(boardDenied.status,403);
 });
+
+test("authoriser choices are document-specific and request creation assigns and alerts the selected officer",async()=>{
+ const x=setup();
+ const invoiceChoices=await x.call("/api/document-governance/authorisers?documentType=INVOICE","employee-1","Programme Officer");
+ assert.equal(invoiceChoices.status,200);
+ assert.deepEqual(invoiceChoices.body.authorisers.map(item=>item.uid),["director-1","director-2"]);
+ const poChoices=await x.call("/api/document-governance/authorisers?documentType=PURCHASE_ORDER","employee-1","Programme Officer");
+ assert.equal(poChoices.status,200);
+ assert.deepEqual(poChoices.body.authorisers.map(item=>item.uid),["director-1"]);
+ await x.store.create("documentRequestRights","employee-1",{rights:{INVOICE:true,PURCHASE_ORDER:true}});
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{
+  documentType:"INVOICE",authorisingOfficerUid:"director-2",details:{amount:"1250",currency:"TZS"}
+ });
+ assert.equal(created.status,201);
+ assert.equal(created.body.request.status,"ASSIGNED");
+ assert.equal(created.body.request.assigneeUid,"director-2");
+ assert.equal(created.body.notificationSent,true);
+ assert.match(x.notifications[0].text,/enquiry details/);
+ const invalid=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{
+  documentType:"PURCHASE_ORDER",authorisingOfficerUid:"director-2",details:{amount:"1250"}
+ });
+ assert.equal(invalid.status,403);
+ assert.equal(invalid.body.code,"INVALID_DOCUMENT_AUTHORISER");
+});
