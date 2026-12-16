@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
-import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES,IRPA_INVOICE_SIGNATORY_ROLES,IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES,IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES} from "./irpaDocumentTypes.mjs";
+import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES,IRPA_INVOICE_SIGNATORY_ROLES,IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES,IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES} from "./irpaDocumentTypes.mjs";
 import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt,listDocumentAuthorisers,createDocumentAuthorisationRequest,getDocumentAuthorisationRequest,listDocumentAuthorisationTasks,decideDocumentAuthorisationRequest} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
@@ -26,9 +26,9 @@ async function loadLetterheadPng(){
  }
 }
 
-const fieldLabel=value=>String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
+const fieldLabel=value=>({funder:"Grantor / Funding Institution",funderAddress:"Grantor Address",grantReference:"Grant / Funding Agreement Reference",fundingAgreementDate:"Funding Agreement Date",fundingPeriod:"Funding Period",fundingMilestone:"Agreed Funding Tranche / Milestone",supplierInvoiceReference:"Supplier Invoice Reference"}[value]||String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase()));
 const moneyField=new Set(["amount","estimatedAmount","taxAmount"]);
-const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]);
+const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate","fundingAgreementDate"]);
 const multiField=new Set(["items","travelDates","inspection","otherIncomeExplanation"]);
 const classificationOptions=["Public","Internal","Confidential","Restricted"];
 const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":key==="incomeCategory"?"MEMBERSHIP":key==="classification"?"Internal":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
@@ -61,7 +61,7 @@ async function renderLetterheadPdf({spec,fields,issued}){
  for(const key of spec.fields){
 
   const value=fields[key]??"";
-  const label=fieldLabel(key);
+  const label=spec.code==="INV"&&key==="amount"?"Agreed funding claim amount":fieldLabel(key);
   const text=Array.isArray(value)?value.join(", "):String(value);
   const lines=text.match(/.{1,90}(?:\s|$)/g)||[text];
   page.drawText(label+":",{x:mm(25),y:contentY,size:9,font:bold,color:ink});
@@ -76,6 +76,25 @@ async function renderLetterheadPdf({spec,fields,issued}){
   page.drawText("Authorised by: "+String(fields.authorisingOfficerName||fields.authorisingOfficerUid||"Verified officer")+" · "+String(fields.authorisingOfficerRole||""),{x:mm(25),y:contentY,size:7.5,font:bold,color:ink,maxWidth:mm(160)});contentY-=mm(4);
   page.drawText("APPROVED · "+(fields.authorisedAt?new Date(fields.authorisedAt).toLocaleString("en-GB"):"Timestamp recorded")+" · Request "+String(fields.authorisationRequestId||""),{x:mm(25),y:contentY,size:6.5,font:regular,color:muted,maxWidth:mm(160)});
   contentY-=mm(2);
+ }
+ if(spec.code==="INV"){
+  const currency=String(fields.currency||"TZS").toUpperCase();
+  const account=IRPA_BANK_PARTICULARS.accounts[currency];
+  if(!account)throw new Error("No IRPA receiving account is configured for "+currency+".");
+  const bankLines=[
+   "PAYMENT DETAILS",
+   "Beneficiary: "+IRPA_BANK_PARTICULARS.beneficiary,
+   "Bank: "+IRPA_BANK_PARTICULARS.bankName+" · "+IRPA_BANK_PARTICULARS.branch,
+   "Branch address: "+IRPA_BANK_PARTICULARS.branchAddress,
+   "Bank address: "+IRPA_BANK_PARTICULARS.bankAddress,
+   currency+" account: "+account+" · SWIFT/BIC: "+IRPA_BANK_PARTICULARS.swift,
+   "Payment reference: "+IRPA_BANK_PARTICULARS.paymentReference
+  ];
+  let bankY=mm(70);
+  for(let i=0;i<bankLines.length;i++){
+   page.drawText(bankLines[i],{x:mm(25),y:bankY,size:i===0?8:6.5,font:i===0||i===1?bold:regular,color:i===0?ink:muted,maxWidth:mm(160)});
+   bankY-=mm(3.7);
+  }
  }
  if(fields.amount!==undefined){
   const words=amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase());
@@ -408,7 +427,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    </section>}
    <div className="form-grid" style={{marginTop:12}}>
     {spec?.fields.map(key=><div className={"form-field "+(multiField.has(key)?"form-field-wide":"")} key={key}>
-     <label>{fieldLabel(key)}</label>
+     <label>{type==="INVOICE"&&key==="amount"?"Agreed funding claim amount":fieldLabel(key)}</label>
      {multiField.has(key)?<textarea rows={3} value={values[key]||""} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked} required/>:key==="currency"?<select value={values[key]||"TZS"} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked}><option value="TZS">TZS — Tanzanian shillings</option><option value="USD">USD — US dollars</option></select>:key==="classification"?<select value={values[key]||"Internal"} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked}>{classificationOptions.map(option=><option key={option} value={option}>{option}</option>)}</select>:
       <input type={dateField.has(key)?"date":moneyField.has(key)?"number":"text"} min={moneyField.has(key)?"0":undefined} step={moneyField.has(key)?"0.01":undefined} value={values[key]||""} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked} required/>}
     </div>)}

@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed} from "../src/documents/irpaDocumentTypes.mjs";
+import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed} from "../src/documents/irpaDocumentTypes.mjs";
 test("fourteen document types have valid type-specific codes and portal assignments",()=>{
  assert.equal(Object.keys(IRPA_DOCUMENT_TYPES).length,14);
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.code,"INV");
+ assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.label,"Grant Funding Invoice");
+ assert.deepEqual(IRPA_DOCUMENT_TYPES.INVOICE.fields,["date","funder","funderAddress","grantReference","fundingAgreementDate","project","fundingPeriod","fundingMilestone","amount","currency","paymentDueDate"]);
  assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE.code,"INV");
  assert.notEqual(IRPA_DOCUMENT_TYPES.INVOICE,IRPA_DOCUMENT_TYPES.DONOR_INVOICE);
  for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){assert.ok(spec.label);assert.ok(spec.fields.length);assert.ok(spec.portal);assert.equal(documentPortalFor(type),spec.portal);}
@@ -15,6 +17,9 @@ test("new procurement request, delivery note and invoice types have their assign
  assert.equal(IRPA_DOCUMENT_TYPES.REQUEST_FOR_QUOTATION.issueScope,"ALL_IRPA_USERS");
  assert.equal(documentPortalFor("DELIVERY_NOTE"),"Procurement Portal");
  assert.equal(documentPortalFor("INVOICE"),"Finance Portfolio");
+ assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.fields.includes("supplier"),false);
+ assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.fields.includes("purchaseOrderReference"),false);
+ assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.fields.includes("deliveryNoteReference"),false);
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.issueScope,"FINANCE_DIRECTORS");
  assert.equal(documentPortalFor("DONOR_INVOICE"),"Documents Portal");
  assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE.issueScope,"DONOR_INVOICE_SIGNATORY");
@@ -82,11 +87,17 @@ test("type-specific references are year-scoped and six-digit sequential identifi
 test("registration and TIN identifiers are the approved institutional tax identifiers",()=>{
  assert.equal(IRPA_REGISTRATION_NUMBER,"00NGO/R/5491");
  assert.equal(IRPA_TIN,"176-519-746");
+ assert.equal(IRPA_BANK_PARTICULARS.bankName,"KCB Bank Tanzania Limited");
+ assert.equal(IRPA_BANK_PARTICULARS.beneficiary,"IMPROVEMENT OF RANGELAND IN PASTORAL AREAS");
+ assert.equal(IRPA_BANK_PARTICULARS.accounts.TZS,"3391631279");
+ assert.equal(IRPA_BANK_PARTICULARS.accounts.USD,"3391631309");
+ assert.equal(IRPA_BANK_PARTICULARS.swift,"KCBLTZTZ");
+ assert.equal(IRPA_BANK_PARTICULARS.intermediaryBank,"");
  for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){assert.equal(spec.registration?IRPA_REGISTRATION_NUMBER:null,spec.registration?"00NGO/R/5491":null);}
 });
 test("procurement, donor-funding and Other Income workflows remain separately classified",()=>{
- assert.deepEqual(IRPA_WORKFLOWS.procurement,["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","INVOICE","PAYMENT_VOUCHER"]);
- assert.deepEqual(IRPA_WORKFLOWS.donorFunding,["DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE"]);
+ assert.deepEqual(IRPA_WORKFLOWS.procurement,["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","PAYMENT_VOUCHER"]);
+ assert.deepEqual(IRPA_WORKFLOWS.donorFunding,["DONOR_INVOICE_FUND_REQUEST","INVOICE","DONOR_INVOICE"]);
   assert.deepEqual(IRPA_WORKFLOWS.otherIncome,["CASH_RECEIPT"]);
 });
 test("amounts render in words for TZS and USD for all amount-bearing IRPA document types",()=>{

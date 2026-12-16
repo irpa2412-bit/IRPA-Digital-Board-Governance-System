@@ -121,7 +121,7 @@ async function post(request,path,token,sessionId,body){
 function valuesFor(type,refs){
  const spec=IRPA_DOCUMENT_TYPES[type],values={};
  for(const field of spec.fields){
-  if(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate","travelDates"].includes(field))values[field]="2026-12-15";
+  if(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate","fundingAgreementDate","travelDates"].includes(field))values[field]="2026-12-15";
   else if(["amount","estimatedAmount","taxAmount","openingBalance","fundsReceived","expenditure","closingBalance"].includes(field))values[field]=1000;
   else if(field==="currency")values[field]=type==="INVOICE"?"USD":"TZS";
   else if(field==="items")values[field]="IRPA canary item";
@@ -132,7 +132,7 @@ function valuesFor(type,refs){
   else if(field==="deliveryNoteReference")values[field]=refs.DELIVERY_NOTE;
   else if(field==="invoiceNumber"&&type==="INVOICE")values[field]="INVOICE";
   else if(field==="goodsReceivedNoteReference")values[field]=refs.GOODS_SERVICES_RECEIVED_NOTE;
-  else if(field==="invoiceReference")values[field]=refs.INVOICE;
+  else if(field==="supplierInvoiceReference")values[field]="SUPPLIER-INVOICE-CANARY";
   else if(field==="donorFundRequestReference")values[field]=refs.DONOR_INVOICE_FUND_REQUEST;
   else if(field==="title")values[field]="IRPA production canary "+type;
   else if(field==="classification")values[field]="Internal";
@@ -268,7 +268,9 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   const invoiceTzsId=canaryId("INVOICE-TZS");
   const invoiceTzsFields=valuesFor("INVOICE",references);
   invoiceTzsFields.currency="TZS";
-  invoiceTzsFields.invoiceNumber="INVOICE";
+  invoiceTzsFields.grantReference="PRODUCTION-CANARY-GRANT-TZS";
+  invoiceTzsFields.funder="IRPA production funding canary";
+  invoiceTzsFields.fundingMilestone="Agreed tranche";
   const invoiceTzs=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
    documentType:"INVOICE",fields:invoiceTzsFields,canaryDocumentId:invoiceTzsId
   });
