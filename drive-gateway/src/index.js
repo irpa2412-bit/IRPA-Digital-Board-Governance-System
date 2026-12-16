@@ -39,6 +39,7 @@ import { normalizeGatewayAuthority, gatewayAuthorityCandidates, resolveGatewayAu
 import { signatureDraftOwnershipAllowed, validateSignatureDraftRecipients } from "./signatureDraftPolicy.mjs";
 import { runCleanup } from "./upload.mjs";
 import { createDocumentLifecycleRouter } from "./documentLifecycle.mjs";
+import { createDocumentGovernanceRouter } from "./documentGovernanceRouter.mjs";
 import { createSharedDocumentPathway } from "./sharedDocumentPathway.mjs";
 import { documentPathwayFlags } from "./documentPathwayFlags.mjs";
 import { resolveActivatedIdentity } from "./identityResolver.mjs";
@@ -105,6 +106,20 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
   const ctx=buildEsignContext({env,verifyUser:async()=>null,sendInvitation:async()=>{},logger:console,driveHelpers:{getDriveAccessToken,driveFetch}});
   return verifyCanonicalSignatureEnvelopeRecord(ctx,envelopeId);
 }
+
+const documentGovernanceRouter = createDocumentGovernanceRouter({
+  authenticateFirebaseRequest, resolveActivatedIdentity, getFirestoreAdminAccessToken,
+  getFirestoreDocument, getInstitutionalProfileForUser, getFirestoreDocumentsByEmail,
+  firestoreDocumentToPlain,
+  resolveGovernanceActor: (resolved, claims) => {
+    const employee = firestoreDocumentToPlain(resolved.employeeRecord) || {};
+    const member = firestoreDocumentToPlain(resolved.memberRecord) || {};
+    const admin = firestoreDocumentToPlain(resolved.adminRecord) || {};
+    const profile = employee.uid ? employee : member.uid ? member : admin;
+    return { uid:String(claims?.user_id || claims?.uid || ""), authorityRole:String(profile.authorityRole || profile.position || profile.role || "Employee") };
+  },
+  json, corsHeaders
+});
 
 const documentLifecycleRouter = createDocumentLifecycleRouter({
   getFirebaseProjectId: env => getFirebaseProjectId(env),
@@ -980,6 +995,9 @@ export default {
         const sharedDocumentResponse = await sharedDocumentPathwayRouter(request, env, pathname);
         if (sharedDocumentResponse) return sharedDocumentResponse;
       }
+
+      const documentGovernanceResponse = await documentGovernanceRouter(request, env);
+      if (documentGovernanceResponse) return documentGovernanceResponse;
 
       if (pathname.startsWith("/api/document-lifecycle/") || pathname.startsWith("/v/")) {
         const lifecycleResponse = await documentLifecycleRouter(request, env);
