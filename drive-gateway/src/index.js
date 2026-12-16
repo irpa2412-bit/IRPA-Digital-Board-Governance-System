@@ -120,7 +120,8 @@ const documentGovernanceRouter = createDocumentGovernanceRouter({
   },
   json, corsHeaders
 });
-\nconst documentLifecycleRouter = createDocumentLifecycleRouter({
+
+const documentLifecycleRouter = createDocumentLifecycleRouter({
   getFirebaseProjectId: env => getFirebaseProjectId(env),
   verifyCanonicalSignatureEnvelope,
   getDocumentAuthoritySession: async ({request,env,identity}) => readAccessAuthoritySession(env,identity.uid,String(request.headers.get("x-irpa-access-session")||"").trim()),
@@ -995,7 +996,10 @@ export default {
         if (sharedDocumentResponse) return sharedDocumentResponse;
       }
 
-      const documentGovernanceResponse = await documentGovernanceRouter(request, env);\n      if (documentGovernanceResponse) return documentGovernanceResponse;\n\n      if (pathname.startsWith("/api/document-lifecycle/") || pathname.startsWith("/v/")) {
+      const documentGovernanceResponse = await documentGovernanceRouter(request, env);
+      if (documentGovernanceResponse) return documentGovernanceResponse;
+
+      if (pathname.startsWith("/api/document-lifecycle/") || pathname.startsWith("/v/")) {
         const lifecycleResponse = await documentLifecycleRouter(request, env);
         if (lifecycleResponse) return lifecycleResponse;
       }
