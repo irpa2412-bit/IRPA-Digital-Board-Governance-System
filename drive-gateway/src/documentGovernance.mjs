@@ -1,6 +1,22 @@
-import { IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, documentGovernanceTier } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, documentGovernanceTier } from "../../src/documents/irpaDocumentTypes.mjs";
 
 export const WITHDRAWAL_DELAY_MS=14*24*60*60*1000;
+export const CASH_RECEIPT_DIRECTORATE_ROLES=Object.freeze(["Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]);
+const normalRole=value=>String(value||"").toLowerCase().replace(/[^a-z]/g,"");
+export function canAccessOfficialDocumentStamp(actor){
+  const role=normalRole(actor?.authorityRole||actor?.role);
+  return Boolean(uid(actor?.uid))&&["executivedirector","administrativesecretary"].includes(role)&&actor?.active!==false;
+}
+export function assertCashReceiptIssueAllowed({actor,signature,officialStamp}={}){
+  const role=String(actor?.authorityRole||actor?.role||"").trim();
+  if(!uid(actor?.uid)||!CASH_RECEIPT_DIRECTORATE_ROLES.some(value=>normalRole(value)===normalRole(role))||actor?.active===false)
+    throw Object.assign(new Error("Cash Receipts may be issued only by the Executive Director, Director of Finance and Administration, or Director of Internal Oversight."),{status:403,code:"CASH_RECEIPT_DIRECTORATE_REQUIRED"});
+  if(signature?.verified!==true||signature?.signerUid!==uid(actor.uid))
+    throw Object.assign(new Error("A verified signature from the issuing director is required."),{status:409,code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"});
+  if(officialStamp?.verified!==true||!uid(officialStamp.stampId))
+    throw Object.assign(new Error("The official IRPA stamp must be applied and verified before issuing a Cash Receipt."),{status:409,code:"CASH_RECEIPT_OFFICIAL_STAMP_REQUIRED"});
+  return true;
+}
 const forbiddenRole=value=>String(value||"").toLowerCase().replace(/[^a-z]/g,"")==="boardsecretary";
 const isED=value=>String(value||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector";
 const uid=value=>String(value||"").trim();
@@ -16,11 +32,11 @@ function append(record,actor,action,details,clock){
   return {...record,audit:[...(record.audit||[]),item],updatedAt:item.createdAt};
 }
 export function employeeCanRequest(profile,type){
-  return Boolean(profile?.active!==false&&profile?.documentRequestRights?.[type]===true&&documentGovernanceTier(type)&&documentGovernanceTier(type)!=="readOnly");
+  return Boolean(profile?.active!==false&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)&&profile?.documentRequestRights?.[type]===true&&documentGovernanceTier(type)&&documentGovernanceTier(type)!=="readOnly");
 }
 export function createDocumentRequest({id,type,requester,profile,details={},clock=Date.now}){
   assertActor(requester);
-  if(!id||!IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type]||!employeeCanRequest(profile,type))throw Object.assign(new Error("This employee is not authorised to request this document type."),{status:403,code:"DOCUMENT_REQUEST_FORBIDDEN"});
+  if(!id||!IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type]||IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)||!employeeCanRequest(profile,type))throw Object.assign(new Error("This employee is not authorised to request this document type."),{status:403,code:"DOCUMENT_REQUEST_FORBIDDEN"});
   const createdAt=stamp(clock),record={id,type,tier:documentGovernanceTier(type),requesterUid:uid(requester.uid),requesterRole:requester.authorityRole||requester.role||"",details:structuredClone(details),status:"REQUESTED",assignments:[],audit:[],createdAt,updatedAt:createdAt};
   return append(record,requester,"REQUESTED",{type,tier:record.tier},clock);
 }
@@ -77,7 +93,8 @@ export function withdrawAndReassignDocumentRequest(record,{actor,nextAssignee,cl
   const withdrawn=append(next,actor,"WITHDRAWN_NO_RESPONSE",{assignmentId:assignments[last].id,previousAssigneeUid:assignments[last].assigneeUid},clock);
   return assignDocumentRequest(withdrawn,{actor,assignee:nextAssignee,clock});
 }
-export function assertDocumentIssueAllowed(type,request){
+export function assertDocumentIssueAllowed(type,request,context={}){
+  if(IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type))return assertCashReceiptIssueAllowed(context);
   const tier=documentGovernanceTier(type);
   if(!tier||tier==="readOnly")throw Object.assign(new Error("Document Register is read-only and cannot be issued."),{status:400,code:"DOCUMENT_REGISTER_NOT_ISSUABLE"});
   if(tier==="tier3")return true;
