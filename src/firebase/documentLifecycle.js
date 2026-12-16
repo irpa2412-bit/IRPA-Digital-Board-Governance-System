@@ -51,6 +51,12 @@ export async function hideLifecyclePdfFromProfile(documentId){return post("/api/
 
 
 
+export async function createDocumentRequest(documentType,details){return post("/api/document-governance/requests",{documentType,details});}
+export async function listDocumentGovernanceTasks(){return post("/api/document-governance/my-tasks",{});}
+export async function assignDocumentGovernanceRequest(requestId){return post("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/assign",{});}
+export async function decideDocumentGovernanceRequest(requestId,decision,reason){return post("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/decision",{decision,reason});}
+export async function resubmitDocumentGovernanceRequest(requestId,details){return post("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/resubmit",{details});}
+
 export async function issueIrpaDocument(documentType,fields,canaryDocumentId){
  return post("/api/document-lifecycle/issue",{documentType,fields,...(canaryDocumentId?{canaryDocumentId}:{})});
 }
