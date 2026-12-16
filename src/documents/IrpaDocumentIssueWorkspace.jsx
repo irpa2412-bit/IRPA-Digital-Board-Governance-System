@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
-import {IRPA_DOCUMENT_TYPES,IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
+import {IRPA_DOCUMENT_TYPES,IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
 import {issueIrpaDocument,createDocumentRequest,listDocumentGovernanceTasks,assignDocumentGovernanceRequest,decideDocumentGovernanceRequest,resubmitDocumentGovernanceRequest,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
@@ -101,7 +101,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const availableEntries=entries.filter(([key,spec])=>{
   const tier=IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[key];
   const rights=employee?.documentRequestRights||profile?.documentRequestRights||{};
-  if(tier==="tier1"||tier==="tier2")return rights[key]===true;
+  if((tier==="tier1"||tier==="tier2")&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(key))return rights[key]===true;
   return spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover);
  });
  const currentUid=String(employee?.uid||profile?.uid||"");
@@ -259,7 +259,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
    const tier=IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type];
-   if(tier==="tier1"||tier==="tier2"){
+   if((tier==="tier1"||tier==="tier2")&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)){
     const result=await createDocumentRequest(type,{...values});
     setMessage("Approval request submitted. Request ID: "+result.request.id+". The Executive Director must approve it before issue.");
     await refreshGovernanceTasks();
@@ -323,7 +323,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     </div>)}
    </div>
    {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
-   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)}>{busy?"Submitting…":(["tier1","tier2"].includes(IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type])?"Submit for Executive Director approval":"Issue document and generate PDF")}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
+   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)}>{busy?"Submitting…":((["tier1","tier2"].includes(IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type])&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type))?"Submit for Executive Director approval":"Issue document and generate PDF")}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
   </form>
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
