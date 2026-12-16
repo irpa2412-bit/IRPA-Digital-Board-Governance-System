@@ -405,6 +405,14 @@ export function createDocumentLifecycleRouter(deps) {
       if(words)fields.amountInWords=words;
       const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null,fixtureDocumentId:fixtureDocumentId||undefined});
       if(governanceRequest){
+        fields.authorisationStatus="APPROVED";
+        fields.authorisationRequestId=governanceRequest.id;
+        fields.authorisingOfficerUid=governanceRequest.assigneeUid;
+        fields.authorisingOfficerName=governanceRequest.assigneeName||governanceRequest.assigneeUid;
+        fields.authorisingOfficerRole=governanceRequest.assigneeRole;
+        fields.authorisedAt=governanceRequest.decidedAt;
+      }
+      if(governanceRequest){
         const governanceStore=createCloudflareGovernanceStore(env);
         const updated=markDocumentRequestIssued(governanceRequest,{actor:{uid:identity.uid,authorityRole:identity.authorityRole||"Executive Director"},documentId:issued.documentId,reference:issued.reference});
         const {id,_v,...patch}=updated;
@@ -412,7 +420,7 @@ export function createDocumentLifecycleRouter(deps) {
         const event=updated.audit.at(-1);
         if(event)await governanceStore.create("documentGovernanceAudit",event.id,event);
       }
-      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus,issuerAuthorityRole:issued.issuerAuthorityRole||null,issuerSignatureVerified:issued.issuerSignatureVerified===true,issuerSignatureVerificationMethod:issued.issuerSignatureVerificationMethod||null,officialStampRequired:issued.officialStampRequired===true,reconciliationStatus:issued.reconciliationStatus||null},201,deps.corsHeaders(request));
+      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus,issuerAuthorityRole:issued.issuerAuthorityRole||null,issuerSignatureVerified:issued.issuerSignatureVerified===true,issuerSignatureVerificationMethod:issued.issuerSignatureVerificationMethod||null,officialStampRequired:issued.officialStampRequired===true,reconciliationStatus:issued.reconciliationStatus||null,authorisation:governanceRequest?{status:"APPROVED",requestId:governanceRequest.id,authorisingOfficerUid:governanceRequest.assigneeUid,authorisingOfficerName:governanceRequest.assigneeName||governanceRequest.assigneeUid,authorisingOfficerRole:governanceRequest.assigneeRole,authorisedAt:governanceRequest.decidedAt}:null},201,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/approve-issued"&&method==="POST"){
