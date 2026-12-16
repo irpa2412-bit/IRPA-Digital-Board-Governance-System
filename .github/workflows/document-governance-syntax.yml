@@ -1,0 +1,36 @@
+name: Document Governance Worker Syntax
+on:
+  pull_request:
+    paths:
+      - "drive-gateway/src/documentGovernance.mjs"
+      - "drive-gateway/src/documentGovernanceRouter.mjs"
+      - "drive-gateway/src/documentLifecycle.mjs"
+      - "drive-gateway/src/index.js"
+      - "drive-gateway/tests/document-governance-*.test.mjs"
+      - ".github/workflows/document-governance-syntax.yml"
+  push:
+    branches: [main]
+    paths:
+      - "drive-gateway/src/documentGovernance.mjs"
+      - "drive-gateway/src/documentGovernanceRouter.mjs"
+      - "drive-gateway/src/documentLifecycle.mjs"
+      - "drive-gateway/src/index.js"
+      - "drive-gateway/tests/document-governance-*.test.mjs"
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check every changed Worker JavaScript file
+        run: |
+          set -euo pipefail
+          node --check drive-gateway/src/documentGovernance.mjs
+          node --check drive-gateway/src/documentGovernanceRouter.mjs
+          node --check drive-gateway/src/documentLifecycle.mjs
+          node --check drive-gateway/src/index.js
+          node --check drive-gateway/tests/document-governance-routes.test.mjs
+          node --check drive-gateway/tests/document-governance-api.test.mjs
+          node --check drive-gateway/tests/document-governance.test.mjs
