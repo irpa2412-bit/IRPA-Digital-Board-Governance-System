@@ -30,7 +30,7 @@ async function seededWorkerFixture(){
 }
 test("12-stamp recovery runs in workerd with stamps on source pages 1 and 3 and returns byte-matching SHA-256",async()=>{
   const fixture=await seededWorkerFixture();
-  const worker=await unstable_dev("tests/workers/emergency-retrieval-worker.mjs",{config:"wrangler.emergency-retrieval.workerd-test.toml",local:true,logLevel:"error",experimental:{disableExperimentalWarning:true}});
+  const worker=await unstable_dev("tests/workers/emergency-retrieval-worker.mjs",{config:"wrangler.emergency-retrieval.workerd-test.toml",local:true,persist:false,logLevel:"error",experimental:{disableExperimentalWarning:true}});
   try{
     const sourceBase64=Buffer.from(fixture.source).toString("base64");
     const response=await worker.fetch("https://worker.test/recovery",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...fixture,sourceBase64})});
