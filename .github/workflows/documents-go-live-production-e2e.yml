@@ -76,6 +76,7 @@ jobs:
           needs_frontend=false
           needs_gateway_no_secret_sync=false
           if grep -Eq '^(src/|public/|index.html$|vite.config.js$|package(-lock)?\.json$)' <<< "$changed"; then needs_frontend=true; fi
+          if grep -Fxq '.github/workflows/cloudflare-pages-deploy.yml' <<< "$changed"; then needs_frontend=true; fi
           # Match the production Gateway deploy workflows' exact runtime/config path filters.
           # Test, documentation and deployment-workflow-only edits must never wait
           # for a Worker deployment that GitHub will not start.

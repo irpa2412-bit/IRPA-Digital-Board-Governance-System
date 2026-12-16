@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync,writeFileSync } from "node:fs";
 import crypto from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { IRPA_DOCUMENT_TYPES, amountInWords } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_TIN } from "../../src/documents/irpaDocumentTypes.mjs";
 import { encodeQrMatrix } from "../../src/documents/qrCode.mjs";
 
 const BASE_URL=String(process.env.PRODUCTION_APP_URL||"https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev").replace(/\/+$/,"");
@@ -151,6 +151,7 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
  sheet.drawText("Reference: "+reference,{x:42,y:662,size:10,font});
  sheet.drawText("Document UID: "+documentId,{x:42,y:644,size:9,font});
  if(amountInWords)sheet.drawText("Amount in words: "+amountInWords,{x:42,y:624,size:9,font,maxWidth:480});
+ if(documentId.includes("-INVOICE"))sheet.drawText("TIN: "+IRPA_TIN,{x:42,y:604,size:9,font});
  const matrix=encodeQrMatrix(verificationUrl),cell=2.2,total=matrix.length*cell;
  for(let y=0;y<matrix.length;y++)for(let x=0;x<matrix[y].length;x++)if(matrix[y][x]){
   sheet.drawRectangle({x:470+x*cell,y:36+(matrix.length-1-y)*cell,width:cell,height:cell,color:rgb(0,0,0)});
@@ -177,7 +178,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
  const created=[];
  // Reconcile only explicitly marked fixtures from the known prior production E2E runs.
  // Never delete these records: void each still-issued fixture with an audit reason.
- const priorRunIds=["49841882911","49846046999","49848515796","49850940970"];
+ const priorRunIds=["9841882911","9846046999","9848515796","9850940970","9857341091"]; // last 10 digits used by canaryId()
  const priorRegister=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
  expect(priorRegister.status,JSON.stringify(priorRegister.body)).toBe(200);
  const priorFixtureResults=[];
@@ -290,6 +291,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    results[type]=issued.body;
    const words=fields.amount!==undefined?amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase()):null;
    const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,words);
+   if(type==="INVOICE"){mkdirSync("test-results/invoices",{recursive:true});writeFileSync("test-results/invoices/invoice-usd-"+id+".pdf",pdf);}
    expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
    const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",issuer.token,issuerSession,{documentId:id,base64:pdf.toString("base64")});
    expect(attached.status,JSON.stringify(attached.body)).toBe(200);
@@ -317,6 +319,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(invoiceTzs.body.amountInWords).toMatch(/one thousand Tanzanian shillings/i);
   created.push(invoiceTzsId);
   const invoiceTzsPdf=await renderPdf(ed.page,letterheadPng,invoiceTzs.body.verificationUrl,invoiceTzsId,invoiceTzs.body.reference,invoiceTzs.body.amountInWords);
+  mkdirSync("test-results/invoices",{recursive:true});writeFileSync("test-results/invoices/invoice-tzs-"+invoiceTzsId+".pdf",invoiceTzsPdf);
   expect(invoiceTzsPdf.subarray(0,5).toString()).toBe("%PDF-");
   const invoiceTzsAttached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,edSession,{documentId:invoiceTzsId,base64:invoiceTzsPdf.toString("base64")});
   expect(invoiceTzsAttached.status,JSON.stringify(invoiceTzsAttached.body)).toBe(200);
@@ -431,6 +434,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    await logPageDiagnostics(ed.page,"navigation-failure-handler");
    await dumpFailureEvidence(ed.page,edFailureEvidence,"documents-portal-navigation");
    await removeUiRoutes();
+   console.error("PRODUCTION_DOCUMENT_E2E_PRIMARY_FAILURE="+String(error?.stack||error));
    throw error;
   }
   const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
@@ -694,6 +698,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:invoiceTzsId,reason:"Automated production canary cleanup validation."});
   expect(voidResult.status,JSON.stringify(voidResult.body)).toBe(200);
   expect(voidResult.body.issuanceStatus).toBe("VOID");
+  console.log("VOID_RESULT="+JSON.stringify({documentId:invoiceTzsId,status:voidResult.status,issuanceStatus:voidResult.body.issuanceStatus,reason:"Automated production canary cleanup validation."}));
   const voidedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:invoiceTzsId});
   expect(voidedRecord.body.document.voidReason).toContain("Automated production canary cleanup validation.");
 
@@ -720,9 +725,6 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   // Do not leave route handlers attached to the page while Playwright closes
   // the test step/context. Ignore already-completed or concurrently removed routes.
   await Promise.all([ed.page,board.page,financeOfficer.page].map(async page=>{
-   // Drain in-flight callbacks before the test step/context is allowed to end.
-   await page.unrouteAll({behavior:"wait"});
-   // Then remove any residual handler state without propagating late route errors.
    await page.unrouteAll({behavior:"ignoreErrors"});
   }));
   const cleanupFailures=[],voidedIds=[],removedEvidenceIds=[];
