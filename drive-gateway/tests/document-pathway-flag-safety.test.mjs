@@ -100,7 +100,7 @@ test("production Gateway deployment uses read-only exact-commit health instead o
   assert.ok(canaryWorkflow.includes("canary_count == '1'"));
   assert.ok(noSecretSync.includes("Verify read-only production health and exact deployed commit"));
   assert.ok(noSecretSync.includes("READ_ONLY_PRODUCTION_HEALTH_OR_EXACT_COMMIT_MISMATCH"));
-  assert.ok(noSecretSync.includes("h.commit === process.env.EXPECTED_COMMIT"));
+  assert.ok(noSecretSync.includes("h.commit !== process.env.EXPECTED_COMMIT"));
   assert.ok(noSecretSync.includes('h.documentPathwayV2Mode !== "all-users"'));
   assert.ok(noSecretSync.includes("h.documentPathwayV2CanaryCount !== 0"));
   assert.ok(!noSecretSync.includes("id: document-fixture-canary"));
