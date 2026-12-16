@@ -72,6 +72,15 @@ async function renderLetterheadPdf({spec,fields,issued}){
   contentY-=mm(2);
   if(contentY<mm(40))throw new Error("The form content exceeds the one-page letterhead layout; shorten the long text fields and issue again.");
  }
+ if(fields.authorisationStatus==="APPROVED"){
+  contentY-=mm(2);
+  if(contentY<mm(55))throw new Error("The form content and authorisation record exceed the one-page letterhead layout; shorten the long text fields and issue again.");
+  page.drawText("AUTHORISATION RECORD",{x:mm(25),y:contentY,size:8,font:bold,color:ink});contentY-=mm(4);
+  page.drawText("Authorising officer: "+String(fields.authorisingOfficerName||fields.authorisingOfficerUid||"Verified officer")+" · "+String(fields.authorisingOfficerRole||""),{x:mm(25),y:contentY,size:8,font:bold,color:ink,maxWidth:mm(160)});contentY-=mm(4);
+  page.drawText("Decision: APPROVED · "+(fields.authorisedAt?new Date(fields.authorisedAt).toLocaleString("en-GB"):"Timestamp recorded"),{x:mm(25),y:contentY,size:7,font:regular,color:muted,maxWidth:mm(160)});contentY-=mm(4);
+  page.drawText("Governance request: "+String(fields.authorisationRequestId||""),{x:mm(25),y:contentY,size:7,font:regular,color:muted,maxWidth:mm(160)});
+  contentY-=mm(3);
+ }
  if(fields.amount!==undefined){
   const words=amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase());
   page.drawText("Amount in words: "+words,{x:mm(25),y:Math.max(mm(34),y-mm(2)),size:9,font:bold,color:ink,maxWidth:mm(160)});
@@ -357,7 +366,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     approvedRequestId=governanceRequest.id;
    }
    const result=await issueIrpaDocument(type,fields,canaryDocumentId,approvedRequestId);
-   const pending={result,spec,fields};
+   const authorisationFields=result.authorisation?{authorisationStatus:result.authorisation.status,authorisationRequestId:result.authorisation.requestId,authorisingOfficerUid:result.authorisation.authorisingOfficerUid,authorisingOfficerName:result.authorisation.authorisingOfficerName,authorisingOfficerRole:result.authorisation.authorisingOfficerRole,authorisedAt:result.authorisation.authorisedAt}:{};
+   const pending={result,spec,fields:{...fields,...authorisationFields}};
    setPendingIssue(pending);
    await archivePending(pending);
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
@@ -435,6 +445,6 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {pendingIssue&&<div className="auth-message" style={{marginTop:10}}><strong>PDF archive pending</strong><p>Reference: {pendingIssue.result.reference}. The number is reserved and the record is not marked issued until the PDF is archived.</p><button type="button" disabled={busy} onClick={()=>archivePending(pendingIssue)}>{busy?"Archiving…":"Retry PDF archive"}</button></div>}
-  {issued&&<div className="auth-message" style={{marginTop:10}}><strong>Issued record</strong><p>Reference: {issued.reference}</p><p>Status: {issued.status}</p><p>Verification URL: {issued.verificationUrl}</p><p>Approval: {issued.approvalStatus||"PENDING"}</p>{issued.status!=="VOID"&&<div className="form-actions"><button type="button" disabled={busy||issued.approvalStatus==="APPROVED"} onClick={approveIssued}>{busy?"Saving…":"Approve document"}</button><input aria-label="Reason for voiding document" value={voidReason} onChange={event=>setVoidReason(event.target.value)} placeholder="Reason required to void" /><button type="button" disabled={busy||!voidReason.trim()} onClick={voidIssued}>Void document</button></div>}</div>}
+  {issued&&<div className="auth-message" style={{marginTop:10}}><strong>Issued record</strong><p>Reference: {issued.reference}</p><p>Status: {issued.status}</p><p>Verification URL: {issued.verificationUrl}</p><p>Approval: {issued.approvalStatus||"PENDING"}</p>{issued.authorisation&&<><p>Authorising officer: {issued.authorisation.authorisingOfficerName} — {issued.authorisation.authorisingOfficerRole}</p><p>Authorised at: {issued.authorisation.authorisedAt?new Date(issued.authorisation.authorisedAt).toLocaleString("en-GB"):"Recorded"}</p></>}{issued.status!=="VOID"&&<div className="form-actions"><button type="button" disabled={busy||issued.approvalStatus==="APPROVED"} onClick={approveIssued}>{busy?"Saving…":"Approve document"}</button><input aria-label="Reason for voiding document" value={voidReason} onChange={event=>setVoidReason(event.target.value)} placeholder="Reason required to void" /><button type="button" disabled={busy||!voidReason.trim()} onClick={voidIssued}>Void document</button></div>}</div>}
  </section>}</>;
 }
