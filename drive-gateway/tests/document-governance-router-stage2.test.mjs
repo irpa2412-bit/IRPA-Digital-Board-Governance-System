@@ -71,8 +71,11 @@ test("Gateway rejects self-approval and Board Secretary approval",async()=>{
  const created=await router(req("/api/document-governance/requests","POST",{documentType:"PAYMENT_VOUCHER",details:{amount:100}}),env);
  const requestId=(await created.json()).request.id;
  state.authority="Executive Director";
- const self=await router(req("/api/document-governance/requests/"+requestId+"/assign","POST",{},"employee-1"),env);
- assert.equal(self.status,403);
+ const edCreated=await router(req("/api/document-governance/requests","POST",{documentType:"PAYMENT_VOUCHER",details:{amount:200}},"ed-1"),env);
+ const edRequestId=(await edCreated.json()).request.id;
+ const self=await router(req("/api/document-governance/requests/"+edRequestId+"/assign","POST",{},"ed-1"),env);
+ assert.equal(self.status,409);
+ assert.equal((await self.json()).code,"ED_REQUEST_FALLBACK_UNCONFIGURED");
  const board=await router(req("/api/document-governance/requests/"+requestId+"/decision","POST",{decision:"APPROVED"},"board-secretary"),env);
  assert.equal(board.status,403);
 });
