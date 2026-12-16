@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
-import {IRPA_DOCUMENT_TYPES,IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,createDocumentRequest,listDocumentGovernanceTasks,assignDocumentGovernanceRequest,decideDocumentGovernanceRequest,resubmitDocumentGovernanceRequest,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus} from "../firebase/documentLifecycle";
+import {IRPA_DOCUMENT_TYPES,IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
+import {issueIrpaDocument,createDocumentRequest,listDocumentGovernanceTasks,assignDocumentGovernanceRequest,decideDocumentGovernanceRequest,resubmitDocumentGovernanceRequest,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
 const mm=value=>value*72/25.4;
@@ -32,6 +32,8 @@ const moneyField=new Set(["amount","estimatedAmount","taxAmount"]);
 const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]);
 const multiField=new Set(["items","travelDates","inspection"]);
 const classificationOptions=["Public","Internal","Confidential","Restricted"];
+const cashReceiptHiddenFields=new Set(["evidenceDocumentId","evidenceReference","evidenceSha256","evidenceFileName"]);
+const cashReceiptPaymentMethods=["Cash","Bank transfer","Mobile money","Cheque","Other"];
 const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":key==="classification"?"Internal":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
 
 async function renderLetterheadPdf({spec,fields,issued}){
@@ -61,7 +63,7 @@ async function renderLetterheadPdf({spec,fields,issued}){
  }
  page.drawText("Scan to verify",{x:qrOriginX,y:mm(210),size:6,font:bold,color:muted});
  let y=mm(210);
- for(const key of spec.fields){
+ for(const key of spec.fields.filter(key=>!cashReceiptHiddenFields.has(key)&&(key!=="otherIncomeExplanation"||fields.incomeCategory==="OTHER_NON_DONOR"))){
   const value=fields[key]??"";
   const label=fieldLabel(key);
   const text=Array.isArray(value)?value.join(", "):String(value);
@@ -96,12 +98,14 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const procurementRoles=["Procurement Officer","Procurement Manager","Procurement Team Member","Executive Director"];
  const procurementApproverRoles=["Procurement Manager","Executive Director","Director Livestock","Livestock Director","Director Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director Human Resources","Director Outreach","Director Community Development","Director Environment","Director Operations","Outreach Director","Community Development Director","Environment Director"];
  const isFinanceAuthority=financeRoles.includes(activeAuthority);
+ const isCashReceiptIssuer=IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(activeAuthority);
  const isProcurementAuthority=procurementRoles.includes(activeAuthority);
  const isProcurementApprover=procurementApproverRoles.includes(activeAuthority);
  const availableEntries=entries.filter(([key,spec])=>{
   const tier=IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[key];
   const rights=employee?.documentRequestRights||profile?.documentRequestRights||{};
   if((tier==="tier1"||tier==="tier2")&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(key))return rights[key]===true;
+  if(key==="CASH_RECEIPT")return isCashReceiptIssuer;
   return spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover);
  });
  const currentUid=String(employee?.uid||profile?.uid||"");
@@ -109,6 +113,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [type,setType]=useState(()=>requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||""));
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
+ const [cashReceiptEvidence,setCashReceiptEvidence]=useState(null);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
  const [moduleEnabled,setModuleEnabled]=useState(false),[moduleStatusError,setModuleStatusError]=useState("");
  useEffect(()=>{
@@ -164,7 +169,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  },[canViewRegister]);
 
  useEffect(()=>{if(availableEntries.length&&!availableEntries.some(([key])=>key===type)){const next=availableEntries[0][0];setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setPendingIssue(null);}},[activeAuthority,portal]);
- const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setMessage("");setError("");try{window.history.replaceState({},document.title,window.location.pathname+window.location.search+"#/documents/"+next.toLowerCase().replaceAll("_","-"));}catch{}};
+ const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setCashReceiptEvidence(null);setIssued(null);setMessage("");setError("");try{window.history.replaceState({},document.title,window.location.pathname+window.location.search+"#/documents/"+next.toLowerCase().replaceAll("_","-"));}catch{}};
  const setField=(key,value)=>setValues(old=>({...old,[key]:value}));
  const words=(values.amount!==undefined||values.estimatedAmount!==undefined)&&(values.amount??values.estimatedAmount)!==""?(()=>{try{return amountInWords(Number(values.amount??values.estimatedAmount),String(values.currency||"TZS").toUpperCase())}catch{return "Enter a valid amount and currency."}})():"";
  const archivePending=async pending=>{
@@ -264,9 +269,16 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     setMessage("Approval request submitted. Request ID: "+result.request.id+". The Executive Director must approve it before issue.");
     await refreshGovernanceTasks();
    }else{
+    let issueValues={...values};
+    if(type==="CASH_RECEIPT"&&!issueValues.evidenceDocumentId){
+     if(!cashReceiptEvidence)throw new Error("Attach supporting evidence before issuing this Cash Receipt.");
+     const evidence=await uploadLifecycleDocument({file:cashReceiptEvidence,title:"Cash Receipt supporting evidence",documentType:"CASH_RECEIPT_EVIDENCE",archiveCategory:"Finance Documents",classification:"Confidential"});
+     issueValues={...issueValues,evidenceDocumentId:evidence.documentId,evidenceReference:evidence.reference,evidenceSha256:evidence.sha256,evidenceFileName:evidence.fileName||cashReceiptEvidence.name};
+     setValues(issueValues);
+    }
     const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
-    const result=await issueIrpaDocument(type,values,canaryDocumentId);
-    const pending={result,spec,fields:{...values}};
+    const result=await issueIrpaDocument(type,issueValues,canaryDocumentId);
+    const pending={result,spec,fields:issueValues};
     setPendingIssue(pending);
     await archivePending(pending);
    }
@@ -316,11 +328,12 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   <form onSubmit={submit}>
    <div className="form-field"><label>Document form</label><select value={type} disabled={busy||Boolean(pendingIssue)} onChange={event=>updateType(event.target.value)}>{availableEntries.map(([key,value])=><option key={key} value={key}>{value.label}</option>)}</select></div>
    <div className="form-grid" style={{marginTop:12}}>
-    {spec?.fields.map(key=><div className={"form-field "+(multiField.has(key)?"form-field-wide":"")} key={key}>
-     <label>{fieldLabel(key)}</label>
-     {multiField.has(key)?<textarea rows={3} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>:key==="currency"?<select value={values[key]||"TZS"} onChange={event=>setField(key,event.target.value)}><option value="TZS">TZS — Tanzanian shillings</option><option value="USD">USD — US dollars</option></select>:key==="classification"?<select value={values[key]||"Internal"} onChange={event=>setField(key,event.target.value)}>{classificationOptions.map(option=><option key={option} value={option}>{option}</option>)}</select>:
+    {spec?.fields.filter(key=>!cashReceiptHiddenFields.has(key)&&(key!=="otherIncomeExplanation"||values.incomeCategory==="OTHER_NON_DONOR")).map(key=><div className={"form-field "+(multiField.has(key)?"form-field-wide":"")} key={key}>
+     <label>{key==="sourceReference"?"Source / transaction reference":fieldLabel(key)}</label>
+     {multiField.has(key)||key==="otherIncomeExplanation"?<textarea rows={3} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>:key==="incomeCategory"?<select value={values[key]||""} onChange={event=>setField(key,event.target.value)} required><option value="">Select Other Income category</option>{IRPA_OTHER_INCOME_CATEGORIES.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select>:key==="paymentMethod"?<select value={values[key]||""} onChange={event=>setField(key,event.target.value)} required><option value="">Select payment method</option>{cashReceiptPaymentMethods.map(option=><option key={option} value={option}>{option}</option>)}</select>:key==="currency"?<select value={values[key]||"TZS"} onChange={event=>setField(key,event.target.value)}><option value="TZS">TZS — Tanzanian shillings</option><option value="USD">USD — US dollars</option></select>:key==="classification"?<select value={values[key]||"Internal"} onChange={event=>setField(key,event.target.value)}>{classificationOptions.map(option=><option key={option} value={option}>{option}</option>)}</select>:
       <input type={dateField.has(key)?"date":moneyField.has(key)?"number":"text"} min={moneyField.has(key)?"0":undefined} step={moneyField.has(key)?"0.01":undefined} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>}
     </div>)}
+    {type==="CASH_RECEIPT"&&<div className="form-field form-field-wide"><label>Supporting evidence attachment (PDF, JPEG or PNG; maximum 10 MB)</label><input type="file" accept="application/pdf,image/png,image/jpeg,.pdf,.png,.jpg,.jpeg" onChange={event=>setCashReceiptEvidence(event.target.files?.[0]||null)} required={!values.evidenceDocumentId}/><small>{values.evidenceFileName||cashReceiptEvidence?.name||"A supporting attachment is mandatory."}</small></div>}
    </div>
    {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
    <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)}>{busy?"Submitting…":((["tier1","tier2"].includes(IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type])&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type))?"Submit for Executive Director approval":"Issue document and generate PDF")}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
