@@ -7,11 +7,6 @@ const clean=v=>String(v??"").trim();
 const idOk=v=>/^[A-Za-z0-9_-]{3,128}$/.test(clean(v));
 const boardSecretary=role=>String(role||"").toLowerCase().replace(/[^a-z]/g,"")==="boardsecretary";
 const edRole=role=>String(role||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector";
-const directorRank=role=>{
- const s=String(role||"").toLowerCase();
- const ranks=[["director internal oversight",1],["director finance",2],["director human resources",3],["director rangeland",4],["director livestock",5],["director market",6],["director",20]];
- return ranks.find(([needle])=>s.includes(needle))?.[1]??999;
-};
 function fail(status,message,code){const e=new Error(message);e.status=status;e.code=code;throw e;}
 const routeClock=deps=>deps.clock||Date.now;
 async function actorFor(request,env,deps){
@@ -41,7 +36,9 @@ async function profileForUid(uid,env,deps){
  const p=e||m;if(!p)return null;
  const active=[p.status,p.employmentStatus,p.registrationStatus].some(v=>["active","activated","registered"].includes(String(v||"").toLowerCase()));
  const roles=[p.role,p.institutionalDesignation,p.position,...(Array.isArray(p.roles)?p.roles:[]),...(Array.isArray(p.assignedRoles)?p.assignedRoles:[]),...(Array.isArray(p.selectedRoles)?p.selectedRoles:[])].filter(Boolean).map(String);
- return {uid,profile:p,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank:directorRank(roles.join(" "))};
+ const rankValue=p.seniorityRank??p.directorSeniorityRank??p.hierarchyRank??p.rank;
+ const seniorityRank=Number.isFinite(Number(rankValue))?Number(rankValue):9999;
+ return {uid,profile:p,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank};
 }
 async function persist(store,record){
  const previous=await store.get("documentGovernanceRequests",record.id);
@@ -122,7 +119,8 @@ export function createDocumentGovernanceRouter(deps){
     }
     if(edRole(actor.authorityRole)){
      candidates.sort((a,b)=>a.seniorityRank-b.seniorityRank);
-     const selected=candidates[0];if(!selected)fail(409,"No second-most-senior available director could be verified.","ED_REQUEST_NO_ASSIGNEE");
+     const selected=candidates.find(candidate=>candidate.seniorityRank<9999);
+     if(!selected)fail(409,"Official seniority rank is missing for the available directors; refusing to guess the ED-requester route.","ED_REQUEST_DIRECTOR_RANK_UNAVAILABLE");
      const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selected,clock:routeClock(deps)});
      await persist(store,assigned);
      const targetEmail=selected.profile?.emailAddress||selected.profile?.email;
