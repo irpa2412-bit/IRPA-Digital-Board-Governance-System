@@ -18,10 +18,10 @@ class MemoryDurableObjectNamespace{
   return {fetch:(url,init)=>instance.fetch(new Request(url,init))};
  }
 }
-function harness(roles=["Executive Director","Board Secretary"]){
+function harness(roles=["Executive Director","Board Secretary"],authenticateFirebaseRequest=async()=>({user_id:"same-user"})){
  const env={ESIGN_DO:new MemoryDurableObjectNamespace()};
  const route=createAccessAuthoritySessionRoute({
-  authenticateFirebaseRequest:async()=>({user_id:"same-user"}),
+  authenticateFirebaseRequest,
   verifyAuthority:async(_env,_claims,role)=>({verified:roles.includes(role),authorityRole:role}),
   recordAudit:async()=>{},
   json:(data,status=200,headers={})=>Response.json(data,{status,headers}),
@@ -56,4 +56,37 @@ test("Gateway CORS allowlist includes the authority-session request header",asyn
  assert.ok(match,"Gateway CORS allow-header declaration must exist");
  const allowed=match[1].split(",").map(value=>value.trim().toLowerCase());
  assert.ok(allowed.includes("x-irpa-access-session"),"CORS must allow the session header sent by the browser");
+});
+
+
+test("inactive IRPA profile is reported as activation-required, not missing authentication",async()=>{
+ const inactive=Object.assign(new Error("IRPA_INVITATION_FAILURE:PORTAL_ACTIVATION_REQUIRED"),{status:403,code:"NOT_ACTIVATED"});
+ const h=harness(undefined,async()=>{throw inactive;});
+ const response=await h.route(new Request("https://gateway/api/auth/access-authority-session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({authorityRole:"Executive Director"})}),h.env);
+ const body=await response.json();
+ assert.equal(response.status,403);
+ assert.equal(body.reasonCode,"PORTAL_ACTIVATION_REQUIRED");
+ assert.match(body.error,/active IRPA identity profile/i);
+ assert.notEqual(body.reasonCode,"AUTHENTICATION_REQUIRED");
+});
+
+test("activated-profile lookup outage preserves service-unavailable status instead of masking it as 401",async()=>{
+ const unavailable=Object.assign(new Error("Portal activation profile lookup failed."),{status:503,code:"PROFILE_LOOKUP_FAILED"});
+ const h=harness(undefined,async()=>{throw unavailable;});
+ const response=await h.route(new Request("https://gateway/api/auth/access-authority-session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({authorityRole:"Executive Director"})}),h.env);
+ const body=await response.json();
+ assert.equal(response.status,503);
+ assert.equal(body.reasonCode,"PROFILE_LOOKUP_FAILED");
+ assert.match(body.error,/could not verify the active IRPA identity profile/i);
+ assert.doesNotMatch(body.error,/Firestore|service account|private key/i);
+});
+
+test("invalid Firebase ID token remains a distinct 401 authentication failure",async()=>{
+ const invalid=Object.assign(new Error("Firebase ID token is invalid."),{status:401,code:"TOKEN_INVALID"});
+ const h=harness(undefined,async()=>{throw invalid;});
+ const response=await h.route(new Request("https://gateway/api/auth/access-authority-session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({authorityRole:"Executive Director"})}),h.env);
+ const body=await response.json();
+ assert.equal(response.status,401);
+ assert.equal(body.reasonCode,"AUTHENTICATION_REQUIRED");
+ assert.match(body.error,/Refresh your IRPA sign-in session/);
 });
