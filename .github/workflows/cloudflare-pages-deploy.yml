@@ -1,4 +1,5 @@
 name: Deploy IRPA Governance Frontend to Cloudflare Workers
+# 2026-12-16: coordinate exact-main-commit production frontend and Gateway health verification after document E2E regression repair.
 on:
   push:
     branches: [main]
