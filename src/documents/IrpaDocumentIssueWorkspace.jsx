@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
-import {IRPA_DOCUMENT_TYPES,IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,createDocumentRequest,listDocumentGovernanceTasks,assignDocumentGovernanceRequest,decideDocumentGovernanceRequest,resubmitDocumentGovernanceRequest,attachIssuedIrpaDocumentPdf,downloadLifecycleDocument,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument} from "../firebase/documentLifecycle";
+import {IRPA_DOCUMENT_TYPES,IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
+import {issueIrpaDocument,createDocumentRequest,listDocumentGovernanceTasks,assignDocumentGovernanceRequest,decideDocumentGovernanceRequest,resubmitDocumentGovernanceRequest,attachIssuedIrpaDocumentPdf,downloadLifecycleDocument,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceiptDocument} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
 const mm=value=>value*72/25.4;
@@ -166,6 +166,50 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [registerError,setRegisterError]=useState("");
  const isBoardSecretary=moduleEnabled&&portal==="Documents Portal"&&activeAuthority==="Board Secretary";
  const canViewRegister=moduleEnabled&&portal==="Documents Portal"&&(isExecutiveDirector||isBoardSecretary);
+ const canReconcileCashReceipts=moduleEnabled&&IRPA_CASH_RECEIPT_RECONCILER_ROLES.includes(activeAuthority);
+ const [cashReceiptQueue,setCashReceiptQueue]=useState([]);
+ const [cashReceiptQueueError,setCashReceiptQueueError]=useState("");
+ const [cashReceiptQueueBusy,setCashReceiptQueueBusy]=useState(false);
+ const [cashReceiptActionBusy,setCashReceiptActionBusy]=useState("");
+ const [cashReceiptReconcileNotes,setCashReceiptReconcileNotes]=useState({});
+ const refreshCashReceiptQueue=async()=>{
+  if(!canReconcileCashReceipts)return;
+  setCashReceiptQueueBusy(true);setCashReceiptQueueError("");
+  try{const result=await listCashReceiptReconciliationQueue();setCashReceiptQueue(result.documents||[]);}
+  catch(err){setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");}
+  finally{setCashReceiptQueueBusy(false);}
+ };
+ useEffect(()=>{if(canReconcileCashReceipts)refreshCashReceiptQueue();},[canReconcileCashReceipts,activeAuthority]);
+ const reconcileCashReceipt=async row=>{
+  const note=String(cashReceiptReconcileNotes[row.documentId]||"").trim();
+  if(!note){setCashReceiptQueueError("Enter a reconciliation note before confirming.");return;}
+  setCashReceiptActionBusy(row.documentId);setCashReceiptQueueError("");
+  try{await reconcileCashReceiptDocument(row.documentId,note);setCashReceiptReconcileNotes(old=>({...old,[row.documentId]:""}));await refreshCashReceiptQueue();}
+  catch(err){setCashReceiptQueueError(err?.message||"Cash Receipt reconciliation failed.");}
+  finally{setCashReceiptActionBusy("");}
+ };
+ const downloadCashReceiptEvidence=async row=>{
+  try{
+   const result=await downloadLifecycleDocument(row.evidenceDocumentId,row.evidenceFileId);
+   const blob=new Blob([result.bytes],{type:result.contentType||"application/octet-stream"});
+   const url=URL.createObjectURL(blob),anchor=document.createElement("a");
+   anchor.href=url;anchor.download=result.fileName||row.evidenceFileName||"cash-receipt-evidence";document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }catch(err){setCashReceiptQueueError(err?.message||"The Cash Receipt evidence could not be downloaded.");}
+ };
+ const cashReceiptReconciliationPanel=canReconcileCashReceipts?<section className="panel" style={{marginBottom:14}}>
+  <span className="eyebrow">INDEPENDENT FINANCE CONTROL</span>
+  <h3 style={{margin:"5px 0"}}>Cash Receipt reconciliation</h3>
+  <p className="panel-description">Only Gateway-stamped receipts issued by another user appear here. The Gateway rejects reconciliation by the original issuer.</p>
+  {cashReceiptQueueError&&<div className="error-message action-feedback" role="alert">{cashReceiptQueueError}</div>}
+  {cashReceiptQueueBusy?<p>Loading pending Cash Receipts…</p>:cashReceiptQueue.length===0?<p>No Cash Receipts are pending independent reconciliation.</p>:cashReceiptQueue.map(row=><article key={row.documentId} className="auth-message" style={{marginTop:10}}>
+   <strong>{row.reference} · {row.payer}</strong>
+   <p>{row.incomeCategory} · {row.amount} {row.currency} · Source: {row.sourceReference}</p>
+   <p>Issued by: {row.issuerAuthorityRole||"Verified director"} · Evidence: {row.evidenceReference||row.evidenceFileName||"Attached"}</p>
+   <div className="form-actions"><button type="button" className="secondary-button" disabled={cashReceiptActionBusy===row.documentId} onClick={()=>downloadCashReceiptEvidence(row)}>Download evidence</button></div>
+   <div className="form-field"><label>Reconciliation note</label><textarea rows={2} value={cashReceiptReconcileNotes[row.documentId]||""} onChange={event=>setCashReceiptReconcileNotes(old=>({...old,[row.documentId]:event.target.value}))} placeholder="Record the reconciliation check and any variance."/></div>
+   <button type="button" disabled={Boolean(cashReceiptActionBusy)||!String(cashReceiptReconcileNotes[row.documentId]||"").trim()} onClick={()=>reconcileCashReceipt(row)}>{cashReceiptActionBusy===row.documentId?"Reconciling…":"Confirm reconciliation"}</button>
+  </article>)}
+ </section>:null;
  const canIssueDocuments=moduleEnabled&&availableEntries.length>0&&requestedHashType!=="DOCUMENT_REGISTER";
  useEffect(()=>{
   if(!canViewRegister)return;
@@ -292,7 +336,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
  };
  if(!moduleEnabled)return <section className="panel" role="status"><h3>Documents Gateway status unavailable</h3><p>Document forms are not enabled until the production Gateway confirms the issuance module is active. {moduleStatusError}</p><p>Selected record environment: {(()=>{try{return window.sessionStorage.getItem("irpaDataEnvironment")||"not selected"}catch{return "unavailable"}})()}</p><button type="button" onClick={()=>{setModuleStatusError("Checking Gateway health…");getDocumentIssuanceModuleStatus().then(enabled=>{setModuleEnabled(enabled);setModuleStatusError(enabled?"":"The Gateway reports that document issuance is disabled.")}).catch(error=>setModuleStatusError(error?.message||"Gateway health check failed."));}}>Retry Gateway check</button></section>;
- if(!canIssueDocuments&&!canViewRegister)return <section className="panel"><h3>No document forms available</h3><p>Your current verified access authority has no create permission for the registered document types. Ask the system administrator to review your per-type document request rights.</p></section>;
+ if(!canIssueDocuments&&!canViewRegister&&!canReconcileCashReceipts)return <section className="panel"><h3>No document forms available</h3><p>Your current verified access authority has no create permission for the registered document types. Ask the system administrator to review your per-type document request rights.</p></section>;
  if(requestedHashType&&requestedHashType!=="DOCUMENT_REGISTER"&&IRPA_DOCUMENT_TYPES[requestedHashType]&&!availableEntries.some(([key])=>key===requestedHashType))return <section className="panel" role="alert"><h3>Document access not authorised</h3><p>Your current verified IRPA access authority does not permit issuing this document type. The direct link is valid, but access remains governed by the document type policy.</p></section>;
  const governancePanel=governanceTasks.length||governanceError||isGovernanceEd?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">DOCUMENT GOVERNANCE WORKFLOW</span>
@@ -328,7 +372,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   <div style={{overflowX:"auto"}}><table><thead><tr><th>Reference</th><th>Type</th><th>Issued</th><th>Amount</th><th>Status</th><th>Approval</th>{isExecutiveDirector&&<th>Actions</th>}</tr></thead><tbody>{filteredRegisterRows.map(row=><tr key={row.reference}><td>{row.reference}</td><td>{fieldLabel(row.documentType)}</td><td>{row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</td><td>{row.status||"—"}</td><td>{row.approvalStatus||"—"}</td>{isExecutiveDirector&&<td><div className="form-actions"><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||row.approvalStatus==="APPROVED"} onClick={()=>approveRegisterRow(row)}>{registerActionBusy===row.documentId?"Saving…":"Approve"}</button><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||!voidReason.trim()} onClick={()=>voidRegisterRow(row)}>Void</button></div></td>}</tr>)}</tbody></table></div>
   {!filteredRegisterRows.length&&!registerError&&<p>{registerRows.length?"No issued records match the selected search and filters.":"No issued IRPA documents are recorded yet."}</p>}
  </section>:null;
- return <>{governancePanel}{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}>
+ return <>{governancePanel}{cashReceiptReconciliationPanel}{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
   <p className="panel-description">Tier 1 and Tier 2 forms submit an approval request first. Other eligible types follow their existing direct-issue workflow.</p>
