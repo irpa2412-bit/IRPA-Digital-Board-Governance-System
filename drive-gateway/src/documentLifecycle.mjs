@@ -203,7 +203,12 @@ async function listIssuedRegisterRecords(deps,env) {
       amount:Number.isFinite(Number(doc.amount))?Number(doc.amount):null,
       currency:clean(doc.currency)||null,
       status:clean(doc.status)==="VOID"||clean(doc.issuanceStatus)==="VOID"?"VOID":clean(doc.issuanceStatus||doc.status),
-      approvalStatus:clean(doc.approvalStatus)||"PENDING"
+      approvalStatus:clean(doc.approvalStatus)||"PENDING",
+      payer:clean(doc.payer),incomeCategory:clean(doc.incomeCategory),sourceReference:clean(doc.sourceReference),
+      issuerUid:clean(doc.issuerUid),issuerAuthorityRole:clean(doc.issuerAuthorityRole),
+      officialStampApplied:doc.officialStampApplied===true,reconciliationStatus:clean(doc.reconciliationStatus),
+      evidenceReference:clean(doc.evidenceReference),evidenceDocumentId:clean(doc.evidenceDocumentId),
+      evidenceFileId:clean(doc.evidenceFileId),evidenceFileName:clean(doc.evidenceFileName)
     }))
     .sort((a,b)=>String(b.issuedAt).localeCompare(String(a.issuedAt))||a.reference.localeCompare(b.reference));
 }
@@ -287,6 +292,7 @@ export function createDocumentLifecycleRouter(deps) {
         fields.evidenceReference=clean(evidence.reference);
         fields.evidenceSha256=clean(evidence.sha256).toLowerCase();
         fields.evidenceFileName=clean(evidence.fileName);
+        fields.evidenceFileId=clean(evidence.fileId);
       }
       if(type==="CASH_RECEIPT"){
         const authorityRole=clean(authoritySession?.authorityRole);
