@@ -110,7 +110,7 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
 const documentGovernanceRouter = createDocumentGovernanceRouter({
   authenticateFirebaseRequest, resolveActivatedIdentity, getFirestoreAdminAccessToken,
   getFirestoreDocument, getInstitutionalProfileForUser, getFirestoreDocumentsByEmail,
-  firestoreDocumentToPlain,
+  getFirestoreDocumentsByField, firestoreDocumentToPlain,
   resolveGovernanceActor: (resolved, claims) => {
     const employee = firestoreDocumentToPlain(resolved.employeeRecord) || {};
     const member = firestoreDocumentToPlain(resolved.memberRecord) || {};
