@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync,writeFileSync } from "node:fs";
 import crypto from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { IRPA_DOCUMENT_TYPES, amountInWords } from "../../src/documents/irpaDocumentTypes.mjs";
@@ -290,6 +290,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    results[type]=issued.body;
    const words=fields.amount!==undefined?amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase()):null;
    const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,words);
+   if(type==="INVOICE"){mkdirSync("test-results/invoices",{recursive:true});writeFileSync("test-results/invoices/invoice-usd-"+id+".pdf",pdf);}
    expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
    const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",issuer.token,issuerSession,{documentId:id,base64:pdf.toString("base64")});
    expect(attached.status,JSON.stringify(attached.body)).toBe(200);
@@ -317,6 +318,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(invoiceTzs.body.amountInWords).toMatch(/one thousand Tanzanian shillings/i);
   created.push(invoiceTzsId);
   const invoiceTzsPdf=await renderPdf(ed.page,letterheadPng,invoiceTzs.body.verificationUrl,invoiceTzsId,invoiceTzs.body.reference,invoiceTzs.body.amountInWords);
+  mkdirSync("test-results/invoices",{recursive:true});writeFileSync("test-results/invoices/invoice-tzs-"+invoiceTzsId+".pdf",invoiceTzsPdf);
   expect(invoiceTzsPdf.subarray(0,5).toString()).toBe("%PDF-");
   const invoiceTzsAttached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,edSession,{documentId:invoiceTzsId,base64:invoiceTzsPdf.toString("base64")});
   expect(invoiceTzsAttached.status,JSON.stringify(invoiceTzsAttached.body)).toBe(200);
