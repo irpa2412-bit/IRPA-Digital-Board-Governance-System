@@ -150,14 +150,20 @@ test("public QR verification returns IRPA identity, document reference/type and 
  const token="A".repeat(40);
  const tokenHash=createHash("sha256").update(token).digest("hex");
  const fields={
-  reference:{stringValue:"IRPA-CR-2026-000007"},
-  documentType:{stringValue:"CASH_RECEIPT"},
+  reference:{stringValue:"IRPA-ETA-2026-000034"},
+  documentType:{stringValue:"EXPENSE_CLAIM_TRAVEL_AUTHORISATION"},
   issuedAt:{timestampValue:"2026-12-14T10:00:00.000Z"},
-  amount:{doubleValue:1250.5},
+  amount:{integerValue:"680000"},
   currency:{stringValue:"TZS"},
   status:{stringValue:"WORKING"},
   issuanceStatus:{stringValue:"ISSUED"},
   approvalStatus:{stringValue:"APPROVED"},
+  approvedAt:{timestampValue:"2026-12-15T11:00:00.000Z"},
+  approvedBy:{stringValue:"Executive Director"},
+  claimant:{stringValue:"Test Claimant"},
+  destination:{stringValue:"Longido"},
+  purpose:{stringValue:"Official field travel"},
+  travelDates:{stringValue:"17–19 December 2026"},
   verificationTokenHash:{stringValue:tokenHash},
   registrationNumber:{stringValue:"00NGO/R/5491"},
   donor:{stringValue:"Sensitive Donor"},
@@ -168,15 +174,17 @@ test("public QR verification returns IRPA identity, document reference/type and 
   return new Response(JSON.stringify([{document:{fields}}]),{status:200});
  };
  const result=await verifyIrpaDocumentToken(env,token,{getProjectId:()=>"demo-project",getAdminToken:async()=>"admin-token",fetchImpl});
- assert.deepEqual(Object.keys(result).sort(),["valid","organizationName","authenticityStatus","reference","documentType","documentTypeLabel","issuedAt","amount","currency","status"].sort());
+ assert.deepEqual(Object.keys(result).sort(),["valid","organizationName","authenticityStatus","reference","documentType","documentTypeLabel","issuedAt","amount","currency","status","approvalDetails","documentDetails"].sort());
  assert.equal(result.valid,true);
  assert.equal(result.organizationName,"Improvement of Rangeland in Pastoral Areas (IRPA)");
  assert.equal(result.authenticityStatus,"VALID");
- assert.equal(result.reference,"IRPA-CR-2026-000007");
- assert.equal(result.documentTypeLabel,"Cash Receipt");
- assert.equal(result.amount,1250.5);
+ assert.equal(result.reference,"IRPA-ETA-2026-000034");
+ assert.equal(result.documentTypeLabel,"Expense Claim / Travel Authorisation");
+ assert.equal(result.amount,680000);
  assert.equal(result.currency,"TZS");
  assert.equal(result.status,"APPROVED");
+ assert.deepEqual(result.approvalDetails,{status:"APPROVED",approvedAt:"2026-12-15T11:00:00.000Z",approvedBy:"Executive Director"});
+ assert.deepEqual(result.documentDetails,{claimant:"Test Claimant",destination:"Longido",purpose:"Official field travel",amount:680000,currency:"TZS",travelDates:"17–19 December 2026",approvedBy:"Executive Director"});
  assert.equal(Object.hasOwn(result,"donor"),false);
  assert.equal(Object.hasOwn(result,"ownerEmail"),false);
  assert.equal(Object.hasOwn(result,"registrationNumber"),false);
