@@ -373,7 +373,7 @@ jobs:
               "- Fixture SHA-256: "+upload.result.sha256,
               "- Fixture markers: fixture=true, environment=TRIAL",
               "- No fixture UID, access token or document ID is emitted."
-            ].join("\\n")+"\\n");
+            ].join("\n")+"\n");
             console.log("DOCUMENT_PATHWAY_FIXTURE_CANARY=PASS");
             console.log("DOCUMENT_PATHWAY_FIXTURE_SHA256="+upload.result.sha256);
             console.log("DOCUMENT_PATHWAY_FIXTURE_REQUEST_ID="+upload.result.requestId);
