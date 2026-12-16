@@ -284,7 +284,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    await route.fulfill({status:204,headers:uiCorsHeaders,body:""});
    return true;
   };
-  const uiFixture={issuePayload:null,pdfBase64:"",pdfSha256:"",documentId:uiId,registerPayload:{ok:true,documents:[],summary:{total:0}},registerRequests:0,registerResponses:[]};
+  const uiFixture={issuePayload:null,pdfBase64:"",pdfSha256:"",documentId:uiId,registerPayload:{ok:true,documents:[],summary:{total:0}},registerRequests:0,registerResponses:[],downloadRequests:0};
   await ed.page.route(trialGateway+"/health",route=>fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true}));
   // Isolate the register read at first render: the live UI otherwise sends its production Firebase token to staging and receives TOKEN_INVALID.
   await ed.page.route(trialGateway+"/api/document-lifecycle/issued-register",async route=>{
@@ -308,7 +308,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
     verificationToken:"UI-FIXTURE-"+process.env.GITHUB_RUN_ID
    });
   });
-  const uiRoutePatterns=[trialGateway+"/health",trialGateway+"/api/document-lifecycle/issued-register",trialGateway+"/api/document-lifecycle/issue",trialGateway+"/api/document-lifecycle/attach-issued-pdf"];
+  const uiRoutePatterns=[trialGateway+"/health",trialGateway+"/api/document-lifecycle/issued-register",trialGateway+"/api/document-lifecycle/issue",trialGateway+"/api/document-lifecycle/attach-issued-pdf",trialGateway+"/api/document-lifecycle/download"];
   const removeUiRoutes=async()=>{await ed.page.unrouteAll({behavior:"wait"});};
   await ed.page.route(trialGateway+"/api/document-lifecycle/attach-issued-pdf",async route=>{
    if(await fulfillUiPreflight(route))return;
@@ -318,6 +318,19 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    return fulfillUiJson(route,200,{
     ok:true,fileId:"ui-fixture-file-"+process.env.GITHUB_RUN_ID,
     sha256:uiFixture.pdfSha256,issuanceStatus:"ISSUED"
+   });
+  });
+  await ed.page.route(trialGateway+"/api/document-lifecycle/download",async route=>{
+   if(await fulfillUiPreflight(route))return;
+   const body=route.request().postDataJSON();
+   uiFixture.downloadRequests++;
+   if(body.documentId!==uiId||body.fileId!=="ui-fixture-file-"+process.env.GITHUB_RUN_ID||!uiFixture.pdfBase64){
+    return fulfillUiJson(route,409,{ok:false,error:"The isolated UI PDF fixture is not ready for download."});
+   }
+   return fulfillUiJson(route,200,{
+    ok:true,documentId:uiId,fileId:body.fileId,
+    fileName:"IRPA-UI-FIXTURE-"+process.env.GITHUB_RUN_ID+".pdf",
+    contentType:"application/pdf",base64:uiFixture.pdfBase64,sha256:uiFixture.pdfSha256
    });
   });
   // Use the actual user-facing portal navigator. The source has no separate
@@ -385,6 +398,8 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(uiFixture.issuePayload.documentType).toBe("PROCUREMENT_REQUEST");
   expect(uiFixture.documentId).toBe(uiId);
   expect(uiFixture.pdfBase64).toBeTruthy();
+  expect(uiFixture.downloadRequests).toBe(1);
+  console.log("DOCUMENT_FORM_DOWNLOAD_FIXTURE=PASS requests="+uiFixture.downloadRequests+" sha256="+uiFixture.pdfSha256);
   const uiPdf=Buffer.from(uiFixture.pdfBase64,"base64");
   expect(sha(uiPdf)).toBe(uiFixture.pdfSha256);
   await PDFDocument.load(uiPdf);
