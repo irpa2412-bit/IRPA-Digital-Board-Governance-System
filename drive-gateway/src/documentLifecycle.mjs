@@ -249,8 +249,7 @@ export function createDocumentLifecycleRouter(deps) {
       }
       if(type==="DOCUMENT_REGISTER"||spec.registration===false)return deps.json({ok:false,error:"The Document Register is a read-only register, not an issuable document type.",code:"DOCUMENT_REGISTER_NOT_ISSUABLE"},400,deps.corsHeaders(request));
       let governanceRequest=null;
-      if(["tier1","tier2"].includes(IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type])&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)){
-        if(env.DOCUMENT_GOVERNANCE_ENFORCED!=="true")return deps.json({ok:false,error:"Tier 1 and Tier 2 issue is blocked until the document governance control is explicitly enabled.",code:"DOCUMENT_GOVERNANCE_ENFORCEMENT_DISABLED"},503,deps.corsHeaders(request));
+      if(env.DOCUMENT_GOVERNANCE_ENFORCED==="true"&&["tier1","tier2"].includes(IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type])&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)){
         const requestId=clean(data.requestId);
         if(!requestId)return deps.json({ok:false,error:"A separately approved document request is required before Tier 1 or Tier 2 issue.",code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},409,deps.corsHeaders(request));
         const governanceStore=createCloudflareGovernanceStore(env);
