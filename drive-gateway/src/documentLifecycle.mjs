@@ -324,7 +324,13 @@ export function createDocumentLifecycleRouter(deps) {
       fields.classification=classification;
       fields.authorizedRoles=documentReadRolesForType(type);
       if(words)fields.amountInWords=words;
+      const governanceRequest=typeof deps.assertGovernanceIssue==="function"
+        ?await deps.assertGovernanceIssue({env,requestId:data.governanceRequestId,type,identity,claims})
+        :null;
       const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null,fixtureDocumentId:fixtureDocumentId||undefined});
+      if(governanceRequest&&typeof deps.markGovernanceIssued==="function"){
+        await deps.markGovernanceIssued({env,record:governanceRequest,actor:{uid:identity.uid,authorityRole:authoritySession?.authorityRole||""},documentId:issued.documentId,reference:issued.reference});
+      }
       return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus},201,deps.corsHeaders(request));
     }
 
