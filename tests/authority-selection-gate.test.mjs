@@ -48,6 +48,9 @@ test("confirmed authority selection activates the selected role's navigation wit
   const loginReady = app.indexOf("setActiveAuthorityLoginRequired(false);", storedRole);
   assert.ok(storedRole >= 0 && loginReady > storedRole);
   assert.ok(app.includes("const session=await selectAccessAuthoritySession(role);"));
+  assert.ok(app.includes("session?.uid!==user?.uid||session?.authorityRole!==role"),"the server session must be bound to the signed-in account and selected authority");
+  assert.ok(app.includes("<strong>VERIFICATION PENDING</strong>"),"the UI must not claim the pathway is ready before server verification");
+  assert.ok(!app.includes("<strong>PATHWAY READY</strong>"),"a local authority selection must not be presented as a completed server verification");
   assert.ok(app.includes('const authorityProfile=selectedAuthority?{roles:[selectedAuthority],role:selectedAuthority}:null;'));
   assert.ok(app.includes('memberModules(profile,employee,selectedAuthority)'));
   assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator");'));
