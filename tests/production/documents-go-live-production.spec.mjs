@@ -515,17 +515,22 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    console.log("DOCUMENT_REGISTER_ROW_SCREENSHOT="+type+":"+screenshotPath);
   }
   const typeFilter=edRegister.getByLabel("Filter by document type");
-  await typeFilter.selectOption("CASH_RECEIPT");
-  await expect(edRegisterTable).toContainText(references.CASH_RECEIPT);
+  // Cash Receipt issuance is deliberately rejected in this canary: only its
+  // supporting evidence is uploaded. The register fixture therefore contains
+  // the 12 issued document types, not a synthetic Cash Receipt row.
+  expect(references.CASH_RECEIPT).toBeUndefined();
+  await expect(typeFilter.locator('option[value="CASH_RECEIPT"]')).toHaveCount(0);
+  await typeFilter.selectOption("PROCUREMENT_REQUEST");
+  await expect(edRegisterTable).toContainText(references.PROCUREMENT_REQUEST);
   await typeFilter.selectOption("ALL");
   const statusFilter=edRegister.getByLabel("Filter by status");
   await statusFilter.selectOption("ISSUED");
   for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
   await statusFilter.selectOption("ALL");
   const search=edRegister.getByLabel("Search register");
-  await search.fill(references.CASH_RECEIPT);
+  await search.fill(references.PROCUREMENT_REQUEST);
   await expect(edRegisterTable.locator("tbody tr")).toHaveCount(1);
-  await expect(edRegisterTable).toContainText(references.CASH_RECEIPT);
+  await expect(edRegisterTable).toContainText(references.PROCUREMENT_REQUEST);
   await search.fill("");
   for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
   console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all12TypesPresent:true,registerSeparateFromIssueForm:true,documentRegisterNotIssuable:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
