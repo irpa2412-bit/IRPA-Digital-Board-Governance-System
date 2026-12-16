@@ -114,7 +114,7 @@ test("14-check accounting includes 13 API issue types plus DOCUMENT_REGISTER thr
  assert.match(suiteText,/Issue an IRPA Document/);
  assert.match(suiteText,/DOCUMENT_REGISTER/);
  const types=await readFile(fileURLToPath(new URL("../../src/documents/irpaDocumentTypes.mjs",import.meta.url)),"utf8");
- assert.match(types,/DONOR_INVOICE:[^\\n]*issueScope:"DONOR_INVOICE_SIGNATORY"/);
+ assert.match(types,/DONOR_INVOICE:.*issueScope:"DONOR_INVOICE_SIGNATORY"/);
  assert.match(types,/DOCUMENT_REGISTER:[^\n]*issueScope:"GOVERNANCE"/);
  const worker=await readFile(fileURLToPath(new URL("../src/documentLifecycle.mjs",import.meta.url)),"utf8");
  assert.match(worker,/IRPA_DOCUMENT_TYPES\[type\]/);
