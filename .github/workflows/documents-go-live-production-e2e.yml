@@ -74,7 +74,6 @@ jobs:
           set -euo pipefail
           changed="$(git diff --name-only "$BASE_SHA" "$EXPECTED_COMMIT")"
           needs_frontend=false
-          needs_gateway_worker=false
           needs_gateway_no_secret_sync=false
           if grep -Eq '^(src/|public/|index.html$|vite.config.js$|package(-lock)?\.json$)' <<< "$changed"; then needs_frontend=true; fi
           # Match the production Gateway deploy workflows' exact runtime/config path filters.
@@ -83,7 +82,6 @@ jobs:
           gateway_runtime_changed=false
           if grep -Eq '^drive-gateway/(src/|wrangler[.]toml$|package(-lock)?[.]json$)' <<< "$changed" || grep -Fxq 'config/documents-pathway-release.json' <<< "$changed"; then gateway_runtime_changed=true; fi
           if [ "$gateway_runtime_changed" = true ]; then
-            needs_gateway_worker=true
             needs_gateway_no_secret_sync=true
           fi
           if grep -Fxq '.github/workflows/stamp-production-canary.yml' <<< "$changed" || grep -Fxq '.github/workflows/cloudflare-pages-deploy.yml' <<< "$changed"; then needs_gateway_no_secret_sync=true; fi
@@ -121,9 +119,6 @@ jobs:
             return 1
           }
           if [ "$needs_frontend" = true ]; then wait_for_workflow "Deploy IRPA Governance Frontend to Cloudflare Workers"; fi
-          if [ "$needs_gateway_worker" = true ]; then
-            wait_for_workflow "Deploy IRPA Google Drive Gateway"
-          fi
           if [ "$needs_gateway_no_secret_sync" = true ]; then
             wait_for_workflow "Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"
           fi
