@@ -202,7 +202,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    .finally(()=>{if(active)setGovernanceTasksLoaded(true);});
   return()=>{active=false;};
  },[moduleEnabled]);
- const portalGovernanceTasks=governanceTasks.filter(task=>!portal||IRPA_DOCUMENT_TYPES[task.type]?.portal===portal);
+ const portalGovernanceTasks=governanceTasks;
  const selectedGovernanceTask=portalGovernanceTasks.find(task=>task.id===selectedGovernanceTaskId)||portalGovernanceTasks[0]||null;
  const decideGovernanceTask=async decision=>{
   if(!selectedGovernanceTask)return;
