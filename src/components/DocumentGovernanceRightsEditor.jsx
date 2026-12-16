@@ -7,7 +7,7 @@ const types=[...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,...IRPA_DOCUMENT_GOVERNANCE
 function gateway(){return window.sessionStorage.getItem("irpaDataEnvironment")==="TRIAL"?getTrialGoogleDriveGatewayUrl():getGoogleDriveGatewayUrl()}
 export default function DocumentGovernanceRightsEditor({subjectUid="",recordType="",selectedAuthority="",admin=false}){
  const[rights,setRights]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
- const canEdit=admin||selectedAuthority==="Executive Director";
+ const canEdit=selectedAuthority==="Executive Director"||admin===true;
  useEffect(()=>{let active=true;(async()=>{if(!subjectUid||recordType!=="EMPLOYEE"){setRights({});return}try{const token=await getIdToken(auth.currentUser);const sessionId=window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"";const r=await fetch(gateway()+"/api/document-governance/rights?uid="+encodeURIComponent(subjectUid),{headers:{Authorization:"Bearer "+token,...(sessionId?{"x-irpa-access-session":sessionId}:{})}});const data=await r.json();if(!r.ok)throw new Error(data.error||"Unable to load request rights.");if(active)setRights(data.rights?.rights||{})}catch(e){if(active)setError(e.message)}})();return()=>{active=false}},[subjectUid,recordType]);
  if(recordType!=="EMPLOYEE")return null;
  const toggle=type=>setRights(old=>({...old,[type]:!old[type]}));
