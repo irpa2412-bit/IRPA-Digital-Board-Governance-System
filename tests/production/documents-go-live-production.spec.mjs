@@ -175,6 +175,32 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
  await captureRoleMenu(board,"board-secretary","Board Secretary",boardSession);
  const created=[];
+ // Reconcile only explicitly marked fixtures from the known prior production E2E runs.
+ // Never delete these records: void each still-issued fixture with an audit reason.
+ const priorRunIds=["49841882911","49846046999","49848515796","49850940970"];
+ const priorRegister=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
+ expect(priorRegister.status,JSON.stringify(priorRegister.body)).toBe(200);
+ const priorFixtureResults=[];
+ for(const row of priorRegister.body.documents||[]){
+  const id=String(row.documentId||"");
+  const ownerRun=priorRunIds.find(runId=>id.startsWith("DOC-GOLIVE-CANARY-"+runId+"-"));
+  if(!ownerRun)continue;
+  const detail=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:id});
+  if(detail.status===404){priorFixtureResults.push({id,result:"already absent"});continue;}
+  expect(detail.status,JSON.stringify(detail.body)).toBe(200);
+  expect(detail.body.document.fixture,"only marked E2E fixtures may be reconciled").toBe(true);
+  expect(detail.body.document.documentId||detail.body.document.id).toBe(id);
+  if(String(detail.body.document.issuanceStatus||detail.body.document.status).toUpperCase()==="VOID"){
+   priorFixtureResults.push({id,result:"already void"});continue;
+  }
+  const voided=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{
+   documentId:id,reason:"Automated reconciliation of a leftover production E2E canary from run "+ownerRun+"."
+  });
+  expect(voided.status,JSON.stringify(voided.body)).toBe(200);
+  expect(String(voided.body.issuanceStatus||"").toUpperCase()).toBe("VOID");
+  priorFixtureResults.push({id,result:"voided"});
+ }
+ console.log("PRIOR_DOCUMENT_CANARY_RECONCILIATION="+JSON.stringify({runs:priorRunIds,results:priorFixtureResults}));
  try{
   const renderedLetterhead=await ed.page.evaluate(async()=>{
    const image=new Image();image.src="/assets/letterhead.svg";await image.decode();
