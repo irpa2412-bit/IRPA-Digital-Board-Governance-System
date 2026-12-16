@@ -272,6 +272,8 @@ export function createDocumentLifecycleRouter(deps) {
         !/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]+$/.test(fixtureDocumentId)
       ))return deps.json({ok:false,error:"Only the selected Executive Director authority may issue DOC-*-CANARY-* records."},403,deps.corsHeaders(request));
       const fields={};
+      if(type==="CASH_RECEIPT"&&clean(input.incomeCategory)==="OTHER_NON_DONOR"&&!clean(input.otherIncomeExplanation))
+        return deps.json({ok:false,error:"Explain the other non-donor income source.",code:"CASH_RECEIPT_OTHER_INCOME_EXPLANATION_REQUIRED"},400,deps.corsHeaders(request));
       for(const key of spec.fields){
         if(type==="CASH_RECEIPT"&&key==="otherIncomeExplanation"&&clean(input.incomeCategory)!=="OTHER_NON_DONOR")continue;
         const value=input[key];
