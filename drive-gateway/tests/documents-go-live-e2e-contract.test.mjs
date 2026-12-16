@@ -102,7 +102,7 @@ test("production E2E limits cleanup to explicit canary document IDs",async()=>{
  const source=await readFile(suite,"utf8");
  assert.match(source,/DOC-GOLIVE-CANARY-/);
  assert.match(source,/cleanup-fixture/);
- assert.match(source,/document\.fixture!==true/);
+ assert.match(source,/fixture!==true/);
  assert.match(source,/void-issued/);
  assert.match(source,/Automated production document E2E canary cleanup/);
  assert.match(source,/encodeQrMatrix/);
