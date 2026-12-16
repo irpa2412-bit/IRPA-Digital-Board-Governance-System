@@ -553,6 +553,18 @@ test("Purchase Order issuance accepts only Procurement, Finance or DIO authority
   assert.equal(state.writes.length,0);
  }
 });
+test("Procurement Manager may issue only a run-scoped Purchase Order canary under PO release authority",async()=>{
+ const requestForQuotation={documentId:"RFQ-CANARY-SOURCE",reference:"IRPA-RFQ-2026-000001",documentType:"REQUEST_FOR_QUOTATION",issuanceStatus:"ISSUED",status:"ISSUED",classification:"Internal",ownerUid:"emp-1"};
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Procurement Manager",linkedDocs:{[requestForQuotation.reference]:requestForQuotation}};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const fields={date:"2026-12-16",supplier:"Canary Supplier",items:"Field supplies",amount:"1000",currency:"TZS",deliveryTerms:"Delivery to Longido",approvedBy:"Procurement Manager",requestForQuotationReference:requestForQuotation.reference};
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"PURCHASE_ORDER",fields,canaryDocumentId:"DOC-E2E-CANARY-PURCHASE-ORDER"}),env);
+ assert.equal(response.status,201,await response.clone().text());
+ const body=await response.json();
+ assert.equal(body.documentId,"DOC-E2E-CANARY-PURCHASE-ORDER");
+ assert.equal(state.issueInput.fields.issuerAuthorityRole,"Procurement Manager");
+ assert.equal(state.writes.some(write=>write.path==="audit/DOC-E2E-CANARY-PURCHASE-ORDER"),true);
+});
 test("Invoice requires both the matching Purchase Order and Delivery Note",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDocs:{
   "IRPA-PO-2026-000001":{documentId:"PO-1",reference:"IRPA-PO-2026-000001",documentType:"PURCHASE_ORDER",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"},
