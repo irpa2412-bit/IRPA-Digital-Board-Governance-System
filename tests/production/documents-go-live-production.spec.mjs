@@ -433,6 +433,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    await logPageDiagnostics(ed.page,"navigation-failure-handler");
    await dumpFailureEvidence(ed.page,edFailureEvidence,"documents-portal-navigation");
    await removeUiRoutes();
+   console.error("PRODUCTION_DOCUMENT_E2E_PRIMARY_FAILURE="+String(error?.stack||error));
    throw error;
   }
   const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
@@ -722,9 +723,6 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   // Do not leave route handlers attached to the page while Playwright closes
   // the test step/context. Ignore already-completed or concurrently removed routes.
   await Promise.all([ed.page,board.page,financeOfficer.page].map(async page=>{
-   // Drain in-flight callbacks before the test step/context is allowed to end.
-   await page.unrouteAll({behavior:"wait"});
-   // Then remove any residual handler state without propagating late route errors.
    await page.unrouteAll({behavior:"ignoreErrors"});
   }));
   const cleanupFailures=[],voidedIds=[],removedEvidenceIds=[];
