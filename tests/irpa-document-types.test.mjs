@@ -54,12 +54,17 @@ test("Finance can read procurement source records without gaining procurement is
  assert.equal(documentAuthorizedRolesForType("DELIVERY_NOTE").includes("Finance Officer"),false);
  assert.equal(documentIssueAllowed({uid:"finance-1",roles:["Finance Officer"]},{authorityRole:"Finance Officer"},"DELIVERY_NOTE"),false);
 });
-test("Purchase Orders require an independent procurement approver while receipt forms remain with Procurement",()=>{
- const officer={uid:"proc-1",roles:["Procurement Officer"],department:"Finance & Administration",unit:"Procurement Unit"};
- const manager={uid:"proc-2",roles:["Procurement Manager"],department:"Finance & Administration",unit:"Procurement Unit"};
- assert.equal(documentIssueAllowed(officer,{authorityRole:"Procurement Officer"},"PURCHASE_ORDER"),false);
- assert.equal(documentIssueAllowed(officer,{authorityRole:"Procurement Officer"},"DELIVERY_NOTE"),true);
- assert.equal(documentIssueAllowed(manager,{authorityRole:"Procurement Manager"},"PURCHASE_ORDER"),true);
+test("Purchase Order release is restricted to Procurement, Finance or Director of Internal Oversight authority",()=>{
+ const identity={uid:"po-release-user",roles:[],department:"Finance & Administration"};
+ for(const authorityRole of ["Procurement Officer","Procurement Manager","Procurement Team Member","Director Procurement","Finance Personnel","Finance Manager","Accountant","Finance Officer","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]){
+  assert.equal(documentIssueAllowed(identity,{authorityRole},"PURCHASE_ORDER"),true,authorityRole+" must release Purchase Orders");
+ }
+ for(const authorityRole of ["Executive Director","Board Secretary","Director Livestock","Livestock Director","Director Human Resources","Director Operations","Community Development Director",""]){
+  assert.equal(documentIssueAllowed(identity,{authorityRole},"PURCHASE_ORDER"),false,authorityRole+" must not release Purchase Orders");
+ }
+ const procurement={uid:"proc-1",roles:["Procurement Officer"],department:"Finance & Administration",unit:"Procurement Unit"};
+ assert.equal(documentIssueAllowed(procurement,{authorityRole:"Procurement Officer"},"DELIVERY_NOTE"),true);
+ assert.equal(documentIssueAllowed(identity,null,"PURCHASE_ORDER"),false);
 });
 test("type-specific references are year-scoped and six-digit sequential identifiers",()=>{
  assert.equal(formatDocumentReference("PURCHASE_ORDER",2026,1),"IRPA-PO-2026-000001");
