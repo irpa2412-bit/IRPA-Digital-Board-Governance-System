@@ -4,7 +4,7 @@ import { unstable_dev } from "wrangler";
 
 test("workerd builds 12 verified stamps across source pages 1 and 3 and reports certificate text extraction outcome",async t=>{
   const worker=await unstable_dev("tests/recovery-worker-runtime.worker.mjs",{
-    config:"wrangler.recovery-test.toml",local:true,logLevel:"error",
+    config:"wrangler.recovery-test.toml",local:true,persist:false,logLevel:"error",
     experimental:{disableExperimentalWarning:true}
   });
   t.after(async()=>{await worker.stop();});
@@ -32,7 +32,7 @@ test("workerd builds 12 verified stamps across source pages 1 and 3 and reports 
 
 test("V2 read-only diagnostic runs in workerd and writes only its separate recovery log",async t=>{
   const worker=await unstable_dev("tests/document-recovery-v2-worker.mjs",{
-    config:"wrangler.recovery-test.toml",local:true,logLevel:"error",
+    config:"wrangler.recovery-test.toml",local:true,persist:false,logLevel:"error",
     experimental:{disableExperimentalWarning:true}
   });
   t.after(async()=>{await worker.stop();});
