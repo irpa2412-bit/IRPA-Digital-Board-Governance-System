@@ -1,5 +1,5 @@
 import {createCloudflareGovernanceStore} from "./cloudflareGovernanceStore.mjs";
-import {createDocumentRequest,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued,selectDocumentAuthoriser} from "./documentGovernance.mjs";
+import {createDocumentRequest,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued} from "./documentGovernance.mjs";
 import {IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,documentGovernanceTier} from "../../src/documents/irpaDocumentTypes.mjs";
 
 const json=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
@@ -49,26 +49,6 @@ async function profileForUid(uid,env,deps){
  const availableForDocumentApproval=![false,0,"false","0","no"].includes(typeof approvalFlag==="string"?approvalFlag.trim().toLowerCase():approvalFlag);
  const displayName=String(p.fullName||p.name||adminProfile?.displayName||adminProfile?.fullName||adminProfile?.name||"").trim();
  return {uid,profile:p,adminProfile,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank,availableForDocumentApproval,displayName};
-}
-async function rankedDirectorCandidates(env,deps,requesterUid){
- if(typeof deps.getFirestoreDocumentsByField!=="function")fail(503,"Administrative Profiles are unavailable for director routing.","ED_REQUEST_DIRECTOR_DIRECTORY_UNAVAILABLE");
- const token=await deps.getFirestoreAdminAccessToken(env);
- const [employeeRows,activeRows]=await Promise.all([
-  deps.getFirestoreDocumentsByField(env,"administrativeProfiles","recordType","EMPLOYEE",token,100),
-  deps.getFirestoreDocumentsByField(env,"administrativeProfiles","status","Active",token,100)
- ]);
- const rows=[...employeeRows,...activeRows];
- const profileRows=rows.map(deps.firestoreDocumentToPlain).filter(profile=>profile&&profile.subjectUid&&profile.fixture!==true&&String(profile.recordOrigin||"").toUpperCase()!=="TRIAL");
- const candidateUids=[...new Set(profileRows.map(profile=>clean(profile.subjectUid)).filter(uid=>uid&&uid!==clean(requesterUid)))];
- const candidates=[];
- for(const uid of candidateUids){
-  const candidate=await profileForUid(uid,env,deps);
-  if(candidate?.active&&candidate.availableForDocumentApproval!==false&&
-     !boardSecretary(candidate.authorityRole)&&String(candidate.authorityRole||"").toLowerCase().includes("director")){
-   candidates.push({...candidate,authorised:true});
-  }
- }
- return candidates;
 }
 async function documentAuthoriserCandidates(type,env,deps,requesterUid){
  const tier=documentGovernanceTier(type);
