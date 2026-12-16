@@ -200,6 +200,9 @@ export function createDocumentGovernanceRouter(deps){
     if(!nextAssignee?.active||!nextAssignee.authorityRole||boardSecretary(nextAssignee.authorityRole))fail(403,"Choose an active authorised officer for reassignment.","INVALID_ASSIGNEE");
     
     const next=withdrawAndReassignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},nextAssignee:{...nextAssignee,authorised:true},clock:routeClock(deps)});
+    const originalAssignee=await profileForUid(record.assigneeUid,env,deps);
+    if(!originalAssignee?.active||originalAssignee.seniorityRank>=9999||nextAssignee.seniorityRank>=9999)fail(409,"Official seniority ranks are required before withdrawal/reassignment.","REASSIGNMENT_SENIORITY_UNAVAILABLE");
+    if(nextAssignee.seniorityRank>originalAssignee.seniorityRank)fail(403,"Reassignment must be to an officer of equal or higher seniority.","REASSIGNMENT_SENIORITY_TOO_LOW");
     await persist(store,next);
     const targetEmail=nextAssignee.profile?.emailAddress||nextAssignee.profile?.email;
     if(targetEmail&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:targetEmail,subject:"IRPA Document Governance task reassigned",text:"A document request has been reassigned to you. Request ID: "+record.id+"; type: "+record.type+"."});
