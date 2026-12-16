@@ -48,20 +48,49 @@ jobs:
             for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
               const full = path.join(dir, entry.name);
               if (entry.isDirectory()) walk(full);
-              else if (/\.m?js$/.test(entry.name)) files.push(full);
+              else if (/\\.m?js$/.test(entry.name)) files.push(full);
             }
           }
           walk('drive-gateway');
-          const defect = /\\n(?=(?:const|let|var|import|export|if|for|while|return|class|function|try|throw)\b)/;
+          const statement = /^(?:const|let|var|import|export|if|for|while|return|class|function|try|throw)\\b/;
           const failures = [];
           for (const file of files) {
-            const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
-            lines.forEach((line, index) => {
-              if (defect.test(line)) failures.push(`${file}:${index+1}: literal backslash-n before a statement`);
-            });
+            const source = fs.readFileSync(file, 'utf8');
+            let state = 'code';
+            let quote = '';
+            let escaped = false;
+            let line = 1;
+            for (let i = 0; i < source.length; i++) {
+              const ch = source[i];
+              const next = source[i + 1] || '';
+              if (ch === '\\n') line++;
+              if (state === 'line-comment') {
+                if (ch === '\\n') state = 'code';
+                continue;
+              }
+              if (state === 'block-comment') {
+                if (ch === '*' && next === '/') { state = 'code'; i++; }
+                continue;
+              }
+              if (state === 'string' || state === 'template') {
+                if (escaped) { escaped = false; continue; }
+                if (ch === '\\\\') { escaped = true; continue; }
+                if (state === 'string' && ch === quote) state = 'code';
+                else if (state === 'template' && ch === '`') state = 'code';
+                continue;
+              }
+              if (ch === '/' && next === '/') { state = 'line-comment'; i++; continue; }
+              if (ch === '/' && next === '*') { state = 'block-comment'; i++; continue; }
+              if (ch === '"' || ch === "'") { state = 'string'; quote = ch; continue; }
+              if (ch === '`') { state = 'template'; continue; }
+              if (ch === '\\\\' && next === 'n') {
+                const rest = source.slice(i + 2).replace(/^[ \\t]+/, '');
+                if (statement.test(rest)) failures.push(`${file}:${line}: literal backslash-n before a statement`);
+              }
+            }
           }
           if (failures.length) {
-            console.error(failures.join('\n'));
+            console.error(failures.join('\\n'));
             process.exit(1);
           }
           console.log(`Scanned ${files.length} Gateway .js/.mjs files; no literal newline-before-statement defect.`);
