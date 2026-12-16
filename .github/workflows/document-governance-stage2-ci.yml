@@ -15,6 +15,19 @@ on:
       - ".github/workflows/documents-go-live-production-e2e.yml"
       - ".github/workflows/cloudflare-document-pathway-canary.yml"
       - ".github/workflows/document-governance-stage2-ci.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "drive-gateway/**"
+      - "src/documents/**"
+      - "src/pages/**"
+      - "src/firebase/documentLifecycle.js"
+      - "scripts/production-document-e2e-fixtures.cjs"
+      - "scripts/read-firestore-quota-metrics.cjs"
+      - ".github/workflows/documents-go-live-production-e2e.yml"
+      - ".github/workflows/cloudflare-document-pathway-canary.yml"
+      - ".github/workflows/document-governance-stage2-ci.yml"
 
 permissions:
   contents: read
