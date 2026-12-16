@@ -1,6 +1,6 @@
 import {createCloudflareGovernanceStore} from "./cloudflareGovernanceStore.mjs";
 import {createDocumentRequest,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued} from "./documentGovernance.mjs";
-import {IRPA_DOCUMENT_GOVERNANCE_TIERS} from "../../src/documents/irpaDocumentTypes.mjs";
+import {IRPA_DOCUMENT_GOVERNANCE_TIERS,documentGovernanceTier} from "../../src/documents/irpaDocumentTypes.mjs";
 
 const json=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 const clean=v=>String(v??"").trim();
@@ -60,6 +60,9 @@ async function createRecord(store,record){
 }
 export function governanceEnforced(env){return String(env?.DOCUMENT_GOVERNANCE_ENFORCED||"").toLowerCase()==="true";}
 export async function assertGovernanceIssue({env,requestId,type,store}){
+ const tier=documentGovernanceTier(type);
+ if(tier==="tier3")return null;
+ if(tier==="readOnly")fail(400,"Document Register is read-only and cannot be issued.","DOCUMENT_REGISTER_NOT_ISSUABLE");
  if(!governanceEnforced(env)&&!clean(requestId))return null;
  if(!clean(requestId))fail(409,"An approved Document Governance request is required before issue.","DOCUMENT_REQUEST_APPROVAL_REQUIRED");
  const record=await store.get("documentGovernanceRequests",requestId);
