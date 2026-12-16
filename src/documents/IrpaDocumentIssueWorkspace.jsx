@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
-import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES,IRPA_INVOICE_SIGNATORY_ROLES,IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt} from "../firebase/documentLifecycle";
+import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES,IRPA_INVOICE_SIGNATORY_ROLES,IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES,IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES} from "./irpaDocumentTypes.mjs";
+import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt,listDocumentAuthorisers,createDocumentAuthorisationRequest,getDocumentAuthorisationRequest} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
 const mm=value=>value*72/25.4;
@@ -107,8 +107,29 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="DONOR_INVOICE_SIGNATORY"&&IRPA_INVOICE_SIGNATORY_ROLES.includes(activeAuthority))||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="FINANCE_DIRECTORS"&&IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES.includes(activeAuthority))||(spec.issueScope==="CASH_RECEIPT_DIRECTORATE"&&isCashReceiptIssuer)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
  const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/documents\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
  const [type,setType]=useState(()=>requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||""));
+ const requiresAuthorisation=([...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2].includes(type)&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type));
+ const [authorisers,setAuthorisers]=useState([]);
+ const [authorisersLoading,setAuthorisersLoading]=useState(false);
+ const [authorisingOfficerUid,setAuthorisingOfficerUid]=useState("");
+ const [governanceRequest,setGovernanceRequest]=useState(null);
+ const [governanceBusy,setGovernanceBusy]=useState(false);
+
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
+ useEffect(()=>{
+  let active=true;
+  setAuthorisers([]);setAuthorisingOfficerUid("");setGovernanceRequest(null);
+  if(!moduleEnabled||!requiresAuthorisation)return;
+  setAuthorisersLoading(true);
+  listDocumentAuthorisers(type).then(result=>{
+   if(!active)return;
+   const rows=result.authorisers||[];setAuthorisers(rows);
+   if(rows.length===1)setAuthorisingOfficerUid(rows[0].uid);
+  }).catch(err=>{if(active)setError(err?.message||"Eligible authorising officers could not be loaded.");})
+   .finally(()=>{if(active)setAuthorisersLoading(false);});
+  return()=>{active=false;};
+ },[type,moduleEnabled,requiresAuthorisation]);
+
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
  const [moduleEnabled,setModuleEnabled]=useState(false);
  useEffect(()=>{
@@ -162,7 +183,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  },[canViewRegister]);
 
  useEffect(()=>{if(availableEntries.length&&!availableEntries.some(([key])=>key===type)){const next=availableEntries[0][0];setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setPendingIssue(null);}},[activeAuthority,portal]);
- const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setMessage("");setError("");try{window.history.replaceState({},document.title,window.location.pathname+window.location.search+"#/documents/"+next.toLowerCase().replaceAll("_","-"));}catch{}};
+ const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setGovernanceRequest(null);setAuthorisingOfficerUid("");setMessage("");setError("");try{window.history.replaceState({},document.title,window.location.pathname+window.location.search+"#/documents/"+next.toLowerCase().replaceAll("_","-"));}catch{}};
  const setField=(key,value)=>setValues(old=>({...old,[key]:value}));
  const words=(values.amount!==undefined||values.estimatedAmount!==undefined)&&(values.amount??values.estimatedAmount)!==""?(()=>{try{return amountInWords(Number(values.amount??values.estimatedAmount),String(values.currency||"TZS").toUpperCase())}catch{return "Enter a valid amount and currency."}})():"";
  const archivePending=async pending=>{
@@ -284,7 +305,22 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     fields.evidenceFileName=cashReceiptEvidence.fileName||fields.evidenceFileName;
     fields.evidenceFileId=cashReceiptEvidence.fileId;
    }
-   const result=await issueIrpaDocument(type,fields,canaryDocumentId);
+   let approvedRequestId="";
+   if(requiresAuthorisation){
+    if(!governanceRequest){
+     if(!authorisingOfficerUid)throw new Error("Select the authorising officer before submitting this document for approval.");
+     setGovernanceBusy(true);
+     try{
+      const created=await createDocumentAuthorisationRequest({documentType:type,authorisingOfficerUid,details:{...fields,documentTitle:spec.label,creatorName:profile?.fullName||employee?.fullName||profile?.name||employee?.name||"",creatorAuthority:activeAuthority}});
+      setGovernanceRequest(created.request);
+      setMessage("Authorisation request "+created.request.id+" sent to "+(authorisers.find(item=>item.uid===authorisingOfficerUid)?.displayName||"the selected officer")+". The officer has been alerted; the document has not yet been issued.");
+     }finally{setGovernanceBusy(false);}
+     return;
+    }
+    if(governanceRequest.status!=="APPROVED")throw new Error(governanceRequest.status==="REJECTED"?"The authorising officer rejected this request. Review the reason or submit a new request.":"Authorisation is still pending. Refresh the request status before issuing.");
+    approvedRequestId=governanceRequest.id;
+   }
+   const result=await issueIrpaDocument(type,fields,canaryDocumentId,approvedRequestId);
    const pending={result,spec,fields};
    setPendingIssue(pending);
    await archivePending(pending);
@@ -311,6 +347,22 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
   <form onSubmit={submit}>
    <div className="form-field"><label>Document form</label><select value={type} disabled={busy||Boolean(pendingIssue)} onChange={event=>updateType(event.target.value)}>{availableEntries.map(([key,value])=><option key={key} value={key}>{value.label}</option>)}</select></div>
+   {requiresAuthorisation&&<section className="auth-message" style={{marginTop:12}}>
+    <strong>Independent authorisation required</strong>
+    <p>Select the officer authorised for {spec?.label}. The system will send the officer the enquiry details and a tracked review link. This document will not be issued until approval is recorded.</p>
+    <div className="form-field"><label htmlFor="irpa-authorising-officer">Authorising officer <span aria-hidden="true">*</span></label>
+     <select id="irpa-authorising-officer" value={authorisingOfficerUid} onChange={event=>{setAuthorisingOfficerUid(event.target.value);setGovernanceRequest(null);}} disabled={authorisersLoading||governanceBusy||Boolean(governanceRequest)} required>
+      <option value="">{authorisersLoading?"Loading eligible officers…":"Select an authorised officer"}</option>
+      {authorisers.map(officer=><option key={officer.uid} value={officer.uid}>{officer.displayName} — {officer.authorityRole}</option>)}
+     </select>
+    </div>
+    {governanceRequest&&<div role="status" style={{marginTop:10}}>
+     <p><strong>Request:</strong> {governanceRequest.id} · <strong>Status:</strong> {governanceRequest.status}</p>
+     {governanceRequest.decisionReason&&<p><strong>Decision note:</strong> {governanceRequest.decisionReason}</p>}
+     <button type="button" disabled={governanceBusy} onClick={async()=>{setGovernanceBusy(true);setError("");try{const result=await getDocumentAuthorisationRequest(governanceRequest.id);setGovernanceRequest(result.request);setMessage("Authorisation status refreshed: "+result.request.status+".");}catch(err){setError(err?.message||"Unable to refresh authorisation status.");}finally{setGovernanceBusy(false);}}}>{governanceBusy?"Checking…":"Refresh authorisation status"}</button>
+    </div>}
+    {!authorisersLoading&&!authorisers.length&&!governanceRequest&&<p role="alert">No eligible authorising officer is currently available. Submission is blocked.</p>}
+   </section>}
    <div className="form-grid" style={{marginTop:12}}>
     {spec?.fields.map(key=><div className={"form-field "+(multiField.has(key)?"form-field-wide":"")} key={key}>
      <label>{fieldLabel(key)}</label>
@@ -319,7 +371,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     </div>)}
    </div>
    {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
-   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)}>{busy?"Issuing…":"Issue document and generate PDF"}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
+   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)||authorisersLoading||governanceBusy||(requiresAuthorisation&&(!authorisingOfficerUid||!authorisers.length||(!governanceRequest&&false)||Boolean(governanceRequest&&governanceRequest.status!=="APPROVED")))}>{busy?"Issuing…":governanceBusy?"Submitting request…":requiresAuthorisation&&!governanceRequest?"Submit for authorisation":requiresAuthorisation?"Issue approved document":"Issue document and generate PDF"}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
   </form>
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
