@@ -12,10 +12,10 @@ const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
 const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
 const apiIssuedTypes=Object.freeze([
  "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
- "INVOICE","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
+ "INVOICE","DONOR_INVOICE","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
  "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"
 ]);
-const documentCheckAccounting=Object.freeze({registered:13,apiIssued:12,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:13});
+const documentCheckAccounting=Object.freeze({registered:14,apiIssued:13,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14});
 
 
 async function logPageDiagnostics(page,label){
@@ -156,8 +156,8 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
  return Buffer.from(await pdf.save());
 }
 
-test("production E2E: 12 issued document types plus Document Register, role access, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
- expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(13);
+test("production E2E: 13 issued document types plus Document Register, role access, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
+ expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(14);
  const ed=await signIn(browser,request,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director","Executive Director");
  const edFailureEvidence=attachFailureDiagnostics(ed.page);
  const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
@@ -317,7 +317,15 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   }
   const issuePanel=ed.page.locator("section.panel").filter({hasText:"Issue an IRPA Document"});
   await expect(issuePanel.getByRole("heading",{name:"Issue an IRPA Document"})).toBeVisible();
-  await issuePanel.locator("form > .form-field select").selectOption("PROCUREMENT_REQUEST");
+  const documentTypeSelect=issuePanel.locator("form > .form-field select");
+  await expect(documentTypeSelect.locator('option[value="DONOR_INVOICE"]'),"Executive Director must see Donor Invoice in the Documents Portal form").toHaveCount(1);
+  await documentTypeSelect.selectOption("DONOR_INVOICE");
+  const donorInvoiceFields=issuePanel.locator(".form-grid .form-field");
+  await expect(donorInvoiceFields).toHaveCount(10);
+  for(const label of ["Donor Name","Donor Address","Grant Reference","Description","Amount","Currency","Payment Due Date","Bank Details","Payment Details"]){
+   await expect(donorInvoiceFields.filter({hasText:new RegExp(label,"i")})).toHaveCount(1);
+  }
+  await documentTypeSelect.selectOption("PROCUREMENT_REQUEST");
   const uiFields=issuePanel.locator(".form-grid .form-field");
   await uiFields.nth(0).locator("input").fill("2026-12-15");
   await uiFields.nth(1).locator("input").fill("IRPA E2E Custodian");
