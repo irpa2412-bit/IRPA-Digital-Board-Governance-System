@@ -43,11 +43,11 @@ async function profileForUid(uid,env,deps){
  const roles=[p.role,p.institutionalDesignation,p.position,...(Array.isArray(p.roles)?p.roles:[]),...(Array.isArray(p.assignedRoles)?p.assignedRoles:[]),...(Array.isArray(p.selectedRoles)?p.selectedRoles:[])].filter(Boolean).map(String);
  return {uid,profile:p,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank:directorRank(roles.join(" "))};
 }
-async function persist(store,record,actor,action){
+async function persist(store,record){
  const previous=await store.get("documentGovernanceRequests",record.id);
  if(!previous)fail(404,"Document request was not found.","REQUEST_NOT_FOUND");
  const nextVersion=Number(previous._v||1);
- const {id:_id,_v:_version,...patch}=record;
+ const patch={...record};delete patch.id;delete patch._v;
  await store.update("documentGovernanceRequests",record.id,patch,{ifVersion:nextVersion});
  const priorAudit=Array.isArray(previous.audit)?previous.audit:[];
  for(const item of (record.audit||[]).slice(priorAudit.length))await store.create(record.testRunId?"documentGovernanceCanaryAudit":"documentGovernanceAudit",item.id,{...item,recordOrigin:record.testRunId?"TRIAL":"PRODUCTION",testRunId:record.testRunId||null});
@@ -72,7 +72,7 @@ export async function assertGovernanceIssue({env,requestId,type,store}){
 export async function markGovernanceIssued({store,record,actor,documentId,reference}){
  if(!record)return null;
  const next=markDocumentRequestIssued(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},documentId,reference});
- return persist(store,next,actor,"ISSUED");
+ return persist(store,next);
 }
 export function createDocumentGovernanceRouter(deps){
  return async function route(request,env,pathname=new URL(request.url).pathname){
@@ -122,7 +122,7 @@ export function createDocumentGovernanceRouter(deps){
      candidates.sort((a,b)=>a.seniorityRank-b.seniorityRank);
      const selected=candidates[0];if(!selected)fail(409,"No second-most-senior available director could be verified.","ED_REQUEST_NO_ASSIGNEE");
      const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selected,clock:routeClock(deps)});
-     await persist(store,assigned,actor,"ASSIGNED");
+     await persist(store,assigned);
      const targetEmail=selected.profile?.emailAddress||selected.profile?.email;
      if(targetEmail&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:targetEmail,subject:"IRPA Document Governance task assigned",text:"A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+"."});
      return json(201,{ok:true,request:assigned,autoAssigned:true});
@@ -174,10 +174,10 @@ export function createDocumentGovernanceRouter(deps){
     if(request.method!=="POST")return json(405,{ok:false,error:"Method not allowed."});
     if(action==="reject"&&!clean(body.reason))return json(400,{ok:false,error:"A rejection reason is required.",code:"REJECTION_REASON_REQUIRED"});
     const next=decideDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},decision:action==="approve"?"APPROVED":"REJECTED",reason:body.reason||"",clock:routeClock(deps)});
-    await persist(store,next,actor,next.status);return json(200,{ok:true,request:next});
+    await persist(store,next);return json(200,{ok:true,request:next});
    }
    if(action==="remind"&&request.method==="POST"){
-    const next=recordDocumentReminder(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},clock:routeClock(deps)});await persist(store,next,actor,"REMINDER_SENT");
+    const next=recordDocumentReminder(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},clock:routeClock(deps)});await persist(store,next);
     const assignee=await profileForUid(record.assigneeUid,env,deps),targetEmail=assignee?.profile?.emailAddress||assignee?.profile?.email;
     if(targetEmail&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:targetEmail,subject:"IRPA Document Governance reminder",text:"A requester has sent a reminder for request "+record.id+" ("+record.type+")."});
     return json(200,{ok:true,request:next});
@@ -187,7 +187,7 @@ export function createDocumentGovernanceRouter(deps){
     if(!authority?.active||boardSecretary(authority.authorityRole))fail(403,"Choose an active authorised officer for the appeal.","INVALID_APPEAL_AUTHORITY");
     
     const next=recordDocumentEmergencyAppeal(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},authority:{...authority,authorised:true},reason:body.reason||"",clock:routeClock(deps)});
-    await persist(store,next,actor,"EMERGENCY_APPEAL");
+    await persist(store,next);
     if((authority.profile?.emailAddress||authority.profile?.email)&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:authority.profile.emailAddress||authority.profile.email,subject:"IRPA Document Governance emergency appeal",text:"An emergency appeal has been directed to you. Request ID: "+record.id+"; reason: "+String(body.reason||"").slice(0,1000)});
     return json(200,{ok:true,request:next});
    }
@@ -196,7 +196,7 @@ export function createDocumentGovernanceRouter(deps){
     if(!nextAssignee?.active||boardSecretary(nextAssignee.authorityRole))fail(403,"Choose an active authorised officer for reassignment.","INVALID_ASSIGNEE");
     
     const next=withdrawAndReassignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},nextAssignee:{...nextAssignee,authorised:true},clock:routeClock(deps)});
-    await persist(store,next,actor,"WITHDRAWN_AND_REASSIGNED");
+    await persist(store,next);
     const targetEmail=nextAssignee.profile?.emailAddress||nextAssignee.profile?.email;
     if(targetEmail&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:targetEmail,subject:"IRPA Document Governance task reassigned",text:"A document request has been reassigned to you. Request ID: "+record.id+"; type: "+record.type+"."});
     return json(200,{ok:true,request:next});
