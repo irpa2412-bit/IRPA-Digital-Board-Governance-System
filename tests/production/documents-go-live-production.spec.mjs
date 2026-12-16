@@ -616,7 +616,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   console.log("BOARD_SECRETARY_READ_ONLY_RESULT="+JSON.stringify({registerStatus:boardRegister.status,canRead:true,voidStatus:boardVoid.status,voidDenied:boardVoid.status===403}));
 
   const cashId=canaryId("CASH_RECEIPT");
-  const stampTargets=[cashId]; // One representative issued PDF exercises the complete ED stamp/restore lifecycle; all 12 types are independently issued, archived, downloaded and verified above.
+  const stampTargets=[invoiceTzsId]; // Stamp a document that this run actually issued; the Cash Receipt canary was intentionally rejected because its evidence is TRIAL-only.
   for(const documentId of stampTargets){
    const original=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
    expect(original.status,JSON.stringify(original.body)).toBe(200);
@@ -626,7 +626,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    expect(stamped.body.storageProvider).toBe("drive");
    expect(stamped.body.auditId).toBeTruthy();
    expect(stamped.body.originalSha256).toBe(original.body.document.sha256);
-   if(documentId===cashId){
+   if(documentId===invoiceTzsId){
     const refused=await post(request,"/api/documents/"+cashId+"/stamp",board.token,boardSession,{});
     expect(refused.status).toBe(403);
     const refusedRemove=await post(request,"/api/documents/"+cashId+"/remove-stamp",board.token,boardSession,{});
@@ -653,10 +653,10 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    console.log("STAMP_LIFECYCLE_RESULT="+JSON.stringify({documentId,stampStatus:stamped.status,removeStatus:removed.status,originalSha256:original.body.document.sha256,restoredSha256:removed.body.restoredSha256,restoredHashMatches:removed.body.restoredSha256===original.body.document.sha256}));
    expect(sha(Buffer.from(restoredDownload.body.base64,"base64"))).toBe(original.body.document.sha256);
   }
-  const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:canaryId("CASH_RECEIPT"),reason:"Automated production canary cleanup validation."});
+  const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:invoiceTzsId,reason:"Automated production canary cleanup validation."});
   expect(voidResult.status,JSON.stringify(voidResult.body)).toBe(200);
   expect(voidResult.body.issuanceStatus).toBe("VOID");
-  const voidedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:canaryId("CASH_RECEIPT")});
+  const voidedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:invoiceTzsId});
   expect(voidedRecord.body.document.voidReason).toContain("Automated production canary cleanup validation.");
 
   const parallel=await Promise.all(Array.from({length:4},(_,index)=>{
@@ -671,7 +671,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(new Set(parallel.map(item=>item.result.body.documentId)).size).toBe(parallel.length);
   console.log("PARALLEL_UID_RESULT="+JSON.stringify({requested:parallel.length,uniqueReferences:new Set(parallelReferences).size,uniqueDocumentIds:new Set(parallel.map(item=>item.result.body.documentId)).size}));
 
-  const afterRemove=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:cashId});
+  const afterRemove=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:invoiceTzsId});
   expect(afterRemove.status).toBe(200);
   expect(afterRemove.body.document.stampOriginalSha256??null).toBeNull();
  }catch(error){
