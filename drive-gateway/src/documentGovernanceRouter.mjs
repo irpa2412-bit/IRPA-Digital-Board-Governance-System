@@ -70,6 +70,33 @@ async function rankedDirectorCandidates(env,deps,requesterUid){
  }
  return candidates;
 }
+async function documentAuthoriserCandidates(type,env,deps,requesterUid){
+ const tier=documentGovernanceTier(type);
+ if(!["tier1","tier2"].includes(tier)||IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type))return [];
+ if(typeof deps.getFirestoreDocumentsByField!=="function")fail(503,"Administrative Profiles are unavailable for authoriser selection.","AUTHORISER_DIRECTORY_UNAVAILABLE");
+ const token=await deps.getFirestoreAdminAccessToken(env);
+ const [employeeRows,activeRows]=await Promise.all([
+  deps.getFirestoreDocumentsByField(env,"administrativeProfiles","recordType","EMPLOYEE",token,100),
+  deps.getFirestoreDocumentsByField(env,"administrativeProfiles","status","Active",token,100)
+ ]);
+ const rows=[...employeeRows,...activeRows].map(deps.firestoreDocumentToPlain).filter(p=>p&&p.subjectUid&&p.fixture!==true&&String(p.recordOrigin||"").toUpperCase()!=="TRIAL");
+ const eligibleRoles=type==="PURCHASE_ORDER"
+  ?["procurementofficer","financeofficer","directorinternaloversight","directorofinternaloversight","internaloversightdirector"]
+  :null;
+ const out=[];
+ for(const uid of [...new Set(rows.map(p=>clean(p.subjectUid))) ]){
+  if(!uid||uid===clean(requesterUid))continue;
+  const candidate=await profileForUid(uid,env,deps);
+  if(!candidate?.active||candidate.availableForDocumentApproval===false)continue;
+  const role=candidate.roles.find(value=>{
+   const normalized=String(value).toLowerCase().replace(/[^a-z]/g,"");
+   return eligibleRoles?eligibleRoles.includes(normalized):normalized.includes("director");
+  });
+  if(!role||boardSecretary(role))continue;
+  out.push({uid,displayName:candidate.displayName||role,authorityRole:role,seniorityRank:candidate.seniorityRank});
+ }
+ return out.sort((a,b)=>a.seniorityRank-b.seniorityRank||a.displayName.localeCompare(b.displayName));
+}
 async function sendNotice(env,deps,record,profile,subject,text){
  const to=profile?.emailAddress||profile?.email;
  if(!to||record?.testRunId||!deps.sendNotification)return false;
@@ -117,6 +144,13 @@ export function createDocumentGovernanceRouter(deps){
    const store=deps.createStore?deps.createStore(env):createCloudflareGovernanceStore(env);
    const url=new URL(request.url),body=request.method==="GET"?{}:await request.json().catch(()=>({}));
    const actor=await requireActor(request,env,deps,{boardRead:pathname==="/api/document-governance/board-reports"});
+   if(pathname==="/api/document-governance/authorisers"&&request.method==="GET"){
+    const type=clean(url.searchParams.get("documentType"));
+    if(!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1.includes(type)&&!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2.includes(type))return json(200,{ok:true,required:false,authorisers:[]});
+    if(IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type))return json(200,{ok:true,required:false,authorisers:[]});
+    const authorisers=await documentAuthoriserCandidates(type,env,deps,actor.uid);
+    return json(200,{ok:true,required:true,authorisers});
+   }
    if(pathname==="/api/document-governance/rights"&&request.method==="GET"){
     const target=clean(url.searchParams.get("uid"))||actor.uid;
     if(target!==actor.uid&&!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Only the Executive Director or administrator may view another employee's request rights.","RIGHTS_FORBIDDEN");
@@ -145,8 +179,17 @@ export function createDocumentGovernanceRouter(deps){
     const rights=await store.get("documentRequestRights",actor.uid);
     if(testRunId&&rights?.testRunId!==testRunId)fail(403,"No request rights are configured for this canary run.","DOCUMENT_REQUEST_FORBIDDEN");
     const profile={active:true,documentRequestRights:rights?.rights||{}};
+    const selectedOfficerUid=clean(body.authorisingOfficerUid);
+    let selectedOfficer=null;
+    if(selectedOfficerUid){
+     selectedOfficer=await profileForUid(selectedOfficerUid,env,deps);
+     const allowed=await documentAuthoriserCandidates(clean(body.documentType),env,deps,actor.uid);
+     const match=allowed.find(candidate=>candidate.uid===selectedOfficerUid);
+     if(!selectedOfficer?.active||!match)fail(403,"The selected officer is not an eligible authoriser for this document type.","INVALID_DOCUMENT_AUTHORISER");
+     selectedOfficer={...selectedOfficer,authorityRole:match.authorityRole,authorised:true};
+    }
     let selectedDirector=null;
-    if(edRole(actor.authorityRole)){
+    if(edRole(actor.authorityRole)&&!selectedOfficer){
      const candidates=await rankedDirectorCandidates(env,deps,actor.uid);
      selectedDirector=selectDocumentAuthoriser({requester:{uid:actor.uid,authorityRole:actor.authorityRole},candidates});
      if(!selectedDirector)fail(409,"No eligible active director other than the requester is available for document approval.","ED_REQUEST_NO_ELIGIBLE_DIRECTOR");
@@ -154,10 +197,16 @@ export function createDocumentGovernanceRouter(deps){
     const record=createDocumentRequest({id:testRunId?"DOC-GOV-CANARY-"+testRunId+"-"+crypto.randomUUID():crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{},clock:routeClock(deps)});
     if(testRunId)record.testRunId=testRunId;
     await createRecord(store,record);
+    if(selectedOfficer){
+     const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selectedOfficer,clock:routeClock(deps)});
+     await persist(store,assigned);
+     const notificationSent=await sendNotice(env,deps,assigned,selectedOfficer.profile,"Authorisation required: "+record.type,"A document created by "+(clean(actor.claims.name)||clean(actor.claims.email)||actor.uid)+" is awaiting your authorisation. Document type: "+record.type+"; request ID: "+record.id+"; enquiry details: "+JSON.stringify(record.details).slice(0,1800)+".");
+     return json(201,{ok:true,request:assigned,autoAssigned:false,notificationSent});
+    }
     if(selectedDirector){
      const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selectedDirector,clock:routeClock(deps)});
      await persist(store,assigned);
-     const notificationSent=await sendNotice(env,deps,record,selectedDirector.profile,"IRPA Document Governance task assigned","A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+".");
+     const notificationSent=await sendNotice(env,deps,assigned,selectedDirector.profile,"IRPA Document Governance task assigned","A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+".");
      return json(201,{ok:true,request:assigned,autoAssigned:true,notificationSent});
     }
     return json(201,{ok:true,request:record,autoAssigned:false});
