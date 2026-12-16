@@ -27,3 +27,8 @@ test("inbox reads its data through the authenticated Document Governance Gateway
  assert.match(client,/export async function listDocumentGovernanceInbox\(\)/);
  assert.match(client,/post\("\/api\/document-governance\/inbox",\{\}\)/);
 });
+
+test("emergency appeals are rendered as urgent accessible alerts",()=>{
+ assert.match(workspace,/note\.kind==="EMERGENCY_APPEAL"/);
+ assert.match(workspace,/role=\{note\.kind==="EMERGENCY_APPEAL"\?"alert":"status"\}/);
+});
