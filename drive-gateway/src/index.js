@@ -133,7 +133,7 @@ async function loadCashReceiptOfficialStamp(env) {
   const raw = await getFirestoreDocument(env, "stampAssets/executive-director", token);
   const asset = raw ? firestoreDocumentToPlain(raw) : null;
   const enabled = asset?.enabled === true || String(asset?.enabled || "").toLowerCase() === "true";
-  if (!asset || !enabled || !String(asset.inkStorageId || "").trim() || !String(asset.inkSha256 || "").trim()) {
+  if (!asset || !enabled || !String(asset.storageId || "").trim() || !String(asset.inkStorageId || "").trim() || !String(asset.inkSha256 || "").trim()) {
     return { verified: false, stampId: null, sha256: null, bytes: null };
   }
   const storageContext = buildEsignContext({
