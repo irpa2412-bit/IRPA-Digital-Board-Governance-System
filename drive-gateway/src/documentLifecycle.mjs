@@ -338,7 +338,7 @@ export function createDocumentLifecycleRouter(deps) {
       if(governanceRequest){
         const governanceStore=createCloudflareGovernanceStore(env);
         const updated=markDocumentRequestIssued(governanceRequest,{actor:{uid:identity.uid,authorityRole:identity.authorityRole||"Executive Director"},documentId:issued.documentId,reference:issued.reference});
-        const {id,...patch}=updated;
+        const {id,_v,...patch}=updated;
         await governanceStore.update("documentGovernanceRequests",id,patch);
         const event=updated.audit.at(-1);
         if(event)await governanceStore.create("documentGovernanceAudit",event.id,event);
