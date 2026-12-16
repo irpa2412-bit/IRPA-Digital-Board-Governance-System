@@ -54,10 +54,10 @@ function setup(){
 }
 test("durable request route persists request, assignment, decision, timeline and append-only audit events",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
- const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER"});
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"director-1"});
  assert.equal(created.status,201);const id=created.body.request.id;
- const assigned=await x.call("/api/document-governance/requests/"+id+"/assign","employee-1","Programme Officer","POST",{assigneeUid:"director-1"});
- assert.equal(assigned.status,200);assert.equal(assigned.body.request.assigneeUid,"director-1");
+ const assigned=created;
+ assert.equal(assigned.status,201);assert.equal(assigned.body.request.assigneeUid,"director-1");
  const selfApproval=await x.call("/api/document-governance/requests/"+id+"/approve","employee-1","Programme Officer","POST",{});
  assert.equal(selfApproval.status,403);
  const tasks=await x.call("/api/document-governance/my-tasks","director-1","Director Internal Oversight");
