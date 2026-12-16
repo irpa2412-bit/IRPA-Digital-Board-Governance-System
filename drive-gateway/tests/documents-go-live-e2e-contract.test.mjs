@@ -19,19 +19,25 @@ test("production E2E waits only for deployment workflows triggered by changed pa
  assert.ok(source.includes("workflow_dispatch:"));
  assert.doesNotMatch(source,/workflow_run:/);
  assert.ok(source.includes("drive-gateway/src/**"));
- assert.ok(source.includes("Deploy IRPA Google Drive Gateway"));
+ assert.ok(!source.includes("Deploy IRPA Google Drive Gateway"));
  assert.ok(source.includes("Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"));
  assert.ok(source.includes("Deploy IRPA Governance Frontend to Cloudflare Workers"));
  assert.ok(source.includes("Wait for matching production deployments for changed components"));
  assert.ok(source.includes("needs_frontend=true"));
- assert.ok(source.includes("needs_gateway_worker=true"));
+ assert.ok(!source.includes("needs_gateway_worker=true"));
  assert.ok(source.includes("needs_gateway_no_secret_sync=true"));
  assert.ok(!source.includes("documents-go-live-production-e2e.yml' <<< \"$changed\""));
- assert.ok(source.includes('wait_for_workflow "Deploy IRPA Google Drive Gateway"'));
+ assert.ok(!source.includes('wait_for_workflow "Deploy IRPA Google Drive Gateway"'));
  assert.ok(source.includes('wait_for_workflow "Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"'));
  assert.ok(source.includes('if [ "$needs_frontend" = true ]'));
- assert.ok(source.includes('if [ "$needs_gateway_worker" = true ]'));
+ assert.ok(!source.includes('if [ "$needs_gateway_worker" = true ]'));
  assert.ok(source.includes('if [ "$needs_gateway_no_secret_sync" = true ]'));
+ const gatewayDeploy=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-production-gateway-no-secret-sync.yml",import.meta.url)),"utf8");
+ assert.match(gatewayDeploy,/Verify read-only production health and exact deployed commit/);
+ assert.match(gatewayDeploy,/READ_ONLY_PRODUCTION_HEALTH_OR_EXACT_COMMIT_MISMATCH/);
+ assert.doesNotMatch(gatewayDeploy,/FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE|FIREBASE_WEB_API_KEY|Create additive TRIAL fixture/);
+ assert.match(source,/production-document-e2e-fixtures\.cjs setup/);
+ assert.match(source,/production-document-e2e-fixtures\.cjs cleanup/);
  assert.ok(source.includes("test-results/"));
  const suiteText=await readFile(suite,"utf8");
  assert.match(suiteText,/role-menus/);
@@ -66,6 +72,11 @@ test("Gateway production deploys are limited to Worker runtime/config changes",a
  assert.ok(e2e.includes("drive-gateway/(src/|wrangler[.]toml$|package(-lock)?[.]json$)"));
  assert.ok(!e2e.includes("grep -Eq '^drive-gateway/'"));
  assert.ok(e2e.includes("gateway_runtime_changed"));
+ assert.ok(!e2e.includes('wait_for_workflow "Deploy IRPA Google Drive Gateway"'));
+ assert.ok(noSecret.includes("Verify read-only production health and exact deployed commit"));
+ assert.ok(!noSecret.includes("Create additive TRIAL fixture"));
+ assert.ok(!noSecret.includes("FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE"));
+ assert.ok(!noSecret.includes("FIREBASE_WEB_API_KEY"));
 });
 
 test("production E2E form locators match rendered controls and fail fast",async()=>{
