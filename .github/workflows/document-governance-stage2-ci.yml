@@ -1,0 +1,48 @@
+name: IRPA Document Governance Stage 2 CI
+
+on:
+  push:
+    branches:
+      - feat/document-governance-stage2-20261216
+    paths:
+      - "drive-gateway/**"
+      - "src/documents/**"
+      - "src/firebase/documentLifecycle.js"
+      - ".github/workflows/document-governance-stage2-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: irpa-document-governance-stage2-ci
+  cancel-in-progress: false
+
+jobs:
+  gateway-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: drive-gateway
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: drive-gateway/package-lock.json
+      - run: npm ci
+      - run: npm test
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run build
