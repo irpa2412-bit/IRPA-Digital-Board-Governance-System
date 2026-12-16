@@ -116,6 +116,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
 
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
+ const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
+ const [moduleEnabled,setModuleEnabled]=useState(false);
  useEffect(()=>{
   let active=true;
   setAuthorisers([]);setAuthorisingOfficerUid("");setGovernanceRequest(null);
@@ -129,9 +131,6 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    .finally(()=>{if(active)setAuthorisersLoading(false);});
   return()=>{active=false;};
  },[type,moduleEnabled,requiresAuthorisation]);
-
- const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
- const [moduleEnabled,setModuleEnabled]=useState(false);
  useEffect(()=>{
   if(moduleEnabled)return;
   let active=true,attempts=0,retryTimer=null;
