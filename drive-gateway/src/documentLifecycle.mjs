@@ -567,7 +567,8 @@ export function createDocumentLifecycleRouter(deps) {
             return deps.json({ok:false,error:"A verified Executive Director, Director of Internal Oversight, or Director of Finance & Administration authority session is required to upload Cash Receipt evidence.",code:"CASH_RECEIPT_EVIDENCE_AUTHORITY_REQUIRED"},403,deps.corsHeaders(request));
           const authorityDenied=await requireDocumentAuthority(cashReceiptEvidenceAuthorityRole,"ISSUE","CASH_RECEIPT");
           if(authorityDenied)return authorityDenied;
-          uploadIdentity={...identity,roles:[...new Set([...(identity.roles||[]),cashReceiptEvidenceAuthorityRole])]};
+          // The verified Cash Receipt issuer allowlist is an explicit, type-scoped delegation to file supporting evidence in Finance Documents. Do not grant this role mapping to ordinary Finance-category uploads.
+          uploadIdentity={...identity,roles:[...new Set([...(identity.roles||[]),cashReceiptEvidenceAuthorityRole,"finance"])]};
         }
         policy=canUpload(uploadIdentity,{...data,contentType});
         if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_UPLOAD_FORBIDDEN",requestId},403,deps.corsHeaders(request));
