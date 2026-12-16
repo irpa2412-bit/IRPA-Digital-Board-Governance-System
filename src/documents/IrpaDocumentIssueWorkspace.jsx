@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
-import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus} from "../firebase/documentLifecycle";
+import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES} from "./irpaDocumentTypes.mjs";
+import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
 const mm=value=>value*72/25.4;
@@ -30,9 +30,11 @@ async function loadLetterheadPng(){
 const fieldLabel=value=>String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
 const moneyField=new Set(["amount","estimatedAmount","taxAmount"]);
 const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]);
-const multiField=new Set(["items","travelDates","inspection"]);
+const multiField=new Set(["items","travelDates","inspection","otherIncomeExplanation"]);
+const cashReceiptHiddenFields=new Set(["evidenceDocumentId","evidenceSha256","evidenceFileId"]);
+const cashReceiptPaymentMethods=["Cash","Bank transfer","Mobile money","Cheque","Other"];
 const classificationOptions=["Public","Internal","Confidential","Restricted"];
-const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":key==="classification"?"Internal":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
+const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":key==="incomeCategory"?"MEMBERSHIP":key==="classification"?"Internal":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
 
 async function renderLetterheadPdf({spec,fields,issued}){
  const pdf=await PDFDocument.create(),page=pdf.addPage([mm(210),mm(297)]);
@@ -61,16 +63,23 @@ async function renderLetterheadPdf({spec,fields,issued}){
  }
  page.drawText("Scan to verify",{x:qrOriginX,y:mm(210),size:6,font:bold,color:muted});
  let y=mm(210);
+ if(spec.code==="CR"){
+  page.drawText("Issuer authority: "+String(issued.issuerAuthorityRole||fields.receivedBy||"Verified IRPA director"),{x:mm(25),y:mm(204),size:8,font:bold,color:ink});
+  page.drawText("Gateway verified authority signature: "+(issued.issuerSignatureVerified===true?"VERIFIED":"NOT VERIFIED"),{x:mm(25),y:mm(199),size:8,font:bold,color:ink});
+  page.drawText("Official stamp: applied and verified by the IRPA Gateway after issuance",{x:mm(25),y:mm(194),size:7,font:regular,color:muted});
+ }
+ let contentY=spec.code==="CR"?mm(187):mm(210);
  for(const key of spec.fields){
+  if(spec.code==="CR"&&(cashReceiptHiddenFields.has(key)||(key==="otherIncomeExplanation"&&fields.incomeCategory!=="OTHER_NON_DONOR")))continue;
   const value=fields[key]??"";
   const label=fieldLabel(key);
   const text=Array.isArray(value)?value.join(", "):String(value);
   const lines=text.match(/.{1,90}(?:\s|$)/g)||[text];
-  page.drawText(label+":",{x:mm(25),y,size:9,font:bold,color:ink});
-  y-=mm(5);
-  for(const line of lines){page.drawText(line.trim(),{x:mm(30),y,size:9,font:regular,color:ink});y-=mm(4.5);}
-  y-=mm(2);
-  if(y<mm(40))throw new Error("The form content exceeds the one-page letterhead layout; shorten the long text fields and issue again.");
+  page.drawText(label+":",{x:mm(25),y:contentY,size:9,font:bold,color:ink});
+  contentY-=mm(5);
+  for(const line of lines){page.drawText(line.trim(),{x:mm(30),y:contentY,size:9,font:regular,color:ink});contentY-=mm(4.5);}
+  contentY-=mm(2);
+  if(contentY<mm(40))throw new Error("The form content exceeds the one-page letterhead layout; shorten the long text fields and issue again.");
  }
  if(fields.amount!==undefined){
   const words=amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase());
@@ -91,6 +100,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
  const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key,spec])=>key!=="DOCUMENT_REGISTER"&&(!portal||spec.portal===portal)),[portal]);
  const isExecutiveDirector=activeAuthority==="Executive Director";
+ const isCashReceiptIssuer=IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(activeAuthority);
+ const isCashReceiptReconciler=IRPA_CASH_RECEIPT_RECONCILER_ROLES.includes(activeAuthority);
 
  const financeRoles=["Finance Personnel","Finance Manager","Accountant","Finance Officer","Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"];
  const procurementRoles=["Procurement Officer","Procurement Manager","Procurement Team Member","Executive Director"];
@@ -98,7 +109,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const isFinanceAuthority=financeRoles.includes(activeAuthority);
  const isProcurementAuthority=procurementRoles.includes(activeAuthority);
  const isProcurementApprover=procurementApproverRoles.includes(activeAuthority);
- const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
+ const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="CASH_RECEIPT_DIRECTORATE"&&isCashReceiptIssuer)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
  const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/documents\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
  const [type,setType]=useState(()=>requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||""));
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
