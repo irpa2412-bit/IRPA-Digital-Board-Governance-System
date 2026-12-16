@@ -13,21 +13,25 @@ function fixture() {
     return Response.json({ok:true});
   }})};
   records.set("documentRequestRights/employee-1",{rights:{PAYMENT_VOUCHER:true},_v:1});
+  const directorEmployee={fields:{status:{stringValue:"Active"},role:{stringValue:"Director Internal Oversight"},emailAddress:{stringValue:"director@example.invalid"}}};
+  const directorAdmin={fields:{status:{stringValue:"Active"},recordType:{stringValue:"EMPLOYEE"},subjectUid:{stringValue:"director-1"},institutionalDesignation:{stringValue:"Director Internal Oversight"},documentApprovalAvailable:{booleanValue:true}}};
   const deps={
     authenticateFirebaseRequest:async()=>({user_id:"employee-1",uid:"employee-1",firebaseClaims:{}}),
     readAccessAuthoritySession:async()=>({authorityRole:"Employee"}),
     verifyAuthority:async()=>({verified:true}),
     resolveActivatedIdentity:async()=>({activated:true,employeeRecord:{fields:{active:{booleanValue:true},documentRequestRights:{mapValue:{fields:{PAYMENT_VOUCHER:{booleanValue:true}}}}}}}),
     resolveGovernanceActor:()=>({uid:"employee-1",authorityRole:"Employee"}),
-    firestoreDocumentToPlain:raw=>({active:raw.fields.active.booleanValue,documentRequestRights:{PAYMENT_VOUCHER:raw.fields.documentRequestRights.mapValue.fields.PAYMENT_VOUCHER.booleanValue}}),
-    getFirestoreAdminAccessToken:async()=> "token",getFirestoreDocument:async()=>null,getInstitutionalProfileForUser:async()=>null,getFirestoreDocumentsByEmail:async()=>[],
+    firestoreDocumentToPlain:raw=>Object.fromEntries(Object.entries(raw?.fields||{}).map(([key,value])=>[key,value.stringValue??value.booleanValue??(value.integerValue!==undefined?Number(value.integerValue):value)])),
+    getFirestoreAdminAccessToken:async()=> "token",getFirestoreDocument:async(_env,path)=>path==="employees/director-1"?directorEmployee:path==="administrativeProfiles/director-1"?directorAdmin:null,
+    getFirestoreDocumentsByField:async(_env,_collection,field,value)=>field==="recordType"&&value==="EMPLOYEE"||field==="status"&&value==="Active"?[directorAdmin]:[],
+    getInstitutionalProfileForUser:async()=>null,getFirestoreDocumentsByEmail:async()=>[],
     json:(body,status)=>Response.json(body,{status}),corsHeaders:()=>({}),
   };
   return {route:createDocumentGovernanceRouter(deps),env:{ESIGN_DO:binding},records};
 }
 test("request creation checks employee profile rights and persists request plus audit",async()=>{
-  const f=fixture();const response=await f.route(new Request("https://gateway/api/document-governance/requests",{method:"POST",headers:{"content-type":"application/json","x-irpa-access-session":"test-session"},body:JSON.stringify({documentType:"PAYMENT_VOUCHER",details:{purpose:"test"}})}),f.env);
-  assert.equal(response.status,201);const body=await response.json();assert.equal(body.request.status,"REQUESTED");assert.equal(body.request.audit[0].action,"REQUESTED");
+  const f=fixture();const response=await f.route(new Request("https://gateway/api/document-governance/requests",{method:"POST",headers:{"content-type":"application/json","x-irpa-access-session":"test-session"},body:JSON.stringify({documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"director-1",details:{purpose:"test"}})}),f.env);
+  assert.equal(response.status,201);const body=await response.json();assert.equal(body.request.status,"ASSIGNED");assert.equal(body.request.assigneeUid,"director-1");assert.equal(body.request.audit[0].action,"REQUESTED");
   assert.ok(f.records.has("documentGovernanceRequests/"+body.request.id));assert.ok(f.records.has("documentGovernanceAudit/"+body.request.audit[0].id));
 });
 test("my tasks returns only requests assigned to the authenticated user",async()=>{
