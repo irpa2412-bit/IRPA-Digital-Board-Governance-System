@@ -268,7 +268,9 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   const invoiceTzsId=canaryId("INVOICE-TZS");
   const invoiceTzsFields=valuesFor("INVOICE",references);
   invoiceTzsFields.currency="TZS";
-  invoiceTzsFields.invoiceNumber="INVOICE";
+  invoiceTzsFields.grantReference="PRODUCTION-CANARY-GRANT-TZS";
+  invoiceTzsFields.funder="IRPA production funding canary";
+  invoiceTzsFields.fundingMilestone="Agreed tranche";
   const invoiceTzs=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
    documentType:"INVOICE",fields:invoiceTzsFields,canaryDocumentId:invoiceTzsId
   });
