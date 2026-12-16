@@ -256,7 +256,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   {governanceInboxError&&<div className="error-message action-feedback" role="alert">{governanceInboxError}</div>}
   <div style={{marginTop:12}}>
    <strong>Notifications</strong>
-   {governanceInbox.notifications.length?governanceInbox.notifications.slice(0,8).map(note=><div className="auth-message" key={note.id} style={{marginTop:8}}><strong>{note.title}</strong><p style={{margin:"4px 0"}}>{note.message}</p><small>{note.createdAt?new Date(note.createdAt).toLocaleString("en-GB"):"Time not recorded"} · {note.status}</small></div>):<p className="muted">No new notifications. New requests and assigned work will appear here.</p>}
+   {governanceInbox.notifications.length?governanceInbox.notifications.slice(0,8).map(note=><div className={note.kind==="EMERGENCY_APPEAL"?"error-message action-feedback":"auth-message"} key={note.id} role={note.kind==="EMERGENCY_APPEAL"?"alert":"status"} style={{marginTop:8}}><strong>{note.kind==="EMERGENCY_APPEAL"?"URGENT · ":""}{note.title}</strong><p style={{margin:"4px 0"}}>{note.message}</p><small>{note.createdAt?new Date(note.createdAt).toLocaleString("en-GB"):"Time not recorded"} · {note.status}</small></div>):<p className="muted">No new notifications. New requests and assigned work will appear here.</p>}
   </div>
   <div style={{marginTop:14}}>
    <strong>Request queue</strong>
