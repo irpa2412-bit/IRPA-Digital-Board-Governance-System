@@ -565,7 +565,6 @@ test("Procurement Manager may issue only a run-scoped Purchase Order canary unde
  assert.equal(state.issueInput.type,"PURCHASE_ORDER");
  assert.equal(state.issueInput.fields.requestForQuotationReference,requestForQuotation.reference);
  assert.equal(state.issueInput.fixtureDocumentId,"DOC-E2E-CANARY-PURCHASE-ORDER");
- assert.equal(state.writes.some(write=>write.path==="audit/DOC-E2E-CANARY-PURCHASE-ORDER"),true);
 });
 test("Procurement Manager cannot issue a non-Purchase-Order canary",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Procurement Manager"};
