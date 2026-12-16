@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import crypto from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { IRPA_DOCUMENT_TYPES, amountInWords } from "../../src/documents/irpaDocumentTypes.mjs";
@@ -162,6 +162,15 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
 
 test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Document Register, role access, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
  expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(14);
+ const healthResponse=await request.get(GATEWAY_URL+"/health");
+ expect(healthResponse.status()).toBe(200);
+ const liveHealth=await healthResponse.json();
+ console.log("LIVE_PRODUCTION_HEALTH="+JSON.stringify(liveHealth));
+ expect(liveHealth.ok).toBe(true);
+ expect(liveHealth.environment).not.toBe("staging");
+ expect(liveHealth.documentIssuanceModuleEnabled).toBe(true);
+ expect(liveHealth.documentGovernanceEnforced).toBe(false);
+ mkdirSync("test-results/production-document-pdfs",{recursive:true});
  const ed=await signIn(browser,request,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director","Executive Director");
  const edFailureEvidence=attachFailureDiagnostics(ed.page);
  const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
@@ -291,6 +300,10 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    const words=fields.amount!==undefined?amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase()):null;
    const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,words);
    expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
+   if(type==="INVOICE"){
+    writeFileSync("test-results/production-document-pdfs/INVOICE-USD.pdf",pdf);
+    console.log("PRODUCTION_PDF_ARTIFACT="+JSON.stringify({type,currency:fields.currency||"USD",path:"test-results/production-document-pdfs/INVOICE-USD.pdf",sha256:sha(pdf),bytes:pdf.length}));
+   }
    const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",issuer.token,issuerSession,{documentId:id,base64:pdf.toString("base64")});
    expect(attached.status,JSON.stringify(attached.body)).toBe(200);
    expect(attached.body.sha256).toBe(sha(pdf));
@@ -318,6 +331,8 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   created.push(invoiceTzsId);
   const invoiceTzsPdf=await renderPdf(ed.page,letterheadPng,invoiceTzs.body.verificationUrl,invoiceTzsId,invoiceTzs.body.reference,invoiceTzs.body.amountInWords);
   expect(invoiceTzsPdf.subarray(0,5).toString()).toBe("%PDF-");
+  writeFileSync("test-results/production-document-pdfs/INVOICE-TZS.pdf",invoiceTzsPdf);
+  console.log("PRODUCTION_PDF_ARTIFACT="+JSON.stringify({type:"INVOICE",currency:"TZS",path:"test-results/production-document-pdfs/INVOICE-TZS.pdf",sha256:sha(invoiceTzsPdf),bytes:invoiceTzsPdf.length}));
   const invoiceTzsAttached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,edSession,{documentId:invoiceTzsId,base64:invoiceTzsPdf.toString("base64")});
   expect(invoiceTzsAttached.status,JSON.stringify(invoiceTzsAttached.body)).toBe(200);
   expect(invoiceTzsAttached.body.sha256).toBe(sha(invoiceTzsPdf));
