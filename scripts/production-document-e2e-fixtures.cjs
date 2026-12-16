@@ -18,7 +18,7 @@ const identities = [
   { key: "BOARD_SECRETARY", uid: "zz-document-e2e-" + RUN_ID + "-board-secretary", email: "zz-document-e2e-" + RUN_ID + "-board-secretary@example.invalid", role: "Board Secretary", admin: false },
   { key: "FINANCE_OFFICER", uid: "zz-document-e2e-" + RUN_ID + "-finance-officer", email: "zz-document-e2e-" + RUN_ID + "-finance-officer@example.invalid", role: "Finance Officer", admin: false },
   { key: "GOVERNANCE_REQUESTER", uid: "zz-document-e2e-" + RUN_ID + "-governance-requester", email: "zz-document-e2e-" + RUN_ID + "-governance-requester@example.invalid", role: "Programme Officer", admin: false },
-  { key: "SECOND_DIRECTOR", uid: "zz-document-e2e-" + RUN_ID + "-second-director", email: "zz-document-e2e-" + RUN_ID + "-second-director@example.invalid", role: "Director Internal Oversight", admin: false }
+  { key: "SECOND_DIRECTOR", uid: "zz-document-e2e-" + RUN_ID + "-second-director", email: "zz-document-e2e-" + RUN_ID + "-second-director@example.invalid", role: "Director Internal Oversight", seniorityRank: 1, admin: false }
 ];
 
 function fixtureData(identity) {
@@ -27,6 +27,7 @@ function fixtureData(identity) {
     email: identity.email,
     displayName: "IRPA production E2E " + identity.role,
     role: identity.role,
+    ...(Number.isFinite(Number(identity.seniorityRank)) ? { seniorityRank: Number(identity.seniorityRank) } : {}),
     roles: [identity.role],
     assignedRoles: [identity.role],
     status: "Active",
