@@ -213,7 +213,7 @@ for (const viewport of [
     await page.route("**/opportunities*", route => {
       fixtureFulfilledExternalRequests.add(route.request().url());
       return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({count:2,items:[
-        {id:"fixture-clean",title:'<a href="https://news.google.com/rss/articles/example">Tanzania Rangeland Funding &amp; Livestock</a>',description:'<p>Skip to main content</p><nav>Home Menu About Us Contact Us</nav><p>Official donor call for Tanzania pastoral communities and sustainable rangeland restoration.</p>',url:"https://donor.example/call",source_url:"https://donor.example",deadline_at:"2026-12-15",call_status:"open",verification_status:"Verified official call"},
+        {id:"fixture-clean",title:'<a href="https://news.google.com/rss/articles/example">Tanzania Rangeland Funding &amp; Livestock</a>',description:'<p>Skip to main content</p><nav>Home Menu About Us Contact Us</nav><p>Official donor call for Tanzania pastoral communities and sustainable rangeland restoration.</p>',url:"https://donor.example/call",source_url:"https://donor.example",deadline_at:"2027-12-15",call_status:"open",verification_status:"Verified official call"},
         {id:"fixture-pending",title:"Unverified news lead",description:"Pending verification",url:"https://news.example/lead",source_url:"https://news.example",deadline_at:null,call_status:"open",verification_status:"Pending official-call verification"}
       ],hasMore:false,engineRuns:[],engineProvision:[]})});
     });
