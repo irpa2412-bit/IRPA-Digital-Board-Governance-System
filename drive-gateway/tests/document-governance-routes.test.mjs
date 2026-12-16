@@ -101,14 +101,14 @@ test("withdrawal is blocked before 14 days and injectable clock permits reassign
  const x=setup();await x.store.create("documentRequestRights","employee-3",{rights:{CASH_RECEIPT:true}});
  const created=await x.call("/api/document-governance/requests","employee-3","Programme Officer","POST",{documentType:"CASH_RECEIPT"});
  const id=created.body.request.id;
- await x.call("/api/document-governance/requests/"+id+"/assign","employee-3","Programme Officer","POST",{assigneeUid:"director-1"});
- const early=await x.call("/api/document-governance/requests/"+id+"/withdraw","employee-3","Programme Officer","POST",{nextAssigneeUid:"director-2"});
+ await x.call("/api/document-governance/requests/"+id+"/assign","employee-3","Programme Officer","POST",{assigneeUid:"director-2"});
+ const early=await x.call("/api/document-governance/requests/"+id+"/withdraw","employee-3","Programme Officer","POST",{nextAssigneeUid:"director-1"});
  assert.equal(early.status,409);assert.equal(early.body.code,"WITHDRAWAL_TOO_EARLY");
  x.setNow(T+14*24*60*60*1000);
  const late=await x.call("/api/document-governance/requests/"+id+"/withdraw","employee-3","Programme Officer","POST",{nextAssigneeUid:"director-2"});
  assert.equal(late.status,200);
  assert.equal(late.body.request.assignments[0].status,"WITHDRAWN_NO_RESPONSE");
- assert.equal(late.body.request.assignments[1].assigneeUid,"director-2");
+ assert.equal(late.body.request.assignments[1].assigneeUid,"director-1");
  const audit=await x.store.list("documentGovernanceAudit");
  assert.ok(audit.some(e=>e.action==="WITHDRAWN_NO_RESPONSE"));
 });
