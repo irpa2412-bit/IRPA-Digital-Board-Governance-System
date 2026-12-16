@@ -33,3 +33,9 @@ test("official stamp access is limited to Executive Director and Administrative 
 });
 
 test("an authoriser cannot assign a request to themselves",()=>{const record=requested();assert.throws(()=>assignDocumentRequest(record,{actor:{...director,canAssign:true},assignee:director,clock}),{code:"INVALID_DOCUMENT_ASSIGNEE"});});
+
+test("only the assigned officer using the assigned authority role may decide",()=>{
+ let r=assignDocumentRequest(requested(),{actor:requester,assignee:ed,clock});
+ assert.throws(()=>decideDocumentRequest(r,{actor:{uid:"ed-1",authorityRole:"Finance Officer"},decision:"APPROVED",clock}),{code:"DOCUMENT_ASSIGNEE_ROLE_MISMATCH"});
+ assert.equal(decideDocumentRequest(r,{actor:ed,decision:"APPROVED",clock}).status,"APPROVED");
+});
