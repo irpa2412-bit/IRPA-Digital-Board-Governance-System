@@ -16,6 +16,9 @@ test("personnel archives are searchable, category-filtered and paginated without
  assert.match(page,/Filter archive category/);
  assert.match(page,/Search this profile archive/);
  assert.match(page,/archivePageSize=10/);
+ assert.match(page,/Pending records \(/);
+ assert.match(page,/Uploaded records \(/);
+ assert.match(page,/outstandingRequiredCategories/);
  assert.match(page,/Open \/ retrieve securely/);
  assert.match(page,/administrativeProfileDocuments/);
  assert.match(page,/downloadAdministrativePersonnelDocument/);
