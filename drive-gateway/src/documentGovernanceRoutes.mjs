@@ -1,0 +1,175 @@
+import {createCloudflareGovernanceStore} from "./cloudflareGovernanceStore.mjs";
+import {createDocumentRequest,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued} from "./documentGovernance.mjs";
+import {IRPA_DOCUMENT_GOVERNANCE_TIERS} from "../../src/documents/irpaDocumentTypes.mjs";
+
+const json=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
+const clean=v=>String(v??"").trim();
+const idOk=v=>/^[A-Za-z0-9_-]{3,128}$/.test(clean(v));
+const boardSecretary=role=>String(role||"").toLowerCase().replace(/[^a-z]/g,"")==="boardsecretary";
+const edRole=role=>String(role||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector";
+const directorRank=role=>{
+ const s=String(role||"").toLowerCase();
+ const ranks=[["director internal oversight",1],["director finance",2],["director human resources",3],["director rangeland",4],["director livestock",5],["director market",6],["director",20]];
+ return ranks.find(([needle])=>s.includes(needle))?.[1]??999;
+};
+function fail(status,message,code){const e=new Error(message);e.status=status;e.code=code;throw e;}
+async function actorFor(request,env,deps){
+ const claims=await deps.authenticateFirebaseRequest(request,env);
+ const uid=clean(claims?.user_id);if(!uid)fail(401,"Authentication required.","AUTH_REQUIRED");
+ const sessionId=clean(request.headers.get("x-irpa-access-session"));
+ const session=await deps.readAccessAuthoritySession(env,uid,sessionId);
+ const authorityRole=clean(session?.authorityRole);
+ if(!authorityRole)fail(403,"Select a verified access authority first.","ACCESS_AUTHORITY_REQUIRED");
+ if(boardSecretary(authorityRole))return {claims,uid,authorityRole,boardReadOnly:true};
+ const verified=await deps.verifyAuthority(env,{...claims,uid},authorityRole);
+ if(verified?.verified!==true)fail(403,"The selected authority could not be verified.","AUTHORITY_NOT_VERIFIED");
+ return {claims,uid,authorityRole,boardReadOnly:false};
+}
+async function requireActor(request,env,deps,{boardRead=false}={}){
+ const actor=await actorFor(request,env,deps);
+ if(actor.boardReadOnly&&!boardRead)fail(403,"Board Secretary has read-only board-report access.","BOARD_SECRETARY_READ_ONLY");
+ return actor;
+}
+async function profileForUid(uid,env,deps){
+ const token=await deps.getFirestoreAdminAccessToken(env);
+ const [employee,member]=await Promise.all([
+  deps.getFirestoreDocument(env,"employees/"+uid,token),
+  deps.getFirestoreDocument(env,"members/"+uid,token)
+ ]);
+ const e=deps.firestoreDocumentToPlain(employee)||null,m=deps.firestoreDocumentToPlain(member)||null;
+ const p=e||m;if(!p)return null;
+ const active=[p.status,p.employmentStatus,p.registrationStatus].some(v=>["active","activated","registered"].includes(String(v||"").toLowerCase()));
+ const roles=[p.role,...(p.roles||[]),...(p.assignedRoles||[]),...(p.selectedRoles||[])].filter(Boolean).map(String);
+ return {uid,profile:p,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank:directorRank(roles.join(" "))};
+}
+async function persist(store,record,actor,action){
+ const previous=await store.get("documentGovernanceRequests",record.id);
+ if(!previous)fail(404,"Document request was not found.","REQUEST_NOT_FOUND");
+ const nextVersion=Number(previous._v||1);
+ await store.update("documentGovernanceRequests",record.id,{...record},{ifVersion:nextVersion});
+ const last=record.audit?.at(-1);
+ if(last)await store.create("documentGovernanceAudit",last.id,{...last,recordOrigin:"PRODUCTION"});
+ return record;
+}
+async function createRecord(store,record){
+ await store.create("documentGovernanceRequests",record.id,record);
+ const first=record.audit?.[0];if(first)await store.create("documentGovernanceAudit",first.id,{...first,recordOrigin:"PRODUCTION"});
+ return record;
+}
+export function governanceEnforced(env){return String(env?.DOCUMENT_GOVERNANCE_ENFORCED||"").toLowerCase()==="true";}
+export async function assertGovernanceIssue({env,requestId,type,store}){
+ if(!governanceEnforced(env))return null;
+ if(!clean(requestId))fail(409,"An approved Document Governance request is required before issue.","DOCUMENT_REQUEST_APPROVAL_REQUIRED");
+ const record=await store.get("documentGovernanceRequests",requestId);
+ assertDocumentIssueAllowed(type,record);
+ return record;
+}
+export async function markGovernanceIssued({store,record,actor,documentId,reference}){
+ if(!record)return null;
+ const next=markDocumentRequestIssued(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},documentId,reference});
+ return persist(store,next,actor,"ISSUED");
+}
+export function createDocumentGovernanceRouter(deps){
+ return async function route(request,env,pathname=new URL(request.url).pathname){
+  if(!pathname.startsWith("/api/document-governance/"))return null;
+  try{
+   if(request.method==="OPTIONS")return new Response(null,{status:204});
+   const store=deps.createStore?deps.createStore(env):createCloudflareGovernanceStore(env);
+   const url=new URL(request.url),body=request.method==="GET"?{}:await request.json().catch(()=>({}));
+   const actor=await requireActor(request,env,deps,{boardRead:pathname==="/api/document-governance/board-reports"});
+   if(pathname==="/api/document-governance/rights"&&request.method==="GET"){
+    const target=clean(url.searchParams.get("uid"))||actor.uid;
+    if(target!==actor.uid&&!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Only the Executive Director or administrator may view another employee's request rights.","RIGHTS_FORBIDDEN");
+    return json(200,{ok:true,uid:target,rights:await store.get("documentRequestRights",target)||{}});
+   }
+   if(pathname==="/api/document-governance/rights"&&request.method==="PUT"){
+    if(!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Only the Executive Director or administrator may edit employee request rights.","RIGHTS_FORBIDDEN");
+    const target=clean(body.uid);if(!idOk(target))fail(400,"A valid employee UID is required.","INVALID_UID");
+    const rights=body.rights&&typeof body.rights==="object"&&!Array.isArray(body.rights)?body.rights:{};
+    const allowed=new Set([...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier3]);
+    const normalized=Object.fromEntries(Object.entries(rights).filter(([type,value])=>allowed.has(type)&&value===true));
+    const current=await store.get("documentRequestRights",target);
+    if(current)await store.update("documentRequestRights",target,{rights:normalized,updatedByUid:actor.uid,updatedAt:new Date().toISOString()},{ifVersion:current._v});
+    else await store.create("documentRequestRights",target,{rights:normalized,updatedByUid:actor.uid,updatedAt:new Date().toISOString()});
+    return json(200,{ok:true,uid:target,rights:normalized});
+   }
+   if(pathname==="/api/document-governance/requests"&&request.method==="POST"){
+    const rights=await store.get("documentRequestRights",actor.uid);
+    const profile={active:true,documentRequestRights:rights?.rights||{}};
+    const record=createDocumentRequest({id:crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{}});
+    await createRecord(store,record);
+    const candidates=[];
+    for(const candidateUid of (Array.isArray(body.candidateUids)?body.candidateUids:[]).slice(0,30)){
+     if(!idOk(candidateUid))continue;const candidate=await profileForUid(candidateUid,env,deps);
+     if(candidate?.active&&!boardSecretary(candidate.authorityRole)&&candidate.authorityRole.toLowerCase().includes("director")){
+      const verified=await deps.verifyAuthority(env,{user_id:candidateUid,uid:candidateUid,token:actor.claims.token,firebaseClaims:{}},candidate.authorityRole).catch(()=>null);
+      if(verified?.verified)candidates.push({...candidate,authorised:true});
+     }
+    }
+    if(edRole(actor.authorityRole)){
+     candidates.sort((a,b)=>a.seniorityRank-b.seniorityRank);
+     const selected=candidates[0];if(!selected)fail(409,"No second-most-senior available director could be verified.","ED_REQUEST_NO_ASSIGNEE");
+     const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selected});
+     await persist(store,assigned,actor,"ASSIGNED");
+     return json(201,{ok:true,request:assigned,autoAssigned:true});
+    }
+    return json(201,{ok:true,request:record,autoAssigned:false});
+   }
+   if(pathname==="/api/document-governance/my-tasks"&&request.method==="GET"){
+    const records=await store.list("documentGovernanceRequests");
+    return json(200,{ok:true,tasks:records.filter(r=>r.assigneeUid===actor.uid&&r.status==="ASSIGNED").map(({audit,...r})=>({...r,auditCount:audit?.length||0}))});
+   }
+   if(pathname==="/api/document-governance/my-requests"&&request.method==="GET"){
+    const records=await store.list("documentGovernanceRequests");
+    return json(200,{ok:true,requests:records.filter(r=>r.requesterUid===actor.uid)});
+   }
+   if(pathname==="/api/document-governance/board-reports"&&request.method==="GET"){
+    if(!actor.boardReadOnly&&!edRole(actor.authorityRole))fail(403,"Board-level reports are restricted.","BOARD_REPORT_FORBIDDEN");
+    const records=await store.list("documentGovernanceRequests");
+    return json(200,{ok:true,reports:records.map(r=>({id:r.id,type:r.type,tier:r.tier,status:r.status,createdAt:r.createdAt,updatedAt:r.updatedAt,requesterUid:r.requesterUid,assigneeUid:r.assigneeUid}))});
+   }
+   const match=pathname.match(/^\/api\/document-governance\/requests\/([A-Za-z0-9_-]{1,128})(?:\/(assign|approve|reject|remind|appeal|withdraw|timeline))?$/);
+   if(!match)return json(404,{ok:false,error:"Not found."});
+   const requestId=match[1],action=match[2]||"timeline";
+   const record=await store.get("documentGovernanceRequests",requestId);
+   if(!record)fail(404,"Document request was not found.","REQUEST_NOT_FOUND");
+   if(action==="timeline"&&request.method==="GET"){
+    if(actor.uid!==record.requesterUid&&actor.uid!==record.assigneeUid&&!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Request timeline is not available to this user.","TIMELINE_FORBIDDEN");
+    return json(200,{ok:true,request:{...record,audit:record.audit||[]}});
+   }
+   if(action==="assign"&&request.method==="POST"){
+    const candidate=await profileForUid(clean(body.assigneeUid),env,deps);
+    if(!candidate?.active||boardSecretary(candidate.authorityRole))fail(403,"The selected assignee is not an active authorised officer.","INVALID_ASSIGNEE");
+    const verified=await deps.verifyAuthority(env,{user_id:candidate.uid,uid:candidate.uid,token:actor.claims.token,firebaseClaims:{}},candidate.authorityRole).catch(()=>null);
+    if(!verified?.verified)fail(403,"The selected assignee's authority could not be verified.","INVALID_ASSIGNEE");
+    const next=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:actor.claims.firebaseClaims?.admin||edRole(actor.authorityRole)||actor.uid===record.requesterUid},assignee:{...candidate,authorised:true}});
+    await persist(store,next,actor,"ASSIGNED");return json(200,{ok:true,request:next});
+   }
+   if(action==="approve"||action==="reject"){
+    if(request.method!=="POST")return json(405,{ok:false,error:"Method not allowed."});
+    const next=decideDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},decision:action==="approve"?"APPROVED":"REJECTED",reason:body.reason||""});
+    await persist(store,next,actor,next.status);return json(200,{ok:true,request:next});
+   }
+   if(action==="remind"&&request.method==="POST"){
+    const next=recordDocumentReminder(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole}});await persist(store,next,actor,"REMINDER_SENT");return json(200,{ok:true,request:next});
+   }
+   if(action==="appeal"&&request.method==="POST"){
+    const authority=await profileForUid(clean(body.authorityUid),env,deps);
+    if(!authority?.active||boardSecretary(authority.authorityRole))fail(403,"Choose an active authorised officer for the appeal.","INVALID_APPEAL_AUTHORITY");
+    const verified=await deps.verifyAuthority(env,{user_id:authority.uid,uid:authority.uid,token:actor.claims.token,firebaseClaims:{}},authority.authorityRole).catch(()=>null);
+    if(!verified?.verified)fail(403,"The selected appeal authority could not be verified.","INVALID_APPEAL_AUTHORITY");
+    const next=recordDocumentEmergencyAppeal(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},authority:{...authority,authorised:true},reason:body.reason||""});
+    await persist(store,next,actor,"EMERGENCY_APPEAL");return json(200,{ok:true,request:next});
+   }
+   if(action==="withdraw"&&request.method==="POST"){
+    const nextAssignee=await profileForUid(clean(body.nextAssigneeUid),env,deps);
+    if(!nextAssignee?.active||boardSecretary(nextAssignee.authorityRole))fail(403,"Choose an active authorised officer for reassignment.","INVALID_ASSIGNEE");
+    const verified=await deps.verifyAuthority(env,{user_id:nextAssignee.uid,uid:nextAssignee.uid,token:actor.claims.token,firebaseClaims:{}},nextAssignee.authorityRole).catch(()=>null);
+    if(!verified?.verified)fail(403,"The next assignee's authority could not be verified.","INVALID_ASSIGNEE");
+    const next=withdrawAndReassignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},nextAssignee:{...nextAssignee,authorised:true}});
+    await persist(store,next,actor,"WITHDRAWN_AND_REASSIGNED");return json(200,{ok:true,request:next});
+   }
+   return json(405,{ok:false,error:"Method not allowed."});
+  }catch(error){return json(Number(error?.status)||500,{ok:false,error:String(error?.message||"Document Governance request failed."),code:error?.code||"DOCUMENT_GOVERNANCE_ERROR"});}
+ };
+}
