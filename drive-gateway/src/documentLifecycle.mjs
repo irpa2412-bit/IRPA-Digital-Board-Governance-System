@@ -279,29 +279,10 @@ export function createDocumentLifecycleRouter(deps) {
         !/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]+$/.test(fixtureDocumentId)
       ))return deps.json({ok:false,error:"Only an authority permitted to issue this document type may issue DOC-*-CANARY-* records."},403,deps.corsHeaders(request));
       const fields={};
-      if(type==="CASH_RECEIPT"&&clean(input.incomeCategory)==="OTHER_NON_DONOR"&&!clean(input.otherIncomeExplanation))
-        return deps.json({ok:false,error:"Explain the other non-donor income source.",code:"CASH_RECEIPT_OTHER_INCOME_EXPLANATION_REQUIRED"},400,deps.corsHeaders(request));
       for(const key of spec.fields){
-        if(type==="CASH_RECEIPT"&&key==="otherIncomeExplanation"&&clean(input.incomeCategory)!=="OTHER_NON_DONOR")continue;
         const value=input[key];
         if(value===undefined||value===null||String(value).trim()==="")return deps.json({ok:false,error:"Required field missing: "+key},400,deps.corsHeaders(request));
         fields[key]=typeof value==="string"?value.trim():value;
-      }
-      if(type==="CASH_RECEIPT"){
-        const category=clean(fields.incomeCategory);
-        if(!IRPA_OTHER_INCOME_CATEGORIES.some(item=>item.value===category))return deps.json({ok:false,error:"Select a valid non-donor Other Income category.",code:"CASH_RECEIPT_INCOME_CATEGORY_REQUIRED"},400,deps.corsHeaders(request));
-        if(category==="OTHER_NON_DONOR"&&!clean(fields.otherIncomeExplanation))return deps.json({ok:false,error:"Explain the other non-donor income source.",code:"CASH_RECEIPT_OTHER_INCOME_EXPLANATION_REQUIRED"},400,deps.corsHeaders(request));
-        const evidence=await getPlainDocument(deps,env,claims,fields.evidenceDocumentId);
-        if(!evidence||clean(evidence.documentType)!=="CASH_RECEIPT_EVIDENCE"||clean(evidence.ownerUid)!==clean(identity.uid)||
-          clean(evidence.archiveCategory)!=="Finance Documents"||clean(evidence.classification)!=="Confidential"||
-          !clean(evidence.fileId)||!clean(evidence.reference)||clean(evidence.status)!=="WORKING"||!/^[a-f0-9]{64}$/i.test(clean(evidence.sha256))||
-          evidence.fixture===true||clean(evidence.recordOrigin).toUpperCase()==="TRIAL"){
-          return deps.json({ok:false,error:"Attach a verified Cash Receipt supporting-evidence file uploaded by the issuing user.",code:"CASH_RECEIPT_EVIDENCE_REQUIRED"},409,deps.corsHeaders(request));
-        }
-        fields.evidenceReference=clean(evidence.reference);
-        fields.evidenceSha256=clean(evidence.sha256).toLowerCase();
-        fields.evidenceFileName=clean(evidence.fileName);
-        fields.evidenceFileId=clean(evidence.fileId);
       }
       if(type==="CASH_RECEIPT"){
         const authorityRole=clean(authoritySession?.authorityRole);

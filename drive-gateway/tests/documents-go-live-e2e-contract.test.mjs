@@ -109,16 +109,17 @@ test("production E2E limits cleanup to explicit canary document IDs",async()=>{
  assert.match(source,/amountInWords/);
 });
 
-test("14-document accounting covers 13 API issue types, 12 live canaries, Cash Receipt evidence guard and DOCUMENT_REGISTER",async()=>{
+test("14-document accounting covers 13 API issue types, 12 live canaries, simple Cash Receipt fields and DOCUMENT_REGISTER",async()=>{
  const suiteText=await readFile(suite,"utf8");
  assert.match(suiteText,/apiIssuedTypes/);
- assert.match(suiteText,/registered:14,apiIssued:13,liveIssueCanaries:12,protectedEvidenceTypes:\["CASH_RECEIPT"\],uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14/);
- assert.match(suiteText,/CASH_RECEIPT_EVIDENCE_REQUIRED/);
+ assert.match(suiteText,/registered:14,apiIssued:13,liveIssueCanaries:12,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14/);
  assert.match(suiteText,/Issue an IRPA Document/);
  assert.match(suiteText,/DOCUMENT_REGISTER/);
  const types=await readFile(fileURLToPath(new URL("../../src/documents/irpaDocumentTypes.mjs",import.meta.url)),"utf8");
+ assert.match(types,/CASH_RECEIPT:[^\n]*fields:\["date","payer","amount","currency","paymentMethod","sourceReference"\]/);
  assert.match(types,/DOCUMENT_REGISTER:[^\n]*issueScope:"GOVERNANCE"/);
  const worker=await readFile(fileURLToPath(new URL("../src/documentLifecycle.mjs",import.meta.url)),"utf8");
+ assert.doesNotMatch(worker,/CASH_RECEIPT_EVIDENCE_REQUIRED/);
  assert.match(worker,/IRPA_DOCUMENT_TYPES\[type\]/);
  assert.match(worker,/documentIssueAllowed\(identity,authoritySession,type\)/);
  assert.match(worker,/type==="PURCHASE_ORDER"\s*\?purchaseOrderReleaseAllowed\(identity,authoritySession\):documentIssueAllowed\(identity,authoritySession,type\)/);
