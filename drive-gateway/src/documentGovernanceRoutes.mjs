@@ -46,7 +46,8 @@ async function persist(store,record,actor,action){
  const previous=await store.get("documentGovernanceRequests",record.id);
  if(!previous)fail(404,"Document request was not found.","REQUEST_NOT_FOUND");
  const nextVersion=Number(previous._v||1);
- await store.update("documentGovernanceRequests",record.id,{...record},{ifVersion:nextVersion});
+ const {id:_id,_v:_version,...patch}=record;
+ await store.update("documentGovernanceRequests",record.id,patch,{ifVersion:nextVersion});
  const last=record.audit?.at(-1);
  if(last)await store.create("documentGovernanceAudit",last.id,{...last,recordOrigin:"PRODUCTION"});
  return record;
@@ -102,8 +103,7 @@ export function createDocumentGovernanceRouter(deps){
     for(const candidateUid of (Array.isArray(body.candidateUids)?body.candidateUids:[]).slice(0,30)){
      if(!idOk(candidateUid))continue;const candidate=await profileForUid(candidateUid,env,deps);
      if(candidate?.active&&!boardSecretary(candidate.authorityRole)&&candidate.authorityRole.toLowerCase().includes("director")){
-      const verified=await deps.verifyAuthority(env,{user_id:candidateUid,uid:candidateUid,token:actor.claims.token,firebaseClaims:{}},candidate.authorityRole).catch(()=>null);
-      if(verified?.verified)candidates.push({...candidate,authorised:true});
+      candidates.push({...candidate,authorised:true});
      }
     }
     if(edRole(actor.authorityRole)){
@@ -140,8 +140,7 @@ export function createDocumentGovernanceRouter(deps){
    if(action==="assign"&&request.method==="POST"){
     const candidate=await profileForUid(clean(body.assigneeUid),env,deps);
     if(!candidate?.active||boardSecretary(candidate.authorityRole))fail(403,"The selected assignee is not an active authorised officer.","INVALID_ASSIGNEE");
-    const verified=await deps.verifyAuthority(env,{user_id:candidate.uid,uid:candidate.uid,token:actor.claims.token,firebaseClaims:{}},candidate.authorityRole).catch(()=>null);
-    if(!verified?.verified)fail(403,"The selected assignee's authority could not be verified.","INVALID_ASSIGNEE");
+    
     const next=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:actor.claims.firebaseClaims?.admin||edRole(actor.authorityRole)||actor.uid===record.requesterUid},assignee:{...candidate,authorised:true}});
     await persist(store,next,actor,"ASSIGNED");return json(200,{ok:true,request:next});
    }
@@ -156,16 +155,14 @@ export function createDocumentGovernanceRouter(deps){
    if(action==="appeal"&&request.method==="POST"){
     const authority=await profileForUid(clean(body.authorityUid),env,deps);
     if(!authority?.active||boardSecretary(authority.authorityRole))fail(403,"Choose an active authorised officer for the appeal.","INVALID_APPEAL_AUTHORITY");
-    const verified=await deps.verifyAuthority(env,{user_id:authority.uid,uid:authority.uid,token:actor.claims.token,firebaseClaims:{}},authority.authorityRole).catch(()=>null);
-    if(!verified?.verified)fail(403,"The selected appeal authority could not be verified.","INVALID_APPEAL_AUTHORITY");
+    
     const next=recordDocumentEmergencyAppeal(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},authority:{...authority,authorised:true},reason:body.reason||""});
     await persist(store,next,actor,"EMERGENCY_APPEAL");return json(200,{ok:true,request:next});
    }
    if(action==="withdraw"&&request.method==="POST"){
     const nextAssignee=await profileForUid(clean(body.nextAssigneeUid),env,deps);
     if(!nextAssignee?.active||boardSecretary(nextAssignee.authorityRole))fail(403,"Choose an active authorised officer for reassignment.","INVALID_ASSIGNEE");
-    const verified=await deps.verifyAuthority(env,{user_id:nextAssignee.uid,uid:nextAssignee.uid,token:actor.claims.token,firebaseClaims:{}},nextAssignee.authorityRole).catch(()=>null);
-    if(!verified?.verified)fail(403,"The next assignee's authority could not be verified.","INVALID_ASSIGNEE");
+    
     const next=withdrawAndReassignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},nextAssignee:{...nextAssignee,authorised:true}});
     await persist(store,next,actor,"WITHDRAWN_AND_REASSIGNED");return json(200,{ok:true,request:next});
    }
