@@ -48,6 +48,13 @@ export async function createDocumentAuthorisationRequest({documentType,authorisi
 export async function getDocumentAuthorisationRequest(requestId){
  return getGovernance("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/timeline");
 }
+export async function listDocumentAuthorisationTasks(){
+ return getGovernance("/api/document-governance/my-tasks");
+}
+export async function decideDocumentAuthorisationRequest(requestId,decision,reason=""){
+ const action=decision==="REJECTED"?"reject":"approve";
+ return post("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/"+action,{reason});
+}
 
 export async function issueIrpaDocument(documentType,fields,canaryDocumentId,requestId){
  return post("/api/document-lifecycle/issue",{documentType,fields,...(canaryDocumentId?{canaryDocumentId}:{}),...(requestId?{requestId}:{})});
