@@ -4,7 +4,7 @@ import {readFile} from "node:fs/promises";
 
 test("issued documents are separated into pending, completed and voided inboxes",async()=>{
  const page=await readFile(new URL("../src/documents/IrpaDocumentIssueWorkspace.jsx",import.meta.url),"utf8");
- for(const label of ["Pending (","Completed (","Voided (","registerPageSize=10","Previous","Next"])assert.ok(page.includes(label),label);
+ for(const label of ["Pending review (","Awaiting PDF (","Completed (","Voided (","registerPageSize=10","Previous","Next"])assert.ok(page.includes(label),label);
  assert.match(page,/registerBuckets=useMemo/);
  assert.match(page,/approvalStatus.*APPROVED/);
 });
