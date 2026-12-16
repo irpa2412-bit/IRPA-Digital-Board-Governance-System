@@ -29,6 +29,26 @@ export async function hideLifecyclePdfFromProfile(documentId){return post("/api/
 
 
 
+
+async function getGovernance(path){
+ if(!auth.currentUser)throw new Error("Authentication is required.");
+ const token=await getIdToken(auth.currentUser);let accessSession="";
+ try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+ const response=await fetch(getGatewayUrl()+path,{method:"GET",headers:{Authorization:"Bearer "+token,...(accessSession?{"x-irpa-access-session":accessSession}:{})},cache:"no-store"});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||data.ok===false)throw new Error(data.error||"Document Governance request failed.");
+ return data;
+}
+export async function listDocumentAuthorisers(documentType){
+ return getGovernance("/api/document-governance/authorisers?documentType="+encodeURIComponent(documentType));
+}
+export async function createDocumentAuthorisationRequest({documentType,authorisingOfficerUid,details}){
+ return post("/api/document-governance/requests",{documentType,authorisingOfficerUid,details});
+}
+export async function getDocumentAuthorisationRequest(requestId){
+ return getGovernance("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/timeline");
+}
+
 export async function issueIrpaDocument(documentType,fields,canaryDocumentId){
  return post("/api/document-lifecycle/issue",{documentType,fields,...(canaryDocumentId?{canaryDocumentId}:{})});
 }
