@@ -42,9 +42,18 @@ export function createDocumentRequest({id,type,requester,profile,details={},cloc
 }
 export function selectDocumentAuthoriser({requester,candidates=[]}){
   assertActor(requester);
-  const eligible=candidates.filter(c=>uid(c.uid)&&c.active!==false&&!forbiddenRole(c.authorityRole||c.role)&&uid(c.uid)!==uid(requester.uid)&&c.authorised===true)
-    .sort((a,b)=>(Number(a.seniorityRank)||9999)-(Number(b.seniorityRank)||9999));
-  if(isED(requester.authorityRole||requester.role))return eligible.find(c=>!isED(c.authorityRole||c.role))||null;
+  const requesterIsEd=isED(requester.authorityRole||requester.role);
+  const eligible=candidates.filter(c=>{
+    const role=String(c.authorityRole||c.role||"");
+    const rank=Number(c.seniorityRank);
+    return uid(c.uid)&&c.active===true&&c.availableForDocumentApproval!==false&&
+      !forbiddenRole(role)&&uid(c.uid)!==uid(requester.uid)&&c.authorised===true&&
+      Number.isSafeInteger(rank)&&rank>0&&(!requesterIsEd||(/director/i.test(role)&&!isED(role)));
+  }).sort((a,b)=>
+    Number(a.seniorityRank)-Number(b.seniorityRank)||
+    String(a.authorityRole||a.role||"").localeCompare(String(b.authorityRole||b.role||""))||
+    uid(a.uid).localeCompare(uid(b.uid))
+  );
   return eligible[0]||null;
 }
 export function assignDocumentRequest(record,{actor,assignee,clock=Date.now}){
