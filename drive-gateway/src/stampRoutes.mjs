@@ -207,9 +207,13 @@ export async function routeStampRequest(request, ctx) {
   const match = pathname.match(/^\/api\/documents\/([A-Za-z0-9_-]{3,64})\/(stamp|remove-stamp|cleanup-fixture)$/);
   if (!match&&!bulkCleanup) return null;
   if (request.method !== "POST") throw new HttpError(405, "Method not allowed.");
-  const user = await authorizeStampUser(await requireUser(request, ctx), ctx);
+  const authenticatedUser=await requireUser(request,ctx);
+  // Fixture cleanup is owner-scoped, not a stamp mutation: allow the authenticated
+  // creator of an explicitly marked DOC-*-CANARY-* fixture to remove only that
+  // fixture. STAMP and REMOVE_STAMP remain strictly Executive Director-only.
+  if(match[2]==="cleanup-fixture")return Response.json(await cleanupFixture(ctx,authenticatedUser,match[1]));
+  const user=await authorizeStampUser(authenticatedUser,ctx);
   if(bulkCleanup)return Response.json(await cleanupOwnedStampCanaryFixtures(ctx,user));
   if(match[2]==="stamp")return Response.json(await stampDocument(request,ctx,user,match[1]));
-  if(match[2]==="remove-stamp")return Response.json(await removeStamp(ctx,user,match[1]));
-  return Response.json(await cleanupFixture(ctx,user,match[1]));
+  return Response.json(await removeStamp(ctx,user,match[1]));
 }
