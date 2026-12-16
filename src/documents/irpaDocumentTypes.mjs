@@ -6,7 +6,7 @@ export const IRPA_DOCUMENT_TYPES = Object.freeze({
   DELIVERY_NOTE:{label:"Delivery Note",code:"DN",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT",fields:["date","deliveryNoteNumber","purchaseOrderReference","supplier","items","deliveredBy","receivedBy","condition","inspection"],registration:true},
   PAYMENT_VOUCHER:{label:"Payment Voucher",code:"PV",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","payee","amount","currency","purpose","accountCode","preparedBy","approvedBy","goodsReceivedNoteReference","invoiceReference"],registration:true},
   DONOR_INVOICE_FUND_REQUEST:{label:"Donor Invoice / Fund Request",code:"DFR",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","donor","project","amount","currency","budgetLine","preparedBy","approvedBy"],registration:true},
-  CASH_RECEIPT:{label:"Cash Receipt",code:"CR",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","payer","amount","currency","purpose","receivedBy","donorFundRequestReference"],registration:true},
+  CASH_RECEIPT:{label:"Cash Receipt — Other Income",code:"CR",portal:"Finance Portfolio",department:"Finance",issueScope:"CASH_RECEIPT_DIRECTORATE",fields:["date","payer","amount","currency","paymentMethod","sourceReference","incomeCategory","otherIncomeExplanation","purpose","receivedBy","evidenceDocumentId","evidenceReference","evidenceSha256","evidenceFileName"],registration:true},
   INVOICE:{label:"Invoice",code:"INV",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","invoiceNumber","supplier","purchaseOrderReference","deliveryNoteReference","description","amount","currency","taxAmount","paymentDueDate"],registration:true},
   EXPENSE_CLAIM_TRAVEL_AUTHORISATION:{label:"Expense Claim / Travel Authorisation",code:"ETA",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","claimant","destination","purpose","amount","currency","travelDates","approvedBy"],registration:true},
   PETTY_CASH_IMPREST_VOUCHER:{label:"Petty Cash Imprest Voucher",code:"PCV",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","custodian","amount","currency","purpose","retirementDate","approvedBy"],registration:true},
@@ -26,9 +26,20 @@ export const IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE=Object.freeze(Object.fromEntr
 ));
 export function documentGovernanceTier(type){return IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type]||null;}
 
+export const IRPA_OTHER_INCOME_CATEGORIES=Object.freeze([
+ {value:"MEMBERSHIP",label:"Membership"},
+ {value:"TRAINING_EVENT_FEES",label:"Training / event fees"},
+ {value:"PUBLICATIONS_MATERIALS",label:"Publications / materials"},
+ {value:"SERVICE_CONSULTANCY",label:"Service and consultancy"},
+ {value:"INTEREST_BANK",label:"Interest and bank income"},
+ {value:"ASSET_DISPOSAL",label:"Asset disposal"},
+ {value:"REFUNDS_RECOVERIES",label:"Refunds and recoveries"},
+ {value:"OTHER_NON_DONOR",label:"Other non-donor income (explanation required)"}
+]);
 export const IRPA_WORKFLOWS=Object.freeze({
  procurement:["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","INVOICE","PAYMENT_VOUCHER"],
- donorFunding:["DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT"]
+ donorFunding:["DONOR_INVOICE_FUND_REQUEST"],
+ otherIncome:["CASH_RECEIPT"]
 });
 export const IRPA_REGISTRATION_NUMBER="00NGO/R/5491";
 export function formatDocumentReference(type,year,sequence){
