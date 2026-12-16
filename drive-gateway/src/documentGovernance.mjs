@@ -44,14 +44,14 @@ export function selectDocumentAuthoriser({requester,candidates=[]}){
   assertActor(requester);
   const eligible=candidates.filter(c=>uid(c.uid)&&c.active!==false&&!forbiddenRole(c.authorityRole||c.role)&&uid(c.uid)!==uid(requester.uid)&&c.authorised===true)
     .sort((a,b)=>(Number(a.seniorityRank)||9999)-(Number(b.seniorityRank)||9999));
-  if(isED(requester.authorityRole||requester.role))return eligible.find(c=>!isED(c.authorityRole||c.role))||null;
+  if(isED(requester.authorityRole||requester.role))return eligible[1]||null;
   return eligible[0]||null;
 }
 export function assignDocumentRequest(record,{actor,assignee,clock=Date.now}){
   assertActor(actor);assertActor(assignee);
   if(record.status!=="REQUESTED"&&record.status!=="ASSIGNED")throw new Error("Only an open request can be assigned.");
   if(uid(actor.uid)!==uid(record.requesterUid)&&!actor.canAssign)throw Object.assign(new Error("Only the requester or an authorised coordinator may assign this request."),{status:403});
-  if(!assignee.authorised||uid(assignee.uid)===uid(record.requesterUid))throw Object.assign(new Error("A request cannot be assigned to its requester or an unauthorised user."),{status:403,code:"INVALID_DOCUMENT_ASSIGNEE"});
+  if(!assignee.authorised||uid(assignee.uid)===uid(record.requesterUid)||uid(assignee.uid)===uid(actor.uid))throw Object.assign(new Error("A request cannot be assigned to its requester, its assigning actor, or an unauthorised user."),{status:403,code:"INVALID_DOCUMENT_ASSIGNEE"});
   const assignedAt=stamp(clock),assignment={id:crypto.randomUUID(),assigneeUid:uid(assignee.uid),assigneeRole:assignee.authorityRole||assignee.role||"",assignedAt,status:"ASSIGNED"};
   const next={...record,status:"ASSIGNED",assigneeUid:assignment.assigneeUid,assignments:[...(record.assignments||[]),assignment]};
   return append(next,actor,"ASSIGNED",{assignmentId:assignment.id,assigneeUid:assignment.assigneeUid},clock);

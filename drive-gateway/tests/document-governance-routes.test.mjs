@@ -1,0 +1,147 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createCloudflareGovernanceStore} from "../src/cloudflareGovernanceStore.mjs";
+import {createDocumentGovernanceRouter,assertGovernanceIssue,governanceEnforced} from "../src/documentGovernanceRouter.mjs";
+
+function namespace(){
+ const objects=new Map();
+ return {get(name){return {fetch:async(_url,init)=>{const body=JSON.parse(init.body),key=body.key;let value=objects.get(name)||null;
+  if(key==="__index__"){
+   const index=value||{};
+   if(body.op==="add")index[body.recordKey]=true;
+   if(body.op==="remove")delete index[body.recordKey];
+   if(body.op==="list")return Response.json({ok:true,keys:Object.keys(index)});
+   objects.set(name,index);return Response.json({ok:true});
+  }
+  if(body.op==="get")return Response.json({ok:true,value});
+  if(body.op==="create"){if(value)return Response.json({ok:false,error:"exists"},{status:409});objects.set(name,{...body.value,_v:1});return Response.json({ok:true});}
+  if(body.op==="update"){if(!value)return Response.json({ok:false,error:"not found"},{status:404});if(body.ifVersion!==undefined&&value._v!==body.ifVersion)return Response.json({ok:false,error:"version conflict"},{status:409});objects.set(name,{...value,...body.patch,_v:value._v+1});return Response.json({ok:true});}
+  if(body.op==="delete"){objects.delete(name);return Response.json({ok:true});}
+  return Response.json({ok:false,error:"unsupported"},{status:400});
+ }}},idFromName:key=>key};
+}
+const T=Date.parse("2026-12-16T05:00:00Z");
+function setup(){
+ let now=T;const env={ESIGN_DO:namespace(),DOCUMENT_GOVERNANCE_ENFORCED:"false"};
+ const profiles={
+  "director-1":{role:"Director Internal Oversight",status:"Active",emailAddress:"director1@irpa.or.tz",seniorityRank:"1"},
+  "director-2":{role:"Director Finance & Administration",status:"Active",emailAddress:"director2@irpa.or.tz",seniorityRank:"2"},
+  "appeal-1":{role:"Programme Officer",status:"Active",emailAddress:"appeal@irpa.or.tz",documentGovernanceAuthoriser:true},
+  "ed-1":{role:"Executive Director",status:"Active",emailAddress:"ed@irpa.or.tz",seniorityRank:"1"}
+ };
+ const deps={
+  authenticateFirebaseRequest:async request=>{const uid=request.headers.get("x-test-uid");return {user_id:uid,uid,email:uid+"@irpa.or.tz",token:"test-token",firebaseClaims:{}};},
+  readAccessAuthoritySession:async(_env,_uid,sessionId)=>({authorityRole:sessionId}),
+  verifyAuthority:async(_env,_claims,authorityRole)=>({verified:true,authorityRole}),
+  getFirestoreAdminAccessToken:async()=>"admin-token",
+  getFirestoreDocument:async(_env,path)=>{const uid=path.split("/")[1],p=profiles[uid];return p?{fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,{stringValue:v}]))}:null;},
+  firestoreDocumentToPlain:doc=>doc?.fields?Object.fromEntries(Object.entries(doc.fields).map(([k,v])=>[k,v.stringValue])):null,
+  clock:()=>now,
+  sendNotification:async(_env,message)=>{notifications.push(message)}
+ };
+ const notifications=[];
+ const route=createDocumentGovernanceRouter(deps);
+ const store=createCloudflareGovernanceStore(env);
+ const call=async(path,uid,role,method="GET",body={})=>{const response=await route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-test-uid":uid,"x-irpa-access-session":role},body:method==="GET"?undefined:JSON.stringify(body)}),env,path);return {status:response.status,body:await response.json()};};
+ return {env,route,store,call,notifications,setNow:value=>{now=value},profiles};
+}
+test("durable request route persists request, assignment, decision, timeline and append-only audit events",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER"});
+ assert.equal(created.status,201);const id=created.body.request.id;
+ const assigned=await x.call("/api/document-governance/requests/"+id+"/assign","employee-1","Programme Officer","POST",{assigneeUid:"director-1"});
+ assert.equal(assigned.status,200);assert.equal(assigned.body.request.assigneeUid,"director-1");
+ const selfApproval=await x.call("/api/document-governance/requests/"+id+"/approve","employee-1","Programme Officer","POST",{});
+ assert.equal(selfApproval.status,403);
+ const tasks=await x.call("/api/document-governance/my-tasks","director-1","Director Internal Oversight");
+ assert.equal(tasks.body.tasks.length,1);
+ const approved=await x.call("/api/document-governance/requests/"+id+"/approve","director-1","Director Internal Oversight","POST",{});
+ assert.equal(approved.body.request.status,"APPROVED");
+ const timeline=await x.call("/api/document-governance/requests/"+id+"/timeline","employee-1","Programme Officer");
+ assert.deepEqual(timeline.body.request.audit.map(e=>e.action),["REQUESTED","ASSIGNED","APPROVED"]);
+ const audit=await x.store.list("documentGovernanceAudit");assert.equal(audit.length,3);
+});
+test("Board Secretary is denied requests and receives only read-only board reports",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","board-1",{rights:{PAYMENT_VOUCHER:true}});
+ const denied=await x.call("/api/document-governance/requests","board-1","Board Secretary","POST",{documentType:"PAYMENT_VOUCHER"});
+ assert.equal(denied.status,403);assert.equal(denied.body.code,"BOARD_SECRETARY_READ_ONLY");
+ const reports=await x.call("/api/document-governance/board-reports","board-1","Board Secretary");
+ assert.equal(reports.status,200);assert.ok(Array.isArray(reports.body.reports));
+ const tasks=await x.call("/api/document-governance/my-tasks","board-1","Board Secretary");
+ assert.equal(tasks.status,403);
+});
+test("rejection requires reason; reminders and emergency appeals are persisted and notified",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","employee-2",{rights:{INVOICE:true}});
+ const created=await x.call("/api/document-governance/requests","employee-2","Programme Officer","POST",{documentType:"INVOICE"});
+ const id=created.body.request.id;
+ await x.call("/api/document-governance/requests/"+id+"/assign","employee-2","Programme Officer","POST",{assigneeUid:"director-1"});
+ const noReason=await x.call("/api/document-governance/requests/"+id+"/reject","director-1","Director Internal Oversight","POST",{});
+ assert.equal(noReason.status,400);
+ const reminder=await x.call("/api/document-governance/requests/"+id+"/remind","employee-2","Programme Officer","POST",{});
+ assert.equal(reminder.status,200);
+ const appeal=await x.call("/api/document-governance/requests/"+id+"/appeal","employee-2","Programme Officer","POST",{authorityUid:"appeal-1",reason:"Emergency deadline"});
+ assert.equal(appeal.status,200);
+ assert.equal(x.notifications.length,3);
+ const inbox=await x.call("/api/document-governance/inbox","director-1","Director Internal Oversight");
+ assert.equal(inbox.body.notifications[0].kind,"EMERGENCY_APPEAL");
+ assert.match(inbox.body.notifications[0].title,/URGENT/);
+ const timeline=await x.call("/api/document-governance/requests/"+id+"/timeline","employee-2","Programme Officer");
+ assert.deepEqual(timeline.body.request.audit.slice(-2).map(e=>e.action),["REMINDER_SENT","EMERGENCY_APPEAL"]);
+});
+test("ED requester auto-routes to the second-most-senior available director and not to self",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","ed-1",{rights:{PURCHASE_ORDER:true}});
+ const result=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER",candidateUids:["director-2","director-1"]});
+ assert.equal(result.status,201);assert.equal(result.body.autoAssigned,true);assert.equal(result.body.request.assigneeUid,"director-2");
+ assert.notEqual(result.body.request.assigneeUid,"ed-1");
+});
+test("ED requester routing fails closed without verified director seniority and does not persist an orphan request",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","ed-2",{rights:{PAYMENT_VOUCHER:true}});
+ delete x.profiles["director-1"].seniorityRank;delete x.profiles["director-2"].seniorityRank;
+ const result=await x.call("/api/document-governance/requests","ed-2","Executive Director","POST",{documentType:"PAYMENT_VOUCHER",candidateUids:["director-1","director-2"]});
+ assert.equal(result.status,409);assert.equal(result.body.code,"ED_REQUEST_DIRECTOR_RANK_UNAVAILABLE");
+ assert.equal((await x.store.list("documentGovernanceRequests")).length,0);
+});
+test("withdrawal is blocked before 14 days and injectable clock permits reassignment after 14 days",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","employee-3",{rights:{PAYMENT_VOUCHER:true}});
+ const created=await x.call("/api/document-governance/requests","employee-3","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER"});
+ const id=created.body.request.id;
+ await x.call("/api/document-governance/requests/"+id+"/assign","employee-3","Programme Officer","POST",{assigneeUid:"director-2"});
+ const early=await x.call("/api/document-governance/requests/"+id+"/withdraw","employee-3","Programme Officer","POST",{nextAssigneeUid:"director-1"});
+ assert.equal(early.status,409);assert.equal(early.body.code,"WITHDRAWAL_TOO_EARLY");
+ x.setNow(T+14*24*60*60*1000);
+ const late=await x.call("/api/document-governance/requests/"+id+"/withdraw","employee-3","Programme Officer","POST",{nextAssigneeUid:"director-1"});
+ assert.equal(late.status,200);
+ assert.equal(late.body.request.assignments[0].status,"WITHDRAWN_NO_RESPONSE");
+ assert.equal(late.body.request.assignments[1].assigneeUid,"director-1");
+ const audit=await x.store.list("documentGovernanceAudit");
+ assert.ok(audit.some(e=>e.action==="WITHDRAWN_NO_RESPONSE"));
+});
+test("enforcement switch defaults off; when on Tier 1/2 require matching approved request and Tier 3 remains direct",async()=>{
+ const x=setup();assert.equal(governanceEnforced({}),false);
+ assert.equal(await assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"",store:x.store}),null);
+ assert.equal(await assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"unapproved-request",store:x.store}),null);
+ x.env.DOCUMENT_GOVERNANCE_ENFORCED="true";
+ await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
+ await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"INVOICE",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
+ assert.equal(await assertGovernanceIssue({env:x.env,type:"GOODS_SERVICES_RECEIVED_NOTE",requestId:"",store:x.store}),null);
+ assert.equal(await assertGovernanceIssue({env:x.env,type:"CASH_RECEIPT",requestId:"",store:x.store}),null);
+});
+
+
+test("authorised inbox separates new unassigned requests from assigned pending tasks and emits notifications",async()=>{
+ const x=setup();
+ await x.store.create("documentGovernanceRequests","new-request-1",{id:"new-request-1",type:"PAYMENT_VOUCHER",status:"REQUESTED",requesterUid:"employee-1",createdAt:new Date(T).toISOString(),updatedAt:new Date(T).toISOString(),audit:[{action:"REQUESTED",at:new Date(T).toISOString()}]});
+ await x.store.create("documentGovernanceRequests","assigned-request-1",{id:"assigned-request-1",type:"PAYMENT_VOUCHER",status:"ASSIGNED",requesterUid:"employee-2",assigneeUid:"director-1",createdAt:new Date(T).toISOString(),updatedAt:new Date(T).toISOString(),audit:[{action:"ASSIGNED",at:new Date(T+1000).toISOString()}]});
+ const edInbox=await x.call("/api/document-governance/inbox","ed-1","Executive Director");
+ assert.equal(edInbox.status,200);
+ assert.equal(edInbox.body.summary.new,1);
+ assert.equal(edInbox.body.requests[0].id,"new-request-1");
+ assert.equal(edInbox.body.notifications[0].kind,"NEW_REQUEST");
+ const directorInbox=await x.call("/api/document-governance/inbox","director-1","Director Internal Oversight");
+ assert.equal(directorInbox.status,200);
+ assert.equal(directorInbox.body.summary.pending,1);
+ assert.equal(directorInbox.body.requests[0].id,"assigned-request-1");
+ assert.equal(directorInbox.body.notifications[0].kind,"TASK_ASSIGNED");
+ const boardDenied=await x.call("/api/document-governance/inbox","board-1","Board Secretary");
+ assert.equal(boardDenied.status,403);
+});
