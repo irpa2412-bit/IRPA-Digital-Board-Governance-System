@@ -1,8 +1,63 @@
 import { createLocalJWKSet, jwtVerify } from "jose";
+import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
 import { stampPdf as stampCashReceiptPdf, sha256 as hashCashReceiptBytes } from "./stampCore.mjs";
 import {IRPA_DOCUMENT_TYPES} from "../../src/documents/irpaDocumentTypes.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+async function renderIrpaVerificationPdf(report) {
+  const pdf=await PDFDocument.create();
+  const regular=await pdf.embedFont(StandardFonts.Helvetica);
+  const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+  const pageSize=[595.28,841.89];
+  let page=pdf.addPage(pageSize),y=790;
+  const ink=rgb(0.12,0.18,0.16),muted=rgb(0.32,0.38,0.35);
+  const addPage=()=>{page=pdf.addPage(pageSize);y=790;};
+  const write=(value,{font=regular,size=10,color=ink,indent=0,gap=5}={})=>{
+    const text=String(value??"").replace(/[\r\n]+/g," ").trim();
+    if(!text)return;
+    const maxWidth=pageSize[0]-90-indent,words=text.split(/\s+/),lines=[];
+    let line="";
+    for(const word of words){
+      const candidate=line?line+" "+word:word;
+      if(line&&font.widthOfTextAtSize(candidate,size)>maxWidth){lines.push(line);line=word;}else line=candidate;
+    }
+    if(line)lines.push(line);
+    for(const part of lines){if(y<55)addPage();page.drawText(part,{x:45+indent,y,size,font,color});y-=size+4;}
+    y-=gap;
+  };
+  const label=value=>String(value||"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase());
+  const valueText=value=>Array.isArray(value)?value.map(item=>typeof item==="object"?JSON.stringify(item):String(item)).join("; "):typeof value==="object"&&value!==null?JSON.stringify(value):String(value);
+  page.drawText("IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",{x:45,y,size:11,font:bold,color:ink});
+  y-=28;
+  write("QR DOCUMENT VERIFICATION REPORT",{font:bold,size:17,gap:10});
+  write(report.documentTypeLabel||"IRPA document",{font:bold,size:13});
+  write("Reference: "+(report.reference||"Not available"),{font:bold,size:11});
+  write("Authenticity: "+(report.authenticityStatus||"NOT VERIFIED"),{font:bold,size:11});
+  write("Issuance: "+(report.valid===true?"ISSUED AND VALID":(report.authenticityStatus==="VOID"?"VOID":"NOT VERIFIED")),{size:10});
+  if(report.issuedAt)write("Issue date: "+report.issuedAt,{size:10});
+  y-=5;
+  write("APPROVAL",{font:bold,size:12,gap:5});
+  const approval=report.approvalDetails||{status:report.status||"NOT RECORDED"};
+  write("Approval status: "+(approval.status||"NOT RECORDED"),{font:bold,size:10});
+  if(approval.approvedBy)write("Approved by: "+approval.approvedBy,{size:10});
+  if(approval.approvedAt)write("Approval date: "+approval.approvedAt,{size:10});
+  y-=5;
+  write("DETAILS RECORDED ON THE DOCUMENT",{font:bold,size:12,gap:5});
+  const details=report.documentDetails&&typeof report.documentDetails==="object"?report.documentDetails:{};
+  for(const [key,value] of Object.entries(details)){
+    if(value===null||value===undefined||value==="")continue;
+    write(label(key)+": "+valueText(value),{size:10,indent:8,gap:3});
+  }
+  if(!Object.keys(details).length)write("No additional document fields were available in the issued record.",{size:10});
+  y-=6;
+  write("HOW TO READ THIS REPORT",{font:bold,size:12,gap:5});
+  write("This report summarises only information recorded on the IRPA-issued document. Authenticity confirms whether the QR reference matches a valid issued record. Approval is shown separately and reflects the approval information recorded for that document.",{size:9,color:muted});
+  write("An approved expense or travel authorisation is not proof that money has been paid. Payment or settlement must be confirmed separately from the appropriate financial records.",{size:9,color:muted});
+  write("Generated from the IRPA public QR verification service. This report does not add details that are absent from the issued document record.",{size:8,color:muted,gap:0});
+  pdf.setTitle("IRPA QR Verification - "+String(report.reference||"Unverified"));
+  pdf.setAuthor("Improvement of Rangeland in Pastoral Areas (IRPA)");
+  return pdf.save();
+}
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_CONTENT_TYPES = new Set([
   "application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -188,6 +243,7 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   assertGovernanceIssue: ({env,requestId,type}) => assertGovernanceIssue({env,requestId,type,store:createCloudflareGovernanceStore(env)}),
   markGovernanceIssued: ({env,record,actor,documentId,reference}) => markGovernanceIssued({store:createCloudflareGovernanceStore(env),record,actor,documentId,reference}),
   verifyIrpaDocument: (env,token) => verifyIrpaDocumentToken(env,token),
+  renderIrpaVerificationPdf,
   findIrpaDocumentByReference: (env,reference) => findIrpaDocumentByReference(env,reference),
   allowedContentTypes: ALLOWED_CONTENT_TYPES,
   authenticateFirebaseRequest,
@@ -4831,17 +4887,28 @@ export async function verifyIrpaDocumentToken(env,tokenValue,{getProjectId=getFi
   const amount=Number.isFinite(Number(data.amount))?Number(data.amount):null;
   const valid=issuanceStatus==="ISSUED"&&!revoked;
   const documentType=String(data.documentType||"");
+  const documentSpec=IRPA_DOCUMENT_TYPES[documentType];
+  // Report only fields defined for this document type and actually stored on
+  // the issued record; never invent missing travel or approval information.
+  const documentDetails=Object.fromEntries((documentSpec?.fields||[])
+    .filter(key=>Object.prototype.hasOwnProperty.call(data,key))
+    .map(key=>[key,data[key]])
+    .filter(([,value])=>value!==null&&value!==undefined&&value!==""));
+  const approvalStatus=revoked?"VOID":String(data.approvalStatus||"PENDING").toUpperCase();
+  const approvedBy=typeof documentDetails.approvedBy==="string"?documentDetails.approvedBy:null;
   return{
     valid,
     organizationName:"Improvement of Rangeland in Pastoral Areas (IRPA)",
     authenticityStatus:valid?"VALID":(revoked?"VOID":"NOT ISSUED"),
     reference:data.reference||null,
     documentType,
-    documentTypeLabel:IRPA_DOCUMENT_TYPES[documentType]?.label||documentType||null,
+    documentTypeLabel:documentSpec?.label||documentType||null,
     issuedAt:data.issuedAt||null,
     amount,
     currency:amount===null?null:(data.currency||null),
-    status:revoked?"VOID":String(data.approvalStatus||issuanceStatus)
+    status:approvalStatus,
+    approvalDetails:{status:approvalStatus,approvedAt:data.approvedAt||null,approvedBy},
+    documentDetails
   };
 }
 

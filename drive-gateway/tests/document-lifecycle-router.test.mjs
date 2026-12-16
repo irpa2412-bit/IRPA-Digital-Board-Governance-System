@@ -22,6 +22,7 @@ function makeDeps(state){
     findIrpaDocumentByReference:async(_env,reference)=>state.linkedDocs?.[reference]||(state.linkedDoc?.reference===reference?state.linkedDoc:null),
     issueIrpaDocument:async(_env,input)=>{state.issueInput=input;return {documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(40),issuedAt:"2026-12-14T00:00:00.000Z"};},
     verifyIrpaDocument:async(_env,token)=>token==="a".repeat(40)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"ISSUED"}):null,
+    renderIrpaVerificationPdf:async report=>{state.renderedReport=report;return new Uint8Array([37,80,68,70,45]);},
     getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance & Administration"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
     resolveActivatedIdentity,
@@ -67,6 +68,16 @@ function makeDeps(state){
 const env={DOCUMENT_ISSUANCE_MODULE_ENABLED:"true"};
 function req(path,body){return new Request("https://example.test"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})}
 
+test("public QR route serves a PDF verification report built from the verified record",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
+ const deps=makeDeps(state),router=createDocumentLifecycleRouter(deps);
+ const response=await router(new Request("https://example.test/v/"+ "a".repeat(40),{method:"GET"}),env);
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get("content-type"),"application/pdf");
+ assert.match(response.headers.get("content-disposition"),/IRPA-QR-Verification\.pdf/);
+ assert.deepEqual(Array.from(new Uint8Array(await response.arrayBuffer()).subarray(0,5)),[37,80,68,70,45]);
+ assert.equal(state.renderedReport.reference,"IRPA-CR-2026-000007");
+});
 test("restricted upload is denied server-side without restricted permission",async()=>{
   const state={docs:{},writes:[],deletedFiles:[]};const router=createDocumentLifecycleRouter(makeDeps(state));
   const response=await router(req("/api/document-lifecycle/upload",{fileName:"x.pdf",contentType:"application/pdf",base64:btoa("test"),title:"Restricted",documentType:"Finance",archiveCategory:"Finance Documents",classification:"Restricted"}),env);
@@ -462,7 +473,7 @@ test("typed IRPA document issuance rejects missing required form fields before a
 });
 test("public QR verification endpoint is read-only and does not require an authenticated identity",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(new Request("https://example.test/v/"+"a".repeat(40)),env);
+ const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+"a".repeat(40)),env);
  assert.equal(response.status,200);
  const data=await response.json();
  assert.equal(data.valid,true);
@@ -506,7 +517,7 @@ test("issued PDF attachment rejects a non-PDF payload",async()=>{
 });
 test("public QR verification rejects unknown tokens without disclosing document data",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(new Request("https://example.test/v/"+"b".repeat(40)),env);
+ const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+"b".repeat(40)),env);
  assert.deepEqual(await response.json(),{ok:true,valid:false,organizationName:"Improvement of Rangeland in Pastoral Areas (IRPA)",authenticityStatus:"INVALID",status:"NOT FOUND"});
 });
 
@@ -688,7 +699,7 @@ test("issuance, attachment, approval, void and register routes remain closed whi
 
 test("public QR verification remains available while new issuance is disabled",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(new Request("https://example.test/v/"+"a".repeat(40)),{DOCUMENT_ISSUANCE_MODULE_ENABLED:"false"});
+ const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+"a".repeat(40)),{DOCUMENT_ISSUANCE_MODULE_ENABLED:"false"});
  assert.equal(response.status,200);
  assert.equal((await response.json()).valid,true);
  assert.equal(state.writes.length,0);
