@@ -92,14 +92,19 @@ test("Gateway health exposes the V2 boolean, mode and numeric canary count witho
   assert.doesNotMatch(health, /canaryUids|CANARY_UIDS|uidAllowlist/i);
 });
 
-test("fixture checks require the exact expected mode and UID count for their release path", () => {
+test("production Gateway deployment uses read-only exact-commit health instead of creating a production fixture", () => {
   const root = new URL("../../", import.meta.url);
   const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
   const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
-  assert.match(canaryWorkflow, /id: fixture[\s\S]*?if: steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.canary_count == '1'/);
-  assert.match(noSecretSync, /id: document-fixture-canary[\s\S]*?if: steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.document_pathway_v2_mode == 'all-users' && steps\.health\.outputs\.canary_count == '0'/);
-  assert.match(noSecretSync, /Five category refusals|restricted-administrative/);
-  assert.doesNotMatch(noSecretSync, /shared-documents\/send-to-signature/);
+  assert.match(canaryWorkflow, /id: fixture[\\s\\S]*?if: steps\\.health\\.outcome == 'success' && steps\\.health\\.outputs\\.document_pathway_v2 == 'true' && steps\\.health\\.outputs\\.canary_count == '1'/);
+  assert.match(noSecretSync, /Verify read-only production health and exact deployed commit/);
+  assert.match(noSecretSync, /READ_ONLY_PRODUCTION_HEALTH_OR_EXACT_COMMIT_MISMATCH/);
+  assert.match(noSecretSync, /h\\.commit !== process\\.env\\.EXPECTED_COMMIT/);
+  assert.match(noSecretSync, /h\\.documentPathwayV2Mode !== "all-users"/);
+  assert.match(noSecretSync, /h\\.documentPathwayV2CanaryCount !== 0/);
+  assert.doesNotMatch(noSecretSync, /id: document-fixture-canary|Create additive TRIAL fixture/);
+  assert.doesNotMatch(noSecretSync, /FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE|FIREBASE_WEB_API_KEY/);
+  assert.doesNotMatch(noSecretSync, /shared-documents\\/send-to-signature/);
 });
 
 test("canary deploy preserves existing vars and resets the allowlist after successful fixture verification", () => {
