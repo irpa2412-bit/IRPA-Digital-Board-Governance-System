@@ -3,6 +3,7 @@ export const WORKFLOW_STAGES = ["WORKING","PENDING_SIGNATURE","SIGNED","POST_SIG
 
 export const DOCUMENT_FORMAT_REQUIREMENTS = {
   Governance: ["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","text/plain","image/png","image/jpeg"],
+  CASH_RECEIPT_EVIDENCE: ["application/pdf","image/png","image/jpeg"],
   Finance: ["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/csv","text/plain","image/png","image/jpeg"],
   Procurement: ["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","text/csv","text/plain","image/png","image/jpeg"],
   Administrative: ["application/pdf","application/msword","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.ms-excel","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.ms-powerpoint","application/vnd.openxmlformats-officedocument.presentationml.presentation","text/plain","text/csv","image/png","image/jpeg","image/webp"],
@@ -45,10 +46,12 @@ export function canUpload(identity,{classification="Internal",documentType="Admi
   // with their exact corresponding department; department membership alone never grants access.
   const department=normalize(identity?.department).toLowerCase();
   const hasFinanceAuthority=hasAnyRole(["finance","administrator"])||(roleSet.has("finance officer")&&department==="finance");
+  const cashReceiptIssuerRoles=new Set(["executive director","director finance & administration","director of finance and administration","director finance and administration","director internal oversight","director of internal oversight","internal oversight director"]);
+  const cashReceiptEvidenceUpload=t==="CASH_RECEIPT_EVIDENCE"&&[...roleSet].some(role=>cashReceiptIssuerRoles.has(role));
   const hasResearchAuthority=hasAnyRole(["research","administrator"])||(roleSet.has("research officer")&&department==="research, statistics and knowledge");
   if(c==="Restricted"&&!hasAnyRole(["administrator","restricted","restricted_document_upload"]))return{allowed:false,code:"CATEGORY_RESTRICTED",reason:"Restricted document upload permission is required."};
   if((t==="Administrator"||a==="Administrator Documents")&&!hasAnyRole(["administrator","administrator_document_upload"]))return{allowed:false,code:"CATEGORY_ADMINISTRATOR",reason:"Administrator document upload permission is required."};
-  if(a==="Finance Documents"&&!hasFinanceAuthority)return{allowed:false,code:"CATEGORY_FINANCE",reason:"Finance document upload authority is required."};
+  if(a==="Finance Documents"&&!hasFinanceAuthority&&!cashReceiptEvidenceUpload)return{allowed:false,code:"CATEGORY_FINANCE",reason:"Finance document upload authority is required."};
   if(a==="Procurement Documents"&&!hasAnyRole(["procurement","administrator"]))return{allowed:false,code:"CATEGORY_PROCUREMENT",reason:"Procurement document upload authority is required."};
   if((t==="Research Archive"||a==="Research Documents")&&!hasResearchAuthority)return{allowed:false,code:"CATEGORY_RESEARCH",reason:"Research Archive upload authority is required."};
   return{allowed:true};
