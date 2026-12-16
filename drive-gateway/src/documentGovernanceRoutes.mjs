@@ -28,15 +28,16 @@ async function requireActor(request,env,deps,{boardRead=false}={}){
 }
 async function profileForUid(uid,env,deps){
  const token=await deps.getFirestoreAdminAccessToken(env);
- const [employee,member]=await Promise.all([
+ const [employee,member,administrative]=await Promise.all([
   deps.getFirestoreDocument(env,"employees/"+uid,token),
-  deps.getFirestoreDocument(env,"members/"+uid,token)
+  deps.getFirestoreDocument(env,"members/"+uid,token),
+  deps.getFirestoreDocument(env,"administrativeProfiles/"+uid,token)
  ]);
- const e=deps.firestoreDocumentToPlain(employee)||null,m=deps.firestoreDocumentToPlain(member)||null;
+ const e=deps.firestoreDocumentToPlain(employee)||null,m=deps.firestoreDocumentToPlain(member)||null,adminProfile=deps.firestoreDocumentToPlain(administrative)||null;
  const p=e||m;if(!p)return null;
  const active=[p.status,p.employmentStatus,p.registrationStatus].some(v=>["active","activated","registered"].includes(String(v||"").toLowerCase()));
  const roles=[p.role,p.institutionalDesignation,p.position,...(Array.isArray(p.roles)?p.roles:[]),...(Array.isArray(p.assignedRoles)?p.assignedRoles:[]),...(Array.isArray(p.selectedRoles)?p.selectedRoles:[])].filter(Boolean).map(String);
- const rankValue=p.seniorityRank??p.directorSeniorityRank??p.hierarchyRank??p.rank;
+ const rankValue=p.seniorityRank??p.directorSeniorityRank??p.hierarchyRank??p.rank??adminProfile?.seniorityRank;
  const seniorityRank=Number.isFinite(Number(rankValue))?Number(rankValue):9999;
  return {uid,profile:p,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank};
 }
