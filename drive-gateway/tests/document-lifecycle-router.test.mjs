@@ -13,6 +13,8 @@ function makeDeps(state){
     FIREBASE_PROJECT_ID:"irpa-digital-board-governance",
     getFirebaseProjectId:()=> "demo-project",
     getDocumentAuthoritySession:async()=>state.authorityRole?({authorityRole:state.authorityRole}):null,
+    getCashReceiptOfficialStamp:async()=>({verified:true,stampId:"stamp-asset-1",sha256:"a".repeat(64)}),
+    applyCashReceiptOfficialStamp:async({bytes})=>{state.cashReceiptStampCalls=(state.cashReceiptStampCalls||0)+1;return{bytes,stampId:"stamp-asset-1",stampSha256:"a".repeat(64)};},
     verifyDocumentAuthority:async({expectedRole})=>{if(state.authorityRole!==expectedRole)throw Object.assign(new Error("The selected access authority does not permit this document action."),{status:403,code:"ACCESS_AUTHORITY_MISMATCH"});return{verified:true,authorityRole:state.authorityRole};},
     allowedContentTypes:new Set(["application/pdf","text/plain"]),
     authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
@@ -378,28 +380,33 @@ test("Worker signature completion refuses an envelope without canonical signer q
 
 
 test("typed Cash Receipt issuance validates fields and returns a transactional reference and QR verification token",async()=>{
- const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director",linkedDoc:{documentId:"LIFE-DFR",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",ownerUid:"emp-1",status:"ISSUED",issuanceStatus:"ISSUED"}},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"1250.50",currency:"TZS",purpose:"Project funding",receivedBy:"Finance Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
- assert.equal(response.status,201);
- const data=await response.json();
- assert.equal(data.reference,"IRPA-CR-"+new Date().getUTCFullYear()+"-000007");
- assert.equal(data.status,"PENDING_PDF");
- assert.match(data.verificationUrl,/\/v\/[A-Za-z0-9_-]{40}$/);
- assert.equal(data.registrationNumber,"00NGO/R/5491");
-});
-
+  const evidence={documentId:"EVIDENCE-1",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"evidence-file-1",fileName:"bank-slip.pdf",reference:"IRPA-EVID-2026-000001",status:"WORKING",sha256:"b".repeat(64)};
+  const state={docs:{"EVIDENCE-1":{plain:evidence}},writes:[],deletedFiles:[],authorityRole:"Executive Director"},router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"1250.50",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"BANK-REF-2026-001",incomeCategory:"MEMBERSHIP",purpose:"Project funding",receivedBy:"Finance Officer",evidenceDocumentId:"EVIDENCE-1",evidenceReference:evidence.reference,evidenceSha256:evidence.sha256,evidenceFileName:evidence.fileName,evidenceFileId:evidence.fileId}}),env);
+  assert.equal(response.status,201);
+  const data=await response.json();
+  assert.equal(data.reference,"IRPA-CR-"+new Date().getUTCFullYear()+"-000007");
+  assert.equal(data.status,"PENDING_PDF");
+  assert.match(data.verificationUrl,/\/v\/[A-Za-z0-9_-]{40}$/);
+  assert.equal(data.registrationNumber,"00NGO/R/5491");
+  assert.equal(state.issueInput.fields.sourceReference,"BANK-REF-2026-001");
+  assert.equal(state.issueInput.fields.issuerSignatureVerified,true);
+  assert.equal(state.issueInput.fields.officialStampRequired,true);
+  assert.equal(state.issueInput.fields.reconciliationStatus,"PENDING");
+ });
+ 
 test("typed Document Register issuance rejects an active user without a records role",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],researchUser:true},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"DOCUMENT_REGISTER",fields:{date:"2026-12-14",title:"Register entry",documentType:"Policy",classification:"Internal",custodian:"Records"}}),env);
  assert.equal(response.status,403);
  assert.match((await response.json()).error,/selected access authority/i);
 });
-test("cash receipt cannot link to a missing or wrong-type preceding document",async()=>{
- const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant",receivedBy:"Officer",donorFundRequestReference:"IRPA-PO-2026-000001"}}),env);
- assert.equal(response.status,404);
- assert.match((await response.json()).error,/linked source document reference was not found/i);
-});
+test("Cash Receipt requires its own source reference rather than a legacy linked-document reference",async()=>{
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"},router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",paymentMethod:"BANK_TRANSFER",incomeCategory:"MEMBERSHIP",purpose:"Grant"}}),env);
+  assert.equal(response.status,400);
+  assert.match((await response.json()).error,/Required field missing: sourceReference/);
+ });
 test("Cash Receipt evidence upload requires a verified director authority session and is readable by independent reconciler roles",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Director Internal Oversight"};
  const router=createDocumentLifecycleRouter(makeDeps(state));
@@ -432,21 +439,30 @@ test("public QR verification endpoint is read-only and does not require an authe
  assert.equal(state.writes.length,0);
 });
 
-test("issued PDF is attached to the owner-held record and audited without creating a second document",async()=>{
- const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF"};
- const state={docs:{[document.documentId]:{plain:document}},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
- const bytes=new TextEncoder().encode("%PDF-1.4\\nIRPA PDF");
- const response=await router(req("/api/document-lifecycle/attach-issued-pdf",{documentId:document.documentId,base64:btoa(String.fromCharCode(...bytes))}),env);
- assert.equal(response.status,200);
- const result=await response.json();
- assert.equal(result.documentId,document.documentId);
- assert.equal(result.fileId,"drive-upload-1");
- assert.equal(result.status,"WORKING");
- assert.equal(result.issuanceStatus,"ISSUED");
- assert.equal(state.writes.filter(row=>row.path.startsWith("documents/")).length,1);
- assert.equal(state.docs[document.documentId].plain.fileId,"drive-upload-1");
- assert.equal(state.writes.at(-1).fields.action.stringValue,"DOCUMENT_LIFECYCLE_ISSUED_PDF_ATTACHED");
-});
+test("issued Cash Receipt PDF is Gateway-stamped once and attached to the owner-held record",async()=>{
+  const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF",issuerUid:"emp-1",issuerAuthorityRole:"Executive Director",issuerSignatureVerified:true,officialStampRequired:true,officialStampAssetId:"stamp-asset-1",officialStampSha256:"a".repeat(64),reconciliationStatus:"PENDING"};
+  const state={docs:{[document.documentId]:{plain:document}},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+  const bytes=new TextEncoder().encode("%PDF-1.4\\nIRPA PDF");
+  const payload={documentId:document.documentId,base64:btoa(String.fromCharCode(...bytes))};
+  const response=await router(req("/api/document-lifecycle/attach-issued-pdf",payload),env);
+  assert.equal(response.status,200);
+  const result=await response.json();
+  assert.equal(result.documentId,document.documentId);
+  assert.equal(result.fileId,"drive-upload-1");
+  assert.equal(result.status,"WORKING");
+  assert.equal(result.issuanceStatus,"ISSUED");
+  assert.equal(result.officialStampApplied,true);
+  assert.equal(state.cashReceiptStampCalls,1);
+  assert.equal(state.writes.filter(row=>row.path.startsWith("documents/")).length,1);
+  assert.equal(state.docs[document.documentId].plain.fileId,"drive-upload-1");
+  assert.equal(state.docs[document.documentId].plain.officialStampApplied,true);
+  assert.equal(state.writes.at(-1).fields.action.stringValue,"DOCUMENT_LIFECYCLE_ISSUED_PDF_ATTACHED");
+  const retry=await router(req("/api/document-lifecycle/attach-issued-pdf",payload),env);
+  assert.equal(retry.status,409);
+  assert.equal(state.cashReceiptStampCalls,1);
+  assert.equal(state.writes.filter(row=>row.path.startsWith("documents/")).length,1);
+ });
+ 
 test("issued PDF attachment rejects a non-PDF payload",async()=>{
  const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF"};
  const state={docs:{[document.documentId]:{plain:document}},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
@@ -469,14 +485,20 @@ test("any active IRPA identity can issue a Procurement Request without a departm
  assert.equal(state.issueInput.fields.classification,"Internal");
  assert.deepEqual(state.issueInput.fields.authorizedRoles,[]);
 });
-test("Finance authority can issue a Cash Receipt only with a valid linked Donor Invoice / Fund Request",async()=>{
- const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDoc:{documentId:"DFR-1",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",issuanceStatus:"ISSUED"}};
- const router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant receipt",receivedBy:"Finance Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
- assert.equal(response.status,201);
- assert.equal(state.issueInput.fields.classification,"Confidential");
- assert.ok(state.issueInput.fields.authorizedRoles.includes("Finance Officer"));
-});
+test("Director of Finance and Administration can directly issue a fully evidenced Cash Receipt",async()=>{
+  const evidence={documentId:"EVIDENCE-2",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"evidence-file-2",fileName:"receipt-proof.pdf",reference:"IRPA-EVID-2026-000002",status:"WORKING",sha256:"c".repeat(64)};
+  const state={docs:{"EVIDENCE-2":{plain:evidence}},writes:[],deletedFiles:[],authorityRole:"Director Finance & Administration"};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"BANK-REF-2026-002",incomeCategory:"OTHER_NON_DONOR",otherIncomeExplanation:"Sale of obsolete office materials",purpose:"Grant receipt",receivedBy:"Finance Officer",evidenceDocumentId:"EVIDENCE-2",evidenceReference:evidence.reference,evidenceSha256:evidence.sha256,evidenceFileName:evidence.fileName,evidenceFileId:evidence.fileId}}),env);
+  assert.equal(response.status,201);
+  assert.equal(state.issueInput.fields.classification,"Confidential");
+  assert.equal(state.issueInput.fields.issuerAuthorityRole,"Director Finance & Administration");
+  assert.equal(state.issueInput.fields.issuerSignatureVerified,true);
+  assert.equal(state.issueInput.fields.officialStampRequired,true);
+  assert.equal(state.issueInput.fields.reconciliationStatus,"PENDING");
+  assert.ok(state.issueInput.fields.authorizedRoles.includes("Finance Officer"));
+ });
+ 
 test("Finance authority cannot issue Procurement Portal forms",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"PURCHASE_ORDER",fields:{date:"2026-12-14",supplier:"Supplier",items:"Items",amount:"10",currency:"TZS",deliveryTerms:"Delivery",approvedBy:"ED",requestForQuotationReference:"IRPA-RFQ-2026-000001"}}),env);
