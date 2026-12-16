@@ -268,10 +268,13 @@ export function createDocumentLifecycleRouter(deps) {
 
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
       const fixtureDocumentId=clean(data.canaryDocumentId);
+      const canaryAuthorityAllowed=type==="PURCHASE_ORDER"
+        ?purchaseOrderReleaseAllowed(identity,authoritySession)
+        :String(authoritySession?.authorityRole||"")==="Executive Director";
       if(data.canaryDocumentId!==undefined&&(
-        String(authoritySession?.authorityRole||"")!=="Executive Director"||
+        !canaryAuthorityAllowed||
         !/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]+$/.test(fixtureDocumentId)
-      ))return deps.json({ok:false,error:"Only the selected Executive Director authority may issue DOC-*-CANARY-* records."},403,deps.corsHeaders(request));
+      ))return deps.json({ok:false,error:"The selected authority may not issue this document canary fixture."},403,deps.corsHeaders(request));
       const fields={};
       if(type==="CASH_RECEIPT"&&clean(input.incomeCategory)==="OTHER_NON_DONOR"&&!clean(input.otherIncomeExplanation))
         return deps.json({ok:false,error:"Explain the other non-donor income source.",code:"CASH_RECEIPT_OTHER_INCOME_EXPLANATION_REQUIRED"},400,deps.corsHeaders(request));
