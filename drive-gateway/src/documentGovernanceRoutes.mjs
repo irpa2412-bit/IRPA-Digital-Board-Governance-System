@@ -60,7 +60,7 @@ async function createRecord(store,record){
 }
 export function governanceEnforced(env){return String(env?.DOCUMENT_GOVERNANCE_ENFORCED||"").toLowerCase()==="true";}
 export async function assertGovernanceIssue({env,requestId,type,store}){
- if(!governanceEnforced(env))return null;
+ if(!governanceEnforced(env)&&!clean(requestId))return null;
  if(!clean(requestId))fail(409,"An approved Document Governance request is required before issue.","DOCUMENT_REQUEST_APPROVAL_REQUIRED");
  const record=await store.get("documentGovernanceRequests",requestId);
  assertDocumentIssueAllowed(type,record);
