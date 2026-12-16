@@ -51,7 +51,7 @@ jobs:
 
   production-e2e:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
-    name: Verify 13 document types and ED stamp lifecycle in production
+    name: Verify 14 document types and ED stamp lifecycle in production
     runs-on: ubuntu-24.04
     environment: production
     timeout-minutes: 65
