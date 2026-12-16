@@ -26,7 +26,7 @@ function setup(){
  const profiles={
   "director-1":{role:"Director Internal Oversight",status:"Active",emailAddress:"director1@irpa.or.tz",seniorityRank:"1"},
   "director-2":{role:"Director Finance & Administration",status:"Active",emailAddress:"director2@irpa.or.tz",seniorityRank:"2"},
-  "appeal-1":{role:"Programme Officer",status:"Active",emailAddress:"appeal@irpa.or.tz"}
+  "appeal-1":{role:"Programme Officer",status:"Active",emailAddress:"appeal@irpa.or.tz",documentGovernanceAuthoriser:true}
  };
  const deps={
   authenticateFirebaseRequest:async request=>{const uid=request.headers.get("x-test-uid");return {user_id:uid,uid,email:uid+"@irpa.or.tz",token:"test-token",firebaseClaims:{}};},
