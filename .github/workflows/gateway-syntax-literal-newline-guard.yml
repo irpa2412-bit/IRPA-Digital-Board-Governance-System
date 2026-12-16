@@ -85,7 +85,7 @@ jobs:
               if (ch.charCodeAt(0) === 96) { state = 'template'; continue; }
               if (ch === '\\' && next === 'n') {
                 const rest = source.slice(i + 2).replace(/^[ \t]+/, '');
-                if (statement.test(rest)) failures.push(\`\${file}:\${line}: literal backslash-n before a statement\`);
+                if (statement.test(rest)) failures.push(file + ':' + line + ': literal backslash-n before a statement');
               }
             }
           }
@@ -93,5 +93,5 @@ jobs:
             console.error(failures.join('\n'));
             process.exit(1);
           }
-          console.log(\`Scanned \${files.length} Gateway .js/.mjs files; no literal newline-before-statement defect.\`);
+          console.log('Scanned ' + files.length + ' Gateway .js/.mjs files; no literal newline-before-statement defect.');
           NODE
