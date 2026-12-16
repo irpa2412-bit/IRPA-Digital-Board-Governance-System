@@ -26,7 +26,8 @@ function setup(){
  const profiles={
   "director-1":{role:"Director Internal Oversight",status:"Active",emailAddress:"director1@irpa.or.tz",seniorityRank:"1"},
   "director-2":{role:"Director Finance & Administration",status:"Active",emailAddress:"director2@irpa.or.tz",seniorityRank:"2"},
-  "appeal-1":{role:"Programme Officer",status:"Active",emailAddress:"appeal@irpa.or.tz",documentGovernanceAuthoriser:true}
+  "appeal-1":{role:"Programme Officer",status:"Active",emailAddress:"appeal@irpa.or.tz",documentGovernanceAuthoriser:true},
+  "ed-1":{role:"Executive Director",status:"Active",emailAddress:"ed@irpa.or.tz",seniorityRank:"1"}
  };
  const deps={
   authenticateFirebaseRequest:async request=>{const uid=request.headers.get("x-test-uid");return {user_id:uid,uid,email:uid+"@irpa.or.tz",token:"test-token",firebaseClaims:{}};},
@@ -120,4 +121,23 @@ test("enforcement switch defaults off; when on Tier 1/2 require matching approve
  await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
  await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"INVOICE",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
  assert.equal(await assertGovernanceIssue({env:x.env,type:"GOODS_SERVICES_RECEIVED_NOTE",requestId:"",store:x.store}),null);
+});
+
+
+test("authorised inbox separates new unassigned requests from assigned pending tasks and emits notifications",async()=>{
+ const x=setup();
+ await x.store.create("documentGovernanceRequests","new-request-1",{id:"new-request-1",type:"PAYMENT_VOUCHER",status:"REQUESTED",requesterUid:"employee-1",createdAt:new Date(T).toISOString(),updatedAt:new Date(T).toISOString(),audit:[{action:"REQUESTED",at:new Date(T).toISOString()}]});
+ await x.store.create("documentGovernanceRequests","assigned-request-1",{id:"assigned-request-1",type:"PAYMENT_VOUCHER",status:"ASSIGNED",requesterUid:"employee-2",assigneeUid:"director-1",createdAt:new Date(T).toISOString(),updatedAt:new Date(T).toISOString(),audit:[{action:"ASSIGNED",at:new Date(T+1000).toISOString()}]});
+ const edInbox=await x.call("/api/document-governance/inbox","ed-1","Executive Director");
+ assert.equal(edInbox.status,200);
+ assert.equal(edInbox.body.summary.new,1);
+ assert.equal(edInbox.body.requests[0].id,"new-request-1");
+ assert.equal(edInbox.body.notifications[0].kind,"NEW_REQUEST");
+ const directorInbox=await x.call("/api/document-governance/inbox","director-1","Director Internal Oversight");
+ assert.equal(directorInbox.status,200);
+ assert.equal(directorInbox.body.summary.pending,1);
+ assert.equal(directorInbox.body.requests[0].id,"assigned-request-1");
+ assert.equal(directorInbox.body.notifications[0].kind,"TASK_ASSIGNED");
+ const boardDenied=await x.call("/api/document-governance/inbox","board-1","Board Secretary");
+ assert.equal(boardDenied.status,403);
 });
