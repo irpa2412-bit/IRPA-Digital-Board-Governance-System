@@ -1,0 +1,97 @@
+name: Gateway Syntax and Literal Newline Guard
+
+on:
+  pull_request:
+    paths:
+      - 'drive-gateway/**/*.js'
+      - 'drive-gateway/**/*.mjs'
+      - '.github/workflows/gateway-syntax-literal-newline-guard.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'drive-gateway/**/*.js'
+      - 'drive-gateway/**/*.mjs'
+      - '.github/workflows/gateway-syntax-literal-newline-guard.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  gateway-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check every Gateway JavaScript module
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(find drive-gateway -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | sort -z)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No Gateway JavaScript files found" >&2
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            echo "node --check $file"
+            node --check "$file"
+          done
+      - name: Reject escaped newline before a new statement
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const files = [];
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(full);
+              else if (/\.m?js$/.test(entry.name)) files.push(full);
+            }
+          }
+          walk('drive-gateway');
+          const statement = /^(?:const|let|var|import|export|if|for|while|return|class|function|try|throw)\b/;
+          const failures = [];
+          for (const file of files) {
+            const source = fs.readFileSync(file, 'utf8');
+            let state = 'code';
+            let quote = '';
+            let escaped = false;
+            let line = 1;
+            for (let i = 0; i < source.length; i++) {
+              const ch = source[i];
+              const next = source[i + 1] || '';
+              if (ch === '\n') line++;
+              if (state === 'line-comment') {
+                if (ch === '\n') state = 'code';
+                continue;
+              }
+              if (state === 'block-comment') {
+                if (ch === '*' && next === '/') { state = 'code'; i++; }
+                continue;
+              }
+              if (state === 'string' || state === 'template') {
+                if (escaped) { escaped = false; continue; }
+                if (ch === '\\') { escaped = true; continue; }
+                if (state === 'string' && ch === quote) state = 'code';
+                else if (state === 'template' && ch.charCodeAt(0) === 96) state = 'code';
+                continue;
+              }
+              if (ch === '/' && next === '/') { state = 'line-comment'; i++; continue; }
+              if (ch === '/' && next === '*') { state = 'block-comment'; i++; continue; }
+              if (ch === '"' || ch === "'") { state = 'string'; quote = ch; continue; }
+              if (ch.charCodeAt(0) === 96) { state = 'template'; continue; }
+              if (ch === '\\' && next === 'n') {
+                const rest = source.slice(i + 2).replace(/^[ \t]+/, '');
+                if (statement.test(rest)) failures.push(file + ':' + line + ': literal backslash-n before a statement');
+              }
+            }
+          }
+          if (failures.length) {
+            console.error(failures.join('\n'));
+            process.exit(1);
+          }
+          console.log('Scanned ' + files.length + ' Gateway .js/.mjs files; no literal newline-before-statement defect.');
+          NODE
