@@ -118,9 +118,10 @@ export function createDocumentGovernanceRouter(deps){
      }
     }
     if(edRole(actor.authorityRole)){
+     if(!candidates.length)fail(409,"No second-most-senior available director could be verified.","ED_REQUEST_NO_ASSIGNEE");
+     if(candidates.some(candidate=>candidate.seniorityRank>=9999))fail(409,"Official seniority rank is missing for one or more available directors; refusing to guess the ED-requester route.","ED_REQUEST_DIRECTOR_RANK_UNAVAILABLE");
      candidates.sort((a,b)=>a.seniorityRank-b.seniorityRank);
-     const selected=candidates.find(candidate=>candidate.seniorityRank<9999);
-     if(!selected)fail(409,"Official seniority rank is missing for the available directors; refusing to guess the ED-requester route.","ED_REQUEST_DIRECTOR_RANK_UNAVAILABLE");
+     const selected=candidates[0];
      const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selected,clock:routeClock(deps)});
      await persist(store,assigned);
      const targetEmail=selected.profile?.emailAddress||selected.profile?.email;
