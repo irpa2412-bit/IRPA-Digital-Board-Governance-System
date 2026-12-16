@@ -103,7 +103,7 @@ test("parallel issuance requests allocate distinct sequential references under a
  assert.equal(committed,2);
 });
 
-test("supplier and donor invoices share one atomic INV reference sequence",async()=>{
+test("supplier and legacy invoice records share one atomic INV reference sequence",async()=>{
  let sequence=0,exists=false,updateTime=null,reads=0;
  const counterNames=[];
  const fetchImpl=async(url,options={})=>{
