@@ -177,7 +177,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
  const created=[];
  // Reconcile only explicitly marked fixtures from the known prior production E2E runs.
  // Never delete these records: void each still-issued fixture with an audit reason.
- const priorRunIds=["49841882911","49846046999","49848515796","49850940970"];
+ const priorRunIds=["9841882911","9846046999","9848515796","9850940970"]; // last 10 digits used by canaryId()
  const priorRegister=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
  expect(priorRegister.status,JSON.stringify(priorRegister.body)).toBe(200);
  const priorFixtureResults=[];
