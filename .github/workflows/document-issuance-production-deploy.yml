@@ -160,7 +160,6 @@ jobs:
           GIT_SHA: ${{ github.sha }}
           V2: ${{ steps.previous.outputs.gateway_v2 }}
           ALL_USERS: ${{ steps.previous.outputs.gateway_all_users }}
-          PREVIOUS_GOVERNANCE_ENFORCED: ${{ steps.previous.outputs.gateway_governance_enforced }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -195,7 +194,7 @@ jobs:
             sleep 5
           done
           test -s /tmp/gateway-after.json
-          node -e 'const h=require("/tmp/gateway-after.json");if(h.commit!==process.env.GIT_SHA||h.environment==="staging"||h.documentIssuanceModuleEnabled!==true)process.exit(1);'
+          node -e 'const h=require("/tmp/gateway-after.json");if(h.commit!==process.env.GIT_SHA||h.environment==="staging"||h.documentIssuanceModuleEnabled!==true||h.documentGovernanceEnforced!==true)process.exit(1);'
           if ((SECONDS>=deadline)); then echo "Gateway health verification timed out." >&2; exit 1; fi
 
       - name: Deploy frontend Worker
