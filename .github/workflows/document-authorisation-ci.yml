@@ -1,0 +1,55 @@
+name: Document authorisation workflow CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "drive-gateway/src/documentGovernance.mjs"
+      - "drive-gateway/src/documentGovernanceRouter.mjs"
+      - "drive-gateway/src/documentLifecycle.mjs"
+      - "drive-gateway/tests/document-governance*.test.mjs"
+      - "drive-gateway/tests/document-pathway-flag-safety.test.mjs"
+      - "src/documents/IrpaDocumentIssueWorkspace.jsx"
+      - "src/firebase/documentLifecycle.js"
+      - ".github/workflows/document-issuance-production-deploy.yml"
+      - "docs/probe/document-issuance/deploy-trigger.json"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: document-authorisation-ci-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout exact pull request revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            drive-gateway/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Install Gateway dependencies
+        working-directory: drive-gateway
+        run: npm ci
+
+      - name: Run complete Gateway test suite
+        working-directory: drive-gateway
+        run: npm test
