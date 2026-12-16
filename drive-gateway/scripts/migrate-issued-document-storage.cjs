@@ -35,10 +35,15 @@ async function run(){
  for(const row of candidates){
   const id=row.id,d=row.data()||{};
   try{
+   const existing=d.storageReference;
+   // A canonical provider reference is already migrated. In particular, do not
+   // dereference a stale legacy Drive fileId when the document now lives in R2.
+   const hasCanonicalDrive=existing?.provider==="drive"&&String(existing.fileId||"").trim();
+   const hasCanonicalR2=existing?.provider==="r2"&&String(existing.primaryStorageId||"").trim();
+   if(hasCanonicalDrive||hasCanonicalR2){counts.skipped++;continue;}
    const fileId=String(d.fileId||"").trim(),expected=String(d.sha256||"").toLowerCase();
    if(!fileId||!/^[a-f0-9]{64}$/.test(expected)){counts.skipped++;continue;}
    const canonical={provider:"drive",fileId};
-   if(d.storageReference?.provider==="drive"&&String(d.storageReference.fileId||"")===fileId){counts.skipped++;continue;}
    const source=await driveBytes(fileId),sourceHash=sha(source);
    if(sourceHash!==expected)throw new Error("SOURCE_SHA256_MISMATCH");
    const readBack=await driveBytes(fileId),readBackHash=sha(readBack);
