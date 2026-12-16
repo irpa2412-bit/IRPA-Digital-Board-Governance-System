@@ -46,6 +46,12 @@ export async function voidIssuedIrpaDocument(documentId,reason){
 export async function listIssuedIrpaDocumentRegister(){
  return post("/api/document-lifecycle/issued-register",{});
 }
+export async function listCashReceiptReconciliationQueue(){
+ return post("/api/document-lifecycle/cash-receipt-reconciliation-queue",{});
+}
+export async function reconcileCashReceipt(documentId,note){
+ return post("/api/document-lifecycle/reconcile-cash-receipt",{documentId,note});
+}
 
 export async function getDocumentIssuanceModuleStatus(){
  const response=await fetch(getGatewayUrl()+"/health",{cache:"no-store"});
