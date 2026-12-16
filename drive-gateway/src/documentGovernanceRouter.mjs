@@ -93,7 +93,7 @@ async function documentAuthoriserCandidates(type,env,deps,requesterUid){
    return eligibleRoles?eligibleRoles.includes(normalized):normalized.includes("director");
   });
   if(!role||boardSecretary(role))continue;
-  out.push({uid,displayName:candidate.displayName||role,authorityRole:role,seniorityRank:candidate.seniorityRank});
+  out.push({uid,displayName:candidate.displayName||role,authorityRole:role,seniorityRank:candidate.seniorityRank,profile:candidate.profile,active:true,authorised:true});
  }
  return out.sort((a,b)=>a.seniorityRank-b.seniorityRank||a.displayName.localeCompare(b.displayName));
 }
@@ -179,8 +179,11 @@ export function createDocumentGovernanceRouter(deps){
     if(testRunId){if(!/^\d{1,20}$/.test(testRunId))fail(400,"Invalid canary run identifier.","INVALID_CANARY_RUN");const fixture=await profileForUid(actor.uid,env,deps);if(fixture?.profile?.fixtureRunId!==testRunId||fixture?.profile?.fixture!==true)fail(403,"Canary requests require a run-scoped fixture identity.","CANARY_IDENTITY_MISMATCH");}
     const rights=await store.get("documentRequestRights",actor.uid);
     if(testRunId&&rights?.testRunId!==testRunId)fail(403,"No request rights are configured for this canary run.","DOCUMENT_REQUEST_FORBIDDEN");
+    const requestedType=clean(body.documentType);
+    if(!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1.includes(requestedType)&&!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2.includes(requestedType))fail(400,"This document type does not require a separate authorisation request.","DOCUMENT_AUTHORIZATION_NOT_REQUIRED");
     const profile={active:true,documentRequestRights:rights?.rights||{}};
     const selectedOfficerUid=clean(body.authorisingOfficerUid);
+    if(!selectedOfficerUid&&!edRole(actor.authorityRole))fail(400,"Select the authorising officer before submitting this document request.","DOCUMENT_AUTHORISER_REQUIRED");
     let selectedOfficer=null;
     if(selectedOfficerUid){
      selectedOfficer=await profileForUid(selectedOfficerUid,env,deps);
@@ -191,9 +194,9 @@ export function createDocumentGovernanceRouter(deps){
     }
     let selectedDirector=null;
     if(edRole(actor.authorityRole)&&!selectedOfficer){
-     const candidates=await rankedDirectorCandidates(env,deps,actor.uid);
-     selectedDirector=selectDocumentAuthoriser({requester:{uid:actor.uid,authorityRole:actor.authorityRole},candidates});
-     if(!selectedDirector)fail(409,"No eligible active director other than the requester is available for document approval.","ED_REQUEST_NO_ELIGIBLE_DIRECTOR");
+     const candidates=await documentAuthoriserCandidates(requestedType,env,deps,actor.uid);
+     selectedDirector=candidates[0]||null;
+     if(!selectedDirector)fail(409,"No eligible active authorising officer other than the requester is available for this document type.","ED_REQUEST_NO_ELIGIBLE_DIRECTOR");
     }
     const record=createDocumentRequest({id:testRunId?"DOC-GOV-CANARY-"+testRunId+"-"+crypto.randomUUID():crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{},clock:routeClock(deps)});
     if(testRunId)record.testRunId=testRunId;
