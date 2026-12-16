@@ -87,7 +87,7 @@ function downloadIssuedPdf(bytes,reference){
  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 
-export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
+export default function IrpaDocumentIssueWorkspace({portal,profile,employee,governanceRequestId=""}){
  const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
  const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key,spec])=>key!=="DOCUMENT_REGISTER"&&(!portal||spec.portal===portal)),[portal]);
  const isExecutiveDirector=activeAuthority==="Executive Director";
@@ -210,7 +210,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
    const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
-   const result=await issueIrpaDocument(type,values,canaryDocumentId);
+   const result=await issueIrpaDocument(type,values,canaryDocumentId,governanceRequestId);
    const pending={result,spec,fields:{...values}};
    setPendingIssue(pending);
    await archivePending(pending);
