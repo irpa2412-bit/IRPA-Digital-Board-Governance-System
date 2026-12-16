@@ -696,7 +696,13 @@ export function createDocumentLifecycleRouter(deps) {
       if(!documentId)return deps.json({ok:false,error:"Document ID is required."},400,deps.corsHeaders(request));
       const document=await getPlainDocument(deps,env,claims,documentId);
       if(!document)return deps.json({ok:false,error:"Document registry record was not found."},404,deps.corsHeaders(request));
-      const access=canRead(identity,document);if(!access.allowed)return deps.json({ok:false,error:access.reason},403,deps.corsHeaders(request));
+      let access=canRead(identity,document);
+      if(!access.allowed&&IRPA_DOCUMENT_TYPES[clean(document.documentType)]&&clean(document.issuanceStatus)==="ISSUED"){
+        const authorityDenied=await requireDocumentAuthority("Executive Director","GOVERNANCE_REGISTER","DOCUMENT_REGISTER");
+        if(authorityDenied)return authorityDenied;
+        access={allowed:true,reason:"Verified Executive Director issued-document review authority"};
+      }
+      if(!access.allowed)return deps.json({ok:false,error:access.reason},403,deps.corsHeaders(request));
       if(typeof deps.storageReferences==="function"){
         const storage=await deps.storageReferences(env);
         let reference=storage.normalize(document.storageReference);
