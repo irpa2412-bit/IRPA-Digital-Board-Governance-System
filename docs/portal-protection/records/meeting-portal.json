@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Meeting Portal"
     ],
-    "reason": "Owner-authorised shared-file PDF.js worker bootstrap repair for Signature Portal. Meeting Portal independently validates the shared file as a co-owner; no Meeting Portal runtime behavior, authorization, data, routes or governance is changed.",
+    "reason": "Owner-authorised shared-file PDF.js worker bootstrap repair for Signature Portal. Meeting Portal independently validates the shared file as a co-owner; no Meeting Portal runtime behavior, authorization, data, routes or governance is changed. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.",
     "files": [
       ".github/workflows/meeting-portal-fixture-browser.yml",
       "docs/portal-protection/records/meeting-portal.json",
@@ -51,9 +51,10 @@
       "tests/meeting-portal-browser.test.mjs",
       "tests/meeting-quorum-reconciliation.test.mjs",
       "tests/meeting-room-authorization-boundary.test.mjs",
-      "tests/meeting-working-documents-security.test.mjs"
+      "tests/meeting-working-documents-security.test.mjs",
+      "src/components/DocumentRetrievalAccessPoint.jsx"
     ],
-    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The Signature Portal PDF.js worker bootstrap is bundled inline to eliminate a separate hashed worker-asset fetch. Meeting Portal remains unchanged and its registered lock tests continue to run.",
+    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The Signature Portal PDF.js worker bootstrap is bundled inline to eliminate a separate hashed worker-asset fetch. Meeting Portal remains unchanged and its registered lock tests continue to run. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.",
     "prohibitedChanges": [
       "Do not create portal-wide meeting leadership roles.",
       "Do not allow Meeting Administrator to chair, vote, establish quorum, approve resolutions or approve minutes by virtue of that role.",
@@ -72,7 +73,8 @@
       "Do not apply this stylesheet to GIS Mapping until its independent ownership contract is reconciled.",
       "Do not weaken portal lock tests, security gates or production deployment controls.",
       "Do not alter portal-specific authorization, permissions, data models or business workflows.",
-      "Do not introduce a synthetic identity or audit fixture into production builds."
+      "Do not introduce a synthetic identity or audit fixture into production builds.",
+      "Do not change Firestore rules, role grants, archive classifications, lifecycle transitions, stored records or Drive objects."
     ],
     "lockTests": [
       "tests/meeting-portal-protection.test.mjs",
@@ -354,7 +356,7 @@
     "affectedPortals": [
       "Meeting Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. Its fixture-isolation allowlist is extended for this complete cross-portal integration only; the isolated Meeting Portal browser regression remains mandatory. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged.",
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. Its fixture-isolation allowlist is extended for this complete cross-portal integration only; the isolated Meeting Portal browser regression remains mandatory. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -367,7 +369,8 @@
       "src/pages/AuthorizationWorkflow.jsx",
       "src/firebase/authorizationWorkflow.js",
       "src/firebase/workflowLinks.js",
-      "src/components/SharedDocumentUpload.jsx"
+      "src/components/SharedDocumentUpload.jsx",
+      "src/components/DocumentRetrievalAccessPoint.jsx"
     ],
     "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.",
     "prohibitedChanges": [
@@ -410,6 +413,17 @@
       ],
       "lockTests": [
         "tests/meeting-portal-protection.test.mjs"
+      ]
+    },
+    {
+      "id": "SHARED-ARCHIVE-INBOX-2026-12-16",
+      "createdAt": "2026-12-16T17:28:49Z",
+      "affectedPortals": [
+        "Meeting Portal"
+      ],
+      "reason": "Owner-authorised shared controlled archive inbox and secure PDF preview presentation update. Existing authority, classification, audit and retention policies remain unchanged.",
+      "files": [
+        "src/components/DocumentRetrievalAccessPoint.jsx"
       ]
     }
   ],
