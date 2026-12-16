@@ -55,6 +55,7 @@ const PROCUREMENT_AUTHORITY_ROLES=Object.freeze(["Procurement Officer","Procurem
 const PROCUREMENT_APPROVER_ROLES=Object.freeze(["Procurement Manager","Executive Director","Director Livestock","Livestock Director","Director Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director Human Resources","Director Outreach","Director Community Development","Director Environment","Director Operations","Outreach Director","Community Development Director","Environment Director"]);
 const GOVERNANCE_AUTHORITY_ROLES=Object.freeze(["Executive Director","Board Secretary"]);
 export function documentAuthorizedRolesForType(type){
+ if(type==="CASH_RECEIPT")return [...CASH_RECEIPT_ISSUER_ROLES];
  const scope=IRPA_DOCUMENT_TYPES[type]?.issueScope;
  if(scope==="ALL_IRPA_USERS")return [];
  if(scope==="FINANCE")return [...FINANCE_AUTHORITY_ROLES];
