@@ -162,10 +162,16 @@ test("production E2E: 12 issued document types plus Document Register, role acce
  const edFailureEvidence=attachFailureDiagnostics(ed.page);
  const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
  const financeOfficer=await signIn(browser,request,process.env.IRPA_E2E_FINANCE_OFFICER_EMAIL,process.env.IRPA_E2E_FINANCE_OFFICER_PASSWORD,"finance-officer","Finance Officer");
+ const governanceRequester=await signIn(browser,request,process.env.IRPA_E2E_GOVERNANCE_REQUESTER_EMAIL,process.env.IRPA_E2E_GOVERNANCE_REQUESTER_PASSWORD,"governance-requester","Programme Officer");
+ const secondDirector=await signIn(browser,request,process.env.IRPA_E2E_SECOND_DIRECTOR_EMAIL,process.env.IRPA_E2E_SECOND_DIRECTOR_PASSWORD,"second-director","Director Internal Oversight");
  board.failureEvidence=attachFailureDiagnostics(board.page);
  financeOfficer.failureEvidence=attachFailureDiagnostics(financeOfficer.page);
+ governanceRequester.failureEvidence=attachFailureDiagnostics(governanceRequester.page);
+ secondDirector.failureEvidence=attachFailureDiagnostics(secondDirector.page);
  const edSession=await authoritySession(request,ed.token,"Executive Director");
  const boardSession=await authoritySession(request,board.token,"Board Secretary");
+ const requesterSession=await authoritySession(request,governanceRequester.token,"Programme Officer");
+ const secondDirectorSession=await authoritySession(request,secondDirector.token,"Director Internal Oversight");
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
  await captureRoleMenu(board,"board-secretary","Board Secretary",boardSession);
  const created=[];
