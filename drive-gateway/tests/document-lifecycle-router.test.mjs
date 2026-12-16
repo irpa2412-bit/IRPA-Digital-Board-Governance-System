@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createDocumentLifecycleRouter, buildMultipartBody } from "../src/documentLifecycle.mjs";
+import { documentAuthorizedRolesForType } from "../../../src/documents/irpaDocumentTypes.mjs";
 import { resolveActivatedIdentity } from "../src/identityResolver.mjs";
 import { createStorageReference } from "../src/storageReference.mjs";
 import { sha256 } from "../src/stampCore.mjs";
@@ -454,6 +455,11 @@ test("Tier 1 Procurement Request cannot issue before an approved request exists"
  assert.equal((await response.json()).code,"DOCUMENT_REQUEST_APPROVAL_REQUIRED");
  assert.equal(state.issueInput,undefined);
  assert.equal(state.writes.length,0);
+});
+test("Cash Receipt issuer allowlist excludes Finance Officers and includes ED, DIO and DFA",()=>{
+ const roles=documentAuthorizedRolesForType("CASH_RECEIPT");
+ assert.deepEqual(roles,["Executive Director","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"]);
+ assert.equal(roles.includes("Finance Officer"),false);
 });
 test("Finance Officer cannot issue a Cash Receipt",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDoc:{documentId:"DFR-1",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",issuanceStatus:"ISSUED"}};
