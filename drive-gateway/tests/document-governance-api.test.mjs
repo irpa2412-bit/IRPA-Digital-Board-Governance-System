@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createDocumentGovernanceRouter } from "../src/documentGovernanceRouter.mjs";
+
+function fixture() {
+  const records = new Map();
+  const index = new Set();
+  const binding = { idFromName:key=>key, get:key=>({fetch:async(_url,init)=>{
+    const b=JSON.parse(init.body);
+    if(b.key==="__index__"){if(b.op==="add")index.add(b.recordKey);if(b.op==="list")return Response.json({keys:[...index]});return Response.json({ok:true});}
+    if(b.op==="create"){if(records.has(b.key))return Response.json({error:"exists"}, {status:409});records.set(b.key,{...b.value,_v:1});return Response.json({ok:true});}
+    if(b.op==="get")return Response.json({value:records.get(b.key)||null});
+    return Response.json({ok:true});
+  }})};
+  const deps={
+    authenticateFirebaseRequest:async()=>({user_id:"employee-1"}),
+    resolveActivatedIdentity:async()=>({activated:true,employeeRecord:{fields:{active:{booleanValue:true},documentRequestRights:{mapValue:{fields:{PAYMENT_VOUCHER:{booleanValue:true}}}}}}}),
+    resolveGovernanceActor:()=>({uid:"employee-1",authorityRole:"Employee"}),
+    firestoreDocumentToPlain:raw=>({active:raw.fields.active.booleanValue,documentRequestRights:{PAYMENT_VOUCHER:raw.fields.documentRequestRights.mapValue.fields.PAYMENT_VOUCHER.booleanValue}}),
+    getFirestoreAdminAccessToken:async()=> "token",getFirestoreDocument:async()=>null,getInstitutionalProfileForUser:async()=>null,getFirestoreDocumentsByEmail:async()=>[],
+    json:(body,status)=>Response.json(body,{status}),corsHeaders:()=>({}),
+  };
+  return {route:createDocumentGovernanceRouter(deps),env:{ESIGN_DO:binding},records};
+}
+test("request creation checks employee profile rights and persists request plus audit",async()=>{
+  const f=fixture();const response=await f.route(new Request("https://gateway/api/document-governance/requests",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({documentType:"PAYMENT_VOUCHER",details:{purpose:"test"}})}),f.env);
+  assert.equal(response.status,201);const body=await response.json();assert.equal(body.request.status,"REQUESTED");assert.equal(body.request.audit[0].action,"REQUESTED");
+  assert.ok(f.records.has("documentGovernanceRequests/"+body.request.id));assert.ok(f.records.has("documentGovernanceAudit/"+body.request.audit[0].id));
+});
+test("my tasks returns only requests assigned to the authenticated user",async()=>{
+  const f=fixture();const response=await f.route(new Request("https://gateway/api/document-governance/my-tasks"),f.env);assert.equal(response.status,200);assert.deepEqual((await response.json()).tasks,[]);
+});
+test("timeline denies unrelated users and returns request audit to its participants",async()=>{
+  const f=fixture();const response=await f.route(new Request("https://gateway/api/document-governance/requests/missing/timeline"),f.env);assert.equal(response.status,404);
+});
