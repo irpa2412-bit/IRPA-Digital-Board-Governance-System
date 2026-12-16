@@ -307,7 +307,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    }
    let approvedRequestId="";
    if(requiresAuthorisation){
-    if(!governanceRequest){
+    if(!governanceRequest||governanceRequest.status==="REJECTED"){
      if(!authorisingOfficerUid)throw new Error("Select the authorising officer before submitting this document for approval.");
      setGovernanceBusy(true);
      try{
@@ -351,7 +351,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     <strong>Independent authorisation required</strong>
     <p>Select the officer authorised for {spec?.label}. The system will send the officer the enquiry details and a tracked review link. This document will not be issued until approval is recorded.</p>
     <div className="form-field"><label htmlFor="irpa-authorising-officer">Authorising officer <span aria-hidden="true">*</span></label>
-     <select id="irpa-authorising-officer" value={authorisingOfficerUid} onChange={event=>{setAuthorisingOfficerUid(event.target.value);setGovernanceRequest(null);}} disabled={authorisersLoading||governanceBusy||Boolean(governanceRequest)} required>
+     <select id="irpa-authorising-officer" value={authorisingOfficerUid} onChange={event=>{setAuthorisingOfficerUid(event.target.value);setGovernanceRequest(null);}} disabled={authorisersLoading||governanceBusy||Boolean(governanceRequest&&governanceRequest.status!=="REJECTED")} required>
       <option value="">{authorisersLoading?"Loading eligible officers…":"Select an authorised officer"}</option>
       {authorisers.map(officer=><option key={officer.uid} value={officer.uid}>{officer.displayName} — {officer.authorityRole}</option>)}
      </select>
@@ -371,7 +371,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     </div>)}
    </div>
    {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
-   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)||authorisersLoading||governanceBusy||(requiresAuthorisation&&(!authorisingOfficerUid||!authorisers.length||(!governanceRequest&&false)||Boolean(governanceRequest&&governanceRequest.status!=="APPROVED")))}>{busy?"Issuing…":governanceBusy?"Submitting request…":requiresAuthorisation&&!governanceRequest?"Submit for authorisation":requiresAuthorisation?"Issue approved document":"Issue document and generate PDF"}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
+   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)||authorisersLoading||governanceBusy||(requiresAuthorisation&&(!authorisingOfficerUid||!authorisers.length||(!governanceRequest&&false)||Boolean(governanceRequest&&governanceRequest.status!=="APPROVED"&&governanceRequest.status!=="REJECTED")))}>{busy?"Issuing…":governanceBusy?"Submitting request…":requiresAuthorisation&&(!governanceRequest||governanceRequest.status==="REJECTED")?"Submit for authorisation":requiresAuthorisation?"Issue approved document":"Issue document and generate PDF"}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
   </form>
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
