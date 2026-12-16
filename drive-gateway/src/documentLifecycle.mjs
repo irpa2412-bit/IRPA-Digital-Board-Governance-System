@@ -539,17 +539,16 @@ export function createDocumentLifecycleRouter(deps) {
       if(data.canaryDocumentId!==undefined){
         const authoritySession=typeof deps.getDocumentAuthoritySession==="function"
           ?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+        const cashReceiptEvidenceCanary=clean(data.documentType)==="CASH_RECEIPT_EVIDENCE"&&authoritySession?.authorityRole==="Finance Officer";
         if(String(data.canaryDocumentId)!==cleanId(data.canaryDocumentId)||
-          authoritySession?.authorityRole!=="Executive Director"||
+          (authoritySession?.authorityRole!=="Executive Director"&&!cashReceiptEvidenceCanary)||
           !/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]+$/.test(canaryDocumentId)){
-          return deps.json({ok:false,error:"Only the selected Executive Director authority may create DOC-*-CANARY-* document fixtures."},403,deps.corsHeaders(request));
+          return deps.json({ok:false,error:"Only the selected Executive Director may create general DOC-*-CANARY-* fixtures; a verified Finance Officer may create only CASH_RECEIPT_EVIDENCE canaries."},403,deps.corsHeaders(request));
         }
         canaryFixture=true;
       }
       const parentDocumentId=cleanId(data.parentDocumentId);
       let parentDocument=null;
-      let cashReceiptEvidenceAuthorityRole="";
-      let uploadIdentity=identity;
       let policy={allowed:false,reason:"Document upload policy could not be verified."};
       if(parentDocumentId){
         parentDocument=await getPlainDocument(deps,env,claims,parentDocumentId);
@@ -560,16 +559,11 @@ export function createDocumentLifecycleRouter(deps) {
         if(!CLASSIFICATIONS.has(clean(parentDocument.classification||"Internal"))||!ARCHIVE_CATEGORIES.has(clean(parentDocument.archiveCategory)))return deps.json({ok:false,error:"The source document has invalid access metadata; correct it before creating a translation."},409,deps.corsHeaders(request));
         policy={allowed:true};
       }else{
-        if(clean(data.documentType)==="CASH_RECEIPT_EVIDENCE"){
-          const authoritySession=typeof deps.getDocumentAuthoritySession==="function"?await deps.getDocumentAuthoritySession({request,env,identity}):null;
-          cashReceiptEvidenceAuthorityRole=clean(authoritySession?.authorityRole);
-          if(!IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(cashReceiptEvidenceAuthorityRole))
-            return deps.json({ok:false,error:"A verified Executive Director, Director of Internal Oversight, or Director of Finance & Administration authority session is required to upload Cash Receipt evidence.",code:"CASH_RECEIPT_EVIDENCE_AUTHORITY_REQUIRED"},403,deps.corsHeaders(request));
-          const authorityDenied=await requireDocumentAuthority(cashReceiptEvidenceAuthorityRole,"ISSUE","CASH_RECEIPT");
-          if(authorityDenied)return authorityDenied;
-          uploadIdentity={...identity,roles:[...new Set([...(identity.roles||[]),cashReceiptEvidenceAuthorityRole])]};
-        }
-        policy=canUpload(uploadIdentity,{...data,contentType});
+        // Evidence storage is a Finance-category document upload, not the act of
+        // issuing a Cash Receipt. Enforce the caller's active Finance upload role
+        // here; Cash Receipt issuance remains separately restricted by
+        // IRPA_CASH_RECEIPT_ISSUER_ROLES and documentIssueAllowed below.
+        policy=canUpload(identity,{...data,contentType});
         if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_UPLOAD_FORBIDDEN",requestId},403,deps.corsHeaders(request));
       }
       const classification=clean(parentDocument?.classification||data.classification||"Internal");
