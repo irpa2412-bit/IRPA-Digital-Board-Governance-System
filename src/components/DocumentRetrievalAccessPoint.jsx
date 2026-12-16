@@ -89,7 +89,7 @@ export default function DocumentRetrievalAccessPoint(){
       if(archive!=="ALL"&&item.archiveCategory!==archive)return false;
       if(classification!=="ALL"&&item.classification!==classification)return false;
       const status=String(item.status||"WORKING").toUpperCase();
-      const completed=["SIGNED","FINAL_ARCHIVE"].includes(status);
+      const completed=status==="FINAL_ARCHIVE";
       if(inboxView==="IN_PROGRESS"&&completed)return false;
       if(inboxView==="COMPLETED"&&!completed)return false;
       if(stage!=="ALL"&&status!==stage)return false;
