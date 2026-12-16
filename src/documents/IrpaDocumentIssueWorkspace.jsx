@@ -228,6 +228,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   try{
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes);
+   if(pending.spec.code==="CR"&&attachment.officialStampApplied!==true)throw new Error("Gateway did not confirm application of the official IRPA stamp; this Cash Receipt remains pending and is not reported as issued.");
    const archived=await downloadLifecycleDocument(pending.result.documentId,attachment.fileId);
    downloadIssuedPdf(archived.bytes,pending.result.reference);
    setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING"});
