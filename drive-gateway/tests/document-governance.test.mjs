@@ -46,3 +46,10 @@ test("approval by a user other than the persisted assignee cannot authorise issu
  assert.equal(assertDocumentIssueAllowed("PAYMENT_VOUCHER",r),true);
  assert.throws(()=>assertDocumentIssueAllowed("PAYMENT_VOUCHER",{...r,assigneeUid:"another-officer"}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
 });
+
+test("Purchase Order issue approval accepts only Procurement Officer, Finance Officer or Director Internal Oversight",()=>{
+ const invalid={type:"PURCHASE_ORDER",status:"APPROVED",requesterUid:"employee-1",assigneeUid:"director-2",assigneeRole:"Director Finance & Administration",decisionByUid:"director-2"};
+ assert.throws(()=>assertDocumentIssueAllowed("PURCHASE_ORDER",invalid),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
+ const valid={...invalid,assigneeUid:"finance-1",assigneeRole:"Finance Officer",decisionByUid:"finance-1"};
+ assert.equal(assertDocumentIssueAllowed("PURCHASE_ORDER",valid),true);
+});
