@@ -72,6 +72,7 @@ export function documentPortalFor(type){return IRPA_DOCUMENT_TYPES[type]?.portal
 const FINANCE_AUTHORITY_ROLES=Object.freeze(["Finance Personnel","Finance Manager","Accountant","Finance Officer","Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"]);
 const PROCUREMENT_AUTHORITY_ROLES=Object.freeze(["Procurement Officer","Procurement Manager","Procurement Team Member","Executive Director"]);
 const PROCUREMENT_APPROVER_ROLES=Object.freeze(["Procurement Manager","Executive Director","Director Livestock","Livestock Director","Director Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director Human Resources","Director Outreach","Director Community Development","Director Environment","Director Operations","Outreach Director","Community Development Director","Environment Director"]);
+export const PURCHASE_ORDER_RELEASE_ROLES=Object.freeze(["Procurement Officer","Procurement Manager","Procurement Team Member","Director Procurement","Finance Personnel","Finance Manager","Accountant","Finance Officer","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]);
 const GOVERNANCE_AUTHORITY_ROLES=Object.freeze(["Executive Director","Board Secretary"]);
 export function documentAuthorizedRolesForType(type){
  const scope=IRPA_DOCUMENT_TYPES[type]?.issueScope;
@@ -90,6 +91,11 @@ export function documentReadRolesForType(type){
  const roles=documentAuthorizedRolesForType(type);
  if(scope==="PROCUREMENT"||scope==="PROCUREMENT_APPROVER")return [...new Set([...roles,...PROCUREMENT_AUTHORITY_ROLES,...FINANCE_AUTHORITY_ROLES])];
  return roles;
+}
+export function purchaseOrderReleaseAllowed(identity,authoritySession){
+ if(!identity?.uid)return false;
+ const authority=String(authoritySession?.authorityRole||"").trim();
+ return Boolean(authority)&&PURCHASE_ORDER_RELEASE_ROLES.includes(authority);
 }
 export function documentIssueAllowed(identity,authoritySession,type){
  const spec=IRPA_DOCUMENT_TYPES[type];if(!spec||!identity?.uid)return false;
