@@ -63,8 +63,8 @@ export function assignDocumentRequest(record,{actor,assignee,clock=Date.now}){
   if(record.status!=="REQUESTED"&&record.status!=="ASSIGNED")throw new Error("Only an open request can be assigned.");
   if(uid(actor.uid)!==uid(record.requesterUid)&&!actor.canAssign)throw Object.assign(new Error("Only the requester or an authorised coordinator may assign this request."),{status:403});
   if(!assignee.authorised||uid(assignee.uid)===uid(record.requesterUid)||uid(assignee.uid)===uid(actor.uid))throw Object.assign(new Error("A request cannot be assigned to its requester, its assigning actor, or an unauthorised user."),{status:403,code:"INVALID_DOCUMENT_ASSIGNEE"});
-  const assignedAt=stamp(clock),assignment={id:crypto.randomUUID(),assigneeUid:uid(assignee.uid),assigneeRole:assignee.authorityRole||assignee.role||"",assignedAt,status:"ASSIGNED"};
-  const next={...record,status:"ASSIGNED",assigneeUid:assignment.assigneeUid,assigneeRole:assignment.assigneeRole,assignments:[...(record.assignments||[]),assignment]};
+  const assignedAt=stamp(clock),assigneeName=String(assignee.displayName||assignee.profile?.fullName||assignee.profile?.name||"").trim(),assignment={id:crypto.randomUUID(),assigneeUid:uid(assignee.uid),assigneeRole:assignee.authorityRole||assignee.role||"",assigneeName,assignedAt,status:"ASSIGNED"};
+  const next={...record,status:"ASSIGNED",assigneeUid:assignment.assigneeUid,assigneeRole:assignment.assigneeRole,assigneeName,assignments:[...(record.assignments||[]),assignment]};
   return append(next,actor,"ASSIGNED",{assignmentId:assignment.id,assigneeUid:assignment.assigneeUid},clock);
 }
 export function decideDocumentRequest(record,{actor,decision,reason="",clock=Date.now}){
