@@ -315,6 +315,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
       setGovernanceRequest(created.request);
       setMessage("Authorisation request "+created.request.id+" sent to "+(authorisers.find(item=>item.uid===authorisingOfficerUid)?.displayName||"the selected officer")+". The officer has been alerted; the document has not yet been issued.");
      }finally{setGovernanceBusy(false);}
+     setBusy(false);
      return;
     }
     if(governanceRequest.status!=="APPROVED")throw new Error(governanceRequest.status==="REJECTED"?"The authorising officer rejected this request. Review the reason or submit a new request.":"Authorisation is still pending. Refresh the request status before issuing.");
