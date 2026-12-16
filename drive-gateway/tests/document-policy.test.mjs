@@ -5,7 +5,20 @@ const employee=resolveIdentity({uid:"emp-1",email:"e@irpa.or.tz",employee:{statu
 const research=resolveIdentity({uid:"research-1",email:"r@irpa.or.tz",employee:{status:"Active",department:"Research, Statistics and Knowledge",roles:["Research Officer"]}});
 const hr=resolveIdentity({uid:"hr-1",email:"h@irpa.or.tz",employee:{status:"Active",department:"HR",roles:["HR Officer"]}});
 const admin=resolveIdentity({uid:"adm-1",email:"a@irpa.or.tz",admin:{active:true}});
+const executiveDirector=resolveIdentity({uid:"ed-1",email:"ed@irpa.or.tz",employee:{status:"Active",department:"Executive",roles:["Executive Director"]}});
+const internalOversightDirector=resolveIdentity({uid:"oversight-1",email:"oversight@irpa.or.tz",employee:{status:"Active",department:"Internal Oversight",roles:["Director Internal Oversight"]}});
+const financeAdministrationDirector=resolveIdentity({uid:"finance-director-1",email:"finance-director@irpa.or.tz",employee:{status:"Active",department:"Finance",roles:["Director Finance & Administration"]}});
+
 test("active employee may upload internal finance document within department",()=>assert.equal(canUpload(employee,{classification:"Internal",documentType:"Finance",archiveCategory:"Finance Documents"}).allowed,true));
+test("Cash Receipt evidence upload accepts only designated director signatory roles under Finance Documents",()=>{
+ const input={classification:"Confidential",documentType:"CASH_RECEIPT_EVIDENCE",archiveCategory:"Finance Documents",contentType:"application/pdf"};
+ for(const identity of [executiveDirector,internalOversightDirector,financeAdministrationDirector])assert.equal(canUpload(identity,input).allowed,true);
+});
+test("Cash Receipt evidence authority does not grant directors general Finance document upload access",()=>{
+ assert.equal(canUpload(executiveDirector,{classification:"Confidential",documentType:"Finance",archiveCategory:"Finance Documents",contentType:"application/pdf"}).allowed,false);
+ assert.equal(canUpload(internalOversightDirector,{classification:"Confidential",documentType:"Finance",archiveCategory:"Finance Documents",contentType:"application/pdf"}).allowed,false);
+});
+
 test("finance employee cannot upload restricted document without explicit permission",()=>assert.equal(canUpload(employee,{classification:"Restricted",documentType:"Finance",archiveCategory:"Finance Documents"}).allowed,false));
 test("administrator may upload restricted administrator document",()=>assert.equal(canUpload(admin,{classification:"Restricted",documentType:"Administrator",archiveCategory:"Administrator Documents"}).allowed,true));
 test("confidential document is readable by owner",()=>{const d=buildDocumentRecord(employee,{reference:"IRPA-DOC-1",documentType:"Finance",archiveCategory:"Finance Documents",classification:"Confidential"},{fileId:"f1",fileName:"a.pdf",fileSize:10,sha256:"x"});assert.equal(canRead(employee,d).allowed,true)});
