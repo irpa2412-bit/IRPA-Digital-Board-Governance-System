@@ -66,7 +66,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  },[selectedAuthority,uid]);
  const roles=roleValues(selectedAuthority,profile?.role,profile?.roles,profile?.assignedRoles,employee?.role,employee?.roles,employee?.assignedRoles);
  const isExecutive=String(selectedAuthority||"").trim()==="Executive Director"&&roles.includes("Executive Director");
- const canEmployee=admin||isExecutive||roles.some(r=>["Director Finance and Administration","Director of Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"].includes(r));
+ const canEmployee=admin||isExecutive||roles.some(r=>["Director Human Resources","HR Manager","HR Officer"].includes(r));
  const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
  const permitted=canEmployee||canBoard;
  const stampApi=async(action,{method="POST",body=null,contentType="application/octet-stream"}={})=>{
@@ -224,6 +224,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    e.preventDefault();if(!selectedProfile)return;
    if(clean(selectedProfile.subjectUid)===uid||clean(selectedProfile.subjectRecordId)===uid){setError("Profile owners cannot administer their own profile.");return}
    if(!clean(form.particulars)||!clean(form.physicalAddress)||!clean(form.emailAddress)||!clean(form.registrationNumber)||!clean(form.titleOccupation)||!clean(form.institutionalDesignation)){setError("Complete particulars, physical address, email address, employment/registration number, title/occupation and institutional designation.");return}
+   if(selectedProfile.recordType==="EMPLOYEE"&&/director/i.test(clean(form.institutionalDesignation))&&clean(form.seniorityRank)&&(!Number.isSafeInteger(Number(form.seniorityRank))||Number(form.seniorityRank)<1)){setError("Director seniority rank must be a positive whole number. Rank 1 is the most senior.");return}
    setBusy(true);setError("");setMessage("");
    try{
      const payload={...form,updatedAt:serverTimestamp(),updatedByUid:uid};
@@ -294,7 +295,9 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
   {selectedProfile&&<><div className="panel"><h2>Administrative particulars</h2><p className="panel-description">These fields belong to the administrative record layer only.</p>
    <form onSubmit={saveProfile}><div className="form-grid">
     {[[ "particulars","Particulars / Full legal name"],["physicalAddress","Physical address"],["postalAddress","Postal address"],["emailAddress","Contact email address"],["phone","Telephone / mobile"],["registrationNumber",selectedProfile.recordType==="EMPLOYEE"?"Employment number":"Board registration number"],["titleOccupation","Title / occupation"],["institutionalDesignation","Institutional designation / Board position"],["department","Department"],["unit","Unit"],["appointmentDate","Appointment date"],["tenureStart","Employment / tenure start"],["tenureEnd","Employment / tenure end"],["nationality","Nationality"]].map(([key,label])=><div className="form-field" key={key}><label>{label}</label><input value={form[key]||""} onChange={e=>setForm(old=>({...old,[key]:e.target.value}))}/></div>)}
-    <div className="form-field"><label>Status</label><select value={form.status} onChange={e=>setForm(old=>({...old,status:e.target.value}))}><option>Active</option><option>Suspended</option><option>Former</option><option>Archived</option></select></div><div className="form-field"><label>Other relevant administrative requirements</label><textarea rows={3} value={form.notes} onChange={e=>setForm(old=>({...old,notes:e.target.value}))}/></div>
+    <div className="form-field"><label>Status</label><select value={form.status} onChange={e=>setForm(old=>({...old,status:e.target.value}))}><option>Active</option><option>Suspended</option><option>Former</option><option>Archived</option></select></div>
+    {selectedProfile.recordType==="EMPLOYEE"&&/director/i.test(clean(form.institutionalDesignation))&&<><div className="form-field"><label>Director seniority rank (1 = most senior)</label><input type="number" min="1" step="1" value={form.seniorityRank||""} onChange={e=>setForm(old=>({...old,seniorityRank:e.target.value}))} placeholder="Enter a positive rank"/></div><div className="form-field"><label>Document approval availability</label><label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={form.documentApprovalAvailable!==false} onChange={e=>setForm(old=>({...old,documentApprovalAvailable:e.target.checked}))}/>Available for document request approval</label><small>Unavailable directors are excluded from automatic routing. An unranked available director remains eligible at the lowest priority.</small></div></>}
+    <div className="form-field"><label>Other relevant administrative requirements</label><textarea rows={3} value={form.notes} onChange={e=>setForm(old=>({...old,notes:e.target.value}))}/></div>
    </div><button type="submit" disabled={busy}>Save administrative particulars</button></form>
   </div>
   <div className="panel"><h2>{selectedProfile.recordType==="BOARD_MEMBER"?"Board Member archive":"Employee HR archive"}</h2><p className="panel-description">Files are stored in the restricted IRPA Google Drive Archive. They are not shared with profile owners.</p>
