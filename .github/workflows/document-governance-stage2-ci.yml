@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/document-governance-stage2-20261216
+      - feat/document-governance-stage2-20261216-rebased
     paths:
       - "drive-gateway/**"
       - "src/documents/**"
