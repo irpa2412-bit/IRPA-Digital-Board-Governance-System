@@ -13,9 +13,9 @@ async function renderIrpaVerificationPdf(report) {
   const ink=rgb(0.12,0.18,0.16),muted=rgb(0.32,0.38,0.35);
   const addPage=()=>{page=pdf.addPage(pageSize);y=790;};
   const write=(value,{font=regular,size=10,color=ink,indent=0,gap=5}={})=>{
-    const text=String(value??"").replace(/[\\r\\n]+/g," ").trim();
+    const text=String(value??"").replace(/[\r\n]+/g," ").trim();
     if(!text)return;
-    const maxWidth=pageSize[0]-90-indent,words=text.split(/\\s+/),lines=[];
+    const maxWidth=pageSize[0]-90-indent,words=text.split(/\s+/),lines=[];
     let line="";
     for(const word of words){
       const candidate=line?line+" "+word:word;
@@ -25,7 +25,7 @@ async function renderIrpaVerificationPdf(report) {
     for(const part of lines){if(y<55)addPage();page.drawText(part,{x:45+indent,y,size,font,color});y-=size+4;}
     y-=gap;
   };
-  const label=value=>String(value||"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/\\b\\w/g,c=>c.toUpperCase());
+  const label=value=>String(value||"").replace(/([a-z0-9])([A-Z])/g,"$1 $2").replace(/[_-]+/g," ").replace(/\b\w/g,c=>c.toUpperCase());
   const valueText=value=>Array.isArray(value)?value.map(item=>typeof item==="object"?JSON.stringify(item):String(item)).join("; "):typeof value==="object"&&value!==null?JSON.stringify(value):String(value);
   page.drawText("IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",{x:45,y,size:11,font:bold,color:ink});
   y-=28;
