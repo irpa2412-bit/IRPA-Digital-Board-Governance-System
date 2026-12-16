@@ -4831,17 +4831,28 @@ export async function verifyIrpaDocumentToken(env,tokenValue,{getProjectId=getFi
   const amount=Number.isFinite(Number(data.amount))?Number(data.amount):null;
   const valid=issuanceStatus==="ISSUED"&&!revoked;
   const documentType=String(data.documentType||"");
+  const documentSpec=IRPA_DOCUMENT_TYPES[documentType];
+  // Report only fields defined for this document type and actually stored on
+  // the issued record; never invent missing travel or approval information.
+  const documentDetails=Object.fromEntries((documentSpec?.fields||[])
+    .filter(key=>Object.prototype.hasOwnProperty.call(data,key))
+    .map(key=>[key,data[key]])
+    .filter(([,value])=>value!==null&&value!==undefined&&value!==""));
+  const approvalStatus=revoked?"VOID":String(data.approvalStatus||"PENDING").toUpperCase();
+  const approvedBy=typeof documentDetails.approvedBy==="string"?documentDetails.approvedBy:null;
   return{
     valid,
     organizationName:"Improvement of Rangeland in Pastoral Areas (IRPA)",
     authenticityStatus:valid?"VALID":(revoked?"VOID":"NOT ISSUED"),
     reference:data.reference||null,
     documentType,
-    documentTypeLabel:IRPA_DOCUMENT_TYPES[documentType]?.label||documentType||null,
+    documentTypeLabel:documentSpec?.label||documentType||null,
     issuedAt:data.issuedAt||null,
     amount,
     currency:amount===null?null:(data.currency||null),
-    status:revoked?"VOID":String(data.approvalStatus||issuanceStatus)
+    status:approvalStatus,
+    approvalDetails:{status:approvalStatus,approvedAt:data.approvedAt||null,approvedBy},
+    documentDetails
   };
 }
 
