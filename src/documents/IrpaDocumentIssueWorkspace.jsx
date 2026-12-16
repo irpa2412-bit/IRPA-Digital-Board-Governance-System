@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus} from "../firebase/documentLifecycle";
+import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,listDocumentGovernanceInbox} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
 const mm=value=>value*72/25.4;
@@ -137,6 +137,13 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [registerBusy,setRegisterBusy]=useState(false);
  const [registerActionBusy,setRegisterActionBusy]=useState("");
  const [registerError,setRegisterError]=useState("");
+ const [governanceInbox,setGovernanceInbox]=useState({requests:[],notifications:[],summary:{total:0,new:0,pending:0}});
+ const [governanceInboxBusy,setGovernanceInboxBusy]=useState(false);
+ const [governanceInboxError,setGovernanceInboxError]=useState("");
+ const [governanceInboxFilter,setGovernanceInboxFilter]=useState("ALL");
+ const isGovernanceApprover=isExecutiveDirector||activeAuthority.toLowerCase().includes("director");
+ const canViewGovernanceInbox=moduleEnabled&&portal==="Documents Portal"&&isGovernanceApprover;
+ const filteredGovernanceRequests=useMemo(()=>governanceInbox.requests.filter(row=>governanceInboxFilter==="ALL"||(governanceInboxFilter==="NEW"&&row.status==="REQUESTED"&&!row.assigneeUid)||(governanceInboxFilter==="PENDING"&&row.status==="ASSIGNED")),[governanceInbox.requests,governanceInboxFilter]);
  const isBoardSecretary=moduleEnabled&&portal==="Documents Portal"&&activeAuthority==="Board Secretary";
  const canViewRegister=moduleEnabled&&portal==="Documents Portal"&&(isExecutiveDirector||isBoardSecretary);
  const canIssueDocuments=moduleEnabled&&availableEntries.length>0&&requestedHashType!=="DOCUMENT_REGISTER";
@@ -146,6 +153,13 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   listIssuedIrpaDocumentRegister().then(result=>{if(active){setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);setRegisterError("");}}).catch(err=>{if(active)setRegisterError(err?.message||"The Board Secretary register could not be loaded.");});
   return()=>{active=false;};
  },[canViewRegister]);
+ useEffect(()=>{
+  if(!canViewGovernanceInbox)return;
+  let active=true;
+  setGovernanceInboxBusy(true);
+  listDocumentGovernanceInbox().then(result=>{if(active){setGovernanceInbox({requests:result.requests||[],notifications:result.notifications||[],summary:result.summary||{total:0,new:0,pending:0}});setGovernanceInboxError("");}}).catch(err=>{if(active)setGovernanceInboxError(err?.message||"The Document Governance inbox could not be loaded.");}).finally(()=>{if(active)setGovernanceInboxBusy(false);});
+  return()=>{active=false;};
+ },[canViewGovernanceInbox]);
 
  useEffect(()=>{if(availableEntries.length&&!availableEntries.some(([key])=>key===type)){const next=availableEntries[0][0];setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setPendingIssue(null);}},[activeAuthority,portal]);
  const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setMessage("");setError("");try{window.history.replaceState({},document.title,window.location.pathname+window.location.search+"#/documents/"+next.toLowerCase().replaceAll("_","-"));}catch{}};
@@ -169,6 +183,12 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   try{const result=await listIssuedIrpaDocumentRegister();setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);}
   catch(err){setRegisterError(err?.message||"The Board Secretary register could not be refreshed.");}
   finally{setRegisterBusy(false);}
+ };
+ const refreshGovernanceInbox=async()=>{
+  setGovernanceInboxBusy(true);setGovernanceInboxError("");
+  try{const result=await listDocumentGovernanceInbox();setGovernanceInbox({requests:result.requests||[],notifications:result.notifications||[],summary:result.summary||{total:0,new:0,pending:0}});}
+  catch(err){setGovernanceInboxError(err?.message||"The Document Governance inbox could not be refreshed.");}
+  finally{setGovernanceInboxBusy(false);}
  };
  const exportRegister=()=>{
   const columns=["reference","documentType","issuedAt","amount","currency","status","approvalStatus"];
@@ -218,6 +238,31 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  };
  if(!moduleEnabled||(!canIssueDocuments&&!canViewRegister))return null;
  if(requestedHashType&&requestedHashType!=="DOCUMENT_REGISTER"&&IRPA_DOCUMENT_TYPES[requestedHashType]&&!availableEntries.some(([key])=>key===requestedHashType))return <section className="panel" role="alert"><h3>Document access not authorised</h3><p>Your current verified IRPA access authority does not permit issuing this document type. The direct link is valid, but access remains governed by the document type policy.</p></section>;
+ const inboxPanel=canViewGovernanceInbox?<section className="panel" style={{marginBottom:14}} aria-labelledby="document-governance-inbox-title">
+  <span className="eyebrow">DOCUMENT GOVERNANCE · PRIORITY INBOX</span>
+  <h3 id="document-governance-inbox-title" style={{margin:"5px 0"}}>Requests Inbox</h3>
+  <p className="panel-description">New requests awaiting assignment and pending requests assigned to you. Notifications are derived from the authoritative request status and audit history.</p>
+  <div className="form-grid" style={{marginTop:12}}>
+   <div className="auth-message"><strong>New requests</strong><p style={{fontSize:24,margin:"4px 0"}}>{governanceInbox.summary.new||0}</p><small>Awaiting assignment</small></div>
+   <div className="auth-message"><strong>Pending requests</strong><p style={{fontSize:24,margin:"4px 0"}}>{governanceInbox.summary.pending||0}</p><small>Assigned and awaiting decision</small></div>
+   <div className="auth-message"><strong>Inbox total</strong><p style={{fontSize:24,margin:"4px 0"}}>{governanceInbox.summary.total||0}</p><small>Requests requiring attention</small></div>
+  </div>
+  <div className="form-actions" style={{marginTop:12}}>
+   <button type="button" className={governanceInboxFilter==="ALL"?"":"secondary-button"} onClick={()=>setGovernanceInboxFilter("ALL")}>All requests</button>
+   <button type="button" className={governanceInboxFilter==="NEW"?"":"secondary-button"} onClick={()=>setGovernanceInboxFilter("NEW")}>New ({governanceInbox.summary.new||0})</button>
+   <button type="button" className={governanceInboxFilter==="PENDING"?"":"secondary-button"} onClick={()=>setGovernanceInboxFilter("PENDING")}>Pending ({governanceInbox.summary.pending||0})</button>
+   <button type="button" className="secondary-button" onClick={refreshGovernanceInbox} disabled={governanceInboxBusy}>{governanceInboxBusy?"Refreshing…":"Refresh inbox"}</button>
+  </div>
+  {governanceInboxError&&<div className="error-message action-feedback" role="alert">{governanceInboxError}</div>}
+  <div style={{marginTop:12}}>
+   <strong>Notifications</strong>
+   {governanceInbox.notifications.length?governanceInbox.notifications.slice(0,8).map(note=><div className="auth-message" key={note.id} style={{marginTop:8}}><strong>{note.title}</strong><p style={{margin:"4px 0"}}>{note.message}</p><small>{note.createdAt?new Date(note.createdAt).toLocaleString("en-GB"):"Time not recorded"} · {note.status}</small></div>):<p className="muted">No new notifications. New requests and assigned work will appear here.</p>}
+  </div>
+  <div style={{marginTop:14}}>
+   <strong>Request queue</strong>
+   {filteredGovernanceRequests.length?<div style={{overflowX:"auto"}}><table><thead><tr><th>Request ID</th><th>Document type</th><th>Requester</th><th>Assigned to</th><th>Submitted</th><th>Status</th><th>Details</th></tr></thead><tbody>{filteredGovernanceRequests.map(row=><tr key={row.id}><td>{row.id}</td><td>{fieldLabel(row.type)}</td><td>{row.requesterUid||"—"}</td><td>{row.assigneeUid||"Awaiting assignment"}</td><td>{row.createdAt?new Date(row.createdAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.status}</td><td><details><summary>View</summary><pre style={{whiteSpace:"pre-wrap",maxWidth:360,fontSize:12}}>{JSON.stringify(row.details||{},null,2)}</pre></details></td></tr>)}</tbody></table></div>:<p className="muted">{governanceInboxBusy?"Loading requests…":"No new or pending requests are awaiting your action. The inbox will populate when an authorised request is submitted or assigned. No enquiry form is needed here."}</p>}
+  </div>
+ </section>:null;
  const registerPanel=canViewRegister?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">{isBoardSecretary?"BOARD SECRETARY · GOVERNANCE REGISTER":"EXECUTIVE DIRECTOR · ISSUED DOCUMENT CONTROL"}</span>
   <h3 style={{margin:"5px 0"}}>IRPA Issued Document Register</h3>
@@ -231,7 +276,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   <div style={{overflowX:"auto"}}><table><thead><tr><th>Reference</th><th>Type</th><th>Issued</th><th>Amount</th><th>Status</th><th>Approval</th>{isExecutiveDirector&&<th>Actions</th>}</tr></thead><tbody>{filteredRegisterRows.map(row=><tr key={row.reference}><td>{row.reference}</td><td>{fieldLabel(row.documentType)}</td><td>{row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</td><td>{row.status||"—"}</td><td>{row.approvalStatus||"—"}</td>{isExecutiveDirector&&<td><div className="form-actions"><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||row.approvalStatus==="APPROVED"} onClick={()=>approveRegisterRow(row)}>{registerActionBusy===row.documentId?"Saving…":"Approve"}</button><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||!voidReason.trim()} onClick={()=>voidRegisterRow(row)}>Void</button></div></td>}</tr>)}</tbody></table></div>
   {!filteredRegisterRows.length&&!registerError&&<p>{registerRows.length?"No issued records match the selected search and filters.":"No issued IRPA documents are recorded yet."}</p>}
  </section>:null;
- return <>{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}>
+ return <>{inboxPanel}{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
   <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
