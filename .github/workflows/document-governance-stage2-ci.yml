@@ -6,7 +6,8 @@ on:
       - feat/document-governance-stage2-20261216
     paths:
       - "drive-gateway/**"
-      - "src/documents/**"\n      - "src/pages/**"
+      - "src/documents/**"
+      - "src/pages/**"
       - "src/firebase/documentLifecycle.js"
       - ".github/workflows/document-governance-stage2-ci.yml"
 
