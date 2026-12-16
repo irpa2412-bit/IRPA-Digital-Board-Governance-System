@@ -91,7 +91,9 @@ export function createDocumentGovernanceRouter(deps){
     if(!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Only the Executive Director or administrator may edit employee request rights.","RIGHTS_FORBIDDEN");
     const target=clean(body.uid);if(!idOk(target))fail(400,"A valid employee UID is required.","INVALID_UID");
     const testRunId=clean(body.testRunId);
-    if(testRunId){if(!/^\d{1,20}$/.test(testRunId))fail(400,"Invalid canary run identifier.","INVALID_CANARY_RUN");const fixture=await profileForUid(target,env,deps);if(fixture?.profile?.fixtureRunId!==testRunId||fixture?.profile?.fixture!==true)fail(403,"Canary request rights may only be set for identities created by this test run.","CANARY_IDENTITY_MISMATCH");}
+    const targetProfile=await profileForUid(target,env,deps);
+    if(!targetProfile?.active)fail(404,"The selected employee profile is not active.","EMPLOYEE_PROFILE_NOT_ACTIVE");
+    if(testRunId){if(!/^\d{1,20}$/.test(testRunId))fail(400,"Invalid canary run identifier.","INVALID_CANARY_RUN");if(targetProfile.profile?.fixtureRunId!==testRunId||targetProfile.profile?.fixture!==true)fail(403,"Canary request rights may only be set for identities created by this test run.","CANARY_IDENTITY_MISMATCH");}
     const rights=body.rights&&typeof body.rights==="object"&&!Array.isArray(body.rights)?body.rights:{};
     const allowed=new Set([...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier3]);
     const normalized=Object.fromEntries(Object.entries(rights).filter(([type,value])=>allowed.has(type)&&value===true));
@@ -163,7 +165,7 @@ export function createDocumentGovernanceRouter(deps){
    }
    if(action==="assign"&&request.method==="POST"){
     const candidate=await profileForUid(clean(body.assigneeUid),env,deps);
-    if(!candidate?.active||boardSecretary(candidate.authorityRole))fail(403,"The selected assignee is not an active authorised officer.","INVALID_ASSIGNEE");
+    if(!candidate?.active||!candidate.authorityRole||boardSecretary(candidate.authorityRole))fail(403,"The selected assignee is not an active authorised officer.","INVALID_ASSIGNEE");
     
     const next=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:actor.claims.firebaseClaims?.admin||edRole(actor.authorityRole)||actor.uid===record.requesterUid},assignee:{...candidate,authorised:true},clock:routeClock(deps)});
     await persist(store,next);
@@ -184,7 +186,7 @@ export function createDocumentGovernanceRouter(deps){
    }
    if(action==="appeal"&&request.method==="POST"){
     const authority=await profileForUid(clean(body.authorityUid),env,deps);
-    if(!authority?.active||boardSecretary(authority.authorityRole))fail(403,"Choose an active authorised officer for the appeal.","INVALID_APPEAL_AUTHORITY");
+    if(!authority?.active||!authority.authorityRole||boardSecretary(authority.authorityRole))fail(403,"Choose an active authorised officer for the appeal.","INVALID_APPEAL_AUTHORITY");
     
     const next=recordDocumentEmergencyAppeal(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},authority:{...authority,authorised:true},reason:body.reason||"",clock:routeClock(deps)});
     await persist(store,next);
@@ -193,7 +195,7 @@ export function createDocumentGovernanceRouter(deps){
    }
    if(action==="withdraw"&&request.method==="POST"){
     const nextAssignee=await profileForUid(clean(body.nextAssigneeUid),env,deps);
-    if(!nextAssignee?.active||boardSecretary(nextAssignee.authorityRole))fail(403,"Choose an active authorised officer for reassignment.","INVALID_ASSIGNEE");
+    if(!nextAssignee?.active||!nextAssignee.authorityRole||boardSecretary(nextAssignee.authorityRole))fail(403,"Choose an active authorised officer for reassignment.","INVALID_ASSIGNEE");
     
     const next=withdrawAndReassignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},nextAssignee:{...nextAssignee,authorised:true},clock:routeClock(deps)});
     await persist(store,next);
