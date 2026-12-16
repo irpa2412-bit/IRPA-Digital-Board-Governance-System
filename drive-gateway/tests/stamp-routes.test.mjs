@@ -152,6 +152,27 @@ test("ED can clean only marked stamp-canary fixture documents and their audit/st
 });
 
 
+test("a non-ED owner may clean only their own marked canary; stamp remains ED-only",async()=>{
+  const owner={uid:"stamp-route-procurement",role:"Procurement Manager",roles:["Procurement Manager"],sessionAuthority:"Procurement Manager",accessAuthoritySessionId:"procurement-session"};
+  const state=setup(owner);
+  const bytes=await pdfFixture();
+  const stored=await state.storage.put({path:"fixture/DOC-GOLIVE-CANARY-PO.pdf",bytes,contentType:"application/pdf",metadata:{}});
+  await state.meta.create("documents","DOC-GOLIVE-CANARY-PO",{id:"DOC-GOLIVE-CANARY-PO",status:"Stored",ownerUid:owner.uid,fileName:"purchase-order.pdf",fixture:true,primaryStorageId:stored.id});
+  const stamp=await request(state.ctx,"/api/documents/DOC-GOLIVE-CANARY-PO/stamp");
+  assert.equal(stamp.status,403,"owner-scoped cleanup must not grant stamp authority");
+  const cleaned=await request(state.ctx,"/api/documents/DOC-GOLIVE-CANARY-PO/cleanup-fixture");
+  assert.equal(cleaned.status,200);
+  assert.equal((await cleaned.json()).cleaned,true);
+  assert.equal(await state.meta.get("documents","DOC-GOLIVE-CANARY-PO"),null);
+  assert.equal(await state.storage.get(stored.id),null);
+  const foreign=await state.storage.put({path:"fixture/DOC-GOLIVE-CANARY-FOREIGN.pdf",bytes,contentType:"application/pdf",metadata:{}});
+  await state.meta.create("documents","DOC-GOLIVE-CANARY-FOREIGN",{id:"DOC-GOLIVE-CANARY-FOREIGN",status:"Stored",ownerUid:"another-owner",fileName:"foreign.pdf",fixture:true,primaryStorageId:foreign.id});
+  const refused=await request(state.ctx,"/api/documents/DOC-GOLIVE-CANARY-FOREIGN/cleanup-fixture");
+  assert.equal(refused.status,403);
+  assert.ok(await state.meta.get("documents","DOC-GOLIVE-CANARY-FOREIGN"));
+  assert.ok(await state.storage.get(foreign.id));
+});
+
 test("canary cleanup refuses non-canary IDs and documents not owned by the authenticated ED",async()=>{
   const state=setup(ed);
   const bytes=await pdfFixture();
