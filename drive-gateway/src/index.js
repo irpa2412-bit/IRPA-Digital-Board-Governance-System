@@ -81,6 +81,8 @@ import { isEsignPath } from "./esignPathPolicy.mjs";
 import { createAccountBackupRouter } from "./accountBackup.mjs";
 import { createGisUnitRouter } from "./gisUnit.mjs";
 import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAdapter } from "./storageReference.mjs";
+import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
+import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRoutes.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -106,6 +108,20 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
   return verifyCanonicalSignatureEnvelopeRecord(ctx,envelopeId);
 }
 
+const documentGovernanceRouter = createDocumentGovernanceRouter({
+  authenticateFirebaseRequest,
+  readAccessAuthoritySession,
+  verifyAuthority: async (env,claims,authorityRole) => verifyGatewaySigningAuthority(env,{
+    uid:String(claims?.user_id||claims?.uid||""),
+    email:String(claims?.email||""),
+    token:claims?.token,
+    firebaseClaims:claims?.firebaseClaims||{}
+  },authorityRole),
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  firestoreDocumentToPlain
+});
+
 const documentLifecycleRouter = createDocumentLifecycleRouter({
   getFirebaseProjectId: env => getFirebaseProjectId(env),
   verifyCanonicalSignatureEnvelope,
@@ -119,6 +135,8 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   fetch: (...args) => fetch(...args),
   getFirestoreAdminAccessToken: env => getFirestoreAdminAccessToken(env),
   issueIrpaDocument: (env,input) => issueIrpaDocumentTransaction(env,input),
+  assertGovernanceIssue: ({env,requestId,type}) => assertGovernanceIssue({env,requestId,type,store:createCloudflareGovernanceStore(env)}),
+  markGovernanceIssued: ({env,record,actor,documentId,reference}) => markGovernanceIssued({store:createCloudflareGovernanceStore(env),record,actor,documentId,reference}),
   verifyIrpaDocument: (env,token) => verifyIrpaDocumentToken(env,token),
   findIrpaDocumentByReference: (env,reference) => findIrpaDocumentByReference(env,reference),
   allowedContentTypes: ALLOWED_CONTENT_TYPES,
@@ -979,6 +997,11 @@ export default {
       if (pathname.startsWith("/api/shared-documents/")) {
         const sharedDocumentResponse = await sharedDocumentPathwayRouter(request, env, pathname);
         if (sharedDocumentResponse) return sharedDocumentResponse;
+      }
+
+      if (pathname.startsWith("/api/document-governance/")) {
+        const governanceResponse = await documentGovernanceRouter(request,env,pathname);
+        if (governanceResponse) return new Response(governanceResponse.body,{status:governanceResponse.status,headers:{...corsHeaders(request),...Object.fromEntries(governanceResponse.headers)}});
       }
 
       if (pathname.startsWith("/api/document-lifecycle/") || pathname.startsWith("/v/")) {
