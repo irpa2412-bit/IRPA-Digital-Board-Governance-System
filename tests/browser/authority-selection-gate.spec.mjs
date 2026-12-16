@@ -131,8 +131,18 @@ test("authority selection refreshes a rejected Firebase ID token once before ope
       }
       const authorityRole = String(request.postDataJSON()?.authorityRole || "").trim();
       const sessionId = "fixture-refreshed-session-" + authorityRole.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const token = String(headers.authorization || "").replace(/^Bearer\\s+/i, "");
+      const claims = JSON.parse(Buffer.from(token.split(".")[1] || "", "base64url").toString("utf8"));
+      const uid = String(claims.user_id || claims.sub || "").trim();
+      if (!uid) {
+        return route.fulfill({
+          status: 401,
+          contentType: "application/json",
+          body: JSON.stringify({ ok: false, error: "Authenticated Firebase UID is missing.", reasonCode: "AUTHENTICATION_REQUIRED" })
+        });
+      }
       session = {
-        uid: "authenticated-browser-fixture",
+        uid,
         sessionId,
         authorityRole,
         revision: "fixture-refreshed-revision",
