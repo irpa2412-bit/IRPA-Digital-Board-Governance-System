@@ -1,10 +1,22 @@
 // Test-only Gateway authority-session fixture for browser tests that use Firebase emulators.
+function authenticatedUid(headers) {
+  const token = String(headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  const encoded = token.split(".")[1] || "";
+  try {
+    const claims = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8"));
+    return String(claims.user_id || claims.sub || "").trim();
+  } catch {
+    return "";
+  }
+}
+
 export async function mockAccessAuthoritySession(page) {
   let session = null;
   await page.route("**/api/auth/access-authority-session", async route => {
     const request = route.request();
     const headers = request.headers();
-    if (!String(headers.authorization || "").startsWith("Bearer ")) {
+    const uid = authenticatedUid(headers);
+    if (!uid) {
       return route.fulfill({
         status: 401,
         contentType: "application/json",
@@ -23,7 +35,7 @@ export async function mockAccessAuthoritySession(page) {
       }
       const sessionId = "fixture-access-session-" + authorityRole.toLowerCase().replace(/[^a-z0-9]+/g, "-");
       session = {
-        uid: "authenticated-browser-fixture",
+        uid,
         sessionId,
         authorityRole,
         revision: "fixture-revision-" + authorityRole.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
