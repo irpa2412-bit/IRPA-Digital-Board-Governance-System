@@ -1,8 +1,12 @@
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
-import { createDocumentRequest } from "./documentGovernance.mjs";
+import {
+  createDocumentRequest, assignDocumentRequest, decideDocumentRequest,
+  returnDocumentRequest, resubmitReturnedDocumentRequest
+} from "./documentGovernance.mjs";
 
 const clean = value => String(value ?? "").trim();
 const forbidden = error => ({ ok:false, error:error?.message || "Document governance request failed.", code:error?.code || "DOCUMENT_GOVERNANCE_ERROR" });
+
 export function createDocumentGovernanceRouter(deps) {
   return async function route(request, env) {
     const url = new URL(request.url);
@@ -24,6 +28,20 @@ export function createDocumentGovernanceRouter(deps) {
     }
     const profile = deps.firestoreDocumentToPlain(resolved.employeeRecord) || {};
     const now = () => Date.now();
+    const verifyEd = async () => {
+      if (typeof deps.verifyDocumentAuthority !== "function") throw Object.assign(new Error("Verified Executive Director authority is not configured."),{status:503,code:"DOCUMENT_AUTHORITY_UNAVAILABLE"});
+      const verified = await deps.verifyDocumentAuthority({request,env,claims,identity,expectedRole:"Executive Director"});
+      if (verified?.verified !== true || clean(verified.authorityRole) !== "Executive Director") throw Object.assign(new Error("A verified Executive Director access-authority session is required."),{status:403,code:"DOCUMENT_ED_APPROVAL_REQUIRED"});
+      return {...identity,authorityRole:"Executive Director",active:true,canAssign:true};
+    };
+    const persist = async next => {
+      const {id,...patch}=next;
+      await store.update("documentGovernanceRequests",id,patch,{ifVersion:next._v});
+      const latest=await store.get("documentGovernanceRequests",id);
+      const event=(latest?.audit||[]).at(-1);
+      if(event)await store.create("documentGovernanceAudit",event.id,event);
+      return latest;
+    };
     try {
       if (path === "/api/document-governance/requests" && request.method === "POST") {
         const body = await request.json();
@@ -36,16 +54,49 @@ export function createDocumentGovernanceRouter(deps) {
         return deps.json({ok:true,request:record},201,deps.corsHeaders(request));
       }
       if (path === "/api/document-governance/my-tasks" && request.method === "GET") {
-        const [requests, audit] = await Promise.all([store.list("documentGovernanceRequests"), Promise.resolve(null)]);
-        const tasks = requests.filter(item => item.assigneeUid === uid && item.status === "ASSIGNED");
+        const requests = await store.list("documentGovernanceRequests");
+        const isEd = clean(identity.authorityRole) === "Executive Director";
+        const tasks = requests.filter(item =>
+          item.assigneeUid === uid && item.status === "ASSIGNED" ||
+          item.requesterUid === uid && ["REQUESTED","RETURNED","APPROVED","REJECTED","ISSUED"].includes(item.status) ||
+          isEd && item.tier !== "tier3" && item.status === "REQUESTED" && item.requesterUid !== uid
+        );
         return deps.json({ok:true,tasks},200,deps.corsHeaders(request));
       }
-      const match = path.match(/^\/api\/document-governance\/requests\/([A-Za-z0-9_-]+)\/timeline$/);
-      if (match && request.method === "GET") {
-        const record = await store.get("documentGovernanceRequests", match[1]);
+      const actionMatch = path.match(/^\/api\/document-governance\/requests\/([A-Za-z0-9_-]+)\/(assign|decision|resubmit|timeline)$/);
+      if (actionMatch) {
+        const [,requestId,action] = actionMatch;
+        const record = await store.get("documentGovernanceRequests",requestId);
         if (!record) return deps.json({ok:false,error:"Document request was not found."},404,deps.corsHeaders(request));
-        if (record.requesterUid !== uid && record.assigneeUid !== uid) return deps.json({ok:false,error:"Access to this request timeline is forbidden."},403,deps.corsHeaders(request));
-        return deps.json({ok:true,requestId:record.id,timeline:record.audit || []},200,deps.corsHeaders(request));
+        if (action === "timeline" && request.method === "GET") {
+          if (record.requesterUid !== uid && record.assigneeUid !== uid && clean(identity.authorityRole) !== "Executive Director") return deps.json({ok:false,error:"Access to this request timeline is forbidden."},403,deps.corsHeaders(request));
+          return deps.json({ok:true,requestId:record.id,timeline:record.audit||[]},200,deps.corsHeaders(request));
+        }
+        if (action === "assign" && request.method === "POST") {
+          const actor = await verifyEd();
+          if (record.requesterUid === uid) return deps.json({ok:false,error:"An Executive Director cannot approve or assign their own request. The authorised fallback offices must be configured before this request can be routed.",code:"ED_REQUEST_FALLBACK_UNCONFIGURED"},409,deps.corsHeaders(request));
+          if (record.tier === "tier3") return deps.json({ok:false,error:"Tier 3 documents do not require Tier 1/2 Executive Director approval."},409,deps.corsHeaders(request));
+          const next = assignDocumentRequest(record,{actor,assignee:actor,clock:now});
+          const saved = await persist(next);
+          return deps.json({ok:true,request:saved},200,deps.corsHeaders(request));
+        }
+        if (action === "decision" && request.method === "POST") {
+          const actor = await verifyEd();
+          if (record.requesterUid === uid) return deps.json({ok:false,error:"Self-authorisation is prohibited.",code:"DOCUMENT_SELF_AUTHORISATION"},403,deps.corsHeaders(request));
+          const body = await request.json();
+          const decision = clean(body.decision).toUpperCase();
+          const next = decision === "RETURNED"
+            ? returnDocumentRequest(record,{actor,reason:body.reason,clock:now})
+            : decideDocumentRequest(record,{actor,decision,reason:body.reason,clock:now});
+          const saved = await persist(next);
+          return deps.json({ok:true,request:saved},200,deps.corsHeaders(request));
+        }
+        if (action === "resubmit" && request.method === "POST") {
+          const body = await request.json();
+          const next = resubmitReturnedDocumentRequest(record,{actor:identity,details:body.details,clock:now});
+          const saved = await persist(next);
+          return deps.json({ok:true,request:saved},200,deps.corsHeaders(request));
+        }
       }
       return deps.json({ok:false,error:"Method or document governance endpoint not found."},404,deps.corsHeaders(request));
     } catch (error) {
