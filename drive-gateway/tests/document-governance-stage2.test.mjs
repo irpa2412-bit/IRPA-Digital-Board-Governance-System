@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createDocumentRequest, assignDocumentRequest, decideDocumentRequest,
-  returnDocumentRequest, resubmitReturnedDocumentRequest
+  returnDocumentRequest, resubmitReturnedDocumentRequest, selectDocumentAuthoriser
 } from "../src/documentGovernance.mjs";
 
 const clock=()=>Date.parse("2026-12-16T08:00:00.000Z");
@@ -57,4 +57,22 @@ test("return requires a reason and permits requester resubmission with a new aud
  assert.equal(resubmitted.status,"REQUESTED");
  assert.equal(resubmitted.details.quotation,"attached");
  assert.equal(resubmitted.audit.at(-1).action,"RESUBMITTED");
+});
+
+test("ED requests select the most senior active available director other than the requester",()=>{
+ const selected=selectDocumentAuthoriser({requester:{uid:"ed-1",authorityRole:"Executive Director"},candidates:[
+  {uid:"director-2",authorityRole:"Director Human Resources",active:true,authorised:true,seniorityRank:2},
+  {uid:"dio-1",authorityRole:"Director Internal Oversight",active:true,authorised:true,seniorityRank:1},
+  {uid:"ed-1",authorityRole:"Executive Director",active:true,authorised:true,seniorityRank:0}
+ ]});
+ assert.equal(selected.uid,"dio-1");
+});
+test("ED request routing excludes inactive, unavailable and unranked directors",()=>{
+ const selected=selectDocumentAuthoriser({requester:{uid:"ed-1",authorityRole:"Executive Director"},candidates:[
+  {uid:"inactive",authorityRole:"Director Livestock",active:false,authorised:true,seniorityRank:1},
+  {uid:"unavailable",authorityRole:"Director HR",active:true,availableForDocumentApproval:false,authorised:true,seniorityRank:2},
+  {uid:"unranked",authorityRole:"Director Finance & Administration",active:true,authorised:true},
+  {uid:"board",authorityRole:"Board Secretary",active:true,authorised:true,seniorityRank:1}
+ ]});
+ assert.equal(selected,null);
 });
