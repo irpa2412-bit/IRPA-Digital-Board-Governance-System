@@ -165,10 +165,12 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
  const edFailureEvidence=attachFailureDiagnostics(ed.page);
  const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
  const financeOfficer=await signIn(browser,request,process.env.IRPA_E2E_FINANCE_OFFICER_EMAIL,process.env.IRPA_E2E_FINANCE_OFFICER_PASSWORD,"finance-officer","Finance Officer");
+ const procurementManager=await signIn(browser,request,process.env.IRPA_E2E_PROCUREMENT_MANAGER_EMAIL,process.env.IRPA_E2E_PROCUREMENT_MANAGER_PASSWORD,"procurement-manager","Procurement Manager");
  board.failureEvidence=attachFailureDiagnostics(board.page);
  financeOfficer.failureEvidence=attachFailureDiagnostics(financeOfficer.page);
  const edSession=await authoritySession(request,ed.token,"Executive Director");
  const boardSession=await authoritySession(request,board.token,"Board Secretary");
+ const procurementSession=await authoritySession(request,procurementManager.token,"Procurement Manager");
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
  await captureRoleMenu(board,"board-secretary","Board Secretary",boardSession);
  const created=[];
@@ -240,7 +242,11 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   for(const type of types){
    const id=canaryId(type);
    const fields=valuesFor(type,references);
-   const issued=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
+   // Purchase Orders are released under a separately selected Procurement Manager
+   // authority; the Executive Director is not in the PO release-role allowlist.
+   const issuer=type==="PURCHASE_ORDER"?procurementManager:ed;
+   const issuerSession=type==="PURCHASE_ORDER"?procurementSession:edSession;
+   const issued=await post(request,"/api/document-lifecycle/issue",issuer.token,issuerSession,{
     documentType:type,fields,canaryDocumentId:id
    });
    expect(issued.status,JSON.stringify(issued.body)).toBe(201);
@@ -252,10 +258,10 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    const words=fields.amount!==undefined?amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase()):null;
    const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,words);
    expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
-   const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,edSession,{documentId:id,base64:pdf.toString("base64")});
+   const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",issuer.token,issuerSession,{documentId:id,base64:pdf.toString("base64")});
    expect(attached.status,JSON.stringify(attached.body)).toBe(200);
    expect(attached.body.sha256).toBe(sha(pdf));
-   const downloaded=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId:id,fileId:attached.body.fileId});
+   const downloaded=await post(request,"/api/document-lifecycle/download",issuer.token,issuerSession,{documentId:id,fileId:attached.body.fileId});
    expect(downloaded.status,JSON.stringify(downloaded.body)).toBe(200);
    const downloadedBytes=Buffer.from(downloaded.body.base64,"base64");
    expect(sha(downloadedBytes)).toBe(attached.body.sha256);
@@ -670,7 +676,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    }else if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
   }
   console.log("DOCUMENT_CANARY_CLEANUP="+(cleanupFailures.length?"FAIL":"PASS")+" count="+(created.length-cleanupFailures.length)+" prefix=DOC-GOLIVE-CANARY-");
-  await ed.context.close();await board.context.close();await financeOfficer.context.close();
+  await ed.context.close();await board.context.close();await financeOfficer.context.close();await procurementManager.context.close();
   expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
  }
 });
