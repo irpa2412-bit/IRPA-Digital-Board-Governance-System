@@ -6,9 +6,10 @@
 - Production E2E commit: `8960b2eb51e4d31e4ccbb6b970e9067db0b74831`
 - Verification date: 16 December 2026 (UTC)
 - Frontend build commit: `a1571c5e09ac33c5e9200946e85964c5395491c2`
+- Frontend build timestamp (UTC): `2026-12-15T21:20:42Z`.
 - Frontend deployment evidence: [Cloudflare frontend deploy run #993](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/49650197386), push on `main`, successful.
 - Cloudflare frontend Worker deployment version ID: `e1d296e4-5a1b-4947-bb27-f36b6bd728ff`.
-- Build identity evidence: deploy job build step set `VITE_BUILD_COMMIT=a1571c5e09ac33c5e9200946e85964c5395491c2`; the live endpoint verification step reported `PASS: live frontend HTML identifies exact expected build a1571c5e09ac33c5e9200946e85964c5395491c2 after 1 poll(s)`. The workflow also required and verified the UTC build-time meta marker. The exact timestamp value is not emitted in the retrieved job log.
+- Build identity evidence: the deploy job build step set `VITE_BUILD_COMMIT=a1571c5e09ac33c5e9200946e85964c5395491c2`; live endpoint verification reported `PASS: live frontend HTML identifies exact expected build a1571c5e09ac33c5e9200946e85964c5395491c2 after 1 poll(s)`. The immutable `production-frontend-a1571c5e09ac33c5e9200946e85964c5395491c2` artifact (artifact ID `16929454896`) contains `index.html` with the exact commit and timestamp above. This is the served build artifact used by the successful deployment run.
 - Comparison: the frontend deployment commit matches the latest frontend-changing commit. The six commits from that frontend commit through the production E2E commit changed only `tests/production/documents-go-live-production.spec.mjs`; no later frontend change is present. No additional frontend deployment was required for this release.
 
 ## Production verification results
