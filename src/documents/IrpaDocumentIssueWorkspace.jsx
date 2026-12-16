@@ -115,6 +115,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/documents\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
  const [type,setType]=useState(()=>requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||""));
  const requiresAuthorisation=([...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2].includes(type)&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type));
+ const governanceFieldsLocked=requiresAuthorisation&&Boolean(governanceRequest&&governanceRequest.status!=="REJECTED");
  const [authorisers,setAuthorisers]=useState([]);
  const [authorisersLoading,setAuthorisersLoading]=useState(false);
  const [authorisingOfficerUid,setAuthorisingOfficerUid]=useState("");
@@ -434,8 +435,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    <div className="form-grid" style={{marginTop:12}}>
     {spec?.fields.map(key=><div className={"form-field "+(multiField.has(key)?"form-field-wide":"")} key={key}>
      <label>{fieldLabel(key)}</label>
-     {multiField.has(key)?<textarea rows={3} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>:key==="currency"?<select value={values[key]||"TZS"} onChange={event=>setField(key,event.target.value)}><option value="TZS">TZS — Tanzanian shillings</option><option value="USD">USD — US dollars</option></select>:key==="classification"?<select value={values[key]||"Internal"} onChange={event=>setField(key,event.target.value)}>{classificationOptions.map(option=><option key={option} value={option}>{option}</option>)}</select>:
-      <input type={dateField.has(key)?"date":moneyField.has(key)?"number":"text"} min={moneyField.has(key)?"0":undefined} step={moneyField.has(key)?"0.01":undefined} value={values[key]||""} onChange={event=>setField(key,event.target.value)} required/>}
+     {multiField.has(key)?<textarea rows={3} value={values[key]||""} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked} required/>:key==="currency"?<select value={values[key]||"TZS"} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked}><option value="TZS">TZS — Tanzanian shillings</option><option value="USD">USD — US dollars</option></select>:key==="classification"?<select value={values[key]||"Internal"} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked}>{classificationOptions.map(option=><option key={option} value={option}>{option}</option>)}</select>:
+      <input type={dateField.has(key)?"date":moneyField.has(key)?"number":"text"} min={moneyField.has(key)?"0":undefined} step={moneyField.has(key)?"0.01":undefined} value={values[key]||""} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked} required/>}
     </div>)}
    </div>
    {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
