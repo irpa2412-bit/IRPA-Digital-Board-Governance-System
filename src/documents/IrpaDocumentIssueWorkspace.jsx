@@ -109,7 +109,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const isFinanceAuthority=financeRoles.includes(activeAuthority);
  const isProcurementAuthority=procurementRoles.includes(activeAuthority);
  const isProcurementApprover=procurementApproverRoles.includes(activeAuthority);
- const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="INVOICE_SIGNATORY"&&IRPA_INVOICE_SIGNATORY_ROLES.includes(activeAuthority))||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="CASH_RECEIPT_DIRECTORATE"&&isCashReceiptIssuer)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
+ const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="DONOR_INVOICE_SIGNATORY"&&IRPA_INVOICE_SIGNATORY_ROLES.includes(activeAuthority))||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="CASH_RECEIPT_DIRECTORATE"&&isCashReceiptIssuer)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
  const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/documents\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
  const [type,setType]=useState(()=>requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||""));
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
