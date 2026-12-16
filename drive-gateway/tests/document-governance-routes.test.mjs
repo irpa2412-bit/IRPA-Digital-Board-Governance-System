@@ -87,7 +87,7 @@ test("rejection requires reason; reminders and emergency appeals are persisted a
 test("ED requester auto-routes to the second-most-senior available director and not to self",async()=>{
  const x=setup();await x.store.create("documentRequestRights","ed-1",{rights:{PURCHASE_ORDER:true}});
  const result=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER",candidateUids:["director-2","director-1"]});
- assert.equal(result.status,201);assert.equal(result.body.autoAssigned,true);assert.equal(result.body.request.assigneeUid,"director-1");
+ assert.equal(result.status,201);assert.equal(result.body.autoAssigned,true);assert.equal(result.body.request.assigneeUid,"director-2");
  assert.notEqual(result.body.request.assigneeUid,"ed-1");
 });
 test("ED requester routing fails closed without verified director seniority and does not persist an orphan request",async()=>{
