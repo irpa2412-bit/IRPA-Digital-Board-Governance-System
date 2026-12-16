@@ -73,6 +73,41 @@ test("restricted upload is denied server-side without restricted permission",asy
   assert.equal(response.status,403);assert.match(await response.text(),/Restricted document upload permission/);
 });
 
+test("Finance Officer may upload only the Cash Receipt evidence canary under verified Finance authority",async()=>{
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/upload",{
+    fileName:"cash-receipt-evidence-canary.pdf",
+    contentType:"application/pdf",
+    base64:btoa("test"),
+    title:"Cash Receipt evidence canary",
+    documentType:"CASH_RECEIPT_EVIDENCE",
+    archiveCategory:"Finance Documents",
+    classification:"Confidential",
+    canaryDocumentId:"DOC-E2E-CANARY-CASH-RECEIPT-EVIDENCE"
+  }),env);
+  assert.equal(response.status,201,await response.clone().text());
+  const result=await response.json();
+  assert.equal(result.documentId,"DOC-E2E-CANARY-CASH-RECEIPT-EVIDENCE");
+  assert.equal(state.writes.some(write=>write.path.startsWith("documents/")),true);
+});
+test("Finance Officer cannot create non-evidence canary fixtures",async()=>{
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/upload",{
+    fileName:"finance-canary.pdf",
+    contentType:"application/pdf",
+    base64:btoa("test"),
+    title:"Finance canary",
+    documentType:"Finance",
+    archiveCategory:"Finance Documents",
+    classification:"Internal",
+    canaryDocumentId:"DOC-E2E-CANARY-FINANCE"
+  }),env);
+  assert.equal(response.status,403);
+  assert.match((await response.json()).error,/Finance Officer may create only CASH_RECEIPT_EVIDENCE canaries/);
+  assert.equal(state.writes.length,0);
+});
 test("active personal signature profile can upload ordinary documents but cannot grant category roles",async()=>{
   const state={docs:{},writes:[],deletedFiles:[],profileOwner:true};
   const router=createDocumentLifecycleRouter(makeDeps(state));
