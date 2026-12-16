@@ -82,7 +82,7 @@ import { createAccountBackupRouter } from "./accountBackup.mjs";
 import { createGisUnitRouter } from "./gisUnit.mjs";
 import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAdapter } from "./storageReference.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
-import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRoutes.mjs";
+import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRouter.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -111,12 +111,15 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
 const documentGovernanceRouter = createDocumentGovernanceRouter({
   authenticateFirebaseRequest,
   readAccessAuthoritySession,
-  verifyAuthority: async (env,claims,authorityRole) => verifyGatewaySigningAuthority(env,{
-    uid:String(claims?.user_id||claims?.uid||""),
-    email:String(claims?.email||""),
-    token:claims?.token,
-    firebaseClaims:claims?.firebaseClaims||{}
-  },authorityRole),
+  verifyAuthority: async (env,claims,authorityRole) => {
+    await verifyGatewaySigningAuthority(env,{
+      uid:String(claims?.user_id||claims?.uid||""),
+      email:String(claims?.email||""),
+      token:claims?.token,
+      firebaseClaims:claims?.firebaseClaims||{}
+    },authorityRole);
+    return {verified:true};
+  },
   getFirestoreAdminAccessToken,
   getFirestoreDocument,
   getFirestoreDocumentsByField,
