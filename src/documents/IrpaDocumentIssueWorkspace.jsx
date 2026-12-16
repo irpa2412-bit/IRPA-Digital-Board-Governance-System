@@ -178,7 +178,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [cashReceiptActionBusy,setCashReceiptActionBusy]=useState("");
  const [cashReceiptNotes,setCashReceiptNotes]=useState({});
  const [governanceTasks,setGovernanceTasks]=useState([]);
- const [governanceTasksLoaded,setGovernanceTasksLoaded]=useState(false);
+ const [,setGovernanceTasksLoaded]=useState(false);
  const [selectedGovernanceTaskId,setSelectedGovernanceTaskId]=useState("");
  const [governanceRejectReason,setGovernanceRejectReason]=useState("");
  const [governanceTaskBusy,setGovernanceTaskBusy]=useState(false);
