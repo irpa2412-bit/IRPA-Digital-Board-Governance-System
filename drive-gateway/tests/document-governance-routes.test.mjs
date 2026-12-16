@@ -165,7 +165,7 @@ test("authoriser choices are document-specific and request creation assigns and 
  const x=setup();
  const invoiceChoices=await x.call("/api/document-governance/authorisers?documentType=INVOICE","employee-1","Programme Officer");
  assert.equal(invoiceChoices.status,200);
- assert.deepEqual(invoiceChoices.body.authorisers.map(item=>item.uid),["director-1","director-2"]);
+ assert.deepEqual(invoiceChoices.body.authorisers.map(item=>item.uid),["director-1","ed-1","director-2"]);
  const poChoices=await x.call("/api/document-governance/authorisers?documentType=PURCHASE_ORDER","employee-1","Programme Officer");
  assert.equal(poChoices.status,200);
  assert.deepEqual(poChoices.body.authorisers.map(item=>item.uid),["director-1"]);
