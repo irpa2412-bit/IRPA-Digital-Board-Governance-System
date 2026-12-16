@@ -61,12 +61,12 @@ export function amountInWords(value,currency="TZS"){
 }
 export function documentPortalFor(type){return IRPA_DOCUMENT_TYPES[type]?.portal||null;}
 const FINANCE_AUTHORITY_ROLES=Object.freeze(["Finance Personnel","Finance Manager","Accountant","Finance Officer","Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"]);
-const CASH_RECEIPT_ISSUER_ROLES=Object.freeze(["Executive Director","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"]);
+export const IRPA_CASH_RECEIPT_ISSUER_ROLES=Object.freeze(["Executive Director","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"]);
 const PROCUREMENT_AUTHORITY_ROLES=Object.freeze(["Procurement Officer","Procurement Manager","Procurement Team Member","Executive Director"]);
 const PROCUREMENT_APPROVER_ROLES=Object.freeze(["Procurement Manager","Executive Director","Director Livestock","Livestock Director","Director Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director Human Resources","Director Outreach","Director Community Development","Director Environment","Director Operations","Outreach Director","Community Development Director","Environment Director"]);
 const GOVERNANCE_AUTHORITY_ROLES=Object.freeze(["Executive Director","Board Secretary"]);
 export function documentAuthorizedRolesForType(type){
- if(type==="CASH_RECEIPT")return [...CASH_RECEIPT_ISSUER_ROLES];
+ if(type==="CASH_RECEIPT")return [...IRPA_CASH_RECEIPT_ISSUER_ROLES];
  const scope=IRPA_DOCUMENT_TYPES[type]?.issueScope;
  if(scope==="ALL_IRPA_USERS")return [];
  if(scope==="FINANCE")return [...FINANCE_AUTHORITY_ROLES];
