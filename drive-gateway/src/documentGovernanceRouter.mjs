@@ -74,7 +74,7 @@ export async function assertGovernanceIssue({env,requestId,type,store}){
  const tier=documentGovernanceTier(type);
  if(tier==="tier3")return null;
  if(tier==="readOnly")fail(400,"Document Register is read-only and cannot be issued.","DOCUMENT_REGISTER_NOT_ISSUABLE");
- if(!governanceEnforced(env)&&!clean(requestId))return null;
+ if(!governanceEnforced(env))return null;
  if(!clean(requestId))fail(409,"An approved Document Governance request is required before issue.","DOCUMENT_REQUEST_APPROVAL_REQUIRED");
  const record=await store.get("documentGovernanceRequests",requestId);
  assertDocumentIssueAllowed(type,record);
