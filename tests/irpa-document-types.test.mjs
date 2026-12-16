@@ -94,9 +94,9 @@ test("amounts render in words for TZS and USD for all amount-bearing IRPA docume
  const amountBearingTypes=Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>spec.fields.includes("amount")||spec.fields.includes("estimatedAmount"));
  assert.ok(amountBearingTypes.some(([type])=>type==="CASH_RECEIPT"));
  assert.ok(amountBearingTypes.some(([type])=>type==="INVOICE"));
- for(const [,spec] of amountBearingTypes){
-  const currency=spec.fields.includes("currency")?"USD":"TZS";
-  assert.match(amountInWords(1000,currency),/one thousand/i);
+ for(const [type,spec] of amountBearingTypes){
+  assert.match(amountInWords(1000,"TZS"),/one thousand/i,type+" TZS");
+  assert.match(amountInWords(1000,"USD"),/one thousand/i,type+" USD");
  }
  assert.throws(()=>amountInWords(-1,"TZS"));
  assert.equal(amountInWords(1.999,"TZS"),"two Tanzanian shillings only");
