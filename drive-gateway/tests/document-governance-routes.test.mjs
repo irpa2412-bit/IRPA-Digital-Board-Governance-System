@@ -50,6 +50,8 @@ test("durable request route persists request, assignment, decision, timeline and
  assert.equal(created.status,201);const id=created.body.request.id;
  const assigned=await x.call("/api/document-governance/requests/"+id+"/assign","employee-1","Programme Officer","POST",{assigneeUid:"director-1"});
  assert.equal(assigned.status,200);assert.equal(assigned.body.request.assigneeUid,"director-1");
+ const selfApproval=await x.call("/api/document-governance/requests/"+id+"/approve","employee-1","Programme Officer","POST",{});
+ assert.equal(selfApproval.status,403);
  const tasks=await x.call("/api/document-governance/my-tasks","director-1","Director Internal Oversight");
  assert.equal(tasks.body.tasks.length,1);
  const approved=await x.call("/api/document-governance/requests/"+id+"/approve","director-1","Director Internal Oversight","POST",{});
