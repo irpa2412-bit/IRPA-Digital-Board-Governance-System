@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {IRPA_DOCUMENT_TYPES,IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,createDocumentRequest,listDocumentGovernanceTasks,assignDocumentGovernanceRequest,decideDocumentGovernanceRequest,resubmitDocumentGovernanceRequest,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument} from "../firebase/documentLifecycle";
+import {issueIrpaDocument,createDocumentRequest,listDocumentGovernanceTasks,assignDocumentGovernanceRequest,decideDocumentGovernanceRequest,resubmitDocumentGovernanceRequest,attachIssuedIrpaDocumentPdf,downloadLifecycleDocument,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
 const mm=value=>value*72/25.4;
@@ -79,6 +79,12 @@ async function renderLetterheadPdf({spec,fields,issued}){
   page.drawText("Amount in words: "+words,{x:mm(25),y:Math.max(mm(34),y-mm(2)),size:9,font:bold,color:ink,maxWidth:mm(160)});
  }
  if(spec.registration)page.drawText("NGO Registration No.: "+IRPA_REGISTRATION_NUMBER,{x:mm(25),y:mm(31),size:8,font:regular,color:muted});
+ if(spec.code==="CR"){
+  const issuerRole=String(issued.issuerAuthorityRole||fields.receivedBy||"");
+  const verified=issued.issuerSignatureVerified===true;
+  page.drawText("Issuing authority: "+issuerRole,{x:mm(25),y:mm(29),size:8,font:regular,color:ink,maxWidth:mm(160)});
+  page.drawText("Gateway authority signature: "+(verified?"VERIFIED":"PENDING"),{x:mm(25),y:mm(24),size:7,font:regular,color:verified?rgb(0.1,0.35,0.2):muted,maxWidth:mm(160)});
+ }
  page.drawText("Verify: "+issued.verificationUrl,{x:mm(25),y:mm(6),size:5.5,font:regular,color:muted,maxWidth:mm(160)});
  return await pdf.save();
 }
@@ -178,7 +184,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   try{
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes);
-   downloadIssuedPdf(pdfBytes,pending.result.reference);
+   const archived=await downloadLifecycleDocument(pending.result.documentId,attachment.fileId);
+   downloadIssuedPdf(archived.bytes,pending.result.reference);
    setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING"});
    setPendingIssue(null);
    setMessage("Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+pending.result.reference);
