@@ -446,11 +446,11 @@ test("typed Document Register issuance rejects an active user without a records 
  assert.equal(response.status,403);
  assert.match((await response.json()).error,/selected access authority/i);
 });
-test("cash receipt cannot link to a missing or wrong-type preceding document",async()=>{
+test("Cash Receipt rejects donor-fund categories and references",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant",receivedBy:"Officer",donorFundRequestReference:"IRPA-PO-2026-000001"}}),env);
- assert.equal(response.status,404);
- assert.match((await response.json()).error,/linked source document reference was not found/i);
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",paymentMethod:"Bank transfer",sourceReference:"DONOR-REF-001",incomeCategory:"DONOR_GRANT",purpose:"Grant",receivedBy:"Executive Director",evidenceDocumentId:"evidence-1",evidenceReference:"EVID-1",evidenceSha256:"a".repeat(64),evidenceFileName:"evidence.pdf",evidenceFileId:"drive-evidence-1",donorFundRequestReference:"IRPA-PO-2026-000001"}}),env);
+ assert.equal(response.status,400);
+ assert.equal((await response.json()).code,"CASH_RECEIPT_INCOME_CATEGORY_REQUIRED");
 });
 test("typed IRPA document issuance rejects missing required form fields before allocation",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"},router=createDocumentLifecycleRouter(makeDeps(state));
