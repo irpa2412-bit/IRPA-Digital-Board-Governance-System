@@ -8,6 +8,7 @@ on:
       - "src/documents/IrpaDocumentIssueWorkspace.jsx"
       - "drive-gateway/src/**"
       - "scripts/production-document-e2e-fixtures.cjs"
+      - "scripts/read-firestore-quota-metrics.cjs"
       - "playwright.documents-go-live.config.mjs"
       - ".github/workflows/documents-go-live-production-e2e.yml"
   pull_request:
@@ -133,7 +134,16 @@ jobs:
       - name: Install Firebase Admin fixture dependencies
         id: install-fixture-deps
         run: npm --prefix functions install --omit=dev --no-audit --no-fund
-      - name: Provision isolated production E2E identities from existing service account
+      - name: Read Firestore quota and usage metrics with existing credentials (read-only)
+        id: firestore-quota-metrics
+        continue-on-error: true
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+        run: |
+          set -euo pipefail
+          NODE_PATH="$GITHUB_WORKSPACE/functions/node_modules" node --check scripts/read-firestore-quota-metrics.cjs
+          NODE_PATH="$GITHUB_WORKSPACE/functions/node_modules" node scripts/read-firestore-quota-metrics.cjs
+      - name: Reuse persistent TRIAL production E2E identities
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
           GITHUB_RUN_ID: ${{ github.run_id }}
@@ -159,7 +169,7 @@ jobs:
           GITHUB_RUN_ID: ${{ github.run_id }}
           FIREBASE_WEB_API_KEY: "AIzaSyC2aMdxHD14nMnGiRyf4mSL1ixXdzBoOtE"
         run: npx playwright test --config=playwright.documents-go-live.config.mjs
-      - name: Clean up isolated production E2E identities
+      - name: Verify and retain persistent production E2E identities
         if: always() && steps.install-fixture-deps.outcome == 'success'
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
