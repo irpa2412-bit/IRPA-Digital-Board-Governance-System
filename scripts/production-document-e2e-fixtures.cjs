@@ -16,7 +16,7 @@ const db = getFirestore(app);
 const identities = [
   { key: "ED", uid: "zz-document-e2e-" + RUN_ID + "-ed", email: "zz-document-e2e-" + RUN_ID + "-ed@example.invalid", role: "Executive Director", admin: false },
   { key: "BOARD_SECRETARY", uid: "zz-document-e2e-" + RUN_ID + "-board-secretary", email: "zz-document-e2e-" + RUN_ID + "-board-secretary@example.invalid", role: "Board Secretary", admin: false },
-  { key: "FINANCE_OFFICER", uid: "zz-document-e2e-" + RUN_ID + "-finance-officer", email: "zz-document-e2e-" + RUN_ID + "-finance-officer@example.invalid", role: "Finance Officer", admin: false }
+  { key: "FINANCE_OFFICER", uid: "zz-document-e2e-" + RUN_ID + "-finance-officer", email: "zz-document-e2e-" + RUN_ID + "-finance-officer@example.invalid", role: "Finance Officer", department: "Finance", admin: false }
 ];
 
 function fixtureData(identity) {
@@ -27,6 +27,7 @@ function fixtureData(identity) {
     role: identity.role,
     roles: [identity.role],
     assignedRoles: [identity.role],
+    ...(identity.department ? { department: identity.department } : {}),
     status: "Active",
     registrationStatus: "Activated",
     fixture: true,
