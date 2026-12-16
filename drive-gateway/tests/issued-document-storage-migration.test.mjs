@@ -12,6 +12,14 @@ test("issued-document migration script has valid Node syntax",()=>{
  assert.equal(result.status,0,result.stderr||result.stdout);
 });
 
+test("migration skips records already carrying a canonical Drive or R2 reference before reading legacy Drive IDs",async()=>{
+ const source=await readFile(script,"utf8");
+ assert.match(source,/const existing=d\.storageReference/);
+ assert.match(source,/existing\?\.provider===\"drive\"&&String\(existing\.fileId\|\|\"\"\)\.trim\(\)/);
+ assert.match(source,/existing\?\.provider===\"r2\"&&String\(existing\.primaryStorageId\|\|\"\"\)\.trim\(\)/);
+ assert.ok(source.indexOf("if(hasCanonicalDrive||hasCanonicalR2)")<source.indexOf("const fileId=String(d.fileId"));
+});
+
 test("migration requires explicit approval and never deletes or moves original Drive files",async()=>{
  const source=await readFile(script,"utf8");
  assert.match(source,/LETTERHEAD_APPROVAL_REQUIRED/);
