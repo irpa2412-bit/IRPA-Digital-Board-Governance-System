@@ -1,5 +1,6 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";\nimport { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";\nimport { assertDocumentIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
+import { assertDocumentIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
