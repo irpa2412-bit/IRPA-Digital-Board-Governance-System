@@ -316,7 +316,19 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(invoiceTzs.body.documentId).toBe(invoiceTzsId);
   expect(invoiceTzs.body.amountInWords).toMatch(/one thousand Tanzanian shillings/i);
   created.push(invoiceTzsId);
-  console.log("INVOICE_CURRENCY_RESULT="+JSON.stringify({documentId:invoiceTzsId,invoiceNumber:invoiceTzsFields.invoiceNumber,currency:"TZS",amountInWords:invoiceTzs.body.amountInWords}));
+  const invoiceTzsPdf=await renderPdf(ed.page,letterheadPng,invoiceTzs.body.verificationUrl,invoiceTzsId,invoiceTzs.body.reference,invoiceTzs.body.amountInWords);
+  expect(invoiceTzsPdf.subarray(0,5).toString()).toBe("%PDF-");
+  const invoiceTzsAttached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,edSession,{documentId:invoiceTzsId,base64:invoiceTzsPdf.toString("base64")});
+  expect(invoiceTzsAttached.status,JSON.stringify(invoiceTzsAttached.body)).toBe(200);
+  expect(invoiceTzsAttached.body.sha256).toBe(sha(invoiceTzsPdf));
+  const invoiceTzsDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId:invoiceTzsId,fileId:invoiceTzsAttached.body.fileId});
+  expect(invoiceTzsDownload.status,JSON.stringify(invoiceTzsDownload.body)).toBe(200);
+  expect(sha(Buffer.from(invoiceTzsDownload.body.base64,"base64"))).toBe(invoiceTzsAttached.body.sha256);
+  await PDFDocument.load(Buffer.from(invoiceTzsDownload.body.base64,"base64"));
+  const invoiceTzsVerify=await request.get(GATEWAY_URL+"/api/document-lifecycle/verify?token="+encodeURIComponent(invoiceTzs.body.verificationToken));
+  expect(invoiceTzsVerify.status()).toBe(200);
+  expect((await invoiceTzsVerify.json()).valid).toBe(true);
+  console.log("INVOICE_CURRENCY_RESULT="+JSON.stringify({documentId:invoiceTzsId,invoiceNumber:invoiceTzsFields.invoiceNumber,currency:"TZS",amountInWords:invoiceTzs.body.amountInWords,pdfAttachStatus:invoiceTzsAttached.status,pdfDownloadStatus:invoiceTzsDownload.status,qrVerifyStatus:invoiceTzsVerify.status()}));
   // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
   const uiId=canaryId("PROCUREMENT_REQUEST");
   // Trial Gateway deliberately disables live issuance. Exercise the production
