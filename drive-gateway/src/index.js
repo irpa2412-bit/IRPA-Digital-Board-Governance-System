@@ -119,6 +119,7 @@ const documentGovernanceRouter = createDocumentGovernanceRouter({
   },authorityRole),
   getFirestoreAdminAccessToken,
   getFirestoreDocument,
+  getFirestoreDocumentsByField,
   firestoreDocumentToPlain,
   sendNotification: (env,message) => smtpSend(env,message)
 });
