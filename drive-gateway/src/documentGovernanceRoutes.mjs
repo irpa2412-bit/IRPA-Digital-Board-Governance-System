@@ -166,7 +166,7 @@ export function createDocumentGovernanceRouter(deps){
     if(!candidate?.active||boardSecretary(candidate.authorityRole))fail(403,"The selected assignee is not an active authorised officer.","INVALID_ASSIGNEE");
     
     const next=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:actor.claims.firebaseClaims?.admin||edRole(actor.authorityRole)||actor.uid===record.requesterUid},assignee:{...candidate,authorised:true},clock:routeClock(deps)});
-    await persist(store,next,actor,"ASSIGNED");
+    await persist(store,next);
     if((candidate.profile?.emailAddress||candidate.profile?.email)&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:candidate.profile.emailAddress||candidate.profile.email,subject:"IRPA Document Governance task assigned",text:"A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+"."});
     return json(200,{ok:true,request:next});
    }
