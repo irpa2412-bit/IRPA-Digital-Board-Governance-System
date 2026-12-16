@@ -9,5 +9,6 @@
   "productionDataMutation": false,
   "gatewayAndFrontendRollbackRequired": true,
   "documentIssuanceModuleEnabled": true,
+  "documentGovernanceEnforced": true,
   "releaseRequestId": "finance-director-forms-20261216-b453e818111fc4d3971ec19aeecfd2b324b45081"
 }
