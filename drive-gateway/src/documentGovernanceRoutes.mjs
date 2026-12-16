@@ -38,7 +38,8 @@ async function profileForUid(uid,env,deps){
  const active=[p.status,p.employmentStatus,p.registrationStatus].some(v=>["active","activated","registered"].includes(String(v||"").toLowerCase()));
  const roles=[p.role,p.institutionalDesignation,p.position,...(Array.isArray(p.roles)?p.roles:[]),...(Array.isArray(p.assignedRoles)?p.assignedRoles:[]),...(Array.isArray(p.selectedRoles)?p.selectedRoles:[])].filter(Boolean).map(String);
  const rankValue=p.seniorityRank??p.directorSeniorityRank??p.hierarchyRank??p.rank??adminProfile?.seniorityRank;
- const seniorityRank=Number.isFinite(Number(rankValue))?Number(rankValue):9999;
+ const parsedRank=Number(rankValue);
+ const seniorityRank=Number.isSafeInteger(parsedRank)&&parsedRank>0?parsedRank:9999;
  return {uid,profile:p,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank};
 }
 async function persist(store,record){
