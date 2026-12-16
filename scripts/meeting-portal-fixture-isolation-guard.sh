@@ -570,7 +570,7 @@ const sharedArchiveInboxPaths = new Set([
   "src/components/DocumentRetrievalAccessPoint.jsx",
   "tests/document-lifecycle-archive-inbox-ui.test.mjs",
   "scripts/meeting-portal-fixture-isolation-guard.sh",
-  ...["board-members-portal","communication-and-media-portal","grants-intelligence-and-funding-opportunities-portal","invitation-portal","members-and-employees-portal","signature-portal"].flatMap(slug => [
+  ...["board-members-portal","communication-and-media-portal","grants-intelligence-and-funding-opportunities-portal","invitation-portal","meeting-portal","members-and-employees-portal","signature-portal"].flatMap(slug => [
     `docs/portal-protection/records/${slug}.json`,
     `docs/portal-protection/windows/${slug}.json`
   ])
