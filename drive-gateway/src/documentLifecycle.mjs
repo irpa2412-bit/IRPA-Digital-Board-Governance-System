@@ -473,7 +473,7 @@ export function createDocumentLifecycleRouter(deps) {
           payer:document.payer,amount:document.amount,currency:document.currency,
           incomeCategory:document.incomeCategory,sourceReference:document.sourceReference,
           issuerUid:document.issuerUid,issuerAuthorityRole:document.issuerAuthorityRole,
-          evidenceReference:document.evidenceReference,reconciliationStatus:document.reconciliationStatus
+          evidenceReference:document.evidenceReference,evidenceDocumentId:document.evidenceDocumentId,evidenceFileId:document.evidenceFileId,evidenceFileName:document.evidenceFileName,reconciliationStatus:document.reconciliationStatus
         }));
       return deps.json({ok:true,documents:queue},200,deps.corsHeaders(request));
     }
@@ -560,6 +560,11 @@ export function createDocumentLifecycleRouter(deps) {
       try {
         uploaded=await uploadToDrive(deps,env,accessToken,{folderId:archive.folderId,fileName,contentType,bytes,description:{irpaGovernance:true,irpaDocumentLifecycle:true,documentId,reference,stage:"WORKING",ownerUid:parentDocument?.ownerUid||claims.user_id,classification,archiveCategory:category,accessPolicy:parentDocument?.accessPolicy||(classification==="Public"?"PUBLIC":classification==="Internal"?"IRPA_INTERNAL":"CONTROLLED"),authorizedUids:parentDocument?.authorizedUids||[claims.user_id],authorizedRoles:parentDocument?.authorizedRoles||[],authorizedDepartments:parentDocument?.authorizedDepartments||[],parentDocumentId:parentDocument?.documentId||null,translationDerivative:Boolean(parentDocument),sha256:hash}});
         const record=buildDocumentRecord(identity,{...data,reference,classification,archiveCategory:category,documentType:parentDocument?.documentType||data.documentType,authorizedRoles:parentDocument?.authorizedRoles||data.authorizedRoles,authorizedDepartments:parentDocument?.authorizedDepartments||data.authorizedDepartments,parentDocumentId:parentDocument?.documentId||data.parentDocumentId},{documentId,fileId:uploaded.id,fileName,fileSize:bytes.length,sha256:hash,archivePath:archive.archivePath});
+        if(clean(data.documentType)==="CASH_RECEIPT_EVIDENCE"){
+          record.authorizedRoles=[...IRPA_CASH_RECEIPT_RECONCILER_ROLES];
+          record.authorizedDepartments=["Finance"];
+          record.accessPolicy="CONTROLLED";
+        }
         if(parentDocument){
           record.ownerUid=parentDocument.ownerUid;
           record.ownerType=parentDocument.ownerType||record.ownerType;
