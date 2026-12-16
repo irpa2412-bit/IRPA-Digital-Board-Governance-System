@@ -9,6 +9,9 @@ on:
       - "src/documents/**"
       - "src/pages/**"
       - "src/firebase/documentLifecycle.js"
+      - "scripts/production-document-e2e-fixtures.cjs"
+      - "scripts/read-firestore-quota-metrics.cjs"
+      - ".github/workflows/documents-go-live-production-e2e.yml"
       - ".github/workflows/document-governance-stage2-ci.yml"
 
 permissions:
@@ -47,3 +50,7 @@ jobs:
           cache-dependency-path: package-lock.json
       - run: npm ci
       - run: npm run build
+      - name: Validate persistent production E2E and quota metrics scripts
+        run: |
+          node --check scripts/production-document-e2e-fixtures.cjs
+          node --check scripts/read-firestore-quota-metrics.cjs
