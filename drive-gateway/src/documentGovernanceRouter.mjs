@@ -296,7 +296,10 @@ export function createDocumentGovernanceRouter(deps){
    }
    if(action==="withdraw"&&request.method==="POST"){
     const nextAssignee=await profileForUid(clean(body.nextAssigneeUid),env,deps);
-    if(!nextAssignee?.active||!nextAssignee.authorityRole||boardSecretary(nextAssignee.authorityRole))fail(403,"Choose an active authorised officer for reassignment.","INVALID_ASSIGNEE");
+    const eligibleCandidates=await documentAuthoriserCandidates(record.type,env,deps,record.requesterUid);
+    const eligibleMatch=eligibleCandidates.find(item=>item.uid===clean(body.nextAssigneeUid));
+    if(!nextAssignee?.active||!eligibleMatch)fail(403,"Choose an active officer eligible for this document type.","INVALID_ASSIGNEE");
+    nextAssignee.authorityRole=eligibleMatch.authorityRole;
     
     const next=withdrawAndReassignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},nextAssignee:{...nextAssignee,authorised:true},clock:routeClock(deps)});
     const originalAssignee=await profileForUid(record.assigneeUid,env,deps);
