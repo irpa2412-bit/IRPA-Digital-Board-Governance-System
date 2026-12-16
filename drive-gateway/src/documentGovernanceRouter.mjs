@@ -101,7 +101,8 @@ async function sendNotice(env,deps,record,profile,subject,text){
  const to=profile?.emailAddress||profile?.email;
  if(!to||record?.testRunId||!deps.sendNotification)return false;
  const origin=String(env?.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,"");
- const taskUrl=origin+"/?documentGovernanceRequest="+encodeURIComponent(record.id);
+ const slug=String(record.type||"").toLowerCase().replaceAll("_","-");
+ const taskUrl=origin+"/?documentGovernanceRequest="+encodeURIComponent(record.id)+"#/documents/"+slug;
  try{await deps.sendNotification(env,{to,subject,text:text+"\n\nOpen the tracked IRPA-DBGS task: "+taskUrl});return true;}catch{return false;}
 }
 async function persist(store,record){
