@@ -384,7 +384,7 @@ export function createDocumentLifecycleRouter(deps) {
         const event=updated.audit.at(-1);
         if(event)await governanceStore.create("documentGovernanceAudit",event.id,event);
       }
-      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus},201,deps.corsHeaders(request));
+      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus,issuerAuthorityRole:issued.issuerAuthorityRole||null,issuerSignatureVerified:issued.issuerSignatureVerified===true,officialStampRequired:issued.officialStampRequired===true,reconciliationStatus:issued.reconciliationStatus||null},201,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/approve-issued"&&method==="POST"){
