@@ -201,7 +201,8 @@ export function createDocumentGovernanceRouter(deps){
    }
    if(action==="appeal"&&request.method==="POST"){
     const authority=await profileForUid(clean(body.authorityUid),env,deps);
-    if(!authority?.active||!authority.authorityRole||boardSecretary(authority.authorityRole))fail(403,"Choose an active authorised officer for the appeal.","INVALID_APPEAL_AUTHORITY");
+    const authorised=authority?.profile?.documentGovernanceAuthoriser===true||authority?.profile?.canAuthoriseDocuments===true||authority?.authorityRole?.toLowerCase().includes("director");
+    if(!authority?.active||!authority.authorityRole||boardSecretary(authority.authorityRole)||!authorised)fail(403,"Choose an active authorised officer for the appeal.","INVALID_APPEAL_AUTHORITY");
     
     const next=recordDocumentEmergencyAppeal(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},authority:{...authority,authorised:true},reason:body.reason||"",clock:routeClock(deps)});
     await persist(store,next);
