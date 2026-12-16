@@ -18,7 +18,8 @@ const identities = [
   { key: "BOARD_SECRETARY", uid: "zz-document-e2e-" + RUN_ID + "-board-secretary", email: "zz-document-e2e-" + RUN_ID + "-board-secretary@example.invalid", role: "Board Secretary", admin: false },
   { key: "FINANCE_OFFICER", uid: "zz-document-e2e-" + RUN_ID + "-finance-officer", email: "zz-document-e2e-" + RUN_ID + "-finance-officer@example.invalid", role: "Finance Officer", admin: false },
   { key: "GOVERNANCE_REQUESTER", uid: "zz-document-e2e-" + RUN_ID + "-governance-requester", email: "zz-document-e2e-" + RUN_ID + "-governance-requester@example.invalid", role: "Programme Officer", admin: false },
-  { key: "SECOND_DIRECTOR", uid: "zz-document-e2e-" + RUN_ID + "-second-director", email: "zz-document-e2e-" + RUN_ID + "-second-director@example.invalid", role: "Director Internal Oversight", seniorityRank: 1, admin: false }
+  { key: "SECOND_DIRECTOR", uid: "zz-document-e2e-" + RUN_ID + "-second-director", email: "zz-document-e2e-" + RUN_ID + "-second-director@example.invalid", role: "Director Internal Oversight", seniorityRank: 1, admin: false },
+  { key: "THIRD_DIRECTOR", uid: "zz-document-e2e-" + RUN_ID + "-third-director", email: "zz-document-e2e-" + RUN_ID + "-third-director@example.invalid", role: "Director Finance & Administration", seniorityRank: 2, admin: false }
 ];
 
 function fixtureData(identity) {
