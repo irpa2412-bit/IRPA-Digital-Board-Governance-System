@@ -77,6 +77,7 @@ export function documentAuthorizedRolesForType(type){
  return [];
 }
 export function documentReadRolesForType(type){
+ if(type==="CASH_RECEIPT")return [...IRPA_CASH_RECEIPT_RECONCILER_ROLES];
  const scope=IRPA_DOCUMENT_TYPES[type]?.issueScope;
  const roles=documentAuthorizedRolesForType(type);
  if(scope==="PROCUREMENT"||scope==="PROCUREMENT_APPROVER")return [...new Set([...roles,...PROCUREMENT_AUTHORITY_ROLES,...FINANCE_AUTHORITY_ROLES])];
