@@ -155,6 +155,20 @@ export function createDocumentGovernanceRouter(deps){
     for(const item of rightsRecords.filter(r=>r.testRunId===runId))await store.delete("documentRequestRights",item.id);
     return json(200,{ok:true,cleanedRequests:requests.filter(r=>r.testRunId===runId).length,cleanedAuditEvents:audits.filter(r=>r.testRunId===runId).length,cleanedRights:rightsRecords.filter(r=>r.testRunId===runId).length});
    }
+   if(pathname==="/api/document-governance/inbox"&&(request.method==="GET"||request.method==="POST")){
+    const profile=await profileForUid(actor.uid,env,deps);
+    const authorised=actor.claims.firebaseClaims?.admin===true||edRole(actor.authorityRole)||actor.authorityRole.toLowerCase().includes("director")||profile?.profile?.documentGovernanceAuthoriser===true||profile?.profile?.canAuthoriseDocuments===true;
+    if(!authorised)fail(403,"The Document Governance inbox is restricted to authorised officers.","INBOX_FORBIDDEN");
+    const records=await store.list("documentGovernanceRequests");
+    const visible=records.filter(record=>record.assigneeUid===actor.uid||(edRole(actor.authorityRole)&&record.status==="REQUESTED"&&!record.assigneeUid));
+    const requests=visible.map(({audit,...record})=>({...record,auditCount:audit?.length||0}));
+    const notifications=visible.map(record=>{
+     const latest=(record.audit||[]).slice(-1)[0]||{};
+     const kind=record.status==="REQUESTED"&&!record.assigneeUid?"NEW_REQUEST":record.status==="ASSIGNED"?"TASK_ASSIGNED":String(latest.action||"REQUEST_UPDATE");
+     return {id:record.id+":"+kind,requestId:record.id,kind,title:kind==="NEW_REQUEST"?"New document request":kind==="TASK_ASSIGNED"?"Action required: assigned request":"Document request update",message:record.type+" · "+record.id,createdAt:latest.at||record.updatedAt||record.createdAt,status:record.status};
+    }).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+    return json(200,{ok:true,requests,notifications,summary:{total:requests.length,new:requests.filter(r=>r.status==="REQUESTED"&&!r.assigneeUid).length,pending:requests.filter(r=>r.status==="ASSIGNED").length}});
+   }
    if(pathname==="/api/document-governance/my-tasks"&&request.method==="GET"){
     const records=await store.list("documentGovernanceRequests");
     return json(200,{ok:true,tasks:records.filter(r=>r.assigneeUid===actor.uid&&r.status==="ASSIGNED").map(({audit,...r})=>({...r,auditCount:audit?.length||0}))});
