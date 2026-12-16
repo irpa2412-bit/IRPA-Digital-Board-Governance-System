@@ -39,3 +39,10 @@ test("only the assigned officer using the assigned authority role may decide",()
  assert.throws(()=>decideDocumentRequest(r,{actor:{uid:"ed-1",authorityRole:"Finance Officer"},decision:"APPROVED",clock}),{code:"DOCUMENT_ASSIGNEE_ROLE_MISMATCH"});
  assert.equal(decideDocumentRequest(r,{actor:ed,decision:"APPROVED",clock}).status,"APPROVED");
 });
+
+test("approval by a user other than the persisted assignee cannot authorise issue",()=>{
+ let r=assignDocumentRequest(requested(),{actor:requester,assignee:ed,clock});
+ r=decideDocumentRequest(r,{actor:ed,decision:"APPROVED",clock});
+ assert.equal(assertDocumentIssueAllowed("PAYMENT_VOUCHER",r),true);
+ assert.throws(()=>assertDocumentIssueAllowed("PAYMENT_VOUCHER",{...r,assigneeUid:"another-officer"}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
+});
