@@ -106,10 +106,11 @@ test("production E2E limits cleanup to explicit canary document IDs",async()=>{
  assert.match(source,/amountInWords/);
 });
 
-test("14-document accounting is 13 API issue types plus DOCUMENT_REGISTER through the UI and Worker governance scope",async()=>{
+test("14-document accounting covers 13 API issue types, 12 live canaries, Cash Receipt evidence guard and DOCUMENT_REGISTER",async()=>{
  const suiteText=await readFile(suite,"utf8");
  assert.match(suiteText,/apiIssuedTypes/);
- assert.match(suiteText,/registered:14,apiIssued:13,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14/);
+ assert.match(suiteText,/registered:14,apiIssued:13,liveIssueCanaries:12,protectedEvidenceTypes:\["CASH_RECEIPT"\],uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14/);
+ assert.match(suiteText,/CASH_RECEIPT_EVIDENCE_REQUIRED/);
  assert.match(suiteText,/Issue an IRPA Document/);
  assert.match(suiteText,/DOCUMENT_REGISTER/);
  const types=await readFile(fileURLToPath(new URL("../../src/documents/irpaDocumentTypes.mjs",import.meta.url)),"utf8");
