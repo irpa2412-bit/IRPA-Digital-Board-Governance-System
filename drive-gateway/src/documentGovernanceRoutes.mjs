@@ -45,7 +45,9 @@ async function profileForUid(uid,env,deps){
 async function sendNotice(env,deps,record,profile,subject,text){
  const to=profile?.emailAddress||profile?.email;
  if(!to||record?.testRunId||!deps.sendNotification)return false;
- try{await deps.sendNotification(env,{to,subject,text});return true;}catch{return false;}
+ const origin=String(env?.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,"");
+ const taskUrl=origin+"/?documentGovernanceRequest="+encodeURIComponent(record.id);
+ try{await deps.sendNotification(env,{to,subject,text:text+"\n\nOpen the tracked IRPA-DBGS task: "+taskUrl});return true;}catch{return false;}
 }
 async function persist(store,record){
  const previous=await store.get("documentGovernanceRequests",record.id);
