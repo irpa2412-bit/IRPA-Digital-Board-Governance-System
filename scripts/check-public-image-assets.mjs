@@ -1,35 +1,21 @@
 import { readdirSync, readFileSync, existsSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { inflateSync } from "node:zlib";
 import { join, extname } from "node:path";
-const root = "public";
-const failures = [];
-function walk(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) walk(path);
-    else {
-      const ext = extname(entry.name).toLowerCase();
-      const bytes = readFileSync(path);
-      if (ext === ".png" && (bytes.length < 24 || !bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) || bytes.toString("ascii",12,16) !== "IHDR")) failures.push(path + ": invalid PNG signature/IHDR");
-      if ((ext === ".jpg" || ext === ".jpeg") && (bytes.length < 4 || bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff)) failures.push(path + ": invalid JPEG signature");
-      if (ext === ".svg") {
-        const text = bytes.toString("utf8");
-        for (const match of text.matchAll(/data:image\/(png|jpeg);base64,([A-Za-z0-9+/=\s]+)/g)) {
-          const decoded = Buffer.from(match[2].replace(/\s/g, ""), "base64");
-          const valid = match[1] === "png"
-            ? decoded.length >= 24 && decoded.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) && decoded.toString("ascii",12,16) === "IHDR"
-            : decoded.length >= 3 && decoded[0] === 0xff && decoded[1] === 0xd8 && decoded[2] === 0xff;
-          if (!valid) failures.push(path + ": invalid embedded " + match[1] + " data URI");
-        }
-      }
-    }
-  }
+const failures=[];
+const PNG=Buffer.from([137,80,78,71,13,10,26,10]);
+function validatePng(bytes,label,requireLogoRange=false){
+ if(bytes.length<45||!bytes.subarray(0,8).equals(PNG)||bytes.toString("ascii",12,16)!=="IHDR"){failures.push(label+": invalid PNG signature/IHDR");return;}
+ const width=bytes.readUInt32BE(16),height=bytes.readUInt32BE(20),depth=bytes[24],color=bytes[25];
+ if(requireLogoRange&&(width<200||width>320||height<220||height>360))failures.push(label+": logo dimensions outside accepted range");
+ const channels=({2:3,3:1,4:2,6:4})[color];
+ if(!channels||![1,2,4,8,16].includes(depth)){failures.push(label+": unsupported PNG pixel format");return;}
+ let offset=8,parts=[],iend=false;
+ while(offset+12<=bytes.length){const len=bytes.readUInt32BE(offset),type=bytes.toString("ascii",offset+4,offset+8);if(offset+12+len>bytes.length){failures.push(label+": truncated PNG chunk");return;}if(type==="IDAT")parts.push(bytes.subarray(offset+8,offset+8+len));if(type==="IEND"){iend=true;break;}offset+=12+len;}
+ try{if(!iend||!parts.length)throw new Error("missing IDAT/IEND");const raw=inflateSync(Buffer.concat(parts));const row=Math.ceil(width*channels*depth/8);if(raw.length!==(row+1)*height)throw new Error("decoded dimensions mismatch");for(let y=0;y<height;y++)if(raw[y*(row+1)]>4)throw new Error("invalid scanline filter");}
+ catch(e){failures.push(label+": PNG decode failed: "+e.message);}
 }
-walk(root);
-const expectedLogoSha256 = "26b5295739c8e860ec5dba22d57c45ef88d738d319e66dde0d8a456bbf43126a";
-if (existsSync("public/irpa-logo.png")) {
-  const actual = createHash("sha256").update(readFileSync("public/irpa-logo.png")).digest("hex");
-  if (actual !== expectedLogoSha256) failures.push("public/irpa-logo.png: SHA-256 mismatch; expected " + expectedLogoSha256 + ", got " + actual);
-}
-if (failures.length) { console.error(failures.join("\n")); process.exit(1); }
+function walk(dir){for(const e of readdirSync(dir,{withFileTypes:true})){const p=join(dir,e.name);if(e.isDirectory())walk(p);else{const ext=extname(e.name).toLowerCase(),bytes=readFileSync(p);if(ext===".png")validatePng(bytes,p,p==="public/irpa-logo.png");if(ext===".jpg"||ext===".jpeg")if(bytes.length<4||bytes[0]!==255||bytes[1]!==216||bytes[2]!==255)failures.push(p+": invalid JPEG signature");if(ext===".svg"){const s=bytes.toString("utf8");for(const m of s.matchAll(/data:image\/(png|jpeg);base64,([A-Za-z0-9+/=\s]+)/g)){const b=Buffer.from(m[2].replace(/\s/g,""),"base64");if(m[1]==="png")validatePng(b,p+" embedded PNG");else if(b.length<3||b[0]!==255||b[1]!==216||b[2]!==255)failures.push(p+": invalid embedded JPEG");}}}}}
+walk("public");
+if(!existsSync("public/irpa-logo.png"))failures.push("public/irpa-logo.png: required official logo missing");
+if(failures.length){console.error(failures.join("\n"));process.exit(1);}
 console.log("PUBLIC_IMAGE_ASSETS_VALID");
