@@ -117,9 +117,10 @@ test("ED requester routing fails closed only when no eligible director exists an
 });
 test("withdrawal is blocked before 14 days and injectable clock permits reassignment after 14 days",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-3",{rights:{PAYMENT_VOUCHER:true}});
- const created=await x.call("/api/document-governance/requests","employee-3","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER"});
+ const created=await x.call("/api/document-governance/requests","employee-3","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"director-2"});
+ assert.equal(created.status,201);
+ assert.equal(created.body.request.assigneeUid,"director-2");
  const id=created.body.request.id;
- await x.call("/api/document-governance/requests/"+id+"/assign","employee-3","Programme Officer","POST",{assigneeUid:"director-2"});
  const early=await x.call("/api/document-governance/requests/"+id+"/withdraw","employee-3","Programme Officer","POST",{nextAssigneeUid:"director-1"});
  assert.equal(early.status,409);assert.equal(early.body.code,"WITHDRAWAL_TOO_EARLY");
  x.setNow(T+14*24*60*60*1000);
