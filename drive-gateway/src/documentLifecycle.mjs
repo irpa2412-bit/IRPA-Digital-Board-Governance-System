@@ -1,5 +1,5 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_OTHER_INCOME_CATEGORIES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { assertDocumentIssueAllowed, assertCashReceiptIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -457,6 +457,44 @@ export function createDocumentLifecycleRouter(deps) {
       if(stampResult)Object.assign(patch,{officialStampApplied:true,officialStampAppliedByGateway:true,officialStampAppliedAt:nowIso(),officialStampAssetId:stampResult.stampId,officialStampSha256:stampResult.stampSha256||document.officialStampSha256});
       await commitDocumentAndAudit(deps,env,claims,documentId,patch,"ISSUED_PDF_ATTACHED",{reference:document.reference,sha256:hash,fileId:uploaded.id,officialStampApplied:Boolean(stampResult)});
       return deps.json({ok:true,documentId,fileId:uploaded.id,sha256:hash,fileName:patch.fileName,status:"WORKING",issuanceStatus:"ISSUED",officialStampApplied:Boolean(stampResult)},200,deps.corsHeaders(request));
+    }
+
+    if(pathname==="/api/document-lifecycle/cash-receipt-reconciliation-queue"&&method==="POST"){
+      const authoritySession=typeof deps.getDocumentAuthoritySession==="function"?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+      const expectedRole=clean(authoritySession?.authorityRole);
+      if(!IRPA_CASH_RECEIPT_RECONCILER_ROLES.includes(expectedRole))return deps.json({ok:false,error:"A designated independent Cash Receipt reconciliation authority is required.",code:"CASH_RECEIPT_RECONCILER_REQUIRED"},403,deps.corsHeaders(request));
+      const authorityDenied=await requireDocumentAuthority(expectedRole,"RECONCILE","CASH_RECEIPT");
+      if(authorityDenied)return authorityDenied;
+      const documents=await listIssuedRegisterRecords(deps,env);
+      const queue=documents.filter(document=>clean(document.documentType)==="CASH_RECEIPT"&&
+        clean(document.reconciliationStatus)==="PENDING"&&document.officialStampApplied===true&&
+        clean(document.issuerUid)!==clean(identity.uid)).map(document=>({
+          documentId:document.documentId,reference:document.reference,issuedAt:document.issuedAt,
+          payer:document.payer,amount:document.amount,currency:document.currency,
+          incomeCategory:document.incomeCategory,sourceReference:document.sourceReference,
+          issuerUid:document.issuerUid,issuerAuthorityRole:document.issuerAuthorityRole,
+          evidenceReference:document.evidenceReference,reconciliationStatus:document.reconciliationStatus
+        }));
+      return deps.json({ok:true,documents:queue},200,deps.corsHeaders(request));
+    }
+
+    if(pathname==="/api/document-lifecycle/reconcile-cash-receipt"&&method==="POST"){
+      const data=await request.json(),documentId=cleanId(data.documentId),note=clean(data.note);
+      if(!documentId)return deps.json({ok:false,error:"Cash Receipt document ID is required."},400,deps.corsHeaders(request));
+      if(!note)return deps.json({ok:false,error:"A reconciliation note is required."},400,deps.corsHeaders(request));
+      const document=await getPlainDocument(deps,env,claims,documentId);
+      if(!document||clean(document.documentType)!=="CASH_RECEIPT")return deps.json({ok:false,error:"Cash Receipt was not found."},404,deps.corsHeaders(request));
+      if(clean(document.issuerUid)===clean(identity.uid))return deps.json({ok:false,error:"The issuer cannot reconcile their own Cash Receipt.",code:"CASH_RECEIPT_SELF_RECONCILIATION_FORBIDDEN"},403,deps.corsHeaders(request));
+      if(clean(document.issuanceStatus)!=="ISSUED"||document.officialStampApplied!==true)return deps.json({ok:false,error:"Only a Gateway-stamped, issued Cash Receipt can be reconciled.",code:"CASH_RECEIPT_NOT_READY_FOR_RECONCILIATION"},409,deps.corsHeaders(request));
+      if(clean(document.reconciliationStatus)!=="PENDING")return deps.json({ok:false,error:"This Cash Receipt is not pending reconciliation.",code:"CASH_RECEIPT_RECONCILIATION_ALREADY_FINAL"},409,deps.corsHeaders(request));
+      const authoritySession=typeof deps.getDocumentAuthoritySession==="function"?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+      const expectedRole=clean(authoritySession?.authorityRole);
+      if(!IRPA_CASH_RECEIPT_RECONCILER_ROLES.includes(expectedRole))return deps.json({ok:false,error:"A designated independent Cash Receipt reconciliation authority is required.",code:"CASH_RECEIPT_RECONCILER_REQUIRED"},403,deps.corsHeaders(request));
+      const authorityDenied=await requireDocumentAuthority(expectedRole,"RECONCILE","CASH_RECEIPT");
+      if(authorityDenied)return authorityDenied;
+      const patch={reconciliationStatus:"RECONCILED",reconciledByUid:identity.uid,reconciledByRole:expectedRole,reconciledAt:nowIso(),reconciliationNote:note};
+      await commitDocumentAndAudit(deps,env,claims,documentId,patch,"CASH_RECEIPT_RECONCILED",{reference:document.reference,reconciledByUid:identity.uid,reconciledByRole:expectedRole});
+      return deps.json({ok:true,documentId,reference:document.reference,reconciliationStatus:"RECONCILED",reconciledAt:patch.reconciledAt},200,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/list"&&method==="POST"){
