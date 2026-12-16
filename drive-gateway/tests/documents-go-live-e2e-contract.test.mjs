@@ -118,8 +118,8 @@ test("14-document accounting covers 13 API issue types, 12 live canaries, Cash R
  const worker=await readFile(fileURLToPath(new URL("../src/documentLifecycle.mjs",import.meta.url)),"utf8");
  assert.match(worker,/IRPA_DOCUMENT_TYPES\[type\]/);
  assert.match(worker,/documentIssueAllowed\(identity,authoritySession,type\)/);
- assert.match(worker,/type==="PURCHASE_ORDER"\\s*\\?purchaseOrderReleaseAllowed\\(identity,authoritySession\\):documentIssueAllowed\\(identity,authoritySession,type\\)/);
- assert.match(worker,/Only an authority permitted to issue this document type may issue DOC-\\*\\-CANARY-\\* records/);
+ assert.match(worker,/type==="PURCHASE_ORDER"\s*\?purchaseOrderReleaseAllowed\(identity,authoritySession\):documentIssueAllowed\(identity,authoritySession,type\)/);
+ assert.match(worker,/Only an authority permitted to issue this document type may issue DOC-\*-CANARY-\* records/);
  assert.match(worker,/type==="DOCUMENT_REGISTER"\|\|spec\.registration===false/);
  assert.match(worker,/requireDocumentAuthority\(expectedRole,"GOVERNANCE_REGISTER","DOCUMENT_REGISTER"\)/);
  assert.match(worker,/DOCUMENT_REGISTER/);
