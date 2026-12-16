@@ -356,6 +356,55 @@ jobs:
                 throw new Error("FIXTURE_"+action.toUpperCase()+"_VERIFICATION_FAILED_HTTP_"+read.status);
               }
             }
+            const date = new Date().toISOString().slice(0,10);
+            const restricted = await request("/api/shared-documents/upload",token,{
+              fileName:"ZZ-TEST-DOC-RESTRICTED-"+date+".pdf",contentType:"application/pdf",
+              base64:pdf.toString("base64"),title:"Restricted category refusal test",
+              documentType:"Administrative",archiveCategory:"Administrative Documents",
+              classification:"Restricted",fixture:true,environment:"TRIAL"
+            });
+            if (restricted.status !== 403) throw new Error("RESTRICTED_CATEGORY_NOT_REFUSED_HTTP_"+restricted.status);
+            const categoryCases = [
+              {code:"CATEGORY_RESTRICTED",documentType:"Other",archiveCategory:"Administrative Documents",classification:"Restricted"},
+              {code:"CATEGORY_ADMINISTRATOR",documentType:"Administrator",archiveCategory:"Administrator Documents",classification:"Internal"},
+              {code:"CATEGORY_FINANCE",documentType:"Finance",archiveCategory:"Finance Documents",classification:"Internal"},
+              {code:"CATEGORY_PROCUREMENT",documentType:"Procurement",archiveCategory:"Procurement Documents",classification:"Internal"},
+              {code:"CATEGORY_RESEARCH",documentType:"Research Archive",archiveCategory:"Research Documents",classification:"Confidential"}
+            ];
+            const refusalResults = [];
+            for (const item of categoryCases) {
+              const denied = await request("/api/document-lifecycle/upload",token,{
+                fileName:"ZZ-TEST-DOC-"+date+"-"+item.code+".pdf",
+                contentType:"application/pdf",base64:pdf.toString("base64"),
+                title:"Category refusal fixture",...item,fixture:true,recordOrigin:"TRIAL"
+              });
+              if (denied.status !== 403 || denied.result.code !== item.code || !denied.result.requestId) {
+                throw new Error(item.code+"_REFUSAL_MISMATCH_HTTP_"+denied.status+"_CODE_"+String(denied.result.code||"MISSING"));
+              }
+              refusalResults.push({code:item.code,status:denied.status,requestId:denied.result.requestId});
+            }
+            const nonCanaryV2 = await request("/api/shared-documents/upload",nonCanaryToken,{
+              fileName:"ZZ-TEST-DOC-"+date+"-NONCANARY.pdf",contentType:"application/pdf",
+              base64:pdf.toString("base64"),title:"Non-canary route probe",
+              documentType:"Other",archiveCategory:"Administrative Documents",
+              classification:"Internal",fixture:true,environment:"TRIAL"
+            });
+            if (nonCanaryV2.status !== 404 ||
+                nonCanaryV2.result.code !== "SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY") {
+              throw new Error("NONCANARY_V2_ROUTE_NOT_REFUSED_HTTP_"+nonCanaryV2.status);
+            }
+            const nonCanaryLegacy = await request("/api/document-lifecycle/upload",nonCanaryToken,{
+              fileName:"ZZ-TEST-DOC-"+date+"-NONCANARY-LEGACY.pdf",
+              contentType:"application/pdf",base64:pdf.toString("base64"),
+              title:"Non-canary legacy route refusal probe",documentType:"Research Archive",
+              archiveCategory:"Research Documents",classification:"Confidential",
+              fixture:true,recordOrigin:"TRIAL"
+            });
+            if (nonCanaryLegacy.status !== 403 ||
+                nonCanaryLegacy.result.code !== "CATEGORY_RESEARCH" ||
+                !nonCanaryLegacy.result.requestId) {
+              throw new Error("NONCANARY_LEGACY_ROUTE_MISMATCH_HTTP_"+nonCanaryLegacy.status);
+            }
             const nonCanaryRead = await request("/api/shared-documents/open",nonCanaryToken,{documentId});
             if (nonCanaryRead.status !== 404 ||
                 nonCanaryRead.result.code !== "SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY") {
@@ -366,6 +415,10 @@ jobs:
               "- Result: PASS",
               "- Stable TRIAL fixture: "+(existing?"reused":"created once; will be reused on later runs"),
               "- Fixture list/open/download: PASS",
+              "- Shared-route restricted refusal: PASS (HTTP "+restricted.status+")",
+              ...refusalResults.map(item=>"- "+item.code+": PASS (HTTP "+item.status+", request "+item.requestId+")"),
+              "- Non-canary V2 upload refusal: PASS (HTTP "+nonCanaryV2.status+", SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY)",
+              "- Non-canary legacy lifecycle route: PASS (HTTP "+nonCanaryLegacy.status+", CATEGORY_RESEARCH, request "+nonCanaryLegacy.result.requestId+")",
               "- Non-canary read refusal: PASS (HTTP "+nonCanaryRead.status+")",
               "- Fixture upload HTTP: "+upload.status,
               "- Fixture request ID: "+upload.result.requestId,
