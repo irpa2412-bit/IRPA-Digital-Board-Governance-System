@@ -40,17 +40,8 @@ async function renderLetterheadPdf({spec,fields,issued}){
  const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
  const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42);
  const letterheadBytes=await loadLetterheadPng();
- if(letterheadBytes){
-  const letterheadImage=await pdf.embedPng(letterheadBytes);
-  page.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
- }else{
-  // Image assets are decorative: a text-only institutional header must never block PDF archival.
-  page.drawText("IMPROVEMENT OF RANGELAND",{x:mm(25),y:mm(276),size:16,font:bold,color:rgb(.09,.39,.22)});
-  page.drawText("IN PASTORAL AREAS (IRPA)",{x:mm(25),y:mm(268),size:16,font:bold,color:rgb(.09,.39,.22)});
-  page.drawText("Sokoine Road, House No. 1, Longido, Arusha, Tanzania",{x:mm(25),y:mm(260),size:8,font:regular,color:muted});
-  page.drawText("irpa.or.tz  |  info@irpa.or.tz  |  +255 784 777 760",{x:mm(25),y:mm(255),size:8,font:regular,color:muted});
-  page.drawLine({start:{x:mm(25),y:mm(251)},end:{x:mm(185),y:mm(251)},thickness:1,color:rgb(.09,.39,.22)});
- }
+ const letterheadImage=await pdf.embedPng(letterheadBytes);
+ page.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
  page.drawText(spec.label.toUpperCase(),{x:mm(25),y:mm(242),size:14,font:bold,color:ink});
  page.drawText("Reference: "+issued.reference,{x:mm(25),y:mm(232),size:9,font:bold,color:ink});
  page.drawText("Date issued: "+new Date(issued.issuedAt||Date.now()).toLocaleDateString("en-GB"),{x:mm(25),y:mm(225),size:9,font:regular,color:muted});
