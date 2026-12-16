@@ -13,6 +13,7 @@ const directorRank=role=>{
  return ranks.find(([needle])=>s.includes(needle))?.[1]??999;
 };
 function fail(status,message,code){const e=new Error(message);e.status=status;e.code=code;throw e;}
+const routeClock=deps=>deps.clock||Date.now;
 async function actorFor(request,env,deps){
  const claims=await deps.authenticateFirebaseRequest(request,env);
  const uid=clean(claims?.user_id);if(!uid)fail(401,"Authentication required.","AUTH_REQUIRED");
@@ -97,7 +98,7 @@ export function createDocumentGovernanceRouter(deps){
    if(pathname==="/api/document-governance/requests"&&request.method==="POST"){
     const rights=await store.get("documentRequestRights",actor.uid);
     const profile={active:true,documentRequestRights:rights?.rights||{}};
-    const record=createDocumentRequest({id:crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{}});
+    const record=createDocumentRequest({id:crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{},clock:routeClock(deps)});
     await createRecord(store,record);
     const candidates=[];
     for(const candidateUid of (Array.isArray(body.candidateUids)?body.candidateUids:[]).slice(0,30)){
@@ -109,7 +110,7 @@ export function createDocumentGovernanceRouter(deps){
     if(edRole(actor.authorityRole)){
      candidates.sort((a,b)=>a.seniorityRank-b.seniorityRank);
      const selected=candidates[0];if(!selected)fail(409,"No second-most-senior available director could be verified.","ED_REQUEST_NO_ASSIGNEE");
-     const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selected});
+     const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selected,clock:routeClock(deps)});
      await persist(store,assigned,actor,"ASSIGNED");
      return json(201,{ok:true,request:assigned,autoAssigned:true});
     }
@@ -141,24 +142,24 @@ export function createDocumentGovernanceRouter(deps){
     const candidate=await profileForUid(clean(body.assigneeUid),env,deps);
     if(!candidate?.active||boardSecretary(candidate.authorityRole))fail(403,"The selected assignee is not an active authorised officer.","INVALID_ASSIGNEE");
     
-    const next=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:actor.claims.firebaseClaims?.admin||edRole(actor.authorityRole)||actor.uid===record.requesterUid},assignee:{...candidate,authorised:true}});
+    const next=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:actor.claims.firebaseClaims?.admin||edRole(actor.authorityRole)||actor.uid===record.requesterUid},assignee:{...candidate,authorised:true},clock:routeClock(deps)});
     await persist(store,next,actor,"ASSIGNED");
     if(candidate.profile?.emailAddress&&deps.sendNotification)await deps.sendNotification(env,{to:candidate.profile.emailAddress,subject:"IRPA Document Governance task assigned",text:"A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+"."});
     return json(200,{ok:true,request:next});
    }
    if(action==="approve"||action==="reject"){
     if(request.method!=="POST")return json(405,{ok:false,error:"Method not allowed."});
-    const next=decideDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},decision:action==="approve"?"APPROVED":"REJECTED",reason:body.reason||""});
+    const next=decideDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},decision:action==="approve"?"APPROVED":"REJECTED",reason:body.reason||"",clock:routeClock(deps)});
     await persist(store,next,actor,next.status);return json(200,{ok:true,request:next});
    }
    if(action==="remind"&&request.method==="POST"){
-    const next=recordDocumentReminder(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole}});await persist(store,next,actor,"REMINDER_SENT");return json(200,{ok:true,request:next});
+    const next=recordDocumentReminder(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},clock:routeClock(deps)});await persist(store,next,actor,"REMINDER_SENT");return json(200,{ok:true,request:next});
    }
    if(action==="appeal"&&request.method==="POST"){
     const authority=await profileForUid(clean(body.authorityUid),env,deps);
     if(!authority?.active||boardSecretary(authority.authorityRole))fail(403,"Choose an active authorised officer for the appeal.","INVALID_APPEAL_AUTHORITY");
     
-    const next=recordDocumentEmergencyAppeal(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},authority:{...authority,authorised:true},reason:body.reason||""});
+    const next=recordDocumentEmergencyAppeal(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},authority:{...authority,authorised:true},reason:body.reason||"",clock:routeClock(deps)});
     await persist(store,next,actor,"EMERGENCY_APPEAL");
     if(authority.profile?.emailAddress&&deps.sendNotification)await deps.sendNotification(env,{to:authority.profile.emailAddress,subject:"IRPA Document Governance emergency appeal",text:"An emergency appeal has been directed to you. Request ID: "+record.id+"; reason: "+String(body.reason||"").slice(0,1000)});
     return json(200,{ok:true,request:next});
@@ -167,7 +168,7 @@ export function createDocumentGovernanceRouter(deps){
     const nextAssignee=await profileForUid(clean(body.nextAssigneeUid),env,deps);
     if(!nextAssignee?.active||boardSecretary(nextAssignee.authorityRole))fail(403,"Choose an active authorised officer for reassignment.","INVALID_ASSIGNEE");
     
-    const next=withdrawAndReassignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},nextAssignee:{...nextAssignee,authorised:true}});
+    const next=withdrawAndReassignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},nextAssignee:{...nextAssignee,authorised:true},clock:routeClock(deps)});
     await persist(store,next,actor,"WITHDRAWN_AND_REASSIGNED");return json(200,{ok:true,request:next});
    }
    return json(405,{ok:false,error:"Method not allowed."});
