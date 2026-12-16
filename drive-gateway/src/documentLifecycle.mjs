@@ -287,6 +287,14 @@ export function createDocumentLifecycleRouter(deps) {
         if(value===undefined||value===null||String(value).trim()==="")return deps.json({ok:false,error:"Required field missing: "+key},400,deps.corsHeaders(request));
         fields[key]=typeof value==="string"?value.trim():value;
       }
+      if(governanceRequest){
+        for(const key of spec.fields){
+          const approvedValue=governanceRequest.details?.[key];
+          const submittedValue=fields[key];
+          const normalise=value=>Array.isArray(value)?value.map(item=>String(item).trim()).join("\\n"):String(value??"").trim();
+          if(normalise(approvedValue)!==normalise(submittedValue))return deps.json({ok:false,error:"The submitted document fields differ from the authorisation request. Create a new request for changed details.",code:"DOCUMENT_REQUEST_DETAILS_MISMATCH"},409,deps.corsHeaders(request));
+        }
+      }
       if(type==="CASH_RECEIPT"){
         const category=clean(fields.incomeCategory);
         if(!IRPA_OTHER_INCOME_CATEGORIES.some(item=>item.value===category))return deps.json({ok:false,error:"Select a valid non-donor Other Income category.",code:"CASH_RECEIPT_INCOME_CATEGORY_REQUIRED"},400,deps.corsHeaders(request));
