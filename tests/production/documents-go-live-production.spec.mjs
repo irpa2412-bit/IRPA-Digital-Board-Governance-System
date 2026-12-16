@@ -180,6 +180,50 @@ test("production E2E: 12 issued document types plus Document Register, role acce
  await captureRoleMenu(board,"board-secretary","Board Secretary",boardSession);
  const created=[];
  try{
+  const healthResponse=await request.get(GATEWAY_URL+"/health");
+  const health=await healthResponse.json();expect(health.documentGovernanceEnforced).toBe(false);
+  const testRunId=RUN,requesterProfileUid="zz-document-e2e-"+RUN+"-governance-requester",secondDirectorProfileUid="zz-document-e2e-"+RUN+"-second-director",edProfileUid="zz-document-e2e-"+RUN+"-ed";
+  for(const uid of [requesterProfileUid,edProfileUid]){
+   const rights=await put(request,"/api/document-governance/rights",ed.token,edSession,{uid,testRunId,rights:{PAYMENT_VOUCHER:true,INVOICE:true,CASH_RECEIPT:true,PURCHASE_ORDER:true}});
+   expect(rights.status,JSON.stringify(rights.body)).toBe(200);
+  }
+  const requestResult=await post(request,"/api/document-governance/requests",governanceRequester.token,requesterSession,{documentType:"PAYMENT_VOUCHER",testRunId});
+  expect(requestResult.status,JSON.stringify(requestResult.body)).toBe(201);
+  const requestId=requestResult.body.request.id;
+  expect((await post(request,"/api/document-governance/requests/"+requestId+"/assign",governanceRequester.token,requesterSession,{assigneeUid:edProfileUid})).status).toBe(200);
+  const selfApproval=await post(request,"/api/document-governance/requests/"+requestId+"/approve",governanceRequester.token,requesterSession,{});
+  expect(selfApproval.status).toBe(403);
+  const approved=await post(request,"/api/document-governance/requests/"+requestId+"/approve",ed.token,edSession,{});
+  expect(approved.status).toBe(200);
+  const governanceDocId=canaryId("GOVERNANCE-PV");
+  const governanceIssue=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{documentType:"PAYMENT_VOUCHER",fields:valuesFor("PAYMENT_VOUCHER",{}),canaryDocumentId:governanceDocId,governanceRequestId:requestId});
+  expect(governanceIssue.status,JSON.stringify(governanceIssue.body)).toBe(201);created.push(governanceDocId);
+  const issuedTimelineResponse=await request.get(GATEWAY_URL+"/api/document-governance/requests/"+requestId+"/timeline",{headers:{Authorization:"Bearer "+governanceRequester.token,"x-irpa-access-session":requesterSession}});
+  expect((await issuedTimelineResponse.json()).request.status).toBe("ISSUED");
+  const rejectedRequest=await post(request,"/api/document-governance/requests",governanceRequester.token,requesterSession,{documentType:"INVOICE",testRunId});
+  const rejectedId=rejectedRequest.body.request.id;
+  expect((await post(request,"/api/document-governance/requests/"+rejectedId+"/assign",governanceRequester.token,requesterSession,{assigneeUid:edProfileUid})).status).toBe(200);
+  const rejected=await post(request,"/api/document-governance/requests/"+rejectedId+"/reject",ed.token,edSession,{reason:"Canary rejection reason"});
+  expect(rejected.status).toBe(200);expect(rejected.body.request.decisionReason).toBe("Canary rejection reason");
+  const boardDenied=await post(request,"/api/document-governance/requests",board.token,boardSession,{documentType:"PAYMENT_VOUCHER",testRunId});
+  expect(boardDenied.status).toBe(403);
+  const waiting=await post(request,"/api/document-governance/requests",governanceRequester.token,requesterSession,{documentType:"CASH_RECEIPT",testRunId});
+  const waitingId=waiting.body.request.id;
+  expect((await post(request,"/api/document-governance/requests/"+waitingId+"/assign",governanceRequester.token,requesterSession,{assigneeUid:secondDirectorProfileUid})).status).toBe(200);
+  const earlyWithdraw=await post(request,"/api/document-governance/requests/"+waitingId+"/withdraw",governanceRequester.token,requesterSession,{nextAssigneeUid:edProfileUid});
+  expect(earlyWithdraw.status).toBe(409);
+  expect((await post(request,"/api/document-governance/requests/"+waitingId+"/remind",governanceRequester.token,requesterSession,{})).status).toBe(200);
+  expect((await post(request,"/api/document-governance/requests/"+waitingId+"/appeal",governanceRequester.token,requesterSession,{authorityUid:edProfileUid,reason:"Emergency deadline test"})).status).toBe(200);
+  const waitingTimelineResponse=await request.get(GATEWAY_URL+"/api/document-governance/requests/"+waitingId+"/timeline",{headers:{Authorization:"Bearer "+governanceRequester.token,"x-irpa-access-session":requesterSession}});
+  const waitingTimeline=await waitingTimelineResponse.json();
+  expect(waitingTimeline.request.audit.map(item=>item.action)).toEqual(expect.arrayContaining(["REMINDER_SENT","EMERGENCY_APPEAL"]));
+  const edRequest=await post(request,"/api/document-governance/requests",ed.token,edSession,{documentType:"PURCHASE_ORDER",testRunId,candidateUids:[secondDirectorProfileUid]});
+  expect(edRequest.status,JSON.stringify(edRequest.body)).toBe(201);
+  expect(edRequest.body.autoAssigned).toBe(true);expect(edRequest.body.request.assigneeUid).toBe(secondDirectorProfileUid);
+  const directTier3Id=canaryId("GOVERNANCE-GRN");
+  const directTier3=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{documentType:"GOODS_SERVICES_RECEIVED_NOTE",fields:valuesFor("GOODS_SERVICES_RECEIVED_NOTE",{}),canaryDocumentId:directTier3Id});
+  expect(directTier3.status,JSON.stringify(directTier3.body)).toBe(201);created.push(directTier3Id);
+  console.log("DOCUMENT_GOVERNANCE_SCENARIOS_RESULT="+JSON.stringify({requestToApprovalAndIssue:governanceIssue.status,rejection:rejected.body.request.status,selfApprovalDenied:selfApproval.status===403,boardSecretaryDenied:boardDenied.status===403,withdrawalBlocked:earlyWithdraw.status===409,reminderAndAppealRecorded:true,edAutoAssignee:edRequest.body.request.assigneeUid,tier3Direct:directTier3.status}));
   const renderedLetterhead=await ed.page.evaluate(async()=>{
    const image=new Image();image.src="/assets/letterhead.svg";await image.decode();
    const canvas=document.createElement("canvas");canvas.width=1588;canvas.height=2246;
