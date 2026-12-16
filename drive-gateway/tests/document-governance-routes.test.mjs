@@ -84,7 +84,7 @@ test("rejection requires reason; reminders and emergency appeals are persisted a
  const timeline=await x.call("/api/document-governance/requests/"+id+"/timeline","employee-2","Programme Officer");
  assert.deepEqual(timeline.body.request.audit.slice(-2).map(e=>e.action),["REMINDER_SENT","EMERGENCY_APPEAL"]);
 });
-test("ED requester auto-routes to the most senior available director and not to self",async()=>{
+test("ED requester auto-routes to the second-most-senior available director and not to self",async()=>{
  const x=setup();await x.store.create("documentRequestRights","ed-1",{rights:{PURCHASE_ORDER:true}});
  const result=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER",candidateUids:["director-2","director-1"]});
  assert.equal(result.status,201);assert.equal(result.body.autoAssigned,true);assert.equal(result.body.request.assigneeUid,"director-1");
