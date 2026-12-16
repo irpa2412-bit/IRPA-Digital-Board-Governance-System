@@ -103,7 +103,7 @@ test("parallel issuance requests allocate distinct sequential references under a
  assert.equal(committed,2);
 });
 
-test("supplier and donor invoices share one atomic INV reference sequence",async()=>{
+test("supplier and legacy invoice records share one atomic INV reference sequence",async()=>{
  let sequence=0,exists=false,updateTime=null,reads=0;
  const counterNames=[];
  const fetchImpl=async(url,options={})=>{
@@ -134,7 +134,7 @@ test("supplier and donor invoices share one atomic INV reference sequence",async
   type:"INVOICE",year:2026,fields:{title:"Supplier Invoice"},ownerUid:"supplier-1",portal:"Finance Portfolio"
  },options);
  const donor=await issueIrpaDocumentTransaction(env,{
-  type:"DONOR_INVOICE",year:2026,fields:{title:"Donor Invoice"},ownerUid:"donor-1",portal:"Documents Portal"
+  type:"DONOR_INVOICE",year:2026,fields:{title:"INVOICE"},ownerUid:"donor-1",portal:"Documents Portal"
  },options);
  assert.equal(supplier.reference,"IRPA-INV-2026-000001");
  assert.equal(donor.reference,"IRPA-INV-2026-000002");

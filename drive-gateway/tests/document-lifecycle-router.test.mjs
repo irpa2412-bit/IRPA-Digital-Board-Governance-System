@@ -562,7 +562,7 @@ test("Invoice requires both the matching Purchase Order and Delivery Note",async
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"INVOICE",fields:{date:"2026-12-14",invoiceNumber:"INV-001",supplier:"Supplier",purchaseOrderReference:"IRPA-PO-2026-000001",deliveryNoteReference:"IRPA-DN-2026-000001",description:"Supplies delivered",amount:"100",currency:"TZS",taxAmount:"0",paymentDueDate:"2026-12-30"}}),env);
  assert.equal(response.status,201);
 });
-test("Donor Invoice is separate from supplier Invoice and is issuable by authorized signatories",async()=>{
+test("INVOICE donor record remains issuable by authorized signatories",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Director Finance & Administration"};
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"DONOR_INVOICE",fields:{date:"2026-12-16",donorName:"Example Funder",donorAddress:"Dar es Salaam",grantReference:"GRANT-2026-01",description:"Grant disbursement claim",amount:"1000",currency:"TZS",paymentDueDate:"2026-12-31",bankDetails:"IRPA bank account",paymentDetails:"Bank transfer"}}),env);
