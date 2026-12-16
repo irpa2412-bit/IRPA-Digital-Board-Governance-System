@@ -22,7 +22,7 @@ function makeDeps(state){
     findIrpaDocumentByReference:async(_env,reference)=>state.linkedDocs?.[reference]||(state.linkedDoc?.reference===reference?state.linkedDoc:null),
     issueIrpaDocument:async(_env,input)=>{state.issueInput=input;return {documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(40),issuedAt:"2026-12-14T00:00:00.000Z"};},
     verifyIrpaDocument:async(_env,token)=>token==="a".repeat(40)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"ISSUED"}):null,
-    getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
+    getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance & Administration"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
     resolveActivatedIdentity,
     getFirestoreDocument:async(_env,path)=>{
@@ -30,7 +30,7 @@ function makeDeps(state){
       if(path==="signatureProfiles/profile-owner-1")return state.profileOwner?{fields:{status:{stringValue:state.profileOwnerStatus||"Active"},fixture:{booleanValue:true},recordOrigin:{stringValue:"TRIAL"}}}:null;
       if(path==="adminProfiles/emp-1")return null;
       if(path==="members/emp-1")return null;
-      if(path==="employees/emp-1")return {fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}};
+      if(path==="employees/emp-1")return {fields:{status:{stringValue:"Active"},department:{stringValue:"Finance & Administration"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}};
       if(path==="employees/research-1")return {fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}};
       if(path.startsWith("documents/"))return state.docs[path.split("/").pop()]||null;
       if(path.startsWith("signatureEnvelopes/"))return state.envelopes?.[path.split("/").pop()]?{plain:state.envelopes[path.split("/").pop()]}:null;
@@ -73,6 +73,41 @@ test("restricted upload is denied server-side without restricted permission",asy
   assert.equal(response.status,403);assert.match(await response.text(),/Restricted document upload permission/);
 });
 
+test("Finance Officer may upload only the Cash Receipt evidence canary under verified Finance authority",async()=>{
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/upload",{
+    fileName:"cash-receipt-evidence-canary.pdf",
+    contentType:"application/pdf",
+    base64:btoa("test"),
+    title:"Cash Receipt evidence canary",
+    documentType:"CASH_RECEIPT_EVIDENCE",
+    archiveCategory:"Finance Documents",
+    classification:"Confidential",
+    canaryDocumentId:"DOC-E2E-CANARY-CASH-RECEIPT-EVIDENCE"
+  }),env);
+  assert.equal(response.status,201,await response.clone().text());
+  const result=await response.json();
+  assert.equal(result.documentId,"DOC-E2E-CANARY-CASH-RECEIPT-EVIDENCE");
+  assert.equal(state.writes.some(write=>write.path.startsWith("documents/")),true);
+});
+test("Finance Officer cannot create non-evidence canary fixtures",async()=>{
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/upload",{
+    fileName:"finance-canary.pdf",
+    contentType:"application/pdf",
+    base64:btoa("test"),
+    title:"Finance canary",
+    documentType:"Finance",
+    archiveCategory:"Finance Documents",
+    classification:"Internal",
+    canaryDocumentId:"DOC-E2E-CANARY-FINANCE"
+  }),env);
+  assert.equal(response.status,403);
+  assert.match((await response.json()).error,/Finance Officer may create only CASH_RECEIPT_EVIDENCE canaries/);
+  assert.equal(state.writes.length,0);
+});
 test("active personal signature profile can upload ordinary documents but cannot grant category roles",async()=>{
   const state={docs:{},writes:[],deletedFiles:[],profileOwner:true};
   const router=createDocumentLifecycleRouter(makeDeps(state));
