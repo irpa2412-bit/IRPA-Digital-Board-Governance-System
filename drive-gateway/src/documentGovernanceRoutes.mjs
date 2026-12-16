@@ -42,6 +42,11 @@ async function profileForUid(uid,env,deps){
  const seniorityRank=Number.isSafeInteger(parsedRank)&&parsedRank>0?parsedRank:9999;
  return {uid,profile:p,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank};
 }
+async function sendNotice(env,deps,record,profile,subject,text){
+ const to=profile?.emailAddress||profile?.email;
+ if(!to||record?.testRunId||!deps.sendNotification)return false;
+ try{await deps.sendNotification(env,{to,subject,text});return true;}catch{return false;}
+}
 async function persist(store,record){
  const previous=await store.get("documentGovernanceRequests",record.id);
  if(!previous)fail(404,"Document request was not found.","REQUEST_NOT_FOUND");
@@ -128,9 +133,8 @@ export function createDocumentGovernanceRouter(deps){
     if(selectedDirector){
      const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selectedDirector,clock:routeClock(deps)});
      await persist(store,assigned);
-     const targetEmail=selectedDirector.profile?.emailAddress||selectedDirector.profile?.email;
-     if(targetEmail&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:targetEmail,subject:"IRPA Document Governance task assigned",text:"A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+"."});
-     return json(201,{ok:true,request:assigned,autoAssigned:true});
+     const notificationSent=await sendNotice(env,deps,record,selectedDirector.profile,"IRPA Document Governance task assigned","A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+".");
+     return json(201,{ok:true,request:assigned,autoAssigned:true,notificationSent});
     }
     return json(201,{ok:true,request:record,autoAssigned:false});
    }
@@ -172,8 +176,8 @@ export function createDocumentGovernanceRouter(deps){
     
     const next=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:actor.claims.firebaseClaims?.admin||edRole(actor.authorityRole)||actor.uid===record.requesterUid},assignee:{...candidate,authorised:true},clock:routeClock(deps)});
     await persist(store,next);
-    if((candidate.profile?.emailAddress||candidate.profile?.email)&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:candidate.profile.emailAddress||candidate.profile.email,subject:"IRPA Document Governance task assigned",text:"A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+"."});
-    return json(200,{ok:true,request:next});
+    const notificationSent=await sendNotice(env,deps,record,candidate.profile,"IRPA Document Governance task assigned","A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+".");
+    return json(200,{ok:true,request:next,notificationSent});
    }
    if(action==="approve"||action==="reject"){
     if(request.method!=="POST")return json(405,{ok:false,error:"Method not allowed."});
@@ -183,9 +187,9 @@ export function createDocumentGovernanceRouter(deps){
    }
    if(action==="remind"&&request.method==="POST"){
     const next=recordDocumentReminder(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},clock:routeClock(deps)});await persist(store,next);
-    const assignee=await profileForUid(record.assigneeUid,env,deps),targetEmail=assignee?.profile?.emailAddress||assignee?.profile?.email;
-    if(targetEmail&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:targetEmail,subject:"IRPA Document Governance reminder",text:"A requester has sent a reminder for request "+record.id+" ("+record.type+")."});
-    return json(200,{ok:true,request:next});
+    const assignee=await profileForUid(record.assigneeUid,env,deps);
+    const notificationSent=await sendNotice(env,deps,record,assignee?.profile,"IRPA Document Governance reminder","A requester has sent a reminder for request "+record.id+" ("+record.type+").");
+    return json(200,{ok:true,request:next,notificationSent});
    }
    if(action==="appeal"&&request.method==="POST"){
     const authority=await profileForUid(clean(body.authorityUid),env,deps);
@@ -193,8 +197,8 @@ export function createDocumentGovernanceRouter(deps){
     
     const next=recordDocumentEmergencyAppeal(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},authority:{...authority,authorised:true},reason:body.reason||"",clock:routeClock(deps)});
     await persist(store,next);
-    if((authority.profile?.emailAddress||authority.profile?.email)&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:authority.profile.emailAddress||authority.profile.email,subject:"IRPA Document Governance emergency appeal",text:"An emergency appeal has been directed to you. Request ID: "+record.id+"; reason: "+String(body.reason||"").slice(0,1000)});
-    return json(200,{ok:true,request:next});
+    const notificationSent=await sendNotice(env,deps,record,authority.profile,"IRPA Document Governance emergency appeal","An emergency appeal has been directed to you. Request ID: "+record.id+"; reason: "+String(body.reason||"").slice(0,1000));
+    return json(200,{ok:true,request:next,notificationSent});
    }
    if(action==="withdraw"&&request.method==="POST"){
     const nextAssignee=await profileForUid(clean(body.nextAssigneeUid),env,deps);
@@ -205,9 +209,8 @@ export function createDocumentGovernanceRouter(deps){
     if(!originalAssignee?.active||originalAssignee.seniorityRank>=9999||nextAssignee.seniorityRank>=9999)fail(409,"Official seniority ranks are required before withdrawal/reassignment.","REASSIGNMENT_SENIORITY_UNAVAILABLE");
     if(nextAssignee.seniorityRank>originalAssignee.seniorityRank)fail(403,"Reassignment must be to an officer of equal or higher seniority.","REASSIGNMENT_SENIORITY_TOO_LOW");
     await persist(store,next);
-    const targetEmail=nextAssignee.profile?.emailAddress||nextAssignee.profile?.email;
-    if(targetEmail&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:targetEmail,subject:"IRPA Document Governance task reassigned",text:"A document request has been reassigned to you. Request ID: "+record.id+"; type: "+record.type+"."});
-    return json(200,{ok:true,request:next});
+    const notificationSent=await sendNotice(env,deps,record,nextAssignee.profile,"IRPA Document Governance task reassigned","A document request has been reassigned to you. Request ID: "+record.id+"; type: "+record.type+".");
+    return json(200,{ok:true,request:next,notificationSent});
    }
    return json(405,{ok:false,error:"Method not allowed."});
   }catch(error){return json(Number(error?.status)||500,{ok:false,error:String(error?.message||"Document Governance request failed."),code:error?.code||"DOCUMENT_GOVERNANCE_ERROR"});}
