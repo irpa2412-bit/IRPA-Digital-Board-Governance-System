@@ -62,7 +62,7 @@ export function assignDocumentRequest(record,{actor,assignee,clock=Date.now}){
   if(uid(actor.uid)!==uid(record.requesterUid)&&!actor.canAssign)throw Object.assign(new Error("Only the requester or an authorised coordinator may assign this request."),{status:403});
   if(!assignee.authorised||uid(assignee.uid)===uid(record.requesterUid))throw Object.assign(new Error("A request cannot be assigned to its requester or an unauthorised user."),{status:403,code:"INVALID_DOCUMENT_ASSIGNEE"});
   const assignedAt=stamp(clock),assignment={id:crypto.randomUUID(),assigneeUid:uid(assignee.uid),assigneeRole:assignee.authorityRole||assignee.role||"",assignedAt,status:"ASSIGNED"};
-  const next={...record,status:"ASSIGNED",assigneeUid:assignment.assigneeUid,assignments:[...(record.assignments||[]),assignment]};
+  const next={...record,status:"ASSIGNED",assigneeUid:assignment.assigneeUid,assigneeRole:assignment.assigneeRole,assignments:[...(record.assignments||[]),assignment]};
   return append(next,actor,"ASSIGNED",{assignmentId:assignment.id,assigneeUid:assignment.assigneeUid},clock);
 }
 export function decideDocumentRequest(record,{actor,decision,reason="",clock=Date.now}={}){
@@ -84,7 +84,7 @@ export function returnDocumentRequest(record,{actor,reason,clock=Date.now}={}){
   if(!note)throw Object.assign(new Error("A reason is required to return a request."),{status:400,code:"DOCUMENT_RETURN_REASON_REQUIRED"});
   const assignments=[...(record.assignments||[])],last=assignments.length-1;
   if(last>=0)assignments[last]={...assignments[last],status:"RETURNED",returnedAt:stamp(clock)};
-  return append({...record,status:"RETURNED",assigneeUid:null,assignments,decisionByUid:uid(actor.uid),decisionReason:note,decidedAt:stamp(clock)},actor,"RETURNED",{reason:note},clock);
+  return append({...record,status:"RETURNED",assigneeUid:null,assigneeRole:null,assignments,decisionByUid:uid(actor.uid),decisionReason:note,decidedAt:stamp(clock)},actor,"RETURNED",{reason:note},clock);
 }
 export function resubmitReturnedDocumentRequest(record,{actor,details,clock=Date.now}={}){
   assertActor(actor);
