@@ -229,7 +229,7 @@ export function createDocumentLifecycleRouter(deps) {
       if(typeof deps.verifyDocumentAuthority!=="function")return deps.json({ok:false,error:"Document authority verification is not configured.",code:"DOCUMENT_AUTHORITY_UNAVAILABLE"},503,deps.corsHeaders(request));
       try{
         const verified=await deps.verifyDocumentAuthority({request,env,claims,identity,expectedRole});
-        const actor={activeAuthority:String(verified?.authorityRole||"").toUpperCase().replace(/[^A-Z0-9]+/g,"_"),active:verified?.verified===true};
+        const actor={activeAuthority:String(verified?.authorityRole||"").toUpperCase().replace(/[^A-Z0-9]+/g,"_"),active:verified?.verified===true,identity,session:{authorityRole:verified?.authorityRole||""}};
         if(!documentAuthorityAllows(actor,action,type))throw Object.assign(new Error("The active access authority does not permit this document action."),{status:403,code:"DOCUMENT_AUTHORITY_FORBIDDEN"});
         return null;
       }catch(error){
@@ -285,6 +285,31 @@ export function createDocumentLifecycleRouter(deps) {
         fields.evidenceReference=clean(evidence.reference);
         fields.evidenceSha256=clean(evidence.sha256).toLowerCase();
         fields.evidenceFileName=clean(evidence.fileName);
+      }
+      if(type==="CASH_RECEIPT"){
+        const authorityRole=clean(authoritySession?.authorityRole);
+        const authorityDenied=await requireDocumentAuthority(authorityRole,"ISSUE",type);
+        if(authorityDenied)return authorityDenied;
+        if(typeof deps.getCashReceiptOfficialStamp!=="function")return deps.json({ok:false,error:"Gateway Cash Receipt stamp verification is not configured.",code:"CASH_RECEIPT_STAMP_UNAVAILABLE"},503,deps.corsHeaders(request));
+        let officialStamp;
+        try{officialStamp=await deps.getCashReceiptOfficialStamp({env,identity});}
+        catch(error){return deps.json({ok:false,error:error?.message||"Official IRPA stamp verification failed.",code:"CASH_RECEIPT_STAMP_UNAVAILABLE"},409,deps.corsHeaders(request));}
+        try{
+          assertCashReceiptIssueAllowed({
+            actor:{uid:identity.uid,authorityRole,active:true},
+            signature:{verified:true,signerUid:identity.uid,authorityRole},
+            officialStamp
+          });
+        }catch(error){return deps.json({ok:false,error:error.message,code:error.code||"CASH_RECEIPT_AUTHORITY_REQUIRED"},Number(error.status)||409,deps.corsHeaders(request));}
+        fields.issuerUid=identity.uid;
+        fields.issuerAuthorityRole=authorityRole;
+        fields.issuerSignatureVerified=true;
+        fields.issuerSignatureVerifiedAt=nowIso();
+        fields.officialStampRequired=true;
+        fields.officialStampAssetId=officialStamp.stampId;
+        fields.officialStampSha256=officialStamp.sha256;
+        fields.reconciliationStatus="PENDING";
+        fields.reconciliationRequired=true;
       }
       for(const key of ["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]){
         if(fields[key]!==undefined){
