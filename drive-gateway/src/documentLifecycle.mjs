@@ -223,7 +223,7 @@ export function createDocumentLifecycleRouter(deps) {
       const token=pathname.startsWith("/v/")?pathname.slice(3):(url.searchParams.get("token")||"");
       if(typeof deps.verifyIrpaDocument!=="function")return deps.json({ok:false,error:"Public document verification is not configured."},503,deps.corsHeaders(request));
       const result=await deps.verifyIrpaDocument(env,token);
-      if(!result)return deps.json({ok:true,valid:false},200,deps.corsHeaders(request));
+      if(!result)return deps.json({ok:true,valid:false,organizationName:"Improvement of Rangeland in Pastoral Areas (IRPA)",authenticityStatus:"INVALID",status:"NOT FOUND"},200,deps.corsHeaders(request));
       return deps.json({ok:true,...result},200,deps.corsHeaders(request));
     }
     if(["/api/document-lifecycle/issue","/api/document-lifecycle/attach-issued-pdf","/api/document-lifecycle/approve-issued","/api/document-lifecycle/void-issued","/api/document-lifecycle/issued-register"].includes(pathname)&&env?.DOCUMENT_ISSUANCE_MODULE_ENABLED!=="true"){
