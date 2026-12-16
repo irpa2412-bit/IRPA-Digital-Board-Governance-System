@@ -638,7 +638,7 @@ test("Executive Director can void an issued document with a reason and an audit 
 });
 
 test("Board Secretary can view and export only the sanitized issued-document register",async()=>{
- const state={docs:{"IRPA-TEST000000000000000000":{plain:{documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"WORKING",issuanceStatus:"ISSUED",approvalStatus:"APPROVED",donor:"Sensitive Donor",ownerEmail:"private@example.invalid"}}},writes:[],deletedFiles:[],authorityRole:"Board Secretary"};
+ const state={docs:{"IRPA-TEST000000000000000000":{plain:{documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",fileId:"drive-private-pdf",fileName:"receipt.pdf",contentType:"application/pdf",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"WORKING",issuanceStatus:"ISSUED",approvalStatus:"APPROVED",donor:"Sensitive Donor",ownerEmail:"private@example.invalid"}}},writes:[],deletedFiles:[],authorityRole:"Board Secretary"};
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issued-register",{}),env);
  assert.equal(response.status,200);
@@ -649,6 +649,7 @@ test("Board Secretary can view and export only the sanitized issued-document reg
  assert.equal(result.documents[0].approvalStatus,"APPROVED");
  assert.equal(Object.hasOwn(result.documents[0],"donor"),false);
  assert.equal(Object.hasOwn(result.documents[0],"ownerEmail"),false);
+ assert.equal(Object.hasOwn(result.documents[0],"fileId"),false,"Board Secretary register must not expose finance archive file references");
 });
 
 test("non-Board Secretary cannot view the issued-document register",async()=>{
@@ -660,12 +661,14 @@ test("non-Board Secretary cannot view the issued-document register",async()=>{
 
 
 test("Executive Director can view the issued register to manage existing documents",async()=>{
- const state={docs:{"IRPA-TEST000000000000000000":{plain:{documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"WORKING",issuanceStatus:"ISSUED",approvalStatus:"PENDING"}}},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
+ const state={docs:{"IRPA-TEST000000000000000000":{plain:{documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",fileId:"drive-ed-review-pdf",fileName:"receipt.pdf",contentType:"application/pdf",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"WORKING",issuanceStatus:"ISSUED",approvalStatus:"PENDING"}}},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issued-register",{}),env);
  assert.equal(response.status,200);
  const result=await response.json();
  assert.equal(result.documents[0].documentId,"IRPA-TEST000000000000000000");
+ assert.equal(result.documents[0].fileId,"drive-ed-review-pdf");
+ assert.equal(result.documents[0].fileName,"receipt.pdf");
 });
 
 
