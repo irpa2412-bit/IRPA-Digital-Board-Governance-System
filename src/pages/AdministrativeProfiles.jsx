@@ -19,6 +19,11 @@ const blank={particulars:"",physicalAddress:"",postalAddress:"",emailAddress:"",
 const clean=v=>String(v??"").trim();
 const safeId=v=>clean(v).replace(/[^A-Za-z0-9_-]/g,"-").slice(0,100);
 function roleValues(...values){return values.flatMap(v=>Array.isArray(v)?v:clean(v).split(",")).map(clean).filter(Boolean);}
+function firestoreOperationError(operation,error){
+ const code=String(error?.code||"unknown");
+ console.error("[IRPA_FIRESTORE_OPERATION_FAILED]",{operation,code});
+ return new Error("Firestore request failed: "+operation+". Firebase code: "+code+". "+String(error?.message||"No further detail was returned."));
+}
 function activeRecord(r){return ["Active","Activated","Registered"].includes(clean(r?.status))||["Active","Activated","Registered"].includes(clean(r?.employmentStatus))||clean(r?.registrationStatus)==="Activated";}
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
  const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false),[stampOriginalBlob,setStampOriginalBlob]=useState(null),[stampInkMode,setStampInkMode]=useState("light-blue"),[stampInkColor,setStampInkColor]=useState(DEFAULT_STAMP_INK),[stampInkDirty,setStampInkDirty]=useState(false),[stampSessionVerified,setStampSessionVerified]=useState(false);
@@ -141,7 +146,15 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    setError("");
    if(!permitted){setError("This administrative records workspace is restricted to Director of Finance and Administration (interim HR custodian), designated HR records custodians, the Board Secretary, Executive Director and system administrators.");return}
    try{
-     const [e,m]=await Promise.all([canEmployee?getDocs(collection(db,"employees")):Promise.resolve({docs:[]}),canBoard?getDocs(collection(db,"members")):Promise.resolve({docs:[]})]);
+     let e={docs:[]},m={docs:[]};
+     if(canEmployee){
+       try{e=await getDocs(collection(db,"employees"));}
+       catch(error){throw firestoreOperationError('getDocs(collection(db,"employees"))',error);}
+     }
+     if(canBoard){
+       try{m=await getDocs(collection(db,"members"));}
+       catch(error){throw firestoreOperationError('getDocs(collection(db,"members"))',error);}
+     }
      setEmployees(e.docs.map(d=>({id:d.id,...d.data()})));
      setMembers(m.docs.map(d=>({id:d.id,...d.data()})));
      // Do not list administrativeProfiles: the read rule also requires subjectEmail to differ from the caller,
@@ -160,7 +173,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      if(!subjectUid)throw new Error("This register entry has no verified Firebase Authentication UID. Complete UID reconciliation before creating its administrative profile or archive.");
      if(subjectUid===uid||clean(record.email).toLowerCase()===clean(auth.currentUser?.email).toLowerCase())throw new Error("Profile owners cannot access their own administrative profile or archive.");
      const refDoc=doc(db,"administrativeProfiles",id);
-     const snap=await getDoc(refDoc);
+     let snap;try{snap=await getDoc(refDoc);}catch(error){throw firestoreOperationError("getDoc(administrativeProfiles/"+id+")",error);}
      const base={
        recordType:type,subjectRecordId:record.id,subjectUid,uid:subjectUid,subjectEmail:clean(record.email).toLowerCase(),
        particulars:clean(record.name),physicalAddress:clean(record.address||record.physicalAddress),
@@ -174,17 +187,17 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        custodian:type==="BOARD_MEMBER"?"Board Secretary":"Director of Finance and Administration (interim HR custodian)",
        sourceRegister:type==="BOARD_MEMBER"?"members":"employees",updatedAt:serverTimestamp()
      };
-     if(!snap.exists())await setDoc(refDoc,{...base,createdAt:serverTimestamp(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});
+     if(!snap.exists()){try{await setDoc(refDoc,{...base,createdAt:serverTimestamp(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});}catch(error){throw firestoreOperationError("setDoc(administrativeProfiles/"+id+")",error);}}
      else{
        const storedUid=clean(snap.data()?.subjectUid);
        if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
        if(storedUid!==subjectUid)await setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true});
      }
-     const latest=await getDoc(refDoc);
+     let latest;try{latest=await getDoc(refDoc);}catch(error){throw firestoreOperationError("getDoc(administrativeProfiles/"+id+") after profile write",error);}
      const value={id,...latest.data()};
      setSelectedProfile(value);
      setForm({...blank,...Object.fromEntries(Object.keys(blank).map(k=>[k,value[k]??base[k]??blank[k]]))});
-     const ds=await getDocs(query(collection(db,"administrativeProfileDocuments"),where("profileId","==",id)));
+     let ds;try{ds=await getDocs(query(collection(db,"administrativeProfileDocuments"),where("profileId","==",id)));}catch(error){throw firestoreOperationError("getDocs(administrativeProfileDocuments where profileId == "+id+")",error);}
      setDocuments(ds.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>clean(b.uploadedAt).localeCompare(clean(a.uploadedAt))));
  
    }catch(e){setError(e?.message||"Unable to open the administrative profile.");}
