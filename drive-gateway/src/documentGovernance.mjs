@@ -28,7 +28,7 @@ export function selectDocumentAuthoriser({requester,candidates=[]}){
   assertActor(requester);
   const eligible=candidates.filter(c=>uid(c.uid)&&c.active!==false&&!forbiddenRole(c.authorityRole||c.role)&&uid(c.uid)!==uid(requester.uid)&&c.authorised===true)
     .sort((a,b)=>(Number(a.seniorityRank)||9999)-(Number(b.seniorityRank)||9999));
-  if(isED(requester.authorityRole||requester.role))return eligible.find(c=>!isED(c.authorityRole||c.role))||null;
+  if(isED(requester.authorityRole||requester.role))return eligible[1]||null;
   return eligible[0]||null;
 }
 export function assignDocumentRequest(record,{actor,assignee,clock=Date.now}){
