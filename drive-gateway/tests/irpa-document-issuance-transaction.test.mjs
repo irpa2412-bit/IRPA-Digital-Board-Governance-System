@@ -103,6 +103,49 @@ test("parallel issuance requests allocate distinct sequential references under a
  assert.equal(committed,2);
 });
 
+test("supplier and donor invoices share one atomic INV reference sequence",async()=>{
+ let sequence=0,exists=false,updateTime=null,reads=0;
+ const counterNames=[];
+ const fetchImpl=async(url,options={})=>{
+  const target=String(url);
+  if(target.endsWith("documents:beginTransaction"))return new Response(JSON.stringify({transaction:"invoice-tx-"+(reads+1)}),{status:200});
+  if(target.endsWith("documents:batchGet")){
+   const body=JSON.parse(options.body),name=body.documents[0];
+   counterNames.push(name);reads++;
+   const row=exists
+    ?{found:{name,updateTime,fields:{lastSequence:{integerValue:String(sequence)}}}}
+    :{missing:{name}};
+   return new Response(JSON.stringify([row]),{status:200});
+  }
+  if(target.endsWith("documents:commit")){
+   const body=JSON.parse(options.body),write=body.writes[0];
+   assert.equal(write.update.name,counterNames.at(-1));
+   if(exists)assert.equal(write.currentDocument.updateTime,updateTime);
+   else assert.equal(write.currentDocument.exists,false);
+   sequence=Number(write.update.fields.lastSequence.integerValue);
+   exists=true;updateTime="2026-12-16T11:00:0"+sequence+".000Z";
+   assert.equal(write.update.fields.documentType.stringValue,"INVOICE_SEQUENCE");
+   return new Response(JSON.stringify({writeResults:[]}),{status:200});
+  }
+  throw new Error("Unexpected Firestore request: "+target);
+ };
+ const options={getProjectId:()=>"demo-project",getAdminToken:async()=>"admin-token",fetchImpl};
+ const supplier=await issueIrpaDocumentTransaction(env,{
+  type:"INVOICE",year:2026,fields:{title:"Supplier Invoice"},ownerUid:"supplier-1",portal:"Finance Portfolio"
+ },options);
+ const donor=await issueIrpaDocumentTransaction(env,{
+  type:"DONOR_INVOICE",year:2026,fields:{title:"Donor Invoice"},ownerUid:"donor-1",portal:"Documents Portal"
+ },options);
+ assert.equal(supplier.reference,"IRPA-INV-2026-000001");
+ assert.equal(donor.reference,"IRPA-INV-2026-000002");
+ assert.equal(supplier.documentType,"INVOICE");
+ assert.equal(donor.documentType,"DONOR_INVOICE");
+ assert.equal(supplier.sequence,1);
+ assert.equal(donor.sequence,2);
+ assert.equal(counterNames.length,2);
+ assert.equal(counterNames[0],counterNames[1]);
+ assert.match(counterNames[0],/documentSequences\/IRPA-INVOICE-2026$/);
+});
 test("public QR verification returns only the reference, type, date, amount, currency and status",async()=>{
  const token="A".repeat(40);
  const tokenHash=createHash("sha256").update(token).digest("hex");
@@ -135,7 +178,7 @@ test("public QR verification returns only the reference, type, date, amount, cur
  assert.equal(Object.hasOwn(result,"registrationNumber"),false);
 });
 
-test("all 13 document types issue with their canonical type code and fixture-only canary ID",async()=>{
+test("all 14 document types issue with their canonical type code and fixture-only canary ID",async()=>{
  const {IRPA_DOCUMENT_TYPES}=await import("../../src/documents/irpaDocumentTypes.mjs");
  for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){
   let committed=null;
