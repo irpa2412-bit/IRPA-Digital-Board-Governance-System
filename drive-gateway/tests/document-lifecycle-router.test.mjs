@@ -388,7 +388,7 @@ test("Cash Receipt uses only approved non-donor Other Income categories and veri
   const state={docs:{},writes:[],deletedFiles:[],authorityRole};
   state.docs["evidence-1"]={plain:{documentId:"evidence-1",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"drive-evidence-1",sha256:"a".repeat(64),fileName:"bank-slip.pdf",status:"WORKING",recordOrigin:"PRODUCTION"}};
   const router=createDocumentLifecycleRouter(makeDeps(state));
-  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Member",amount:"1250.50",currency:"TZS",paymentMethod:"Bank transfer",sourceReference:"BANK-REF-2026-001",incomeCategory:"MEMBERSHIP",purpose:"Annual membership fee",receivedBy:authorityRole,evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"bank-slip.pdf"}}),env);
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Member",amount:"1250.50",currency:"TZS",paymentMethod:"Bank transfer",sourceReference:"BANK-REF-2026-001",incomeCategory:"MEMBERSHIP",purpose:"Annual membership fee",receivedBy:authorityRole,evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"bank-slip.pdf",evidenceFileId:"drive-evidence-1"}}),env);
   assert.equal(response.status,201,authorityRole);
   const data=await response.json();
   assert.equal(data.reference,"IRPA-CR-"+new Date().getUTCFullYear()+"-000007");
@@ -406,7 +406,7 @@ test("Other non-donor income requires an explanation and donor income categories
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
  state.docs["evidence-1"]={plain:{documentId:"evidence-1",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"drive-evidence-1",sha256:"a".repeat(64),fileName:"evidence.pdf",status:"WORKING",recordOrigin:"PRODUCTION"}};
  const router=createDocumentLifecycleRouter(makeDeps(state));
- const base={date:"2026-12-14",payer:"Payer",amount:"10",currency:"TZS",paymentMethod:"Cash",sourceReference:"CASH-BOOK-001",incomeCategory:"OTHER_NON_DONOR",purpose:"Other non-donor income",receivedBy:"Executive Director",evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"evidence.pdf"};
+ const base={date:"2026-12-14",payer:"Payer",amount:"10",currency:"TZS",paymentMethod:"Cash",sourceReference:"CASH-BOOK-001",incomeCategory:"OTHER_NON_DONOR",purpose:"Other non-donor income",receivedBy:"Executive Director",evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"evidence.pdf",evidenceFileId:"drive-evidence-1"};
  const missingExplanation=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:base}),env);
  assert.equal(missingExplanation.status,400);
  assert.equal((await missingExplanation.json()).code,"CASH_RECEIPT_OTHER_INCOME_EXPLANATION_REQUIRED");
@@ -419,7 +419,7 @@ test("Gateway stamps Cash Receipts and prevents issuer self-reconciliation",asyn
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
  state.docs["evidence-1"]={plain:{documentId:"evidence-1",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"drive-evidence-1",sha256:"a".repeat(64),fileName:"bank-slip.pdf",status:"WORKING",recordOrigin:"PRODUCTION"}};
  const router=createDocumentLifecycleRouter(makeDeps(state));
- const issued=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Member",amount:"1250.50",currency:"TZS",paymentMethod:"Bank transfer",sourceReference:"BANK-REF-2026-001",incomeCategory:"MEMBERSHIP",purpose:"Annual membership fee",receivedBy:"Executive Director",evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"bank-slip.pdf"}}),env);
+ const issued=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Member",amount:"1250.50",currency:"TZS",paymentMethod:"Bank transfer",sourceReference:"BANK-REF-2026-001",incomeCategory:"MEMBERSHIP",purpose:"Annual membership fee",receivedBy:"Executive Director",evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"bank-slip.pdf",evidenceFileId:"drive-evidence-1"}}),env);
  assert.equal(issued.status,201);
  const issuedData=await issued.json(),documentId=issuedData.documentId;
  state.docs[documentId]={plain:{...state.issueInput.fields,documentId,documentType:"CASH_RECEIPT",ownerUid:"emp-1",reference:issuedData.reference,status:"WORKING",issuanceStatus:"PENDING_PDF",fileId:null,classification:"Confidential",archiveCategory:"Finance Documents"}};
@@ -529,7 +529,7 @@ test("ED, DIO and DFA can each issue non-donor Cash Receipts under their own ver
   const state={docs:{},writes:[],deletedFiles:[],authorityRole};
   state.docs["evidence-1"]={plain:{documentId:"evidence-1",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"drive-evidence-1",sha256:"a".repeat(64),fileName:"evidence.pdf",status:"WORKING",recordOrigin:"PRODUCTION"}};
   const router=createDocumentLifecycleRouter(makeDeps(state));
-  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Member",amount:"10",currency:"TZS",paymentMethod:"Cash",sourceReference:"CASH-BOOK-001",incomeCategory:"MEMBERSHIP",purpose:"Membership fee",receivedBy:authorityRole,evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"evidence.pdf"}}),env);
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Member",amount:"10",currency:"TZS",paymentMethod:"Cash",sourceReference:"CASH-BOOK-001",incomeCategory:"MEMBERSHIP",purpose:"Membership fee",receivedBy:authorityRole,evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"evidence.pdf",evidenceFileId:"drive-evidence-1"}}),env);
   assert.equal(response.status,201,authorityRole);
   assert.equal(state.issueInput.fields.classification,"Confidential");
   assert.ok(state.issueInput.fields.authorizedRoles.includes(authorityRole));
