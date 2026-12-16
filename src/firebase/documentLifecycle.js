@@ -49,8 +49,8 @@ export async function getDocumentAuthorisationRequest(requestId){
  return getGovernance("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/timeline");
 }
 
-export async function issueIrpaDocument(documentType,fields,canaryDocumentId){
- return post("/api/document-lifecycle/issue",{documentType,fields,...(canaryDocumentId?{canaryDocumentId}:{})});
+export async function issueIrpaDocument(documentType,fields,canaryDocumentId,requestId){
+ return post("/api/document-lifecycle/issue",{documentType,fields,...(canaryDocumentId?{canaryDocumentId}:{}),...(requestId?{requestId}:{})});
 }
 
 export async function attachIssuedIrpaDocumentPdf(documentId,bytes){
