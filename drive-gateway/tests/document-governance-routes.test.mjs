@@ -82,6 +82,9 @@ test("rejection requires reason; reminders and emergency appeals are persisted a
  const appeal=await x.call("/api/document-governance/requests/"+id+"/appeal","employee-2","Programme Officer","POST",{authorityUid:"appeal-1",reason:"Emergency deadline"});
  assert.equal(appeal.status,200);
  assert.equal(x.notifications.length,3);
+ const inbox=await x.call("/api/document-governance/inbox","director-1","Director Internal Oversight");
+ assert.equal(inbox.body.notifications[0].kind,"EMERGENCY_APPEAL");
+ assert.match(inbox.body.notifications[0].title,/URGENT/);
  const timeline=await x.call("/api/document-governance/requests/"+id+"/timeline","employee-2","Programme Officer");
  assert.deepEqual(timeline.body.request.audit.slice(-2).map(e=>e.action),["REMINDER_SENT","EMERGENCY_APPEAL"]);
 });
