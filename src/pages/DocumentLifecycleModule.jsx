@@ -43,7 +43,7 @@ function readStatus(doc){return doc?.status||"WORKING"}
 function documentStatusLabel(doc){return doc?.status==="SIGNED"&&doc?.signatureAssurance==="ELECTRONIC_UNVERIFIED"?"Signed - not cryptographically verified":badge(doc?.status)}
 
 
-function DocumentGovernanceWorkspace({selectedAuthority="",admin=false,onApprovedRequestSelected}){
+function DocumentGovernanceWorkspace({selectedAuthority="",onApprovedRequestSelected}){
  const [requests,setRequests]=useState([]),[tasks,setTasks]=useState([]),[selected,setSelected]=useState(null),[type,setType]=useState("PAYMENT_VOUCHER"),[details,setDetails]=useState(""),[candidateUids,setCandidateUids]=useState([]),[assigneeUid,setAssigneeUid]=useState(""),[appealUid,setAppealUid]=useState(""),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
  const authority=String(selectedAuthority||"").trim(),isBoardSecretary=authority==="Board Secretary",isED=authority==="Executive Director";
  const types=[...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier3];
@@ -87,7 +87,7 @@ export default function DocumentLifecycleModule({profile,employee,admin=false,se
  return <section className="document-lifecycle-module">
   <IrpaDocumentIssueWorkspace portal="Documents Portal" profile={profile} employee={employee} governanceRequestId={governanceRequestId}/>
   {governanceRequestId&&<p className="auth-message">Linked approved request: {governanceRequestId} <button type="button" className="secondary-button" onClick={()=>setGovernanceRequestId("")}>Clear linked request</button></p>}
-  <DocumentGovernanceWorkspace selectedAuthority={selectedAuthority} admin={admin} onApprovedRequestSelected={setGovernanceRequestId}/>
+  <DocumentGovernanceWorkspace selectedAuthority={selectedAuthority} onApprovedRequestSelected={setGovernanceRequestId}/>
   <div className="panel" style={{marginBottom:14}}>
    <div style={{display:"flex",justifyContent:"space-between",gap:14,flexWrap:"wrap",alignItems:"flex-start"}}>
     <div><span className="eyebrow">IRPA DOCUMENT LIFECYCLE</span><h2 style={{margin:"5px 0"}}>Documents Workspace</h2><p className="panel-description" style={{margin:0}}>Upload → work → sign → channel after signature → continue working → final archive. Each document remains under its registered access policy.</p></div>
