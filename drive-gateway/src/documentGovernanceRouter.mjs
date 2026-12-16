@@ -55,7 +55,8 @@ export function createDocumentGovernanceRouter(deps) {
       }
       if (path === "/api/document-governance/my-tasks" && request.method === "GET") {
         const requests = await store.list("documentGovernanceRequests");
-        let isEd = false;\n        if (clean(identity.authorityRole) === "Executive Director") { try { await verifyEd(); isEd = true; } catch {} }
+        let isEd = false;
+        if (clean(identity.authorityRole) === "Executive Director") { try { await verifyEd(); isEd = true; } catch {} }
         const tasks = requests.filter(item =>
           item.assigneeUid === uid && item.status === "ASSIGNED" ||
           item.requesterUid === uid && ["REQUESTED","RETURNED","APPROVED","REJECTED","ISSUED"].includes(item.status) ||
