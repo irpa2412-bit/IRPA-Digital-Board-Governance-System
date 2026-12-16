@@ -123,7 +123,7 @@ function valuesFor(type,refs){
  for(const field of spec.fields){
   if(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate","travelDates"].includes(field))values[field]="2026-12-15";
   else if(["amount","estimatedAmount","taxAmount","openingBalance","fundsReceived","expenditure","closingBalance"].includes(field))values[field]=1000;
-  else if(field==="currency")values[field]="TZS";
+  else if(field==="currency")values[field]=type==="INVOICE"?"USD":"TZS";
   else if(field==="items")values[field]="IRPA canary item";
   else if(field==="documentType")values[field]="CASH_RECEIPT";
   else if(field==="procurementRequestReference")values[field]=refs.PROCUREMENT_REQUEST;
