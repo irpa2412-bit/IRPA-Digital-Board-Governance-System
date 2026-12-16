@@ -12,6 +12,7 @@
   "      if (pathname.startsWith(\"/api/communications/meta/\")) {",
   "      if (pathname.startsWith(\"/api/communications/\")) {",
   "      if (pathname.startsWith(\"/api/shared-documents/\")) {",
+  "      if (pathname.startsWith(\"/api/document-governance/\")) {",
   "      if (pathname.startsWith(\"/api/document-lifecycle/\") || pathname.startsWith(\"/v/\")) {",
   "      if (pathname === \"/api/personnel-archive/provision\" && request.method === \"POST\") {",
   "      if (pathname === \"/api/communication-media-archive/provision\" && request.method === \"POST\") {",
@@ -54,6 +55,5 @@
   "        if (pathname === \"/api/esign/cleanup\" && request.method === \"POST\") {",
   "          if(request.method===\"GET\"&&emailRouteUrl.pathname===\"/api/sign/email/open\"){",
   "          if(request.method===\"POST\"&&emailRouteUrl.pathname===\"/api/sign/email/session\"){",
-  "          if(request.method===\"GET\"&&emailRouteUrl.pathname===\"/api/sign/email/pdf\"){",
-  "      if (pathname.startsWith(\"/api/document-governance/\")) {"
+  "          if(request.method===\"GET\"&&emailRouteUrl.pathname===\"/api/sign/email/pdf\"){"
 ]
