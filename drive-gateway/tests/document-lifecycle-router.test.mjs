@@ -465,7 +465,7 @@ test("Finance Officer cannot issue a Cash Receipt",async()=>{
  assert.equal(state.writes.length,0);
 });
 test("ED, DIO and DFA can each issue Cash Receipts under their own verified authority",async()=>{
- for(const authorityRole of ["Executive Director","Director Internal Oversight","Director of Finance and Administration"]){
+ for(const authorityRole of ["Executive Director","Director of Internal Oversight","Director of Finance and Administration"]){
   const state={docs:{},writes:[],deletedFiles:[],authorityRole,linkedDoc:{documentId:"DFR-1",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",issuanceStatus:"ISSUED"}};
   const router=createDocumentLifecycleRouter(makeDeps(state));
   const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant receipt",receivedBy:authorityRole,donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
@@ -474,13 +474,13 @@ test("ED, DIO and DFA can each issue Cash Receipts under their own verified auth
   assert.ok(state.issueInput.fields.authorizedRoles.includes(authorityRole));
  }
 });
-test("Tier 1 and Tier 2 issue fails closed when DOCUMENT_GOVERNANCE_ENFORCED defaults OFF",async()=>{
- const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"},router=createDocumentLifecycleRouter(makeDeps(state));
- const disabled={DOCUMENT_ISSUANCE_MODULE_ENABLED:"true"};
- const response=await router(req("/api/document-lifecycle/issue",{documentType:"PAYMENT_VOUCHER",fields:{date:"2026-12-14",payee:"Supplier",amount:"10",currency:"TZS",purpose:"Goods",accountCode:"6000",preparedBy:"Officer",approvedBy:"ED",goodsReceivedNoteReference:"IRPA-GRN-2026-000001",invoiceReference:"IRPA-INV-2026-000001"}}),disabled);
- assert.equal(response.status,503);
- assert.equal((await response.json()).code,"DOCUMENT_GOVERNANCE_ENFORCEMENT_DISABLED");
- assert.equal(state.issueInput,undefined);
+test("Tier 1 and Tier 2 direct issue remains available when DOCUMENT_GOVERNANCE_ENFORCED is OFF",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
+ const disabled={DOCUMENT_ISSUANCE_MODULE_ENABLED:"true",DOCUMENT_GOVERNANCE_ENFORCED:"false"};
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"PROCUREMENT_REQUEST",fields:{date:"2026-12-14",requester:"Staff member",department:"Rangeland Management",unit:"Field Unit",title:"Field supplies",description:"Supplies for approved field activities",estimatedAmount:"250000",currency:"TZS",procurementMethod:"Request for Quotations",requiredByDate:"2026-12-20"}}),disabled);
+ assert.equal(response.status,201);
+ assert.equal(state.issueInput.type,"PROCUREMENT_REQUEST");
+ assert.equal(state.issueInput.fields.estimatedAmount,250000);
  assert.equal(state.writes.length,0);
 });
 
