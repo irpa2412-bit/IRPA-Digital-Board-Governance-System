@@ -653,9 +653,9 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    expect(stamped.body.auditId).toBeTruthy();
    expect(stamped.body.originalSha256).toBe(original.body.document.sha256);
    if(documentId===invoiceTzsId){
-    const refused=await post(request,"/api/documents/"+cashId+"/stamp",board.token,boardSession,{});
+    const refused=await post(request,"/api/documents/"+documentId+"/stamp",board.token,boardSession,{});
     expect(refused.status).toBe(403);
-    const refusedRemove=await post(request,"/api/documents/"+cashId+"/remove-stamp",board.token,boardSession,{});
+    const refusedRemove=await post(request,"/api/documents/"+documentId+"/remove-stamp",board.token,boardSession,{});
     expect(refusedRemove.status).toBe(403);
    }
    const stampedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
@@ -686,9 +686,10 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(voidedRecord.body.document.voidReason).toContain("Automated production canary cleanup validation.");
 
   const parallel=await Promise.all(Array.from({length:4},(_,index)=>{
-   const type="CASH_RECEIPT",id=canaryId("PARALLEL-"+index);
+   const type="INVOICE",id=canaryId("PARALLEL-"+index),fields=valuesFor(type,references);
+   fields.invoiceNumber="INVOICE-PARALLEL-"+index;
    return post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
-    documentType:type,fields:valuesFor(type,references),canaryDocumentId:id
+    documentType:type,fields,canaryDocumentId:id
    }).then(result=>{if(result.status===201)created.push(id);return{id,result};});
   }));
   for(const item of parallel)expect(item.result.status,JSON.stringify(item.result.body)).toBe(201);
@@ -712,15 +713,31 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    // Then remove any residual handler state without propagating late route errors.
    await page.unrouteAll({behavior:"ignoreErrors"});
   }));
-  const cleanupFailures=[];
+  const cleanupFailures=[],voidedIds=[],removedEvidenceIds=[];
   for(const id of [...new Set(created)].reverse()){
-   const cleanup=await post(request,"/api/documents/"+id+"/cleanup-fixture",ed.token,edSession,{});
-   if(cleanup.status===404){
-    const remaining=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:id});
-    if(remaining.status!==404)cleanupFailures.push(id+": cleanup route unavailable while fixture still exists");
-   }else if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
+   const current=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:id});
+   if(current.status===404)continue;
+   if(current.status!==200||current.body.document?.fixture!==true||!/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]+$/.test(id)){
+    cleanupFailures.push(id+": refusing cleanup because the record is not a verified canary fixture");continue;
+   }
+   const document=current.body.document;
+   if(IRPA_DOCUMENT_TYPES[document.documentType]){
+    if(String(document.issuanceStatus||document.status).toUpperCase()!=="VOID"){
+     const voided=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{
+      documentId:id,reason:"Automated production document E2E canary cleanup; run "+RUN+"."
+     });
+     if(voided.status!==200||voided.body.issuanceStatus!=="VOID"){
+      cleanupFailures.push(id+": void HTTP "+voided.status+" "+(voided.body.error||"void failed"));continue;
+     }
+     voidedIds.push(id);
+    }
+   }else{
+    const cleanup=await post(request,"/api/documents/"+id+"/cleanup-fixture",ed.token,edSession,{});
+    if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": evidence fixture cleanup HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
+    else removedEvidenceIds.push(id);
+   }
   }
-  console.log("DOCUMENT_CANARY_CLEANUP="+(cleanupFailures.length?"FAIL":"PASS")+" count="+(created.length-cleanupFailures.length)+" prefix=DOC-GOLIVE-CANARY-");
+  console.log("DOCUMENT_CANARY_CLEANUP="+(cleanupFailures.length?"FAIL":"PASS")+" voided="+voidedIds.length+" evidenceFixturesRemoved="+removedEvidenceIds.length+" failures="+JSON.stringify(cleanupFailures));
   await ed.context.close();await board.context.close();await financeOfficer.context.close();await procurementManager.context.close();
   expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
  }
