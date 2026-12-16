@@ -459,7 +459,8 @@ test("Finance Officer cannot issue a Cash Receipt",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDoc:{documentId:"DFR-1",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",issuanceStatus:"ISSUED"}};
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",purpose:"Grant receipt",receivedBy:"Finance Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
- assert.equal(response.status,403);\n assert.equal((await response.json()).code,"DOCUMENT_ISSUE_FORBIDDEN");
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"DOCUMENT_ISSUE_FORBIDDEN");
  assert.equal(state.issueInput,undefined);
  assert.equal(state.writes.length,0);
 });
