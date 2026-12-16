@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Board Members Portal"
     ],
-    "reason": "Owner-authorised Board Members Portal controlled archive inbox presentation change. The archive retrieval workspace is organized into in-progress and completed views with pagination and secure PDF preview, while registered-profile authorization, classification and lifecycle policies remain unchanged.",
+    "reason": "Owner-authorised Board Members Portal controlled archive inbox presentation change. The archive retrieval workspace is organized into in-progress and completed views with pagination and secure PDF preview, while registered-profile authorization, classification and lifecycle policies remain unchanged. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -17,7 +17,7 @@
       "src/styles/tokens.css",
       "src/components/DocumentRetrievalAccessPoint.jsx"
     ],
-    "expectedEffect": "Controlled archive records are presented in separate in-progress and completed inboxes, with an all-stages view, ten-record pagination and secure inline PDF review. Existing server-side registered-profile, classification, ownership, role and SHA-256 checks remain authoritative; no archive record or underlying file is changed.",
+    "expectedEffect": "Controlled archive records are presented in separate in-progress and completed inboxes, with an all-stages view, ten-record pagination and secure inline PDF review. Existing server-side registered-profile, classification, ownership, role and SHA-256 checks remain authoritative; no archive record or underlying file is changed. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.",
     "prohibitedChanges": [
       "Do not change another portal's internals.",
       "Do not weaken authentication, signing, invitation, deletion or deployment controls.",
@@ -33,7 +33,8 @@
       "Do not weaken portal lock tests, security gates or production deployment controls.",
       "Do not alter portal-specific authorization, permissions, data models or business workflows.",
       "Do not introduce a synthetic identity or audit fixture into production builds.",
-      "Do not change Firestore rules, role grants, archive classifications, document lifecycle transitions, stored records or Drive objects."
+      "Do not change Firestore rules, role grants, archive classifications, document lifecycle transitions, stored records or Drive objects.",
+      "Do not change Firestore rules, role grants, archive classifications, lifecycle transitions, stored records or Drive objects."
     ],
     "lockTests": [
       "tests/org-structure-portal-alignment.test.mjs",
@@ -120,7 +121,7 @@
     "affectedPortals": [
       "Board Members Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Owner-authorised archive inbox extension: src/components/DocumentRetrievalAccessPoint.jsx; no portal authority or record policy changes.",
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Owner-authorised archive inbox extension: src/components/DocumentRetrievalAccessPoint.jsx; no portal authority or record policy changes. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -186,6 +187,17 @@
         "Board Members Portal"
       ],
       "reason": "Owner-authorised controlled archive inbox and secure PDF preview presentation update. No access policy, records, rules or archive contents are changed.",
+      "files": [
+        "src/components/DocumentRetrievalAccessPoint.jsx"
+      ]
+    },
+    {
+      "id": "SHARED-ARCHIVE-INBOX-2026-12-16",
+      "createdAt": "2026-12-16T17:28:49Z",
+      "affectedPortals": [
+        "Board Members Portal"
+      ],
+      "reason": "Owner-authorised shared controlled archive inbox and secure PDF preview presentation update. Existing authority, classification, audit and retention policies remain unchanged.",
       "files": [
         "src/components/DocumentRetrievalAccessPoint.jsx"
       ]
