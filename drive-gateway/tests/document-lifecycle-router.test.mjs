@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createDocumentLifecycleRouter, buildMultipartBody } from "../src/documentLifecycle.mjs";
-import { documentAuthorizedRolesForType } from "../../../src/documents/irpaDocumentTypes.mjs";
+import { documentAuthorizedRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";
 import { resolveActivatedIdentity } from "../src/identityResolver.mjs";
 import { createStorageReference } from "../src/storageReference.mjs";
 import { sha256 } from "../src/stampCore.mjs";
