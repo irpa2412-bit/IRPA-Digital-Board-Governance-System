@@ -146,7 +146,7 @@ test("supplier and donor invoices share one atomic INV reference sequence",async
  assert.equal(counterNames[0],counterNames[1]);
  assert.match(counterNames[0],/documentSequences\/IRPA-INVOICE-2026$/);
 });
-test("public QR verification returns only the reference, type, date, amount, currency and status",async()=>{
+test("public QR verification returns IRPA identity, document reference/type and server-derived authenticity status",async()=>{
  const token="A".repeat(40);
  const tokenHash=createHash("sha256").update(token).digest("hex");
  const fields={
@@ -168,8 +168,12 @@ test("public QR verification returns only the reference, type, date, amount, cur
   return new Response(JSON.stringify([{document:{fields}}]),{status:200});
  };
  const result=await verifyIrpaDocumentToken(env,token,{getProjectId:()=>"demo-project",getAdminToken:async()=>"admin-token",fetchImpl});
- assert.deepEqual(Object.keys(result).sort(),["valid","reference","documentType","issuedAt","amount","currency","status"].sort());
+ assert.deepEqual(Object.keys(result).sort(),["valid","organizationName","authenticityStatus","reference","documentType","documentTypeLabel","issuedAt","amount","currency","status"].sort());
  assert.equal(result.valid,true);
+ assert.equal(result.organizationName,"Improvement of Rangeland in Pastoral Areas (IRPA)");
+ assert.equal(result.authenticityStatus,"VALID");
+ assert.equal(result.reference,"IRPA-CR-2026-000007");
+ assert.equal(result.documentTypeLabel,"Cash Receipt");
  assert.equal(result.amount,1250.5);
  assert.equal(result.currency,"TZS");
  assert.equal(result.status,"APPROVED");

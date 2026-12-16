@@ -1,6 +1,7 @@
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
 import { stampPdf as stampCashReceiptPdf, sha256 as hashCashReceiptBytes } from "./stampCore.mjs";
+import {IRPA_DOCUMENT_TYPES} from "../../src/documents/irpaDocumentTypes.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_CONTENT_TYPES = new Set([
@@ -4828,10 +4829,15 @@ export async function verifyIrpaDocumentToken(env,tokenValue,{getProjectId=getFi
   const lifecycleStatus=String(data.status||"WORKING"),issuanceStatus=String(data.issuanceStatus||"ISSUED");
   const revoked=["VOID","REVOKED","CANCELLED"].includes(lifecycleStatus)||issuanceStatus==="VOID";
   const amount=Number.isFinite(Number(data.amount))?Number(data.amount):null;
+  const valid=issuanceStatus==="ISSUED"&&!revoked;
+  const documentType=String(data.documentType||"");
   return{
-    valid:issuanceStatus==="ISSUED"&&!revoked,
+    valid,
+    organizationName:"Improvement of Rangeland in Pastoral Areas (IRPA)",
+    authenticityStatus:valid?"VALID":(revoked?"VOID":"NOT ISSUED"),
     reference:data.reference||null,
-    documentType:data.documentType||null,
+    documentType,
+    documentTypeLabel:IRPA_DOCUMENT_TYPES[documentType]?.label||documentType||null,
     issuedAt:data.issuedAt||null,
     amount,
     currency:amount===null?null:(data.currency||null),

@@ -473,7 +473,7 @@ test("issued PDF attachment rejects a non-PDF payload",async()=>{
 test("public QR verification rejects unknown tokens without disclosing document data",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(new Request("https://example.test/v/"+"b".repeat(40)),env);
- assert.deepEqual(await response.json(),{ok:true,valid:false});
+ assert.deepEqual(await response.json(),{ok:true,valid:false,organizationName:"Improvement of Rangeland in Pastoral Areas (IRPA)",authenticityStatus:"INVALID",status:"NOT FOUND"});
 });
 
 
