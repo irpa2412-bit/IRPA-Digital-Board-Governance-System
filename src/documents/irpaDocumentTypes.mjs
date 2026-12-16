@@ -7,7 +7,8 @@ export const IRPA_DOCUMENT_TYPES = Object.freeze({
   PAYMENT_VOUCHER:{label:"Payment Voucher",code:"PV",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","payee","amount","currency","purpose","accountCode","preparedBy","approvedBy","goodsReceivedNoteReference","invoiceReference"],registration:true},
   DONOR_INVOICE_FUND_REQUEST:{label:"Donor Invoice / Fund Request",code:"DFR",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","donor","project","amount","currency","budgetLine","preparedBy","approvedBy"],registration:true},
   CASH_RECEIPT:{label:"Cash Receipt",code:"CR",portal:"Finance Portfolio",department:"Finance",issueScope:"CASH_RECEIPT_DIRECTORATE",fields:["date","payer","amount","currency","paymentMethod","sourceReference","incomeCategory","purpose","otherIncomeExplanation","receivedBy","evidenceDocumentId","evidenceReference","evidenceSha256","evidenceFileName","evidenceFileId"],registration:true},
-  INVOICE:{label:"Donor Invoice",code:"INV",portal:"Documents Portal",department:"Finance",issueScope:"INVOICE_SIGNATORY",fields:["date","donorName","donorAddress","grantReference","description","amount","currency","paymentDueDate","bankDetails","paymentDetails"],registration:true},
+  INVOICE:{label:"Invoice",code:"INV",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","invoiceNumber","supplier","purchaseOrderReference","deliveryNoteReference","description","amount","currency","taxAmount","paymentDueDate"],registration:true},
+  DONOR_INVOICE:{label:"Donor Invoice",code:"INV",portal:"Documents Portal",department:"Finance",issueScope:"DONOR_INVOICE_SIGNATORY",fields:["date","donorName","donorAddress","grantReference","description","amount","currency","paymentDueDate","bankDetails","paymentDetails"],registration:true},
   EXPENSE_CLAIM_TRAVEL_AUTHORISATION:{label:"Expense Claim / Travel Authorisation",code:"ETA",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","claimant","destination","purpose","amount","currency","travelDates","approvedBy"],registration:true},
   PETTY_CASH_IMPREST_VOUCHER:{label:"Petty Cash Imprest Voucher",code:"PCV",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","custodian","amount","currency","purpose","retirementDate","approvedBy"],registration:true},
   DONOR_FINANCIAL_REPORT:{label:"Donor Financial Report",code:"DFRPT",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","donor","project","periodStart","periodEnd","currency","preparedBy","approvedBy"],registration:true},
@@ -16,7 +17,7 @@ export const IRPA_DOCUMENT_TYPES = Object.freeze({
 
 export const IRPA_DOCUMENT_GOVERNANCE_TIERS=Object.freeze({
   tier1:Object.freeze(["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PROCUREMENT_REQUEST"]),
-  tier2:Object.freeze(["DONOR_FINANCIAL_REPORT","DONOR_INVOICE_FUND_REQUEST","REQUEST_FOR_QUOTATION","INVOICE"]),
+  tier2:Object.freeze(["DONOR_FINANCIAL_REPORT","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","REQUEST_FOR_QUOTATION","INVOICE"]),
   tier3:Object.freeze(["GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE"]),
   readOnly:Object.freeze(["DOCUMENT_REGISTER"])
 });
@@ -45,8 +46,8 @@ export const IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE=Object.freeze(Object.fromEntr
 export function documentGovernanceTier(type){return IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type]||null;}
 
 export const IRPA_WORKFLOWS=Object.freeze({
- procurement:["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","PAYMENT_VOUCHER"],
- donorFunding:["DONOR_INVOICE_FUND_REQUEST"],
+ procurement:["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","INVOICE","PAYMENT_VOUCHER"],
+ donorFunding:["DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE"],
  otherIncome:["CASH_RECEIPT"]
 });
 export const IRPA_REGISTRATION_NUMBER="00NGO/R/5491";
@@ -76,7 +77,7 @@ export function documentAuthorizedRolesForType(type){
  const scope=IRPA_DOCUMENT_TYPES[type]?.issueScope;
  if(scope==="ALL_IRPA_USERS")return [];
  if(scope==="FINANCE")return [...FINANCE_AUTHORITY_ROLES];
- if(scope==="INVOICE_SIGNATORY")return [...IRPA_INVOICE_SIGNATORY_ROLES];
+ if(scope==="DONOR_INVOICE_SIGNATORY")return [...IRPA_INVOICE_SIGNATORY_ROLES];
  if(scope==="CASH_RECEIPT_DIRECTORATE")return [...IRPA_CASH_RECEIPT_ISSUER_ROLES];
  if(scope==="PROCUREMENT")return [...PROCUREMENT_AUTHORITY_ROLES];
  if(scope==="PROCUREMENT_APPROVER")return [...PROCUREMENT_APPROVER_ROLES];
