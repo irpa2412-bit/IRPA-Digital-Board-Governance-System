@@ -260,7 +260,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const approveRegisterRow=async row=>{
   if(!row?.documentId)return;
   setRegisterActionBusy(row.documentId);setRegisterError("");
-  try{await approveIssuedIrpaDocument(row.documentId);await refreshRegister();}
+  try{await approveIssuedIrpaDocument(row.documentId);await refreshRegister();if(reviewDocument?.documentId===row.documentId){closeRegisterReview();setRegisterView("COMPLETED");}}
   catch(err){setRegisterError(err?.message||"The document could not be approved.");}
   finally{setRegisterActionBusy("");}
  };
@@ -326,7 +326,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    {pagedRegisterRows.map(row=><article key={row.documentId||row.reference} className="panel" style={{margin:0}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"flex-start"}}>
      <div><strong>{row.reference}</strong><div>{fieldLabel(row.documentType)} · {row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"Date unavailable"}</div><div>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</div><small>Issuance: {row.status||"—"} · Approval: {row.approvalStatus||"PENDING"}</small></div>
-     <div className="form-actions"><button type="button" className="secondary-button" onClick={()=>openRegisterReview(row)} disabled={reviewLoading||!row.fileId}>{reviewLoading?"Opening…":"Review document"}</button>
+     <div className="form-actions">{isExecutiveDirector&&<button type="button" className="secondary-button" onClick={()=>openRegisterReview(row)} disabled={reviewLoading||!row.fileId}>{reviewLoading?"Opening…":"Review document"}</button> }
      {isExecutiveDirector&&registerView==="PENDING"&&<button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||row.approvalStatus==="APPROVED"||!row.fileId} onClick={()=>{if(reviewDocument?.documentId===row.documentId&&reviewConfirmed)approveRegisterRow(row);else openRegisterReview(row)}}>{registerActionBusy===row.documentId?"Saving…":"Approve after review"}</button>}
      {isExecutiveDirector&&registerView!=="VOIDED"&&<button type="button" className="secondary-button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||!voidReason.trim()} onClick={()=>voidRegisterRow(row)}>Void</button>}</div>
     </div>
