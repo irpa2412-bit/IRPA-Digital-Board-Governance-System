@@ -366,18 +366,14 @@ jobs:
               "- Result: PASS",
               "- Stable TRIAL fixture: "+(existing?"reused":"created once; will be reused on later runs"),
               "- Fixture list/open/download: PASS",
-              "- Non-canary read refusal: PASS (HTTP 404)","
+              "- Non-canary read refusal: PASS (HTTP "+nonCanaryRead.status+")",
               "- Fixture upload HTTP: "+upload.status,
               "- Fixture request ID: "+upload.result.requestId,
               "- Per-run fixture document writes after initial creation: 0",
               "- Fixture SHA-256: "+upload.result.sha256,
-              "- Shared-route restricted refusal: PASS (HTTP "+restricted.status+")",
-              ...refusalResults.map(item=>"- "+item.code+": PASS (HTTP "+item.status+", request "+item.requestId+")"),
-              "- Non-canary V2 route: PASS (HTTP "+nonCanaryV2.status+", SHARED_DOCUMENT_PATHWAY_NOT_IN_CANARY)",
-              "- Non-canary legacy lifecycle route: PASS (HTTP "+nonCanaryLegacy.status+", CATEGORY_RESEARCH, request "+nonCanaryLegacy.result.requestId+")",
-              "- Fixture markers: fixture=true, recordOrigin/environment=TRIAL",
+              "- Fixture markers: fixture=true, environment=TRIAL",
               "- No fixture UID, access token or document ID is emitted."
-            ].join("\n")+"\n");
+            ].join("\\n")+"\\n");
             console.log("DOCUMENT_PATHWAY_FIXTURE_CANARY=PASS");
             console.log("DOCUMENT_PATHWAY_FIXTURE_SHA256="+upload.result.sha256);
             console.log("DOCUMENT_PATHWAY_FIXTURE_REQUEST_ID="+upload.result.requestId);
