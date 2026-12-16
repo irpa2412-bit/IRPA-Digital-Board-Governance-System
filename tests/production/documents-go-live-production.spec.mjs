@@ -183,7 +183,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   const healthResponse=await request.get(GATEWAY_URL+"/health");
   const health=await healthResponse.json();
   const governanceEnforced=health.documentGovernanceEnforced===true;
-  const testRunId=RUN,requesterProfileUid="zz-document-e2e-"+RUN+"-governance-requester",secondDirectorProfileUid="zz-document-e2e-"+RUN+"-second-director",edProfileUid="zz-document-e2e-"+RUN+"-ed";
+  const testRunId=RUN,requesterProfileUid="zz-document-e2e-"+RUN+"-governance-requester",secondDirectorProfileUid="zz-document-e2e-"+RUN+"-second-director",thirdDirectorProfileUid="zz-document-e2e-"+RUN+"-third-director",edProfileUid="zz-document-e2e-"+RUN+"-ed";
   for(const uid of [requesterProfileUid,edProfileUid]){
    const rights=await put(request,"/api/document-governance/rights",ed.token,edSession,{uid,testRunId,rights:{PAYMENT_VOUCHER:true,PURCHASE_ORDER:true,EXPENSE_CLAIM_TRAVEL_AUTHORISATION:true,PETTY_CASH_IMPREST_VOUCHER:true,PROCUREMENT_REQUEST:true,DONOR_FINANCIAL_REPORT:true,DONOR_INVOICE_FUND_REQUEST:true,REQUEST_FOR_QUOTATION:true,CASH_RECEIPT:true,INVOICE:true}});
    expect(rights.status,JSON.stringify(rights.body)).toBe(200);
@@ -228,7 +228,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   const waitingTimelineResponse=await request.get(GATEWAY_URL+"/api/document-governance/requests/"+waitingId+"/timeline",{headers:{Authorization:"Bearer "+governanceRequester.token,"x-irpa-access-session":requesterSession}});
   const waitingTimeline=await waitingTimelineResponse.json();
   expect(waitingTimeline.request.audit.map(item=>item.action)).toEqual(expect.arrayContaining(["REMINDER_SENT","EMERGENCY_APPEAL"]));
-  const edRequest=await post(request,"/api/document-governance/requests",ed.token,edSession,{documentType:"PURCHASE_ORDER",testRunId,candidateUids:[secondDirectorProfileUid]});
+  const edRequest=await post(request,"/api/document-governance/requests",ed.token,edSession,{documentType:"PURCHASE_ORDER",testRunId,candidateUids:[thirdDirectorProfileUid,secondDirectorProfileUid]});
   expect(edRequest.status,JSON.stringify(edRequest.body)).toBe(201);
   expect(edRequest.body.autoAssigned).toBe(true);expect(edRequest.body.request.assigneeUid).toBe(secondDirectorProfileUid);
   const directTier3Id=canaryId("GOVERNANCE-GRN");
@@ -266,7 +266,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
    let governanceRequestId="";
    const tierOneOrTwo=["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PROCUREMENT_REQUEST","DONOR_FINANCIAL_REPORT","DONOR_INVOICE_FUND_REQUEST","REQUEST_FOR_QUOTATION","CASH_RECEIPT","INVOICE"].includes(type);
    if(tierOneOrTwo){
-    const governanceRequest=await post(request,"/api/document-governance/requests",ed.token,edSession,{documentType:type,testRunId,candidateUids:[secondDirectorProfileUid],details:{description:"Approved request linked to production issue E2E."}});
+    const governanceRequest=await post(request,"/api/document-governance/requests",ed.token,edSession,{documentType:type,testRunId,candidateUids:[thirdDirectorProfileUid,secondDirectorProfileUid],details:{description:"Approved request linked to production issue E2E."}});
     expect(governanceRequest.status,JSON.stringify(governanceRequest.body)).toBe(201);
     expect(governanceRequest.body.autoAssigned).toBe(true);
     const taskApproval=await post(request,"/api/document-governance/requests/"+governanceRequest.body.request.id+"/approve",secondDirector.token,secondDirectorSession,{});
