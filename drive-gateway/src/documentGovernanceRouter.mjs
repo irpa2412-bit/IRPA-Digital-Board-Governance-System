@@ -53,8 +53,11 @@ async function profileForUid(uid,env,deps){
 async function rankedDirectorCandidates(env,deps,requesterUid){
  if(typeof deps.getFirestoreDocumentsByField!=="function")fail(503,"Administrative Profiles are unavailable for director routing.","ED_REQUEST_DIRECTOR_DIRECTORY_UNAVAILABLE");
  const token=await deps.getFirestoreAdminAccessToken(env);
- let rows=await deps.getFirestoreDocumentsByField(env,"administrativeProfiles","recordType","EMPLOYEE",token,100);
- if(!rows.length)rows=await deps.getFirestoreDocumentsByField(env,"administrativeProfiles","status","Active",token,100);
+ const [employeeRows,activeRows]=await Promise.all([
+  deps.getFirestoreDocumentsByField(env,"administrativeProfiles","recordType","EMPLOYEE",token,100),
+  deps.getFirestoreDocumentsByField(env,"administrativeProfiles","status","Active",token,100)
+ ]);
+ const rows=[...employeeRows,...activeRows];
  const profileRows=rows.map(deps.firestoreDocumentToPlain).filter(profile=>profile&&profile.subjectUid&&profile.fixture!==true&&String(profile.recordOrigin||"").toUpperCase()!=="TRIAL");
  const candidateUids=[...new Set(profileRows.map(profile=>clean(profile.subjectUid)).filter(uid=>uid&&uid!==clean(requesterUid)))];
  const candidates=[];
