@@ -33,7 +33,12 @@ async function profileForUid(uid,env,deps){
   deps.getFirestoreDocument(env,"members/"+uid,token),
   deps.getFirestoreDocument(env,"administrativeProfiles/"+uid,token)
  ]);
- const e=deps.firestoreDocumentToPlain(employee)||null,m=deps.firestoreDocumentToPlain(member)||null,adminProfile=deps.firestoreDocumentToPlain(administrative)||null;
+ const e=deps.firestoreDocumentToPlain(employee)||null,m=deps.firestoreDocumentToPlain(member)||null;
+ let adminProfile=deps.firestoreDocumentToPlain(administrative)||null;
+ if(!adminProfile&&deps.getFirestoreDocumentsByField){
+  const matches=await deps.getFirestoreDocumentsByField(env,"administrativeProfiles","subjectUid",uid,token,5).catch(()=>[]);
+  adminProfile=matches.map(deps.firestoreDocumentToPlain).find(value=>value?.subjectUid===uid)||null;
+ }
  const p=e||m;if(!p)return null;
  const active=[p.status,p.employmentStatus,p.registrationStatus].some(v=>["active","activated","registered"].includes(String(v||"").toLowerCase()));
  const roles=[p.role,p.institutionalDesignation,p.position,...(Array.isArray(p.roles)?p.roles:[]),...(Array.isArray(p.assignedRoles)?p.assignedRoles:[]),...(Array.isArray(p.selectedRoles)?p.selectedRoles:[])].filter(Boolean).map(String);
