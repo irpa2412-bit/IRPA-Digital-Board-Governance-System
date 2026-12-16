@@ -81,7 +81,7 @@ test("rejection requires reason; reminders and emergency appeals are persisted a
  assert.equal(reminder.status,200);
  const appeal=await x.call("/api/document-governance/requests/"+id+"/appeal","employee-2","Programme Officer","POST",{authorityUid:"appeal-1",reason:"Emergency deadline"});
  assert.equal(appeal.status,200);
- assert.equal(x.notifications.length,2);
+ assert.equal(x.notifications.length,3);
  const timeline=await x.call("/api/document-governance/requests/"+id+"/timeline","employee-2","Programme Officer");
  assert.deepEqual(timeline.body.request.audit.slice(-2).map(e=>e.action),["REMINDER_SENT","EMERGENCY_APPEAL"]);
 });
@@ -99,8 +99,8 @@ test("ED requester routing fails closed without verified director seniority and 
  assert.equal((await x.store.list("documentGovernanceRequests")).length,0);
 });
 test("withdrawal is blocked before 14 days and injectable clock permits reassignment after 14 days",async()=>{
- const x=setup();await x.store.create("documentRequestRights","employee-3",{rights:{CASH_RECEIPT:true}});
- const created=await x.call("/api/document-governance/requests","employee-3","Programme Officer","POST",{documentType:"CASH_RECEIPT"});
+ const x=setup();await x.store.create("documentRequestRights","employee-3",{rights:{PAYMENT_VOUCHER:true}});
+ const created=await x.call("/api/document-governance/requests","employee-3","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER"});
  const id=created.body.request.id;
  await x.call("/api/document-governance/requests/"+id+"/assign","employee-3","Programme Officer","POST",{assigneeUid:"director-2"});
  const early=await x.call("/api/document-governance/requests/"+id+"/withdraw","employee-3","Programme Officer","POST",{nextAssigneeUid:"director-1"});
