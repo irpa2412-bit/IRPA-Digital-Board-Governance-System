@@ -191,7 +191,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      else{
        const storedUid=clean(snap.data()?.subjectUid);
        if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
-       if(storedUid!==subjectUid)await setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true});
+       if(storedUid!==subjectUid){try{await setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true});}catch(error){throw firestoreOperationError("setDoc(administrativeProfiles/"+id+") UID reconciliation",error);}}
      }
      let latest;try{latest=await getDoc(refDoc);}catch(error){throw firestoreOperationError("getDoc(administrativeProfiles/"+id+") after profile write",error);}
      const value={id,...latest.data()};
@@ -210,8 +210,8 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    setBusy(true);setError("");setMessage("");
    try{
      const payload={...form,updatedAt:serverTimestamp(),updatedByUid:uid};
-     await setDoc(doc(db,"administrativeProfiles",selectedProfile.id),payload,{merge:true});
-     await addDoc(collection(db,"administrativeProfileAudit"),{profileId:selectedProfile.id,recordType:selectedProfile.recordType,subjectRecordId:selectedProfile.subjectRecordId,action:"ADMINISTRATIVE_PROFILE_UPDATED",actorUid:uid,actorEmail:auth.currentUser?.email||"",createdAt:serverTimestamp()});
+     try{await setDoc(doc(db,"administrativeProfiles",selectedProfile.id),payload,{merge:true});}catch(error){throw firestoreOperationError("setDoc(administrativeProfiles/"+selectedProfile.id+") profile update",error);}
+     try{await addDoc(collection(db,"administrativeProfileAudit"),{profileId:selectedProfile.id,recordType:selectedProfile.recordType,subjectRecordId:selectedProfile.subjectRecordId,action:"ADMINISTRATIVE_PROFILE_UPDATED",actorUid:uid,actorEmail:auth.currentUser?.email||"",createdAt:serverTimestamp()});}catch(error){throw firestoreOperationError("addDoc(administrativeProfileAudit)",error);}
      setSelectedProfile(old=>({...old,...form}));setMessage("Administrative profile saved. Existing individual workspace profile was not modified.");await load();
    }catch(e){setError(e?.message||"Unable to save administrative profile.");}finally{setBusy(false);}
  }
