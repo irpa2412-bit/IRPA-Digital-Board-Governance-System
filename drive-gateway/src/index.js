@@ -118,6 +118,12 @@ const documentGovernanceRouter = createDocumentGovernanceRouter({
     const profile = employee.uid ? employee : member.uid ? member : admin;
     return { uid:String(claims?.user_id || claims?.uid || ""), authorityRole:String(profile.authorityRole || profile.position || profile.role || "Employee") };
   },
+  verifyDocumentAuthority: async ({request,env,claims,identity,expectedRole}) => {
+    const sessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
+    const user={uid:identity.uid,email:claims.email,token:claims.token};
+    await requireSessionAuthority({env,user,expectedRole,sessionId});
+    return verifyGatewaySigningAuthority(env,user,expectedRole);
+  },
   json, corsHeaders
 });
 
