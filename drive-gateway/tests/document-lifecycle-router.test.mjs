@@ -568,7 +568,7 @@ test("Invoice requires both matching source documents and permits a director iss
   "IRPA-DN-2026-000001":{documentId:"DN-1",reference:"IRPA-DN-2026-000001",documentType:"DELIVERY_NOTE",classification:"Confidential",authorizedRoles:["Finance Officer","Director Internal Oversight"],issuanceStatus:"ISSUED"}
  }};
  const router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/issue",{documentType:"INVOICE",fields:{date:"2026-12-14",invoiceNumber:"INV-001",supplier:"Supplier",purchaseOrderReference:"IRPA-PO-2026-000001",deliveryNoteReference:"IRPA-DN-2026-000001",description:"Supplies delivered",amount:"100",currency:"TZS",taxAmount:"0",paymentDueDate:"2026-12-30"}}),env);
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"INVOICE",fields:{date:"2026-12-14",funder:"Pastoral Development Fund",funderAddress:"Arusha, Tanzania",grantReference:"GRANT-2026-01",fundingAgreementDate:"2026-01-15",project:"Rangeland restoration",fundingPeriod:"2026",fundingMilestone:"First agreed tranche",amount:"100",currency:"TZS",paymentDueDate:"2026-12-30"}}),env);
  assert.equal(response.status,201);
 });
 test("Donor Invoice is separate from supplier Invoice and is issuable by authorized signatories",async()=>{
