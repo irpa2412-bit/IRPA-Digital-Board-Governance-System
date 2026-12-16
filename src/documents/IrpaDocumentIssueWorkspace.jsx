@@ -148,8 +148,16 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [registerBusy,setRegisterBusy]=useState(false);
  const [registerActionBusy,setRegisterActionBusy]=useState("");
  const [registerError,setRegisterError]=useState("");
+ const [cashReceiptEvidence,setCashReceiptEvidence]=useState(null);
+ const [cashReceiptEvidenceBusy,setCashReceiptEvidenceBusy]=useState(false);
+ const [cashReceiptQueue,setCashReceiptQueue]=useState([]);
+ const [cashReceiptQueueBusy,setCashReceiptQueueBusy]=useState(false);
+ const [cashReceiptQueueError,setCashReceiptQueueError]=useState("");
+ const [cashReceiptActionBusy,setCashReceiptActionBusy]=useState("");
+ const [cashReceiptNotes,setCashReceiptNotes]=useState({});
  const isBoardSecretary=moduleEnabled&&portal==="Documents Portal"&&activeAuthority==="Board Secretary";
  const canViewRegister=moduleEnabled&&portal==="Documents Portal"&&(isExecutiveDirector||isBoardSecretary);
+ const canReconcileCashReceipt=moduleEnabled&&portal==="Finance Portfolio"&&isCashReceiptReconciler;
  const canIssueDocuments=moduleEnabled&&availableEntries.length>0&&requestedHashType!=="DOCUMENT_REGISTER";
  useEffect(()=>{
   if(!canViewRegister)return;
@@ -174,6 +182,52 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    setMessage("Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+pending.result.reference);
   }catch(err){setError(err?.message||"PDF archival failed. The allocated reference remains pending; retry the archive step.");}
   finally{setBusy(false);}
+ };
+ const refreshCashReceiptQueue=async()=>{
+  setCashReceiptQueueBusy(true);setCashReceiptQueueError("");
+  try{const result=await listCashReceiptReconciliationQueue();setCashReceiptQueue(result.documents||[]);}
+  catch(err){setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");}
+  finally{setCashReceiptQueueBusy(false);}
+ };
+ useEffect(()=>{
+  if(!canReconcileCashReceipt)return;
+  let active=true;
+  listCashReceiptReconciliationQueue().then(result=>{if(active){setCashReceiptQueue(result.documents||[]);setCashReceiptQueueError("");}}).catch(err=>{if(active)setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");});
+  return()=>{active=false;};
+ },[canReconcileCashReceipt]);
+ const uploadCashReceiptEvidence=async event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  const mime=file.type||(/\\.pdf$/i.test(file.name)?"application/pdf":/\\.png$/i.test(file.name)?"image/png":/\\.(jpe?g)$/i.test(file.name)?"image/jpeg":"");
+  if(!["application/pdf","image/png","image/jpeg"].includes(mime)){setError("Cash Receipt evidence must be a PDF, PNG or JPEG file.");event.target.value="";return;}
+  if(file.size>10*1024*1024){setError("Cash Receipt evidence must not exceed 10 MB.");event.target.value="";return;}
+  setCashReceiptEvidenceBusy(true);setError("");setMessage("");
+  try{
+   const result=await uploadLifecycleDocument({file,contentType:mime,title:"Cash Receipt supporting evidence",documentType:"CASH_RECEIPT_EVIDENCE",archiveCategory:"Finance Documents",classification:"Confidential"});
+   setCashReceiptEvidence(result);
+   setValues(old=>({...old,evidenceDocumentId:result.documentId,evidenceReference:result.reference,evidenceSha256:result.sha256,evidenceFileName:result.fileName||file.name,evidenceFileId:result.fileId}));
+   setMessage("Supporting evidence uploaded to the controlled Finance archive: "+(result.reference||result.fileName||file.name)+".");
+  }catch(err){setError(err?.message||"Cash Receipt evidence upload failed.");event.target.value="";}
+  finally{setCashReceiptEvidenceBusy(false);}
+ };
+ const downloadCashReceiptFile=async(documentId,fileId,fallbackName,errorLabel)=>{
+  try{
+   if(!documentId||!fileId)throw new Error("The controlled file reference is unavailable.");
+   const result=await downloadLifecycleDocument(documentId,fileId);
+   const blob=new Blob([result.bytes],{type:result.contentType||"application/octet-stream"});
+   const url=URL.createObjectURL(blob),anchor=document.createElement("a");
+   anchor.href=url;anchor.download=result.fileName||fallbackName||"cash-receipt-file";document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }catch(err){setCashReceiptQueueError(err?.message||errorLabel);}
+ };
+ const reconcileCashReceiptRow=async row=>{
+  const note=String(cashReceiptNotes[row.documentId]||"").trim();
+  if(!note)return;
+  setCashReceiptActionBusy(row.documentId);setCashReceiptQueueError("");
+  try{
+   await reconcileCashReceipt(row.documentId,note);
+   setCashReceiptNotes(old=>({...old,[row.documentId]:""}));
+   await refreshCashReceiptQueue();
+  }catch(err){setCashReceiptQueueError(err?.message||"Cash Receipt reconciliation failed.");}
+  finally{setCashReceiptActionBusy("");}
  };
  const refreshRegister=async()=>{
   setRegisterBusy(true);setRegisterError("");
