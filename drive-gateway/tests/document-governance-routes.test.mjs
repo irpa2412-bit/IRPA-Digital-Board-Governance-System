@@ -49,7 +49,7 @@ function setup(){
  const notifications=[];
  const route=createDocumentGovernanceRouter(deps);
  const store=createCloudflareGovernanceStore(env);
- const call=async(path,uid,role,method="GET",body={})=>{const response=await route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-test-uid":uid,"x-irpa-access-session":role},body:method==="GET"?undefined:JSON.stringify(body)}),env,path);return {status:response.status,body:await response.json()};};
+ const call=async(path,uid,role,method="GET",body={})=>{const response=await route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-test-uid":uid,"x-irpa-access-session":role},body:method==="GET"?undefined:JSON.stringify(body)}),env,new URL("https://gateway.test"+path).pathname);return {status:response.status,body:await response.json()};};
  return {env,route,store,call,notifications,setNow:value=>{now=value},profiles,adminProfiles};
 }
 test("durable request route persists request, assignment, decision, timeline and append-only audit events",async()=>{
