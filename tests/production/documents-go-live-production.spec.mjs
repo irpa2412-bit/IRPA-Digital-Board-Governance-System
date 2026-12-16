@@ -132,7 +132,7 @@ function valuesFor(type,refs){
   else if(field==="deliveryNoteReference")values[field]=refs.DELIVERY_NOTE;
   else if(field==="invoiceNumber"&&type==="INVOICE")values[field]="INVOICE";
   else if(field==="goodsReceivedNoteReference")values[field]=refs.GOODS_SERVICES_RECEIVED_NOTE;
-  else if(field==="invoiceReference")values[field]=refs.INVOICE;
+  else if(field==="supplierInvoiceReference")values[field]="SUPPLIER-INVOICE-CANARY";
   else if(field==="donorFundRequestReference")values[field]=refs.DONOR_INVOICE_FUND_REQUEST;
   else if(field==="title")values[field]="IRPA production canary "+type;
   else if(field==="classification")values[field]="Internal";
