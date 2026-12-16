@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
-import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus} from "../firebase/documentLifecycle";
+import {IRPA_DOCUMENT_TYPES,IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
+import {issueIrpaDocument,createDocumentRequest,listDocumentGovernanceTasks,assignDocumentGovernanceRequest,decideDocumentGovernanceRequest,resubmitDocumentGovernanceRequest,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
 const mm=value=>value*72/25.4;
@@ -127,6 +127,16 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   return()=>{active=false;if(retryTimer)window.clearInterval(retryTimer);window.removeEventListener("irpa:data-environment-changed",refreshModuleStatus);};
  },[moduleEnabled]);
 
+ const [governanceTasks,setGovernanceTasks]=useState([]);
+ const [governanceError,setGovernanceError]=useState("");
+ const [governanceBusy,setGovernanceBusy]=useState("");
+ const [decisionReason,setDecisionReason]=useState("");
+ const refreshGovernanceTasks=async()=>{
+  try{const result=await listDocumentGovernanceTasks();setGovernanceTasks(result.tasks||[]);setGovernanceError("");}
+  catch(err){setGovernanceError(err?.message||"Document request tasks could not be loaded.");}
+ };
+ useEffect(()=>{if(moduleEnabled){refreshGovernanceTasks();}},[moduleEnabled,activeAuthority]);
+ const isGovernanceEd=moduleEnabled&&activeAuthority==="Executive Director";
  const [voidReason,setVoidReason]=useState("");
  const [registerRows,setRegisterRows]=useState([]);
  const [registerSummary,setRegisterSummary]=useState(null);
@@ -176,6 +186,39 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   const blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),anchor=document.createElement("a");
   anchor.href=url;anchor.download="IRPA-issued-document-register.csv";document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
  };
+ const decideGovernanceTask=async(row,decision)=>{
+  if(!row?.id)return;
+  if(["REJECTED","RETURNED"].includes(decision)&&!decisionReason.trim()){setGovernanceError("A reason is required to reject or return a request.");return;}
+  setGovernanceBusy(row.id);setGovernanceError("");
+  try{
+   if(row.status==="REQUESTED")await assignDocumentGovernanceRequest(row.id);
+   await decideDocumentGovernanceRequest(row.id,decision,decisionReason);
+   setDecisionReason("");
+   await refreshGovernanceTasks();
+  }catch(err){setGovernanceError(err?.message||"The request decision could not be recorded.");}
+  finally{setGovernanceBusy("");}
+ };
+ const issueApprovedRequest=async row=>{
+  const targetSpec=IRPA_DOCUMENT_TYPES[row.type];
+  if(!targetSpec||row.status!=="APPROVED")return;
+  setGovernanceBusy(row.id);setError("");setMessage("");
+  try{
+   const result=await issueIrpaDocument(row.type,row.details||{},undefined,row.id);
+   setType(row.type);setValues(initialFields(targetSpec));
+   const pending={result,spec:targetSpec,fields:row.details||{}};
+   setPendingIssue(pending);
+   await archivePending(pending);
+   await refreshGovernanceTasks();
+  }catch(err){setError(err?.message||"Approved request issuance failed.");}
+  finally{setGovernanceBusy("");}
+ };
+ const resubmitGovernanceRequest=async row=>{
+  if(!row?.id||row.status!=="RETURNED")return;
+  setGovernanceBusy(row.id);setGovernanceError("");
+  try{await resubmitDocumentGovernanceRequest(row.id,row.details||{});await refreshGovernanceTasks();}
+  catch(err){setGovernanceError(err?.message||"The returned request could not be resubmitted.");}
+  finally{setGovernanceBusy("");}
+ };
  const approveRegisterRow=async row=>{
   if(!row?.documentId)return;
   setRegisterActionBusy(row.documentId);setRegisterError("");
@@ -209,15 +252,43 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   if(pendingIssue){setError("Complete the pending PDF archive before issuing another document.");return;}
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
-   const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
-   const result=await issueIrpaDocument(type,values,canaryDocumentId);
-   const pending={result,spec,fields:{...values}};
-   setPendingIssue(pending);
-   await archivePending(pending);
+   const tier=IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type];
+   if(tier==="tier1"||tier==="tier2"){
+    const result=await createDocumentRequest(type,{...values});
+    setMessage("Approval request submitted. Request ID: "+result.request.id+". The Executive Director must approve it before issue.");
+    await refreshGovernanceTasks();
+   }else{
+    const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
+    const result=await issueIrpaDocument(type,values,canaryDocumentId);
+    const pending={result,spec,fields:{...values}};
+    setPendingIssue(pending);
+    await archivePending(pending);
+   }
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
  };
  if(!moduleEnabled)return <section className="panel" role="status"><h3>Documents Gateway status unavailable</h3><p>Document forms are not enabled until the production Gateway confirms the issuance module is active. {moduleStatusError}</p><p>Selected record environment: {(()=>{try{return window.sessionStorage.getItem("irpaDataEnvironment")||"not selected"}catch{return "unavailable"}})()}</p><button type="button" onClick={()=>{setModuleStatusError("Checking Gateway health…");getDocumentIssuanceModuleStatus().then(enabled=>{setModuleEnabled(enabled);setModuleStatusError(enabled?"":"The Gateway reports that document issuance is disabled.")}).catch(error=>setModuleStatusError(error?.message||"Gateway health check failed."));}}>Retry Gateway check</button></section>;\n if(!canIssueDocuments&&!canViewRegister)return <section className="panel"><h3>No document forms available</h3><p>Your current verified access authority has no create permission for the registered document types. Ask the system administrator to review your per-type document request rights.</p></section>;
  if(requestedHashType&&requestedHashType!=="DOCUMENT_REGISTER"&&IRPA_DOCUMENT_TYPES[requestedHashType]&&!availableEntries.some(([key])=>key===requestedHashType))return <section className="panel" role="alert"><h3>Document access not authorised</h3><p>Your current verified IRPA access authority does not permit issuing this document type. The direct link is valid, but access remains governed by the document type policy.</p></section>;
+ const governancePanel=governanceTasks.length||governanceError||isGovernanceEd?<section className="panel" style={{marginBottom:14}}>
+  <span className="eyebrow">DOCUMENT GOVERNANCE WORKFLOW</span>
+  <h3 style={{margin:"5px 0"}}>{isGovernanceEd?"Executive Director approval queue":"My document requests"}</h3>
+  <p className="panel-description">Tier 1 and Tier 2 requests require a separate Executive Director decision before document issue. Self-approval is blocked by the Gateway.</p>
+  {governanceError&&<div className="error-message action-feedback" role="alert">{governanceError}</div>}
+  {(governanceTasks||[]).map(row=><article key={row.id} className="auth-message" style={{marginTop:10}}>
+   <strong>{IRPA_DOCUMENT_TYPES[row.type]?.label||row.type}</strong>
+   <p>Request: {row.id} · Status: {row.status}</p>
+   <p>Submitted: {row.createdAt?new Date(row.createdAt).toLocaleString("en-GB"):"—"}</p>
+   {row.decisionReason&&<p>Decision note: {row.decisionReason}</p>}
+   {row.requesterUid===profile?.uid&&row.status==="APPROVED"&&<button type="button" disabled={Boolean(governanceBusy)} onClick={()=>issueApprovedRequest(row)}>{governanceBusy===row.id?"Issuing…":"Issue approved document"}</button>}
+   {row.requesterUid===profile?.uid&&row.status==="RETURNED"&&<button type="button" disabled={Boolean(governanceBusy)} onClick={()=>resubmitGovernanceRequest(row)}>{governanceBusy===row.id?"Resubmitting…":"Resubmit returned request"}</button>}
+   {isGovernanceEd&&row.requesterUid!==profile?.uid&&["REQUESTED","ASSIGNED"].includes(row.status)&&<div className="form-actions">
+    <button type="button" disabled={Boolean(governanceBusy)} onClick={()=>decideGovernanceTask(row,"APPROVED")}>Approve</button>
+    <button type="button" disabled={Boolean(governanceBusy)||!decisionReason.trim()} onClick={()=>decideGovernanceTask(row,"REJECTED")}>Reject</button>
+    <button type="button" className="secondary-button" disabled={Boolean(governanceBusy)||!decisionReason.trim()} onClick={()=>decideGovernanceTask(row,"RETURNED")}>Return</button>
+   </div>}
+  </article>)}
+  {isGovernanceEd&&<div className="form-field" style={{marginTop:10}}><label>Reason for rejection or return</label><textarea rows={2} value={decisionReason} onChange={event=>setDecisionReason(event.target.value)} placeholder="Required for Reject and Return"/></div>}
+  {isGovernanceEd&&<button type="button" className="secondary-button" onClick={refreshGovernanceTasks}>Refresh approval queue</button>}
+ </section>:null;
  const registerPanel=canViewRegister?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">{isBoardSecretary?"BOARD SECRETARY · GOVERNANCE REGISTER":"EXECUTIVE DIRECTOR · ISSUED DOCUMENT CONTROL"}</span>
   <h3 style={{margin:"5px 0"}}>IRPA Issued Document Register</h3>
@@ -231,10 +302,10 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   <div style={{overflowX:"auto"}}><table><thead><tr><th>Reference</th><th>Type</th><th>Issued</th><th>Amount</th><th>Status</th><th>Approval</th>{isExecutiveDirector&&<th>Actions</th>}</tr></thead><tbody>{filteredRegisterRows.map(row=><tr key={row.reference}><td>{row.reference}</td><td>{fieldLabel(row.documentType)}</td><td>{row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</td><td>{row.status||"—"}</td><td>{row.approvalStatus||"—"}</td>{isExecutiveDirector&&<td><div className="form-actions"><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||row.approvalStatus==="APPROVED"} onClick={()=>approveRegisterRow(row)}>{registerActionBusy===row.documentId?"Saving…":"Approve"}</button><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||!voidReason.trim()} onClick={()=>voidRegisterRow(row)}>Void</button></div></td>}</tr>)}</tbody></table></div>
   {!filteredRegisterRows.length&&!registerError&&<p>{registerRows.length?"No issued records match the selected search and filters.":"No issued IRPA documents are recorded yet."}</p>}
  </section>:null;
- return <>{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}>
+ return <>{governancePanel}{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
-  <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
+  <p className="panel-description">Tier 1 and Tier 2 forms submit an approval request first. Other eligible types follow their existing direct-issue workflow.</p>
   <form onSubmit={submit}>
    <div className="form-field"><label>Document form</label><select value={type} disabled={busy||Boolean(pendingIssue)} onChange={event=>updateType(event.target.value)}>{availableEntries.map(([key,value])=><option key={key} value={key}>{value.label}</option>)}</select></div>
    <div className="form-grid" style={{marginTop:12}}>
@@ -245,7 +316,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     </div>)}
    </div>
    {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
-   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)}>{busy?"Issuing…":"Issue document and generate PDF"}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
+   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)}>{busy?"Submitting…":(["tier1","tier2"].includes(IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type])?"Submit for Executive Director approval":"Issue document and generate PDF")}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
   </form>
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
