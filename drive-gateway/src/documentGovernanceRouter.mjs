@@ -35,7 +35,7 @@ export function createDocumentGovernanceRouter(deps) {
       return {...identity,authorityRole:"Executive Director",active:true,canAssign:true,authorised:true};
     };
     const persist = async next => {
-      const {id,...patch}=next;
+      const {id,_v,...patch}=next;
       await store.update("documentGovernanceRequests",id,patch,{ifVersion:next._v});
       const latest=await store.get("documentGovernanceRequests",id);
       const event=(latest?.audit||[]).at(-1);
