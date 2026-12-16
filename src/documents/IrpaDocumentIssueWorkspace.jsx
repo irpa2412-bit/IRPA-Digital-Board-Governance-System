@@ -59,7 +59,7 @@ async function renderLetterheadPdf({spec,fields,issued}){
  }
  let contentY=spec.code==="CR"?mm(187):mm(210);
  for(const key of spec.fields){
-  if(spec.code==="CR"&&(cashReceiptHiddenFields.has(key)||(key==="otherIncomeExplanation"&&fields.incomeCategory!=="OTHER_NON_DONOR")))continue;
+
   const value=fields[key]??"";
   const label=fieldLabel(key);
   const text=Array.isArray(value)?value.join(", "):String(value);
