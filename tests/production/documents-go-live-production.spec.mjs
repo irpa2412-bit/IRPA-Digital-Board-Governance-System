@@ -123,13 +123,14 @@ function valuesFor(type,refs){
  for(const field of spec.fields){
   if(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate","travelDates"].includes(field))values[field]="2026-12-15";
   else if(["amount","estimatedAmount","taxAmount","openingBalance","fundsReceived","expenditure","closingBalance"].includes(field))values[field]=1000;
-  else if(field==="currency")values[field]="TZS";
+  else if(field==="currency")values[field]=type==="INVOICE"?"USD":"TZS";
   else if(field==="items")values[field]="IRPA canary item";
   else if(field==="documentType")values[field]="CASH_RECEIPT";
   else if(field==="procurementRequestReference")values[field]=refs.PROCUREMENT_REQUEST;
   else if(field==="requestForQuotationReference")values[field]=refs.REQUEST_FOR_QUOTATION;
   else if(field==="purchaseOrderReference")values[field]=refs.PURCHASE_ORDER;
   else if(field==="deliveryNoteReference")values[field]=refs.DELIVERY_NOTE;
+  else if(field==="invoiceNumber"&&type==="INVOICE")values[field]="INVOICE";
   else if(field==="goodsReceivedNoteReference")values[field]=refs.GOODS_SERVICES_RECEIVED_NOTE;
   else if(field==="invoiceReference")values[field]=refs.INVOICE;
   else if(field==="donorFundRequestReference")values[field]=refs.DONOR_INVOICE_FUND_REQUEST;
@@ -238,7 +239,13 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   });
   expect(rejectedTrialEvidence.status,JSON.stringify(rejectedTrialEvidence.body)).toBe(409);
   expect(rejectedTrialEvidence.body.code).toBe("CASH_RECEIPT_EVIDENCE_REQUIRED");
-  console.log("CASH_RECEIPT_EVIDENCE_GUARD_RESULT="+JSON.stringify({status:rejectedTrialEvidence.status,code:rejectedTrialEvidence.body.code,trialEvidenceRejected:true}));
+  console.log("CASH_RECEIPT_EVIDENCE_GUARD_RESULT="+JSON.stringify({status:rejectedTrialEvidence.status,code:rejectedTrialEvidence.body.code,trialEvidenceRejected:true,currency:"TZS"}));
+  const rejectedTrialEvidenceUsd=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
+   documentType:"CASH_RECEIPT",fields:{...cashReceiptFields,currency:"USD"},canaryDocumentId:canaryId("CASH_RECEIPT-USD")
+  });
+  expect(rejectedTrialEvidenceUsd.status,JSON.stringify(rejectedTrialEvidenceUsd.body)).toBe(409);
+  expect(rejectedTrialEvidenceUsd.body.code).toBe("CASH_RECEIPT_EVIDENCE_REQUIRED");
+  console.log("CASH_RECEIPT_EVIDENCE_GUARD_RESULT="+JSON.stringify({status:rejectedTrialEvidenceUsd.status,code:rejectedTrialEvidenceUsd.body.code,trialEvidenceRejected:true,currency:"USD"}));
   for(const type of types){
    const id=canaryId(type);
    const fields=valuesFor(type,references);
@@ -272,6 +279,18 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    expect(verified.valid).toBe(true);
    console.log("DOCUMENT_TYPE_RESULT="+JSON.stringify({type,documentId:id,issueStatus:issued.status,attachStatus:attached.status,downloadStatus:downloaded.status,verifyStatus:verify.status(),sha256:attached.body.sha256,amountInWords:words,letterheadLogoPixels:renderedLetterhead.logoPixels}));
   }
+  const invoiceTzsId=canaryId("INVOICE-TZS");
+  const invoiceTzsFields=valuesFor("INVOICE",references);
+  invoiceTzsFields.currency="TZS";
+  invoiceTzsFields.invoiceNumber="INVOICE";
+  const invoiceTzs=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
+   documentType:"INVOICE",fields:invoiceTzsFields,canaryDocumentId:invoiceTzsId
+  });
+  expect(invoiceTzs.status,JSON.stringify(invoiceTzs.body)).toBe(201);
+  expect(invoiceTzs.body.documentId).toBe(invoiceTzsId);
+  expect(invoiceTzs.body.amountInWords).toMatch(/one thousand Tanzanian shillings/i);
+  created.push(invoiceTzsId);
+  console.log("INVOICE_CURRENCY_RESULT="+JSON.stringify({documentId:invoiceTzsId,invoiceNumber:invoiceTzsFields.invoiceNumber,currency:"TZS",amountInWords:invoiceTzs.body.amountInWords}));
   // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
   const uiId=canaryId("PROCUREMENT_REQUEST");
   // Trial Gateway deliberately disables live issuance. Exercise the production
