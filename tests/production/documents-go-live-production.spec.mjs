@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync,writeFileSync } from "node:fs";
 import crypto from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { IRPA_DOCUMENT_TYPES, amountInWords } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_TIN } from "../../src/documents/irpaDocumentTypes.mjs";
 import { encodeQrMatrix } from "../../src/documents/qrCode.mjs";
 
 const BASE_URL=String(process.env.PRODUCTION_APP_URL||"https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev").replace(/\/+$/,"");
@@ -151,6 +151,7 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
  sheet.drawText("Reference: "+reference,{x:42,y:662,size:10,font});
  sheet.drawText("Document UID: "+documentId,{x:42,y:644,size:9,font});
  if(amountInWords)sheet.drawText("Amount in words: "+amountInWords,{x:42,y:624,size:9,font,maxWidth:480});
+ if(documentId.includes("-INVOICE"))sheet.drawText("TIN: "+IRPA_TIN,{x:42,y:604,size:9,font});
  const matrix=encodeQrMatrix(verificationUrl),cell=2.2,total=matrix.length*cell;
  for(let y=0;y<matrix.length;y++)for(let x=0;x<matrix[y].length;x++)if(matrix[y][x]){
   sheet.drawRectangle({x:470+x*cell,y:36+(matrix.length-1-y)*cell,width:cell,height:cell,color:rgb(0,0,0)});
