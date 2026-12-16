@@ -52,7 +52,7 @@ async function provision(identity) {
   const adminSnap = await adminRef.get();
   if (identity.admin && adminSnap.exists) {
     const existing = adminSnap.data();
-    if (existing.email !== identity.email || existing.fixture !== true || existing.recordOrigin !== "TRIAL" || existing.fixtureRunId !== RUN_ID) {
+    if (existing.email !== identity.email || existing.fixture !== true || existing.recordOrigin !== "TRIAL" || existing.fixtureRunId !== FIXTURE_SET_ID) {
       throw new Error(identity.key + "_ADMIN_PROFILE_FIXTURE_CONFLICT");
     }
   }
