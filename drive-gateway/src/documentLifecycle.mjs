@@ -402,8 +402,6 @@ export function createDocumentLifecycleRouter(deps) {
       fields.currency=currency;
       fields.classification=classification;
       fields.authorizedRoles=documentReadRolesForType(type);
-      if(words)fields.amountInWords=words;
-      const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null,fixtureDocumentId:fixtureDocumentId||undefined});
       if(governanceRequest){
         fields.authorisationStatus="APPROVED";
         fields.authorisationRequestId=governanceRequest.id;
@@ -412,6 +410,8 @@ export function createDocumentLifecycleRouter(deps) {
         fields.authorisingOfficerRole=governanceRequest.assigneeRole;
         fields.authorisedAt=governanceRequest.decidedAt;
       }
+      if(words)fields.amountInWords=words;
+      const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null,fixtureDocumentId:fixtureDocumentId||undefined});
       if(governanceRequest){
         const governanceStore=createCloudflareGovernanceStore(env);
         const updated=markDocumentRequestIssued(governanceRequest,{actor:{uid:identity.uid,authorityRole:identity.authorityRole||"Executive Director"},documentId:issued.documentId,reference:issued.reference});
