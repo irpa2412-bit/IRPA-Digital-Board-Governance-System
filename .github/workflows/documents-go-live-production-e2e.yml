@@ -82,6 +82,12 @@ jobs:
           gateway_runtime_changed=false
           if grep -Eq '^drive-gateway/(src/|wrangler[.]toml$|package(-lock)?[.]json$)' <<< "$changed" || grep -Fxq 'config/documents-pathway-release.json' <<< "$changed"; then gateway_runtime_changed=true; fi
           if [ "$gateway_runtime_changed" = true ]; then
+         fix/production-workflow-failures-20261216
+
+            # The No Secret Sync workflow is the canonical production Gateway
+            # deployment and owns the exact-commit health + fixture canary gates.
+            # Do not wait for the legacy duplicate deploy workflow as well.
+          main
             needs_gateway_no_secret_sync=true
           fi
           if grep -Fxq '.github/workflows/stamp-production-canary.yml' <<< "$changed" || grep -Fxq '.github/workflows/cloudflare-pages-deploy.yml' <<< "$changed"; then needs_gateway_no_secret_sync=true; fi
