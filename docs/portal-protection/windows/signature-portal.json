@@ -7,10 +7,10 @@
   "warningHours": 12,
   "openedAt": "2026-12-14T08:44:12.972Z",
   "expiresAt": "2026-12-17T08:44:12.972Z",
-  "lastActivityAt": "2026-12-14T08:44:12.972Z",
+  "lastActivityAt": "2026-12-16T17:28:49Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Executive Director-approved 72-hour repair window for PR #1098 shared document pathway verification. Scope is limited to src/components/SharedDocumentUpload.jsx; existing portal-specific protections remain unchanged.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.",
   "scope": [
     "src/pages/SignaturePlatform.jsx",
     "src/pages/SignaturePlatformWithUpload.jsx",
@@ -53,7 +53,8 @@
     "src/components/SharedDocumentUpload.jsx",
     "src/styles/portal-readability-standard.css",
     "src/firebase/auth.js",
-    "src/styles/tokens.css"
+    "src/styles/tokens.css",
+    "src/components/DocumentRetrievalAccessPoint.jsx"
   ],
   "activityLog": [
     {
@@ -186,6 +187,11 @@
       "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-16T17:28:49Z",
+      "action": "owner-authorised-shared-archive-inbox-extension",
+      "description": "Owner instruction: “Please proceed with the plan for all the archives and profiles.” Shared component scope extension is limited to controlled archive inbox presentation, pagination and secure PDF preview; no role, Firestore rule, document or archive record changes."
     }
   ],
   "emergencyExpiresAt": null,

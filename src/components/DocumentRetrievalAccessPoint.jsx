@@ -26,6 +26,9 @@ export default function DocumentRetrievalAccessPoint(){
   const [archive,setArchive]=useState("ALL");
   const [classification,setClassification]=useState("ALL");
   const [stage,setStage]=useState("ALL");
+  const [inboxView,setInboxView]=useState("IN_PROGRESS");
+  const [page,setPage]=useState(1);
+  const [preview,setPreview]=useState(null);
   const [search,setSearch]=useState("");
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
@@ -59,17 +62,23 @@ export default function DocumentRetrievalAccessPoint(){
       if(!record?.documentId||!record?.fileId)throw new Error("The archive record is missing its registered document or file identifier.");
       const result=await downloadLifecycleDocument(record.documentId,record.fileId);
       if(!result?.bytes?.length)throw new Error("The authorized archive returned no document content.");
-      const blob=new Blob([result.bytes],{type:result.contentType||"application/octet-stream"});
+      const contentType=result.contentType||"application/octet-stream";
+      const blob=new Blob([result.bytes],{type:contentType});
       const url=URL.createObjectURL(blob);
-      const link=window.document.createElement("a");
-      link.href=url;
-      link.download=result.fileName||record.fileName||record.title||"IRPA-archived-document";
-      link.style.display="none";
-      window.document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(()=>URL.revokeObjectURL(url),1500);
-      setMessage("Document retrieved. The server verified the registered archive file and SHA-256 integrity before returning it.");
+      if(contentType==="application/pdf"){
+        setPreview(old=>{if(old?.url)URL.revokeObjectURL(old.url);return{url,title:result.fileName||record.fileName||record.title||"Archived document"};});
+        setMessage("Document opened for review. The server verified the registered archive file and SHA-256 integrity before returning it.");
+      }else{
+        const link=window.document.createElement("a");
+        link.href=url;
+        link.download=result.fileName||record.fileName||record.title||"IRPA-archived-document";
+        link.style.display="none";
+        window.document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+        setMessage("Document retrieved. This file type was downloaded because in-browser preview is unavailable.");
+      }
     }catch(e){setError(e?.message||"Document retrieval failed. Access may be restricted by your registered authority.");}
     finally{setBusy(false);}
   }
@@ -79,13 +88,21 @@ export default function DocumentRetrievalAccessPoint(){
     return documents.filter(item=>{
       if(archive!=="ALL"&&item.archiveCategory!==archive)return false;
       if(classification!=="ALL"&&item.classification!==classification)return false;
-      if(stage!=="ALL"&&(item.status||"WORKING")!==stage)return false;
+      const status=String(item.status||"WORKING").toUpperCase();
+      const completed=status==="FINAL_ARCHIVE";
+      if(inboxView==="IN_PROGRESS"&&completed)return false;
+      if(inboxView==="COMPLETED"&&!completed)return false;
+      if(stage!=="ALL"&&status!==stage)return false;
       if(q&&![
         item.title,item.fileName,item.reference,item.documentId,item.documentType,item.archivePath
       ].some(value=>String(value||"").toLowerCase().includes(q)))return false;
       return true;
     }).sort((a,b)=>String(b.updatedAt||b.uploadedAt||"").localeCompare(String(a.updatedAt||a.uploadedAt||"")));
-  },[documents,archive,classification,stage,search]);
+  },[documents,archive,classification,stage,search,inboxView]);
+  const pageSize=10,pageCount=Math.max(1,Math.ceil(visible.length/pageSize));
+  const pageRows=visible.slice((page-1)*pageSize,page*pageSize);
+  useEffect(()=>setPage(1),[archive,classification,stage,search,inboxView]);
+  useEffect(()=>()=>{if(preview?.url)URL.revokeObjectURL(preview.url)},[preview?.url]);
 
   return <section className="document-retrieval-access-point" aria-label="Controlled document archive retrieval" style={{marginBottom:14}}>
     <div className="panel" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
@@ -119,6 +136,11 @@ export default function DocumentRetrievalAccessPoint(){
         <div style={{marginTop:5}}>The server returns only records authorized for the authenticated, active profile. Download requests are independently re-authorized and SHA-256 checked.</div>
         <button type="button" className="secondary-button" style={{marginTop:10}} onClick={()=>{setEnvironment("");setDocuments([]);setMessage("");setError("");setConfirmActual(false);}} disabled={busy}>Change Environment</button>
       </div>}
+      {environment&&<div className="form-actions" role="tablist" aria-label="Archive inbox">
+        <button type="button" role="tab" aria-selected={inboxView==="IN_PROGRESS"} className={inboxView==="IN_PROGRESS"?"":"secondary-button"} onClick={()=>setInboxView("IN_PROGRESS")}>In progress</button>
+        <button type="button" role="tab" aria-selected={inboxView==="COMPLETED"} className={inboxView==="COMPLETED"?"":"secondary-button"} onClick={()=>setInboxView("COMPLETED")}>Completed</button>
+        <button type="button" role="tab" aria-selected={inboxView==="ALL" } className={inboxView==="ALL"?"":"secondary-button"} onClick={()=>setInboxView("ALL")}>All stages</button>
+      </div>}
       {environment&&<div className="form-grid" style={{marginBottom:12}}>
         <div className="form-field"><label htmlFor="irpa-retrieval-archive">Archive Category</label><select id="irpa-retrieval-archive" value={archive} onChange={e=>setArchive(e.target.value)}><option value="ALL">All authorized archives</option>{ARCHIVES.map(x=><option key={x} value={x}>{x}</option>)}</select></div>
         <div className="form-field"><label htmlFor="irpa-retrieval-classification">Classification</label><select id="irpa-retrieval-classification" value={classification} onChange={e=>setClassification(e.target.value)}><option value="ALL">All authorized classifications</option>{CLASSIFICATIONS.map(x=><option key={x} value={x}>{x}</option>)}</select></div>
@@ -129,11 +151,11 @@ export default function DocumentRetrievalAccessPoint(){
       {error&&<div className="error-message action-feedback" role="alert" style={{marginBottom:10}}>{error}</div>}
       {environment&&<div>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}>
-          <strong>{visible.length} authorized archive record{visible.length===1?"":"s"}</strong>
+          <strong>{visible.length} authorized archive record{visible.length===1?"":"s"} · page {page} of {pageCount}</strong>
           <button type="button" className="secondary-button" onClick={refresh} disabled={busy}>{busy?"Working…":"Refresh Archives"}</button>
         </div>
-        {visible.length===0?<div className="auth-message">No records match this selection, or no documents are visible to this profile under the current authority policy.</div>:<div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,300px),1fr))",gap:10}}>
-          {visible.map(item=><article key={item.documentId} className="panel" style={{margin:0,minWidth:0,border:"1px solid var(--border-color, rgba(148,163,184,.35))"}}>
+        {visible.length===0?<div className="auth-message">No records match this selection, or no documents are visible to this profile under the current authority policy.</div>:<div style={{display:"grid",gap:10}}>
+          {pageRows.map(item=><article key={item.documentId} className="panel" style={{margin:0,minWidth:0,border:"1px solid var(--border-color, rgba(148,163,184,.35))"}}>
             <strong style={{display:"block",overflowWrap:"anywhere"}}>{item.title||item.fileName||"Untitled document"} {String(item.recordOrigin||"").toUpperCase()==="TRIAL"&&<span aria-label="Trial record" style={{display:"inline-block",marginLeft:6,padding:"2px 6px",border:"1px solid currentColor",borderRadius:4,fontSize:11,fontWeight:700}}>TRIAL</span>}</strong>
             <p style={{margin:"6px 0",overflowWrap:"anywhere"}}>{item.reference||item.documentId}</p>
             <dl style={{display:"grid",gridTemplateColumns:"max-content minmax(0,1fr)",gap:"4px 9px",fontSize:13,margin:"8px 0 12px"}}>
@@ -143,10 +165,12 @@ export default function DocumentRetrievalAccessPoint(){
               <dt>Updated</dt><dd style={{margin:0}}>{readableDate(item.updatedAt||item.uploadedAt)}</dd>
               <dt>SHA-256</dt><dd style={{margin:0,overflowWrap:"anywhere"}}>{item.sha256||"Not recorded"}</dd>
             </dl>
-            <button type="button" onClick={()=>retrieve(item)} disabled={busy||!item.fileId||!item.documentId}>{busy?"Retrieving…":"Retrieve Document"}</button>
+            <button type="button" onClick={()=>retrieve(item)} disabled={busy||!item.fileId||!item.documentId}>{busy?"Retrieving…":"Review / Retrieve Document"}</button>
           </article>)}
         </div>}
+        {visible.length>pageSize&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginTop:12}}><button type="button" className="secondary-button" disabled={page<=1} onClick={()=>setPage(value=>Math.max(1,value-1))}>Previous</button><span>Page {page} / {pageCount}</span><button type="button" className="secondary-button" disabled={page>=pageCount} onClick={()=>setPage(value=>Math.min(pageCount,value+1))}>Next</button></div>}
       </div>}
+      {preview&&<div role="dialog" aria-modal="true" aria-label={"Review "+preview.title} className="panel" style={{marginTop:12}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><strong>{preview.title}</strong><button type="button" className="secondary-button" onClick={()=>setPreview(old=>{if(old?.url)URL.revokeObjectURL(old.url);return null;})}>Close preview</button></div><iframe title={preview.title} src={preview.url} style={{width:"100%",height:"min(72vh,760px)",minHeight:420,border:"1px solid var(--border-color, #64748b)",borderRadius:8,marginTop:10}}/></div>}
     </div>}
   </section>;
 }
