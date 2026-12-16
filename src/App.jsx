@@ -864,6 +864,8 @@ useEffect(()=>{
     if(u){
       try{
         window.sessionStorage.removeItem("irpaActiveAccessAuthority");
+        window.sessionStorage.removeItem("irpaActiveAccessAuthorityId");
+        window.sessionStorage.removeItem("irpaAccessAuthoritySessionId");
         window.sessionStorage.removeItem("irpaAccessAuthoritySelectionState");
         window.sessionStorage.removeItem("irpaPendingAccessAuthority");
       }catch{}
@@ -874,6 +876,8 @@ useEffect(()=>{
       // silently reused on the next authentication.
       try{
         window.sessionStorage.removeItem("irpaActiveAccessAuthority");
+        window.sessionStorage.removeItem("irpaActiveAccessAuthorityId");
+        window.sessionStorage.removeItem("irpaAccessAuthoritySessionId");
         window.sessionStorage.removeItem("irpaAccessAuthoritySelectionState");
       }catch{}
       setProfile(null);
