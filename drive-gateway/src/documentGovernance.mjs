@@ -19,6 +19,18 @@ export function assertCashReceiptIssueAllowed({actor,signature,officialStamp}={}
 }
 const forbiddenRole=value=>String(value||"").toLowerCase().replace(/[^a-z]/g,"")==="boardsecretary";
 const isED=value=>String(value||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector";
+const documentAuthoriserRoleKey=(type,role)=>{
+  const normalized=normalRole(role);
+  if(type==="PURCHASE_ORDER"){
+    if(normalized==="procurementofficer")return "procurementofficer";
+    if(normalized==="financeofficer")return "financeofficer";
+    if(["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(normalized))return "directorinternaloversight";
+    return "";
+  }
+  if(normalized==="executivedirector")return "executivedirector";
+  return normalized.includes("director")&&normalized!=="boardsecretary"?"director":"";
+};
+const documentAuthoriserRoleAllowed=(type,role)=>Boolean(documentAuthoriserRoleKey(type,role));
 const uid=value=>String(value||"").trim();
 const stamp=clock=>new Date(clock()).toISOString();
 function event(record,actorUid,action,details,clock){
@@ -58,13 +70,15 @@ export function assignDocumentRequest(record,{actor,assignee,clock=Date.now}){
   if(record.status!=="REQUESTED"&&record.status!=="ASSIGNED")throw new Error("Only an open request can be assigned.");
   if(uid(actor.uid)!==uid(record.requesterUid)&&!actor.canAssign)throw Object.assign(new Error("Only the requester or an authorised coordinator may assign this request."),{status:403});
   if(!assignee.authorised||uid(assignee.uid)===uid(record.requesterUid)||uid(assignee.uid)===uid(actor.uid))throw Object.assign(new Error("A request cannot be assigned to its requester, its assigning actor, or an unauthorised user."),{status:403,code:"INVALID_DOCUMENT_ASSIGNEE"});
-  const assignedAt=stamp(clock),assignment={id:crypto.randomUUID(),assigneeUid:uid(assignee.uid),assigneeRole:assignee.authorityRole||assignee.role||"",assignedAt,status:"ASSIGNED"};
-  const next={...record,status:"ASSIGNED",assigneeUid:assignment.assigneeUid,assigneeRole:assignment.assigneeRole,assignments:[...(record.assignments||[]),assignment]};
+  const assignedAt=stamp(clock),assigneeName=String(assignee.displayName||assignee.profile?.fullName||assignee.profile?.name||"").trim(),assignment={id:crypto.randomUUID(),assigneeUid:uid(assignee.uid),assigneeRole:assignee.authorityRole||assignee.role||"",assigneeName,assignedAt,status:"ASSIGNED"};
+  const next={...record,status:"ASSIGNED",assigneeUid:assignment.assigneeUid,assigneeRole:assignment.assigneeRole,assigneeName,assignments:[...(record.assignments||[]),assignment]};
   return append(next,actor,"ASSIGNED",{assignmentId:assignment.id,assigneeUid:assignment.assigneeUid},clock);
 }
 export function decideDocumentRequest(record,{actor,decision,reason="",clock=Date.now}){
   assertActor(actor);
   if(record.status!=="ASSIGNED"||uid(actor.uid)!==uid(record.assigneeUid))throw Object.assign(new Error("Only the current assignee may finalise this request."),{status:403,code:"DOCUMENT_TASK_FORBIDDEN"});
+  if(documentAuthoriserRoleKey(record.type,actor.authorityRole||actor.role)!==documentAuthoriserRoleKey(record.type,record.assigneeRole))throw Object.assign(new Error("The active authority does not match the officer role assigned to this request."),{status:403,code:"DOCUMENT_ASSIGNEE_ROLE_MISMATCH"});
+  if(!documentAuthoriserRoleAllowed(record.type,record.assigneeRole))throw Object.assign(new Error("The assigned role is not authorised to approve this document type."),{status:403,code:"DOCUMENT_ASSIGNEE_ROLE_INELIGIBLE"});
   if(uid(actor.uid)===uid(record.requesterUid))throw Object.assign(new Error("Self-authorisation is prohibited."),{status:403,code:"DOCUMENT_SELF_AUTHORISATION"});
   if(decision==="REJECTED"&&!String(reason).trim())throw new Error("A rejection reason is required.");
   if(!["APPROVED","REJECTED"].includes(decision))throw new Error("Decision must be APPROVED or REJECTED.");
@@ -104,7 +118,7 @@ export function assertDocumentIssueAllowed(type,request,context={}){
   const tier=documentGovernanceTier(type);
   if(!tier||tier==="readOnly")throw Object.assign(new Error("Document Register is read-only and cannot be issued."),{status:400,code:"DOCUMENT_REGISTER_NOT_ISSUABLE"});
   if(tier==="tier3")return true;
-  if(request?.type!==type||request?.status!=="APPROVED"||!request?.decisionByUid||request.decisionByUid===request.requesterUid)throw Object.assign(new Error("Tier 1 and Tier 2 documents require an approved, non-self-authorised request before issue."),{status:409,code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
+  if(request?.type!==type||request?.status!=="APPROVED"||!request?.decisionByUid||request.decisionByUid===request.requesterUid||!request?.assigneeUid||request.decisionByUid!==request.assigneeUid||!documentAuthoriserRoleAllowed(type,request.assigneeRole))throw Object.assign(new Error("Tier 1 and Tier 2 documents require approval from the assigned, eligible, non-requesting authorising officer before issue."),{status:409,code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
   return true;
 }
 export function markDocumentRequestIssued(record,{actor,documentId,reference,clock=Date.now}){

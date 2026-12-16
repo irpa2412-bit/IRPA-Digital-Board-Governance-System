@@ -49,15 +49,15 @@ function setup(){
  const notifications=[];
  const route=createDocumentGovernanceRouter(deps);
  const store=createCloudflareGovernanceStore(env);
- const call=async(path,uid,role,method="GET",body={})=>{const response=await route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-test-uid":uid,"x-irpa-access-session":role},body:method==="GET"?undefined:JSON.stringify(body)}),env,path);return {status:response.status,body:await response.json()};};
+ const call=async(path,uid,role,method="GET",body={})=>{const response=await route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-test-uid":uid,"x-irpa-access-session":role},body:method==="GET"?undefined:JSON.stringify(body)}),env,new URL("https://gateway.test"+path).pathname);return {status:response.status,body:await response.json()};};
  return {env,route,store,call,notifications,setNow:value=>{now=value},profiles,adminProfiles};
 }
 test("durable request route persists request, assignment, decision, timeline and append-only audit events",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
- const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER"});
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"director-1"});
  assert.equal(created.status,201);const id=created.body.request.id;
- const assigned=await x.call("/api/document-governance/requests/"+id+"/assign","employee-1","Programme Officer","POST",{assigneeUid:"director-1"});
- assert.equal(assigned.status,200);assert.equal(assigned.body.request.assigneeUid,"director-1");
+ const assigned=created;
+ assert.equal(assigned.status,201);assert.equal(assigned.body.request.assigneeUid,"director-1");
  const selfApproval=await x.call("/api/document-governance/requests/"+id+"/approve","employee-1","Programme Officer","POST",{});
  assert.equal(selfApproval.status,403);
  const tasks=await x.call("/api/document-governance/my-tasks","director-1","Director Internal Oversight");
@@ -79,9 +79,8 @@ test("Board Secretary is denied requests and receives only read-only board repor
 });
 test("rejection requires reason; reminders and emergency appeals are persisted and notified",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-2",{rights:{INVOICE:true}});
- const created=await x.call("/api/document-governance/requests","employee-2","Programme Officer","POST",{documentType:"INVOICE"});
+ const created=await x.call("/api/document-governance/requests","employee-2","Programme Officer","POST",{documentType:"INVOICE",authorisingOfficerUid:"director-1"});
  const id=created.body.request.id;
- await x.call("/api/document-governance/requests/"+id+"/assign","employee-2","Programme Officer","POST",{assigneeUid:"director-1"});
  const noReason=await x.call("/api/document-governance/requests/"+id+"/reject","director-1","Director Internal Oversight","POST",{});
  assert.equal(noReason.status,400);
  const reminder=await x.call("/api/document-governance/requests/"+id+"/remind","employee-2","Programme Officer","POST",{});
@@ -118,9 +117,10 @@ test("ED requester routing fails closed only when no eligible director exists an
 });
 test("withdrawal is blocked before 14 days and injectable clock permits reassignment after 14 days",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-3",{rights:{PAYMENT_VOUCHER:true}});
- const created=await x.call("/api/document-governance/requests","employee-3","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER"});
+ const created=await x.call("/api/document-governance/requests","employee-3","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"director-2"});
+ assert.equal(created.status,201);
+ assert.equal(created.body.request.assigneeUid,"director-2");
  const id=created.body.request.id;
- await x.call("/api/document-governance/requests/"+id+"/assign","employee-3","Programme Officer","POST",{assigneeUid:"director-2"});
  const early=await x.call("/api/document-governance/requests/"+id+"/withdraw","employee-3","Programme Officer","POST",{nextAssigneeUid:"director-1"});
  assert.equal(early.status,409);assert.equal(early.body.code,"WITHDRAWAL_TOO_EARLY");
  x.setNow(T+14*24*60*60*1000);
@@ -159,4 +159,44 @@ test("authorised inbox separates new unassigned requests from assigned pending t
  assert.equal(directorInbox.body.notifications[0].kind,"TASK_ASSIGNED");
  const boardDenied=await x.call("/api/document-governance/inbox","board-1","Board Secretary");
  assert.equal(boardDenied.status,403);
+});
+
+test("authoriser choices are document-specific and request creation assigns and alerts the selected officer",async()=>{
+ const x=setup();
+ const invoiceChoices=await x.call("/api/document-governance/authorisers?documentType=INVOICE","employee-1","Programme Officer");
+ assert.equal(invoiceChoices.status,200);
+ assert.deepEqual(invoiceChoices.body.authorisers.map(item=>item.uid),["director-1","ed-1","director-2"]);
+ const poChoices=await x.call("/api/document-governance/authorisers?documentType=PURCHASE_ORDER","employee-1","Programme Officer");
+ assert.equal(poChoices.status,200);
+ assert.deepEqual(poChoices.body.authorisers.map(item=>item.uid),["director-1"]);
+ await x.store.create("documentRequestRights","employee-1",{rights:{INVOICE:true,PURCHASE_ORDER:true}});
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{
+  documentType:"INVOICE",authorisingOfficerUid:"director-2",details:{amount:"1250",currency:"TZS"}
+ });
+ assert.equal(created.status,201);
+ assert.equal(created.body.request.status,"ASSIGNED");
+ assert.equal(created.body.request.assigneeUid,"director-2");
+ assert.equal(created.body.notificationSent,true);
+ assert.match(x.notifications[0].text,/enquiry details/);
+ const invalid=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{
+  documentType:"PURCHASE_ORDER",authorisingOfficerUid:"director-2",details:{amount:"1250"}
+ });
+ assert.equal(invalid.status,403);
+ assert.equal(invalid.body.code,"INVALID_DOCUMENT_AUTHORISER");
+});
+
+test("non-ED creators must select an eligible officer and non-approval document types cannot enter the request workflow",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true,GOODS_SERVICES_RECEIVED_NOTE:true}});
+ const missing=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER"});
+ assert.equal(missing.status,400);assert.equal(missing.body.code,"DOCUMENT_AUTHORISER_REQUIRED");
+ const direct=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"GOODS_SERVICES_RECEIVED_NOTE",authorisingOfficerUid:"director-1"});
+ assert.equal(direct.status,400);assert.equal(direct.body.code,"DOCUMENT_AUTHORIZATION_NOT_REQUIRED");
+});
+
+test("Executive Director Purchase Order requests auto-route only to an eligible PO authoriser",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","ed-1",{rights:{PURCHASE_ORDER:true}});
+ const created=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER"});
+ assert.equal(created.status,201);
+ assert.equal(created.body.request.assigneeUid,"director-1");
+ assert.equal(created.body.request.assigneeRole,"Director Internal Oversight");
 });

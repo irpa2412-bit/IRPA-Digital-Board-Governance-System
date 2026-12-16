@@ -284,6 +284,14 @@ export function createDocumentLifecycleRouter(deps) {
         if(value===undefined||value===null||String(value).trim()==="")return deps.json({ok:false,error:"Required field missing: "+key},400,deps.corsHeaders(request));
         fields[key]=typeof value==="string"?value.trim():value;
       }
+      if(governanceRequest){
+        for(const key of spec.fields){
+          const approvedValue=governanceRequest.details?.[key];
+          const submittedValue=fields[key];
+          const normalise=value=>Array.isArray(value)?value.map(item=>String(item).trim()).join("\\n"):String(value??"").trim();
+          if(normalise(approvedValue)!==normalise(submittedValue))return deps.json({ok:false,error:"The submitted document fields differ from the authorisation request. Create a new request for changed details.",code:"DOCUMENT_REQUEST_DETAILS_MISMATCH"},409,deps.corsHeaders(request));
+        }
+      }
       if(type==="CASH_RECEIPT"){
         const authorityRole=clean(authoritySession?.authorityRole);
         const authorityDenied=await requireDocumentAuthority(authorityRole,"ISSUE",type);
@@ -375,6 +383,14 @@ export function createDocumentLifecycleRouter(deps) {
       fields.currency=currency;
       fields.classification=classification;
       fields.authorizedRoles=documentReadRolesForType(type);
+      if(governanceRequest){
+        fields.authorisationStatus="APPROVED";
+        fields.authorisationRequestId=governanceRequest.id;
+        fields.authorisingOfficerUid=governanceRequest.assigneeUid;
+        fields.authorisingOfficerName=governanceRequest.assigneeName||governanceRequest.assigneeUid;
+        fields.authorisingOfficerRole=governanceRequest.assigneeRole;
+        fields.authorisedAt=governanceRequest.decidedAt;
+      }
       if(words)fields.amountInWords=words;
       const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null,fixtureDocumentId:fixtureDocumentId||undefined});
       if(governanceRequest){
@@ -385,7 +401,7 @@ export function createDocumentLifecycleRouter(deps) {
         const event=updated.audit.at(-1);
         if(event)await governanceStore.create("documentGovernanceAudit",event.id,event);
       }
-      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus,issuerAuthorityRole:issued.issuerAuthorityRole||null,issuerSignatureVerified:issued.issuerSignatureVerified===true,issuerSignatureVerificationMethod:issued.issuerSignatureVerificationMethod||null,officialStampRequired:issued.officialStampRequired===true,reconciliationStatus:issued.reconciliationStatus||null},201,deps.corsHeaders(request));
+      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus,issuerAuthorityRole:issued.issuerAuthorityRole||null,issuerSignatureVerified:issued.issuerSignatureVerified===true,issuerSignatureVerificationMethod:issued.issuerSignatureVerificationMethod||null,officialStampRequired:issued.officialStampRequired===true,reconciliationStatus:issued.reconciliationStatus||null,authorisation:governanceRequest?{status:"APPROVED",requestId:governanceRequest.id,authorisingOfficerUid:governanceRequest.assigneeUid,authorisingOfficerName:governanceRequest.assigneeName||governanceRequest.assigneeUid,authorisingOfficerRole:governanceRequest.assigneeRole,authorisedAt:governanceRequest.decidedAt}:null},201,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/approve-issued"&&method==="POST"){
