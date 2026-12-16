@@ -379,17 +379,67 @@ test("Worker signature completion refuses an envelope without canonical signer q
 });
 
 
-test("typed Cash Receipt issuance validates fields and returns a transactional reference and QR verification token",async()=>{
- const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director",linkedDoc:{documentId:"LIFE-DFR",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",ownerUid:"emp-1",status:"ISSUED",issuanceStatus:"ISSUED"}},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"1250.50",currency:"TZS",purpose:"Project funding",receivedBy:"Finance Officer",donorFundRequestReference:"IRPA-DFR-2026-000001"}}),env);
- assert.equal(response.status,201);
- const data=await response.json();
- assert.equal(data.reference,"IRPA-CR-"+new Date().getUTCFullYear()+"-000007");
- assert.equal(data.status,"PENDING_PDF");
- assert.match(data.verificationUrl,/\/v\/[A-Za-z0-9_-]{40}$/);
- assert.equal(data.registrationNumber,"00NGO/R/5491");
+test("Cash Receipt uses only approved non-donor Other Income categories and verified issuer authority",async()=>{
+ assert.deepEqual(IRPA_OTHER_INCOME_CATEGORIES.map(item=>item.value),["MEMBERSHIP","TRAINING_EVENT_FEES","PUBLICATIONS_MATERIALS","SERVICE_CONSULTANCY","INTEREST_BANK","ASSET_DISPOSAL","REFUNDS_RECOVERIES","OTHER_NON_DONOR"]);
+ assert.ok(IRPA_CASH_RECEIPT_ISSUER_ROLES.includes("Executive Director"));
+ assert.ok(IRPA_CASH_RECEIPT_ISSUER_ROLES.includes("Director Internal Oversight"));
+ assert.ok(IRPA_CASH_RECEIPT_ISSUER_ROLES.includes("Director Finance & Administration"));
+ for(const authorityRole of ["Executive Director","Director Internal Oversight","Director Finance & Administration"]){
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole};
+  state.docs["evidence-1"]={plain:{documentId:"evidence-1",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"drive-evidence-1",sha256:"a".repeat(64),fileName:"bank-slip.pdf",status:"WORKING",recordOrigin:"PRODUCTION"}};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Member",amount:"1250.50",currency:"TZS",paymentMethod:"Bank transfer",sourceReference:"BANK-REF-2026-001",incomeCategory:"MEMBERSHIP",purpose:"Annual membership fee",receivedBy:authorityRole,evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"bank-slip.pdf"}}),env);
+  assert.equal(response.status,201,authorityRole);
+  const data=await response.json();
+  assert.equal(data.reference,"IRPA-CR-"+new Date().getUTCFullYear()+"-000007");
+  assert.equal(data.status,"PENDING_PDF");
+  assert.equal(data.issuerAuthorityRole,authorityRole);
+  assert.equal(data.issuerSignatureVerified,true);
+  assert.equal(data.officialStampRequired,true);
+  assert.equal(data.reconciliationStatus,"PENDING");
+  assert.equal(state.issueInput.fields.issuerUid,"emp-1");
+  assert.equal(state.issueInput.fields.evidenceSha256,"a".repeat(64));
+  assert.equal(Object.hasOwn(state.issueInput.fields,"donorFundRequestReference"),false);
+ }
 });
-
+test("Other non-donor income requires an explanation and donor income categories are rejected",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
+ state.docs["evidence-1"]={plain:{documentId:"evidence-1",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"drive-evidence-1",sha256:"a".repeat(64),fileName:"evidence.pdf",status:"WORKING",recordOrigin:"PRODUCTION"}};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const base={date:"2026-12-14",payer:"Payer",amount:"10",currency:"TZS",paymentMethod:"Cash",sourceReference:"CASH-BOOK-001",incomeCategory:"OTHER_NON_DONOR",purpose:"Other non-donor income",receivedBy:"Executive Director",evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"evidence.pdf"};
+ const missingExplanation=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:base}),env);
+ assert.equal(missingExplanation.status,400);
+ assert.equal((await missingExplanation.json()).code,"CASH_RECEIPT_OTHER_INCOME_EXPLANATION_REQUIRED");
+ const donorCategory=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{...base,incomeCategory:"DONOR_GRANT",otherIncomeExplanation:"Donor grant"}}),env);
+ assert.equal(donorCategory.status,400);
+ assert.equal((await donorCategory.json()).code,"CASH_RECEIPT_INCOME_CATEGORY_REQUIRED");
+ assert.equal(state.issueInput,undefined);
+});
+test("Gateway stamps Cash Receipts and prevents issuer self-reconciliation",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
+ state.docs["evidence-1"]={plain:{documentId:"evidence-1",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"drive-evidence-1",sha256:"a".repeat(64),fileName:"bank-slip.pdf",status:"WORKING",recordOrigin:"PRODUCTION"}};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const issued=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Member",amount:"1250.50",currency:"TZS",paymentMethod:"Bank transfer",sourceReference:"BANK-REF-2026-001",incomeCategory:"MEMBERSHIP",purpose:"Annual membership fee",receivedBy:"Executive Director",evidenceDocumentId:"evidence-1",evidenceReference:"IRPA-DOC-2026-EVID001",evidenceSha256:"a".repeat(64),evidenceFileName:"bank-slip.pdf"}}),env);
+ assert.equal(issued.status,201);
+ const issuedData=await issued.json(),documentId=issuedData.documentId;
+ state.docs[documentId]={plain:{...state.issueInput.fields,documentId,documentType:"CASH_RECEIPT",ownerUid:"emp-1",reference:issuedData.reference,status:"WORKING",issuanceStatus:"PENDING_PDF",fileId:null,classification:"Confidential",archiveCategory:"Finance Documents"}};
+ const attached=await router(req("/api/document-lifecycle/attach-issued-pdf",{documentId,base64:btoa("%PDF-1.7\\nCash receipt")}),env);
+ assert.equal(attached.status,200);
+ assert.equal((await attached.json()).officialStampApplied,true);
+ assert.equal(state.cashReceiptStampApplications,1);
+ assert.equal(state.docs[documentId].plain.officialStampApplied,true);
+ const self=await router(req("/api/document-lifecycle/reconcile-cash-receipt",{documentId,note:"Checked bank statement"}),env);
+ assert.equal(self.status,403);
+ assert.equal((await self.json()).code,"CASH_RECEIPT_SELF_RECONCILIATION_FORBIDDEN");
+ state.reconcilerUser=true;state.authorityRole="Finance Officer";
+ const queue=await router(req("/api/document-lifecycle/cash-receipt-reconciliation-queue",{}),env);
+ assert.equal(queue.status,200);
+ assert.equal((await queue.json()).documents.length,1);
+ const reconciled=await router(req("/api/document-lifecycle/reconcile-cash-receipt",{documentId,note:"Bank statement and receipt reference reconciled."}),env);
+ assert.equal(reconciled.status,200);
+ assert.equal((await reconciled.json()).reconciliationStatus,"RECONCILED");
+ assert.equal(state.docs[documentId].plain.reconciliationStatus,"RECONCILED");
+});
 test("typed Document Register issuance rejects an active user without a records role",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],researchUser:true},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"DOCUMENT_REGISTER",fields:{date:"2026-12-14",title:"Register entry",documentType:"Policy",classification:"Internal",custodian:"Records"}}),env);
