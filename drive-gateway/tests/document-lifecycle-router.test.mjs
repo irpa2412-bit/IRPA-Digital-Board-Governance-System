@@ -6,7 +6,8 @@ import { resolveActivatedIdentity } from "../src/identityResolver.mjs";
 import { createStorageReference } from "../src/storageReference.mjs";
 import { sha256 } from "../src/stampCore.mjs";
 
-function plain(fields){return Object.fromEntries(Object.entries(fields||{}).map(([k,v])=>[k,v?.stringValue??v?.booleanValue??v?.integerValue??(v?.arrayValue?.values||undefined)]));}
+function decodeValue(value){if(!value||typeof value!=="object")return value;if(Object.hasOwn(value,"stringValue"))return value.stringValue;if(Object.hasOwn(value,"booleanValue"))return value.booleanValue;if(Object.hasOwn(value,"integerValue"))return Number(value.integerValue);if(Object.hasOwn(value,"doubleValue"))return value.doubleValue;if(value.arrayValue)return (value.arrayValue.values||[]).map(decodeValue);if(value.mapValue)return plain(value.mapValue.fields||{});return undefined;}
+function plain(fields){return Object.fromEntries(Object.entries(fields||{}).map(([k,v])=>[k,decodeValue(v)]));}
 function makeDeps(state){
   return {
     FIREBASE_PROJECT_ID:"irpa-digital-board-governance",
