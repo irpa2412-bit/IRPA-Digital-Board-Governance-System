@@ -26,4 +26,9 @@ jobs:
             printf 'origin=%s status=%s allow-origin=%s\n' "$origin" "$code" "$allowed"
             test "$code" -ge 200 && test "$code" -lt 300
             test "$allowed" = "$origin"
+            response_code="$(curl --silent --show-error --max-time 15 -D /tmp/response-headers -o /tmp/response-body -w '%{http_code}' -X POST "$gateway" -H "Origin: $origin" -H "Content-Type: application/json" --data '{}')"
+            response_origin="$(awk 'BEGIN{IGNORECASE=1} /^access-control-allow-origin:/ {gsub("\\r",""); sub(/^[^:]*:[[:space:]]*/,""); print}' /tmp/response-headers | tail -1)"
+            printf 'unauthenticated-read-origin=%s status=%s allow-origin=%s\\n' "$origin" "$response_code" "$response_origin"
+            test "$response_code" = "401"
+            test "$response_origin" = "$origin"
           done
