@@ -45,7 +45,8 @@ async function profileForUid(uid,env,deps){
  const rankValue=adminProfile?.seniorityRank??p.seniorityRank??p.directorSeniorityRank??p.hierarchyRank??p.rank;
  const parsedRank=Number(rankValue);
  const seniorityRank=Number.isSafeInteger(parsedRank)&&parsedRank>0?parsedRank:9999;
- const availableForDocumentApproval=adminProfile?.documentApprovalAvailable!==false&&p.documentApprovalAvailable!==false;
+ const approvalFlag=adminProfile?.documentApprovalAvailable??p.documentApprovalAvailable;
+ const availableForDocumentApproval=![false,0,"false","0","no"].includes(typeof approvalFlag==="string"?approvalFlag.trim().toLowerCase():approvalFlag);
  const displayName=String(p.fullName||p.name||adminProfile?.displayName||adminProfile?.fullName||adminProfile?.name||"").trim();
  return {uid,profile:p,adminProfile,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank,availableForDocumentApproval,displayName};
 }
