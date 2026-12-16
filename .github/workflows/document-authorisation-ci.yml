@@ -1,6 +1,18 @@
 name: Document authorisation workflow CI
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "drive-gateway/src/documentGovernance.mjs"
+      - "drive-gateway/src/documentGovernanceRouter.mjs"
+      - "drive-gateway/src/documentLifecycle.mjs"
+      - "drive-gateway/tests/document-governance*.test.mjs"
+      - "drive-gateway/tests/document-pathway-flag-safety.test.mjs"
+      - "src/documents/IrpaDocumentIssueWorkspace.jsx"
+      - "src/firebase/documentLifecycle.js"
+      - ".github/workflows/document-issuance-production-deploy.yml"
+      - "docs/probe/document-issuance/deploy-trigger.json"
   pull_request:
     branches: [main]
     paths:
