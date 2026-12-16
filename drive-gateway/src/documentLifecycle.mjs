@@ -1,5 +1,6 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";
+import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { assertDocumentIssueAllowed, assertCashReceiptIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -287,7 +288,7 @@ export function createDocumentLifecycleRouter(deps) {
         const evidence=await getPlainDocument(deps,env,claims,fields.evidenceDocumentId);
         if(!evidence||clean(evidence.documentType)!=="CASH_RECEIPT_EVIDENCE"||clean(evidence.ownerUid)!==clean(identity.uid)||
           clean(evidence.archiveCategory)!=="Finance Documents"||clean(evidence.classification)!=="Confidential"||
-          !clean(evidence.fileId)||!/^[a-f0-9]{64}$/i.test(clean(evidence.sha256))||
+          !clean(evidence.fileId)||!clean(evidence.reference)||clean(evidence.status)!=="WORKING"||!/^[a-f0-9]{64}$/i.test(clean(evidence.sha256))||
           evidence.fixture===true||clean(evidence.recordOrigin).toUpperCase()==="TRIAL"){
           return deps.json({ok:false,error:"Attach a verified Cash Receipt supporting-evidence file uploaded by the issuing user.",code:"CASH_RECEIPT_EVIDENCE_REQUIRED"},409,deps.corsHeaders(request));
         }
@@ -547,6 +548,8 @@ export function createDocumentLifecycleRouter(deps) {
       }
       const parentDocumentId=cleanId(data.parentDocumentId);
       let parentDocument=null;
+      let cashReceiptEvidenceAuthorityRole="";
+      let uploadIdentity=identity;
       let policy={allowed:false,reason:"Document upload policy could not be verified."};
       if(parentDocumentId){
         parentDocument=await getPlainDocument(deps,env,claims,parentDocumentId);
@@ -557,7 +560,16 @@ export function createDocumentLifecycleRouter(deps) {
         if(!CLASSIFICATIONS.has(clean(parentDocument.classification||"Internal"))||!ARCHIVE_CATEGORIES.has(clean(parentDocument.archiveCategory)))return deps.json({ok:false,error:"The source document has invalid access metadata; correct it before creating a translation."},409,deps.corsHeaders(request));
         policy={allowed:true};
       }else{
-        policy=canUpload(identity,{...data,contentType});
+        if(clean(data.documentType)==="CASH_RECEIPT_EVIDENCE"){
+          const authoritySession=typeof deps.getDocumentAuthoritySession==="function"?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+          cashReceiptEvidenceAuthorityRole=clean(authoritySession?.authorityRole);
+          if(!IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(cashReceiptEvidenceAuthorityRole))
+            return deps.json({ok:false,error:"A verified Executive Director, Director of Internal Oversight, or Director of Finance & Administration authority session is required to upload Cash Receipt evidence.",code:"CASH_RECEIPT_EVIDENCE_AUTHORITY_REQUIRED"},403,deps.corsHeaders(request));
+          const authorityDenied=await requireDocumentAuthority(cashReceiptEvidenceAuthorityRole,"ISSUE","CASH_RECEIPT");
+          if(authorityDenied)return authorityDenied;
+          uploadIdentity={...identity,roles:[...new Set([...(identity.roles||[]),cashReceiptEvidenceAuthorityRole])]};
+        }
+        policy=canUpload(uploadIdentity,{...data,contentType});
         if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_UPLOAD_FORBIDDEN",requestId},403,deps.corsHeaders(request));
       }
       const classification=clean(parentDocument?.classification||data.classification||"Internal");
@@ -577,6 +589,10 @@ export function createDocumentLifecycleRouter(deps) {
           record.authorizedRoles=[...IRPA_CASH_RECEIPT_RECONCILER_ROLES];
           record.authorizedDepartments=["Finance"];
           record.accessPolicy="CONTROLLED";
+          record.uploadedByAuthorityRole=cashReceiptEvidenceAuthorityRole;
+          record.uploaderAuthorityVerified=true;
+          record.uploaderAuthorityVerificationMethod=String(lastVerifiedAuthority?.verificationMethod||"Gateway authenticated Member/Employee register match");
+          record.uploaderAuthoritySourceRecordId=String(lastVerifiedAuthority?.authoritySourceRecordId||"");
         }
         if(parentDocument){
           record.ownerUid=parentDocument.ownerUid;
