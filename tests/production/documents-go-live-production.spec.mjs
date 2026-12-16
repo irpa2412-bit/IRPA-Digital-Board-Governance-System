@@ -115,6 +115,10 @@ async function post(request,path,token,sessionId,body){
  });
  return {status:response.status(),body:await response.json().catch(()=>({}))};
 }
+async function put(request,path,token,sessionId,body){
+ const response=await request.put(GATEWAY_URL+path,{timeout:90_000,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(sessionId?{"x-irpa-access-session":sessionId}:{})},data:body});
+ return {status:response.status(),body:await response.json().catch(()=>({}))};
+}
 function valuesFor(type,refs){
  const spec=IRPA_DOCUMENT_TYPES[type],values={};
  for(const field of spec.fields){
