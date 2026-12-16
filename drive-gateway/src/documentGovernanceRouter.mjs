@@ -179,7 +179,8 @@ export function createDocumentGovernanceRouter(deps){
    }
    if(action==="assign"&&request.method==="POST"){
     const candidate=await profileForUid(clean(body.assigneeUid),env,deps);
-    if(!candidate?.active||!candidate.authorityRole||boardSecretary(candidate.authorityRole))fail(403,"The selected assignee is not an active authorised officer.","INVALID_ASSIGNEE");
+    const authorised=candidate?.profile?.documentGovernanceAuthoriser===true||candidate?.profile?.canAuthoriseDocuments===true||candidate?.authorityRole?.toLowerCase().includes("director");
+    if(!candidate?.active||!candidate.authorityRole||boardSecretary(candidate.authorityRole)||!authorised)fail(403,"The selected assignee is not an active authorised officer.","INVALID_ASSIGNEE");
     
     const next=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:actor.claims.firebaseClaims?.admin||edRole(actor.authorityRole)||actor.uid===record.requesterUid},assignee:{...candidate,authorised:true},clock:routeClock(deps)});
     await persist(store,next);
