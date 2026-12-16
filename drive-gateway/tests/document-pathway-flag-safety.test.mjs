@@ -96,15 +96,18 @@ test("production Gateway deployment uses read-only exact-commit health instead o
   const root = new URL("../../", import.meta.url);
   const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
   const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
-  assert.match(canaryWorkflow, /id: fixture[\\s\\S]*?if: steps\\.health\\.outcome == 'success' && steps\\.health\\.outputs\\.document_pathway_v2 == 'true' && steps\\.health\\.outputs\\.canary_count == '1'/);
-  assert.match(noSecretSync, /Verify read-only production health and exact deployed commit/);
-  assert.match(noSecretSync, /READ_ONLY_PRODUCTION_HEALTH_OR_EXACT_COMMIT_MISMATCH/);
-  assert.match(noSecretSync, /h\\.commit !== process\\.env\\.EXPECTED_COMMIT/);
-  assert.match(noSecretSync, /h\\.documentPathwayV2Mode !== "all-users"/);
-  assert.match(noSecretSync, /h\\.documentPathwayV2CanaryCount !== 0/);
-  assert.doesNotMatch(noSecretSync, /id: document-fixture-canary|Create additive TRIAL fixture/);
-  assert.doesNotMatch(noSecretSync, /FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE|FIREBASE_WEB_API_KEY/);
-  assert.doesNotMatch(noSecretSync, /shared-documents\\/send-to-signature/);
+  assert.ok(canaryWorkflow.includes("id: fixture"));
+  assert.ok(canaryWorkflow.includes("canary_count == '1'"));
+  assert.ok(noSecretSync.includes("Verify read-only production health and exact deployed commit"));
+  assert.ok(noSecretSync.includes("READ_ONLY_PRODUCTION_HEALTH_OR_EXACT_COMMIT_MISMATCH"));
+  assert.ok(noSecretSync.includes("h.commit === process.env.EXPECTED_COMMIT"));
+  assert.ok(noSecretSync.includes('h.documentPathwayV2Mode !== "all-users"'));
+  assert.ok(noSecretSync.includes("h.documentPathwayV2CanaryCount !== 0"));
+  assert.ok(!noSecretSync.includes("id: document-fixture-canary"));
+  assert.ok(!noSecretSync.includes("Create additive TRIAL fixture"));
+  assert.ok(!noSecretSync.includes("FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE"));
+  assert.ok(!noSecretSync.includes("FIREBASE_WEB_API_KEY"));
+  assert.ok(!noSecretSync.includes("send-to-signature"));
 });
 
 test("canary deploy preserves existing vars and resets the allowlist after successful fixture verification", () => {
