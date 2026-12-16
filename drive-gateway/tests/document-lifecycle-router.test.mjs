@@ -22,7 +22,7 @@ function makeDeps(state){
     findIrpaDocumentByReference:async(_env,reference)=>state.linkedDocs?.[reference]||(state.linkedDoc?.reference===reference?state.linkedDoc:null),
     issueIrpaDocument:async(_env,input)=>{state.issueInput=input;return {documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(40),issuedAt:"2026-12-14T00:00:00.000Z"};},
     verifyIrpaDocument:async(_env,token)=>token==="a".repeat(40)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"ISSUED"}):null,
-    getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
+    getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance & Administration"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
     resolveActivatedIdentity,
     getFirestoreDocument:async(_env,path)=>{
@@ -30,7 +30,7 @@ function makeDeps(state){
       if(path==="signatureProfiles/profile-owner-1")return state.profileOwner?{fields:{status:{stringValue:state.profileOwnerStatus||"Active"},fixture:{booleanValue:true},recordOrigin:{stringValue:"TRIAL"}}}:null;
       if(path==="adminProfiles/emp-1")return null;
       if(path==="members/emp-1")return null;
-      if(path==="employees/emp-1")return {fields:{status:{stringValue:"Active"},department:{stringValue:"Finance"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}};
+      if(path==="employees/emp-1")return {fields:{status:{stringValue:"Active"},department:{stringValue:"Finance & Administration"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}};
       if(path==="employees/research-1")return {fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}};
       if(path.startsWith("documents/"))return state.docs[path.split("/").pop()]||null;
       if(path.startsWith("signatureEnvelopes/"))return state.envelopes?.[path.split("/").pop()]?{plain:state.envelopes[path.split("/").pop()]}:null;
