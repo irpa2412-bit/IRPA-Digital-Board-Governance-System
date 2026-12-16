@@ -74,12 +74,10 @@ async function renderLetterheadPdf({spec,fields,issued}){
  }
  if(fields.authorisationStatus==="APPROVED"){
   contentY-=mm(2);
-  if(contentY<mm(55))throw new Error("The form content and authorisation record exceed the one-page letterhead layout; shorten the long text fields and issue again.");
-  page.drawText("AUTHORISATION RECORD",{x:mm(25),y:contentY,size:8,font:bold,color:ink});contentY-=mm(4);
-  page.drawText("Authorising officer: "+String(fields.authorisingOfficerName||fields.authorisingOfficerUid||"Verified officer")+" · "+String(fields.authorisingOfficerRole||""),{x:mm(25),y:contentY,size:8,font:bold,color:ink,maxWidth:mm(160)});contentY-=mm(4);
-  page.drawText("Decision: APPROVED · "+(fields.authorisedAt?new Date(fields.authorisedAt).toLocaleString("en-GB"):"Timestamp recorded"),{x:mm(25),y:contentY,size:7,font:regular,color:muted,maxWidth:mm(160)});contentY-=mm(4);
-  page.drawText("Governance request: "+String(fields.authorisationRequestId||""),{x:mm(25),y:contentY,size:7,font:regular,color:muted,maxWidth:mm(160)});
-  contentY-=mm(3);
+  if(contentY<mm(48))throw new Error("The form content and authorisation record exceed the one-page letterhead layout; shorten the long text fields and issue again.");
+  page.drawText("Authorised by: "+String(fields.authorisingOfficerName||fields.authorisingOfficerUid||"Verified officer")+" · "+String(fields.authorisingOfficerRole||""),{x:mm(25),y:contentY,size:7.5,font:bold,color:ink,maxWidth:mm(160)});contentY-=mm(4);
+  page.drawText("APPROVED · "+(fields.authorisedAt?new Date(fields.authorisedAt).toLocaleString("en-GB"):"Timestamp recorded")+" · Request "+String(fields.authorisationRequestId||""),{x:mm(25),y:contentY,size:6.5,font:regular,color:muted,maxWidth:mm(160)});
+  contentY-=mm(2);
  }
  if(fields.amount!==undefined){
   const words=amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase());
