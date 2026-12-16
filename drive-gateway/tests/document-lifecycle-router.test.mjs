@@ -447,13 +447,13 @@ test("public QR verification rejects unknown tokens without disclosing document 
 });
 
 
-test("any active IRPA identity can issue a Procurement Request without a departmental authority session",async()=>{
+test("Tier 1 Procurement Request cannot issue before an approved request exists",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"PROCUREMENT_REQUEST",fields:{date:"2026-12-14",requester:"Staff member",department:"Rangeland Management",unit:"Field Unit",title:"Field supplies",description:"Supplies for approved field activities",estimatedAmount:"250000",currency:"TZS",procurementMethod:"Request for Quotations",requiredByDate:"2026-12-20"}}),env);
- assert.equal(response.status,201);
- assert.equal((await response.json()).status,"PENDING_PDF");
- assert.equal(state.issueInput.fields.classification,"Internal");
- assert.deepEqual(state.issueInput.fields.authorizedRoles,[]);
+ assert.equal(response.status,409);
+ assert.equal((await response.json()).code,"DOCUMENT_REQUEST_APPROVAL_REQUIRED");
+ assert.equal(state.issueInput,undefined);
+ assert.equal(state.writes.length,0);
 });
 test("Finance authority can issue a Cash Receipt only with a valid linked Donor Invoice / Fund Request",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDoc:{documentId:"DFR-1",reference:"IRPA-DFR-2026-000001",documentType:"DONOR_INVOICE_FUND_REQUEST",classification:"Internal",issuanceStatus:"ISSUED"}};
@@ -469,23 +469,27 @@ test("Finance authority cannot issue Procurement Portal forms",async()=>{
  assert.equal(response.status,403);
  assert.equal(state.writes.length,0);
 });
-test("Invoice requires both the matching Purchase Order and Delivery Note",async()=>{
+test("Tier 2 Invoice cannot issue before an approved request exists",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDocs:{
   "IRPA-PO-2026-000001":{documentId:"PO-1",reference:"IRPA-PO-2026-000001",documentType:"PURCHASE_ORDER",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"},
   "IRPA-DN-2026-000001":{documentId:"DN-1",reference:"IRPA-DN-2026-000001",documentType:"DELIVERY_NOTE",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"}
  }};
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"INVOICE",fields:{date:"2026-12-14",invoiceNumber:"INV-001",supplier:"Supplier",purchaseOrderReference:"IRPA-PO-2026-000001",deliveryNoteReference:"IRPA-DN-2026-000001",description:"Supplies delivered",amount:"100",currency:"TZS",taxAmount:"0",paymentDueDate:"2026-12-30"}}),env);
- assert.equal(response.status,201);
+ assert.equal(response.status,409);
+ assert.equal((await response.json()).code,"DOCUMENT_REQUEST_APPROVAL_REQUIRED");
+ assert.equal(state.issueInput,undefined);
 });
-test("Payment Voucher requires both the Goods/Services Received Note and Invoice",async()=>{
+test("Tier 1 Payment Voucher cannot issue before an approved request exists",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDocs:{
   "IRPA-GRN-2026-000001":{documentId:"GRN-1",reference:"IRPA-GRN-2026-000001",documentType:"GOODS_SERVICES_RECEIVED_NOTE",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"},
   "IRPA-INV-2026-000001":{documentId:"INV-1",reference:"IRPA-INV-2026-000001",documentType:"INVOICE",classification:"Confidential",authorizedRoles:["Finance Officer"],issuanceStatus:"ISSUED"}
  }};
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"PAYMENT_VOUCHER",fields:{date:"2026-12-14",payee:"Supplier",amount:"100",currency:"TZS",purpose:"Payment",accountCode:"6100",preparedBy:"Finance Officer",approvedBy:"Executive Director",goodsReceivedNoteReference:"IRPA-GRN-2026-000001",invoiceReference:"IRPA-INV-2026-000001"}}),env);
- assert.equal(response.status,201);
+ assert.equal(response.status,409);
+ assert.equal((await response.json()).code,"DOCUMENT_REQUEST_APPROVAL_REQUIRED");
+ assert.equal(state.issueInput,undefined);
 });
 test("Document Register is a read-only register, not an issuable type, even for Board Secretary",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Board Secretary"},router=createDocumentLifecycleRouter(makeDeps(state));
