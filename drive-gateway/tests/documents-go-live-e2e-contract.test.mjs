@@ -67,6 +67,11 @@ test("Gateway production deploys are limited to Worker runtime/config changes",a
  assert.ok(e2e.includes("drive-gateway/(src/|wrangler[.]toml$|package(-lock)?[.]json$)"));
  assert.ok(!e2e.includes("grep -Eq '^drive-gateway/'"));
  assert.ok(e2e.includes("gateway_runtime_changed"));
+ assert.ok(!e2e.includes("needs_gateway_worker"));
+ assert.ok(!e2e.includes('wait_for_workflow "Deploy IRPA Google Drive Gateway"'));
+ assert.ok(noSecret.includes("withFirestoreQuotaRetry"));
+ assert.ok(noSecret.includes("profileRef.get()"));
+ assert.ok(noSecret.includes("profileRef.create({"));
 });
 
 test("production E2E form locators match rendered controls and fail fast",async()=>{
