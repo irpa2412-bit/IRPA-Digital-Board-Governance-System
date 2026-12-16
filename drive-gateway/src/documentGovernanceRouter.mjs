@@ -29,9 +29,9 @@ async function requireActor(request,env,deps,{boardRead=false}={}){
 async function profileForUid(uid,env,deps){
  const token=await deps.getFirestoreAdminAccessToken(env);
  const [employee,member,administrative]=await Promise.all([
-  deps.getFirestoreDocument(env,"employees/"+uid,token),
-  deps.getFirestoreDocument(env,"members/"+uid,token),
-  deps.getFirestoreDocument(env,"administrativeProfiles/"+uid,token)
+  deps.getFirestoreDocument(env,"employees/"+uid,token).catch(()=>null),
+  deps.getFirestoreDocument(env,"members/"+uid,token).catch(()=>null),
+  deps.getFirestoreDocument(env,"administrativeProfiles/"+uid,token).catch(()=>null)
  ]);
  const e=deps.firestoreDocumentToPlain(employee)||null,m=deps.firestoreDocumentToPlain(member)||null;
  let adminProfile=deps.firestoreDocumentToPlain(administrative)||null;
