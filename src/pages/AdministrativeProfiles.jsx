@@ -3,7 +3,7 @@
 // @role-capability procurement-archive-read
 import React,{useEffect,useMemo,useState}from"react";
 import{addDoc,collection,doc,getDoc,getDocs,query,serverTimestamp,setDoc,where}from"firebase/firestore";
-import{auth,db}from"../firebase/config";
+import{auth,db,firebaseConfig}from"../firebase/config";
 import{getIdToken}from"firebase/auth";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{getAccessAuthoritySession}from"../firebase/data";
@@ -15,7 +15,7 @@ const EMPLOYEE_DOCS=["Application","Curriculum Vitae","Academic / Professional Q
 const BOARD_DOCS=["Nomination / Appointment","Acceptance of Appointment","Professional Profile / CV","Qualifications","Board Tenure / Renewal","Conflict-of-Interest Declaration","Confidentiality Undertaking","Board Induction / Orientation","Attendance / Participation","Resignation / Replacement","Other Board Record"];
 const EMPLOYEE_REQUIRED=["Application","Curriculum Vitae","Academic / Professional Qualifications","Shortlisting Assessment","Interview Results","Selection Justification","Appointment Letter","Signed Employment Contract"];
 const BOARD_REQUIRED=["Nomination / Appointment","Acceptance of Appointment","Qualifications","Conflict-of-Interest Declaration","Confidentiality Undertaking"];
-const blank={particulars:"",physicalAddress:"",postalAddress:"",emailAddress:"",phone:"",registrationNumber:"",titleOccupation:"",institutionalDesignation:"",department:"",unit:"",appointmentDate:"",tenureStart:"",tenureEnd:"",status:"Active",nationality:"",notes:""};
+const blank={particulars:"",physicalAddress:"",postalAddress:"",emailAddress:"",phone:"",registrationNumber:"",titleOccupation:"",institutionalDesignation:"",department:"",unit:"",appointmentDate:"",tenureStart:"",tenureEnd:"",status:"Active",nationality:"",notes:"",seniorityRank:"",documentApprovalAvailable:true};
 const clean=v=>String(v??"").trim();
 const safeId=v=>clean(v).replace(/[^A-Za-z0-9_-]/g,"-").slice(0,100);
 function roleValues(...values){return values.flatMap(v=>Array.isArray(v)?v:clean(v).split(",")).map(clean).filter(Boolean);}
@@ -23,6 +23,34 @@ function firestoreOperationError(operation,error){
  const code=String(error?.code||"unknown");
  console.error("[IRPA_FIRESTORE_OPERATION_FAILED]",{operation,code});
  return new Error("Firestore request failed: "+operation+". Firebase code: "+code+". "+String(error?.message||"No further detail was returned."));
+}
+function firestoreValue(value){
+ if(value===null)return{nullValue:null};
+ if(typeof value==="string")return{stringValue:value};
+ if(typeof value==="boolean")return{booleanValue:value};
+ if(typeof value==="number")return Number.isInteger(value)?{integerValue:String(value)}:{doubleValue:value};
+ if(Array.isArray(value))return{arrayValue:{values:value.map(firestoreValue)}};
+ if(value&&typeof value==="object")return{mapValue:{fields:Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).map(([key,item])=>[key,firestoreValue(item)]))}};
+ throw new Error("Unsupported administrative profile bootstrap value.");
+}
+async function createAdministrativeProfileIfMissing(profileId,data){
+ const current=auth.currentUser;
+ if(!current)throw new Error("Authentication is required to create an administrative profile.");
+ const token=await getIdToken(current);
+ const projectId=String(firebaseConfig.projectId||"").trim();
+ if(!projectId||projectId==="demo-irpa-dgbs")throw new Error("The Firebase project identity is unavailable for create-only profile bootstrap.");
+ const name="projects/"+projectId+"/databases/(default)/documents/administrativeProfiles/"+profileId;
+ const fields=Object.fromEntries(Object.entries(data).filter(([,value])=>value!==undefined).map(([key,value])=>[key,firestoreValue(value)]));
+ const response=await fetch("https://firestore.googleapis.com/v1/projects/"+encodeURIComponent(projectId)+"/databases/(default)/documents:commit",{
+  method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+  body:JSON.stringify({writes:[{update:{name,fields},currentDocument:{exists:false}}]})
+ });
+ if(response.ok)return true;
+ const result=await response.json().catch(()=>({}));
+ const status=String(result?.error?.status||"");
+ const message=String(result?.error?.message||"");
+ if(status==="FAILED_PRECONDITION"||status==="ALREADY_EXISTS"||/already exists|document exists/i.test(message))return false;
+ throw new Error("Create-only administrative profile bootstrap failed (HTTP "+response.status+"): "+(message||"Firestore returned no detail."));
 }
 function activeRecord(r){return ["Active","Activated","Registered"].includes(clean(r?.status))||["Active","Activated","Registered"].includes(clean(r?.employmentStatus))||clean(r?.registrationStatus)==="Activated";}
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
@@ -173,7 +201,6 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      if(!subjectUid)throw new Error("This register entry has no verified Firebase Authentication UID. Complete UID reconciliation before creating its administrative profile or archive.");
      if(subjectUid===uid||clean(record.email).toLowerCase()===clean(auth.currentUser?.email).toLowerCase())throw new Error("Profile owners cannot access their own administrative profile or archive.");
      const refDoc=doc(db,"administrativeProfiles",id);
-     let snap;try{snap=await getDoc(refDoc);}catch(error){throw firestoreOperationError("getDoc(administrativeProfiles/"+id+")",error);}
      const base={
        recordType:type,subjectRecordId:record.id,subjectUid,uid:subjectUid,subjectEmail:clean(record.email).toLowerCase(),
        particulars:clean(record.name),physicalAddress:clean(record.address||record.physicalAddress),
@@ -185,15 +212,15 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        tenureStart:clean(record.termStart||record.startDate),tenureEnd:clean(record.termEnd),
        status:clean(record.status||record.employmentStatus||"Active"),nationality:clean(record.nationality),
        custodian:type==="BOARD_MEMBER"?"Board Secretary":"Director of Finance and Administration (interim HR custodian)",
-       sourceRegister:type==="BOARD_MEMBER"?"members":"employees",updatedAt:serverTimestamp()
+       sourceRegister:type==="BOARD_MEMBER"?"members":"employees",seniorityRank:"",documentApprovalAvailable:true,updatedAt:new Date().toISOString()
      };
-     if(!snap.exists()){try{await setDoc(refDoc,{...base,createdAt:serverTimestamp(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});}catch(error){throw firestoreOperationError("setDoc(administrativeProfiles/"+id+")",error);}}
-     else{
-       const storedUid=clean(snap.data()?.subjectUid);
-       if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
-       if(storedUid!==subjectUid){try{await setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true});}catch(error){throw firestoreOperationError("setDoc(administrativeProfiles/"+id+") UID reconciliation",error);}}
-     }
-     let latest;try{latest=await getDoc(refDoc);}catch(error){throw firestoreOperationError("getDoc(administrativeProfiles/"+id+") after profile write",error);}
+     try{await createAdministrativeProfileIfMissing(id,{...base,createdAt:new Date().toISOString(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});}
+     catch(error){throw firestoreOperationError("create-only administrativeProfiles/"+id,error);}
+     let latest;try{latest=await getDoc(refDoc);}catch(error){throw firestoreOperationError("getDoc(administrativeProfiles/"+id+") after create-only bootstrap",error);}
+     const storedUid=clean(latest.data()?.subjectUid);
+     if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
+     if(storedUid!==subjectUid)throw new Error("This administrative profile has no verified subject UID. Identity reconciliation requires a separately authorised correction.");
+
      const value={id,...latest.data()};
      setSelectedProfile(value);
      setForm({...blank,...Object.fromEntries(Object.keys(blank).map(k=>[k,value[k]??base[k]??blank[k]]))});
@@ -209,7 +236,10 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    if(!clean(form.particulars)||!clean(form.physicalAddress)||!clean(form.emailAddress)||!clean(form.registrationNumber)||!clean(form.titleOccupation)||!clean(form.institutionalDesignation)){setError("Complete particulars, physical address, email address, employment/registration number, title/occupation and institutional designation.");return}
    setBusy(true);setError("");setMessage("");
    try{
-     const payload={...form,updatedAt:serverTimestamp(),updatedByUid:uid};
+     const isDirector=/director/i.test(clean(form.institutionalDesignation));
+     const rank=Number(form.seniorityRank);
+     if(isDirector&&(!Number.isSafeInteger(rank)||rank<1)){setError("Enter a positive seniority rank for this director (1 is the most senior).");setBusy(false);return;}
+     const payload={...form,seniorityRank:isDirector?rank:null,documentApprovalAvailable:isDirector?form.documentApprovalAvailable!==false:false,updatedAt:serverTimestamp(),updatedByUid:uid};
      try{await setDoc(doc(db,"administrativeProfiles",selectedProfile.id),payload,{merge:true});}catch(error){throw firestoreOperationError("setDoc(administrativeProfiles/"+selectedProfile.id+") profile update",error);}
      try{await addDoc(collection(db,"administrativeProfileAudit"),{profileId:selectedProfile.id,recordType:selectedProfile.recordType,subjectRecordId:selectedProfile.subjectRecordId,action:"ADMINISTRATIVE_PROFILE_UPDATED",actorUid:uid,actorEmail:auth.currentUser?.email||"",createdAt:serverTimestamp()});}catch(error){throw firestoreOperationError("addDoc(administrativeProfileAudit)",error);}
      setSelectedProfile(old=>({...old,...form}));setMessage("Administrative profile saved. Existing individual workspace profile was not modified.");await load();
@@ -277,6 +307,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
   {selectedProfile&&<><div className="panel"><h2>Administrative particulars</h2><p className="panel-description">These fields belong to the administrative record layer only.</p>
    <form onSubmit={saveProfile}><div className="form-grid">
     {[[ "particulars","Particulars / Full legal name"],["physicalAddress","Physical address"],["postalAddress","Postal address"],["emailAddress","Contact email address"],["phone","Telephone / mobile"],["registrationNumber",selectedProfile.recordType==="EMPLOYEE"?"Employment number":"Board registration number"],["titleOccupation","Title / occupation"],["institutionalDesignation","Institutional designation / Board position"],["department","Department"],["unit","Unit"],["appointmentDate","Appointment date"],["tenureStart","Employment / tenure start"],["tenureEnd","Employment / tenure end"],["nationality","Nationality"]].map(([key,label])=><div className="form-field" key={key}><label>{label}</label><input value={form[key]||""} onChange={e=>setForm(old=>({...old,[key]:e.target.value}))}/></div>)}
+    {selectedProfile.recordType==="EMPLOYEE"&&/director/i.test(clean(form.institutionalDesignation))&&<><div className="form-field"><label>Director seniority rank (1 = most senior)</label><input type="number" min="1" step="1" value={form.seniorityRank??""} onChange={e=>setForm(old=>({...old,seniorityRank:e.target.value}))} required/></div><div className="form-field"><label>Available for document approval</label><select value={form.documentApprovalAvailable===false?"false":"true"} onChange={e=>setForm(old=>({...old,documentApprovalAvailable:e.target.value==="true"}))}><option value="true">Available</option><option value="false">Unavailable</option></select></div></>}
     <div className="form-field"><label>Status</label><select value={form.status} onChange={e=>setForm(old=>({...old,status:e.target.value}))}><option>Active</option><option>Suspended</option><option>Former</option><option>Archived</option></select></div><div className="form-field"><label>Other relevant administrative requirements</label><textarea rows={3} value={form.notes} onChange={e=>setForm(old=>({...old,notes:e.target.value}))}/></div>
    </div><button type="submit" disabled={busy}>Save administrative particulars</button></form>
   </div>
