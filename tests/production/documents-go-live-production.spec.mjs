@@ -210,6 +210,8 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   const waiting=await post(request,"/api/document-governance/requests",governanceRequester.token,requesterSession,{documentType:"CASH_RECEIPT",testRunId});
   const waitingId=waiting.body.request.id;
   expect((await post(request,"/api/document-governance/requests/"+waitingId+"/assign",governanceRequester.token,requesterSession,{assigneeUid:secondDirectorProfileUid})).status).toBe(200);
+  const taskInboxResponse=await request.get(GATEWAY_URL+"/api/document-governance/my-tasks",{headers:{Authorization:"Bearer "+secondDirector.token,"x-irpa-access-session":secondDirectorSession}});
+  const taskInbox=await taskInboxResponse.json();expect(taskInbox.tasks.some(item=>item.id===waitingId)).toBe(true);
   const earlyWithdraw=await post(request,"/api/document-governance/requests/"+waitingId+"/withdraw",governanceRequester.token,requesterSession,{nextAssigneeUid:edProfileUid});
   expect(earlyWithdraw.status).toBe(409);
   expect((await post(request,"/api/document-governance/requests/"+waitingId+"/remind",governanceRequester.token,requesterSession,{})).status).toBe(200);
