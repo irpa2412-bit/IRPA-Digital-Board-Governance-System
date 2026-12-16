@@ -569,6 +569,9 @@ const contrastStandardRepair =
 const sharedArchiveInboxPaths = new Set([
   "src/components/DocumentRetrievalAccessPoint.jsx",
   "tests/document-lifecycle-archive-inbox-ui.test.mjs",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+  "docs/portal-protection/records/meeting-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
   ...["board-members-portal","communication-and-media-portal","grants-intelligence-and-funding-opportunities-portal","invitation-portal","members-and-employees-portal","signature-portal"].flatMap(slug => [
     `docs/portal-protection/records/${slug}.json`,
     `docs/portal-protection/windows/${slug}.json`
