@@ -84,7 +84,8 @@ test("production E2E form locators match rendered controls and fail fast",async(
  assert.match(suiteText,/descriptionControl\.fill\([^;]+\{timeout:15000\}\)/);
  assert.match(configText,/actionTimeout:15\*1000/);
  assert.match(configText,/navigationTimeout:30\*1000/);
- assert.ok(suiteText.includes("const stampTargets=[cashId]"));
+ assert.ok(suiteText.includes("const stampTargets=[invoiceTzsId]"));
+ assert.ok(suiteText.includes("documentId:invoiceTzsId,reason:\"Automated production canary cleanup validation.\""));
 });
 
 test("letterhead SVG decoding uses browser Image.decode and API cleanup has a separate request timeout",async()=>{
