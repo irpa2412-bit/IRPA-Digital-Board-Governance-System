@@ -29,12 +29,14 @@ test("public image assets have valid signatures and SVGs contain no corrupt imag
 });
 test("IRPA institutional letterhead embeds the genuine emblem and fails closed when unavailable",()=>{
  const svg=readFileSync("public/assets/letterhead.svg","utf8"),component=readFileSync("src/documents/IrpaDocumentIssueWorkspace.jsx","utf8");
- assert.match(svg,/<image\\b/i);assert.match(svg,/data:image\\/png;base64,/i);
- assert.match(component,/async function loadLetterheadPng\\(\\)/);
- assert.match(component,/approved IRPA logo and letterhead are required for document issuance; PDF generation was stopped/);
- assert.match(component,/const letterheadBytes=await loadLetterheadPng\\(\\)/);
- assert.match(component,/pdf\\.embedPng\\(letterheadBytes\\)/);
- assert.doesNotMatch(component,/IRPA_LETTERHEAD_IMAGE_FALLBACK|Image assets are decorative/);
+ assert.ok(svg.includes("<image"),"letterhead must embed the emblem");
+ assert.ok(svg.includes("data:image/png;base64,"),"letterhead must embed a PNG emblem");
+ assert.ok(component.includes("async function loadLetterheadPng()"));
+ assert.ok(component.includes("approved IRPA logo and letterhead are required for document issuance; PDF generation was stopped"));
+ assert.ok(component.includes("const letterheadBytes=await loadLetterheadPng()"));
+ assert.ok(component.includes("pdf.embedPng(letterheadBytes)"));
+ assert.ok(!component.includes("IRPA_LETTERHEAD_IMAGE_FALLBACK"));
+ assert.ok(!component.includes("Image assets are decorative"));
 });
 test("all three institutional SVG identities embed the same valid PNG emblem",()=>{
  for(const path of ["public/assets/letterhead.svg","public/irpa-logo.svg","public/irpa-brand.svg"]){const svg=readFileSync(path,"utf8");const m=svg.match(/data:image\/png;base64,([A-Za-z0-9+/=]+)/);assert.ok(m,path+" must embed the emblem");inspectPng(Buffer.from(m[1],"base64"),path);}
