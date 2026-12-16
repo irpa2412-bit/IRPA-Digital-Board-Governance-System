@@ -15,7 +15,7 @@ const apiIssuedTypes=Object.freeze([
  "INVOICE","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","CASH_RECEIPT","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
  "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"
 ]);
-const documentCheckAccounting=Object.freeze({registered:14,apiIssued:13,liveIssueCanaries:12,protectedEvidenceTypes:["CASH_RECEIPT"],uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14});
+const documentCheckAccounting=Object.freeze({registered:14,apiIssued:13,liveIssueCanaries:12,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14});
 
 
 async function logPageDiagnostics(page,label){
