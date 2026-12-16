@@ -163,10 +163,12 @@ export function createDocumentGovernanceRouter(deps){
     const visible=records.filter(record=>record.assigneeUid===actor.uid||(edRole(actor.authorityRole)&&record.status==="REQUESTED"&&!record.assigneeUid));
     const requests=visible.map(({audit,...record})=>({...record,auditCount:audit?.length||0}));
     const notifications=visible.map(record=>{
-     const latest=(record.audit||[]).slice(-1)[0]||{};
-     const kind=record.status==="REQUESTED"&&!record.assigneeUid?"NEW_REQUEST":record.status==="ASSIGNED"?"TASK_ASSIGNED":String(latest.action||"REQUEST_UPDATE");
-     return {id:record.id+":"+kind,requestId:record.id,kind,title:kind==="NEW_REQUEST"?"New document request":kind==="TASK_ASSIGNED"?"Action required: assigned request":"Document request update",message:record.type+" · "+record.id,createdAt:latest.at||record.updatedAt||record.createdAt,status:record.status};
-    }).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+     const latest=(record.audit||[]).slice(-1)[0]||{},action=String(latest.action||"");
+     const kind=action==="EMERGENCY_APPEAL"?"EMERGENCY_APPEAL":action==="REMINDER_SENT"?"REQUESTER_REMINDER":record.status==="REQUESTED"&&!record.assigneeUid?"NEW_REQUEST":record.status==="ASSIGNED"?"TASK_ASSIGNED":"REQUEST_UPDATE";
+     const title=kind==="EMERGENCY_APPEAL"?"URGENT · Emergency appeal":kind==="REQUESTER_REMINDER"?"Requester reminder":kind==="NEW_REQUEST"?"New document request":kind==="TASK_ASSIGNED"?"Action required: assigned request":"Document request update";
+     const reason=kind==="EMERGENCY_APPEAL"?clean(latest.details?.reason):"";
+     return {id:record.id+":"+kind,requestId:record.id,kind,title,message:record.type+" · "+record.id+(reason?" · "+reason:""),priority:kind==="EMERGENCY_APPEAL"?1:kind==="NEW_REQUEST"?2:kind==="REQUESTER_REMINDER"?3:4,createdAt:latest.createdAt||record.updatedAt||record.createdAt,status:record.status};
+    }).sort((a,b)=>a.priority-b.priority||String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
     return json(200,{ok:true,requests,notifications,summary:{total:requests.length,new:requests.filter(r=>r.status==="REQUESTED"&&!r.assigneeUid).length,pending:requests.filter(r=>r.status==="ASSIGNED").length}});
    }
    if(pathname==="/api/document-governance/my-tasks"&&request.method==="GET"){
