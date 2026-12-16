@@ -142,10 +142,10 @@ async function loadCashReceiptOfficialStamp(env) {
     logger: console,
     driveHelpers: { getDriveAccessToken, driveFetch }
   });
-  const bytes = await storageContext.storage.get(String(asset.inkStorageId));
-  if (!(bytes instanceof Uint8Array) || !bytes.length) {
-    return { verified: false, stampId: null, sha256: null, bytes: null };
-  }
+  const storedBytes = await storageContext.storage.get(String(asset.inkStorageId));
+  if (!storedBytes) return { verified: false, stampId: null, sha256: null, bytes: null };
+  const bytes = storedBytes instanceof Uint8Array ? storedBytes : new Uint8Array(storedBytes);
+  if (!bytes.length) return { verified: false, stampId: null, sha256: null, bytes: null };
   const digest = await hashCashReceiptBytes(bytes);
   if (digest !== String(asset.inkSha256 || "").toLowerCase()) {
     return { verified: false, stampId: null, sha256: null, bytes: null };
