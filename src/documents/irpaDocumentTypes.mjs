@@ -62,6 +62,7 @@ export function amountInWords(value,currency="TZS"){
 export function documentPortalFor(type){return IRPA_DOCUMENT_TYPES[type]?.portal||null;}
 const FINANCE_AUTHORITY_ROLES=Object.freeze(["Finance Personnel","Finance Manager","Accountant","Finance Officer","Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"]);
 export const IRPA_CASH_RECEIPT_ISSUER_ROLES=Object.freeze(["Executive Director","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"]);
+export const IRPA_CASH_RECEIPT_RECONCILER_ROLES=Object.freeze([...IRPA_CASH_RECEIPT_ISSUER_ROLES,"Finance Officer","Finance Manager","Accountant"]);
 const PROCUREMENT_AUTHORITY_ROLES=Object.freeze(["Procurement Officer","Procurement Manager","Procurement Team Member","Executive Director"]);
 const PROCUREMENT_APPROVER_ROLES=Object.freeze(["Procurement Manager","Executive Director","Director Livestock","Livestock Director","Director Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director Human Resources","Director Outreach","Director Community Development","Director Environment","Director Operations","Outreach Director","Community Development Director","Environment Director"]);
 const GOVERNANCE_AUTHORITY_ROLES=Object.freeze(["Executive Director","Board Secretary"]);
@@ -91,6 +92,7 @@ export function documentAuthorityAllows(actor,action,type){
  const spec=IRPA_DOCUMENT_TYPES[type];if(!spec)return false;
  const office=String(actor?.activeAuthority||"").toUpperCase();
  if(action==="ISSUE")return actor?.active===true&&documentIssueAllowed(actor?.identity,actor?.session,type);
+ if(action==="RECONCILE")return type==="CASH_RECEIPT"&&actor?.active===true&&IRPA_CASH_RECEIPT_RECONCILER_ROLES.includes(String(actor?.session?.authorityRole||"").trim());
  if(action==="VOID"||action==="APPROVE")return office==="EXECUTIVE_DIRECTOR"&&actor?.active===true;
  if(action==="GOVERNANCE_REGISTER")return ["EXECUTIVE_DIRECTOR","BOARD_SECRETARY"].includes(office)&&actor?.active===true;
  if(action==="BOARD_RECORD")return office==="BOARD_SECRETARY"&&actor?.active===true;
