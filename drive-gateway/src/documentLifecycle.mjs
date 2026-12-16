@@ -1,6 +1,6 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
-import { assertDocumentIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_OTHER_INCOME_CATEGORIES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
+import { assertDocumentIssueAllowed, assertCashReceiptIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -266,9 +266,25 @@ export function createDocumentLifecycleRouter(deps) {
       ))return deps.json({ok:false,error:"Only the selected Executive Director authority may issue DOC-*-CANARY-* records."},403,deps.corsHeaders(request));
       const fields={};
       for(const key of spec.fields){
+        if(type==="CASH_RECEIPT"&&key==="otherIncomeExplanation"&&clean(input.incomeCategory)!=="OTHER_NON_DONOR")continue;
         const value=input[key];
         if(value===undefined||value===null||String(value).trim()==="")return deps.json({ok:false,error:"Required field missing: "+key},400,deps.corsHeaders(request));
         fields[key]=typeof value==="string"?value.trim():value;
+      }
+      if(type==="CASH_RECEIPT"){
+        const category=clean(fields.incomeCategory);
+        if(!IRPA_OTHER_INCOME_CATEGORIES.some(item=>item.value===category))return deps.json({ok:false,error:"Select a valid non-donor Other Income category.",code:"CASH_RECEIPT_INCOME_CATEGORY_REQUIRED"},400,deps.corsHeaders(request));
+        if(category==="OTHER_NON_DONOR"&&!clean(fields.otherIncomeExplanation))return deps.json({ok:false,error:"Explain the other non-donor income source.",code:"CASH_RECEIPT_OTHER_INCOME_EXPLANATION_REQUIRED"},400,deps.corsHeaders(request));
+        const evidence=await getPlainDocument(deps,env,claims,fields.evidenceDocumentId);
+        if(!evidence||clean(evidence.documentType)!=="CASH_RECEIPT_EVIDENCE"||clean(evidence.ownerUid)!==clean(identity.uid)||
+          clean(evidence.archiveCategory)!=="Finance Documents"||clean(evidence.classification)!=="Confidential"||
+          !clean(evidence.fileId)||!/^[a-f0-9]{64}$/i.test(clean(evidence.sha256))||
+          evidence.fixture===true||clean(evidence.recordOrigin).toUpperCase()==="TRIAL"){
+          return deps.json({ok:false,error:"Attach a verified Cash Receipt supporting-evidence file uploaded by the issuing user.",code:"CASH_RECEIPT_EVIDENCE_REQUIRED"},409,deps.corsHeaders(request));
+        }
+        fields.evidenceReference=clean(evidence.reference);
+        fields.evidenceSha256=clean(evidence.sha256).toLowerCase();
+        fields.evidenceFileName=clean(evidence.fileName);
       }
       for(const key of ["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]){
         if(fields[key]!==undefined){
@@ -288,7 +304,7 @@ export function createDocumentLifecycleRouter(deps) {
         DELIVERY_NOTE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"}],
         INVOICE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},{field:"deliveryNoteReference",type:"DELIVERY_NOTE"}],
         PAYMENT_VOUCHER:[{field:"goodsReceivedNoteReference",type:"GOODS_SERVICES_RECEIVED_NOTE"},{field:"invoiceReference",type:"INVOICE"}],
-        CASH_RECEIPT:[{field:"donorFundRequestReference",type:"DONOR_INVOICE_FUND_REQUEST"}]
+        CASH_RECEIPT:[]
       }[type]||[];
       if(linkedSources.length&&typeof deps.findIrpaDocumentByReference!=="function")return deps.json({ok:false,error:"Linked document verification is not configured."},503,deps.corsHeaders(request));
       for(const linkedSource of linkedSources){
