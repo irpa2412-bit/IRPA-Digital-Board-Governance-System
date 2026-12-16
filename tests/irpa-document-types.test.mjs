@@ -15,6 +15,7 @@ test("new procurement request, delivery note and invoice types have their assign
  assert.equal(IRPA_DOCUMENT_TYPES.REQUEST_FOR_QUOTATION.issueScope,"ALL_IRPA_USERS");
  assert.equal(documentPortalFor("DELIVERY_NOTE"),"Procurement Portal");
  assert.equal(documentPortalFor("INVOICE"),"Finance Portfolio");
+ assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.issueScope,"FINANCE_DIRECTORS");
  assert.equal(documentPortalFor("DONOR_INVOICE"),"Documents Portal");
  assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE.issueScope,"DONOR_INVOICE_SIGNATORY");
 });
@@ -29,7 +30,9 @@ test("finance and procurement forms are limited to their assigned active authori
  const finance={uid:"finance-1",roles:[],department:"Finance & Administration",unit:"Finance Unit"};
  const procurement={uid:"procurement-1",roles:[],department:"Finance & Administration",unit:"Procurement Unit"};
  assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"PAYMENT_VOUCHER"),true);
- assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"INVOICE"),true);
+ assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"INVOICE"),false);
+ for(const role of ["Executive Director","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]){assert.equal(documentIssueAllowed(finance,{authorityRole:role},"INVOICE"),true,role+" must issue INVOICE");}
+ assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"CASH_RECEIPT"),false);
  assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"DELIVERY_NOTE"),false);
  assert.equal(documentIssueAllowed(procurement,{authorityRole:"Procurement Officer"},"PURCHASE_ORDER"),false);
  assert.equal(documentIssueAllowed(procurement,{authorityRole:"Procurement Officer"},"DELIVERY_NOTE"),true);
