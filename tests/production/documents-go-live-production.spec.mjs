@@ -175,6 +175,32 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
  await captureRoleMenu(ed,"executive-director","Executive Director",edSession);
  await captureRoleMenu(board,"board-secretary","Board Secretary",boardSession);
  const created=[];
+ // Reconcile only explicitly marked fixtures from the known prior production E2E runs.
+ // Never delete these records: void each still-issued fixture with an audit reason.
+ const priorRunIds=["49841882911","49846046999","49848515796","49850940970"];
+ const priorRegister=await post(request,"/api/document-lifecycle/issued-register",ed.token,edSession,{});
+ expect(priorRegister.status,JSON.stringify(priorRegister.body)).toBe(200);
+ const priorFixtureResults=[];
+ for(const row of priorRegister.body.documents||[]){
+  const id=String(row.documentId||"");
+  const ownerRun=priorRunIds.find(runId=>id.startsWith("DOC-GOLIVE-CANARY-"+runId+"-"));
+  if(!ownerRun)continue;
+  const detail=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:id});
+  if(detail.status===404){priorFixtureResults.push({id,result:"already absent"});continue;}
+  expect(detail.status,JSON.stringify(detail.body)).toBe(200);
+  expect(detail.body.document.fixture,"only marked E2E fixtures may be reconciled").toBe(true);
+  expect(detail.body.document.documentId||detail.body.document.id).toBe(id);
+  if(String(detail.body.document.issuanceStatus||detail.body.document.status).toUpperCase()==="VOID"){
+   priorFixtureResults.push({id,result:"already void"});continue;
+  }
+  const voided=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{
+   documentId:id,reason:"Automated reconciliation of a leftover production E2E canary from run "+ownerRun+"."
+  });
+  expect(voided.status,JSON.stringify(voided.body)).toBe(200);
+  expect(String(voided.body.issuanceStatus||"").toUpperCase()).toBe("VOID");
+  priorFixtureResults.push({id,result:"voided"});
+ }
+ console.log("PRIOR_DOCUMENT_CANARY_RECONCILIATION="+JSON.stringify({runs:priorRunIds,results:priorFixtureResults}));
  try{
   const renderedLetterhead=await ed.page.evaluate(async()=>{
    const image=new Image();image.src="/assets/letterhead.svg";await image.decode();
@@ -290,7 +316,19 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(invoiceTzs.body.documentId).toBe(invoiceTzsId);
   expect(invoiceTzs.body.amountInWords).toMatch(/one thousand Tanzanian shillings/i);
   created.push(invoiceTzsId);
-  console.log("INVOICE_CURRENCY_RESULT="+JSON.stringify({documentId:invoiceTzsId,invoiceNumber:invoiceTzsFields.invoiceNumber,currency:"TZS",amountInWords:invoiceTzs.body.amountInWords}));
+  const invoiceTzsPdf=await renderPdf(ed.page,letterheadPng,invoiceTzs.body.verificationUrl,invoiceTzsId,invoiceTzs.body.reference,invoiceTzs.body.amountInWords);
+  expect(invoiceTzsPdf.subarray(0,5).toString()).toBe("%PDF-");
+  const invoiceTzsAttached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,edSession,{documentId:invoiceTzsId,base64:invoiceTzsPdf.toString("base64")});
+  expect(invoiceTzsAttached.status,JSON.stringify(invoiceTzsAttached.body)).toBe(200);
+  expect(invoiceTzsAttached.body.sha256).toBe(sha(invoiceTzsPdf));
+  const invoiceTzsDownload=await post(request,"/api/document-lifecycle/download",ed.token,edSession,{documentId:invoiceTzsId,fileId:invoiceTzsAttached.body.fileId});
+  expect(invoiceTzsDownload.status,JSON.stringify(invoiceTzsDownload.body)).toBe(200);
+  expect(sha(Buffer.from(invoiceTzsDownload.body.base64,"base64"))).toBe(invoiceTzsAttached.body.sha256);
+  await PDFDocument.load(Buffer.from(invoiceTzsDownload.body.base64,"base64"));
+  const invoiceTzsVerify=await request.get(GATEWAY_URL+"/api/document-lifecycle/verify?token="+encodeURIComponent(invoiceTzs.body.verificationToken));
+  expect(invoiceTzsVerify.status()).toBe(200);
+  expect((await invoiceTzsVerify.json()).valid).toBe(true);
+  console.log("INVOICE_CURRENCY_RESULT="+JSON.stringify({documentId:invoiceTzsId,invoiceNumber:invoiceTzsFields.invoiceNumber,currency:"TZS",amountInWords:invoiceTzs.body.amountInWords,pdfAttachStatus:invoiceTzsAttached.status,pdfDownloadStatus:invoiceTzsDownload.status,qrVerifyStatus:invoiceTzsVerify.status()}));
   // Exercise the actual Documents Portal form and its native PDF/letterhead/QR renderer.
   const uiId=canaryId("PROCUREMENT_REQUEST");
   // Trial Gateway deliberately disables live issuance. Exercise the production
@@ -616,7 +654,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   console.log("BOARD_SECRETARY_READ_ONLY_RESULT="+JSON.stringify({registerStatus:boardRegister.status,canRead:true,voidStatus:boardVoid.status,voidDenied:boardVoid.status===403}));
 
   const cashId=canaryId("CASH_RECEIPT");
-  const stampTargets=[cashId]; // One representative issued PDF exercises the complete ED stamp/restore lifecycle; all 12 types are independently issued, archived, downloaded and verified above.
+  const stampTargets=[invoiceTzsId]; // Stamp a document that this run actually issued; the Cash Receipt canary was intentionally rejected because its evidence is TRIAL-only.
   for(const documentId of stampTargets){
    const original=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
    expect(original.status,JSON.stringify(original.body)).toBe(200);
@@ -626,10 +664,10 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    expect(stamped.body.storageProvider).toBe("drive");
    expect(stamped.body.auditId).toBeTruthy();
    expect(stamped.body.originalSha256).toBe(original.body.document.sha256);
-   if(documentId===cashId){
-    const refused=await post(request,"/api/documents/"+cashId+"/stamp",board.token,boardSession,{});
+   if(documentId===invoiceTzsId){
+    const refused=await post(request,"/api/documents/"+documentId+"/stamp",board.token,boardSession,{});
     expect(refused.status).toBe(403);
-    const refusedRemove=await post(request,"/api/documents/"+cashId+"/remove-stamp",board.token,boardSession,{});
+    const refusedRemove=await post(request,"/api/documents/"+documentId+"/remove-stamp",board.token,boardSession,{});
     expect(refusedRemove.status).toBe(403);
    }
    const stampedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
@@ -653,16 +691,17 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    console.log("STAMP_LIFECYCLE_RESULT="+JSON.stringify({documentId,stampStatus:stamped.status,removeStatus:removed.status,originalSha256:original.body.document.sha256,restoredSha256:removed.body.restoredSha256,restoredHashMatches:removed.body.restoredSha256===original.body.document.sha256}));
    expect(sha(Buffer.from(restoredDownload.body.base64,"base64"))).toBe(original.body.document.sha256);
   }
-  const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:canaryId("CASH_RECEIPT"),reason:"Automated production canary cleanup validation."});
+  const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:invoiceTzsId,reason:"Automated production canary cleanup validation."});
   expect(voidResult.status,JSON.stringify(voidResult.body)).toBe(200);
   expect(voidResult.body.issuanceStatus).toBe("VOID");
-  const voidedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:canaryId("CASH_RECEIPT")});
+  const voidedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:invoiceTzsId});
   expect(voidedRecord.body.document.voidReason).toContain("Automated production canary cleanup validation.");
 
   const parallel=await Promise.all(Array.from({length:4},(_,index)=>{
-   const type="CASH_RECEIPT",id=canaryId("PARALLEL-"+index);
+   const type="INVOICE",id=canaryId("PARALLEL-"+index),fields=valuesFor(type,references);
+   fields.invoiceNumber="INVOICE-PARALLEL-"+index;
    return post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
-    documentType:type,fields:valuesFor(type,references),canaryDocumentId:id
+    documentType:type,fields,canaryDocumentId:id
    }).then(result=>{if(result.status===201)created.push(id);return{id,result};});
   }));
   for(const item of parallel)expect(item.result.status,JSON.stringify(item.result.body)).toBe(201);
@@ -671,7 +710,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(new Set(parallel.map(item=>item.result.body.documentId)).size).toBe(parallel.length);
   console.log("PARALLEL_UID_RESULT="+JSON.stringify({requested:parallel.length,uniqueReferences:new Set(parallelReferences).size,uniqueDocumentIds:new Set(parallel.map(item=>item.result.body.documentId)).size}));
 
-  const afterRemove=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:cashId});
+  const afterRemove=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:invoiceTzsId});
   expect(afterRemove.status).toBe(200);
   expect(afterRemove.body.document.stampOriginalSha256??null).toBeNull();
  }catch(error){
@@ -686,15 +725,31 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    // Then remove any residual handler state without propagating late route errors.
    await page.unrouteAll({behavior:"ignoreErrors"});
   }));
-  const cleanupFailures=[];
+  const cleanupFailures=[],voidedIds=[],removedEvidenceIds=[];
   for(const id of [...new Set(created)].reverse()){
-   const cleanup=await post(request,"/api/documents/"+id+"/cleanup-fixture",ed.token,edSession,{});
-   if(cleanup.status===404){
-    const remaining=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:id});
-    if(remaining.status!==404)cleanupFailures.push(id+": cleanup route unavailable while fixture still exists");
-   }else if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
+   const current=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:id});
+   if(current.status===404)continue;
+   if(current.status!==200||current.body.document?.fixture!==true||!/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]+$/.test(id)){
+    cleanupFailures.push(id+": refusing cleanup because the record is not a verified canary fixture");continue;
+   }
+   const document=current.body.document;
+   if(IRPA_DOCUMENT_TYPES[document.documentType]){
+    if(String(document.issuanceStatus||document.status).toUpperCase()!=="VOID"){
+     const voided=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{
+      documentId:id,reason:"Automated production document E2E canary cleanup; run "+RUN+"."
+     });
+     if(voided.status!==200||voided.body.issuanceStatus!=="VOID"){
+      cleanupFailures.push(id+": void HTTP "+voided.status+" "+(voided.body.error||"void failed"));continue;
+     }
+     voidedIds.push(id);
+    }
+   }else{
+    const cleanup=await post(request,"/api/documents/"+id+"/cleanup-fixture",ed.token,edSession,{});
+    if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": evidence fixture cleanup HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
+    else removedEvidenceIds.push(id);
+   }
   }
-  console.log("DOCUMENT_CANARY_CLEANUP="+(cleanupFailures.length?"FAIL":"PASS")+" count="+(created.length-cleanupFailures.length)+" prefix=DOC-GOLIVE-CANARY-");
+  console.log("DOCUMENT_CANARY_CLEANUP="+(cleanupFailures.length?"FAIL":"PASS")+" voided="+voidedIds.length+" evidenceFixturesRemoved="+removedEvidenceIds.length+" failures="+JSON.stringify(cleanupFailures));
   await ed.context.close();await board.context.close();await financeOfficer.context.close();await procurementManager.context.close();
   expect(cleanupFailures,"only DOC-*-CANARY-* production fixtures may be cleaned up").toEqual([]);
  }
