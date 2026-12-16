@@ -562,8 +562,17 @@ test("Procurement Manager may issue only a run-scoped Purchase Order canary unde
  assert.equal(response.status,201,await response.clone().text());
  const body=await response.json();
  assert.equal(body.documentId,"DOC-E2E-CANARY-PURCHASE-ORDER");
- assert.equal(state.issueInput.fields.issuerAuthorityRole,"Procurement Manager");
+ assert.equal(state.issueInput.type,"PURCHASE_ORDER");
+ assert.equal(state.issueInput.fields.requestForQuotationReference,requestForQuotation.reference);
+ assert.equal(state.issueInput.fixtureDocumentId,"DOC-E2E-CANARY-PURCHASE-ORDER");
  assert.equal(state.writes.some(write=>write.path==="audit/DOC-E2E-CANARY-PURCHASE-ORDER"),true);
+});
+test("Procurement Manager cannot issue a non-Purchase-Order canary",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Procurement Manager"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"DONOR_INVOICE",fields:{},canaryDocumentId:"DOC-E2E-CANARY-DONOR-INVOICE"}),env);
+ assert.equal(response.status,403);
+ assert.equal(state.writes.length,0);
 });
 test("Invoice requires both the matching Purchase Order and Delivery Note",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDocs:{
