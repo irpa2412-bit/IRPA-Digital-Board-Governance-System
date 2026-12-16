@@ -105,7 +105,7 @@ test("ED's own request is assigned to the most senior available director who can
  ];
  state.authority="Executive Director";state.authorityUid="ed-1";
  const assigned=await router(req("/api/document-governance/requests/"+requestId+"/assign","POST",{},"ed-1"),env);
- assert.equal(assigned.status,200);
+ assert.equal(assigned.status,200,await assigned.clone().text());
  assert.equal((await assigned.json()).request.assigneeUid,"dio-1");
  state.authority="Director Internal Oversight";state.authorityUid="dio-1";
  const approved=await router(req("/api/document-governance/requests/"+requestId+"/decision","POST",{decision:"APPROVED"},"dio-1"),env);
