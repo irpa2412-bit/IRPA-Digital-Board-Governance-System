@@ -193,6 +193,24 @@ test("PDF owner profile removal rejects non-PDF documents",async()=>{
   assert.equal(response.status,415);
   assert.equal(state.writes.length,0);
 });
+test("verified Executive Director authority can review a restricted issued document",async()=>{
+ const id="IRPA-TEST-RESTRICTED-ISSUED";
+ const state={docs:{[id]:{plain:{documentId:id,reference:"IRPA-INV-2026-000001",documentType:"INVOICE",fileId:"registered-file",classification:"Restricted",ownerUid:"finance-owner",issuanceStatus:"ISSUED",approvalStatus:"PENDING"}}},writes:[],authorityRole:"Executive Director"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/download",{documentId:id,fileId:"different-file"}),env);
+ assert.equal(response.status,409,"verified ED review authority must pass the access gate before the mismatched file reference is rejected");
+ assert.match(await response.text(),/does not match/);
+});
+
+test("Finance authority cannot use the Executive Director restricted issued-document review override",async()=>{
+ const id="IRPA-TEST-RESTRICTED-ISSUED";
+ const state={docs:{[id]:{plain:{documentId:id,reference:"IRPA-INV-2026-000001",documentType:"INVOICE",fileId:"registered-file",classification:"Restricted",ownerUid:"finance-owner",issuanceStatus:"ISSUED",approvalStatus:"PENDING"}}},writes:[],authorityRole:"Finance Officer"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/download",{documentId:id,fileId:"registered-file"}),env);
+ assert.equal(response.status,403);
+ assert.match(await response.text(),/selected access authority does not permit/i);
+});
+
 test("download requires documentId even when fileId is supplied",async()=>{
   const state={docs:{},writes:[]};const router=createDocumentLifecycleRouter(makeDeps(state));
   const response=await router(req("/api/document-lifecycle/download",{fileId:"drive-1"}),env);
