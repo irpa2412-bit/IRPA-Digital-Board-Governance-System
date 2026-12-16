@@ -26,7 +26,7 @@ async function loadLetterheadPng(){
  }
 }
 
-const fieldLabel=value=>String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
+const fieldLabel=value=>({funder:"Grantor / Funding Institution",funderAddress:"Grantor Address",grantReference:"Grant / Funding Agreement Reference",fundingAgreementDate:"Funding Agreement Date",fundingPeriod:"Funding Period",fundingMilestone:"Agreed Funding Tranche / Milestone",supplierInvoiceReference:"Supplier Invoice Reference"}[value]||String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase()));
 const moneyField=new Set(["amount","estimatedAmount","taxAmount"]);
 const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate","fundingAgreementDate"]);
 const multiField=new Set(["items","travelDates","inspection","otherIncomeExplanation"]);
@@ -61,7 +61,7 @@ async function renderLetterheadPdf({spec,fields,issued}){
  for(const key of spec.fields){
 
   const value=fields[key]??"";
-  const label=fieldLabel(key);
+  const label=spec.code==="INV"&&key==="amount"?"Agreed funding claim amount":fieldLabel(key);
   const text=Array.isArray(value)?value.join(", "):String(value);
   const lines=text.match(/.{1,90}(?:\s|$)/g)||[text];
   page.drawText(label+":",{x:mm(25),y:contentY,size:9,font:bold,color:ink});
@@ -427,7 +427,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    </section>}
    <div className="form-grid" style={{marginTop:12}}>
     {spec?.fields.map(key=><div className={"form-field "+(multiField.has(key)?"form-field-wide":"")} key={key}>
-     <label>{fieldLabel(key)}</label>
+     <label>{type==="INVOICE"&&key==="amount"?"Agreed funding claim amount":fieldLabel(key)}</label>
      {multiField.has(key)?<textarea rows={3} value={values[key]||""} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked} required/>:key==="currency"?<select value={values[key]||"TZS"} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked}><option value="TZS">TZS — Tanzanian shillings</option><option value="USD">USD — US dollars</option></select>:key==="classification"?<select value={values[key]||"Internal"} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked}>{classificationOptions.map(option=><option key={option} value={option}>{option}</option>)}</select>:
       <input type={dateField.has(key)?"date":moneyField.has(key)?"number":"text"} min={moneyField.has(key)?"0":undefined} step={moneyField.has(key)?"0.01":undefined} value={values[key]||""} onChange={event=>setField(key,event.target.value)} disabled={busy||Boolean(pendingIssue)||governanceFieldsLocked} required/>}
     </div>)}
