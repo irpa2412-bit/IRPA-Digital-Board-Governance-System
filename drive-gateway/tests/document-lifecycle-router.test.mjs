@@ -399,6 +399,19 @@ test("cash receipt cannot link to a missing or wrong-type preceding document",as
  assert.equal(response.status,404);
  assert.match((await response.json()).error,/linked source document reference was not found/i);
 });
+test("Cash Receipt evidence upload requires a verified director authority session and is readable by independent reconciler roles",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Director Internal Oversight"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/upload",{fileName:"bank-slip.pdf",contentType:"application/pdf",base64:btoa("%PDF-1.7\\nevidence"),title:"Cash Receipt supporting evidence",documentType:"CASH_RECEIPT_EVIDENCE",archiveCategory:"Finance Documents",classification:"Confidential"}),env);
+ assert.equal(response.status,201);
+ const data=await response.json();
+ const record=state.docs[data.documentId].plain;
+ assert.equal(record.documentType,"CASH_RECEIPT_EVIDENCE");
+ assert.equal(record.uploadedByAuthorityRole,"Director Internal Oversight");
+ assert.equal(record.uploaderAuthorityVerified,true);
+ assert.ok(record.authorizedRoles.includes("Finance Officer"));
+ assert.equal(record.accessPolicy,"CONTROLLED");
+});
 test("typed IRPA document issuance rejects missing required form fields before allocation",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"},router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor"}}),env);
