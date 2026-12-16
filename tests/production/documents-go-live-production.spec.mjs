@@ -182,7 +182,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
  try{
   const healthResponse=await request.get(GATEWAY_URL+"/health");
   const health=await healthResponse.json(),governanceEnforced=health.documentGovernanceEnforced===true;
-  const testRunId=RUN,requesterUid="zz-document-e2e-"+RUN+"-governance-requester",secondDirectorUid="zz-document-e2e-"+RUN+"-second-director",thirdDirectorUid="zz-document-e2e-"+RUN+"-third-director",edUid="zz-document-e2e-"+RUN+"-ed";
+  const testRunId=String(process.env.GITHUB_RUN_ID||RUN),requesterUid="zz-document-e2e-"+String(process.env.GITHUB_RUN_ID||RUN)+"-governance-requester",secondDirectorUid="zz-document-e2e-"+String(process.env.GITHUB_RUN_ID||RUN)+"-second-director",thirdDirectorUid="zz-document-e2e-"+String(process.env.GITHUB_RUN_ID||RUN)+"-third-director",edUid="zz-document-e2e-"+String(process.env.GITHUB_RUN_ID||RUN)+"-ed";
   for(const uid of [requesterUid,edUid]){
    const rights=await put(request,"/api/document-governance/rights",ed.token,edSession,{uid,testRunId,rights:{PAYMENT_VOUCHER:true,PURCHASE_ORDER:true,EXPENSE_CLAIM_TRAVEL_AUTHORISATION:true,PETTY_CASH_IMPREST_VOUCHER:true,PROCUREMENT_REQUEST:true,DONOR_FINANCIAL_REPORT:true,DONOR_INVOICE_FUND_REQUEST:true,REQUEST_FOR_QUOTATION:true,CASH_RECEIPT:true,INVOICE:true}});
    expect(rights.status,JSON.stringify(rights.body)).toBe(200);
@@ -676,7 +676,7 @@ const renderedLetterhead=await ed.page.evaluate(async()=>{
     if(remaining.status!==404)cleanupFailures.push(id+": cleanup route unavailable while fixture still exists");
    }else if(cleanup.status!==200||cleanup.body.cleaned!==true)cleanupFailures.push(id+": HTTP "+cleanup.status+" "+(cleanup.body.error||"cleanup failed"));
   }
-  const governanceCleanup=await post(request,"/api/document-governance/canary-cleanup",ed.token,edSession,{testRunId:RUN});
+  const governanceCleanup=await post(request,"/api/document-governance/canary-cleanup",ed.token,edSession,{testRunId:String(process.env.GITHUB_RUN_ID||RUN)});
   if(governanceCleanup.status!==200||governanceCleanup.body.ok!==true)cleanupFailures.push("Document Governance canary cleanup: HTTP "+governanceCleanup.status);
   console.log("DOCUMENT_GOVERNANCE_CANARY_CLEANUP="+JSON.stringify(governanceCleanup.body));
   console.log("DOCUMENT_CANARY_CLEANUP="+(cleanupFailures.length?"FAIL":"PASS")+" count="+(created.length-cleanupFailures.length)+" prefix=DOC-GOLIVE-CANARY-");
