@@ -414,10 +414,9 @@ test("Worker signature completion refuses an envelope without canonical signer q
 });
 
 
-test("typed Cash Receipt issuance validates fields and returns a transactional reference and QR verification token",async()=>{
-  const evidence={documentId:"EVIDENCE-1",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"evidence-file-1",fileName:"bank-slip.pdf",reference:"IRPA-EVID-2026-000001",status:"WORKING",sha256:"b".repeat(64)};
-  const state={docs:{"EVIDENCE-1":{plain:evidence}},writes:[],deletedFiles:[],authorityRole:"Executive Director"},router=createDocumentLifecycleRouter(makeDeps(state));
-  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"1250.50",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"BANK-REF-2026-001",incomeCategory:"MEMBERSHIP",purpose:"Project funding",receivedBy:"Finance Officer",evidenceDocumentId:"EVIDENCE-1",evidenceReference:evidence.reference,evidenceSha256:evidence.sha256,evidenceFileName:evidence.fileName,evidenceFileId:evidence.fileId}}),env);
+test("Cash Receipt is a simple payer acknowledgement and requires no evidence upload",async()=>{
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"},router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"1250.50",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"BANK-REF-2026-001"}}),env);
   assert.equal(response.status,201);
   const data=await response.json();
   assert.equal(data.reference,"IRPA-CR-"+new Date().getUTCFullYear()+"-000007");
@@ -520,11 +519,10 @@ test("any active IRPA identity can issue a Procurement Request without a departm
  assert.equal(state.issueInput.fields.classification,"Internal");
  assert.deepEqual(state.issueInput.fields.authorizedRoles,[]);
 });
-test("Director of Finance and Administration can directly issue a fully evidenced Cash Receipt",async()=>{
-  const evidence={documentId:"EVIDENCE-2",documentType:"CASH_RECEIPT_EVIDENCE",ownerUid:"emp-1",archiveCategory:"Finance Documents",classification:"Confidential",fileId:"evidence-file-2",fileName:"receipt-proof.pdf",reference:"IRPA-EVID-2026-000002",status:"WORKING",sha256:"c".repeat(64)};
-  const state={docs:{"EVIDENCE-2":{plain:evidence}},writes:[],deletedFiles:[],authorityRole:"Director Finance & Administration"};
+test("Director of Finance and Administration can issue a simple Cash Receipt without an upload",async()=>{
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Director Finance & Administration"};
   const router=createDocumentLifecycleRouter(makeDeps(state));
-  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"BANK-REF-2026-002",incomeCategory:"OTHER_NON_DONOR",otherIncomeExplanation:"Sale of obsolete office materials",purpose:"Grant receipt",receivedBy:"Finance Officer",evidenceDocumentId:"EVIDENCE-2",evidenceReference:evidence.reference,evidenceSha256:evidence.sha256,evidenceFileName:evidence.fileName,evidenceFileId:evidence.fileId}}),env);
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"Donor",amount:"10",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"BANK-REF-2026-002"}}),env);
   assert.equal(response.status,201);
   assert.equal(state.issueInput.fields.classification,"Confidential");
   assert.equal(state.issueInput.fields.issuerAuthorityRole,"Director Finance & Administration");
