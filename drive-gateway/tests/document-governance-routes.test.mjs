@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createCloudflareGovernanceStore} from "../src/cloudflareGovernanceStore.mjs";
-import {createDocumentGovernanceRouter,assertGovernanceIssue,governanceEnforced} from "../src/documentGovernanceRoutes.mjs";
+import {createDocumentGovernanceRouter,assertGovernanceIssue,governanceEnforced} from "../src/documentGovernanceRouter.mjs";
 
 function namespace(){
  const objects=new Map();
