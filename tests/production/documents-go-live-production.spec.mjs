@@ -697,6 +697,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   const voidResult=await post(request,"/api/document-lifecycle/void-issued",ed.token,edSession,{documentId:invoiceTzsId,reason:"Automated production canary cleanup validation."});
   expect(voidResult.status,JSON.stringify(voidResult.body)).toBe(200);
   expect(voidResult.body.issuanceStatus).toBe("VOID");
+  console.log("VOID_RESULT="+JSON.stringify({documentId:invoiceTzsId,status:voidResult.status,issuanceStatus:voidResult.body.issuanceStatus,reason:"Automated production canary cleanup validation."}));
   const voidedRecord=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId:invoiceTzsId});
   expect(voidedRecord.body.document.voidReason).toContain("Automated production canary cleanup validation.");
 
