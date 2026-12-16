@@ -442,7 +442,8 @@ export function createDocumentLifecycleRouter(deps) {
       if(!["Executive Director","Board Secretary"].includes(expectedRole))return deps.json({ok:false,error:"Executive Director or Board Secretary authority is required for the issued-document register.",code:"DOCUMENT_REGISTER_FORBIDDEN"},403,deps.corsHeaders(request));
       const authorityDenied=await requireDocumentAuthority(expectedRole,"GOVERNANCE_REGISTER","DOCUMENT_REGISTER");
       if(authorityDenied)return authorityDenied;
-      const documents=await listIssuedRegisterRecords(deps,env);
+      const listedDocuments=await listIssuedRegisterRecords(deps,env);
+      const documents=expectedRole==="Executive Director"?listedDocuments:listedDocuments.map(({fileId,fileName,contentType,issuedByUid,...metadata})=>metadata);
       const byType={},byStatus={};
       for(const doc of documents){byType[doc.documentType]=(byType[doc.documentType]||0)+1;byStatus[doc.status]=(byStatus[doc.status]||0)+1;}
       return deps.json({ok:true,documents,summary:{total:documents.length,byType,byStatus}},200,deps.corsHeaders(request));
