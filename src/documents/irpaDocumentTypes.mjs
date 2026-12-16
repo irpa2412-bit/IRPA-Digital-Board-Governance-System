@@ -13,6 +13,18 @@ export const IRPA_DOCUMENT_TYPES = Object.freeze({
   DONOR_FINANCIAL_REPORT:{label:"Donor Financial Report",code:"DFRPT",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","donor","project","periodStart","periodEnd","currency","preparedBy","approvedBy"],registration:true},
   DOCUMENT_REGISTER:{label:"Document Register",code:"REG",portal:"Documents Portal",department:"Administration",issueScope:"GOVERNANCE",fields:["date","title","documentType","classification","custodian"],registration:false}
 });
+
+export const IRPA_DOCUMENT_GOVERNANCE_TIERS=Object.freeze({
+  tier1:Object.freeze(["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PROCUREMENT_REQUEST"]),
+  tier2:Object.freeze(["DONOR_FINANCIAL_REPORT","DONOR_INVOICE_FUND_REQUEST","REQUEST_FOR_QUOTATION","CASH_RECEIPT","INVOICE"]),
+  tier3:Object.freeze(["GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE"]),
+  readOnly:Object.freeze(["DOCUMENT_REGISTER"])
+});
+export const IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE=Object.freeze(Object.fromEntries(
+  Object.entries(IRPA_DOCUMENT_GOVERNANCE_TIERS).flatMap(([tier,types])=>types.map(type=>[type,tier]))
+));
+export function documentGovernanceTier(type){return IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type]||null;}
+
 export const IRPA_WORKFLOWS=Object.freeze({
  procurement:["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","INVOICE","PAYMENT_VOUCHER"],
  donorFunding:["DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT"]
