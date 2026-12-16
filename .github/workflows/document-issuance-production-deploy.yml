@@ -48,6 +48,7 @@ jobs:
             deploymentWorkflow: ".github/workflows/document-issuance-production-deploy.yml",
             preserveLiveDocumentPathwayFlags: true,
             documentIssuanceModuleEnabled: true,
+            documentGovernanceEnforced: true,
             secretSync: false,
             secretValuesPrintedOrModified: false,
             firestoreRulesDeployment: false,
@@ -88,6 +89,7 @@ jobs:
           const h=JSON.parse(fs.readFileSync("/tmp/gateway-before.json","utf8"));
           if(h.ok!==true||h.environment==="staging"||!h.commit)throw new Error("PRODUCTION_GATEWAY_HEALTH_INVALID");
           if(typeof h.documentIssuanceModuleEnabled!=="boolean")throw new Error("LIVE_DOCUMENT_ISSUANCE_MODULE_STATE_UNREADABLE");
+          if(typeof h.documentGovernanceEnforced!=="boolean")throw new Error("LIVE_DOCUMENT_GOVERNANCE_STATE_UNREADABLE");
           if(typeof h.documentPathwayV2Enabled!=="boolean"||!["disabled","all-users"].includes(String(h.documentPathwayV2Mode))||Number(h.documentPathwayV2CanaryCount)!==0)throw new Error("LIVE_DOCUMENT_PATHWAY_FLAGS_NOT_SAFE_TO_PRESERVE");
           if(h.documentPathwayV2Enabled!==(h.documentPathwayV2Mode==="all-users"))throw new Error("LIVE_DOCUMENT_PATHWAY_FLAG_MODE_MISMATCH");
           const gw=JSON.parse(fs.readFileSync("/tmp/gateway-deployments-before.json","utf8"));
@@ -106,6 +108,7 @@ jobs:
             "gateway_v2="+v2,
             "gateway_all_users="+allUsers,
             "gateway_canary_count=0",
+            "gateway_governance_enforced="+String(h.documentGovernanceEnforced),
             ""
           ].join("\n"));
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,[
@@ -157,6 +160,7 @@ jobs:
           GIT_SHA: ${{ github.sha }}
           V2: ${{ steps.previous.outputs.gateway_v2 }}
           ALL_USERS: ${{ steps.previous.outputs.gateway_all_users }}
+          PREVIOUS_GOVERNANCE_ENFORCED: ${{ steps.previous.outputs.gateway_governance_enforced }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
@@ -164,6 +168,7 @@ jobs:
           npx wrangler deploy --config wrangler.toml --name irpa-google-drive-gateway --keep-vars \
             --var "GIT_SHA:$GIT_SHA" \
             --var "DOCUMENT_ISSUANCE_MODULE_ENABLED:true" \
+            --var "DOCUMENT_GOVERNANCE_ENFORCED:true" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:$V2" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:$ALL_USERS" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"
@@ -180,7 +185,7 @@ jobs:
             status="$(curl --silent --show-error --max-time 10 -o /tmp/gateway-after.json -w '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health || true)"
             if [[ "$status" == "200" ]] && node <<'NODE'
           const h=require("/tmp/gateway-after.json");
-          if(h.ok===true&&h.environment!=="staging"&&h.commit===process.env.GIT_SHA&&h.documentIssuanceModuleEnabled===true&&String(h.documentPathwayV2Enabled)===process.env.V2&&String(h.documentPathwayV2Mode==="all-users")===process.env.ALL_USERS&&Number(h.documentPathwayV2CanaryCount)===0)process.exit(0);
+          if(h.ok===true&&h.environment!=="staging"&&h.commit===process.env.GIT_SHA&&h.documentIssuanceModuleEnabled===true&&h.documentGovernanceEnforced===true&&String(h.documentPathwayV2Enabled)===process.env.V2&&String(h.documentPathwayV2Mode==="all-users")===process.env.ALL_USERS&&Number(h.documentPathwayV2CanaryCount)===0)process.exit(0);
           process.exit(1);
           NODE
             then
@@ -259,6 +264,7 @@ jobs:
             "- Frontend health: HTTP 200; build stamp matched",
             "- Document pathway flags: preserved from pre-deploy live health",
             "- Documents issuance module: enabled",
+            "- Conditional document authorisation enforcement: enabled",
             "- Firestore rules / production data / secrets: unchanged",
             ""
           ].join("\n");
