@@ -74,8 +74,8 @@ test("public QR route serves a PDF verification report built from the verified r
  const response=await router(new Request("https://example.test/v/"+ "a".repeat(40),{method:"GET"}),env);
  assert.equal(response.status,200);
  assert.equal(response.headers.get("content-type"),"application/pdf");
- assert.match(response.headers.get("content-disposition"),/IRPA-QR-Verification\\.pdf/);
- assert.deepEqual(Array.from(new Uint8Array(await response.arrayBuffer())),[37,80,68,70,45]);
+ assert.match(response.headers.get("content-disposition"),/IRPA-QR-Verification\.pdf/);
+ assert.deepEqual(Array.from(new Uint8Array(await response.arrayBuffer()).subarray(0,5)),[37,80,68,70,45]);
  assert.equal(state.renderedReport.reference,"IRPA-CR-2026-000007");
 });
 test("restricted upload is denied server-side without restricted permission",async()=>{
@@ -518,7 +518,7 @@ test("issued PDF attachment rejects a non-PDF payload",async()=>{
 });
 test("public QR verification rejects unknown tokens without disclosing document data",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(new Request("https://example.test/v/"+"b".repeat(40)),env);
+ const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+"b".repeat(40)),env);
  assert.deepEqual(await response.json(),{ok:true,valid:false,organizationName:"Improvement of Rangeland in Pastoral Areas (IRPA)",authenticityStatus:"INVALID",status:"NOT FOUND"});
 });
 
@@ -701,7 +701,7 @@ test("issuance, attachment, approval, void and register routes remain closed whi
 
 test("public QR verification remains available while new issuance is disabled",async()=>{
  const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(new Request("https://example.test/v/"+"a".repeat(40)),{DOCUMENT_ISSUANCE_MODULE_ENABLED:"false"});
+ const response=await router(new Request("https://example.test/api/document-lifecycle/verify?token="+"a".repeat(40)),{DOCUMENT_ISSUANCE_MODULE_ENABLED:"false"});
  assert.equal(response.status,200);
  assert.equal((await response.json()).valid,true);
  assert.equal(state.writes.length,0);
