@@ -24,8 +24,8 @@ const T=Date.parse("2026-12-16T05:00:00Z");
 function setup(){
  let now=T;const env={ESIGN_DO:namespace(),DOCUMENT_GOVERNANCE_ENFORCED:"false"};
  const profiles={
-  "director-1":{role:"Director Internal Oversight",status:"Active",emailAddress:"director1@irpa.or.tz"},
-  "director-2":{role:"Director Finance & Administration",status:"Active",emailAddress:"director2@irpa.or.tz"},
+  "director-1":{role:"Director Internal Oversight",status:"Active",emailAddress:"director1@irpa.or.tz",seniorityRank:"1"},
+  "director-2":{role:"Director Finance & Administration",status:"Active",emailAddress:"director2@irpa.or.tz",seniorityRank:"2"},
   "appeal-1":{role:"Programme Officer",status:"Active",emailAddress:"appeal@irpa.or.tz"}
  };
  const deps={
