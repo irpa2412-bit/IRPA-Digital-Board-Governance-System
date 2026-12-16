@@ -225,10 +225,12 @@ export function createDocumentLifecycleRouter(deps) {
     }
     const claims=await deps.authenticateFirebaseRequest(request,env);
     const identity=await getIdentity(deps,env,claims);
+    let lastVerifiedAuthority=null;
     const requireDocumentAuthority=async(expectedRole,action,type)=>{
       if(typeof deps.verifyDocumentAuthority!=="function")return deps.json({ok:false,error:"Document authority verification is not configured.",code:"DOCUMENT_AUTHORITY_UNAVAILABLE"},503,deps.corsHeaders(request));
       try{
         const verified=await deps.verifyDocumentAuthority({request,env,claims,identity,expectedRole});
+        lastVerifiedAuthority=verified;
         const actor={activeAuthority:String(verified?.authorityRole||"").toUpperCase().replace(/[^A-Z0-9]+/g,"_"),active:verified?.verified===true,identity,session:{authorityRole:verified?.authorityRole||""}};
         if(!documentAuthorityAllows(actor,action,type))throw Object.assign(new Error("The active access authority does not permit this document action."),{status:403,code:"DOCUMENT_AUTHORITY_FORBIDDEN"});
         return null;
@@ -305,6 +307,9 @@ export function createDocumentLifecycleRouter(deps) {
         fields.issuerAuthorityRole=authorityRole;
         fields.issuerSignatureVerified=true;
         fields.issuerSignatureVerifiedAt=nowIso();
+        fields.issuerSignatureVerificationMethod=String(lastVerifiedAuthority?.verificationMethod||"Gateway authenticated Member/Employee register match");
+        fields.issuerAuthoritySourceCollection=String(lastVerifiedAuthority?.authoritySourceCollection||"");
+        fields.issuerAuthoritySourceRecordId=String(lastVerifiedAuthority?.authoritySourceRecordId||"");
         fields.officialStampRequired=true;
         fields.officialStampAssetId=officialStamp.stampId;
         fields.officialStampSha256=officialStamp.sha256;
@@ -384,7 +389,7 @@ export function createDocumentLifecycleRouter(deps) {
         const event=updated.audit.at(-1);
         if(event)await governanceStore.create("documentGovernanceAudit",event.id,event);
       }
-      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus,issuerAuthorityRole:issued.issuerAuthorityRole||null,issuerSignatureVerified:issued.issuerSignatureVerified===true,officialStampRequired:issued.officialStampRequired===true,reconciliationStatus:issued.reconciliationStatus||null},201,deps.corsHeaders(request));
+      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus,issuerAuthorityRole:issued.issuerAuthorityRole||null,issuerSignatureVerified:issued.issuerSignatureVerified===true,issuerSignatureVerificationMethod:issued.issuerSignatureVerificationMethod||null,officialStampRequired:issued.officialStampRequired===true,reconciliationStatus:issued.reconciliationStatus||null},201,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/approve-issued"&&method==="POST"){
