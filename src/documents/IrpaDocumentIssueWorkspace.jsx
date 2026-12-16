@@ -98,7 +98,13 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const isFinanceAuthority=financeRoles.includes(activeAuthority);
  const isProcurementAuthority=procurementRoles.includes(activeAuthority);
  const isProcurementApprover=procurementApproverRoles.includes(activeAuthority);
- const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
+ const availableEntries=entries.filter(([key,spec])=>{
+  const tier=IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[key];
+  const rights=employee?.documentRequestRights||profile?.documentRequestRights||{};
+  if(tier==="tier1"||tier==="tier2")return rights[key]===true;
+  return spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover);
+ });
+ const currentUid=String(employee?.uid||currentUid||"");
  const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/documents\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
  const [type,setType]=useState(()=>requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||""));
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
@@ -279,9 +285,9 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    <p>Request: {row.id} · Status: {row.status}</p>
    <p>Submitted: {row.createdAt?new Date(row.createdAt).toLocaleString("en-GB"):"—"}</p>
    {row.decisionReason&&<p>Decision note: {row.decisionReason}</p>}
-   {row.requesterUid===profile?.uid&&row.status==="APPROVED"&&<button type="button" disabled={Boolean(governanceBusy)} onClick={()=>issueApprovedRequest(row)}>{governanceBusy===row.id?"Issuing…":"Issue approved document"}</button>}
-   {row.requesterUid===profile?.uid&&row.status==="RETURNED"&&<button type="button" disabled={Boolean(governanceBusy)} onClick={()=>resubmitGovernanceRequest(row)}>{governanceBusy===row.id?"Resubmitting…":"Resubmit returned request"}</button>}
-   {isGovernanceEd&&row.requesterUid!==profile?.uid&&["REQUESTED","ASSIGNED"].includes(row.status)&&<div className="form-actions">
+   {row.requesterUid===currentUid&&row.status==="APPROVED"&&<button type="button" disabled={Boolean(governanceBusy)} onClick={()=>issueApprovedRequest(row)}>{governanceBusy===row.id?"Issuing…":"Issue approved document"}</button>}
+   {row.requesterUid===currentUid&&row.status==="RETURNED"&&<button type="button" disabled={Boolean(governanceBusy)} onClick={()=>resubmitGovernanceRequest(row)}>{governanceBusy===row.id?"Resubmitting…":"Resubmit returned request"}</button>}
+   {isGovernanceEd&&row.requesterUid!==currentUid&&["REQUESTED","ASSIGNED"].includes(row.status)&&<div className="form-actions">
     <button type="button" disabled={Boolean(governanceBusy)} onClick={()=>decideGovernanceTask(row,"APPROVED")}>Approve</button>
     <button type="button" disabled={Boolean(governanceBusy)||!decisionReason.trim()} onClick={()=>decideGovernanceTask(row,"REJECTED")}>Reject</button>
     <button type="button" className="secondary-button" disabled={Boolean(governanceBusy)||!decisionReason.trim()} onClick={()=>decideGovernanceTask(row,"RETURNED")}>Return</button>
