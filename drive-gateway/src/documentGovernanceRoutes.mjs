@@ -39,7 +39,7 @@ async function profileForUid(uid,env,deps){
  const e=deps.firestoreDocumentToPlain(employee)||null,m=deps.firestoreDocumentToPlain(member)||null;
  const p=e||m;if(!p)return null;
  const active=[p.status,p.employmentStatus,p.registrationStatus].some(v=>["active","activated","registered"].includes(String(v||"").toLowerCase()));
- const roles=[p.role,...(p.roles||[]),...(p.assignedRoles||[]),...(p.selectedRoles||[])].filter(Boolean).map(String);
+ const roles=[p.role,p.institutionalDesignation,p.position,...(Array.isArray(p.roles)?p.roles:[]),...(Array.isArray(p.assignedRoles)?p.assignedRoles:[]),...(Array.isArray(p.selectedRoles)?p.selectedRoles:[])].filter(Boolean).map(String);
  return {uid,profile:p,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank:directorRank(roles.join(" "))};
 }
 async function persist(store,record,actor,action){
@@ -48,8 +48,8 @@ async function persist(store,record,actor,action){
  const nextVersion=Number(previous._v||1);
  const {id:_id,_v:_version,...patch}=record;
  await store.update("documentGovernanceRequests",record.id,patch,{ifVersion:nextVersion});
- const last=record.audit?.at(-1);
- if(last)await store.create("documentGovernanceAudit",last.id,{...last,recordOrigin:"PRODUCTION"});
+ const priorAudit=Array.isArray(previous.audit)?previous.audit:[];
+ for(const item of (record.audit||[]).slice(priorAudit.length))await store.create("documentGovernanceAudit",item.id,{...item,recordOrigin:"PRODUCTION"});
  return record;
 }
 async function createRecord(store,record){
@@ -142,7 +142,9 @@ export function createDocumentGovernanceRouter(deps){
     if(!candidate?.active||boardSecretary(candidate.authorityRole))fail(403,"The selected assignee is not an active authorised officer.","INVALID_ASSIGNEE");
     
     const next=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:actor.claims.firebaseClaims?.admin||edRole(actor.authorityRole)||actor.uid===record.requesterUid},assignee:{...candidate,authorised:true}});
-    await persist(store,next,actor,"ASSIGNED");return json(200,{ok:true,request:next});
+    await persist(store,next,actor,"ASSIGNED");
+    if(candidate.profile?.emailAddress&&deps.sendNotification)await deps.sendNotification(env,{to:candidate.profile.emailAddress,subject:"IRPA Document Governance task assigned",text:"A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+"."});
+    return json(200,{ok:true,request:next});
    }
    if(action==="approve"||action==="reject"){
     if(request.method!=="POST")return json(405,{ok:false,error:"Method not allowed."});
@@ -157,7 +159,9 @@ export function createDocumentGovernanceRouter(deps){
     if(!authority?.active||boardSecretary(authority.authorityRole))fail(403,"Choose an active authorised officer for the appeal.","INVALID_APPEAL_AUTHORITY");
     
     const next=recordDocumentEmergencyAppeal(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},authority:{...authority,authorised:true},reason:body.reason||""});
-    await persist(store,next,actor,"EMERGENCY_APPEAL");return json(200,{ok:true,request:next});
+    await persist(store,next,actor,"EMERGENCY_APPEAL");
+    if(authority.profile?.emailAddress&&deps.sendNotification)await deps.sendNotification(env,{to:authority.profile.emailAddress,subject:"IRPA Document Governance emergency appeal",text:"An emergency appeal has been directed to you. Request ID: "+record.id+"; reason: "+String(body.reason||"").slice(0,1000)});
+    return json(200,{ok:true,request:next});
    }
    if(action==="withdraw"&&request.method==="POST"){
     const nextAssignee=await profileForUid(clean(body.nextAssigneeUid),env,deps);
