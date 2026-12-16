@@ -24,18 +24,25 @@ const T=Date.parse("2026-12-16T05:00:00Z");
 function setup(){
  let now=T;const env={ESIGN_DO:namespace(),DOCUMENT_GOVERNANCE_ENFORCED:"false"};
  const profiles={
-  "director-1":{role:"Director Internal Oversight",status:"Active",emailAddress:"director1@irpa.or.tz",seniorityRank:"1"},
-  "director-2":{role:"Director Finance & Administration",status:"Active",emailAddress:"director2@irpa.or.tz",seniorityRank:"2"},
+  "director-1":{role:"Director Internal Oversight",status:"Active",emailAddress:"director1@irpa.or.tz"},
+  "director-2":{role:"Director Finance & Administration",status:"Active",emailAddress:"director2@irpa.or.tz"},
   "appeal-1":{role:"Programme Officer",status:"Active",emailAddress:"appeal@irpa.or.tz",documentGovernanceAuthoriser:true},
-  "ed-1":{role:"Executive Director",status:"Active",emailAddress:"ed@irpa.or.tz",seniorityRank:"1"}
+  "ed-1":{role:"Executive Director",status:"Active",emailAddress:"ed@irpa.or.tz"}
+ };
+ const adminProfiles={
+  "director-1":{recordType:"EMPLOYEE",subjectUid:"director-1",institutionalDesignation:"Director Internal Oversight",status:"Active",seniorityRank:"1",documentApprovalAvailable:true},
+  "director-2":{recordType:"EMPLOYEE",subjectUid:"director-2",institutionalDesignation:"Director Finance & Administration",status:"Active",seniorityRank:"2",documentApprovalAvailable:true},
+  "appeal-1":{recordType:"EMPLOYEE",subjectUid:"appeal-1",institutionalDesignation:"Programme Officer",status:"Active",documentApprovalAvailable:true},
+  "ed-1":{recordType:"EMPLOYEE",subjectUid:"ed-1",institutionalDesignation:"Executive Director",status:"Active",seniorityRank:"1",documentApprovalAvailable:true}
  };
  const deps={
   authenticateFirebaseRequest:async request=>{const uid=request.headers.get("x-test-uid");return {user_id:uid,uid,email:uid+"@irpa.or.tz",token:"test-token",firebaseClaims:{}};},
   readAccessAuthoritySession:async(_env,_uid,sessionId)=>({authorityRole:sessionId}),
   verifyAuthority:async(_env,_claims,authorityRole)=>({verified:true,authorityRole}),
   getFirestoreAdminAccessToken:async()=>"admin-token",
-  getFirestoreDocument:async(_env,path)=>{const uid=path.split("/")[1],p=profiles[uid];return p?{fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,{stringValue:v}]))}:null;},
-  firestoreDocumentToPlain:doc=>doc?.fields?Object.fromEntries(Object.entries(doc.fields).map(([k,v])=>[k,v.stringValue])):null,
+  getFirestoreDocument:async(_env,path)=>{const [collection,uid]=path.split("/");const p=collection==="employees"?profiles[uid]:collection==="administrativeProfiles"?adminProfiles[uid]:null;return p?{fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))}:null;},
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="administrativeProfiles"?Object.values(adminProfiles).filter(p=>p[field]===value).map(p=>({fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))})):[],
+  firestoreDocumentToPlain:doc=>doc?.fields?Object.fromEntries(Object.entries(doc.fields).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue])):null,
   clock:()=>now,
   sendNotification:async(_env,message)=>{notifications.push(message)}
  };
@@ -43,7 +50,7 @@ function setup(){
  const route=createDocumentGovernanceRouter(deps);
  const store=createCloudflareGovernanceStore(env);
  const call=async(path,uid,role,method="GET",body={})=>{const response=await route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-test-uid":uid,"x-irpa-access-session":role},body:method==="GET"?undefined:JSON.stringify(body)}),env,path);return {status:response.status,body:await response.json()};};
- return {env,route,store,call,notifications,setNow:value=>{now=value},profiles};
+ return {env,route,store,call,notifications,setNow:value=>{now=value},profiles,adminProfiles};
 }
 test("durable request route persists request, assignment, decision, timeline and append-only audit events",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
@@ -88,17 +95,25 @@ test("rejection requires reason; reminders and emergency appeals are persisted a
  const timeline=await x.call("/api/document-governance/requests/"+id+"/timeline","employee-2","Programme Officer");
  assert.deepEqual(timeline.body.request.audit.slice(-2).map(e=>e.action),["REMINDER_SENT","EMERGENCY_APPEAL"]);
 });
-test("ED requester auto-routes to the second-most-senior available director and not to self",async()=>{
+test("ED requester auto-routes to the most senior available director other than the requester",async()=>{
  const x=setup();await x.store.create("documentRequestRights","ed-1",{rights:{PURCHASE_ORDER:true}});
- const result=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER",candidateUids:["director-2","director-1"]});
- assert.equal(result.status,201);assert.equal(result.body.autoAssigned,true);assert.equal(result.body.request.assigneeUid,"director-2");
+ const result=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER",candidateUids:["director-2"]});
+ assert.equal(result.status,201);assert.equal(result.body.autoAssigned,true);assert.equal(result.body.request.assigneeUid,"director-1");
+ assert.equal(result.body.request.assigneeRole,"Director Internal Oversight");
  assert.notEqual(result.body.request.assigneeUid,"ed-1");
 });
-test("ED requester routing fails closed without verified director seniority and does not persist an orphan request",async()=>{
- const x=setup();await x.store.create("documentRequestRights","ed-2",{rights:{PAYMENT_VOUCHER:true}});
- delete x.profiles["director-1"].seniorityRank;delete x.profiles["director-2"].seniorityRank;
- const result=await x.call("/api/document-governance/requests","ed-2","Executive Director","POST",{documentType:"PAYMENT_VOUCHER",candidateUids:["director-1","director-2"]});
- assert.equal(result.status,409);assert.equal(result.body.code,"ED_REQUEST_DIRECTOR_RANK_UNAVAILABLE");
+test("an unranked active director remains eligible and deterministic tie-breaking avoids fail-closed on missing rank",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","ed-1",{rights:{PAYMENT_VOUCHER:true}});
+ delete x.adminProfiles["director-1"].seniorityRank;delete x.adminProfiles["director-2"].seniorityRank;
+ const result=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PAYMENT_VOUCHER"});
+ assert.equal(result.status,201);assert.equal(result.body.request.assigneeUid,"director-2");
+});
+test("ED requester routing fails closed only when no eligible director exists and creates no orphan request",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","ed-1",{rights:{PAYMENT_VOUCHER:true}});
+ x.adminProfiles["director-1"].documentApprovalAvailable=false;
+ x.adminProfiles["director-2"].documentApprovalAvailable=false;
+ const result=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PAYMENT_VOUCHER"});
+ assert.equal(result.status,409);assert.equal(result.body.code,"ED_REQUEST_NO_ELIGIBLE_DIRECTOR");
  assert.equal((await x.store.list("documentGovernanceRequests")).length,0);
 });
 test("withdrawal is blocked before 14 days and injectable clock permits reassignment after 14 days",async()=>{

@@ -3,7 +3,7 @@
 // @role-capability procurement-archive-read
 import React,{useEffect,useMemo,useState}from"react";
 import{addDoc,collection,doc,getDoc,getDocs,query,serverTimestamp,setDoc,where}from"firebase/firestore";
-import{auth,db}from"../firebase/config";
+import{auth,db,firebaseConfig}from"../firebase/config";
 import{getIdToken}from"firebase/auth";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{getAccessAuthoritySession}from"../firebase/data";
@@ -15,11 +15,41 @@ const EMPLOYEE_DOCS=["Application","Curriculum Vitae","Academic / Professional Q
 const BOARD_DOCS=["Nomination / Appointment","Acceptance of Appointment","Professional Profile / CV","Qualifications","Board Tenure / Renewal","Conflict-of-Interest Declaration","Confidentiality Undertaking","Board Induction / Orientation","Attendance / Participation","Resignation / Replacement","Other Board Record"];
 const EMPLOYEE_REQUIRED=["Application","Curriculum Vitae","Academic / Professional Qualifications","Shortlisting Assessment","Interview Results","Selection Justification","Appointment Letter","Signed Employment Contract"];
 const BOARD_REQUIRED=["Nomination / Appointment","Acceptance of Appointment","Qualifications","Conflict-of-Interest Declaration","Confidentiality Undertaking"];
-const blank={particulars:"",physicalAddress:"",postalAddress:"",emailAddress:"",phone:"",registrationNumber:"",titleOccupation:"",institutionalDesignation:"",department:"",unit:"",appointmentDate:"",tenureStart:"",tenureEnd:"",status:"Active",nationality:"",notes:""};
+const blank={particulars:"",physicalAddress:"",postalAddress:"",emailAddress:"",phone:"",registrationNumber:"",titleOccupation:"",institutionalDesignation:"",department:"",unit:"",appointmentDate:"",tenureStart:"",tenureEnd:"",status:"Active",nationality:"",notes:"",seniorityRank:"",documentApprovalAvailable:true};
 const clean=v=>String(v??"").trim();
 const safeId=v=>clean(v).replace(/[^A-Za-z0-9_-]/g,"-").slice(0,100);
 function roleValues(...values){return values.flatMap(v=>Array.isArray(v)?v:clean(v).split(",")).map(clean).filter(Boolean);}
 function activeRecord(r){return ["Active","Activated","Registered"].includes(clean(r?.status))||["Active","Activated","Registered"].includes(clean(r?.employmentStatus))||clean(r?.registrationStatus)==="Activated";}
+function firestoreRestValue(value){
+ if(value===null)return{nullValue:null};
+ if(typeof value==="boolean")return{booleanValue:value};
+ if(typeof value==="number")return Number.isInteger(value)?{integerValue:String(value)}:{doubleValue:value};
+ if(Array.isArray(value))return{arrayValue:{values:value.map(firestoreRestValue)}};
+ if(value&&typeof value==="object")return{mapValue:{fields:Object.fromEntries(Object.entries(value).map(([key,item])=>[key,firestoreRestValue(item)]))}};
+ return{stringValue:String(value)};
+}
+async function createAdministrativeProfileIfMissing(refDoc,profile){
+ if(!auth.currentUser)throw new Error("Authentication is required to create the administrative profile before its first read.");
+ const token=await getIdToken(auth.currentUser);
+ const projectId=String(firebaseConfig.projectId||"").trim();
+ if(!projectId||!token)throw new Error("The authenticated Firebase project or ID token is unavailable.");
+ const now=new Date().toISOString();
+ const payload={...profile,createdAt:now,updatedAt:now};
+ const fields=Object.fromEntries(Object.entries(payload).map(([key,value])=>[
+  key,(key==="createdAt"||key==="updatedAt")?{timestampValue:value}:firestoreRestValue(value)
+ ]));
+ const name="projects/"+projectId+"/databases/(default)/documents/administrativeProfiles/"+refDoc.id;
+ const response=await fetch("https://firestore.googleapis.com/v1/projects/"+projectId+"/databases/(default)/documents:commit",{
+  method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+  body:JSON.stringify({writes:[{update:{name,fields},currentDocument:{exists:false}}]})
+ });
+ if(response.ok)return true;
+ let error={};try{error=await response.json();}catch{}
+ const status=String(error?.error?.status||"");
+ const code=Number(error?.error?.code||response.status);
+ if(response.status===409||status==="FAILED_PRECONDITION"||status==="ALREADY_EXISTS"||code===9)return false;
+ throw new Error("Administrative Profile create-before-read failed (HTTP "+response.status+"): "+String(error?.error?.message||status||"Firestore denied the create-only write")+". No Firestore rules were changed.");
+}
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
  const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false),[stampOriginalBlob,setStampOriginalBlob]=useState(null),[stampInkMode,setStampInkMode]=useState("light-blue"),[stampInkColor,setStampInkColor]=useState(DEFAULT_STAMP_INK),[stampInkDirty,setStampInkDirty]=useState(false),[stampSessionVerified,setStampSessionVerified]=useState(false);
  const uid=auth.currentUser?.uid||user?.uid||"";
@@ -36,7 +66,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  },[selectedAuthority,uid]);
  const roles=roleValues(selectedAuthority,profile?.role,profile?.roles,profile?.assignedRoles,employee?.role,employee?.roles,employee?.assignedRoles);
  const isExecutive=String(selectedAuthority||"").trim()==="Executive Director"&&roles.includes("Executive Director");
- const canEmployee=admin||isExecutive||roles.some(r=>["Director Finance and Administration","Director of Finance and Administration","DFA","Director Human Resources","HR Manager","HR Officer"].includes(r));
+ const canEmployee=admin||isExecutive||roles.some(r=>["Director Human Resources","HR Manager","HR Officer"].includes(r));
  const canBoard=admin||isExecutive||roles.some(r=>["Board Secretary","Secretary to the Board"].includes(r));
  const permitted=canEmployee||canBoard;
  const stampApi=async(action,{method="POST",body=null,contentType="application/octet-stream"}={})=>{
@@ -160,7 +190,6 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      if(!subjectUid)throw new Error("This register entry has no verified Firebase Authentication UID. Complete UID reconciliation before creating its administrative profile or archive.");
      if(subjectUid===uid||clean(record.email).toLowerCase()===clean(auth.currentUser?.email).toLowerCase())throw new Error("Profile owners cannot access their own administrative profile or archive.");
      const refDoc=doc(db,"administrativeProfiles",id);
-     const snap=await getDoc(refDoc);
      const base={
        recordType:type,subjectRecordId:record.id,subjectUid,uid:subjectUid,subjectEmail:clean(record.email).toLowerCase(),
        particulars:clean(record.name),physicalAddress:clean(record.address||record.physicalAddress),
@@ -172,14 +201,15 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        tenureStart:clean(record.termStart||record.startDate),tenureEnd:clean(record.termEnd),
        status:clean(record.status||record.employmentStatus||"Active"),nationality:clean(record.nationality),
        custodian:type==="BOARD_MEMBER"?"Board Secretary":"Director of Finance and Administration (interim HR custodian)",
-       sourceRegister:type==="BOARD_MEMBER"?"members":"employees",updatedAt:serverTimestamp()
+       sourceRegister:type==="BOARD_MEMBER"?"members":"employees",updatedAt:new Date().toISOString(),
+       seniorityRank:"",documentApprovalAvailable:true
      };
-     if(!snap.exists())await setDoc(refDoc,{...base,createdAt:serverTimestamp(),createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});
-     else{
-       const storedUid=clean(snap.data()?.subjectUid);
-       if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
-       if(storedUid!==subjectUid)await setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true});
-     }
+     await createAdministrativeProfileIfMissing(refDoc,{...base,createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});
+     const snap=await getDoc(refDoc);
+     if(!snap.exists())throw new Error("The administrative profile was not readable after the create-only write. Check the existing Firestore read rule; no rules were changed.");
+     const storedUid=clean(snap.data()?.subjectUid);
+     if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
+     if(storedUid!==subjectUid)await setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true});
      const latest=await getDoc(refDoc);
      const value={id,...latest.data()};
      setSelectedProfile(value);
@@ -194,6 +224,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    e.preventDefault();if(!selectedProfile)return;
    if(clean(selectedProfile.subjectUid)===uid||clean(selectedProfile.subjectRecordId)===uid){setError("Profile owners cannot administer their own profile.");return}
    if(!clean(form.particulars)||!clean(form.physicalAddress)||!clean(form.emailAddress)||!clean(form.registrationNumber)||!clean(form.titleOccupation)||!clean(form.institutionalDesignation)){setError("Complete particulars, physical address, email address, employment/registration number, title/occupation and institutional designation.");return}
+   if(selectedProfile.recordType==="EMPLOYEE"&&/director/i.test(clean(form.institutionalDesignation))&&clean(form.seniorityRank)&&(!Number.isSafeInteger(Number(form.seniorityRank))||Number(form.seniorityRank)<1)){setError("Director seniority rank must be a positive whole number. Rank 1 is the most senior.");return}
    setBusy(true);setError("");setMessage("");
    try{
      const payload={...form,updatedAt:serverTimestamp(),updatedByUid:uid};
@@ -264,7 +295,9 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
   {selectedProfile&&<><div className="panel"><h2>Administrative particulars</h2><p className="panel-description">These fields belong to the administrative record layer only.</p>
    <form onSubmit={saveProfile}><div className="form-grid">
     {[[ "particulars","Particulars / Full legal name"],["physicalAddress","Physical address"],["postalAddress","Postal address"],["emailAddress","Contact email address"],["phone","Telephone / mobile"],["registrationNumber",selectedProfile.recordType==="EMPLOYEE"?"Employment number":"Board registration number"],["titleOccupation","Title / occupation"],["institutionalDesignation","Institutional designation / Board position"],["department","Department"],["unit","Unit"],["appointmentDate","Appointment date"],["tenureStart","Employment / tenure start"],["tenureEnd","Employment / tenure end"],["nationality","Nationality"]].map(([key,label])=><div className="form-field" key={key}><label>{label}</label><input value={form[key]||""} onChange={e=>setForm(old=>({...old,[key]:e.target.value}))}/></div>)}
-    <div className="form-field"><label>Status</label><select value={form.status} onChange={e=>setForm(old=>({...old,status:e.target.value}))}><option>Active</option><option>Suspended</option><option>Former</option><option>Archived</option></select></div><div className="form-field"><label>Other relevant administrative requirements</label><textarea rows={3} value={form.notes} onChange={e=>setForm(old=>({...old,notes:e.target.value}))}/></div>
+    <div className="form-field"><label>Status</label><select value={form.status} onChange={e=>setForm(old=>({...old,status:e.target.value}))}><option>Active</option><option>Suspended</option><option>Former</option><option>Archived</option></select></div>
+    {selectedProfile.recordType==="EMPLOYEE"&&/director/i.test(clean(form.institutionalDesignation))&&<><div className="form-field"><label>Director seniority rank (1 = most senior)</label><input type="number" min="1" step="1" value={form.seniorityRank||""} onChange={e=>setForm(old=>({...old,seniorityRank:e.target.value}))} placeholder="Enter a positive rank"/></div><div className="form-field"><label>Document approval availability</label><label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={form.documentApprovalAvailable!==false} onChange={e=>setForm(old=>({...old,documentApprovalAvailable:e.target.checked}))}/>Available for document request approval</label><small>Unavailable directors are excluded from automatic routing. An unranked available director remains eligible at the lowest priority.</small></div></>}
+    <div className="form-field"><label>Other relevant administrative requirements</label><textarea rows={3} value={form.notes} onChange={e=>setForm(old=>({...old,notes:e.target.value}))}/></div>
    </div><button type="submit" disabled={busy}>Save administrative particulars</button></form>
   </div>
   <div className="panel"><h2>{selectedProfile.recordType==="BOARD_MEMBER"?"Board Member archive":"Employee HR archive"}</h2><p className="panel-description">Files are stored in the restricted IRPA Google Drive Archive. They are not shared with profile owners.</p>

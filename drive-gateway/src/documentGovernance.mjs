@@ -42,9 +42,15 @@ export function createDocumentRequest({id,type,requester,profile,details={},cloc
 }
 export function selectDocumentAuthoriser({requester,candidates=[]}){
   assertActor(requester);
-  const eligible=candidates.filter(c=>uid(c.uid)&&c.active!==false&&!forbiddenRole(c.authorityRole||c.role)&&uid(c.uid)!==uid(requester.uid)&&c.authorised===true)
-    .sort((a,b)=>(Number(a.seniorityRank)||9999)-(Number(b.seniorityRank)||9999));
-  if(isED(requester.authorityRole||requester.role))return eligible[1]||null;
+  const rank=value=>{const n=Number(value);return Number.isSafeInteger(n)&&n>0?n:9999;};
+  const name=value=>String(value?.displayName||value?.profile?.fullName||value?.profile?.name||value?.authorityRole||value?.role||"").trim().toLowerCase();
+  const eligible=candidates.filter(c=>{
+    const role=String(c.authorityRole||c.role||"").toLowerCase();
+    return uid(c.uid)&&c.active===true&&c.availableForDocumentApproval!==false&&
+      role.includes("director")&&!forbiddenRole(c.authorityRole||c.role)&&
+      uid(c.uid)!==uid(requester.uid)&&c.authorised===true;
+  }).sort((a,b)=>rank(a.seniorityRank)-rank(b.seniorityRank)||
+    name(a).localeCompare(name(b))||uid(a.uid).localeCompare(uid(b.uid)));
   return eligible[0]||null;
 }
 export function assignDocumentRequest(record,{actor,assignee,clock=Date.now}){
@@ -53,7 +59,7 @@ export function assignDocumentRequest(record,{actor,assignee,clock=Date.now}){
   if(uid(actor.uid)!==uid(record.requesterUid)&&!actor.canAssign)throw Object.assign(new Error("Only the requester or an authorised coordinator may assign this request."),{status:403});
   if(!assignee.authorised||uid(assignee.uid)===uid(record.requesterUid)||uid(assignee.uid)===uid(actor.uid))throw Object.assign(new Error("A request cannot be assigned to its requester, its assigning actor, or an unauthorised user."),{status:403,code:"INVALID_DOCUMENT_ASSIGNEE"});
   const assignedAt=stamp(clock),assignment={id:crypto.randomUUID(),assigneeUid:uid(assignee.uid),assigneeRole:assignee.authorityRole||assignee.role||"",assignedAt,status:"ASSIGNED"};
-  const next={...record,status:"ASSIGNED",assigneeUid:assignment.assigneeUid,assignments:[...(record.assignments||[]),assignment]};
+  const next={...record,status:"ASSIGNED",assigneeUid:assignment.assigneeUid,assigneeRole:assignment.assigneeRole,assignments:[...(record.assignments||[]),assignment]};
   return append(next,actor,"ASSIGNED",{assignmentId:assignment.id,assigneeUid:assignment.assigneeUid},clock);
 }
 export function decideDocumentRequest(record,{actor,decision,reason="",clock=Date.now}){

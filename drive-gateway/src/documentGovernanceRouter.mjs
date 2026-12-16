@@ -1,5 +1,5 @@
 import {createCloudflareGovernanceStore} from "./cloudflareGovernanceStore.mjs";
-import {createDocumentRequest,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued} from "./documentGovernance.mjs";
+import {createDocumentRequest,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued,selectDocumentAuthoriser} from "./documentGovernance.mjs";
 import {IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,documentGovernanceTier} from "../../src/documents/irpaDocumentTypes.mjs";
 
 const json=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
@@ -41,11 +41,34 @@ async function profileForUid(uid,env,deps){
  }
  const p=e||m;if(!p)return null;
  const active=[p.status,p.employmentStatus,p.registrationStatus].some(v=>["active","activated","registered"].includes(String(v||"").toLowerCase()));
- const roles=[p.role,p.institutionalDesignation,p.position,...(Array.isArray(p.roles)?p.roles:[]),...(Array.isArray(p.assignedRoles)?p.assignedRoles:[]),...(Array.isArray(p.selectedRoles)?p.selectedRoles:[])].filter(Boolean).map(String);
- const rankValue=p.seniorityRank??p.directorSeniorityRank??p.hierarchyRank??p.rank??adminProfile?.seniorityRank;
+ const roles=[p.role,p.institutionalDesignation,p.position,adminProfile?.institutionalDesignation,adminProfile?.position,adminProfile?.role,...(Array.isArray(p.roles)?p.roles:[]),...(Array.isArray(p.assignedRoles)?p.assignedRoles:[]),...(Array.isArray(p.selectedRoles)?p.selectedRoles:[]),...(Array.isArray(adminProfile?.roles)?adminProfile.roles:[])].filter(Boolean).map(String);
+ const rankValue=adminProfile?.seniorityRank??p.seniorityRank??p.directorSeniorityRank??p.hierarchyRank??p.rank;
  const parsedRank=Number(rankValue);
  const seniorityRank=Number.isSafeInteger(parsedRank)&&parsedRank>0?parsedRank:9999;
- return {uid,profile:p,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank};
+ const approvalFlag=adminProfile?.documentApprovalAvailable??p.documentApprovalAvailable;
+ const availableForDocumentApproval=![false,0,"false","0","no"].includes(typeof approvalFlag==="string"?approvalFlag.trim().toLowerCase():approvalFlag);
+ const displayName=String(p.fullName||p.name||adminProfile?.displayName||adminProfile?.fullName||adminProfile?.name||"").trim();
+ return {uid,profile:p,adminProfile,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank,availableForDocumentApproval,displayName};
+}
+async function rankedDirectorCandidates(env,deps,requesterUid){
+ if(typeof deps.getFirestoreDocumentsByField!=="function")fail(503,"Administrative Profiles are unavailable for director routing.","ED_REQUEST_DIRECTOR_DIRECTORY_UNAVAILABLE");
+ const token=await deps.getFirestoreAdminAccessToken(env);
+ const [employeeRows,activeRows]=await Promise.all([
+  deps.getFirestoreDocumentsByField(env,"administrativeProfiles","recordType","EMPLOYEE",token,100),
+  deps.getFirestoreDocumentsByField(env,"administrativeProfiles","status","Active",token,100)
+ ]);
+ const rows=[...employeeRows,...activeRows];
+ const profileRows=rows.map(deps.firestoreDocumentToPlain).filter(profile=>profile&&profile.subjectUid&&profile.fixture!==true&&String(profile.recordOrigin||"").toUpperCase()!=="TRIAL");
+ const candidateUids=[...new Set(profileRows.map(profile=>clean(profile.subjectUid)).filter(uid=>uid&&uid!==clean(requesterUid)))];
+ const candidates=[];
+ for(const uid of candidateUids){
+  const candidate=await profileForUid(uid,env,deps);
+  if(candidate?.active&&candidate.availableForDocumentApproval!==false&&
+     !boardSecretary(candidate.authorityRole)&&String(candidate.authorityRole||"").toLowerCase().includes("director")){
+   candidates.push({...candidate,authorised:true});
+  }
+ }
+ return candidates;
 }
 async function sendNotice(env,deps,record,profile,subject,text){
  const to=profile?.emailAddress||profile?.email;
@@ -124,16 +147,9 @@ export function createDocumentGovernanceRouter(deps){
     const profile={active:true,documentRequestRights:rights?.rights||{}};
     let selectedDirector=null;
     if(edRole(actor.authorityRole)){
-     const candidates=[];
-     for(const candidateUid of (Array.isArray(body.candidateUids)?body.candidateUids:[]).slice(0,30)){
-      if(!idOk(candidateUid))continue;const candidate=await profileForUid(candidateUid,env,deps);
-      if(candidate?.active&&!boardSecretary(candidate.authorityRole)&&candidate.authorityRole.toLowerCase().includes("director"))candidates.push({...candidate,authorised:true});
-     }
-     if(candidates.length<2)fail(409,"At least two available, ranked directors are required to route an Executive Director request to the second-most-senior director.","ED_REQUEST_NO_SECOND_ASSIGNEE");
-     if(candidates.some(candidate=>candidate.seniorityRank>=9999))fail(409,"Official seniority rank is missing for one or more available directors; refusing to guess the ED-requester route.","ED_REQUEST_DIRECTOR_RANK_UNAVAILABLE");
-     candidates.sort((a,b)=>a.seniorityRank-b.seniorityRank);
-     if(candidates.some((candidate,index)=>index>0&&candidate.seniorityRank===candidates[index-1].seniorityRank))fail(409,"Available directors have an ambiguous seniority tie; refusing to guess the ED-requester route.","ED_REQUEST_DIRECTOR_RANK_AMBIGUOUS");
-     selectedDirector=candidates[1];
+     const candidates=await rankedDirectorCandidates(env,deps,actor.uid);
+     selectedDirector=selectDocumentAuthoriser({requester:{uid:actor.uid,authorityRole:actor.authorityRole},candidates});
+     if(!selectedDirector)fail(409,"No eligible active director other than the requester is available for document approval.","ED_REQUEST_NO_ELIGIBLE_DIRECTOR");
     }
     const record=createDocumentRequest({id:testRunId?"DOC-GOV-CANARY-"+testRunId+"-"+crypto.randomUUID():crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{},clock:routeClock(deps)});
     if(testRunId)record.testRunId=testRunId;

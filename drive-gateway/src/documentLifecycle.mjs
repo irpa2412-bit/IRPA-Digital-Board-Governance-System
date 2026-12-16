@@ -1,5 +1,7 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType } from "../../src/documents/irpaDocumentTypes.mjs";
+import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
+import { assertDocumentIssueAllowed, assertCashReceiptIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -202,7 +204,12 @@ async function listIssuedRegisterRecords(deps,env) {
       amount:Number.isFinite(Number(doc.amount))?Number(doc.amount):null,
       currency:clean(doc.currency)||null,
       status:clean(doc.status)==="VOID"||clean(doc.issuanceStatus)==="VOID"?"VOID":clean(doc.issuanceStatus||doc.status),
-      approvalStatus:clean(doc.approvalStatus)||"PENDING"
+      approvalStatus:clean(doc.approvalStatus)||"PENDING",
+      payer:clean(doc.payer),incomeCategory:clean(doc.incomeCategory),sourceReference:clean(doc.sourceReference),
+      issuerUid:clean(doc.issuerUid),issuerAuthorityRole:clean(doc.issuerAuthorityRole),
+      officialStampApplied:doc.officialStampApplied===true,reconciliationStatus:clean(doc.reconciliationStatus),
+      evidenceReference:clean(doc.evidenceReference),evidenceDocumentId:clean(doc.evidenceDocumentId),
+      evidenceFileId:clean(doc.evidenceFileId),evidenceFileName:clean(doc.evidenceFileName)
     }))
     .sort((a,b)=>String(b.issuedAt).localeCompare(String(a.issuedAt))||a.reference.localeCompare(b.reference));
 }
@@ -224,11 +231,13 @@ export function createDocumentLifecycleRouter(deps) {
     }
     const claims=await deps.authenticateFirebaseRequest(request,env);
     const identity=await getIdentity(deps,env,claims);
+    let lastVerifiedAuthority=null;
     const requireDocumentAuthority=async(expectedRole,action,type)=>{
       if(typeof deps.verifyDocumentAuthority!=="function")return deps.json({ok:false,error:"Document authority verification is not configured.",code:"DOCUMENT_AUTHORITY_UNAVAILABLE"},503,deps.corsHeaders(request));
       try{
         const verified=await deps.verifyDocumentAuthority({request,env,claims,identity,expectedRole});
-        const actor={activeAuthority:String(verified?.authorityRole||"").toUpperCase().replace(/[^A-Z0-9]+/g,"_"),active:verified?.verified===true};
+        lastVerifiedAuthority=verified;
+        const actor={activeAuthority:String(verified?.authorityRole||"").toUpperCase().replace(/[^A-Z0-9]+/g,"_"),active:verified?.verified===true,identity,session:{authorityRole:verified?.authorityRole||""}};
         if(!documentAuthorityAllows(actor,action,type))throw Object.assign(new Error("The active access authority does not permit this document action."),{status:403,code:"DOCUMENT_AUTHORITY_FORBIDDEN"});
         return null;
       }catch(error){
@@ -247,6 +256,15 @@ export function createDocumentLifecycleRouter(deps) {
         return deps.json({ok:false,error:"The active IRPA profile or selected access authority does not permit issuing this document type.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       }
       if(type==="DOCUMENT_REGISTER"||spec.registration===false)return deps.json({ok:false,error:"The Document Register is a read-only register, not an issuable document type.",code:"DOCUMENT_REGISTER_NOT_ISSUABLE"},400,deps.corsHeaders(request));
+      let governanceRequest=null;
+      if(env.DOCUMENT_GOVERNANCE_ENFORCED==="true"&&["tier1","tier2"].includes(IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type])&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)){
+        const requestId=clean(data.requestId);
+        if(!requestId)return deps.json({ok:false,error:"A separately approved document request is required before Tier 1 or Tier 2 issue.",code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},409,deps.corsHeaders(request));
+        const governanceStore=createCloudflareGovernanceStore(env);
+        governanceRequest=await governanceStore.get("documentGovernanceRequests",requestId);
+        if(!governanceRequest||governanceRequest.requesterUid!==identity.uid)return deps.json({ok:false,error:"The approved request does not belong to the issuing requester.",code:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED"},403,deps.corsHeaders(request));
+        try{assertDocumentIssueAllowed(type,governanceRequest);}catch(error){return deps.json({ok:false,error:error.message,code:error.code||"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},Number(error.status)||409,deps.corsHeaders(request));}
+      }
 
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
       const fixtureDocumentId=clean(data.canaryDocumentId);
@@ -255,10 +273,57 @@ export function createDocumentLifecycleRouter(deps) {
         !/^DOC-[A-Za-z0-9_-]*CANARY-[A-Za-z0-9_-]+$/.test(fixtureDocumentId)
       ))return deps.json({ok:false,error:"Only the selected Executive Director authority may issue DOC-*-CANARY-* records."},403,deps.corsHeaders(request));
       const fields={};
+      if(type==="CASH_RECEIPT"&&clean(input.incomeCategory)==="OTHER_NON_DONOR"&&!clean(input.otherIncomeExplanation))
+        return deps.json({ok:false,error:"Explain the other non-donor income source.",code:"CASH_RECEIPT_OTHER_INCOME_EXPLANATION_REQUIRED"},400,deps.corsHeaders(request));
       for(const key of spec.fields){
+        if(type==="CASH_RECEIPT"&&key==="otherIncomeExplanation"&&clean(input.incomeCategory)!=="OTHER_NON_DONOR")continue;
         const value=input[key];
         if(value===undefined||value===null||String(value).trim()==="")return deps.json({ok:false,error:"Required field missing: "+key},400,deps.corsHeaders(request));
         fields[key]=typeof value==="string"?value.trim():value;
+      }
+      if(type==="CASH_RECEIPT"){
+        const category=clean(fields.incomeCategory);
+        if(!IRPA_OTHER_INCOME_CATEGORIES.some(item=>item.value===category))return deps.json({ok:false,error:"Select a valid non-donor Other Income category.",code:"CASH_RECEIPT_INCOME_CATEGORY_REQUIRED"},400,deps.corsHeaders(request));
+        if(category==="OTHER_NON_DONOR"&&!clean(fields.otherIncomeExplanation))return deps.json({ok:false,error:"Explain the other non-donor income source.",code:"CASH_RECEIPT_OTHER_INCOME_EXPLANATION_REQUIRED"},400,deps.corsHeaders(request));
+        const evidence=await getPlainDocument(deps,env,claims,fields.evidenceDocumentId);
+        if(!evidence||clean(evidence.documentType)!=="CASH_RECEIPT_EVIDENCE"||clean(evidence.ownerUid)!==clean(identity.uid)||
+          clean(evidence.archiveCategory)!=="Finance Documents"||clean(evidence.classification)!=="Confidential"||
+          !clean(evidence.fileId)||!clean(evidence.reference)||clean(evidence.status)!=="WORKING"||!/^[a-f0-9]{64}$/i.test(clean(evidence.sha256))||
+          evidence.fixture===true||clean(evidence.recordOrigin).toUpperCase()==="TRIAL"){
+          return deps.json({ok:false,error:"Attach a verified Cash Receipt supporting-evidence file uploaded by the issuing user.",code:"CASH_RECEIPT_EVIDENCE_REQUIRED"},409,deps.corsHeaders(request));
+        }
+        fields.evidenceReference=clean(evidence.reference);
+        fields.evidenceSha256=clean(evidence.sha256).toLowerCase();
+        fields.evidenceFileName=clean(evidence.fileName);
+        fields.evidenceFileId=clean(evidence.fileId);
+      }
+      if(type==="CASH_RECEIPT"){
+        const authorityRole=clean(authoritySession?.authorityRole);
+        const authorityDenied=await requireDocumentAuthority(authorityRole,"ISSUE",type);
+        if(authorityDenied)return authorityDenied;
+        if(typeof deps.getCashReceiptOfficialStamp!=="function")return deps.json({ok:false,error:"Gateway Cash Receipt stamp verification is not configured.",code:"CASH_RECEIPT_STAMP_UNAVAILABLE"},503,deps.corsHeaders(request));
+        let officialStamp;
+        try{officialStamp=await deps.getCashReceiptOfficialStamp({env,identity});}
+        catch(error){return deps.json({ok:false,error:error?.message||"Official IRPA stamp verification failed.",code:"CASH_RECEIPT_STAMP_UNAVAILABLE"},409,deps.corsHeaders(request));}
+        try{
+          assertCashReceiptIssueAllowed({
+            actor:{uid:identity.uid,authorityRole,active:true},
+            signature:{verified:true,signerUid:identity.uid,authorityRole},
+            officialStamp
+          });
+        }catch(error){return deps.json({ok:false,error:error.message,code:error.code||"CASH_RECEIPT_AUTHORITY_REQUIRED"},Number(error.status)||409,deps.corsHeaders(request));}
+        fields.issuerUid=identity.uid;
+        fields.issuerAuthorityRole=authorityRole;
+        fields.issuerSignatureVerified=true;
+        fields.issuerSignatureVerifiedAt=nowIso();
+        fields.issuerSignatureVerificationMethod=String(lastVerifiedAuthority?.verificationMethod||"Gateway authenticated Member/Employee register match");
+        fields.issuerAuthoritySourceCollection=String(lastVerifiedAuthority?.authoritySourceCollection||"");
+        fields.issuerAuthoritySourceRecordId=String(lastVerifiedAuthority?.authoritySourceRecordId||"");
+        fields.officialStampRequired=true;
+        fields.officialStampAssetId=officialStamp.stampId;
+        fields.officialStampSha256=officialStamp.sha256;
+        fields.reconciliationStatus="PENDING";
+        fields.reconciliationRequired=true;
       }
       for(const key of ["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]){
         if(fields[key]!==undefined){
@@ -278,7 +343,7 @@ export function createDocumentLifecycleRouter(deps) {
         DELIVERY_NOTE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"}],
         INVOICE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},{field:"deliveryNoteReference",type:"DELIVERY_NOTE"}],
         PAYMENT_VOUCHER:[{field:"goodsReceivedNoteReference",type:"GOODS_SERVICES_RECEIVED_NOTE"},{field:"invoiceReference",type:"INVOICE"}],
-        CASH_RECEIPT:[{field:"donorFundRequestReference",type:"DONOR_INVOICE_FUND_REQUEST"}]
+        CASH_RECEIPT:[]
       }[type]||[];
       if(linkedSources.length&&typeof deps.findIrpaDocumentByReference!=="function")return deps.json({ok:false,error:"Linked document verification is not configured."},503,deps.corsHeaders(request));
       for(const linkedSource of linkedSources){
@@ -324,14 +389,16 @@ export function createDocumentLifecycleRouter(deps) {
       fields.classification=classification;
       fields.authorizedRoles=documentReadRolesForType(type);
       if(words)fields.amountInWords=words;
-      const governanceRequest=typeof deps.assertGovernanceIssue==="function"
-        ?await deps.assertGovernanceIssue({env,requestId:data.governanceRequestId,type,identity,claims})
-        :null;
       const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null,fixtureDocumentId:fixtureDocumentId||undefined});
-      if(governanceRequest&&typeof deps.markGovernanceIssued==="function"){
-        await deps.markGovernanceIssued({env,record:governanceRequest,actor:{uid:identity.uid,authorityRole:authoritySession?.authorityRole||""},documentId:issued.documentId,reference:issued.reference});
+      if(governanceRequest){
+        const governanceStore=createCloudflareGovernanceStore(env);
+        const updated=markDocumentRequestIssued(governanceRequest,{actor:{uid:identity.uid,authorityRole:identity.authorityRole||"Executive Director"},documentId:issued.documentId,reference:issued.reference});
+        const {id,_v,...patch}=updated;
+        await governanceStore.update("documentGovernanceRequests",id,patch);
+        const event=updated.audit.at(-1);
+        if(event)await governanceStore.create("documentGovernanceAudit",event.id,event);
       }
-      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus},201,deps.corsHeaders(request));
+      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus,issuerAuthorityRole:issued.issuerAuthorityRole||null,issuerSignatureVerified:issued.issuerSignatureVerified===true,issuerSignatureVerificationMethod:issued.issuerSignatureVerificationMethod||null,officialStampRequired:issued.officialStampRequired===true,reconciliationStatus:issued.reconciliationStatus||null},201,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/approve-issued"&&method==="POST"){
@@ -383,15 +450,65 @@ export function createDocumentLifecycleRouter(deps) {
       if(clean(document.ownerUid)!==clean(identity.uid))return deps.json({ok:false,error:"Only the issuing owner may attach the generated PDF."},403,deps.corsHeaders(request));
       if(document.fileId)return deps.json({ok:false,error:"A PDF is already attached to this issued record."},409,deps.corsHeaders(request));
       if(clean(document.issuanceStatus)!=="PENDING_PDF")return deps.json({ok:false,error:"Only an issued record awaiting its first PDF attachment may be finalized."},409,deps.corsHeaders(request));
-      const bytes=bytesFromBase64(data.base64);
+      let bytes=bytesFromBase64(data.base64);
       if(bytes.length<8||bytes.length>MAX_BYTES||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return deps.json({ok:false,error:"A valid PDF file no larger than 10 MB is required."},400,deps.corsHeaders(request));
+      let stampResult=null;
+      if(clean(document.documentType)==="CASH_RECEIPT"){
+        if(document.issuerSignatureVerified!==true||document.officialStampRequired!==true||clean(document.reconciliationStatus)!=="PENDING")
+          return deps.json({ok:false,error:"Cash Receipt issuer authority and reconciliation metadata are incomplete.",code:"CASH_RECEIPT_ISSUANCE_METADATA_INVALID"},409,deps.corsHeaders(request));
+        if(typeof deps.applyCashReceiptOfficialStamp!=="function")return deps.json({ok:false,error:"Gateway Cash Receipt stamping is not configured.",code:"CASH_RECEIPT_STAMP_UNAVAILABLE"},503,deps.corsHeaders(request));
+        try{
+          stampResult=await deps.applyCashReceiptOfficialStamp({env,bytes,document,identity});
+          if(!stampResult?.bytes||!stampResult?.stampId)throw new Error("The Gateway did not return a stamped PDF and verified stamp identifier.");
+          bytes=stampResult.bytes instanceof Uint8Array?stampResult.bytes:new Uint8Array(stampResult.bytes);
+        }catch(error){return deps.json({ok:false,error:error?.message||"The Gateway could not apply the official IRPA stamp.",code:error?.code||"CASH_RECEIPT_STAMP_FAILED"},Number(error?.status)||409,deps.corsHeaders(request));}
+      }
       const hash=await sha256(bytes),accessToken=await deps.getDriveAccessToken(env);
       const category=clean(document.archiveCategory||"Administrative Documents"),classification=clean(document.classification||"Internal");
       const archive=await ensureLifecycleArchive(deps,env,accessToken,{category,classification,stage:"WORKING",documentId,title:document.title,reference:document.reference});
       const uploaded=await uploadToDrive(deps,env,accessToken,{folderId:archive.folderId,fileName:clean(document.reference)+".pdf",contentType:"application/pdf",bytes,description:{irpaGovernance:true,irpaDocumentLifecycle:true,irpaIssuedDocument:true,documentId,reference:document.reference,documentType:document.documentType,stage:"WORKING",ownerUid:identity.uid,classification,archiveCategory:category,sha256:hash}});
       const patch={fileId:uploaded.id,fileName:clean(document.reference)+".pdf",contentType:"application/pdf",fileSize:bytes.length,sha256:hash,archiveFolderId:archive.folderId,archivePath:archive.archivePath,archiveFileWebViewLink:uploaded.webViewLink||null,webViewLink:uploaded.webViewLink||null,fileUrl:"drive://"+uploaded.id,status:"WORKING",issuanceStatus:"ISSUED",pdfAttachedAt:nowIso(),updatedAt:nowIso()};
-      await commitDocumentAndAudit(deps,env,claims,documentId,patch,"ISSUED_PDF_ATTACHED",{reference:document.reference,sha256:hash,fileId:uploaded.id});
-      return deps.json({ok:true,documentId,fileId:uploaded.id,sha256:hash,fileName:patch.fileName,status:"WORKING",issuanceStatus:"ISSUED"},200,deps.corsHeaders(request));
+      if(stampResult)Object.assign(patch,{officialStampApplied:true,officialStampAppliedByGateway:true,officialStampAppliedAt:nowIso(),officialStampAssetId:stampResult.stampId,officialStampSha256:stampResult.stampSha256||document.officialStampSha256});
+      await commitDocumentAndAudit(deps,env,claims,documentId,patch,"ISSUED_PDF_ATTACHED",{reference:document.reference,sha256:hash,fileId:uploaded.id,officialStampApplied:Boolean(stampResult)});
+      return deps.json({ok:true,documentId,fileId:uploaded.id,sha256:hash,fileName:patch.fileName,status:"WORKING",issuanceStatus:"ISSUED",officialStampApplied:Boolean(stampResult)},200,deps.corsHeaders(request));
+    }
+
+    if(pathname==="/api/document-lifecycle/cash-receipt-reconciliation-queue"&&method==="POST"){
+      const authoritySession=typeof deps.getDocumentAuthoritySession==="function"?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+      const expectedRole=clean(authoritySession?.authorityRole);
+      if(!IRPA_CASH_RECEIPT_RECONCILER_ROLES.includes(expectedRole))return deps.json({ok:false,error:"A designated independent Cash Receipt reconciliation authority is required.",code:"CASH_RECEIPT_RECONCILER_REQUIRED"},403,deps.corsHeaders(request));
+      const authorityDenied=await requireDocumentAuthority(expectedRole,"RECONCILE","CASH_RECEIPT");
+      if(authorityDenied)return authorityDenied;
+      const documents=await listIssuedRegisterRecords(deps,env);
+      const queue=documents.filter(document=>clean(document.documentType)==="CASH_RECEIPT"&&
+        clean(document.reconciliationStatus)==="PENDING"&&document.officialStampApplied===true&&
+        clean(document.issuerUid)!==clean(identity.uid)).map(document=>({
+          documentId:document.documentId,reference:document.reference,issuedAt:document.issuedAt,fileId:document.fileId,fileName:document.fileName,
+          payer:document.payer,amount:document.amount,currency:document.currency,
+          incomeCategory:document.incomeCategory,sourceReference:document.sourceReference,
+          issuerUid:document.issuerUid,issuerAuthorityRole:document.issuerAuthorityRole,
+          evidenceReference:document.evidenceReference,evidenceDocumentId:document.evidenceDocumentId,evidenceFileId:document.evidenceFileId,evidenceFileName:document.evidenceFileName,reconciliationStatus:document.reconciliationStatus
+        }));
+      return deps.json({ok:true,documents:queue},200,deps.corsHeaders(request));
+    }
+
+    if(pathname==="/api/document-lifecycle/reconcile-cash-receipt"&&method==="POST"){
+      const data=await request.json(),documentId=cleanId(data.documentId),note=clean(data.note);
+      if(!documentId)return deps.json({ok:false,error:"Cash Receipt document ID is required."},400,deps.corsHeaders(request));
+      if(!note)return deps.json({ok:false,error:"A reconciliation note is required."},400,deps.corsHeaders(request));
+      const document=await getPlainDocument(deps,env,claims,documentId);
+      if(!document||clean(document.documentType)!=="CASH_RECEIPT")return deps.json({ok:false,error:"Cash Receipt was not found."},404,deps.corsHeaders(request));
+      if(clean(document.issuerUid)===clean(identity.uid))return deps.json({ok:false,error:"The issuer cannot reconcile their own Cash Receipt.",code:"CASH_RECEIPT_SELF_RECONCILIATION_FORBIDDEN"},403,deps.corsHeaders(request));
+      if(clean(document.issuanceStatus)!=="ISSUED"||document.officialStampApplied!==true)return deps.json({ok:false,error:"Only a Gateway-stamped, issued Cash Receipt can be reconciled.",code:"CASH_RECEIPT_NOT_READY_FOR_RECONCILIATION"},409,deps.corsHeaders(request));
+      if(clean(document.reconciliationStatus)!=="PENDING")return deps.json({ok:false,error:"This Cash Receipt is not pending reconciliation.",code:"CASH_RECEIPT_RECONCILIATION_ALREADY_FINAL"},409,deps.corsHeaders(request));
+      const authoritySession=typeof deps.getDocumentAuthoritySession==="function"?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+      const expectedRole=clean(authoritySession?.authorityRole);
+      if(!IRPA_CASH_RECEIPT_RECONCILER_ROLES.includes(expectedRole))return deps.json({ok:false,error:"A designated independent Cash Receipt reconciliation authority is required.",code:"CASH_RECEIPT_RECONCILER_REQUIRED"},403,deps.corsHeaders(request));
+      const authorityDenied=await requireDocumentAuthority(expectedRole,"RECONCILE","CASH_RECEIPT");
+      if(authorityDenied)return authorityDenied;
+      const patch={reconciliationStatus:"RECONCILED",reconciledByUid:identity.uid,reconciledByRole:expectedRole,reconciledAt:nowIso(),reconciliationNote:note};
+      await commitDocumentAndAudit(deps,env,claims,documentId,patch,"CASH_RECEIPT_RECONCILED",{reference:document.reference,reconciledByUid:identity.uid,reconciledByRole:expectedRole});
+      return deps.json({ok:true,documentId,reference:document.reference,reconciliationStatus:"RECONCILED",reconciledAt:patch.reconciledAt},200,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/list"&&method==="POST"){
@@ -431,6 +548,8 @@ export function createDocumentLifecycleRouter(deps) {
       }
       const parentDocumentId=cleanId(data.parentDocumentId);
       let parentDocument=null;
+      let cashReceiptEvidenceAuthorityRole="";
+      let uploadIdentity=identity;
       let policy={allowed:false,reason:"Document upload policy could not be verified."};
       if(parentDocumentId){
         parentDocument=await getPlainDocument(deps,env,claims,parentDocumentId);
@@ -441,7 +560,16 @@ export function createDocumentLifecycleRouter(deps) {
         if(!CLASSIFICATIONS.has(clean(parentDocument.classification||"Internal"))||!ARCHIVE_CATEGORIES.has(clean(parentDocument.archiveCategory)))return deps.json({ok:false,error:"The source document has invalid access metadata; correct it before creating a translation."},409,deps.corsHeaders(request));
         policy={allowed:true};
       }else{
-        policy=canUpload(identity,{...data,contentType});
+        if(clean(data.documentType)==="CASH_RECEIPT_EVIDENCE"){
+          const authoritySession=typeof deps.getDocumentAuthoritySession==="function"?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+          cashReceiptEvidenceAuthorityRole=clean(authoritySession?.authorityRole);
+          if(!IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(cashReceiptEvidenceAuthorityRole))
+            return deps.json({ok:false,error:"A verified Executive Director, Director of Internal Oversight, or Director of Finance & Administration authority session is required to upload Cash Receipt evidence.",code:"CASH_RECEIPT_EVIDENCE_AUTHORITY_REQUIRED"},403,deps.corsHeaders(request));
+          const authorityDenied=await requireDocumentAuthority(cashReceiptEvidenceAuthorityRole,"ISSUE","CASH_RECEIPT");
+          if(authorityDenied)return authorityDenied;
+          uploadIdentity={...identity,roles:[...new Set([...(identity.roles||[]),cashReceiptEvidenceAuthorityRole])]};
+        }
+        policy=canUpload(uploadIdentity,{...data,contentType});
         if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_UPLOAD_FORBIDDEN",requestId},403,deps.corsHeaders(request));
       }
       const classification=clean(parentDocument?.classification||data.classification||"Internal");
@@ -457,6 +585,15 @@ export function createDocumentLifecycleRouter(deps) {
       try {
         uploaded=await uploadToDrive(deps,env,accessToken,{folderId:archive.folderId,fileName,contentType,bytes,description:{irpaGovernance:true,irpaDocumentLifecycle:true,documentId,reference,stage:"WORKING",ownerUid:parentDocument?.ownerUid||claims.user_id,classification,archiveCategory:category,accessPolicy:parentDocument?.accessPolicy||(classification==="Public"?"PUBLIC":classification==="Internal"?"IRPA_INTERNAL":"CONTROLLED"),authorizedUids:parentDocument?.authorizedUids||[claims.user_id],authorizedRoles:parentDocument?.authorizedRoles||[],authorizedDepartments:parentDocument?.authorizedDepartments||[],parentDocumentId:parentDocument?.documentId||null,translationDerivative:Boolean(parentDocument),sha256:hash}});
         const record=buildDocumentRecord(identity,{...data,reference,classification,archiveCategory:category,documentType:parentDocument?.documentType||data.documentType,authorizedRoles:parentDocument?.authorizedRoles||data.authorizedRoles,authorizedDepartments:parentDocument?.authorizedDepartments||data.authorizedDepartments,parentDocumentId:parentDocument?.documentId||data.parentDocumentId},{documentId,fileId:uploaded.id,fileName,fileSize:bytes.length,sha256:hash,archivePath:archive.archivePath});
+        if(clean(data.documentType)==="CASH_RECEIPT_EVIDENCE"){
+          record.authorizedRoles=[...IRPA_CASH_RECEIPT_RECONCILER_ROLES];
+          record.authorizedDepartments=["Finance"];
+          record.accessPolicy="CONTROLLED";
+          record.uploadedByAuthorityRole=cashReceiptEvidenceAuthorityRole;
+          record.uploaderAuthorityVerified=true;
+          record.uploaderAuthorityVerificationMethod=String(lastVerifiedAuthority?.verificationMethod||"Gateway authenticated Member/Employee register match");
+          record.uploaderAuthoritySourceRecordId=String(lastVerifiedAuthority?.authoritySourceRecordId||"");
+        }
         if(parentDocument){
           record.ownerUid=parentDocument.ownerUid;
           record.ownerType=parentDocument.ownerType||record.ownerType;

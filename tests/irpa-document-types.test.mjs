@@ -64,9 +64,10 @@ test("type-specific references are year-scoped and six-digit sequential identifi
 test("registration number is the approved NGO registration number",()=>{
  for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){assert.equal(spec.registration?IRPA_REGISTRATION_NUMBER:null,spec.registration?"00NGO/R/5491":null);}
 });
-test("procurement and donor workflows retain required linked-record order",()=>{
+test("procurement, donor-funding and Other Income workflows remain separately classified",()=>{
  assert.deepEqual(IRPA_WORKFLOWS.procurement,["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","INVOICE","PAYMENT_VOUCHER"]);
- assert.deepEqual(IRPA_WORKFLOWS.donorFunding,["DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT"]);
+ assert.deepEqual(IRPA_WORKFLOWS.donorFunding,["DONOR_INVOICE_FUND_REQUEST"]);
+  assert.deepEqual(IRPA_WORKFLOWS.otherIncome,["CASH_RECEIPT"]);
 });
 test("amounts render in words for TZS and USD with minor units",()=>{
  assert.equal(amountInWords(1250.5,"TZS"),"one thousand two hundred fifty Tanzanian shillings and fifty cents only");

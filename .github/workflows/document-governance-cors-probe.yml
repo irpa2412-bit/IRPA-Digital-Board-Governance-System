@@ -1,0 +1,34 @@
+name: IRPA Stage 2 Live CORS Read-Only Probe
+
+on:
+  push:
+    branches:
+      - feat/document-governance-stage2-20261216
+    paths:
+      - ".github/workflows/document-governance-cors-probe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cors-read-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check preflight responses from production Gateway
+        shell: bash
+        run: |
+          set -euo pipefail
+          gateway="https://irpa-google-drive-gateway.irpa-governance.workers.dev/api/document-lifecycle/list"
+          for origin in "https://irpa.or.tz" "https://www.irpa.or.tz" "https://irpa-digital-board-governance.web.app" "https://irpa-digital-board-governance.firebaseapp.com" "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev"; do
+            code="$(curl --silent --show-error --max-time 15 -D /tmp/headers -o /dev/null -w '%{http_code}' -X OPTIONS "$gateway" -H "Origin: $origin" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: authorization,content-type,x-irpa-access-session")"
+            allowed="$(awk 'BEGIN{IGNORECASE=1} /^access-control-allow-origin:/ {gsub("\\r",""); sub(/^[^:]*:[[:space:]]*/,""); print}' /tmp/headers | tail -1)"
+            printf 'origin=%s status=%s allow-origin=%s\n' "$origin" "$code" "$allowed"
+            test "$code" -ge 200 && test "$code" -lt 300
+            test "$allowed" = "$origin"
+            response_code="$(curl --silent --show-error --max-time 15 -D /tmp/response-headers -o /tmp/response-body -w '%{http_code}' -X POST "$gateway" -H "Origin: $origin" -H "Content-Type: application/json" --data '{}')"
+            response_origin="$(awk 'BEGIN{IGNORECASE=1} /^access-control-allow-origin:/ {gsub("\\r",""); sub(/^[^:]*:[[:space:]]*/,""); print}' /tmp/response-headers | tail -1)"
+            printf 'unauthenticated-read-origin=%s status=%s allow-origin=%s\\n' "$origin" "$response_code" "$response_origin"
+            test "$response_code" = "401"
+            test "$response_origin" = "$origin"
+          done

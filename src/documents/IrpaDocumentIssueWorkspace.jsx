@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from"react";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
-import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus} from "../firebase/documentLifecycle";
+import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES} from "./irpaDocumentTypes.mjs";
+import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 
 const mm=value=>value*72/25.4;
@@ -30,9 +30,11 @@ async function loadLetterheadPng(){
 const fieldLabel=value=>String(value).replace(/([A-Z])/g," $1").replace(/^./,c=>c.toUpperCase());
 const moneyField=new Set(["amount","estimatedAmount","taxAmount"]);
 const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]);
-const multiField=new Set(["items","travelDates","inspection"]);
+const multiField=new Set(["items","travelDates","inspection","otherIncomeExplanation"]);
+const cashReceiptHiddenFields=new Set(["evidenceDocumentId","evidenceSha256","evidenceFileId"]);
+const cashReceiptPaymentMethods=["Cash","Bank transfer","Mobile money","Cheque","Other"];
 const classificationOptions=["Public","Internal","Confidential","Restricted"];
-const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":key==="classification"?"Internal":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
+const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":key==="incomeCategory"?"MEMBERSHIP":key==="classification"?"Internal":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
 
 async function renderLetterheadPdf({spec,fields,issued}){
  const pdf=await PDFDocument.create(),page=pdf.addPage([mm(210),mm(297)]);
@@ -61,16 +63,23 @@ async function renderLetterheadPdf({spec,fields,issued}){
  }
  page.drawText("Scan to verify",{x:qrOriginX,y:mm(210),size:6,font:bold,color:muted});
  let y=mm(210);
+ if(spec.code==="CR"){
+  page.drawText("Issuer authority: "+String(issued.issuerAuthorityRole||fields.receivedBy||"Verified IRPA director"),{x:mm(25),y:mm(204),size:8,font:bold,color:ink});
+  page.drawText("Gateway verified authority signature: "+(issued.issuerSignatureVerified===true?"VERIFIED":"NOT VERIFIED"),{x:mm(25),y:mm(199),size:8,font:bold,color:ink});
+  page.drawText("Official stamp: applied and verified by the IRPA Gateway after issuance",{x:mm(25),y:mm(194),size:7,font:regular,color:muted});
+ }
+ let contentY=spec.code==="CR"?mm(187):mm(210);
  for(const key of spec.fields){
+  if(spec.code==="CR"&&(cashReceiptHiddenFields.has(key)||(key==="otherIncomeExplanation"&&fields.incomeCategory!=="OTHER_NON_DONOR")))continue;
   const value=fields[key]??"";
   const label=fieldLabel(key);
   const text=Array.isArray(value)?value.join(", "):String(value);
   const lines=text.match(/.{1,90}(?:\s|$)/g)||[text];
-  page.drawText(label+":",{x:mm(25),y,size:9,font:bold,color:ink});
-  y-=mm(5);
-  for(const line of lines){page.drawText(line.trim(),{x:mm(30),y,size:9,font:regular,color:ink});y-=mm(4.5);}
-  y-=mm(2);
-  if(y<mm(40))throw new Error("The form content exceeds the one-page letterhead layout; shorten the long text fields and issue again.");
+  page.drawText(label+":",{x:mm(25),y:contentY,size:9,font:bold,color:ink});
+  contentY-=mm(5);
+  for(const line of lines){page.drawText(line.trim(),{x:mm(30),y:contentY,size:9,font:regular,color:ink});contentY-=mm(4.5);}
+  contentY-=mm(2);
+  if(contentY<mm(40))throw new Error("The form content exceeds the one-page letterhead layout; shorten the long text fields and issue again.");
  }
  if(fields.amount!==undefined){
   const words=amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase());
@@ -91,6 +100,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
  const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key,spec])=>key!=="DOCUMENT_REGISTER"&&(!portal||spec.portal===portal)),[portal]);
  const isExecutiveDirector=activeAuthority==="Executive Director";
+ const isCashReceiptIssuer=IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(activeAuthority);
+ const isCashReceiptReconciler=IRPA_CASH_RECEIPT_RECONCILER_ROLES.includes(activeAuthority);
 
  const financeRoles=["Finance Personnel","Finance Manager","Accountant","Finance Officer","Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"];
  const procurementRoles=["Procurement Officer","Procurement Manager","Procurement Team Member","Executive Director"];
@@ -98,7 +109,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const isFinanceAuthority=financeRoles.includes(activeAuthority);
  const isProcurementAuthority=procurementRoles.includes(activeAuthority);
  const isProcurementApprover=procurementApproverRoles.includes(activeAuthority);
- const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
+ const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="CASH_RECEIPT_DIRECTORATE"&&isCashReceiptIssuer)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&isProcurementApprover));
  const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/documents\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
  const [type,setType]=useState(()=>requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||""));
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
@@ -137,8 +148,16 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [registerBusy,setRegisterBusy]=useState(false);
  const [registerActionBusy,setRegisterActionBusy]=useState("");
  const [registerError,setRegisterError]=useState("");
+ const [cashReceiptEvidence,setCashReceiptEvidence]=useState(null);
+ const [cashReceiptEvidenceBusy,setCashReceiptEvidenceBusy]=useState(false);
+ const [cashReceiptQueue,setCashReceiptQueue]=useState([]);
+ const [cashReceiptQueueBusy,setCashReceiptQueueBusy]=useState(false);
+ const [cashReceiptQueueError,setCashReceiptQueueError]=useState("");
+ const [cashReceiptActionBusy,setCashReceiptActionBusy]=useState("");
+ const [cashReceiptNotes,setCashReceiptNotes]=useState({});
  const isBoardSecretary=moduleEnabled&&portal==="Documents Portal"&&activeAuthority==="Board Secretary";
  const canViewRegister=moduleEnabled&&portal==="Documents Portal"&&(isExecutiveDirector||isBoardSecretary);
+ const canReconcileCashReceipt=moduleEnabled&&portal==="Finance Portfolio"&&isCashReceiptReconciler;
  const canIssueDocuments=moduleEnabled&&availableEntries.length>0&&requestedHashType!=="DOCUMENT_REGISTER";
  useEffect(()=>{
   if(!canViewRegister)return;
@@ -157,12 +176,60 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   try{
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes);
-   downloadIssuedPdf(pdfBytes,pending.result.reference);
-   setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING"});
+   if(pending.spec.code==="CR"&&attachment.officialStampApplied!==true)throw new Error("Gateway did not confirm application of the official IRPA stamp; this Cash Receipt remains pending and is not reported as issued.");
+   const archived=await downloadLifecycleDocument(pending.result.documentId,attachment.fileId);
+   downloadIssuedPdf(archived.bytes,pending.result.reference);
+   setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING",officialStampApplied:attachment.officialStampApplied===true,reconciliationStatus:pending.result.reconciliationStatus||null});
    setPendingIssue(null);
-   setMessage("Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+pending.result.reference);
+   setMessage(pending.spec.code==="CR"?"Issued "+pending.result.reference+"; Gateway official stamp verified and applied. Independent reconciliation is pending.":"Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+pending.result.reference);
   }catch(err){setError(err?.message||"PDF archival failed. The allocated reference remains pending; retry the archive step.");}
   finally{setBusy(false);}
+ };
+ const refreshCashReceiptQueue=async()=>{
+  setCashReceiptQueueBusy(true);setCashReceiptQueueError("");
+  try{const result=await listCashReceiptReconciliationQueue();setCashReceiptQueue(result.documents||[]);}
+  catch(err){setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");}
+  finally{setCashReceiptQueueBusy(false);}
+ };
+ useEffect(()=>{
+  if(!canReconcileCashReceipt)return;
+  let active=true;
+  listCashReceiptReconciliationQueue().then(result=>{if(active){setCashReceiptQueue(result.documents||[]);setCashReceiptQueueError("");}}).catch(err=>{if(active)setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");});
+  return()=>{active=false;};
+ },[canReconcileCashReceipt]);
+ const uploadCashReceiptEvidence=async event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  const mime=file.type||(/\\.pdf$/i.test(file.name)?"application/pdf":/\\.png$/i.test(file.name)?"image/png":/\\.(jpe?g)$/i.test(file.name)?"image/jpeg":"");
+  if(!["application/pdf","image/png","image/jpeg"].includes(mime)){setError("Cash Receipt evidence must be a PDF, PNG or JPEG file.");event.target.value="";return;}
+  if(file.size>10*1024*1024){setError("Cash Receipt evidence must not exceed 10 MB.");event.target.value="";return;}
+  setCashReceiptEvidenceBusy(true);setError("");setMessage("");
+  try{
+   const result=await uploadLifecycleDocument({file,contentType:mime,title:"Cash Receipt supporting evidence",documentType:"CASH_RECEIPT_EVIDENCE",archiveCategory:"Finance Documents",classification:"Confidential"});
+   setCashReceiptEvidence(result);
+   setValues(old=>({...old,evidenceDocumentId:result.documentId,evidenceReference:result.reference,evidenceSha256:result.sha256,evidenceFileName:result.fileName||file.name,evidenceFileId:result.fileId}));
+   setMessage("Supporting evidence uploaded to the controlled Finance archive: "+(result.reference||result.fileName||file.name)+".");
+  }catch(err){setError(err?.message||"Cash Receipt evidence upload failed.");event.target.value="";}
+  finally{setCashReceiptEvidenceBusy(false);}
+ };
+ const downloadCashReceiptFile=async(documentId,fileId,fallbackName,errorLabel)=>{
+  try{
+   if(!documentId||!fileId)throw new Error("The controlled file reference is unavailable.");
+   const result=await downloadLifecycleDocument(documentId,fileId);
+   const blob=new Blob([result.bytes],{type:result.contentType||"application/octet-stream"});
+   const url=URL.createObjectURL(blob),anchor=document.createElement("a");
+   anchor.href=url;anchor.download=result.fileName||fallbackName||"cash-receipt-file";document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }catch(err){setCashReceiptQueueError(err?.message||errorLabel);}
+ };
+ const reconcileCashReceiptRow=async row=>{
+  const note=String(cashReceiptNotes[row.documentId]||"").trim();
+  if(!note)return;
+  setCashReceiptActionBusy(row.documentId);setCashReceiptQueueError("");
+  try{
+   await reconcileCashReceipt(row.documentId,note);
+   setCashReceiptNotes(old=>({...old,[row.documentId]:""}));
+   await refreshCashReceiptQueue();
+  }catch(err){setCashReceiptQueueError(err?.message||"Cash Receipt reconciliation failed.");}
+  finally{setCashReceiptActionBusy("");}
  };
  const refreshRegister=async()=>{
   setRegisterBusy(true);setRegisterError("");
@@ -210,8 +277,20 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
    const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
-   const result=await issueIrpaDocument(type,values,canaryDocumentId);
-   const pending={result,spec,fields:{...values}};
+   const fields={...values};
+   if(type==="CASH_RECEIPT"){
+    if(!cashReceiptEvidence?.documentId||!cashReceiptEvidence?.fileId||!cashReceiptEvidence?.sha256)throw new Error("Upload the mandatory supporting evidence before issuing a Cash Receipt.");
+    for(const key of ["payer","amount","paymentMethod","sourceReference","incomeCategory","purpose"])if(!String(fields[key]||"").trim())throw new Error("Complete the required Cash Receipt field: "+fieldLabel(key)+".");
+    if(fields.incomeCategory==="OTHER_NON_DONOR"&&!String(fields.otherIncomeExplanation||"").trim())throw new Error("Explain the other non-donor income source.");
+    fields.receivedBy=activeAuthority;
+    fields.evidenceDocumentId=cashReceiptEvidence.documentId;
+    fields.evidenceReference=cashReceiptEvidence.reference;
+    fields.evidenceSha256=cashReceiptEvidence.sha256;
+    fields.evidenceFileName=cashReceiptEvidence.fileName||fields.evidenceFileName;
+    fields.evidenceFileId=cashReceiptEvidence.fileId;
+   }
+   const result=await issueIrpaDocument(type,fields,canaryDocumentId);
+   const pending={result,spec,fields};
    setPendingIssue(pending);
    await archivePending(pending);
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}

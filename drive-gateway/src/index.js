@@ -1,5 +1,6 @@
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
+import { stampPdf as stampCashReceiptPdf, sha256 as hashCashReceiptBytes } from "./stampCore.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_CONTENT_TYPES = new Set([
@@ -127,6 +128,47 @@ const documentGovernanceRouter = createDocumentGovernanceRouter({
   sendNotification: (env,message) => smtpSend(env,message)
 });
 
+async function loadCashReceiptOfficialStamp(env) {
+  const token = await getFirestoreAdminAccessToken(env);
+  const raw = await getFirestoreDocument(env, "stampAssets/executive-director", token);
+  const asset = raw ? firestoreDocumentToPlain(raw) : null;
+  const enabled = asset?.enabled === true || String(asset?.enabled || "").toLowerCase() === "true";
+  if (!asset || !enabled || !String(asset.storageId || "").trim() || !String(asset.inkStorageId || "").trim() || !String(asset.inkSha256 || "").trim()) {
+    return { verified: false, stampId: null, sha256: null, bytes: null };
+  }
+  const storageContext = buildEsignContext({
+    env,
+    verifyUser: async () => null,
+    sendInvitation: async () => { throw new Error("Cash Receipt stamp adapter cannot send invitations."); },
+    logger: console,
+    driveHelpers: { getDriveAccessToken, driveFetch }
+  });
+  const storedBytes = await storageContext.storage.get(String(asset.inkStorageId));
+  if (!storedBytes) return { verified: false, stampId: null, sha256: null, bytes: null };
+  const bytes = storedBytes instanceof Uint8Array ? storedBytes : new Uint8Array(storedBytes);
+  if (!bytes.length) return { verified: false, stampId: null, sha256: null, bytes: null };
+  const digest = await hashCashReceiptBytes(bytes);
+  if (digest !== String(asset.inkSha256 || "").toLowerCase()) {
+    return { verified: false, stampId: null, sha256: null, bytes: null };
+  }
+  return { verified: true, stampId: "executive-director", sha256: digest, bytes };
+}
+async function getCashReceiptOfficialStamp({ env }) {
+  const asset = await loadCashReceiptOfficialStamp(env);
+  return { verified: asset.verified, stampId: asset.stampId, sha256: asset.sha256 };
+}
+async function applyCashReceiptOfficialStamp({ env, bytes }) {
+  const asset = await loadCashReceiptOfficialStamp(env);
+  if (!asset.verified || !asset.bytes) {
+    const error = new Error("The stored official IRPA stamp is not enabled or failed SHA-256 verification.");
+    error.status = 409;
+    error.code = "CASH_RECEIPT_OFFICIAL_STAMP_UNAVAILABLE";
+    throw error;
+  }
+  const stampedBytes = await stampCashReceiptPdf(bytes, asset.bytes, { page: 1, x: 36, y: 36, width: 120, height: 48 });
+  return { bytes: stampedBytes, stampId: asset.stampId, stampSha256: asset.sha256 };
+}
+
 const documentLifecycleRouter = createDocumentLifecycleRouter({
   getFirebaseProjectId: env => getFirebaseProjectId(env),
   verifyCanonicalSignatureEnvelope,
@@ -140,6 +182,8 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   fetch: (...args) => fetch(...args),
   getFirestoreAdminAccessToken: env => getFirestoreAdminAccessToken(env),
   issueIrpaDocument: (env,input) => issueIrpaDocumentTransaction(env,input),
+  getCashReceiptOfficialStamp,
+  applyCashReceiptOfficialStamp,
   assertGovernanceIssue: ({env,requestId,type}) => assertGovernanceIssue({env,requestId,type,store:createCloudflareGovernanceStore(env)}),
   markGovernanceIssued: ({env,record,actor,documentId,reference}) => markGovernanceIssued({store:createCloudflareGovernanceStore(env),record,actor,documentId,reference}),
   verifyIrpaDocument: (env,token) => verifyIrpaDocumentToken(env,token),
