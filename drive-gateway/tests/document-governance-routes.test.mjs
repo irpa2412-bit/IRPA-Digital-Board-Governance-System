@@ -40,9 +40,9 @@ function setup(){
   readAccessAuthoritySession:async(_env,_uid,sessionId)=>({authorityRole:sessionId}),
   verifyAuthority:async(_env,_claims,authorityRole)=>({verified:true,authorityRole}),
   getFirestoreAdminAccessToken:async()=>"admin-token",
-  getFirestoreDocument:async(_env,path)=>{const [collection,uid]=path.split("/");const p=collection==="employees"?profiles[uid]:collection==="administrativeProfiles"?adminProfiles[uid]:null;return p?{fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,{stringValue:String(v)}]))}:null;},
-  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="administrativeProfiles"?Object.values(adminProfiles).filter(p=>p[field]===value).map(p=>({fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,{stringValue:String(v)}]))})):[],
-  firestoreDocumentToPlain:doc=>doc?.fields?Object.fromEntries(Object.entries(doc.fields).map(([k,v])=>[k,v.stringValue])):null,
+  getFirestoreDocument:async(_env,path)=>{const [collection,uid]=path.split("/");const p=collection==="employees"?profiles[uid]:collection==="administrativeProfiles"?adminProfiles[uid]:null;return p?{fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))}:null;},
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="administrativeProfiles"?Object.values(adminProfiles).filter(p=>p[field]===value).map(p=>({fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))})):[],
+  firestoreDocumentToPlain:doc=>doc?.fields?Object.fromEntries(Object.entries(doc.fields).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue])):null,
   clock:()=>now,
   sendNotification:async(_env,message)=>{notifications.push(message)}
  };
