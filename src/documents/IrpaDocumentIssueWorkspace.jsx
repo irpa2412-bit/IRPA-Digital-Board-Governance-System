@@ -22,8 +22,7 @@ async function loadLetterheadPng(){
    return new Uint8Array(await png.arrayBuffer());
   }finally{URL.revokeObjectURL(imageUrl);}
  }catch(error){
-  console.warn("IRPA_LETTERHEAD_IMAGE_FALLBACK",error?.message||error);
-  return null;
+  throw new Error("The approved IRPA logo and letterhead are required for document issuance; PDF generation was stopped: "+(error?.message||String(error)));
  }
 }
 
@@ -62,6 +61,7 @@ async function renderLetterheadPdf({spec,fields,issued}){
   if(qr[row][column])page.drawRectangle({x:qrOriginX+qrModule*(column+4),y:qrOriginY+qrModule*(qr.length+3-row),width:qrModule,height:qrModule,color:ink});
  }
  page.drawText("Scan to verify",{x:qrOriginX,y:mm(210),size:6,font:bold,color:muted});
+ page.drawText("IRPA LIVE AUTHENTICITY CHECK",{x:qrOriginX-mm(132),y:mm(210),size:6,font:bold,color:ink});
  let y=mm(210);
  if(spec.code==="CR"){
   page.drawText("Issuer authority: "+String(issued.issuerAuthorityRole||fields.receivedBy||"Verified IRPA director"),{x:mm(25),y:mm(204),size:8,font:bold,color:ink});
