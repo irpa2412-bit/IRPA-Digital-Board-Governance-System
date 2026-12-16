@@ -115,6 +115,7 @@ test("withdrawal is blocked before 14 days and injectable clock permits reassign
 test("enforcement switch defaults off; when on Tier 1/2 require matching approved request and Tier 3 remains direct",async()=>{
  const x=setup();assert.equal(governanceEnforced({}),false);
  assert.equal(await assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"",store:x.store}),null);
+ assert.equal(await assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"unapproved-request",store:x.store}),null);
  x.env.DOCUMENT_GOVERNANCE_ENFORCED="true";
  await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
  await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"INVOICE",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
