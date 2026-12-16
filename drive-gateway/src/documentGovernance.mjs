@@ -56,17 +56,35 @@ export function assignDocumentRequest(record,{actor,assignee,clock=Date.now}){
   const next={...record,status:"ASSIGNED",assigneeUid:assignment.assigneeUid,assignments:[...(record.assignments||[]),assignment]};
   return append(next,actor,"ASSIGNED",{assignmentId:assignment.id,assigneeUid:assignment.assigneeUid},clock);
 }
-export function decideDocumentRequest(record,{actor,decision,reason="",clock=Date.now}){
+export function decideDocumentRequest(record,{actor,decision,reason="",clock=Date.now}={}){
   assertActor(actor);
   if(record.status!=="ASSIGNED"||uid(actor.uid)!==uid(record.assigneeUid))throw Object.assign(new Error("Only the current assignee may finalise this request."),{status:403,code:"DOCUMENT_TASK_FORBIDDEN"});
   if(uid(actor.uid)===uid(record.requesterUid))throw Object.assign(new Error("Self-authorisation is prohibited."),{status:403,code:"DOCUMENT_SELF_AUTHORISATION"});
-  if(decision==="REJECTED"&&!String(reason).trim())throw new Error("A rejection reason is required.");
+  if(["REJECTED","RETURNED"].includes(decision)&&!String(reason).trim())throw Object.assign(new Error("A reason is required for rejection or return."),{status:400,code:"DOCUMENT_DECISION_REASON_REQUIRED"});
   if(!["APPROVED","REJECTED"].includes(decision))throw new Error("Decision must be APPROVED or REJECTED.");
   const next={...record,status:decision,decisionByUid:uid(actor.uid),decisionReason:decision==="REJECTED"?String(reason).trim():null,decidedAt:stamp(clock)};
   const assignment=[...next.assignments];assignment[assignment.length-1]={...assignment.at(-1),status:decision};
   next.assignments=assignment;
   return append(next,actor,decision,{reason:next.decisionReason},clock);
 }
+export function returnDocumentRequest(record,{actor,reason,clock=Date.now}={}){
+  assertActor(actor);
+  if(record.status!=="ASSIGNED"||uid(actor.uid)!==uid(record.assigneeUid))throw Object.assign(new Error("Only the current assignee may return this request."),{status:403,code:"DOCUMENT_TASK_FORBIDDEN"});
+  if(uid(actor.uid)===uid(record.requesterUid))throw Object.assign(new Error("Self-authorisation is prohibited."),{status:403,code:"DOCUMENT_SELF_AUTHORISATION"});
+  const note=String(reason||"").trim();
+  if(!note)throw Object.assign(new Error("A reason is required to return a request."),{status:400,code:"DOCUMENT_RETURN_REASON_REQUIRED"});
+  const assignments=[...(record.assignments||[])],last=assignments.length-1;
+  if(last>=0)assignments[last]={...assignments[last],status:"RETURNED",returnedAt:stamp(clock)};
+  return append({...record,status:"RETURNED",assigneeUid:null,assignments,decisionByUid:uid(actor.uid),decisionReason:note,decidedAt:stamp(clock)},actor,"RETURNED",{reason:note},clock);
+}
+export function resubmitReturnedDocumentRequest(record,{actor,details,clock=Date.now}={}){
+  assertActor(actor);
+  if(uid(actor.uid)!==uid(record.requesterUid))throw Object.assign(new Error("Only the requester may resubmit a returned request."),{status:403,code:"DOCUMENT_REQUEST_FORBIDDEN"});
+  if(record.status!=="RETURNED")throw Object.assign(new Error("Only a returned request can be resubmitted."),{status:409,code:"DOCUMENT_REQUEST_NOT_RETURNED"});
+  const next={...record,details:structuredClone(details||record.details||{}),status:"REQUESTED",assigneeUid:null,decisionByUid:null,decisionReason:null,decidedAt:null};
+  return append(next,actor,"RESUBMITTED",{type:record.type},clock);
+}
+
 export function recordDocumentReminder(record,{actor,clock=Date.now}){
   assertActor(actor);if(uid(actor.uid)!==uid(record.requesterUid))throw Object.assign(new Error("Only the requester may send reminders."),{status:403});
   if(!["ASSIGNED"].includes(record.status))throw new Error("Reminders are available only while assigned.");
