@@ -53,3 +53,7 @@ export async function getDocumentIssuanceModuleStatus(){
  const health=await response.json().catch(()=>({}));
  return health.documentIssuanceModuleEnabled===true;
 }
+
+export async function listDocumentGovernanceInbox(){
+ return post("/api/document-governance/inbox",{});
+}
