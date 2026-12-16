@@ -86,9 +86,18 @@ test("procurement, donor-funding and Other Income workflows remain separately cl
  assert.deepEqual(IRPA_WORKFLOWS.donorFunding,["DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE"]);
   assert.deepEqual(IRPA_WORKFLOWS.otherIncome,["CASH_RECEIPT"]);
 });
-test("amounts render in words for TZS and USD with minor units",()=>{
+test("amounts render in words for TZS and USD for all amount-bearing IRPA document types",()=>{
+ assert.equal(amountInWords(1000,"TZS"),"one thousand Tanzanian shillings only");
+ assert.equal(amountInWords(1000,"USD"),"one thousand US dollars only");
  assert.equal(amountInWords(1250.5,"TZS"),"one thousand two hundred fifty Tanzanian shillings and fifty cents only");
  assert.equal(amountInWords(20,"USD"),"twenty US dollars only");
+ const amountBearingTypes=Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>spec.fields.includes("amount")||spec.fields.includes("estimatedAmount"));
+ assert.ok(amountBearingTypes.some(([type])=>type==="CASH_RECEIPT"));
+ assert.ok(amountBearingTypes.some(([type])=>type==="INVOICE"));
+ for(const [,spec] of amountBearingTypes){
+  const currency=spec.fields.includes("currency")?"USD":"TZS";
+  assert.match(amountInWords(1000,currency),/one thousand/i);
+ }
  assert.throws(()=>amountInWords(-1,"TZS"));
  assert.equal(amountInWords(1.999,"TZS"),"two Tanzanian shillings only");
  assert.throws(()=>amountInWords(10,"EUR"));
