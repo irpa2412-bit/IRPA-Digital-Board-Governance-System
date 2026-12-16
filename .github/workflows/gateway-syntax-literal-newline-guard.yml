@@ -1,0 +1,68 @@
+name: Gateway Syntax and Literal Newline Guard
+
+on:
+  pull_request:
+    paths:
+      - 'drive-gateway/**/*.js'
+      - 'drive-gateway/**/*.mjs'
+      - '.github/workflows/gateway-syntax-literal-newline-guard.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'drive-gateway/**/*.js'
+      - 'drive-gateway/**/*.mjs'
+      - '.github/workflows/gateway-syntax-literal-newline-guard.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  gateway-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check every Gateway JavaScript module
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' files < <(find drive-gateway -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | sort -z)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "No Gateway JavaScript files found" >&2
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            echo "node --check $file"
+            node --check "$file"
+          done
+      - name: Reject escaped newline before a new statement
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const files = [];
+          function walk(dir) {
+            for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
+              const full = path.join(dir, entry.name);
+              if (entry.isDirectory()) walk(full);
+              else if (/\.m?js$/.test(entry.name)) files.push(full);
+            }
+          }
+          walk('drive-gateway');
+          const defect = /\\n(?=(?:const|let|var|import|export|if|for|while|return|class|function|try|throw)\b)/;
+          const failures = [];
+          for (const file of files) {
+            const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+            lines.forEach((line, index) => {
+              if (defect.test(line)) failures.push(`${file}:${index+1}: literal backslash-n before a statement`);
+            });
+          }
+          if (failures.length) {
+            console.error(failures.join('\n'));
+            process.exit(1);
+          }
+          console.log(`Scanned ${files.length} Gateway .js/.mjs files; no literal newline-before-statement defect.`);
+          NODE
