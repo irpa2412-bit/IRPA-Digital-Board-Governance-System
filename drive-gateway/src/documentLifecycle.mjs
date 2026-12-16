@@ -482,7 +482,7 @@ export function createDocumentLifecycleRouter(deps) {
       const queue=documents.filter(document=>clean(document.documentType)==="CASH_RECEIPT"&&
         clean(document.reconciliationStatus)==="PENDING"&&document.officialStampApplied===true&&
         clean(document.issuerUid)!==clean(identity.uid)).map(document=>({
-          documentId:document.documentId,reference:document.reference,issuedAt:document.issuedAt,
+          documentId:document.documentId,reference:document.reference,issuedAt:document.issuedAt,fileId:document.fileId,fileName:document.fileName,
           payer:document.payer,amount:document.amount,currency:document.currency,
           incomeCategory:document.incomeCategory,sourceReference:document.sourceReference,
           issuerUid:document.issuerUid,issuerAuthorityRole:document.issuerAuthorityRole,
