@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed} from "../src/documents/irpaDocumentTypes.mjs";
+import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed} from "../src/documents/irpaDocumentTypes.mjs";
 test("fourteen document types have valid type-specific codes and portal assignments",()=>{
  assert.equal(Object.keys(IRPA_DOCUMENT_TYPES).length,14);
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.code,"INV");
@@ -76,7 +76,9 @@ test("type-specific references are year-scoped and six-digit sequential identifi
  assert.equal(formatDocumentReference("DONOR_INVOICE",2026,1),"IRPA-INV-2026-000001");
  assert.throws(()=>formatDocumentReference("UNKNOWN",2026,1));
 });
-test("registration number is the approved NGO registration number",()=>{
+test("registration and TIN identifiers are the approved institutional tax identifiers",()=>{
+ assert.equal(IRPA_REGISTRATION_NUMBER,"00NGO/R/5491");
+ assert.equal(IRPA_TIN,"176-519-746");
  for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){assert.equal(spec.registration?IRPA_REGISTRATION_NUMBER:null,spec.registration?"00NGO/R/5491":null);}
 });
 test("procurement, donor-funding and Other Income workflows remain separately classified",()=>{

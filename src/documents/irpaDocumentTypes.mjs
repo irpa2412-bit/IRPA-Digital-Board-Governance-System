@@ -51,6 +51,7 @@ export const IRPA_WORKFLOWS=Object.freeze({
  otherIncome:["CASH_RECEIPT"]
 });
 export const IRPA_REGISTRATION_NUMBER="00NGO/R/5491";
+export const IRPA_TIN="176-519-746";
 export function formatDocumentReference(type,year,sequence){
  const spec=IRPA_DOCUMENT_TYPES[type];if(!spec)throw new Error("Unsupported IRPA document type.");
  if(!Number.isInteger(year)||year<2000||year>9999||!Number.isSafeInteger(sequence)||sequence<1)throw new Error("Invalid document reference components.");
