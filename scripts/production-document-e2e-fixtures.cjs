@@ -119,7 +119,7 @@ async function main() {
       ].map(([key, value]) => key + "=" + value).join("\n") + "\n";
       if (!process.env.GITHUB_ENV) throw new Error("GITHUB_ENV_NOT_AVAILABLE");
       fs.appendFileSync(process.env.GITHUB_ENV, env, { mode: 0o600 });
-      console.log("PRODUCTION_DOCUMENT_E2E_FIXTURES=READY; roles=Executive Director,Board Secretary; scope=TRIAL; run=" + RUN_ID);
+      console.log("PRODUCTION_DOCUMENT_E2E_FIXTURES=READY; roles=Executive Director,Board Secretary,Programme Officer,Director Internal Oversight; scope=TRIAL; run=" + RUN_ID);
       return;
     }
     if (mode === "cleanup") {
