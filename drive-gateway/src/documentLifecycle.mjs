@@ -549,6 +549,7 @@ export function createDocumentLifecycleRouter(deps) {
       }
       const parentDocumentId=cleanId(data.parentDocumentId);
       let parentDocument=null;
+      let cashReceiptEvidenceAuthorityRole="";
       let policy={allowed:false,reason:"Document upload policy could not be verified."};
       if(parentDocumentId){
         parentDocument=await getPlainDocument(deps,env,claims,parentDocumentId);
@@ -559,10 +560,32 @@ export function createDocumentLifecycleRouter(deps) {
         if(!CLASSIFICATIONS.has(clean(parentDocument.classification||"Internal"))||!ARCHIVE_CATEGORIES.has(clean(parentDocument.archiveCategory)))return deps.json({ok:false,error:"The source document has invalid access metadata; correct it before creating a translation."},409,deps.corsHeaders(request));
         policy={allowed:true};
       }else{
-        // Evidence storage is a Finance-category document upload, not the act of
-        // issuing a Cash Receipt. Enforce the caller's active Finance upload role
-        // here; Cash Receipt issuance remains separately restricted by
-        // IRPA_CASH_RECEIPT_ISSUER_ROLES and documentIssueAllowed below.
+        if(clean(data.documentType)==="CASH_RECEIPT_EVIDENCE"){
+          const authoritySession=typeof deps.getDocumentAuthoritySession==="function"
+            ?await deps.getDocumentAuthoritySession({request,env,identity}):null;
+          cashReceiptEvidenceAuthorityRole=clean(authoritySession?.authorityRole);
+          const issuerAuthority=IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(cashReceiptEvidenceAuthorityRole);
+          if(!issuerAuthority&&cashReceiptEvidenceAuthorityRole!=="Finance Officer")
+            return deps.json({ok:false,error:"A verified Finance Officer or authorised Cash Receipt issuer authority session is required to upload Cash Receipt evidence.",code:"CASH_RECEIPT_EVIDENCE_AUTHORITY_REQUIRED"},403,deps.corsHeaders(request));
+          if(issuerAuthority){
+            const authorityDenied=await requireDocumentAuthority(cashReceiptEvidenceAuthorityRole,"ISSUE","CASH_RECEIPT");
+            if(authorityDenied)return authorityDenied;
+          }else{
+            // Finance Officers may store supporting evidence but cannot issue
+            // the receipt. Verify their selected session without applying the
+            // separate Cash Receipt issuer/governance permission.
+            if(typeof deps.verifyDocumentAuthority!=="function")
+              return deps.json({ok:false,error:"Finance upload authority verification is not configured.",code:"DOCUMENT_AUTHORITY_UNAVAILABLE"},503,deps.corsHeaders(request));
+            try{
+              lastVerifiedAuthority=await deps.verifyDocumentAuthority({request,env,claims,identity,expectedRole:"Finance Officer"});
+            }catch{
+              return deps.json({ok:false,error:"The selected Finance Officer authority could not be verified.",code:"CASH_RECEIPT_EVIDENCE_AUTHORITY_REQUIRED"},403,deps.corsHeaders(request));
+            }
+          }
+        }
+        // Evidence storage is a Finance-category document upload, not the act
+        // of issuing a Cash Receipt. Finance category authorization remains
+        // enforced by the active employee's Finance upload role.
         policy=canUpload(identity,{...data,contentType});
         if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_UPLOAD_FORBIDDEN",requestId},403,deps.corsHeaders(request));
       }
