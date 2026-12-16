@@ -336,7 +336,6 @@ export function createDocumentLifecycleRouter(deps) {
         PURCHASE_ORDER:[{field:"requestForQuotationReference",type:"REQUEST_FOR_QUOTATION"}],
         GOODS_SERVICES_RECEIVED_NOTE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"}],
         DELIVERY_NOTE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"}],
-        INVOICE:[{field:"purchaseOrderReference",type:"PURCHASE_ORDER"},{field:"deliveryNoteReference",type:"DELIVERY_NOTE"}],
         PAYMENT_VOUCHER:[{field:"goodsReceivedNoteReference",type:"GOODS_SERVICES_RECEIVED_NOTE"},{field:"invoiceReference",type:"INVOICE"}],
         CASH_RECEIPT:[]
       }[type]||[];
