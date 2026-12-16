@@ -53,7 +53,7 @@ export function createDocumentGovernanceRouter(deps) {
         await store.create("documentGovernanceAudit", created.id, created);
         return deps.json({ok:true,request:record},201,deps.corsHeaders(request));
       }
-      if (path === "/api/document-governance/my-tasks" && request.method === "GET") {
+      if (path === "/api/document-governance/my-tasks" && ["GET","POST"].includes(request.method)) {
         const requests = await store.list("documentGovernanceRequests");
         let isEd = false;
         if (clean(identity.authorityRole) === "Executive Director") { try { await verifyEd(); isEd = true; } catch {} }
