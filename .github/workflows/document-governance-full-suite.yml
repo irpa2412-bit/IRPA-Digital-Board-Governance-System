@@ -1,0 +1,42 @@
+name: Document Governance Full Verification Suite
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: document-governance-full-suite-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  full-suite:
+    name: Full tests and production build (single bulk run)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run complete repository test suite with local Firebase emulators
+        run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "npm run test:all && npm run test:irpa-document-release"
+      - name: Build production frontend
+        run: npm run build
+      - name: Verify Worker governance modules parse
+        run: |
+          node --check drive-gateway/src/documentGovernance.mjs
+          node --check drive-gateway/src/documentGovernanceRoutes.mjs
+          node --check drive-gateway/src/documentLifecycle.mjs
