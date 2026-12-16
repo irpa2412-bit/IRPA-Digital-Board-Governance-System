@@ -320,7 +320,7 @@ export function createDocumentLifecycleRouter(deps) {
         fields.reconciliationStatus="PENDING";
         fields.reconciliationRequired=true;
       }
-      for(const key of ["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]){
+      for(const key of ["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate","fundingAgreementDate"]){
         if(fields[key]!==undefined){
           const value=clean(fields[key]);
           const parsed=new Date(value+"T00:00:00.000Z");
