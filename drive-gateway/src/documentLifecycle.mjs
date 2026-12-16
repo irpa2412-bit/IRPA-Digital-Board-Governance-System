@@ -436,15 +436,27 @@ export function createDocumentLifecycleRouter(deps) {
       if(clean(document.ownerUid)!==clean(identity.uid))return deps.json({ok:false,error:"Only the issuing owner may attach the generated PDF."},403,deps.corsHeaders(request));
       if(document.fileId)return deps.json({ok:false,error:"A PDF is already attached to this issued record."},409,deps.corsHeaders(request));
       if(clean(document.issuanceStatus)!=="PENDING_PDF")return deps.json({ok:false,error:"Only an issued record awaiting its first PDF attachment may be finalized."},409,deps.corsHeaders(request));
-      const bytes=bytesFromBase64(data.base64);
+      let bytes=bytesFromBase64(data.base64);
       if(bytes.length<8||bytes.length>MAX_BYTES||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return deps.json({ok:false,error:"A valid PDF file no larger than 10 MB is required."},400,deps.corsHeaders(request));
+      let stampResult=null;
+      if(clean(document.documentType)==="CASH_RECEIPT"){
+        if(document.issuerSignatureVerified!==true||document.officialStampRequired!==true||clean(document.reconciliationStatus)!=="PENDING")
+          return deps.json({ok:false,error:"Cash Receipt issuer authority and reconciliation metadata are incomplete.",code:"CASH_RECEIPT_ISSUANCE_METADATA_INVALID"},409,deps.corsHeaders(request));
+        if(typeof deps.applyCashReceiptOfficialStamp!=="function")return deps.json({ok:false,error:"Gateway Cash Receipt stamping is not configured.",code:"CASH_RECEIPT_STAMP_UNAVAILABLE"},503,deps.corsHeaders(request));
+        try{
+          stampResult=await deps.applyCashReceiptOfficialStamp({env,bytes,document,identity});
+          if(!stampResult?.bytes||!stampResult?.stampId)throw new Error("The Gateway did not return a stamped PDF and verified stamp identifier.");
+          bytes=stampResult.bytes instanceof Uint8Array?stampResult.bytes:new Uint8Array(stampResult.bytes);
+        }catch(error){return deps.json({ok:false,error:error?.message||"The Gateway could not apply the official IRPA stamp.",code:error?.code||"CASH_RECEIPT_STAMP_FAILED"},Number(error?.status)||409,deps.corsHeaders(request));}
+      }
       const hash=await sha256(bytes),accessToken=await deps.getDriveAccessToken(env);
       const category=clean(document.archiveCategory||"Administrative Documents"),classification=clean(document.classification||"Internal");
       const archive=await ensureLifecycleArchive(deps,env,accessToken,{category,classification,stage:"WORKING",documentId,title:document.title,reference:document.reference});
       const uploaded=await uploadToDrive(deps,env,accessToken,{folderId:archive.folderId,fileName:clean(document.reference)+".pdf",contentType:"application/pdf",bytes,description:{irpaGovernance:true,irpaDocumentLifecycle:true,irpaIssuedDocument:true,documentId,reference:document.reference,documentType:document.documentType,stage:"WORKING",ownerUid:identity.uid,classification,archiveCategory:category,sha256:hash}});
       const patch={fileId:uploaded.id,fileName:clean(document.reference)+".pdf",contentType:"application/pdf",fileSize:bytes.length,sha256:hash,archiveFolderId:archive.folderId,archivePath:archive.archivePath,archiveFileWebViewLink:uploaded.webViewLink||null,webViewLink:uploaded.webViewLink||null,fileUrl:"drive://"+uploaded.id,status:"WORKING",issuanceStatus:"ISSUED",pdfAttachedAt:nowIso(),updatedAt:nowIso()};
-      await commitDocumentAndAudit(deps,env,claims,documentId,patch,"ISSUED_PDF_ATTACHED",{reference:document.reference,sha256:hash,fileId:uploaded.id});
-      return deps.json({ok:true,documentId,fileId:uploaded.id,sha256:hash,fileName:patch.fileName,status:"WORKING",issuanceStatus:"ISSUED"},200,deps.corsHeaders(request));
+      if(stampResult)Object.assign(patch,{officialStampApplied:true,officialStampAppliedByGateway:true,officialStampAppliedAt:nowIso(),officialStampAssetId:stampResult.stampId,officialStampSha256:stampResult.stampSha256||document.officialStampSha256});
+      await commitDocumentAndAudit(deps,env,claims,documentId,patch,"ISSUED_PDF_ATTACHED",{reference:document.reference,sha256:hash,fileId:uploaded.id,officialStampApplied:Boolean(stampResult)});
+      return deps.json({ok:true,documentId,fileId:uploaded.id,sha256:hash,fileName:patch.fileName,status:"WORKING",issuanceStatus:"ISSUED",officialStampApplied:Boolean(stampResult)},200,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/list"&&method==="POST"){
