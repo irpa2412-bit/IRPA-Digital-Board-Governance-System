@@ -214,6 +214,8 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   expect(rejected.status).toBe(200);expect(rejected.body.request.decisionReason).toBe("Canary rejection reason");
   const boardDenied=await post(request,"/api/document-governance/requests",board.token,boardSession,{documentType:"PAYMENT_VOUCHER",testRunId});
   expect(boardDenied.status).toBe(403);
+  const boardReportsResponse=await request.get(GATEWAY_URL+"/api/document-governance/board-reports",{headers:{Authorization:"Bearer "+board.token,"x-irpa-access-session":boardSession}});
+  const boardReports=await boardReportsResponse.json();expect(boardReportsResponse.status()).toBe(200);expect(Array.isArray(boardReports.reports)).toBe(true);
   const waiting=await post(request,"/api/document-governance/requests",governanceRequester.token,requesterSession,{documentType:"CASH_RECEIPT",testRunId});
   const waitingId=waiting.body.request.id;
   expect((await post(request,"/api/document-governance/requests/"+waitingId+"/assign",governanceRequester.token,requesterSession,{assigneeUid:secondDirectorProfileUid})).status).toBe(200);
