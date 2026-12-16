@@ -62,6 +62,8 @@ jobs:
         run: npm install
       - name: Production build
         run: npm run build
+      - name: Full repository test suite in one bulk run (Firebase emulators)
+        run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "npm run test:all && npm run test:irpa-document-release"
       - name: PWA install/offline contract tests
         run: node --test tests/pwa-install-offline.test.mjs
       - name: Cloudflare frontend deployment asset URL contract tests
