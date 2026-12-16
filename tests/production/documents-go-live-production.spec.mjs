@@ -284,7 +284,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    await route.fulfill({status:204,headers:uiCorsHeaders,body:""});
    return true;
   };
-  const uiFixture={issuePayload:null,pdfBase64:"",pdfSha256:"",documentId:uiId,registerPayload:{ok:true,documents:[],summary:{total:0}},registerRequests:0,registerResponses:[]};
+  const uiFixture={issuePayload:null,pdfBase64:"",pdfSha256:"",documentId:uiId,registerPayload:{ok:true,documents:[],summary:{total:0}},registerRequests:0,registerResponses:[],downloadRequests:0,downloadResponse:null};
   await ed.page.route(trialGateway+"/health",route=>fulfillUiJson(route,200,{ok:true,documentIssuanceModuleEnabled:true}));
   // Isolate the register read at first render: the live UI otherwise sends its production Firebase token to staging and receives TOKEN_INVALID.
   await ed.page.route(trialGateway+"/api/document-lifecycle/issued-register",async route=>{
@@ -318,6 +318,29 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    return fulfillUiJson(route,200,{
     ok:true,fileId:"ui-fixture-file-"+process.env.GITHUB_RUN_ID,
     sha256:uiFixture.pdfSha256,issuanceStatus:"ISSUED"
+   });
+  });
+  // The workspace verifies the archived PDF by downloading it after the
+  // attach response. Keep that read-back inside the same isolated TRIAL
+  // fixture; never send the browser's production Firebase token to staging.
+  await ed.page.route(trialGateway+"/api/document-lifecycle/download",async route=>{
+   if(await fulfillUiPreflight(route))return;
+   const body=route.request().postDataJSON();
+   uiFixture.downloadRequests++;
+   const expectedFileId="ui-fixture-file-"+process.env.GITHUB_RUN_ID;
+   if(String(body.documentId||"")!==uiFixture.documentId||String(body.fileId||"")!==expectedFileId){
+    uiFixture.downloadResponse={status:404,documentId:body.documentId||null,fileId:body.fileId||null};
+    return fulfillUiJson(route,404,{ok:false,code:"UI_FIXTURE_FILE_NOT_FOUND"});
+   }
+   uiFixture.downloadResponse={
+    status:200,documentId:uiFixture.documentId,fileId:expectedFileId,
+    fileName:"IRPA-UI-FIXTURE-"+process.env.GITHUB_RUN_ID+".pdf",
+    contentType:"application/pdf",base64:uiFixture.pdfBase64,sha256:uiFixture.pdfSha256
+   };
+   return fulfillUiJson(route,200,{
+    ok:true,documentId:uiFixture.documentId,fileId:expectedFileId,
+    fileName:uiFixture.downloadResponse.fileName,contentType:"application/pdf",
+    base64:uiFixture.pdfBase64,sha256:uiFixture.pdfSha256
    });
   });
   // Use the actual user-facing portal navigator. The source has no separate
@@ -388,6 +411,15 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   const uiPdf=Buffer.from(uiFixture.pdfBase64,"base64");
   expect(sha(uiPdf)).toBe(uiFixture.pdfSha256);
   await PDFDocument.load(uiPdf);
+  expect(uiFixture.downloadRequests,"the UI must read the archived PDF back exactly once").toBe(1);
+  expect(uiFixture.downloadResponse).toMatchObject({
+   status:200,documentId:uiId,fileId:"ui-fixture-file-"+process.env.GITHUB_RUN_ID,
+   contentType:"application/pdf",sha256:uiFixture.pdfSha256
+  });
+  const readBackBytes=Buffer.from(uiFixture.downloadResponse.base64,"base64");
+  expect(readBackBytes.length).toBeGreaterThan(0);
+  expect(sha(readBackBytes)).toBe(uiFixture.pdfSha256);
+  await PDFDocument.load(readBackBytes);
   expect(amountInWords(1000,"TZS")).toMatch(/one thousand/i);
   console.log("DOCUMENT_FORM_PDF_FIXTURE_RESULT="+JSON.stringify({
    documentType:uiFixture.issuePayload.documentType,
