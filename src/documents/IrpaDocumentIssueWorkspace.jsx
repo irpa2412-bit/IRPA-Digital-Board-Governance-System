@@ -176,10 +176,12 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   try{
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes);
-   downloadIssuedPdf(pdfBytes,pending.result.reference);
-   setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING"});
+   if(pending.spec.code==="CR"&&attachment.officialStampApplied!==true)throw new Error("Gateway did not confirm application of the official IRPA stamp; this Cash Receipt remains pending and is not reported as issued.");
+   const archived=await downloadLifecycleDocument(pending.result.documentId,attachment.fileId);
+   downloadIssuedPdf(archived.bytes,pending.result.reference);
+   setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING",officialStampApplied:attachment.officialStampApplied===true,reconciliationStatus:pending.result.reconciliationStatus||null});
    setPendingIssue(null);
-   setMessage("Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+pending.result.reference);
+   setMessage(pending.spec.code==="CR"?"Issued "+pending.result.reference+"; Gateway official stamp verified and applied. Independent reconciliation is pending.":"Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+pending.result.reference);
   }catch(err){setError(err?.message||"PDF archival failed. The allocated reference remains pending; retry the archive step.");}
   finally{setBusy(false);}
  };
@@ -275,8 +277,20 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
    const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
-   const result=await issueIrpaDocument(type,values,canaryDocumentId);
-   const pending={result,spec,fields:{...values}};
+   const fields={...values};
+   if(type==="CASH_RECEIPT"){
+    if(!cashReceiptEvidence?.documentId||!cashReceiptEvidence?.fileId||!cashReceiptEvidence?.sha256)throw new Error("Upload the mandatory supporting evidence before issuing a Cash Receipt.");
+    for(const key of ["payer","amount","paymentMethod","sourceReference","incomeCategory","purpose"])if(!String(fields[key]||"").trim())throw new Error("Complete the required Cash Receipt field: "+fieldLabel(key)+".");
+    if(fields.incomeCategory==="OTHER_NON_DONOR"&&!String(fields.otherIncomeExplanation||"").trim())throw new Error("Explain the other non-donor income source.");
+    fields.receivedBy=activeAuthority;
+    fields.evidenceDocumentId=cashReceiptEvidence.documentId;
+    fields.evidenceReference=cashReceiptEvidence.reference;
+    fields.evidenceSha256=cashReceiptEvidence.sha256;
+    fields.evidenceFileName=cashReceiptEvidence.fileName||fields.evidenceFileName;
+    fields.evidenceFileId=cashReceiptEvidence.fileId;
+   }
+   const result=await issueIrpaDocument(type,fields,canaryDocumentId);
+   const pending={result,spec,fields};
    setPendingIssue(pending);
    await archivePending(pending);
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
