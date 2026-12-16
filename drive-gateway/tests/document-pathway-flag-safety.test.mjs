@@ -182,5 +182,8 @@ test("Documents issuance is enabled only in production and deployment verifies a
  assert.match(workflow,/typeof h\.documentIssuanceModuleEnabled!=="boolean"/);
  assert.match(workflow,/documentIssuanceModuleEnabled===true/);
  assert.match(workflow,/DOCUMENT_ISSUANCE_MODULE_ENABLED:true/);
+ assert.match(workflow,/DOCUMENT_GOVERNANCE_ENFORCED:true/);
+ assert.match(workflow,/documentGovernanceEnforced===true/);
+ assert.equal(trigger.documentGovernanceEnforced,true);
  assert.match(lifecycle,/env\?\.DOCUMENT_ISSUANCE_MODULE_ENABLED!=="true"/);
 });
