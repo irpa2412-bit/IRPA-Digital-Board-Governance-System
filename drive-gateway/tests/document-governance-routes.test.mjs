@@ -90,6 +90,13 @@ test("ED requester auto-routes to the most senior available director and not to 
  assert.equal(result.status,201);assert.equal(result.body.autoAssigned,true);assert.equal(result.body.request.assigneeUid,"director-1");
  assert.notEqual(result.body.request.assigneeUid,"ed-1");
 });
+test("ED requester routing fails closed without verified director seniority and does not persist an orphan request",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","ed-2",{rights:{PAYMENT_VOUCHER:true}});
+ delete x.profiles["director-1"].seniorityRank;delete x.profiles["director-2"].seniorityRank;
+ const result=await x.call("/api/document-governance/requests","ed-2","Executive Director","POST",{documentType:"PAYMENT_VOUCHER",candidateUids:["director-1","director-2"]});
+ assert.equal(result.status,409);assert.equal(result.body.code,"ED_REQUEST_DIRECTOR_RANK_UNAVAILABLE");
+ assert.equal((await x.store.list("documentGovernanceRequests")).length,0);
+});
 test("withdrawal is blocked before 14 days and injectable clock permits reassignment after 14 days",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-3",{rights:{CASH_RECEIPT:true}});
  const created=await x.call("/api/document-governance/requests","employee-3","Programme Officer","POST",{documentType:"CASH_RECEIPT"});
