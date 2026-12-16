@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: document-governance-full-suite-${{ github.ref }}
+  group: document-governance-full-suite-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
