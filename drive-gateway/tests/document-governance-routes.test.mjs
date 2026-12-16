@@ -191,3 +191,11 @@ test("non-ED creators must select an eligible officer and non-approval document 
  const direct=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"GOODS_SERVICES_RECEIVED_NOTE",authorisingOfficerUid:"director-1"});
  assert.equal(direct.status,400);assert.equal(direct.body.code,"DOCUMENT_AUTHORIZATION_NOT_REQUIRED");
 });
+
+test("Executive Director Purchase Order requests auto-route only to an eligible PO authoriser",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","ed-1",{rights:{PURCHASE_ORDER:true}});
+ const created=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER"});
+ assert.equal(created.status,201);
+ assert.equal(created.body.request.assigneeUid,"director-1");
+ assert.equal(created.body.request.assigneeRole,"Director Internal Oversight");
+});
