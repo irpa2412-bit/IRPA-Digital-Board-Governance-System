@@ -534,11 +534,24 @@ test("Director of Finance and Administration can directly issue a fully evidence
   assert.ok(state.issueInput.fields.authorizedRoles.includes("Finance Officer"));
  });
  
-test("Finance authority cannot issue Procurement Portal forms",async()=>{
- const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer"},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/issue",{documentType:"PURCHASE_ORDER",fields:{date:"2026-12-14",supplier:"Supplier",items:"Items",amount:"10",currency:"TZS",deliveryTerms:"Delivery",approvedBy:"ED",requestForQuotationReference:"IRPA-RFQ-2026-000001"}}),env);
- assert.equal(response.status,403);
- assert.equal(state.writes.length,0);
+test("Purchase Order issuance accepts only Procurement, Finance or DIO authority at the Gateway",async()=>{
+ const fields={date:"2026-12-14",supplier:"Supplier",items:"Items",amount:"10",currency:"TZS",deliveryTerms:"Delivery",approvedBy:"Authorised Officer",requestForQuotationReference:"IRPA-RFQ-2026-000001"};
+ for(const authorityRole of ["Procurement Officer","Procurement Manager","Procurement Team Member","Director Procurement","Finance Personnel","Finance Manager","Accountant","Finance Officer","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]){
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"PURCHASE_ORDER",fields}),env);
+  assert.equal(response.status,404,authorityRole+" must pass release authorisation and reach linked-RFQ validation");
+  assert.match((await response.json()).error,/linked source document reference was not found/i);
+  assert.equal(state.writes.length,0);
+ }
+ for(const authorityRole of ["Executive Director","Board Secretary","Director Livestock","Director Human Resources","Director Operations"]){
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"PURCHASE_ORDER",fields}),env);
+  assert.equal(response.status,403,authorityRole+" must be denied before linked-document validation");
+  assert.equal((await response.json()).code,"DOCUMENT_ISSUE_FORBIDDEN");
+  assert.equal(state.writes.length,0);
+ }
 });
 test("Invoice requires both the matching Purchase Order and Delivery Note",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Finance Officer",linkedDocs:{
