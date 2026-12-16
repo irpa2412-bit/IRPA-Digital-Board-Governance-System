@@ -95,8 +95,24 @@ jobs:
                 echo "Matching production deployment succeeded: $workflow_name ($EXPECTED_COMMIT)."
                 return 0
               fi
-              if [ "$result" = "failure" ] || [ "$result" = "cancelled" ]; then
-                echo "::error::Production deployment $workflow_name concluded $result."
+              if [ "$result" = "failure" ]; then
+                echo "::error::Production deployment $workflow_name concluded failure."
+                return 1
+              fi
+              if [ "$result" = "cancelled" ]; then
+                # Accept cancellation only if another production deployment has
+                # already published this exact commit and live health proves it.
+                health_file="$(mktemp)"
+                health_status="$(curl --silent --show-error --max-time 10 \
+                  --output "$health_file" --write-out '%{http_code}' \
+                  https://irpa-google-drive-gateway.irpa-governance.workers.dev/health || true)"
+                if [ "$health_status" = "200" ] && EXPECTED_COMMIT="$EXPECTED_COMMIT" HEALTH_FILE="$health_file" node -e 'const h=JSON.parse(require("node:fs").readFileSync(process.env.HEALTH_FILE,"utf8")); process.exit(h.ok===true && h.environment!=="staging" && h.commit===process.env.EXPECTED_COMMIT ? 0 : 1);'; then
+                  rm -f "$health_file"
+                  echo "Cancelled deployment superseded by verified live production commit: $EXPECTED_COMMIT."
+                  return 0
+                fi
+                rm -f "$health_file"
+                echo "::error::Production deployment $workflow_name was cancelled and live health does not prove the exact target commit."
                 return 1
               fi
               sleep 10
