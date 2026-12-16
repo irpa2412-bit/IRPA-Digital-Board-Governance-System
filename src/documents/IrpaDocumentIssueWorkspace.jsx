@@ -32,7 +32,7 @@ const moneyField=new Set(["amount","estimatedAmount","taxAmount"]);
 const dateField=new Set(["date","closingDate","retirementDate","periodStart","periodEnd","requiredByDate","paymentDueDate"]);
 const multiField=new Set(["items","travelDates","inspection"]);
 const classificationOptions=["Public","Internal","Confidential","Restricted"];
-const cashReceiptHiddenFields=new Set(["evidenceDocumentId","evidenceReference","evidenceSha256","evidenceFileName"]);
+const cashReceiptHiddenFields=new Set(["evidenceDocumentId","evidenceReference","evidenceSha256","evidenceFileName","evidenceFileId"]);
 const cashReceiptPaymentMethods=["Cash","Bank transfer","Mobile money","Cheque","Other"];
 const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":key==="classification"?"Internal":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
 
@@ -324,7 +324,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     if(type==="CASH_RECEIPT"&&!issueValues.evidenceDocumentId){
      if(!cashReceiptEvidence)throw new Error("Attach supporting evidence before issuing this Cash Receipt.");
      const evidence=await uploadLifecycleDocument({file:cashReceiptEvidence,title:"Cash Receipt supporting evidence",documentType:"CASH_RECEIPT_EVIDENCE",archiveCategory:"Finance Documents",classification:"Confidential"});
-     issueValues={...issueValues,evidenceDocumentId:evidence.documentId,evidenceReference:evidence.reference,evidenceSha256:evidence.sha256,evidenceFileName:evidence.fileName||cashReceiptEvidence.name};
+     issueValues={...issueValues,evidenceDocumentId:evidence.documentId,evidenceReference:evidence.reference,evidenceSha256:evidence.sha256,evidenceFileName:evidence.fileName||cashReceiptEvidence.name,evidenceFileId:evidence.fileId};
      setValues(issueValues);
     }
     const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
