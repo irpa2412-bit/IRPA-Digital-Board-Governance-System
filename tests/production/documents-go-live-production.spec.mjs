@@ -12,10 +12,10 @@ const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
 const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
 const apiIssuedTypes=Object.freeze([
  "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
- "INVOICE","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
+ "INVOICE","DONOR_INVOICE","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","CASH_RECEIPT","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
  "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"
 ]);
-const documentCheckAccounting=Object.freeze({registered:13,apiIssued:12,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:13});
+const documentCheckAccounting=Object.freeze({registered:14,apiIssued:13,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14});
 
 
 async function logPageDiagnostics(page,label){
@@ -156,8 +156,8 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
  return Buffer.from(await pdf.save());
 }
 
-test("production E2E: 12 issued document types plus Document Register, role access, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
- expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(13);
+test("production E2E: 13 issued document types plus Document Register, role access, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
+ expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(14);
  const ed=await signIn(browser,request,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director","Executive Director");
  const edFailureEvidence=attachFailureDiagnostics(ed.page);
  const board=await signIn(browser,request,process.env.IRPA_E2E_BOARD_SECRETARY_EMAIL,process.env.IRPA_E2E_BOARD_SECRETARY_PASSWORD,"board-secretary","Board Secretary");
@@ -363,7 +363,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   expect(register.status,JSON.stringify(register.body)).toBe(200);
   for(const type of types)expect(register.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);
   expect(register.body.documents.filter(row=>types.some(type=>row.documentId===canaryId(type)))).toHaveLength(types.length);
-  console.log("ISSUED_REGISTER_RESULT="+JSON.stringify({status:register.status,count:register.body.documents.length,all12DocumentTypesPresent:true}));
+  console.log("ISSUED_REGISTER_RESULT="+JSON.stringify({status:register.status,count:register.body.documents.length,all13DocumentTypesPresent:true}));
 
   const boardRegister=await post(request,"/api/document-lifecycle/issued-register",board.token,boardSession,{});
   expect(boardRegister.status,JSON.stringify(boardRegister.body)).toBe(200);
@@ -471,7 +471,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   await expect(edRegisterTable).toContainText(references.CASH_RECEIPT);
   await search.fill("");
   for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
-  console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all12TypesPresent:true,registerSeparateFromIssueForm:true,documentRegisterNotIssuable:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
+  console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all13TypesPresent:true,registerSeparateFromIssueForm:true,documentRegisterNotIssuable:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
 
   // Exercise the real deep link on a fresh document load, not replaceState +
   // a synthetic portal event. The query parameter must remain before the hash.
@@ -529,7 +529,7 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   console.log("BOARD_SECRETARY_READ_ONLY_RESULT="+JSON.stringify({registerStatus:boardRegister.status,canRead:true,voidStatus:boardVoid.status,voidDenied:boardVoid.status===403}));
 
   const cashId=canaryId("CASH_RECEIPT");
-  const stampTargets=[cashId]; // One representative issued PDF exercises the complete ED stamp/restore lifecycle; all 12 types are independently issued, archived, downloaded and verified above.
+  const stampTargets=[cashId]; // One representative issued PDF exercises the complete ED stamp/restore lifecycle; all 13 types are independently issued, archived, downloaded and verified above.
   for(const documentId of stampTargets){
    const original=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
    expect(original.status,JSON.stringify(original.body)).toBe(200);
