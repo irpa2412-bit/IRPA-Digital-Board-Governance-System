@@ -50,12 +50,12 @@ async function persist(store,record,actor,action){
  const {id:_id,_v:_version,...patch}=record;
  await store.update("documentGovernanceRequests",record.id,patch,{ifVersion:nextVersion});
  const priorAudit=Array.isArray(previous.audit)?previous.audit:[];
- for(const item of (record.audit||[]).slice(priorAudit.length))await store.create("documentGovernanceAudit",item.id,{...item,recordOrigin:"PRODUCTION"});
+ for(const item of (record.audit||[]).slice(priorAudit.length))await store.create(record.testRunId?"documentGovernanceCanaryAudit":"documentGovernanceAudit",item.id,{...item,recordOrigin:record.testRunId?"TRIAL":"PRODUCTION",testRunId:record.testRunId||null});
  return record;
 }
 async function createRecord(store,record){
  await store.create("documentGovernanceRequests",record.id,record);
- const first=record.audit?.[0];if(first)await store.create("documentGovernanceAudit",first.id,{...first,recordOrigin:"PRODUCTION"});
+ const first=record.audit?.[0];if(first)await store.create(record.testRunId?"documentGovernanceCanaryAudit":"documentGovernanceAudit",first.id,{...first,recordOrigin:record.testRunId?"TRIAL":"PRODUCTION",testRunId:record.testRunId||null});
  return record;
 }
 export function governanceEnforced(env){return String(env?.DOCUMENT_GOVERNANCE_ENFORCED||"").toLowerCase()==="true";}
@@ -87,18 +87,26 @@ export function createDocumentGovernanceRouter(deps){
    if(pathname==="/api/document-governance/rights"&&request.method==="PUT"){
     if(!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Only the Executive Director or administrator may edit employee request rights.","RIGHTS_FORBIDDEN");
     const target=clean(body.uid);if(!idOk(target))fail(400,"A valid employee UID is required.","INVALID_UID");
+    const testRunId=clean(body.testRunId);
+    if(testRunId){if(!/^\d{1,20}$/.test(testRunId))fail(400,"Invalid canary run identifier.","INVALID_CANARY_RUN");const fixture=await profileForUid(target,env,deps);if(fixture?.profile?.fixtureRunId!==testRunId||fixture?.profile?.fixture!==true)fail(403,"Canary request rights may only be set for identities created by this test run.","CANARY_IDENTITY_MISMATCH");}
     const rights=body.rights&&typeof body.rights==="object"&&!Array.isArray(body.rights)?body.rights:{};
     const allowed=new Set([...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier3]);
     const normalized=Object.fromEntries(Object.entries(rights).filter(([type,value])=>allowed.has(type)&&value===true));
     const current=await store.get("documentRequestRights",target);
-    if(current)await store.update("documentRequestRights",target,{rights:normalized,updatedByUid:actor.uid,updatedAt:new Date().toISOString()},{ifVersion:current._v});
-    else await store.create("documentRequestRights",target,{rights:normalized,updatedByUid:actor.uid,updatedAt:new Date().toISOString()});
+    if(current&&current.testRunId&&current.testRunId!==testRunId)fail(409,"Existing employee request rights are not a run-scoped canary record.","CANARY_RIGHTS_CONFLICT");
+    const value={rights:normalized,updatedByUid:actor.uid,updatedAt:new Date().toISOString(),...(testRunId?{testRunId}: {})};
+    if(current)await store.update("documentRequestRights",target,value,{ifVersion:current._v});
+    else await store.create("documentRequestRights",target,value);
     return json(200,{ok:true,uid:target,rights:normalized});
    }
    if(pathname==="/api/document-governance/requests"&&request.method==="POST"){
+    const testRunId=clean(body.testRunId);
+    if(testRunId){if(!/^\d{1,20}$/.test(testRunId))fail(400,"Invalid canary run identifier.","INVALID_CANARY_RUN");const fixture=await profileForUid(actor.uid,env,deps);if(fixture?.profile?.fixtureRunId!==testRunId||fixture?.profile?.fixture!==true)fail(403,"Canary requests require a run-scoped fixture identity.","CANARY_IDENTITY_MISMATCH");}
     const rights=await store.get("documentRequestRights",actor.uid);
+    if(testRunId&&rights?.testRunId!==testRunId)fail(403,"No request rights are configured for this canary run.","DOCUMENT_REQUEST_FORBIDDEN");
     const profile={active:true,documentRequestRights:rights?.rights||{}};
-    const record=createDocumentRequest({id:crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{},clock:routeClock(deps)});
+    const record=createDocumentRequest({id:testRunId?"DOC-GOV-CANARY-"+testRunId+"-"+crypto.randomUUID():crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{},clock:routeClock(deps)});
+    if(testRunId)record.testRunId=testRunId;
     await createRecord(store,record);
     const candidates=[];
     for(const candidateUid of (Array.isArray(body.candidateUids)?body.candidateUids:[]).slice(0,30)){
@@ -117,6 +125,16 @@ export function createDocumentGovernanceRouter(deps){
      return json(201,{ok:true,request:assigned,autoAssigned:true});
     }
     return json(201,{ok:true,request:record,autoAssigned:false});
+   }
+   if(pathname==="/api/document-governance/canary-cleanup"&&request.method==="POST"){
+    if(!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Executive Director authority is required for canary cleanup.","CANARY_CLEANUP_FORBIDDEN");
+    const runId=clean(body.testRunId);if(!/^\d{1,20}$/.test(runId))fail(400,"A valid run identifier is required.","INVALID_CANARY_RUN");
+    const fixture=await profileForUid(actor.uid,env,deps);if(fixture?.profile?.fixtureRunId!==runId||fixture?.profile?.fixture!==true)fail(403,"Canary cleanup is restricted to the creating test run.","CANARY_CLEANUP_FORBIDDEN");
+    const requests=await store.list("documentGovernanceRequests"),audits=await store.list("documentGovernanceCanaryAudit"),rightsRecords=await store.list("documentRequestRights");
+    for(const item of requests.filter(r=>r.testRunId===runId))await store.delete("documentGovernanceRequests",item.id);
+    for(const item of audits.filter(r=>r.testRunId===runId))await store.delete("documentGovernanceCanaryAudit",item.id);
+    for(const item of rightsRecords.filter(r=>r.testRunId===runId))await store.delete("documentRequestRights",item.id);
+    return json(200,{ok:true,cleanedRequests:requests.filter(r=>r.testRunId===runId).length,cleanedAuditEvents:audits.filter(r=>r.testRunId===runId).length,cleanedRights:rightsRecords.filter(r=>r.testRunId===runId).length});
    }
    if(pathname==="/api/document-governance/my-tasks"&&request.method==="GET"){
     const records=await store.list("documentGovernanceRequests");
