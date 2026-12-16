@@ -181,11 +181,18 @@ test("production E2E: 12 issued document types plus Document Register, role acce
  const created=[];
  try{
   const healthResponse=await request.get(GATEWAY_URL+"/health");
-  const health=await healthResponse.json();expect(health.documentGovernanceEnforced).toBe(false);
+  const health=await healthResponse.json();
+  const governanceEnforced=health.documentGovernanceEnforced===true;
   const testRunId=RUN,requesterProfileUid="zz-document-e2e-"+RUN+"-governance-requester",secondDirectorProfileUid="zz-document-e2e-"+RUN+"-second-director",edProfileUid="zz-document-e2e-"+RUN+"-ed";
   for(const uid of [requesterProfileUid,edProfileUid]){
-   const rights=await put(request,"/api/document-governance/rights",ed.token,edSession,{uid,testRunId,rights:{PAYMENT_VOUCHER:true,INVOICE:true,CASH_RECEIPT:true,PURCHASE_ORDER:true}});
+   const rights=await put(request,"/api/document-governance/rights",ed.token,edSession,{uid,testRunId,rights:{PAYMENT_VOUCHER:true,PURCHASE_ORDER:true,EXPENSE_CLAIM_TRAVEL_AUTHORISATION:true,PETTY_CASH_IMPREST_VOUCHER:true,PROCUREMENT_REQUEST:true,DONOR_FINANCIAL_REPORT:true,DONOR_INVOICE_FUND_REQUEST:true,REQUEST_FOR_QUOTATION:true,CASH_RECEIPT:true,INVOICE:true}});
    expect(rights.status,JSON.stringify(rights.body)).toBe(200);
+  }
+  for(const [type,tag] of [["PAYMENT_VOUCHER","UNAPPROVED-T1"],["INVOICE","UNAPPROVED-T2"]]){
+   const unapprovedId=canaryId("GOVERNANCE-"+tag);
+   const unapproved=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{documentType:type,fields:valuesFor(type,{}),canaryDocumentId:unapprovedId});
+   if(governanceEnforced){expect(unapproved.status,JSON.stringify(unapproved.body)).toBe(409);expect(unapproved.body.code).toBe("DOCUMENT_REQUEST_APPROVAL_REQUIRED");}
+   else{expect(unapproved.status,JSON.stringify(unapproved.body)).toBe(201);created.push(unapprovedId);}
   }
   const requestResult=await post(request,"/api/document-governance/requests",governanceRequester.token,requesterSession,{documentType:"PAYMENT_VOUCHER",testRunId});
   expect(requestResult.status,JSON.stringify(requestResult.body)).toBe(201);
@@ -254,8 +261,18 @@ test("production E2E: 12 issued document types plus Document Register, role acce
   for(const type of types){
    const id=canaryId(type);
    const fields=valuesFor(type,references);
+   let governanceRequestId="";
+   const tierOneOrTwo=["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PROCUREMENT_REQUEST","DONOR_FINANCIAL_REPORT","DONOR_INVOICE_FUND_REQUEST","REQUEST_FOR_QUOTATION","CASH_RECEIPT","INVOICE"].includes(type);
+   if(tierOneOrTwo){
+    const governanceRequest=await post(request,"/api/document-governance/requests",ed.token,edSession,{documentType:type,testRunId,candidateUids:[secondDirectorProfileUid],details:{description:"Approved request linked to production issue E2E."}});
+    expect(governanceRequest.status,JSON.stringify(governanceRequest.body)).toBe(201);
+    expect(governanceRequest.body.autoAssigned).toBe(true);
+    const taskApproval=await post(request,"/api/document-governance/requests/"+governanceRequest.body.request.id+"/approve",secondDirector.token,secondDirectorSession,{});
+    expect(taskApproval.status,JSON.stringify(taskApproval.body)).toBe(200);
+    governanceRequestId=governanceRequest.body.request.id;
+   }
    const issued=await post(request,"/api/document-lifecycle/issue",ed.token,edSession,{
-    documentType:type,fields,canaryDocumentId:id
+    documentType:type,fields,canaryDocumentId:id,...(governanceRequestId?{governanceRequestId}:{})
    });
    expect(issued.status,JSON.stringify(issued.body)).toBe(201);
    expect(issued.body.documentId).toBe(id);
