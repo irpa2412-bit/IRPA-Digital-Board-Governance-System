@@ -120,7 +120,7 @@ const documentGovernanceRouter = createDocumentGovernanceRouter({
   getFirestoreAdminAccessToken,
   getFirestoreDocument,
   firestoreDocumentToPlain,
-  sendNotification: (env,message) => sendWithRetry(() => smtpSend(env,message))
+  sendNotification: (env,message) => smtpSend(env,message)
 });
 
 const documentLifecycleRouter = createDocumentLifecycleRouter({
