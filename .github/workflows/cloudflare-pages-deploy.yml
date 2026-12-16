@@ -82,9 +82,9 @@ jobs:
           # exact same-commit all-users deployment. Otherwise verify the live production
           # Gateway is healthy and already satisfies the all-users release contract.
           if [[ "$EVENT_BEFORE" =~ ^[0-9a-f]{40}$ ]]; then
-            changed_paths="$(git diff --name-only "$EVENT_BEFORE" "$GIT_SHA" -- drive-gateway config/documents-pathway-release.json .github/workflows/cloudflare-gateway-deploy.yml)"
+            changed_paths="$(git diff --name-only "$EVENT_BEFORE" "$GIT_SHA" -- drive-gateway/src drive-gateway/wrangler.toml drive-gateway/package.json drive-gateway/package-lock.json config/documents-pathway-release.json)"
           elif git rev-parse -q --verify 'HEAD^' >/dev/null; then
-            changed_paths="$(git diff --name-only HEAD^ HEAD -- drive-gateway config/documents-pathway-release.json .github/workflows/cloudflare-gateway-deploy.yml)"
+            changed_paths="$(git diff --name-only HEAD^ HEAD -- drive-gateway/src drive-gateway/wrangler.toml drive-gateway/package.json drive-gateway/package-lock.json config/documents-pathway-release.json)"
           else
             changed_paths="unknown"
           fi
@@ -382,7 +382,7 @@ jobs:
           test "$restored_build" = "$PREVIOUS_FRONTEND_BUILD_COMMIT" || { echo "FAIL: frontend rollback restored build $restored_build, expected $PREVIOUS_FRONTEND_BUILD_COMMIT." >&2; exit 1; }
           node -e 'const h=require(process.argv[1]);if(h.ok!==true||h.service!=="IRPA-DBGS frontend static assets")process.exit(1);console.log("PASS: frontend rollback restored the previous V2-disabled build and healthy Worker.");' "$RUNNER_TEMP/frontend-rollback-health.json"
       - name: Disable Gateway V2 if any frontend release gate fails
-        if: failure()
+        if: failure() && steps.gateway-preflight.outputs.gateway_changed == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -391,6 +391,7 @@ jobs:
         run: |
           set -euo pipefail
           cd drive-gateway
+          npm ci
           npx --yes wrangler deploy --keep-vars --config wrangler.toml --name irpa-google-drive-gateway \
             --var "GIT_SHA:$GIT_SHA" --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:false" --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"
