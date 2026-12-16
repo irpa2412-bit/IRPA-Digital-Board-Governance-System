@@ -108,24 +108,26 @@ export function createDocumentGovernanceRouter(deps){
     const rights=await store.get("documentRequestRights",actor.uid);
     if(testRunId&&rights?.testRunId!==testRunId)fail(403,"No request rights are configured for this canary run.","DOCUMENT_REQUEST_FORBIDDEN");
     const profile={active:true,documentRequestRights:rights?.rights||{}};
-    const record=createDocumentRequest({id:testRunId?"DOC-GOV-CANARY-"+testRunId+"-"+crypto.randomUUID():crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{},clock:routeClock(deps)});
-    if(testRunId)record.testRunId=testRunId;
-    await createRecord(store,record);
-    const candidates=[];
-    for(const candidateUid of (Array.isArray(body.candidateUids)?body.candidateUids:[]).slice(0,30)){
-     if(!idOk(candidateUid))continue;const candidate=await profileForUid(candidateUid,env,deps);
-     if(candidate?.active&&!boardSecretary(candidate.authorityRole)&&candidate.authorityRole.toLowerCase().includes("director")){
-      candidates.push({...candidate,authorised:true});
-     }
-    }
+    let selectedDirector=null;
     if(edRole(actor.authorityRole)){
+     const candidates=[];
+     for(const candidateUid of (Array.isArray(body.candidateUids)?body.candidateUids:[]).slice(0,30)){
+      if(!idOk(candidateUid))continue;const candidate=await profileForUid(candidateUid,env,deps);
+      if(candidate?.active&&!boardSecretary(candidate.authorityRole)&&candidate.authorityRole.toLowerCase().includes("director"))candidates.push({...candidate,authorised:true});
+     }
      if(!candidates.length)fail(409,"No second-most-senior available director could be verified.","ED_REQUEST_NO_ASSIGNEE");
      if(candidates.some(candidate=>candidate.seniorityRank>=9999))fail(409,"Official seniority rank is missing for one or more available directors; refusing to guess the ED-requester route.","ED_REQUEST_DIRECTOR_RANK_UNAVAILABLE");
      candidates.sort((a,b)=>a.seniorityRank-b.seniorityRank);
-     const selected=candidates[0];
-     const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selected,clock:routeClock(deps)});
+     if(candidates.length>1&&candidates[0].seniorityRank===candidates[1].seniorityRank)fail(409,"Available directors have an ambiguous seniority tie; refusing to guess the ED-requester route.","ED_REQUEST_DIRECTOR_RANK_AMBIGUOUS");
+     selectedDirector=candidates[0];
+    }
+    const record=createDocumentRequest({id:testRunId?"DOC-GOV-CANARY-"+testRunId+"-"+crypto.randomUUID():crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{},clock:routeClock(deps)});
+    if(testRunId)record.testRunId=testRunId;
+    await createRecord(store,record);
+    if(selectedDirector){
+     const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selectedDirector,clock:routeClock(deps)});
      await persist(store,assigned);
-     const targetEmail=selected.profile?.emailAddress||selected.profile?.email;
+     const targetEmail=selectedDirector.profile?.emailAddress||selectedDirector.profile?.email;
      if(targetEmail&&deps.sendNotification&&!record.testRunId)await deps.sendNotification(env,{to:targetEmail,subject:"IRPA Document Governance task assigned",text:"A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+"."});
      return json(201,{ok:true,request:assigned,autoAssigned:true});
     }
