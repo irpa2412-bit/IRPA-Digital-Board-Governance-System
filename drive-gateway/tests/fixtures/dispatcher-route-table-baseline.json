@@ -54,5 +54,6 @@
   "        if (pathname === \"/api/esign/cleanup\" && request.method === \"POST\") {",
   "          if(request.method===\"GET\"&&emailRouteUrl.pathname===\"/api/sign/email/open\"){",
   "          if(request.method===\"POST\"&&emailRouteUrl.pathname===\"/api/sign/email/session\"){",
-  "          if(request.method===\"GET\"&&emailRouteUrl.pathname===\"/api/sign/email/pdf\"){"
+  "          if(request.method===\"GET\"&&emailRouteUrl.pathname===\"/api/sign/email/pdf\"){",
+  "      if (pathname.startsWith(\"/api/document-governance/\")) {"
 ]
