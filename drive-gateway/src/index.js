@@ -39,7 +39,8 @@ import { normalizeGatewayAuthority, gatewayAuthorityCandidates, resolveGatewayAu
 import { signatureDraftOwnershipAllowed, validateSignatureDraftRecipients } from "./signatureDraftPolicy.mjs";
 import { runCleanup } from "./upload.mjs";
 import { createDocumentLifecycleRouter } from "./documentLifecycle.mjs";
-import { createDocumentGovernanceRouter } from "./documentGovernanceRouter.mjs";
+import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRouter.mjs";
+import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { createSharedDocumentPathway } from "./sharedDocumentPathway.mjs";
 import { documentPathwayFlags } from "./documentPathwayFlags.mjs";
 import { resolveActivatedIdentity } from "./identityResolver.mjs";
@@ -108,17 +109,21 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
 }
 
 const documentGovernanceRouter = createDocumentGovernanceRouter({
-  authenticateFirebaseRequest, resolveActivatedIdentity, getFirestoreAdminAccessToken,
-  getFirestoreDocument, getInstitutionalProfileForUser, getFirestoreDocumentsByEmail,
+  authenticateFirebaseRequest,
+  readAccessAuthoritySession,
+  verifyAuthority: async (env,claims,authorityRole) => ({
+    verified:true,
+    authority:await verifyGatewaySigningAuthority(env,{
+      uid:String(claims?.user_id||claims?.uid||""),
+      email:String(claims?.email||""),
+      token:claims?.token
+    },authorityRole)
+  }),
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
   firestoreDocumentToPlain,
-  resolveGovernanceActor: (resolved, claims) => {
-    const employee = firestoreDocumentToPlain(resolved.employeeRecord) || {};
-    const member = firestoreDocumentToPlain(resolved.memberRecord) || {};
-    const admin = firestoreDocumentToPlain(resolved.adminRecord) || {};
-    const profile = employee.uid ? employee : member.uid ? member : admin;
-    return { uid:String(claims?.user_id || claims?.uid || ""), authorityRole:String(profile.authorityRole || profile.position || profile.role || "Employee") };
-  },
-  json, corsHeaders
+  sendNotification:(env,message)=>smtpSend(env,message)
 });
 
 const documentLifecycleRouter = createDocumentLifecycleRouter({
@@ -133,6 +138,8 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   },
   fetch: (...args) => fetch(...args),
   getFirestoreAdminAccessToken: env => getFirestoreAdminAccessToken(env),
+  assertGovernanceIssue: (env,input) => assertGovernanceIssue({...input,env,store:createCloudflareGovernanceStore(env)}),
+  markGovernanceIssued: (env,input) => markGovernanceIssued({...input,env,store:createCloudflareGovernanceStore(env)}),
   issueIrpaDocument: (env,input) => issueIrpaDocumentTransaction(env,input),
   verifyIrpaDocument: (env,token) => verifyIrpaDocumentToken(env,token),
   findIrpaDocumentByReference: (env,reference) => findIrpaDocumentByReference(env,reference),
@@ -929,7 +936,8 @@ export default {
           documentPathwayV2Enabled: documentPathwayFlags(env).enabled,
           documentPathwayV2CanaryCount: documentPathwayFlags(env).canaryCount,
           documentPathwayV2Mode: documentPathwayFlags(env).mode,
-          documentIssuanceModuleEnabled: env.DOCUMENT_ISSUANCE_MODULE_ENABLED === "true"
+          documentIssuanceModuleEnabled: env.DOCUMENT_ISSUANCE_MODULE_ENABLED === "true",
+          documentGovernanceEnforced: env.DOCUMENT_GOVERNANCE_ENFORCED === "true"
         };
         if (env.IRPA_ENVIRONMENT === "staging") {
           health.environment = "staging";
