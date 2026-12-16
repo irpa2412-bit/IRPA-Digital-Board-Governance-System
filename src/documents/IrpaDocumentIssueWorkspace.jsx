@@ -89,7 +89,7 @@ function downloadIssuedPdf(bytes,reference){
 
 export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [activeAuthority]=useState(()=>{try{return String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").trim()}catch{return ""}});
- const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key,spec])=>key!=="DOCUMENT_REGISTER"&&(!portal||spec.portal===portal)),[portal]);
+ const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key])=>key!=="DOCUMENT_REGISTER"),[]);
  const isExecutiveDirector=activeAuthority==="Executive Director";
 
  const financeRoles=["Finance Personnel","Finance Manager","Accountant","Finance Officer","Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"];
@@ -104,7 +104,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
- const [moduleEnabled,setModuleEnabled]=useState(false);
+ const [moduleEnabled,setModuleEnabled]=useState(false),[moduleStatusError,setModuleStatusError]=useState("");
  useEffect(()=>{
   if(moduleEnabled)return;
   let active=true,attempts=0,retryTimer=null;
@@ -112,7 +112,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    let environment="";
    try{environment=window.sessionStorage.getItem("irpaDataEnvironment")||""}catch{}
    if(!environment)return;
-   getDocumentIssuanceModuleStatus().then(enabled=>{if(active&&enabled)setModuleEnabled(true)}).catch(()=>{});
+   getDocumentIssuanceModuleStatus().then(enabled=>{if(active){setModuleEnabled(enabled);setModuleStatusError(enabled?"":"The Gateway reports that document issuance is disabled.")}}).catch(error=>{if(active)setModuleStatusError(error?.message||"The Gateway health check could not be completed.");});
   };
   // Initial route loads can mount this lazy workspace just before the data
   // gate writes the selected environment. Listen for the gate event and also
@@ -216,7 +216,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    await archivePending(pending);
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
  };
- if(!moduleEnabled||(!canIssueDocuments&&!canViewRegister))return null;
+ if(!moduleEnabled)return <section className="panel" role="status"><h3>Documents Gateway status unavailable</h3><p>Document forms are not enabled until the production Gateway confirms the issuance module is active. {moduleStatusError}</p><p>Selected record environment: {(()=>{try{return window.sessionStorage.getItem("irpaDataEnvironment")||"not selected"}catch{return "unavailable"}})()}</p><button type="button" onClick={()=>{setModuleStatusError("Checking Gateway health…");getDocumentIssuanceModuleStatus().then(enabled=>{setModuleEnabled(enabled);setModuleStatusError(enabled?"":"The Gateway reports that document issuance is disabled.")}).catch(error=>setModuleStatusError(error?.message||"Gateway health check failed."));}}>Retry Gateway check</button></section>;\n if(!canIssueDocuments&&!canViewRegister)return <section className="panel"><h3>No document forms available</h3><p>Your current verified access authority has no create permission for the registered document types. Ask the system administrator to review your per-type document request rights.</p></section>;
  if(requestedHashType&&requestedHashType!=="DOCUMENT_REGISTER"&&IRPA_DOCUMENT_TYPES[requestedHashType]&&!availableEntries.some(([key])=>key===requestedHashType))return <section className="panel" role="alert"><h3>Document access not authorised</h3><p>Your current verified IRPA access authority does not permit issuing this document type. The direct link is valid, but access remains governed by the document type policy.</p></section>;
  const registerPanel=canViewRegister?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">{isBoardSecretary?"BOARD SECRETARY · GOVERNANCE REGISTER":"EXECUTIVE DIRECTOR · ISSUED DOCUMENT CONTROL"}</span>
