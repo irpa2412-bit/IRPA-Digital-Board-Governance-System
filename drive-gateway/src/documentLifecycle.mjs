@@ -564,6 +564,7 @@ export function createDocumentLifecycleRouter(deps) {
           const authoritySession=typeof deps.getDocumentAuthoritySession==="function"
             ?await deps.getDocumentAuthoritySession({request,env,identity}):null;
           cashReceiptEvidenceAuthorityRole=clean(authoritySession?.authorityRole);
+       fix/cash-receipt-evidence-finance-canary-20261216
           const issuerAuthority=IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(cashReceiptEvidenceAuthorityRole);
           if(!issuerAuthority&&cashReceiptEvidenceAuthorityRole!=="Finance Officer")
             return deps.json({ok:false,error:"A verified Finance Officer or authorised Cash Receipt issuer authority session is required to upload Cash Receipt evidence.",code:"CASH_RECEIPT_EVIDENCE_AUTHORITY_REQUIRED"},403,deps.corsHeaders(request));
@@ -582,6 +583,14 @@ export function createDocumentLifecycleRouter(deps) {
               return deps.json({ok:false,error:"The selected Finance Officer authority could not be verified.",code:"CASH_RECEIPT_EVIDENCE_AUTHORITY_REQUIRED"},403,deps.corsHeaders(request));
             }
           }
+
+          if(!IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(cashReceiptEvidenceAuthorityRole))
+            return deps.json({ok:false,error:"A verified Executive Director, Director of Internal Oversight, or Director of Finance & Administration authority session is required to upload Cash Receipt evidence.",code:"CASH_RECEIPT_EVIDENCE_AUTHORITY_REQUIRED"},403,deps.corsHeaders(request));
+          const authorityDenied=await requireDocumentAuthority(cashReceiptEvidenceAuthorityRole,"ISSUE","CASH_RECEIPT");
+          if(authorityDenied)return authorityDenied;
+          // The verified Cash Receipt issuer allowlist is an explicit, type-scoped delegation to file supporting evidence in Finance Documents. Do not grant this role mapping to ordinary Finance-category uploads.
+          uploadIdentity={...identity,roles:[...new Set([...(identity.roles||[]),cashReceiptEvidenceAuthorityRole,"finance"])]};
+       main
         }
         // Evidence storage is a Finance-category document upload, not the act
         // of issuing a Cash Receipt. Finance category authorization remains
