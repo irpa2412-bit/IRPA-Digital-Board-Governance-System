@@ -188,13 +188,13 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   catch(err){setCashReceiptQueueError(err?.message||"Cash Receipt reconciliation failed.");}
   finally{setCashReceiptActionBusy("");}
  };
- const downloadCashReceiptEvidence=async row=>{
+ const downloadCashReceiptFile=async(documentId,fileId,fallbackName,errorLabel)=>{
   try{
-   const result=await downloadLifecycleDocument(row.evidenceDocumentId,row.evidenceFileId);
+   const result=await downloadLifecycleDocument(documentId,fileId);
    const blob=new Blob([result.bytes],{type:result.contentType||"application/octet-stream"});
    const url=URL.createObjectURL(blob),anchor=document.createElement("a");
-   anchor.href=url;anchor.download=result.fileName||row.evidenceFileName||"cash-receipt-evidence";document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
-  }catch(err){setCashReceiptQueueError(err?.message||"The Cash Receipt evidence could not be downloaded.");}
+   anchor.href=url;anchor.download=result.fileName||fallbackName||"cash-receipt-file";document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+  }catch(err){setCashReceiptQueueError(err?.message||errorLabel);}
  };
  const cashReceiptReconciliationPanel=canReconcileCashReceipts?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">INDEPENDENT FINANCE CONTROL</span>
@@ -205,7 +205,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    <strong>{row.reference} · {row.payer}</strong>
    <p>{row.incomeCategory} · {row.amount} {row.currency} · Source: {row.sourceReference}</p>
    <p>Issued by: {row.issuerAuthorityRole||"Verified director"} · Evidence: {row.evidenceReference||row.evidenceFileName||"Attached"}</p>
-   <div className="form-actions"><button type="button" className="secondary-button" disabled={cashReceiptActionBusy===row.documentId} onClick={()=>downloadCashReceiptEvidence(row)}>Download evidence</button></div>
+   <div className="form-actions"><button type="button" className="secondary-button" disabled={cashReceiptActionBusy===row.documentId} onClick={()=>downloadCashReceiptFile(row.documentId,row.fileId,row.fileName,"The stamped Cash Receipt could not be downloaded.")}>Download stamped receipt</button><button type="button" className="secondary-button" disabled={cashReceiptActionBusy===row.documentId} onClick={()=>downloadCashReceiptFile(row.evidenceDocumentId,row.evidenceFileId,row.evidenceFileName,"The Cash Receipt evidence could not be downloaded.")}>Download evidence</button></div>
    <div className="form-field"><label>Reconciliation note</label><textarea rows={2} value={cashReceiptReconcileNotes[row.documentId]||""} onChange={event=>setCashReceiptReconcileNotes(old=>({...old,[row.documentId]:event.target.value}))} placeholder="Record the reconciliation check and any variance."/></div>
    <button type="button" disabled={Boolean(cashReceiptActionBusy)||!String(cashReceiptReconcileNotes[row.documentId]||"").trim()} onClick={()=>reconcileCashReceipt(row)}>{cashReceiptActionBusy===row.documentId?"Reconciling…":"Confirm reconciliation"}</button>
   </article>)}
