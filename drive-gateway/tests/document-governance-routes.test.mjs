@@ -105,7 +105,6 @@ test("ED requester remains visible but disabled in authoriser choices and auto-r
  assert.ok(edChoice,"the ED remains in the authoriser list for their own request");
  assert.equal(edChoice.selectable,false);
  assert.equal(edChoice.selectionDisabledReason,"REQUESTER_CANNOT_APPROVE_OWN_REQUEST");
- await x.store.create("documentRequestRights","ed-1",{rights:{PURCHASE_ORDER:true}});
  const selfAttempt=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER",authorisingOfficerUid:"ed-1"});
  assert.equal(selfAttempt.status,403);
  assert.equal(selfAttempt.body.code,"INVALID_DOCUMENT_AUTHORISER");
