@@ -6,6 +6,7 @@ const fixture = {
   password: "FixtureOnly-Authority-2026!"
 };
 const issued = [];
+let healthRequests = 0;
 const pdfBytes = Buffer.from("%PDF-1.4\nIRPA isolated fixture PDF\n%%EOF", "utf8");
 
 async function signInAsExecutiveDirector(page) {
@@ -31,15 +32,21 @@ async function signInAsExecutiveDirector(page) {
   });
   await page.locator(".sidebar").getByRole("button", { name: /Finance Portal|Finance Portfolio/ }).first().click();
   await expect(page.locator(".topbar h2")).toContainText(/Finance/, { timeout: 30000 });
+  await page.evaluate(() => {
+    sessionStorage.setItem("irpaDataEnvironment", "TRIAL");
+    sessionStorage.setItem("irpaDataEnvironmentTarget", "Finance Portfolio");
+    window.dispatchEvent(new CustomEvent("irpa:data-environment-changed", { detail: { environment: "TRIAL", portal: "Finance Portfolio" } }));
+  });
+  await expect.poll(() => healthRequests, { timeout: 10000, message: "Document issuance health check must run in Trial/Test mode" }).toBeGreaterThan(0);
   await expect(page.getByRole("heading", { name: "Issue an IRPA Document" })).toBeVisible({ timeout: 30000 });
 }
 
 async function mockDocumentGateway(page) {
-  await page.route("**/health", route => route.fulfill({
+  await page.route("**/health", route => { healthRequests++; return route.fulfill({
     status: 200,
     contentType: "application/json",
     body: JSON.stringify({ ok: true, documentIssuanceModuleEnabled: true, documentGovernanceEnforced: false })
-  }));
+  }); });
   await page.route("**/api/document-governance/my-tasks", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, tasks: [] })
   }));
