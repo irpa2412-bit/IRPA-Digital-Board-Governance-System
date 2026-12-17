@@ -51,7 +51,6 @@ import "./styles/portal-readability-standard.css";
 
 import React,{useEffect,useMemo,useState}from"react";const DocumentLifecycleModule=React.lazy(()=>import("./pages/DocumentLifecycleModule"));const PoliciesStrategicPlanPortal=React.lazy(()=>import("./pages/PoliciesStrategicPlanPortal"));import Invitations from"./pages/Invitations";import Employees from"./pages/Employees";import BoardMembers from"./pages/BoardMembers";import AdministrativeProfiles from"./pages/AdministrativeProfiles";import Members from"./pages/Members";import EmployeePayments from"./pages/EmployeePayments";import Meetings from"./pages/Meetings";import MeetingRoom from"./pages/MeetingRoom";import Resolutions from"./pages/Resolutions";import Voting from"./pages/Voting";import OperationalGateways from"./pages/OperationalGateways";import OperationalGatewaysParticipants from"./pages/OperationalGatewaysParticipants";import AuthorizationApprovals from"./pages/AuthorizationApprovals";import SignaturePlatformWithUpload from"./pages/SignaturePlatformWithUpload";import EmailSigningReadOnlyPage from"./pages/EmailSigningReadOnlyPage";import FinancePortfolio from"./pages/FinancePortfolio";import ProcurementPortal from"./pages/ProcurementPortal";import Settings from"./pages/Settings";import ITOperationsPortal from"./pages/ITOperationsPortal";import InductionOrientation from"./pages/InductionOrientation";import InductionAdmin from"./pages/InductionAdmin";import ExternalAuditorPortal from"./pages/ExternalAuditorPortal";import AuditorsSpecialInvitees from"./pages/AuditorsSpecialInvitees";const ResearchStatisticsKnowledgePortal=React.lazy(()=>import("./pages/ResearchStatisticsKnowledgePortal"));const GrantIntelligencePortal=React.lazy(()=>import("./pages/GrantIntelligencePortal"));import GrantOpportunityNotifications from "./components/GrantOpportunityNotifications";import CommunicationMediaPortal from "./pages/CommunicationMediaPortal";import GISMappingPortal from "./pages/GISMappingPortal";import AddAdministratorPortal from"./pages/AddAdministratorPortal";import DepartmentArchiveRegistry from"./components/DepartmentArchiveRegistry";import DepartmentPortalBuilder,{DepartmentPortalWorkspace}from"./components/DepartmentPortalBuilder";import MeetingEntryGateway from"./pages/MeetingEntryGateway";import ModuleInterlinkBar from"./components/ModuleInterlinkBar";import OrganisationalRelationshipSupport from"./components/OrganisationalRelationshipSupport";import PortalDocumentAccessPoint from"./components/PortalDocumentAccessPoint";import DocumentRetrievalAccessPoint from"./components/DocumentRetrievalAccessPoint";import{ResearchPortalAlert,ResearchUpdatesPanel}from"./components/ResearchInformationGovernance";import{observeAuthState,loginWithEmail,loginWithGoogle,completeGoogleRedirect,registerWithEmail,sendPasswordReset,sendAdminMagicLink,isMagicLink,completeMagicLink,completeInvitationToken,configureInvitationPassword,getInvitationSessionState,logout,beginPasswordResetMobileVerification,verifyPasswordResetMobileOtp,clearPasswordAttemptState}from"./firebase/auth";import{getAdminProfile,getCurrentMemberProfile,getCurrentEmployeeProfile,getCurrentAuditorProfile,resolveAuthenticatedLoginContext,getCurrentInductionContext,getRecords,COLLECTIONS,selectAccessAuthoritySession}from"./firebase/data";import{provisionCurrentMemberFromInvitationV2}from"./firebase/invitationWorkflow";import{collection,doc,getDoc,getDocs}from"firebase/firestore";import{auth,db}from"./firebase/config";import FieldEntryDataGate from "./FieldEntryDataGate";
 import authorityConfig from "../config/org-structure-authority.json";
-import {selectAdministratorProfile} from "./firebase/adminIdentityResolution";
 import GatewaySigningPortal from "./pages/GatewaySigningPortal";
 import RoleJobDescriptionPortal from "./pages/RoleJobDescriptionPortal";
 import JobDescriptionWorkflowPortal from "./pages/JobDescriptionWorkflowPortal";
@@ -912,19 +911,7 @@ useEffect(()=>{
         getAdminProfile(u.uid),
         new Promise((_,reject)=>window.setTimeout(()=>reject(new Error("Administrator authorization lookup timed out.")),3000))
       ]).catch(error=>{
-        console.warn("Client Administrator profile lookup unavailable; checking the Gateway identity resolver.",error);
-        return null;
-      });
-      // Use the Gateway's service-account-backed identity read as a fallback for
-      // Administrator discovery. Client Firestore quota/permission failures must
-      // not silently downgrade an already-active Administrator to an ordinary
-      // Employee session. This lookup grants nothing: the Gateway returns an
-      // Administrator profile only for the authenticated UID and active record.
-      const adminGatewayPromise=Promise.race([
-        resolveAuthenticatedLoginContext(),
-        new Promise((_,reject)=>window.setTimeout(()=>reject(new Error("Gateway Administrator identity lookup timed out.")),4500))
-      ]).then(context=>context?.administrator?.active===true?context.administrator:null).catch(error=>{
-        console.warn("Gateway Administrator identity lookup unavailable.",error);
+        console.warn("Administrator authorization lookup unavailable.",error);
         return null;
       });
       const tokenResult=await u.getIdTokenResult(true).catch(()=>null);
@@ -948,14 +935,12 @@ useEffect(()=>{
         console.warn("Registered identity lookup unavailable.",error);
         return [null,null,null];
       });
-      const [adminDirect,adminGatewayProfile,[loginContext,[memberDirect,employeeDirect,auditorDirect]]]=await Promise.all([
+      const [adminDirect,[loginContext,[memberDirect,employeeDirect,auditorDirect]]]=await Promise.all([
         adminDirectPromise,
-        adminGatewayPromise,
         Promise.all([loginContextPromise,registerContextPromise])
       ]);
-      const adminProfile=selectAdministratorProfile(adminDirect,adminGatewayProfile);
       const serverRoles=[...new Set([...(Array.isArray(loginContext?.roles)?loginContext.roles:[]),...tokenRoles])];
-      if(adminProfile?.active===true){
+      if(adminDirect?.active===true){
         // Reuse the already completed resolver/register results. Do not issue a
         // second round of member/employee reads inside the Administrator branch.
         // This is critical for dual-capacity accounts such as Administrator + IT.
@@ -967,10 +952,10 @@ useEffect(()=>{
         const adminAuditorAuthorized=Boolean(adminAuditor)&&adminAuditor.active!==false&&(["active","activated"].includes(String(adminAuditor?.status||"").trim().toLowerCase())||String(adminAuditor?.registrationStatus||"").trim().toLowerCase()==="activated"||adminAuditor.accountActivated===true);
         const verifiedProfile=adminMemberAuthorized?resolvedMember:null,verifiedEmployee=adminEmployeeAuthorized?adminEmployee:null,verifiedAuditor=adminAuditorAuthorized?adminAuditor:null;
         const claimsProfile={roles:serverRoles};
-        const assignedRoles=[...new Set([...resolveLoginCategories(verifiedProfile,verifiedEmployee,false),...resolveLoginCategories(claimsProfile,null,false),...resolveLoginCategories(adminProfile,null,false),"Administrator"].filter(role=>String(role||"").trim()))];
+        const assignedRoles=[...new Set([...resolveLoginCategories(verifiedProfile,verifiedEmployee,false),...resolveLoginCategories(claimsProfile,null,false),...resolveLoginCategories(adminDirect,null,false),"Administrator"].filter(role=>String(role||"").trim()))];
         setEmployee(verifiedEmployee);
         if(verifiedAuditor)setProfile(prev=>({...prev,...verifiedAuditor}));
-        setProfile({... (verifiedProfile||verifiedEmployee||verifiedAuditor||adminProfile||{}),uid:u.uid,email:u.email||resolvedMember?.email||adminEmployee?.email||adminProfile?.email||"",role:assignedRoles[0]||"Administrator",roles:assignedRoles,serverAuthorizedRoles:serverRoles,authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],administratorAvailable:true,authorizationType:"administrator",enrollmentType:verifiedAuditor&&!verifiedProfile&&!verifiedEmployee?"auditor":verifiedEmployee&&!verifiedProfile?"employee":"member",identityResolution:loginContext?.identityResolution||null});
+        setProfile({... (verifiedProfile||verifiedEmployee||verifiedAuditor||adminDirect||{}),uid:u.uid,email:u.email||resolvedMember?.email||adminEmployee?.email||adminDirect?.email||"",role:assignedRoles[0]||"Administrator",roles:assignedRoles,serverAuthorizedRoles:serverRoles,authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],administratorAvailable:true,authorizationType:"administrator",enrollmentType:verifiedAuditor&&!verifiedProfile&&!verifiedEmployee?"auditor":verifiedEmployee&&!verifiedProfile?"employee":"member",identityResolution:loginContext?.identityResolution||null});
         return;
       }
 
@@ -979,7 +964,7 @@ useEffect(()=>{
       const memberAuthorized=Boolean(memberDirect)&&((String(memberDirect?.status||"").trim().toLowerCase()==="active")||(String(memberDirect?.status||"").trim().toLowerCase()==="activated")||(String(memberDirect?.registrationStatus||"").trim().toLowerCase()==="activated"));
       const auditorAuthorized=Boolean(auditorDirect)&&auditorDirect.active!==false&&((String(auditorDirect?.status||"").trim().toLowerCase()==="active")||(String(auditorDirect?.status||"").trim().toLowerCase()==="activated")||(String(auditorDirect?.registrationStatus||"").trim().toLowerCase()==="activated")||auditorDirect.accountActivated===true);
       const employeeAuthorized=Boolean(employeeDirect)&&((String(employeeDirect?.status||"").trim().toLowerCase()==="active")||(String(employeeDirect?.employmentStatus||"").trim().toLowerCase()==="active")||(String(employeeDirect?.registrationStatus||"").trim().toLowerCase()==="activated"));
-      const administratorAuthorized=adminProfile?.active===true;
+      const administratorAuthorized=adminDirect?.active===true;
       // If the browser lost invitation context, recover the authoritative state from
       // the server before allowing an unauthorised authenticated session to continue.
       // Established Member/Employee/Admin logins are not sent through this path.
