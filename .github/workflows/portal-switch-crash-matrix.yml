@@ -7,6 +7,12 @@ on:
       - "scripts/seed-authenticated-browser-fixture.cjs"
       - "src/App.jsx"
       - "src/firebase/data.js"
+      - "src/documents/IrpaDocumentIssueWorkspace.jsx"
+      - "src/pages/DocumentLifecycleModule.jsx"
+      - "src/pages/ProcurementPortal.jsx"
+      - "src/pages/FinancePortfolio.jsx"
+      - "tests/irpa-document-workspace-initialization.test.mjs"
+      - "tests/portal-switch-crash-hardening.test.mjs"
       - ".github/workflows/portal-switch-crash-matrix.yml"
   pull_request:
     paths:
