@@ -13,6 +13,7 @@ on:
       - "src/pages/FinancePortfolio.jsx"
       - "src/components/DocumentRetrievalAccessPoint.jsx"
       - "src/firebase/documentLifecycle.js"
+      - "drive-gateway/src/index.js"
       - "tests/irpa-document-workspace-initialization.test.mjs"
       - "tests/portal-switch-crash-hardening.test.mjs"
       - ".github/workflows/portal-switch-crash-matrix.yml"
@@ -67,6 +68,7 @@ jobs:
           cp src/firebase/data.js "$RUNNER_TEMP/data.fixed.js"
           cp src/firebase/documentLifecycle.js "$RUNNER_TEMP/document-lifecycle.fixed.js"
           cp src/components/DocumentRetrievalAccessPoint.jsx "$RUNNER_TEMP/document-retrieval.fixed.jsx"
+          cp drive-gateway/src/index.js "$RUNNER_TEMP/gateway-index.fixed.js"
           cp src/documents/IrpaDocumentIssueWorkspace.jsx "$RUNNER_TEMP/issue.fixed.jsx"
           cp src/pages/DocumentLifecycleModule.jsx "$RUNNER_TEMP/documents.fixed.jsx"
           cp src/pages/ProcurementPortal.jsx "$RUNNER_TEMP/procurement.fixed.jsx"
@@ -75,6 +77,7 @@ jobs:
           git show origin/main:src/firebase/data.js > src/firebase/data.js
           git show origin/main:src/firebase/documentLifecycle.js > src/firebase/documentLifecycle.js
           git show origin/main:src/components/DocumentRetrievalAccessPoint.jsx > src/components/DocumentRetrievalAccessPoint.jsx
+          git show origin/main:drive-gateway/src/index.js > drive-gateway/src/index.js
           git show origin/main:src/documents/IrpaDocumentIssueWorkspace.jsx > src/documents/IrpaDocumentIssueWorkspace.jsx
           git show origin/main:src/pages/DocumentLifecycleModule.jsx > src/pages/DocumentLifecycleModule.jsx
           git show origin/main:src/pages/ProcurementPortal.jsx > src/pages/ProcurementPortal.jsx
@@ -87,6 +90,7 @@ jobs:
           cp "$RUNNER_TEMP/data.fixed.js" src/firebase/data.js
           cp "$RUNNER_TEMP/document-lifecycle.fixed.js" src/firebase/documentLifecycle.js
           cp "$RUNNER_TEMP/document-retrieval.fixed.jsx" src/components/DocumentRetrievalAccessPoint.jsx
+          cp "$RUNNER_TEMP/gateway-index.fixed.js" drive-gateway/src/index.js
           cp "$RUNNER_TEMP/issue.fixed.jsx" src/documents/IrpaDocumentIssueWorkspace.jsx
           cp "$RUNNER_TEMP/documents.fixed.jsx" src/pages/DocumentLifecycleModule.jsx
           cp "$RUNNER_TEMP/procurement.fixed.jsx" src/pages/ProcurementPortal.jsx
