@@ -1,3 +1,4 @@
+# CI validation: legacy Gateway deploy remains manual-only.
 name: Deploy IRPA Google Drive Gateway
 
 on:

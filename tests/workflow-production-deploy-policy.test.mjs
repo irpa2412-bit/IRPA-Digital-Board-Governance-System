@@ -1,3 +1,4 @@
+// CI validation: canonical Gateway deploy owns production pushes.
 // CI rerun after manual-only meeting verification regression correction.
 // CI coverage refresh for production quota safeguards.
 import test from "node:test";
