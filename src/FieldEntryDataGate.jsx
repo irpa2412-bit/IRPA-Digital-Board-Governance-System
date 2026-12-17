@@ -183,7 +183,6 @@ export default function FieldEntryDataGate({portal}){
     if(record)applyRecord(record);
     else if(OPEN_ON_SELECTION.has(currentPortal)){openGate(currentPortal,null);return}
     setField(null);openRef.current=false;pending.current=null;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   },[currentPortal]);
 
   /* The gate opens only when the user attempts to enter data in a portal that has not been verified yet. */
