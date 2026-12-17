@@ -9,7 +9,7 @@
   "      if (pathname === \"/api/system/release-readiness\") return await createReleaseReadinessRoute({ authenticateFirebaseRequest, getFirestoreDocument, systemDiagnosticsRoute, actualDataAccessRoute, reconcileSignatureDocumentIds, corsHeaders })(request, env);",
   "      if (pathname === \"/api/signature-pathway/emergency-storage\") return await emergencyStorageDiscoveryRoute(request, env);",
   "      if (pathname === \"/api/signature-pathway/drive-health\") return await signatureDriveHealthRoute(request, env);",
-  "      if(pathname === \"/api/admin-profile/approver-authorisations\") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }",
+  "      if(pathname === \"/api/admin-profile/approver-authorisations\" || pathname === \"/api/my/initiator-portals\") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }",
   "      if (pathname.startsWith(\"/api/communications/meta/\")) {",
   "      if (pathname.startsWith(\"/api/communications/\")) {",
   "      if (pathname.startsWith(\"/api/shared-documents/\")) {",
@@ -57,6 +57,5 @@
   "          if(request.method===\"GET\"&&emailRouteUrl.pathname===\"/api/sign/email/open\"){",
   "          if(request.method===\"POST\"&&emailRouteUrl.pathname===\"/api/sign/email/session\"){",
   "          if(request.method===\"GET\"&&emailRouteUrl.pathname===\"/api/sign/email/pdf\"){",
-  "      if(pathname === \"/api/finance/approval\" || pathname === \"/api/procurement/po/approval\" || pathname === \"/api/procurement/po/initiate\" || pathname === \"/api/procurement/po/approvers\" || pathname === \"/api/procurement/po/tasks\" || pathname === \"/api/finance/approval/tasks\") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }",
-  "      if(pathname === \"/api/admin-profile/approver-authorisations\" || pathname === \"/api/my/initiator-portals\") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }"
+  "      if(pathname === \"/api/finance/approval\" || pathname === \"/api/procurement/po/approval\" || pathname === \"/api/procurement/po/initiate\" || pathname === \"/api/procurement/po/approvers\" || pathname === \"/api/procurement/po/tasks\" || pathname === \"/api/finance/approval/tasks\") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }"
 ]
