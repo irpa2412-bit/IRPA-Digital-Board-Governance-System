@@ -29,7 +29,7 @@ test("capture every visible portal transition and five rapid switches", async ({
       const gate=page.locator(".authority-capacity-gate");
       if (await gate.isVisible({timeout:15000}).catch(()=>false)) {
         const choices=gate.getByRole("radio");
-        if (await choices.count()) await choices.first().click();
+        if (account === "Multi-role Administrator") { const adminChoice=gate.getByRole("radio",{name:/Administrator/i}); if(await adminChoice.count()) await adminChoice.click(); else if(await choices.count()) await choices.first().click(); } else if (account === "Dual-role") { const edChoice=gate.getByRole("radio",{name:/Executive Director/i}); if(await edChoice.count()) await edChoice.click(); else if(await choices.count()) await choices.first().click(); } else if (await choices.count()) await choices.first().click();
         await gate.getByRole("button",{name:"Enter Authorized Pathway"}).click();
       }
       await page.locator(".app-shell").waitFor({state:"visible",timeout:30000}).catch(()=>{});
