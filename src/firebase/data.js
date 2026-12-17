@@ -200,24 +200,25 @@ export async function processPaymentRequest(id,changes){const actor=currentActor
 export async function deleteRecord(collectionName,id){if(isTrialDataMode()){if(isActualOnlyCollection(collectionName))throw new Error("Trial mode cannot delete protected actual identity, security, signature or audit records.");const snap=await getDoc(doc(db,collectionName,id));if(!snap.exists())throw new Error("The record could not be found.");if(!hasTrialMarker(snap.data()||{}))throw new Error("Trial mode is read-only for actual institutional records. Select the actual-data environment through the authorised workflow to make this change.");}await deleteDoc(doc(db,collectionName,id));await writeAudit("DELETE",collectionName,id);}
 export async function getAdminProfile(uid){
   if(!uid)return null;
-  const activeProfile=promise=>promise.then(profile=>{
-    const selected=selectAdministratorProfile(profile,null);
-    if(selected)return selected;
-    throw new Error("No active Administrator profile in this identity source.");
-  });
-  const direct=activeProfile(getRecord(COLLECTIONS.adminProfiles,uid));
-  const gateway=activeProfile(resolveAuthenticatedLoginContext().then(context=>
-    String(context?.uid||"")===String(uid)?context?.administrator:null
-  ));
   try{
-    // Resolve from whichever trusted source confirms the active UID-bound profile
-    // first. A client Firestore quota/permission failure must not suppress the
-    // Gateway's service-account-backed identity result.
-    return await Promise.race([
-      Promise.any([direct,gateway]),
-      new Promise(resolve=>window.setTimeout(()=>resolve(null),2600))
-    ]);
-  }catch{return null;}
+    // A normal missing profile is not an Administrator grant. Keep ordinary
+    // Employee/Member sessions off the Gateway admin fallback path.
+    const direct=await getRecord(COLLECTIONS.adminProfiles,uid);
+    return selectAdministratorProfile(direct,null);
+  }catch(error){
+    // Use the Gateway only when the direct lookup itself failed (for example,
+    // a transient client Firestore quota/permission error). The Gateway checks
+    // the authenticated UID against adminProfiles/{uid}; no role is inferred.
+    console.warn("Direct Administrator profile lookup failed; checking Gateway identity.",error);
+    try{
+      const context=await resolveAuthenticatedLoginContext();
+      if(String(context?.uid||"")!==String(uid))return null;
+      return selectAdministratorProfile(null,context?.administrator);
+    }catch(gatewayError){
+      console.warn("Gateway Administrator identity fallback unavailable.",gatewayError);
+      return null;
+    }
+  }
 }
 function institutionalRoleValues(record){
   if(!record)return[];
