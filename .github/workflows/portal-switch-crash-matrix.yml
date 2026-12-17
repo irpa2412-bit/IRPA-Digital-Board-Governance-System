@@ -56,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install --no-save --package-lock=false @playwright/test@1.56.1 2>&1 | tee -a reports/portal-switch-matrix-install.log
-          npx playwright install --with-deps 2>&1 | tee -a reports/portal-switch-matrix-install.log
+          npx playwright install --with-deps chromium 2>&1 | tee -a reports/portal-switch-matrix-install.log
       - name: Install ESLint and validate issuance source declarations
         run: |
           set -euo pipefail
