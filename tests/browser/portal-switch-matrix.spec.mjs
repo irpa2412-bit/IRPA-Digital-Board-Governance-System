@@ -76,7 +76,8 @@ test("capture every visible portal transition and five rapid switches", async ({
     finally{await context.close();}
   }
   fs.mkdirSync("reports",{recursive:true});
-  const lines=["# Portal-switch matrix","","- Environment: isolated Firebase Auth and Firestore emulators; no production data.","- Failure count: "+failures.length,"","## Coverage",...coverage.map(x=>"- **"+x.account+"**: "+(x.portals.join(", ")||"No visible portals")),"","## Failures",...(failures.length?failures.map((x,i)=>(i+1)+". **"+x.account+"** | "+x.from+" → "+x.to+" | "+String(x.error).replace(/\n/g," ").slice(0,1000)+" | route: "+x.route+" | status: "+x.status):["0 failures."]),""] ;
+  const phase=process.env.PORTAL_MATRIX_PHASE==="before"?"before":"after";
+  const lines=["# Portal-switch matrix ("+phase+")","","- Environment: isolated Firebase Auth and Firestore emulators; no production data.","- Pre-deployment web build commit: fc3ee589d7aa24dffa8f4e3161b40cdd31a33d69","- Pre-deployment frontend Worker version: 45ab3cb1-5cb4-4800-ac76-35734f19c311","- Pre-deployment Gateway Worker version: a03865e5-c9e5-4cc9-b3ef-391db8b5aabd","- Pre-deployment Gateway health commit: fc3ee589d7aa24dffa8f4e3161b40cdd31a33d69","- Failure count: "+failures.length,"","## Coverage",...coverage.map(x=>"- **"+x.account+"**: "+(x.portals.join(", ")||"No visible portals")),"","## Failures",...(failures.length?failures.map((x,i)=>(i+1)+". **"+x.account+"** | "+x.from+" → "+x.to+" | "+String(x.error).replace(/\n/g," ").slice(0,1000)+" | route: "+x.route+" | status: "+x.status):["0 failures."]),""] ;
   fs.writeFileSync("reports/portal-switch-matrix.md",lines.join("\n"));
   fs.writeFileSync("reports/portal-switch-matrix.json",JSON.stringify({failures,coverage},null,2)+"\n");
   if(failures.length) throw new Error("Portal-switch matrix recorded "+failures.length+" failure(s); see reports/portal-switch-matrix.md");
