@@ -69,6 +69,49 @@ test("capture every visible portal transition and five rapid switches", async ({
           }catch(e){failures.push({account,from,to,error:e.stack||e.message,route:page.url(),status:"exception"});}
         }
       }
+      if (account === "Executive Director" || account === "Dual-role") {
+        const documentsPortal=labels.find(x=>/Documents/i.test(x));
+        const financePortal=labels.find(x=>/Finance Portfolio/i.test(x));
+        const formChecks=[
+          {portal:documentsPortal,type:"REQUEST_FOR_QUOTATION"},
+          {portal:financePortal,type:"INVOICE"},
+          {portal:financePortal,type:"CASH_RECEIPT"},
+          {portal:financePortal,type:"PAYMENT_VOUCHER"}
+        ];
+        for(const check of formChecks){
+          const before=errors.length;
+          try{
+            if(!check.portal||!await select(check.portal))throw new Error("Issuance portal unavailable: "+check.type);
+            const selector=page.locator("form select").filter({has:page.locator('option[value="'+check.type+'"]')}).first();
+            if(!await selector.count())throw new Error("Issuance form option missing: "+check.type);
+            await selector.selectOption(check.type);
+            await page.waitForTimeout(80);
+            if(!await page.locator("[data-active-portal-content]").count())throw new Error("Issuance form outlet disappeared: "+check.type);
+            for(const e of errors.slice(before))failures.push({account,from:check.portal,to:check.type,error:e.message,route:e.route||page.url(),status:e.status||e.kind});
+          }catch(e){failures.push({account,from:check.portal||"portal",to:check.type,error:e.message,route:page.url(),status:"form"});}
+        }
+      }
+      if(account==="Executive Director"||account==="Board Secretary"||account==="Dual-role"){
+        const documentsPortal=labels.find(x=>/Documents/i.test(x));
+        if(documentsPortal&&await select(documentsPortal)){
+          if(!await page.getByRole("heading",{name:"IRPA Issued Document Register"}).count())
+            failures.push({account,from:documentsPortal,to:"Document Register",error:"Read-only issued-document register did not render",route:page.url(),status:"DOM"});
+        }
+      }
+      if(account==="Executive Director"){
+        try{
+          const retrieve=page.getByRole("button",{name:"Retrieve Archived Documents"});
+          if(await retrieve.count()){
+            await retrieve.click();
+            const change=page.getByRole("button",{name:"Change Environment"});
+            if(await change.count())await change.click();
+            await page.getByRole("button",{name:"Select Actual Institutional Records"}).click();
+            await page.locator('input[type="checkbox"]').last().check();
+            await page.getByRole("button",{name:"Confirm Actual Records"}).click();
+            if(!await page.getByText("Environment: Actual Institutional Records").count())throw new Error("Actual Institutional Records view did not open");
+          }else throw new Error("Document retrieval entry point unavailable");
+        }catch(e){failures.push({account,from:"Documents Retrieval",to:"Actual Institutional Records",error:e.message,route:page.url(),status:"view"});}
+      }
       if(labels.length){
         const start=Date.now();
         for(let n=0;n<5;n++){
