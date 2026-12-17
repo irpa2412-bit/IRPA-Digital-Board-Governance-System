@@ -20,6 +20,12 @@ on:
       - "scripts/seed-authenticated-browser-fixture.cjs"
       - "src/App.jsx"
       - "src/firebase/data.js"
+      - "src/documents/IrpaDocumentIssueWorkspace.jsx"
+      - "src/pages/DocumentLifecycleModule.jsx"
+      - "src/pages/ProcurementPortal.jsx"
+      - "src/pages/FinancePortfolio.jsx"
+      - "tests/irpa-document-workspace-initialization.test.mjs"
+      - "tests/portal-switch-crash-hardening.test.mjs"
       - ".github/workflows/portal-switch-crash-matrix.yml"
 permissions:
   contents: write
@@ -60,6 +66,8 @@ jobs:
         run: |
           npm install --no-save --package-lock=false @playwright/test@1.56.1
           npx playwright install --with-deps chromium
+      - name: Run focused crash and lifecycle regression tests
+        run: node --test tests/irpa-document-workspace-initialization.test.mjs tests/portal-switch-crash-hardening.test.mjs
       - name: Run baseline matrix against main before the repair
         if: ${{ !cancelled() }}
         shell: bash
@@ -123,7 +131,7 @@ jobs:
         with:
           name: portal-switch-matrix-diagnostics
           path: |
-            reports/portal-switch-matrix.*
+            reports/portal-switch-matrix*.*
             test-results/
             playwright-report/
           if-no-files-found: warn
