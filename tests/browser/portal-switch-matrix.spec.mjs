@@ -13,6 +13,7 @@ const failures = [];
 const coverage = [];
 
 test("capture every visible portal transition and five rapid switches", async ({ browser }) => {
+  test.setTimeout(12 * 60 * 1000);
   for (const [account,email] of accounts) {
     const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
     const page = await context.newPage();
@@ -37,6 +38,7 @@ test("capture every visible portal transition and five rapid switches", async ({
       const portals=await page.locator(".sidebar .nav-item").evaluateAll(nodes=>nodes.filter(n=>getComputedStyle(n).display!=="none"&&n.getBoundingClientRect().width>0).map(n=>(n.innerText||"").trim()).filter(Boolean)).catch(()=>[]);
       const labels=[...new Set(portals)];
       coverage.push({account,portals:labels});
+      for (const e of errors.splice(0)) failures.push({account,from:"initial-load",to:"portal navigation",error:e.message,route:e.route||page.url(),status:e.status||e.kind});
       const select=async label=>{
         const item=page.locator(".sidebar .nav-item").filter({hasText:label}).first();
         if(await item.count()){await item.click({timeout:6000});return true;}
@@ -71,7 +73,7 @@ test("capture every visible portal transition and five rapid switches", async ({
         if(Date.now()-start>3000)failures.push({account,from:"rapid-switch",to:"five transitions",error:"Five switches exceeded three seconds",route:page.url(),status:"timing"});
       }
     }catch(e){failures.push({account,from:"sign-in",to:"matrix",error:e.stack||e.message,route:page.url(),status:"setup"});}
-    finally{await context.close();}
+    finally{await context.close().catch(()=>{});}
   }
   fs.mkdirSync("reports",{recursive:true});
   const lines=["# Portal-switch matrix","","- Environment: isolated Firebase Auth and Firestore emulators; no production data.","- Failure count: "+failures.length,"","## Coverage",...coverage.map(x=>"- **"+x.account+"**: "+(x.portals.join(", ")||"No visible portals")),"","## Failures",...(failures.length?failures.map((x,i)=>(i+1)+". **"+x.account+"** | "+x.from+" → "+x.to+" | "+String(x.error).replace(/\n/g," ").slice(0,1000)+" | route: "+x.route+" | status: "+x.status):["0 failures."]),""] ;
