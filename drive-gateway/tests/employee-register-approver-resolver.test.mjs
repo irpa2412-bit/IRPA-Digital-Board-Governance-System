@@ -29,10 +29,18 @@ test("Executive Director who also holds Board Secretary is accepted only on ED a
  const result=await resolve([row("ed-bs","Executive Director",{roles:["Executive Director","Board Secretary"]})]);
  assert.equal(result.length,1);assert.equal(result[0].authorityRole,"Executive Director");
 });
-test("requester cannot self-approve",async()=>{
- const result=await resolve([row("requester","Executive Director")]);
- assert.deepEqual(result,[]);
- await assert.rejects(()=>assertApproverEligible({portal:"DOCUMENTS",docType:"PAYMENT_VOUCHER",requesterId:"requester",approverId:"requester",deps:fixture([row("requester","Executive Director")]),now:NOW}),{code:"APPROVER_NOT_ELIGIBLE"});
+test("requester remains visible but unselectable and cannot self-approve for every approver appointment",async()=>{
+ for(const [requester,rows,delegations] of [
+  ["ed",[row("ed","Executive Director")],[]],
+  ["director",[row("ed","Executive Director"),row("director","Director Internal Oversight")],[{id:"d",employeeUid:"director",edUid:"ed",status:"ACTIVE",portal:"BOTH",docTypes:["*"],appointmentTitle:"Director Internal Oversight",effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"}]]
+ ]){
+  const result=await resolve(rows,{requesterId:requester,delegations});
+  const self=result.find(item=>item.uid===requester);
+  assert.ok(self,"requester's otherwise eligible appointment remains visible");
+  assert.equal(self.selectable,false);
+  assert.equal(self.selectionDisabledReason,"REQUESTER_CANNOT_APPROVE_OWN_REQUEST");
+  await assert.rejects(()=>assertApproverEligible({portal:"DOCUMENTS",docType:"PAYMENT_VOUCHER",requesterId:requester,approverId:requester,deps:fixture(rows),now:NOW,context:{}}),{code:"APPROVER_NOT_ELIGIBLE"});
+ }
 });
 test("expired delegation is excluded",async()=>{
  const delegation={id:"expired",employeeUid:"delegate",edUid:"ed",status:"APPROVED",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Acting Finance Director",effectiveFrom:"2026-01-01",effectiveTo:"2026-12-01"};
