@@ -75,6 +75,21 @@ test("document Gateway reads accept AbortSignals and retrieval aborts on unmount
   assert.match(module, /controller\.abort\(\)/);
 });
 
+
+test("actual-records access status requests abort on gate close and retry once after 401 or 403", async () => {
+  const [gate, control] = await Promise.all([
+    readFile(new URL("../src/FieldEntryDataGate.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/firebase/systemControl.js", import.meta.url), "utf8")
+  ]);
+  assert.match(gate, /const controller=new AbortController\(\)/);
+  assert.match(gate, /getActualDataAccessStatus\(\{signal:controller\.signal\}\)/);
+  assert.match(gate, /return\(\)=>\{current=false;controller\.abort\(\)\}/);
+  assert.match(control, /async function actualDataGateway\(method, data = \{\}, \{ signal \} = \{\}\)/);
+  assert.match(control, /signal/);
+  assert.match(control, /response\.status === 401 \|\| response\.status === 403/);
+  assert.match(control, /getIdToken\(user, true\)/);
+});
+
 test("document lifecycle reads are cached per UID, authority and environment", async () => {
   const client = await readFile(new URL("../src/firebase/documentLifecycle.js", import.meta.url), "utf8");
   assert.match(client, /const documentReadCache=new Map\(\)/);
