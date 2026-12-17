@@ -200,6 +200,10 @@ async function listIssuedRegisterRecords(deps,env) {
       documentId:clean(doc.documentId),
       reference:clean(doc.reference||doc.documentId),
       documentType:clean(doc.documentType),
+      fileId:clean(doc.fileId||doc.primaryStorageId||doc.storageId),
+      fileName:clean(doc.fileName||doc.title),
+      contentType:clean(doc.contentType)||"application/pdf",
+      issuedByUid:clean(doc.ownerUid||doc.issuerUid),
       issuedAt:clean(doc.issuedAt||doc.createdAt),
       amount:Number.isFinite(Number(doc.amount))?Number(doc.amount):null,
       currency:clean(doc.currency)||null,
@@ -425,7 +429,8 @@ export function createDocumentLifecycleRouter(deps) {
       if(!["Executive Director","Board Secretary"].includes(expectedRole))return deps.json({ok:false,error:"Executive Director or Board Secretary authority is required for the issued-document register.",code:"DOCUMENT_REGISTER_FORBIDDEN"},403,deps.corsHeaders(request));
       const authorityDenied=await requireDocumentAuthority(expectedRole,"GOVERNANCE_REGISTER","DOCUMENT_REGISTER");
       if(authorityDenied)return authorityDenied;
-      const documents=await listIssuedRegisterRecords(deps,env);
+      const listedDocuments=await listIssuedRegisterRecords(deps,env);
+      const documents=expectedRole==="Executive Director"?listedDocuments:listedDocuments.map(({fileId,fileName,contentType,issuedByUid,...metadata})=>metadata);
       const byType={},byStatus={};
       for(const doc of documents){byType[doc.documentType]=(byType[doc.documentType]||0)+1;byStatus[doc.status]=(byStatus[doc.status]||0)+1;}
       return deps.json({ok:true,documents,summary:{total:documents.length,byType,byStatus}},200,deps.corsHeaders(request));
@@ -682,7 +687,13 @@ export function createDocumentLifecycleRouter(deps) {
       if(!documentId)return deps.json({ok:false,error:"Document ID is required."},400,deps.corsHeaders(request));
       const document=await getPlainDocument(deps,env,claims,documentId);
       if(!document)return deps.json({ok:false,error:"Document registry record was not found."},404,deps.corsHeaders(request));
-      const access=canRead(identity,document);if(!access.allowed)return deps.json({ok:false,error:access.reason},403,deps.corsHeaders(request));
+      let access=canRead(identity,document);
+      if(!access.allowed&&IRPA_DOCUMENT_TYPES[clean(document.documentType)]&&clean(document.issuanceStatus)==="ISSUED"){
+        const authorityDenied=await requireDocumentAuthority("Executive Director","GOVERNANCE_REGISTER","DOCUMENT_REGISTER");
+        if(authorityDenied)return authorityDenied;
+        access={allowed:true,reason:"Verified Executive Director issued-document review authority"};
+      }
+      if(!access.allowed)return deps.json({ok:false,error:access.reason},403,deps.corsHeaders(request));
       if(typeof deps.storageReferences==="function"){
         const storage=await deps.storageReferences(env);
         const workbookRequested=Boolean(suppliedFileId&&suppliedFileId===cleanId(document.workbookFileId));
