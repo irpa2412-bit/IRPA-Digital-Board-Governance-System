@@ -1,0 +1,64 @@
+name: Production Gateway Wrangler Tail — ED Authority Selection
+
+on:
+  push:
+    branches: [ops/production-worker-tail-ed-authority-20261217]
+    paths:
+      - ".github/workflows/production-worker-tail-ed-authority.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    name: Capture 60 seconds of production Gateway logs
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Capture production Worker tail for 60 seconds
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          mkdir -p worker-tail
+          echo "Tail started at $(date -u +%Y-%m-%dT%H:%M:%SZ); duration=60s; worker=irpa-google-drive-gateway" | tee worker-tail/session.txt
+          set +e
+          timeout --signal=INT --kill-after=10s 60s npx --yes wrangler@4 tail irpa-google-drive-gateway --format json --sampling-rate 1 2>&1 | tee worker-tail/production-gateway-tail.jsonl
+          status=${PIPESTATUS[0]}
+          set -e
+          echo "Tail process exit=$status; ended at $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a worker-tail/session.txt
+          if [ "$status" -ne 0 ] && [ "$status" -ne 124 ] && [ "$status" -ne 130 ]; then
+            echo "Wrangler tail failed; preserve artifact for diagnosis." >&2
+            exit "$status"
+          fi
+          if [ ! -s worker-tail/production-gateway-tail.jsonl ]; then
+            echo "No tail events were received during the 60-second window." | tee -a worker-tail/session.txt
+          fi
+          echo "PRODUCTION_WRANGLER_TAIL_COMPLETE"
+      - name: Publish tail artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-gateway-wrangler-tail-${{ github.run_id }}
+          path: worker-tail/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Publish summary
+        if: always()
+        run: |
+          {
+            echo "## Production Gateway Wrangler tail"
+            echo "- Worker: irpa-google-drive-gateway"
+            echo "- Window: 60 seconds"
+            echo "- Artifact: production-gateway-wrangler-tail-${GITHUB_RUN_ID}"
+            echo "- Expected user action: one ED authority-selection attempt during the capture window."
+          } >> "$GITHUB_STEP_SUMMARY"
