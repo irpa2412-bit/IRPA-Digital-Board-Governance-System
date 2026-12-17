@@ -40,3 +40,17 @@ export async function getProcurementPoApprovers() {
   if(!response.ok) throw new Error(result.error||"Unable to resolve current PO approvers.");
   return result.approvers||[];
 }
+
+async function readTasks(path) {
+  const user=auth.currentUser;
+  if(!user) throw new Error("Sign in again before loading approval tasks.");
+  const token=await user.getIdToken();
+  let sessionId="";
+  try { sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim(); } catch {}
+  const response=await fetch(getGoogleDriveGatewayUrl()+path,{method:"GET",headers:{Authorization:"Bearer "+token,...(sessionId?{"x-irpa-access-session":sessionId}:{})}});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(result.error||"Unable to load Worker approval tasks.");
+  return result.tasks||[];
+}
+export function getFinanceApprovalTasks(){return readTasks("/api/finance/approval/tasks");}
+export function getProcurementPoTasks(){return readTasks("/api/procurement/po/tasks");}
