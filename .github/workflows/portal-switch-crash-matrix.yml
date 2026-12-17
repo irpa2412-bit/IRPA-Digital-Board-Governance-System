@@ -54,7 +54,27 @@ jobs:
         run: |
           npm install --no-save --package-lock=false @playwright/test@1.56.1
           npx playwright install --with-deps chromium
-      - name: Run isolated authenticated portal matrix
+      - name: Run baseline matrix against main before the repair
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          cp src/App.jsx "$RUNNER_TEMP/App.fixed.jsx"
+          cp src/firebase/data.js "$RUNNER_TEMP/data.fixed.js"
+          git show origin/main:src/App.jsx > src/App.jsx
+          git show origin/main:src/firebase/data.js > src/firebase/data.js
+          set +e
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1"
+          baseline_status=$?
+          set -e
+          cp "$RUNNER_TEMP/App.fixed.jsx" src/App.jsx
+          cp "$RUNNER_TEMP/data.fixed.js" src/firebase/data.js
+          test -f reports/portal-switch-matrix.md || printf '# Portal-switch baseline matrix\n\nNo browser report was produced. Inspect the baseline job output.\n' > reports/portal-switch-matrix.md
+          cp reports/portal-switch-matrix.md reports/portal-switch-matrix-before.md
+          if test -f reports/portal-switch-matrix.json; then cp reports/portal-switch-matrix.json reports/portal-switch-matrix-before.json; else printf '{"failures":[{"error":"baseline did not produce a JSON report"}]}' > reports/portal-switch-matrix-before.json; fi
+          echo "Baseline matrix exit code: $baseline_status"
+      - name: Run repaired authenticated portal matrix
         if: ${{ !cancelled() }}
         run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1"
       - name: Ensure a report exists
@@ -63,6 +83,8 @@ jobs:
           mkdir -p reports
           test -f reports/portal-switch-matrix.md || printf '# Portal-switch matrix\n\nWorkflow failed before the browser report was generated. See the preceding job steps.\n' > reports/portal-switch-matrix.md
           test -f reports/portal-switch-matrix.json || printf '{"failures":[{"error":"matrix did not produce a JSON report"}]}' > reports/portal-switch-matrix.json
+          test -f reports/portal-switch-matrix-before.md || printf '# Portal-switch baseline matrix\n\nBaseline matrix did not produce a report.\n' > reports/portal-switch-matrix-before.md
+          test -f reports/portal-switch-matrix-before.json || printf '{"failures":[{"error":"baseline did not produce a JSON report"}]}' > reports/portal-switch-matrix-before.json
       - name: Commit matrix report to this branch
         if: always()
         env:
@@ -70,7 +92,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/portal-switch-matrix.md reports/portal-switch-matrix.json
+          git add reports/portal-switch-matrix.md reports/portal-switch-matrix.json reports/portal-switch-matrix-before.md reports/portal-switch-matrix-before.json
           if git diff --cached --quiet; then
             echo "No report changes to commit."
           else
