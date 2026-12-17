@@ -1,5 +1,5 @@
 import React,{useEffect,useMemo,useState} from "react";
-import {addDoc,collection,onSnapshot,serverTimestamp,updateDoc,doc,query,where} from "firebase/firestore";
+import {addDoc,collection,onSnapshot,serverTimestamp,updateDoc,doc,query,where,getDocs,getDoc,orderBy,limit,startAfter} from "firebase/firestore";
 import app,{auth,db} from "../firebase/config";
 import FundraisingSourceRegistry from "./grant-fundraising/FundraisingSourceRegistry.jsx";
 import { cleanCrawlerText, mapCrawlerOpportunity, mergeCrawlerOpportunityPage, summarizeCrawlerSources } from "./grant-crawler-board-data.js";
@@ -117,6 +117,9 @@ const isConfirmedOpenCall=record=>{
 };
 export default function GrantIntelligencePortal({profile,employee,isAdmin=false,onNavigate}){
  const [records,setRecords]=useState([]);
+ const [recordsCursor,setRecordsCursor]=useState(null);
+ const [recordsHasMore,setRecordsHasMore]=useState(false);
+ const [recordsBusy,setRecordsBusy]=useState(false);
  const [crawlerRecords,setCrawlerRecords]=useState([]);
  const [crawlerHasMore,setCrawlerHasMore]=useState(false);
  const [crawlerResultsBusy,setCrawlerResultsBusy]=useState(false);
@@ -175,6 +178,30 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
  const uid=auth.currentUser?.uid||"";
  const roleList=[profile?.role,profile?.roles,employee?.role,employee?.roles].flatMap(v=>Array.isArray(v)?v:String(v||"").split(",")).map(v=>String(v||"").trim().toLowerCase());
  const canManage=isAdmin||roleList.some(r=>["administrator","executive director","director outreach","director finance & administration","director research","research director","research manager","fundraising officer","research officer"].includes(r));
+ async function loadGrantRecords(append=false){
+   if(!uid){setRecords([]);setLoading(false);return;}
+   setRecordsBusy(true);
+   try{
+     let baseQuery=query(collection(db,"grantOpportunities"),orderBy("createdAt","desc"),limit(50));
+     if(append&&recordsCursor)baseQuery=query(collection(db,"grantOpportunities"),orderBy("createdAt","desc"),startAfter(recordsCursor),limit(50));
+     const snap=await getDocs(baseQuery);
+     const page=snap.docs.map(d=>({id:d.id,...d.data()}));
+     setRecords(current=>{
+       if(!append)return page;
+       const merged=new Map(current.map(item=>[item.id,item]));
+       page.forEach(item=>merged.set(item.id,item));
+       return [...merged.values()];
+     });
+     setRecordsCursor(snap.docs.at(-1)||null);
+     setRecordsHasMore(snap.size===50);
+     setLoading(false);setError("");
+   }catch(err){
+     console.error("Grant opportunity page retrieval failed",err);
+     setError("Grant records could not be loaded. Refresh and check your authenticated Firestore access.");
+     setLoading(false);
+   }finally{setRecordsBusy(false);}
+ }
+
  async function generateAssistantDraft(){
    const request=text(assistantInstructions);
    if(!request){setAssistantError("Describe what you want the AI Assistant to prepare.");return;}
@@ -235,12 +262,20 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
      if(assistantDocumentId&&!items.some(item=>item.id===assistantDocumentId))setAssistantDocumentId("");
    },err=>{console.error("Grant AI document history subscription failed",err);setAssistantDocumentsBusy(false);setAssistantError("Saved AI documents could not be loaded. Check your authenticated Firestore access.");});
  },[uid]);
- useEffect(()=>onSnapshot(collection(db,"grantOpportunities"),snap=>{
-   const next=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>dateMillis(b.createdAt)-dateMillis(a.createdAt));
-   setRecords(next);setLoading(false);setError("");
- },err=>{console.error("Grant opportunity subscription failed",err);setError("Grant records could not be loaded. Check your signed-in profile's Firestore access.");setLoading(false)}),[]);
- useEffect(()=>onSnapshot(doc(db,"grantCrawlerStatus","current"),snap=>{if(snap.exists())setCrawlerStatus(snap.data())},err=>console.warn("Legacy Firestore crawler status unavailable",err)),[]);
- useEffect(()=>onSnapshot(collection(db,"grantCrawlerSources"),snap=>setCrawlerSources(snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")))),err=>console.warn("Grant crawler source health unavailable",err)),[]);
+ useEffect(()=>{loadGrantRecords(false);},[uid]);
+ useEffect(()=>{
+   if(!uid)return;
+   let active=true;
+   Promise.all([
+     getDoc(doc(db,"grantCrawlerStatus","current")),
+     getDocs(query(collection(db,"grantCrawlerSources"),limit(50)))
+   ]).then(([statusSnap,sourceSnap])=>{
+     if(!active)return;
+     if(statusSnap.exists())setCrawlerStatus(statusSnap.data());
+     setCrawlerSources(sourceSnap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||""))));
+   }).catch(err=>console.warn("Grant crawler status/source snapshot unavailable",err));
+   return()=>{active=false};
+ },[uid]);
  const combinedRecords=useMemo(()=>{const seen=new Set(records.map(r=>String(r.url||"").trim()).filter(Boolean));return [...records,...crawlerRecords.filter(r=>r.url&&!seen.has(String(r.url).trim()))]},[records,crawlerRecords]);
  const currentOpportunityRecords=useMemo(()=>combinedRecords.filter(r=>!isNotCurrentOpportunity(r)&&!["submitted","awarded"].includes(text(r.status).toLowerCase())),[combinedRecords]);
  const expiredExclusionCount=combinedRecords.length-currentOpportunityRecords.length;
@@ -777,7 +812,7 @@ export default function GrantIntelligencePortal({profile,employee,isAdmin=false,
    </div>
   </section>
   <section style={{display:"grid",gap:12}}>
-   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><h2 style={{fontSize:19,margin:0}}>Opportunity register</h2><span style={styles.muted}>{filtered.length} matching records</span></div>
+   <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><h2 style={{fontSize:19,margin:0}}>Opportunity register</h2><div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap"}}><span style={styles.muted}>{filtered.length} matching loaded records</span><button type="button" style={{...styles.button,background:"transparent"}} disabled={recordsBusy} onClick={()=>loadGrantRecords(false)}>{recordsBusy?"Refreshing…":"Refresh records"}</button>{recordsHasMore&&<button type="button" style={styles.button} disabled={recordsBusy} onClick={()=>loadGrantRecords(true)}>Load next 50</button>}</div></div>
    {loading&&crawlerResultsBusy?<div style={styles.card} role="status">Loading live opportunity records and Cloudflare crawler results…</div>:filtered.length===0?<div style={styles.card}><strong>No matching opportunities yet</strong><p style={styles.muted}>No records currently match these filters. The dashboard checks both manually registered opportunities and Cloudflare crawler results. Refresh results or run a scan if authorized, then verify each call against the donor’s official guidance.</p></div>:filtered.map(r=><article key={r.id} style={styles.card}><details><summary style={{cursor:"pointer",display:"grid",gridTemplateColumns:"minmax(0,1fr) auto",gap:10,alignItems:"start"}}><div style={{minWidth:0}}><div style={styles.eyebrow}>{r.funder||"Funder not specified"} · {r.verificationStatus||"Verification status unavailable"}{r.discoveryEngine&&r.discoveryEngine!=="unknown"?" · Found by "+r.discoveryEngine.replace(/_/g," "):""}{r.fitScore!==undefined?" · IRPA topic fit "+r.fitScore+"/100":""}</div><strong style={{display:"block",fontSize:17,margin:"7px 0"}}>{cleanCrawlerText(r.title, 180)}</strong><p style={{...styles.muted,margin:"0 0 5px"}}>{cleanCrawlerText(r.summary||"No summary provided.", 280)}</p><span style={{...styles.muted,fontSize:12}}>Expand for full record, eligibility screening and source links</span></div><div style={{fontSize:12,textAlign:"right"}}><div style={{color:"#9fb0c3"}}>Deadline</div><strong>{dateLabel(r.deadline)}</strong><div style={{marginTop:8,color:"#9fb0c3"}}>Status</div><strong>{r.status||"Unclassified"}</strong></div></summary><div style={{display:"grid",gap:9,marginTop:12,borderTop:"1px solid var(--border-color, #344255)",paddingTop:12}}>
     <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap"}}>
      <div style={{flex:"1 1 380px"}}><div style={styles.eyebrow}>{r.funder||"Funder not specified"} · {r.verificationStatus||"Verification status unavailable"}{r.discoveryEngine&&r.discoveryEngine!=="unknown"?" · Found by "+r.discoveryEngine.replace(/_/g," "):""}{r.fitScore!==undefined?" · IRPA topic fit "+r.fitScore+"/100":""}</div><h3 style={{fontSize:18,margin:"7px 0"}}>{cleanCrawlerText(r.title, 180)}</h3><p style={{...styles.muted,margin:"0 0 10px"}}>{cleanCrawlerText(r.summary||r.description||"No summary provided.", 280)}</p></div>
