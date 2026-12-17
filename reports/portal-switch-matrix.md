@@ -1,9 +1,9 @@
 # Portal-switch crash matrix evidence
 
-- **Run:** [50041319721](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50041319721)
-- **Commit:** [0a9b0c2191c3fac081203a5c9027e7962f4dbf56](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/0a9b0c2191c3fac081203a5c9027e7962f4dbf56)
+- **Run:** [50041434731](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50041434731)
+- **Commit:** [44f7d60c608996ed08aae9d081e2aa309fee4bed](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/44f7d60c608996ed08aae9d081e2aa309fee4bed)
 - **Pull request:** [#1336](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1336)
-- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50041319721/artifacts)
+- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50041434731/artifacts)
 - **Baseline artifact:** [run 50036180734 diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50036180734/artifacts/17108325040)
 
 ## Current authenticated matrix
@@ -190,6 +190,9 @@ _0 startup-screen crash records were captured in the earlier 140-failure baselin
 ## Playwright install output
 
 ~~~text
+npm warn deprecated eslint@9.39.1: This version is no longer supported. Please see https://eslint.org/version-support for other options.
+
+added 72 packages, removed 7 packages, and changed 72 packages in 19s
 ~~~
 
 ## Playwright test enumeration output
