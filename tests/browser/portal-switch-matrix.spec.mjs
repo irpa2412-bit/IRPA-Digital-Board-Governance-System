@@ -52,18 +52,38 @@ async function enterAccount(page, account) {
   await page.locator(".app-shell").waitFor({ state: "visible", timeout: 30000 });
 }
 
-async function openPortal(page, target) {
+async function assertNoStartupCrash(page, account, fromPortal, toPortal) {
+  await page.waitForTimeout(350);
+  const crashScreen = page.getByText("The workspace encountered a startup error.", { exact: false });
+  if (await crashScreen.count()) {
+    const diagnostics = await page.evaluate(() => {
+      try { return JSON.parse(sessionStorage.getItem("irpa_last_crash") || "null"); }
+      catch { return null; }
+    });
+    throw new Error("WORKSPACE_STARTUP_CRASH " + JSON.stringify({
+      account: account.name,
+      fromPortal,
+      toPortal,
+      message: diagnostics?.message || "Startup crash screen appeared without irpa_last_crash diagnostics",
+      stack: diagnostics?.stack || "",
+      componentStack: diagnostics?.componentStack || "",
+      diagnostics
+    }));
+  }
+}
+async function openPortal(page, target, account, fromPortal = "unknown") {
   const nav = page.locator(".sidebar .nav-group > button.nav-item");
   const item = nav.filter({ hasText: target }).first();
   if (await item.count()) {
     await item.click({ timeout: 5000 });
+    await assertNoStartupCrash(page, account, fromPortal, target.toString());
     return true;
   }
   const search = page.getByRole("combobox", { name: "Find a portal or profile" });
   if (await search.count()) {
     await search.fill(target.source);
     const option = page.getByRole("option").filter({ hasText: target }).first();
-    if (await option.count()) { await option.click({ timeout: 5000 }); return true; }
+    if (await option.count()) { await option.click({ timeout: 5000 }); await assertNoStartupCrash(page, account, fromPortal, target.toString()); return true; }
   }
   return false;
 }
@@ -90,7 +110,8 @@ for (const account of accounts) {
           } else if (shard.name === "Documents and Document Register" ||
                      shard.name === "Document Governance and Requests" ||
                      shard.name === "Actual Institutional Records and rapid switching") {
-            const opened = await openPortal(page, shard.target);
+            const fromPortal = await page.locator("[data-active-portal-content]").getAttribute("data-active-portal-content").catch(() => "unknown");
+            const opened = await openPortal(page, shard.target, account, fromPortal);
             if (account.name === "Board Secretary" || account.name === "Executive Director" ||
                 account.name === "Dual-role" || account.name === "Multi-role Administrator") {
               expect(opened, "Documents portal must be reachable for this authority").toBeTruthy();
@@ -102,12 +123,15 @@ for (const account of accounts) {
             }
             if (shard.name === "Actual Institutional Records and rapid switching" && opened) {
               for (let i = 0; i < 5; i++) {
+                const from = await page.locator("[data-active-portal-content]").getAttribute("data-active-portal-content").catch(() => "unknown");
                 await page.locator(".sidebar .nav-group > button.nav-item").filter({ hasText: /Documents/i }).first().click();
+                await assertNoStartupCrash(page, account, from, "Documents");
                 await expect(page.locator("[data-active-portal-content]")).toBeVisible();
               }
             }
           } else {
-            const available = await openPortal(page, shard.target);
+            const fromPortal = await page.locator("[data-active-portal-content]").getAttribute("data-active-portal-content").catch(() => "unknown");
+            const available = await openPortal(page, shard.target, account, fromPortal);
             if (available) await expect(page.locator("[data-active-portal-content]")).toBeVisible();
             if (shard.name === "Quotation RFQ" && available) {
               const rfq = page.locator('select option[value="REQUEST_FOR_QUOTATION"]');
