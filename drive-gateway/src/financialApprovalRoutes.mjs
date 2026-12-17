@@ -1,4 +1,4 @@
-import { assertApproverEligible, assertInitiatorEligible, APPROVER_RULE_VERSION } from "./employeeRegisterApproverResolver.mjs";
+import { assertApproverEligible, assertInitiatorEligible, resolveApprovers, APPROVER_RULE_VERSION } from "./employeeRegisterApproverResolver.mjs";
 
 const FINANCE_COLLECTIONS = new Set(["financeTransactions","financeApprovals","financeReports"]);
 const clean = value => String(value ?? "").trim();
@@ -30,14 +30,16 @@ export function createFinancialApprovalRouter(deps) {
     const isFinance=pathname==="/api/finance/approval";
     const isProcurementApproval=pathname==="/api/procurement/po/approval";
     const isProcurementInitiation=pathname==="/api/procurement/po/initiate";
-    if(!isFinance&&!isProcurementApproval&&!isProcurementInitiation)return null;
+    const isProcurementApproverList=pathname==="/api/procurement/po/approvers";
+    if(!isFinance&&!isProcurementApproval&&!isProcurementInitiation&&!isProcurementApproverList)return null;
     const headers=corsHeaders(request);
-    if(request.method!=="POST")return json({ok:false,error:"Method not allowed."},405,headers);
+    if((isProcurementApproverList&&request.method!=="GET")||(!isProcurementApproverList&&request.method!=="POST"))return json({ok:false,error:"Method not allowed."},405,headers);
     let claims;try{claims=await authenticateFirebaseRequest(request,env);}catch{return json({ok:false,error:"Authentication is required."},401,headers);}
     const uid=clean(claims?.user_id||claims?.uid);
     if(!uid)return json({ok:false,error:"Authentication is required."},401,headers);
-    const body=await request.json().catch(()=>({}));
+    const body=request.method==="POST"?await request.json().catch(()=>({})):{};
     const token=await getFirestoreAdminAccessToken(env);
+    if(isProcurementApproverList){const candidates=await resolveApprovers({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",requesterId:"",deps:resolverDeps,env});return json({ok:true,ruleVersion:APPROVER_RULE_VERSION,approvers:candidates},200,headers);}
     const recordId=safeId(body.recordId||body.requestId);
     if(!recordId)return json({ok:false,error:"A valid record reference is required."},400,headers);
     try {
