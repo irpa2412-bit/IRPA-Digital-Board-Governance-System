@@ -10,6 +10,24 @@ function getGatewayUrl(){
  if(environment==="ACTUAL")return getGoogleDriveGatewayUrl();
  throw new Error("Choose Trial/Test or Actual Institutional Records in the Data Environment Gate before using Documents.");
 }
+const documentReadCache=new Map();
+function documentReadCacheKey(name,suffix=""){
+ let uid=auth.currentUser?.uid||"anonymous",authority="",environment="";
+ try{authority=window.sessionStorage.getItem("irpaActiveAccessAuthority")||"";environment=window.sessionStorage.getItem("irpaDataEnvironment")||""}catch{}
+ return [uid,authority,environment,name,suffix].join("|");
+}
+async function cachedDocumentRead(name,suffix,loader,{signal,force=false,ttlMs=6000}={}){
+ const now=Date.now();
+ for(const [key,value] of documentReadCache)if(value.expiresAt<=now)documentReadCache.delete(key);
+ const key=documentReadCacheKey(name,suffix),cached=documentReadCache.get(key);
+ if(!force&&cached&&cached.expiresAt>now)return cached.value;
+ const value=await loader();
+ if(!signal?.aborted)documentReadCache.set(key,{name,value,expiresAt:Date.now()+ttlMs});
+ return value;
+}
+function invalidateDocumentReadCache(...names){
+ for(const [key,value] of documentReadCache)if(names.includes(value.name))documentReadCache.delete(key);
+}
 function resolveRecordOrigin(value){
  const explicit=String(value||"").trim().toUpperCase();
  if(explicit==="TRIAL"||explicit==="PRODUCTION")return explicit;
@@ -17,11 +35,11 @@ function resolveRecordOrigin(value){
 }
 async function post(path,payload={},options={}){if(!auth.currentUser)throw new Error("Authentication is required.");const token=await getIdToken(auth.currentUser);let accessSession="";try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}const response=await fetch(getGatewayUrl()+path,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(accessSession?{"x-irpa-access-session":accessSession}:{})},body:JSON.stringify(payload),signal:options.signal});const data=await response.json().catch(()=>({}));if(!response.ok||data.ok===false)throw new Error(data.error||"Document lifecycle gateway request failed.");return data;}
 function base64(bytes){let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));return btoa(binary);}
-export async function listLifecycleDocuments({signal}={}){return post("/api/document-lifecycle/list",{}, {signal});}
+export async function listLifecycleDocuments({signal,force=false}={}){return cachedDocumentRead("lifecycleDocuments","",()=>post("/api/document-lifecycle/list",{}, {signal}),{signal,force,ttlMs:5000});}
 export async function getLifecycleDocument(documentId){return post("/api/document-lifecycle/get",{documentId});}
-export async function uploadLifecycleDocument({file,contentType:requestedContentType,title,documentType,archiveCategory,classification,version="1.0",recordOrigin,parentDocumentId}={}){if(!file)throw new Error("Select a document file.");const bytes=new Uint8Array(await file.arrayBuffer());const contentType=requestedContentType||file.type||"application/octet-stream";return post("/api/document-lifecycle/upload",{fileName:file.name,contentType,base64:base64(bytes),title,documentType,archiveCategory,classification,version,recordOrigin:resolveRecordOrigin(recordOrigin),parentDocumentId:parentDocumentId||undefined});}
+export async function uploadLifecycleDocument({file,contentType:requestedContentType,title,documentType,archiveCategory,classification,version="1.0",recordOrigin,parentDocumentId}={}){if(!file)throw new Error("Select a document file.");const bytes=new Uint8Array(await file.arrayBuffer());const contentType=requestedContentType||file.type||"application/octet-stream";const result=await post("/api/document-lifecycle/upload",{fileName:file.name,contentType,base64:base64(bytes),title,documentType,archiveCategory,classification,version,recordOrigin:resolveRecordOrigin(recordOrigin),parentDocumentId:parentDocumentId||undefined});invalidateDocumentReadCache("lifecycleDocuments");return result;}
 export async function downloadLifecycleDocument(documentId,fileId,{signal}={}){const result=await post("/api/document-lifecycle/download",{documentId,fileId},{signal});const binary=atob(result.base64||"");const bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return{...result,bytes};}
-export async function transitionLifecycleDocument(documentId,targetStage,extra={}){return post("/api/document-lifecycle/transition",{documentId,targetStage,...extra});}
+export async function transitionLifecycleDocument(documentId,targetStage,extra={}){const result=await post("/api/document-lifecycle/transition",{documentId,targetStage,...extra});invalidateDocumentReadCache("lifecycleDocuments");return result;}
 export async function completeLifecycleSignature(documentId,envelopeId){return post("/api/document-lifecycle/signature-complete",{documentId,envelopeId});}
 export async function shareLifecycleDocument(documentId,targetUid){return post("/api/document-lifecycle/share",{documentId,targetUid});}
 
