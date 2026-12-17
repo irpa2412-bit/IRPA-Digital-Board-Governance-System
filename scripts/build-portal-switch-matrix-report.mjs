@@ -48,7 +48,7 @@ const table = (items, fields) => {
     if (field === "Evidence") return item.evidenceUrl ? `[current run artifact](${item.evidenceUrl})` : evidence;
     if (field === "Error") return md(firstLine(item.error));
     if (field === "Captured stack / component stack") {
-      const match = String(item.error || "").match(/(WORKSPACE_STARTUP_CRASH|IRPA_PORTAL_OUTLET_CRASH)\s+(\{[\s\S]*\})/);
+      const match = String(item.error || "").match(/(?:WORKSPACE_STARTUP_CRASH|IRPA_PORTAL_OUTLET_CRASH)\s+(\{[\s\S]*\})/);
       if (!match) return md(item.error || "No captured crash stack");
       try {
         const details = JSON.parse(match[1]);
@@ -125,7 +125,7 @@ const out = [
   currentCrashes.length
     ? table(currentCrashes.map(result => {
         const error = String(result.error?.message || "");
-        const match = error.match(/WORKSPACE_STARTUP_CRASH\s+(\{[\s\S]*\})/);
+        const match = error.match(/(?:WORKSPACE_STARTUP_CRASH|IRPA_PORTAL_OUTLET_CRASH)\s+(\{[\s\S]*\})/);
         let details = {};
         if (match) { try { details = JSON.parse(match[1]); } catch {} }
         let nested = {};
