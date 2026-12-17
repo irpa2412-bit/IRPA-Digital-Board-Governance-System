@@ -64,7 +64,7 @@ test("document Gateway reads accept AbortSignals and retrieval aborts on unmount
   ]);
   assert.match(client, /async function post\(path,payload=\{\},options=\{\}\)/);
   assert.match(client, /signal:options\.signal/);
-  assert.match(client, /getDocumentIssuanceModuleStatus\(\{signal\}=\{\}\)/);
+  assert.match(client, /getDocumentIssuanceModuleStatus\(\{signal,force=false\}=\{\}\)/);
   assert.match(workspace, /getDocumentIssuanceModuleStatus\(\{signal:controller\.signal\}\)/);
   assert.match(workspace, /listIssuedIrpaDocumentRegister\(\{signal:controller\.signal\}\)/);
   assert.match(workspace, /listDocumentAuthorisationTasks\(\{signal:controller\.signal\}\)/);
