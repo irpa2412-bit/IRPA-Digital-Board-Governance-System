@@ -120,7 +120,7 @@ test("All Documents cannot overlap another active delegation for the same employ
 });
 test("Administrative Profiles offers All Documents and derives individual choices from the document registry",async()=>{
  const source=await readFile(new URL("../../src/pages/AdministrativeProfiles.jsx",import.meta.url),"utf8");
- assert.match(source,/<option value="\\*">All Documents<\\/option>/);
+ assert.ok(source.includes('<option value="*">All Documents</option>'));
  assert.match(source,/Object\.entries\(IRPA_DOCUMENT_TYPES\)/);
  assert.match(source,/IRPA_DOCUMENT_TYPES\[type\]\?\.label/);
 });
