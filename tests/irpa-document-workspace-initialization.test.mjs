@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
+// Regression guard for the temporal-dead-zone failure during authenticated workspace mount.
 const source = await readFile(new URL("../src/documents/IrpaDocumentIssueWorkspace.jsx", import.meta.url), "utf8");
 
 test("governanceRequest is initialized before the workspace derives its locked state", () => {
