@@ -1,3 +1,4 @@
+// Coordinated no-runtime-change Gateway release marker for the 2026-12-17 issuance portal switch repair.
 // CI rerun after manual-only meeting verification regression correction.
 // CI coverage refresh for the ED identity-profile quota repair.
 import { createLocalJWKSet, jwtVerify } from "jose";
