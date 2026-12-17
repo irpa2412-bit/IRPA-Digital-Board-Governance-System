@@ -22,7 +22,7 @@ async function cachedDocumentRead(name,suffix,loader,{signal,force=false,ttlMs=6
  const key=documentReadCacheKey(name,suffix),cached=documentReadCache.get(key);
  if(!force&&cached&&cached.expiresAt>now)return cached.value;
  const value=await loader();
- if(!signal?.aborted)documentReadCache.set(key,{name,value,expiresAt:Date.now()+ttlMs});
+ if(!signal?.aborted&&value!==false)documentReadCache.set(key,{name,value,expiresAt:Date.now()+ttlMs});
  return value;
 }
 function invalidateDocumentReadCache(...names){
@@ -52,55 +52,25 @@ async function getGovernance(path,{signal}={}){
  if(!auth.currentUser)throw new Error("Authentication is required.");
  const token=await getIdToken(auth.currentUser);let accessSession="";
  try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
- const response=await fetch(getGatewayUrl()+path,{method:"GET",headers:{Authorization:"Bearer "+token,...(accessSession?{"x-irpa-access-session":accessSession}:{})},cache:"no-store"});
+ const response=await fetch(getGatewayUrl()+path,{method:"GET",headers:{Authorization:"Bearer "+token,...(accessSession?{"x-irpa-access-session":accessSession}:{})},cache:"no-store",signal});
  const data=await response.json().catch(()=>({}));
  if(!response.ok||data.ok===false)throw new Error(data.error||"Document Governance request failed.");
  return data;
 }
-export async function listDocumentAuthorisers(documentType){
- return getGovernance("/api/document-governance/authorisers?documentType="+encodeURIComponent(documentType));
-}
-export async function createDocumentAuthorisationRequest({documentType,authorisingOfficerUid,details}){
- return post("/api/document-governance/requests",{documentType,authorisingOfficerUid,details});
-}
-export async function getDocumentAuthorisationRequest(requestId){
- return getGovernance("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/timeline");
-}
-export async function listDocumentAuthorisationTasks(){
- return getGovernance("/api/document-governance/my-tasks");
-}
-export async function decideDocumentAuthorisationRequest(requestId,decision,reason=""){
- const action=decision==="REJECTED"?"reject":"approve";
- return post("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/"+action,{reason});
-}
+export async function listDocumentAuthorisers(documentType,{signal,force=false}={}){return cachedDocumentRead("documentAuthorisers",documentType,()=>getGovernance("/api/document-governance/authorisers?documentType="+encodeURIComponent(documentType),{signal}),{signal,force,ttlMs:10000});}
+export async function createDocumentAuthorisationRequest({documentType,authorisingOfficerUid,details}){const result=await post("/api/document-governance/requests",{documentType,authorisingOfficerUid,details});invalidateDocumentReadCache("governanceTasks");return result;}
+export async function getDocumentAuthorisationRequest(requestId,{signal}={}){return getGovernance("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/timeline",{signal});}
+export async function listDocumentAuthorisationTasks({signal,force=false}={}){return cachedDocumentRead("governanceTasks","",()=>getGovernance("/api/document-governance/my-tasks",{signal}),{signal,force,ttlMs:5000});}
+export async function decideDocumentAuthorisationRequest(requestId,decision,reason=""){const action=decision==="REJECTED"?"reject":"approve";const result=await post("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/"+action,{reason});invalidateDocumentReadCache("governanceTasks");return result;}
 
-export async function issueIrpaDocument(documentType,fields,canaryDocumentId,requestId){
- return post("/api/document-lifecycle/issue",{documentType,fields,...(canaryDocumentId?{canaryDocumentId}:{}),...(requestId?{requestId}:{})});
-}
+export async function issueIrpaDocument(documentType,fields,canaryDocumentId,requestId){const result=await post("/api/document-lifecycle/issue",{documentType,fields,...(canaryDocumentId?{canaryDocumentId}:{}),...(requestId?{requestId}:{})});invalidateDocumentReadCache("documentRegister","lifecycleDocuments","cashReceiptQueue");return result;}
 
-export async function attachIssuedIrpaDocumentPdf(documentId,bytes){
- return post("/api/document-lifecycle/attach-issued-pdf",{documentId,base64:base64(bytes)});
-}
+export async function attachIssuedIrpaDocumentPdf(documentId,bytes){const result=await post("/api/document-lifecycle/attach-issued-pdf",{documentId,base64:base64(bytes)});invalidateDocumentReadCache("documentRegister","lifecycleDocuments");return result;}
 
-export async function approveIssuedIrpaDocument(documentId){
- return post("/api/document-lifecycle/approve-issued",{documentId});
-}
-export async function voidIssuedIrpaDocument(documentId,reason){
- return post("/api/document-lifecycle/void-issued",{documentId,reason});
-}
-export async function listIssuedIrpaDocumentRegister(){
- return post("/api/document-lifecycle/issued-register",{});
-}
-export async function listCashReceiptReconciliationQueue(){
- return post("/api/document-lifecycle/cash-receipt-reconciliation-queue",{});
-}
-export async function reconcileCashReceipt(documentId,note){
- return post("/api/document-lifecycle/reconcile-cash-receipt",{documentId,note});
-}
+export async function approveIssuedIrpaDocument(documentId){const result=await post("/api/document-lifecycle/approve-issued",{documentId});invalidateDocumentReadCache("documentRegister");return result;}
+export async function voidIssuedIrpaDocument(documentId,reason){const result=await post("/api/document-lifecycle/void-issued",{documentId,reason});invalidateDocumentReadCache("documentRegister");return result;}
+export async function listIssuedIrpaDocumentRegister({signal,force=false}={}){return cachedDocumentRead("documentRegister","",()=>post("/api/document-lifecycle/issued-register",{}, {signal}),{signal,force,ttlMs:5000});}
+export async function listCashReceiptReconciliationQueue({signal,force=false}={}){return cachedDocumentRead("cashReceiptQueue","",()=>post("/api/document-lifecycle/cash-receipt-reconciliation-queue",{}, {signal}),{signal,force,ttlMs:5000});}
+export async function reconcileCashReceipt(documentId,note){const result=await post("/api/document-lifecycle/reconcile-cash-receipt",{documentId,note});invalidateDocumentReadCache("cashReceiptQueue","documentRegister");return result;}
 
-export async function getDocumentIssuanceModuleStatus(){
- const response=await fetch(getGatewayUrl()+"/health",{cache:"no-store"});
- if(!response.ok)return false;
- const health=await response.json().catch(()=>({}));
- return health.documentIssuanceModuleEnabled===true;
-}
+export async function getDocumentIssuanceModuleStatus({signal,force=false}={}){return cachedDocumentRead("issuanceModuleStatus","",async()=>{const response=await fetch(getGatewayUrl()+"/health",{cache:"no-store",signal});if(!response.ok)return false;const health=await response.json().catch(()=>({}));return health.documentIssuanceModuleEnabled===true;},{signal,force,ttlMs:15000});}
