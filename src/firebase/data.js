@@ -275,7 +275,7 @@ export async function resolveAuthenticatedLoginContext(){
   return result;
 }
 
-export async function selectAccessAuthoritySession(authorityRole){
+export async function selectAccessAuthoritySession(authorityRole,{signal}={}){
  const user=auth.currentUser;if(!user?.uid)throw new Error("Authentication is required.");
  const role=String(authorityRole||"").trim();if(!role)throw new Error("Select your access authority first.");
  let token=await user.getIdToken();let sessionId="";
@@ -285,7 +285,8 @@ export async function selectAccessAuthoritySession(authorityRole){
   headers:{"Content-Type":"application/json","Authorization":"Bearer "+accessToken,...(id?{"x-irpa-access-session":id}:{})},
   body:JSON.stringify({authorityRole:role}),
   cache:"no-store",
-  credentials:"omit"
+  credentials:"omit",
+  signal
  });
  const readResponse=async response=>response.json().catch(()=>({}));
  let response=await send(sessionId,token);
@@ -297,13 +298,13 @@ export async function selectAccessAuthoritySession(authorityRole){
   response=await send(sessionId,token);
   result=await readResponse(response);
  };
- if(response.status===401&&result.reasonCode==="AUTHENTICATION_REQUIRED")await refreshTokenAndRetry();
+ if((response.status===401||response.status===403)&&!tokenRefreshed)await refreshTokenAndRetry();
  if(response.status===409&&result.reasonCode==="ACCESS_AUTHORITY_REQUIRED"&&sessionId){
   try{window.sessionStorage.removeItem("irpaAccessAuthoritySessionId")}catch{}
   sessionId="";
   response=await send(sessionId,token);
   result=await readResponse(response);
-  if(response.status===401&&result.reasonCode==="AUTHENTICATION_REQUIRED"&&!tokenRefreshed)await refreshTokenAndRetry();
+  if((response.status===401||response.status===403)&&!tokenRefreshed)await refreshTokenAndRetry();
  }
  if(!response.ok||result.ok!==true||!result.sessionId||result.session?.authorityRole!==role){
   const code=String(result.reasonCode||"");

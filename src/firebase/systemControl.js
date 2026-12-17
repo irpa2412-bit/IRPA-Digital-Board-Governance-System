@@ -9,19 +9,27 @@ export const cancelDataReset = async data => (await httpsCallable(functions, "ca
 export const executeDataReset = async data => (await httpsCallable(functions, "executeDataReset")(data)).data;
 export const getDataResetStatus = async data => (await httpsCallable(functions, "getDataResetStatus")(data)).data;
 
-async function actualDataGateway(method, data = {}) {
+async function actualDataGateway(method, data = {}, { signal } = {}) {
   const user = auth.currentUser;
   if (!user) throw new Error("Step Firebase authentication failed: sign in again.");
   const gateway = getGoogleDriveGatewayUrl();
   if (!gateway) throw new Error("Step gateway configuration failed: VITE_GOOGLE_DRIVE_GATEWAY_URL is missing.");
+  let token = await getIdToken(user);
+  const requestOptions = () => ({
+    method,
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    ...(method === "POST" ? { body: JSON.stringify(data) } : {}),
+    signal
+  });
   let response;
   try {
-    response = await fetch(gateway + "/api/system/actual-data-access", {
-      method,
-      headers: { Authorization: "Bearer " + await getIdToken(user), "Content-Type": "application/json" },
-      ...(method === "POST" ? { body: JSON.stringify(data) } : {})
-    });
+    response = await fetch(gateway + "/api/system/actual-data-access", requestOptions());
+    if ((response.status === 401 || response.status === 403) && !signal?.aborted) {
+      token = await getIdToken(user, true);
+      response = await fetch(gateway + "/api/system/actual-data-access", requestOptions());
+    }
   } catch (error) {
+    if (error?.name === "AbortError") throw error;
     throw new Error("Step Worker request failed: " + String(error?.message || error));
   }
   const result = await response.json().catch(() => ({}));
@@ -31,5 +39,5 @@ async function actualDataGateway(method, data = {}) {
   return result;
 }
 
-export const getActualDataAccessStatus = async () => actualDataGateway("GET");
-export const setActualDataAccess = async data => actualDataGateway("POST", data);
+export const getActualDataAccessStatus = async ({ signal } = {}) => actualDataGateway("GET", {}, { signal });
+export const setActualDataAccess = async (data, options) => actualDataGateway("POST", data, options);

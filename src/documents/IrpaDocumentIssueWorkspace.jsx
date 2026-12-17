@@ -130,7 +130,22 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const isFinanceAuthority=financeRoles.includes(activeAuthority);
  const isProcurementAuthority=procurementRoles.includes(activeAuthority);
  const isProcurementApprover=procurementApproverRoles.includes(activeAuthority);
- const availableEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="DONOR_INVOICE_SIGNATORY"&&IRPA_INVOICE_SIGNATORY_ROLES.includes(activeAuthority))||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="FINANCE_DIRECTORS"&&IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES.includes(activeAuthority))||(spec.issueScope==="CASH_RECEIPT_DIRECTORATE"&&isCashReceiptIssuer)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&(isProcurementApprover||activeAuthority==="Finance Officer")));
+  const availableEntries = entries.filter(([key, spec]) => {
+    if (key === "DOCUMENT_REGISTER") return false;
+    return (
+      spec.issueScope === "ALL_IRPA_USERS" ||
+      isExecutiveDirector ||
+      (spec.issueScope === "DONOR_INVOICE_SIGNATORY" &&
+        IRPA_INVOICE_SIGNATORY_ROLES.includes(activeAuthority)) ||
+      (spec.issueScope === "FINANCE" && isFinanceAuthority) ||
+      (spec.issueScope === "FINANCE_DIRECTORS" &&
+        IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES.includes(activeAuthority)) ||
+      (spec.issueScope === "CASH_RECEIPT_DIRECTORATE" && isCashReceiptIssuer) ||
+      (spec.issueScope === "PROCUREMENT" && isProcurementAuthority) ||
+      (spec.issueScope === "PROCUREMENT_APPROVER" &&
+        (isProcurementApprover || activeAuthority === "Finance Officer"))
+    );
+  });
  const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/documents\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
  const [type,setType]=useState(()=>requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||""));
  const requiresAuthorisation=([...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2].includes(type)&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type));
@@ -147,29 +162,39 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [moduleEnabled,setModuleEnabled]=useState(false);
  useEffect(()=>{
   let active=true;
-  setAuthorisers([]);setAuthorisingOfficerUid("");setGovernanceRequest(null);setAuthorisersLoading(false);
-  if(!moduleEnabled||!requiresAuthorisation)return;
+  const controller=new AbortController();
+  setAuthorisers([]);
+  setAuthorisingOfficerUid("");
+  setGovernanceRequest(null);
+  setAuthorisersLoading(false);
+  if(!moduleEnabled||!requiresAuthorisation){
+   return()=>{active=false;controller.abort();};
+  }
   setAuthorisersLoading(true);
-  listDocumentAuthorisers(type).then(result=>{
+  listDocumentAuthorisers(type,{signal:controller.signal}).then(result=>{
    if(!active)return;
-   const rows=result.authorisers||[];setAuthorisers(rows);
+   const rows=result.authorisers||[];
+   setAuthorisers(rows);
    if(rows.length===1)setAuthorisingOfficerUid(rows[0].uid);
-  }).catch(err=>{if(active)setError(err?.message||"Eligible authorising officers could not be loaded.");})
-   .finally(()=>{if(active)setAuthorisersLoading(false);});
-  return()=>{active=false;};
+  }).catch(err=>{
+   if(active&&!controller.signal.aborted){
+    setError(err?.message||"Eligible authorising officers could not be loaded.");
+   }
+  }).finally(()=>{
+   if(active)setAuthorisersLoading(false);
+  });
+  return()=>{active=false;controller.abort();};
  },[type,moduleEnabled,requiresAuthorisation]);
- useEffect(()=>{
+useEffect(()=>{
   if(moduleEnabled)return;
-  let active=true,attempts=0,retryTimer=null;
+  let active=true,attempts=0,retryTimer=null,controller=null;
   const refreshModuleStatus=()=>{
    let environment="";
    try{environment=window.sessionStorage.getItem("irpaDataEnvironment")||""}catch{}
    if(!environment)return;
-   getDocumentIssuanceModuleStatus().then(enabled=>{if(active&&enabled)setModuleEnabled(true)}).catch(()=>{});
+   controller?.abort();controller=new AbortController();
+   getDocumentIssuanceModuleStatus({signal:controller.signal}).then(enabled=>{if(active&&enabled)setModuleEnabled(true)}).catch(()=>{});
   };
-  // Initial route loads can mount this lazy workspace just before the data
-  // gate writes the selected environment. Listen for the gate event and also
-  // retry briefly so a late lazy mount cannot miss that one-shot event.
   refreshModuleStatus();
   window.addEventListener("irpa:data-environment-changed",refreshModuleStatus);
   retryTimer=window.setInterval(()=>{
@@ -177,7 +202,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    attempts++;
    refreshModuleStatus();
   },500);
-  return()=>{active=false;if(retryTimer)window.clearInterval(retryTimer);window.removeEventListener("irpa:data-environment-changed",refreshModuleStatus);};
+  return()=>{active=false;controller?.abort();if(retryTimer)window.clearInterval(retryTimer);window.removeEventListener("irpa:data-environment-changed",refreshModuleStatus);};
  },[moduleEnabled]);
 
  const [voidReason,setVoidReason]=useState("");
@@ -196,7 +221,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [cashReceiptActionBusy,setCashReceiptActionBusy]=useState("");
  const [cashReceiptNotes,setCashReceiptNotes]=useState({});
  const [governanceTasks,setGovernanceTasks]=useState([]);
- const [,setGovernanceTasksLoaded]=useState(false);
+ const [governanceTasksLoaded,setGovernanceTasksLoaded]=useState(false);
  const [selectedGovernanceTaskId,setSelectedGovernanceTaskId]=useState("");
  const [governanceRejectReason,setGovernanceRejectReason]=useState("");
  const [governanceTaskBusy,setGovernanceTaskBusy]=useState(false);
@@ -207,18 +232,18 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const canReconcileCashReceipt=moduleEnabled&&portal==="Finance Portfolio"&&isCashReceiptReconciler;
  const canIssueDocuments=moduleEnabled&&availableEntries.length>0&&requestedHashType!=="DOCUMENT_REGISTER";
  const refreshGovernanceTasks=async()=>{
-  try{const result=await listDocumentAuthorisationTasks();setGovernanceTasks(result.tasks||[]);setGovernanceTaskError("");}
+  try{const result=await listDocumentAuthorisationTasks({force:true});setGovernanceTasks(result.tasks||[]);setGovernanceTaskError("");}
   catch(err){setGovernanceTaskError(err?.message||"Authorisation tasks could not be loaded.");}
   finally{setGovernanceTasksLoaded(true);}
  };
  useEffect(()=>{
   if(!moduleEnabled)return;
-  let active=true;
-  listDocumentAuthorisationTasks().then(result=>{
+  let active=true;const controller=new AbortController();setGovernanceTasksLoaded(false);
+  listDocumentAuthorisationTasks({signal:controller.signal}).then(result=>{
    if(active){const tasks=result.tasks||[];setGovernanceTasks(tasks);const requested=new URLSearchParams(window.location.search).get("documentGovernanceRequest");if(requested&&tasks.some(task=>task.id===requested))setSelectedGovernanceTaskId(requested);}
-  }).catch(err=>{if(active)setGovernanceTaskError(err?.message||"Authorisation tasks could not be loaded.");})
+  }).catch(err=>{if(active&&!controller.signal.aborted)setGovernanceTaskError(err?.message||"Authorisation tasks could not be loaded.");})
    .finally(()=>{if(active)setGovernanceTasksLoaded(true);});
-  return()=>{active=false;};
+  return()=>{active=false;controller.abort();};
  },[moduleEnabled]);
  const portalGovernanceTasks=governanceTasks;
  const selectedGovernanceTask=portalGovernanceTasks.find(task=>task.id===selectedGovernanceTaskId)||portalGovernanceTasks[0]||null;
@@ -237,9 +262,9 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
 
  useEffect(()=>{
   if(!canViewRegister)return;
-  let active=true;
-  listIssuedIrpaDocumentRegister().then(result=>{if(active){setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);setRegisterError("");}}).catch(err=>{if(active)setRegisterError(err?.message||"The Board Secretary register could not be loaded.");});
-  return()=>{active=false;};
+  let active=true;const controller=new AbortController();setRegisterBusy(true);
+  listIssuedIrpaDocumentRegister({signal:controller.signal}).then(result=>{if(active){setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);setRegisterError("");}}).catch(err=>{if(active&&!controller.signal.aborted)setRegisterError(err?.message||"The Board Secretary register could not be loaded.");}).finally(()=>{if(active)setRegisterBusy(false)});
+  return()=>{active=false;controller.abort();};
  },[canViewRegister]);
 
  useEffect(()=>{if(availableEntries.length&&!availableEntries.some(([key])=>key===type)){const next=availableEntries[0][0];setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setPendingIssue(null);}},[activeAuthority,portal]);
@@ -263,15 +288,15 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  };
  const refreshCashReceiptQueue=async()=>{
   setCashReceiptQueueBusy(true);setCashReceiptQueueError("");
-  try{const result=await listCashReceiptReconciliationQueue();setCashReceiptQueue(result.documents||[]);}
+  try{const result=await listCashReceiptReconciliationQueue({force:true});setCashReceiptQueue(result.documents||[]);}
   catch(err){setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");}
   finally{setCashReceiptQueueBusy(false);}
  };
  useEffect(()=>{
   if(!canReconcileCashReceipt)return;
-  let active=true;
-  listCashReceiptReconciliationQueue().then(result=>{if(active){setCashReceiptQueue(result.documents||[]);setCashReceiptQueueError("");}}).catch(err=>{if(active)setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");});
-  return()=>{active=false;};
+  let active=true;const controller=new AbortController();
+  listCashReceiptReconciliationQueue({signal:controller.signal}).then(result=>{if(active){setCashReceiptQueue(result.documents||[]);setCashReceiptQueueError("");}}).catch(err=>{if(active&&!controller.signal.aborted)setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");});
+  return()=>{active=false;controller.abort();};
  },[canReconcileCashReceipt]);
  const downloadCashReceiptFile=async(documentId,fileId,fallbackName,errorLabel)=>{
   try{
@@ -295,7 +320,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  };
  const refreshRegister=async()=>{
   setRegisterBusy(true);setRegisterError("");
-  try{const result=await listIssuedIrpaDocumentRegister();setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);}
+  try{const result=await listIssuedIrpaDocumentRegister({force:true});setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);}
   catch(err){setRegisterError(err?.message||"The Board Secretary register could not be refreshed.");}
   finally{setRegisterBusy(false);}
  };
@@ -374,19 +399,20 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   <h3 style={{margin:"5px 0"}}>IRPA Issued Document Register</h3>
   <p className="panel-description">{isBoardSecretary?"Read-only register and report. The Gateway returns only document reference, type, issue date, amount, currency and status fields.":"Review issued records, approve completed PDFs, or void a record with a reason. All actions are checked and audited by the Gateway."}</p>
   <div className="form-grid" style={{marginTop:12}}><div className="form-field"><label htmlFor="irpa-issued-register-search">Search register</label><input id="irpa-issued-register-search" type="search" value={registerSearch} onChange={event=>setRegisterSearch(event.target.value)} placeholder="Search reference, type, amount or status" /></div><div className="form-field"><label htmlFor="irpa-issued-register-type-filter">Filter by document type</label><select id="irpa-issued-register-type-filter" value={registerTypeFilter} onChange={event=>setRegisterTypeFilter(event.target.value)}><option value="ALL">All document types</option>{Array.from(new Set(registerRows.map(row=>String(row.documentType||"").toUpperCase()).filter(Boolean))).sort().map(type=><option key={type} value={type}>{fieldLabel(type)}</option>)}</select></div><div className="form-field"><label htmlFor="irpa-issued-register-status-filter">Filter by status</label><select id="irpa-issued-register-status-filter" value={registerStatusFilter} onChange={event=>setRegisterStatusFilter(event.target.value)}><option value="ALL">All statuses</option>{Array.from(new Set(registerRows.map(row=>String(row.status||"").toUpperCase()).filter(Boolean))).sort().map(status=><option key={status} value={status}>{fieldLabel(status)}</option>)}</select></div></div>
-  <p role="status">Showing {filteredRegisterRows.length} of {registerRows.length} issued records.</p>
+  <p role="status">{registerBusy?"Loading issued document register…":`Showing ${filteredRegisterRows.length} of ${registerRows.length} issued records.`}</p>
   <div className="form-actions"><button type="button" onClick={refreshRegister} disabled={registerBusy}>{registerBusy?"Refreshing…":"Refresh register"}</button><button type="button" onClick={exportRegister} disabled={!registerRows.length}>Export CSV report</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/document-register";try{await navigator.clipboard.writeText(link);setRegisterError("Document Register link copied: "+link);}catch{setRegisterError("Clipboard unavailable. Copy manually: "+link);}}}>Copy register link</button></div>
   {isExecutiveDirector&&<div className="form-field"><label>Reason for voiding a selected record</label><input value={voidReason} onChange={event=>setVoidReason(event.target.value)} placeholder="Required for a void action" /></div>}
   {registerError&&<div className="error-message action-feedback" role="alert">{registerError}</div>}
   {registerSummary&&<p role="status">Records: {registerSummary.total||0} · {Object.entries(registerSummary.byStatus||{}).map(([status,count])=>status+" "+count).join(" · ")}</p>}
   <div style={{overflowX:"auto"}}><table><thead><tr><th>Reference</th><th>Type</th><th>Issued</th><th>Amount</th><th>Status</th><th>Approval</th>{isExecutiveDirector&&<th>Actions</th>}</tr></thead><tbody>{filteredRegisterRows.map(row=><tr key={row.reference}><td>{row.reference}</td><td>{fieldLabel(row.documentType)}</td><td>{row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</td><td>{row.status||"—"}</td><td>{row.approvalStatus||"—"}</td>{isExecutiveDirector&&<td><div className="form-actions"><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||row.approvalStatus==="APPROVED"} onClick={()=>approveRegisterRow(row)}>{registerActionBusy===row.documentId?"Saving…":"Approve"}</button><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||!voidReason.trim()} onClick={()=>voidRegisterRow(row)}>Void</button></div></td>}</tr>)}</tbody></table></div>
-  {!filteredRegisterRows.length&&!registerError&&<p>{registerRows.length?"No issued records match the selected search and filters.":"No issued IRPA documents are recorded yet."}</p>}
+  {!registerBusy&&!filteredRegisterRows.length&&!registerError&&<p>{registerRows.length?"No issued records match the selected search and filters.":"No issued IRPA documents are recorded yet."}</p>}
  </section>:null;
- const governanceTasksPanel=portalGovernanceTasks.length?<section className="panel" style={{marginBottom:14}}>
+ const governanceTasksPanel=moduleEnabled?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">DOCUMENT GOVERNANCE · AUTHORISATION INBOX</span>
   <h3 style={{margin:"5px 0"}}>Requests awaiting your decision</h3>
   <p className="panel-description">Review the creator's enquiry and document details. Approval or rejection is recorded against your verified officer identity.</p>
-  <div className="form-actions"><button type="button" className="secondary-button" onClick={refreshGovernanceTasks} disabled={governanceTaskBusy}>Refresh requests</button></div>
+  {!governanceTasksLoaded&&<p role="status">Loading assigned document governance requests…</p>}{governanceTasksLoaded&&!portalGovernanceTasks.length&&!governanceTaskError&&<p role="status">No document governance requests are currently assigned to this authority.</p>}
+   <div className="form-actions"><button type="button" className="secondary-button" onClick={refreshGovernanceTasks} disabled={governanceTaskBusy||!governanceTasksLoaded}>Refresh requests</button></div>
   <div className="form-field"><label htmlFor="irpa-governance-task-select">Assigned request</label>
    <select id="irpa-governance-task-select" value={selectedGovernanceTask?.id||""} onChange={event=>{setSelectedGovernanceTaskId(event.target.value);setGovernanceRejectReason("");}}>
     {portalGovernanceTasks.map(task=><option key={task.id} value={task.id}>{task.type} · {task.id} · {task.requesterRole||"Requester"}</option>)}

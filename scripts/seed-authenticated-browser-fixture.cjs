@@ -96,6 +96,18 @@ async function main() {
   });
 
   await createMemberFixture({
+    email: "irpa-browser-fixture-member@example.test",
+    displayName: "IRPA Member Fixture",
+    roles: ["Board Member"],
+    boardPosition: "Board Member"
+  });
+  await createMemberFixture({
+    email: "irpa-browser-fixture-board-secretary@example.test",
+    displayName: "IRPA Board Secretary Fixture",
+    roles: ["Board Secretary"],
+    boardPosition: "Board Secretary"
+  });
+  await createMemberFixture({
     email: "irpa-browser-fixture-two-role@example.test",
     displayName: "IRPA Two-Role Authority Fixture",
     roles: ["Board Secretary"],

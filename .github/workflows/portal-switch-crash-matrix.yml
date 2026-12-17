@@ -1,0 +1,141 @@
+name: Portal Switch Crash Matrix
+on:
+  push:
+    branches: [fix/issuance-portal-switch-crash-20261217]
+    paths:
+      - "tests/browser/portal-switch-matrix.spec.mjs"
+      - "tests/browser/helpers/mock-access-authority-session.mjs"
+      - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "tests/portal-switch-crash-hardening.test.mjs"
+      - "src/**"
+      - "scripts/build-portal-switch-matrix-report.mjs"
+      - "drive-gateway/src/index.js"
+      - ".github/workflows/portal-switch-crash-matrix.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "tests/browser/portal-switch-matrix.spec.mjs"
+      - "tests/browser/helpers/mock-access-authority-session.mjs"
+      - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "tests/portal-switch-crash-hardening.test.mjs"
+      - "tests/irpa-document-workspace-initialization.test.mjs"
+      - "src/**"
+      - "scripts/build-portal-switch-matrix-report.mjs"
+      - "drive-gateway/src/index.js"
+      - ".github/workflows/portal-switch-crash-matrix.yml"
+permissions:
+  contents: read
+concurrency:
+  group: portal-switch-matrix-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  portal-switch-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GCLOUD_PROJECT: demo-irpa-dgbs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Initialize actual CI evidence files
+        run: |
+          mkdir -p reports
+          : > reports/portal-switch-matrix-install.log
+          : > reports/portal-switch-matrix-list.log
+          : > reports/portal-switch-matrix-raw.log
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - run: npm ci --prefix functions --omit=dev --no-audit --no-fund
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Playwright and browser dependencies
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1 eslint@9.39.1 globals@16.5.0 2>&1 | tee -a reports/portal-switch-matrix-install.log
+          npx playwright install --with-deps chromium 2>&1 | tee -a reports/portal-switch-matrix-install.log
+      - name: Install ESLint and validate issuance source declarations
+        run: |
+          set -euo pipefail
+          npx eslint src/documents src/pages/DocumentLifecycleModule.jsx src/pages/ProcurementPortal.jsx src/pages/FinancePortfolio.jsx
+      - name: Validate syntax and enumerate the 30 portal cases
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          node --check tests/browser/portal-switch-matrix.spec.mjs 2>&1 | tee -a reports/portal-switch-matrix-list.log
+          node --check scripts/build-portal-switch-matrix-report.mjs 2>&1 | tee -a reports/portal-switch-matrix-list.log
+          npx playwright test --list --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs 2>&1 | tee -a reports/portal-switch-matrix-list.log
+          count="$(grep -Eo 'Total: [0-9]+ tests?' reports/portal-switch-matrix-list.log | tail -1 | grep -Eo '[0-9]+' || true)"
+          if [ -z "$count" ] || [ "$count" -lt 30 ]; then
+            echo "Playwright listed fewer than 30 tests (count=${count:-0})."
+            exit 1
+          fi
+          echo "PLAYWRIGHT_TEST_LIST_COUNT=$count" >> "$GITHUB_ENV"
+      - name: Run focused crash and lifecycle regression tests
+        run: node --test tests/irpa-document-workspace-initialization.test.mjs
+      - name: Run authenticated portal matrix
+        id: matrix
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          : > reports/portal-switch-matrix-raw.log
+          set +e
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=3" 2>&1 | tee reports/portal-switch-matrix-raw.log
+          status=${PIPESTATUS[0]}
+          echo "matrix_exit_code=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+      - name: Build evidence report from actual CI output
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/build-portal-switch-matrix-report.mjs
+          {
+            echo
+            echo "## Playwright install output"
+            echo
+            echo '~~~text'
+            cat reports/portal-switch-matrix-install.log
+            echo '~~~'
+            echo
+            echo "## Playwright test enumeration output"
+            echo
+            echo '~~~text'
+            cat reports/portal-switch-matrix-list.log
+            echo '~~~'
+            echo
+            echo "## Authenticated matrix command output"
+            echo
+            echo '~~~text'
+            if [ -f reports/portal-switch-matrix-raw.log ]; then cat reports/portal-switch-matrix-raw.log; fi
+            echo '~~~'
+          } >> reports/portal-switch-matrix.md
+          test -s reports/portal-switch-matrix.md
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-switch-matrix-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            reports/
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
