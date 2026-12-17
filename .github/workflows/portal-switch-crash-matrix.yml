@@ -118,7 +118,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add reports/portal-switch-matrix.md reports/portal-switch-matrix-list.log
           if [ -f reports/portal-switch-matrix-raw.log ]; then git add reports/portal-switch-matrix-raw.log; fi
-          if git diff --cached --quiet; then echo "Report is unchanged."; else git commit -m "test: record actual portal switch matrix output [skip ci]"; git push origin HEAD:${{ github.ref_name }}; fi
+          if git diff --cached --quiet; then echo "Report is unchanged."; else git commit -m "test: record actual portal switch matrix output [skip ci]"; git fetch origin "${{ github.ref_name }}"; git rebase "origin/${{ github.ref_name }}"; git push origin HEAD:${{ github.ref_name }}; fi
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v4
