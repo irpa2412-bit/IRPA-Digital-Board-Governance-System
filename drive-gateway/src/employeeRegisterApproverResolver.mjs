@@ -30,11 +30,11 @@ function appointmentOf(row) {
   const end = date(appointment.effectiveTo || appointment.endDate || row?.appointmentEndDate);
   const now = new Date();
   const current = appointment.current === false || row?.appointmentCurrent === false ? false :
-    (!start || start <= now) && (!end || end >= now);
+    !!start && start <= now && (!end || end >= now);
   return { title: String(title), current, start, end };
 }
-function delegationFor(row, portal, docType, now) {
-  return INSTITUTIONAL_APPROVER_DELEGATIONS.find(item =>
+function delegationFor(row, portal, docType, now, delegations = INSTITUTIONAL_APPROVER_DELEGATIONS) {
+  return delegations.find(item =>
     item.employeeUid === (row.uid || row.id) &&
     item.status === "APPROVED" &&
     (!item.portal || item.portal === portal || item.portal === "BOTH") &&
@@ -54,7 +54,7 @@ function separationConflict(row, portal, docType, requesterId, context) {
     return "PO_APPROVER_CANNOT_APPROVE_PAYMENT";
   return null;
 }
-export async function resolveApprovers({ portal, docType, requesterId, deps, env = {}, context = {}, now = new Date() }) {
+export async function resolveApprovers({ portal, docType, requesterId, deps, env = {}, context = {}, now = new Date(), delegations = INSTITUTIONAL_APPROVER_DELEGATIONS }) {
   if (!["DOCUMENTS","FINANCE","PROCUREMENT"].includes(String(portal).toUpperCase()))
     throw Object.assign(new Error("Unsupported approval portal."), {code:"INVALID_APPROVER_PORTAL",status:400});
   if (typeof deps?.getFirestoreDocumentsByField !== "function" ||
@@ -83,7 +83,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     const titles = [appointment.title, ...(Array.isArray(row.roles) ? row.roles : [])]
       .filter(value => !boardSecretary(value));
     const operationalTitle = titles.find(director);
-    const delegation = operationalTitle ? null : delegationFor(row,String(portal).toUpperCase(),docType,now);
+    const delegation = operationalTitle ? null : delegationFor(row,String(portal).toUpperCase(),docType,now,delegations);
     if (!operationalTitle && !delegation) continue;
     const conflict = separationConflict(row,String(portal).toUpperCase(),docType,requesterId,context);
     if (conflict) continue;
