@@ -205,7 +205,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const canReconcileCashReceipt=moduleEnabled&&portal==="Finance Portfolio"&&isCashReceiptReconciler;
  const canIssueDocuments=moduleEnabled&&availableEntries.length>0&&requestedHashType!=="DOCUMENT_REGISTER";
  const refreshGovernanceTasks=async()=>{
-  try{const result=await listDocumentAuthorisationTasks();setGovernanceTasks(result.tasks||[]);setGovernanceTaskError("");}
+  try{const result=await listDocumentAuthorisationTasks({force:true});setGovernanceTasks(result.tasks||[]);setGovernanceTaskError("");}
   catch(err){setGovernanceTaskError(err?.message||"Authorisation tasks could not be loaded.");}
   finally{setGovernanceTasksLoaded(true);}
  };
@@ -261,7 +261,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  };
  const refreshCashReceiptQueue=async()=>{
   setCashReceiptQueueBusy(true);setCashReceiptQueueError("");
-  try{const result=await listCashReceiptReconciliationQueue();setCashReceiptQueue(result.documents||[]);}
+  try{const result=await listCashReceiptReconciliationQueue({force:true});setCashReceiptQueue(result.documents||[]);}
   catch(err){setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");}
   finally{setCashReceiptQueueBusy(false);}
  };
@@ -293,7 +293,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  };
  const refreshRegister=async()=>{
   setRegisterBusy(true);setRegisterError("");
-  try{const result=await listIssuedIrpaDocumentRegister();setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);}
+  try{const result=await listIssuedIrpaDocumentRegister({force:true});setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);}
   catch(err){setRegisterError(err?.message||"The Board Secretary register could not be refreshed.");}
   finally{setRegisterBusy(false);}
  };
