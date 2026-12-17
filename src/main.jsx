@@ -36,9 +36,21 @@ if ("serviceWorker" in navigator) {
 }
 
 class AppBootBoundary extends Component{
-  constructor(props){super(props);this.state={error:null};}
+  constructor(props){super(props);this.state={error:null,crashDetails:null};}
   static getDerivedStateFromError(error){return{error};}
-  handleReload=()=>window.location.reload();
+  componentDidCatch(error,info){
+    const safe=(value)=>String(value||"").replace(/(Bearer\\s+)[^\\s]+/gi,"$1[redacted]").replace(/([?&](?:token|key|secret|password)=)[^&\\s]+/gi,"$1[redacted]").slice(0,12000);
+    const stack=safe(error?.stack||"").split("\\n").slice(0,8).join("\\n");
+    let activePortal="unknown",accountRole="unknown";
+    try{activePortal=document.querySelector("[data-active-portal-content]")?.getAttribute("data-active-portal-content")||"unknown"}catch{}
+    try{accountRole=sessionStorage.getItem("irpaActiveAccessAuthority")||localStorage.getItem("irpaActiveAccessAuthority")||"unknown"}catch{}
+    const details={name:safe(error?.name||"Error"),message:safe(error?.message||"Unknown runtime error"),stack,componentStack:safe(info?.componentStack||""),activePortalId:safe(activePortal),accountRole:safe(accountRole),buildStamp:safe(import.meta.env.VITE_BUILD_COMMIT||import.meta.env.VITE_BUILD_STAMP||"unavailable"),timestamp:new Date().toISOString()};
+    try{sessionStorage.setItem("irpa_last_crash",JSON.stringify(details))}catch{}
+    console.error("IRPA_WORKSPACE_STARTUP_CRASH",details);
+    this.setState({crashDetails:details});
+  }
+  handleReload=()=>{window.dispatchEvent(new CustomEvent("irpa:reload-active-portal"));this.setState({error:null,crashDetails:null});};
+  handleCopy=async()=>{try{await navigator.clipboard.writeText(JSON.stringify(this.state.crashDetails,null,2));}catch(error){console.warn("Unable to copy crash diagnostics.",error);}};
   handleSafeLogin=async()=>{
     try{await logout();}catch(error){console.error("IRPA safe-login session reset:",error);}
     try{
@@ -61,6 +73,7 @@ class AppBootBoundary extends Component{
           <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
           <button type="button" onClick={this.handleSafeLogin} style={{background:"#0b5fa8",border:"1px solid #2f86cf",color:"#fff",borderRadius:10,padding:"11px 16px",fontWeight:700,cursor:"pointer"}}>Return to Safe Login</button>
           <button type="button" onClick={this.handleReload} style={{background:"transparent",border:"1px solid #315a46",color:"#edf5f1",borderRadius:10,padding:"11px 16px",fontWeight:700,cursor:"pointer"}}>Reload Workspace</button>
+          {this.state.crashDetails&&<details style={{marginTop:18,textAlign:"left",color:"#d8e5df"}}><summary style={{cursor:"pointer",fontWeight:700}}>Technical details</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:11,maxHeight:320,overflow:"auto",marginTop:10}}>{JSON.stringify(this.state.crashDetails,null,2)}</pre><button type="button" onClick={this.handleCopy} style={{marginTop:8}}>Copy</button></details>}
           </div>
         </section>
       </main>;
