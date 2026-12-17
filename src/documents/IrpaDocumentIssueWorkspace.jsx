@@ -161,19 +161,31 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
  const [moduleEnabled,setModuleEnabled]=useState(false);
  useEffect(()=>{
-  let active=true;const controller=new AbortController();
-  setAuthorisers([]);setAuthorisingOfficerUid("");setGovernanceRequest(null);
-  if(!moduleEnabled||!requiresAuthorisation)return()=>{active=false;controller.abort()};
+  let active=true;
+  const controller=new AbortController();
+  setAuthorisers([]);
+  setAuthorisingOfficerUid("");
+  setGovernanceRequest(null);
+  setAuthorisersLoading(false);
+  if(!moduleEnabled||!requiresAuthorisation){
+   return()=>{active=false;controller.abort();};
+  }
   setAuthorisersLoading(true);
   listDocumentAuthorisers(type,{signal:controller.signal}).then(result=>{
    if(!active)return;
-   const rows=result.authorisers||[];setAuthorisers(rows);
+   const rows=result.authorisers||[];
+   setAuthorisers(rows);
    if(rows.length===1)setAuthorisingOfficerUid(rows[0].uid);
-  }).catch(err=>{if(active&&!controller.signal.aborted)setError(err?.message||"Eligible authorising officers could not be loaded.");})
-   .finally(()=>{if(active)setAuthorisersLoading(false);});
+  }).catch(err=>{
+   if(active&&!controller.signal.aborted){
+    setError(err?.message||"Eligible authorising officers could not be loaded.");
+   }
+  }).finally(()=>{
+   if(active)setAuthorisersLoading(false);
+  });
   return()=>{active=false;controller.abort();};
  },[type,moduleEnabled,requiresAuthorisation]);
- useEffect(()=>{
+useEffect(()=>{
   if(moduleEnabled)return;
   let active=true,attempts=0,retryTimer=null,controller=null;
   const refreshModuleStatus=()=>{
