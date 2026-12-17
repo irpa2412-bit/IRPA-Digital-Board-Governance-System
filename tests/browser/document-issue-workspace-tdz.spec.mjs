@@ -89,7 +89,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   // otherwise the capture-phase gate correctly intercepts the later submit click.
   const fieldGate = page.locator("[data-irpa-field-gate]");
   await expect(fieldGate).toBeVisible({ timeout: 15000 });
-  await fieldGate.getByRole("radio", { name: /Documents, correspondence and files/ }).check();
+  await fieldGate.getByRole("radio", { name: /Finance, payments and accounting/ }).check();
   await fieldGate.getByRole("radio", { name: /Trial data — testing and demonstrations/ }).check();
   await fieldGate.getByRole("button", { name: "Confirm environment and continue" }).click();
   await expect(fieldGate).toHaveCount(0);
