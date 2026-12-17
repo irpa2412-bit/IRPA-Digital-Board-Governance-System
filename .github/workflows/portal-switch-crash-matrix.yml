@@ -55,6 +55,7 @@ jobs:
         run: |
           mkdir -p reports
           test -f reports/portal-switch-matrix.md || printf '# Portal-switch matrix\n\nWorkflow failed before the browser report was generated. See the preceding job steps.\n' > reports/portal-switch-matrix.md
+          test -f reports/portal-switch-matrix.json || printf '{"failures":[{"error":"matrix did not produce a JSON report"}]}' > reports/portal-switch-matrix.json
       - name: Commit matrix report to this branch
         if: always()
         env:
