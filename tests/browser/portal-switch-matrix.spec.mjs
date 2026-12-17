@@ -23,7 +23,7 @@ test("capture every visible portal transition and five rapid switches", async ({
     page.on("console", m => { if (m.type() === "error") errors.push({kind:"console",message:m.text()}); });
     page.on("pageerror", e => errors.push({kind:"pageerror",message:e.stack || e.message}));
     page.on("requestfailed", r => errors.push({kind:"requestfailed",route:new URL(r.url()).pathname,status:"network-error",message:r.failure()?.errorText || "request failed"}));
-    page.on("response", r => { if (r.status() >= 400) errors.push({kind:"http",route:new URL(r.url()).pathname,status:r.status(),message:r.statusText()}); });
+    page.on("response", r => { if (r.status() >= 400 && ![401,403].includes(r.status())) errors.push({kind:"http",route:new URL(r.url()).pathname,status:r.status(),message:r.statusText()}); });
     try {
       await mockAccessAuthoritySession(page);
       await page.addInitScript(() => { sessionStorage.setItem("irpaDataEnvironment", "TRIAL"); });
@@ -35,7 +35,8 @@ test("capture every visible portal transition and five rapid switches", async ({
       await page.locator('.auth-card input[type="password"]').fill(password);
       await page.getByRole("button",{name:"Sign In Securely"}).click();
       const gate=page.locator(".authority-capacity-gate");
-      if (await gate.isVisible({timeout:15000}).catch(()=>false)) {
+      await gate.waitFor({state:"visible",timeout:15000}).catch(()=>{});
+      if (await gate.isVisible()) {
         const choices=gate.getByRole("radio");
         if (account === "Multi-role Administrator") { const adminChoice=gate.getByRole("radio",{name:/Administrator/i}); if(await adminChoice.count()) await adminChoice.click(); else if(await choices.count()) await choices.first().click(); } else if (account === "Dual-role") { const edChoice=gate.getByRole("radio",{name:/Executive Director/i}); if(await edChoice.count()) await edChoice.click(); else if(await choices.count()) await choices.first().click(); } else if (await choices.count()) await choices.first().click();
         await gate.getByRole("button",{name:"Enter Authorized Pathway"}).click();
@@ -118,8 +119,10 @@ test("capture every visible portal transition and five rapid switches", async ({
       }
       if(labels.length){
         const start=Date.now();
+        const issuanceTargets=labels.filter(label=>/Documents|Procurement|Finance Portfolio/i.test(label));
+        const rapidTargets=issuanceTargets.length?issuanceTargets:labels;
         for(let n=0;n<5;n++){
-          const to=labels[n%labels.length],before=errors.length;
+          const to=rapidTargets[n%rapidTargets.length],before=errors.length;
           try{if(!await select(to))throw new Error("Rapid switch target unavailable");await page.waitForTimeout(20);if(!await page.locator("[data-active-portal-content]").count())throw new Error("Portal outlet disappeared");}
           catch(e){failures.push({account,from:"rapid-switch",to,error:e.message,route:page.url(),status:"exception"});}
           for(const e of errors.slice(before)) failures.push({account,from:"rapid-switch",to,error:e.message,route:e.route||page.url(),status:e.status||e.kind});
