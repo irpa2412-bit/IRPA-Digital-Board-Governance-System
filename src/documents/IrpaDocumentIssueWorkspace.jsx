@@ -162,7 +162,6 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [moduleEnabled,setModuleEnabled]=useState(false);
  useEffect(()=>{
   let active=true;
- fix/issuance-portal-switch-crash-20261217
   const controller=new AbortController();
   setAuthorisers([]);
   setAuthorisingOfficerUid("");
@@ -171,10 +170,6 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   if(!moduleEnabled||!requiresAuthorisation){
    return()=>{active=false;controller.abort();};
   }
-
-  setAuthorisers([]);setAuthorisingOfficerUid("");setGovernanceRequest(null);setAuthorisersLoading(false);
-  if(!moduleEnabled||!requiresAuthorisation)return;
-main
   setAuthorisersLoading(true);
   listDocumentAuthorisers(type,{signal:controller.signal}).then(result=>{
    if(!active)return;
