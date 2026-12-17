@@ -1,15 +1,6 @@
 name: Live Meeting REAL Record Protection Verification
 
 on:
-  workflow_run:
-    workflows:
-      - "Deploy IRPA Gateway to Cloudflare Production"
-      - "Deploy IRPA Governance Frontend to Cloudflare Workers"
-      - "Deploy IRPA Governance to Firebase"
-    branches: [main]
-    types: [completed]
-  schedule:
-    - cron: "17 3 * * *"
   issue_comment:
     types: [created]
   pull_request:
@@ -57,10 +48,7 @@ jobs:
           node --test tests/canary-comment-trigger.test.cjs
 
   live-read-only:
-    if: >-
-      github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') ||
-      (github.event_name == 'workflow_dispatch' && (inputs.CANARY == 'READ_ONLY' || inputs.CANARY == 'RUN CANARY'))
+    if: github.event_name == 'workflow_dispatch' && (inputs.CANARY == 'READ_ONLY' || inputs.CANARY == 'RUN CANARY')
     name: Read-only production version and rules inspection
     runs-on: ubuntu-latest
     environment: production
