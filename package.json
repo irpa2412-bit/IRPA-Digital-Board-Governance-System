@@ -54,7 +54,8 @@
     "test:role-separation": "node --test tests/role-separation-capabilities.test.mjs drive-gateway/tests/access-authority-session.test.mjs drive-gateway/tests/owner-signing-authority-session.test.mjs",
     "test:irpa-documents": "node --test tests/irpa-document-types.test.mjs tests/irpa-qr-code.test.mjs",
     "test:irpa-document-release": "npm run test:irpa-documents && node --check src/documents/qrCode.mjs",
-    "test:irpa-letterhead-assets": "node --test tests/irpa-letterhead-asset-integrity.test.mjs"
+    "test:irpa-letterhead-assets": "node --test tests/irpa-letterhead-asset-integrity.test.mjs",
+    "test:crawler-kill-switch": "node --test tests/crawler-kill-switch.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
