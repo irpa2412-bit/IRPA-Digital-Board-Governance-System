@@ -7,7 +7,7 @@ const accounts = [
 
   ["Dual-role","irpa-browser-fixture-two-role@example.test"],
   ["Multi-role Administrator","irpa-browser-fixture-multi-role@example.test"],
-  ["Member","irpa-startup-board@example.test"],
+  ["Member","irpa-browser-fixture-member@example.test"],
   ["No-role","irpa-browser-fixture-no-role@example.test"]
 ];
 const password = "FixtureOnly-Authority-2026!";
