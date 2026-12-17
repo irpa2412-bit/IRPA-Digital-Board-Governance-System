@@ -1,6 +1,7 @@
 import {createCloudflareGovernanceStore} from "./cloudflareGovernanceStore.mjs";
 import {createDocumentRequest,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued} from "./documentGovernance.mjs";
 import {IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,documentGovernanceTier} from "../../src/documents/irpaDocumentTypes.mjs";
+import {resolveApprovers,assertApproverEligible,APPROVER_RULE_VERSION} from "./employeeRegisterApproverResolver.mjs";
 
 const json=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 const clean=v=>String(v??"").trim();
@@ -50,32 +51,17 @@ async function profileForUid(uid,env,deps){
  const displayName=String(p.fullName||p.name||adminProfile?.displayName||adminProfile?.fullName||adminProfile?.name||"").trim();
  return {uid,profile:p,adminProfile,active,roles,authorityRole:roles.find(r=>r.toLowerCase().includes("director")||r==="Executive Director"||r==="Board Secretary")||roles[0]||"",seniorityRank,availableForDocumentApproval,displayName};
 }
-async function documentAuthoriserCandidates(type,env,deps,requesterUid){
+async function documentAuthoriserCandidates(type,env,deps,requesterUid,context={}) {
  const tier=documentGovernanceTier(type);
  if(!["tier1","tier2"].includes(tier)||IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type))return [];
- if(typeof deps.getFirestoreDocumentsByField!=="function")fail(503,"Administrative Profiles are unavailable for authoriser selection.","AUTHORISER_DIRECTORY_UNAVAILABLE");
- const token=await deps.getFirestoreAdminAccessToken(env);
- const [employeeRows,activeRows]=await Promise.all([
-  deps.getFirestoreDocumentsByField(env,"administrativeProfiles","recordType","EMPLOYEE",token,100),
-  deps.getFirestoreDocumentsByField(env,"administrativeProfiles","status","Active",token,100)
- ]);
- const rows=[...employeeRows,...activeRows].map(deps.firestoreDocumentToPlain).filter(p=>p&&p.subjectUid&&p.fixture!==true&&String(p.recordOrigin||"").toUpperCase()!=="TRIAL");
- const eligibleRoles=type==="PURCHASE_ORDER"
-  ?["procurementofficer","financeofficer","directorinternaloversight","directorofinternaloversight","internaloversightdirector"]
-  :null;
+ const candidates=await resolveApprovers({portal:"DOCUMENTS",docType:type,requesterId:requesterUid,deps,env,context});
  const out=[];
- for(const uid of [...new Set(rows.map(p=>clean(p.subjectUid))) ]){
-  if(!uid||uid===clean(requesterUid))continue;
-  const candidate=await profileForUid(uid,env,deps);
-  if(!candidate?.active||candidate.availableForDocumentApproval===false)continue;
-  const role=candidate.roles.find(value=>{
-   const normalized=String(value).toLowerCase().replace(/[^a-z]/g,"");
-   return eligibleRoles?eligibleRoles.includes(normalized):normalized.includes("director");
-  });
-  if(!role||boardSecretary(role))continue;
-  out.push({uid,displayName:candidate.displayName||role,authorityRole:role,seniorityRank:candidate.seniorityRank,profile:candidate.profile,active:true,authorised:true});
+ for(const candidate of candidates){
+  const profile=await profileForUid(candidate.uid,env,deps);
+  if(!profile?.active)continue;
+  out.push({...candidate,profile,active:true,authorised:true,seniorityRank:profile.seniorityRank});
  }
- return out.sort((a,b)=>a.seniorityRank-b.seniorityRank||a.displayName.localeCompare(b.displayName));
+ return out;
 }
 async function sendNotice(env,deps,record,profile,subject,text){
  const to=profile?.emailAddress||profile?.email;
@@ -258,7 +244,13 @@ export function createDocumentGovernanceRouter(deps){
    if(action==="approve"||action==="reject"){
     if(request.method!=="POST")return json(405,{ok:false,error:"Method not allowed."});
     if(action==="reject"&&!clean(body.reason))return json(400,{ok:false,error:"A rejection reason is required.",code:"REJECTION_REASON_REQUIRED"});
+    let approvalRule=null;
+    if(action==="approve"){
+     approvalRule=await assertApproverEligible({portal:"DOCUMENTS",docType:record.type,requesterId:record.requesterUid,approverId:actor.uid,deps,env});
+     if(record.assigneeUid!==actor.uid)fail(403,"Only the currently assigned eligible authorising officer may approve this request.","APPROVER_ASSIGNMENT_MISMATCH");
+    }
     const next=decideDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},decision:action==="approve"?"APPROVED":"REJECTED",reason:body.reason||"",clock:routeClock(deps)});
+    if(approvalRule&&Array.isArray(next.audit)&&next.audit.length){const last=next.audit.length-1;next.audit[last]={...next.audit[last],approverId:actor.uid,approverRuleVersion:APPROVER_RULE_VERSION,approverAppointment:approvalRule.authorityRole};}
     await persist(store,next);return json(200,{ok:true,request:next});
    }
    if(action==="remind"&&request.method==="POST"){
