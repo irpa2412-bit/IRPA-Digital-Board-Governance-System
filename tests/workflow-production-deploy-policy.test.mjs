@@ -162,10 +162,10 @@ test("production Gateway deployment requires SMTP_PASSWORD secret and configures
 test("quota incident disables non-essential scheduled Firestore consumers", () => {
   const crawler = readWorkflow("cloudflare/grant-crawler/wrangler.toml");
   assert.doesNotMatch(crawler, /^\\s*\\[triggers\\]/m);
-  assert.doesNotMatch(crawler, /^\\s*crons\\s*=/m);
+  assert.doesNotMatch(crawler, /^\s*crons\s*=/m);
   const meeting = readWorkflow(".github/workflows/meeting-real-record-protection-canary.yml");
-  assert.doesNotMatch(meeting, /^\\s{2}schedule:/m);
-  assert.doesNotMatch(meeting, /^\\s{2}workflow_run:/m);
+  assert.doesNotMatch(meeting, /^\s{2}schedule:/m);
+  assert.doesNotMatch(meeting, /^\s{2}workflow_run:/m);
   const gateway = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
   assert.match(gateway, /document_pathway_v2 == 'false'/);
   assert.match(gateway, /production data canary skipped/i);
