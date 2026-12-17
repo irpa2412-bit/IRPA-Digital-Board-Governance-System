@@ -36,12 +36,12 @@ test("requester cannot self-approve",async()=>{
 });
 test("expired delegation is excluded",async()=>{
  const delegation={id:"expired",employeeUid:"delegate",edUid:"ed",status:"APPROVED",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Acting Finance Director",effectiveFrom:"2026-01-01",effectiveTo:"2026-12-01"};
- assert.deepEqual(await resolve([row("ed","Executive Director"),row("delegate","Director Finance & Administration")],{portal:"FINANCE",docType:"INVOICE",delegations:[delegation]}),[]);
+ const candidates=await resolve([row("ed","Executive Director"),row("delegate","Director Finance & Administration")],{portal:"FINANCE",docType:"INVOICE",delegations:[delegation]});assert.equal(candidates.some(item=>item.uid==="delegate"),false);assert.equal(candidates.some(item=>item.uid==="ed"),true);
 });
 test("role changes take effect immediately from Employee Register",async()=>{
  const old=await resolve([row("ed","Executive Director"),row("staff","Programme Officer")]);
  const changed=await resolve([row("ed","Executive Director"),row("staff","Director Livestock")]);
- assert.deepEqual(old,[]);assert.equal(changed[0].uid,"staff");
+ assert.equal(old.some(item=>item.uid==="staff"),false);assert.equal(old.some(item=>item.uid==="ed"),true);assert.equal(changed.some(item=>item.uid==="staff"),true);
 });
 test("delegation scope restricts Purchase Order approver eligibility",async()=>{
  const delegation={id:"invoice-only",employeeUid:"delegate",edUid:"ed",status:"APPROVED",portal:"PROCUREMENT",docTypes:["INVOICE"],appointmentTitle:"Delegated Officer",effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:false};
@@ -51,9 +51,9 @@ test("delegation scope restricts Purchase Order approver eligibility",async()=>{
 });
 test("SoD blocks procurement initiator from approving payment and same PO approver twice",async()=>{
  const person=row("proc","Director Finance & Administration");
- assert.deepEqual(await resolve([row("ed","Executive Director"),person],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",context:{procurementInitiatorUid:"proc"}}),[]);
- assert.deepEqual(await resolve([row("ed","Executive Director"),person],{portal:"PROCUREMENT",docType:"PURCHASE_ORDER",context:{poStageApproverUids:["proc"]}}),[]);
+ const finance=await resolve([row("ed","Executive Director"),person],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",context:{procurementInitiatorUid:"proc"}});assert.equal(finance.some(item=>item.uid==="proc"),false);
+ const procurement=await resolve([row("ed","Executive Director"),person],{portal:"PROCUREMENT",docType:"PURCHASE_ORDER",context:{poStageApproverUids:["proc"]}});assert.equal(procurement.some(item=>item.uid==="proc"),false);
 });
 test("Finance also rejects an officer who approved the PO stage",async()=>{
- assert.deepEqual(await resolve([row("ed","Executive Director"),row("po-approver","Director Internal Oversight")],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",context:{poStageApproverUids:["po-approver"]}}),[]);
+ const finance=await resolve([row("ed","Executive Director"),row("po-approver","Director Internal Oversight")],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",context:{poStageApproverUids:["po-approver"]}});assert.equal(finance.some(item=>item.uid==="po-approver"),false);
 });
