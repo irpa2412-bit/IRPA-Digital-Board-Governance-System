@@ -146,30 +146,28 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
  const [moduleEnabled,setModuleEnabled]=useState(false);
  useEffect(()=>{
-  let active=true;
+  let active=true;const controller=new AbortController();
   setAuthorisers([]);setAuthorisingOfficerUid("");setGovernanceRequest(null);
-  if(!moduleEnabled||!requiresAuthorisation)return;
+  if(!moduleEnabled||!requiresAuthorisation)return()=>{active=false;controller.abort()};
   setAuthorisersLoading(true);
-  listDocumentAuthorisers(type).then(result=>{
+  listDocumentAuthorisers(type,{signal:controller.signal}).then(result=>{
    if(!active)return;
    const rows=result.authorisers||[];setAuthorisers(rows);
    if(rows.length===1)setAuthorisingOfficerUid(rows[0].uid);
-  }).catch(err=>{if(active)setError(err?.message||"Eligible authorising officers could not be loaded.");})
+  }).catch(err=>{if(active&&!controller.signal.aborted)setError(err?.message||"Eligible authorising officers could not be loaded.");})
    .finally(()=>{if(active)setAuthorisersLoading(false);});
-  return()=>{active=false;};
+  return()=>{active=false;controller.abort();};
  },[type,moduleEnabled,requiresAuthorisation]);
  useEffect(()=>{
   if(moduleEnabled)return;
-  let active=true,attempts=0,retryTimer=null;
+  let active=true,attempts=0,retryTimer=null,controller=null;
   const refreshModuleStatus=()=>{
    let environment="";
    try{environment=window.sessionStorage.getItem("irpaDataEnvironment")||""}catch{}
    if(!environment)return;
-   getDocumentIssuanceModuleStatus().then(enabled=>{if(active&&enabled)setModuleEnabled(true)}).catch(()=>{});
+   controller?.abort();controller=new AbortController();
+   getDocumentIssuanceModuleStatus({signal:controller.signal}).then(enabled=>{if(active&&enabled)setModuleEnabled(true)}).catch(()=>{});
   };
-  // Initial route loads can mount this lazy workspace just before the data
-  // gate writes the selected environment. Listen for the gate event and also
-  // retry briefly so a late lazy mount cannot miss that one-shot event.
   refreshModuleStatus();
   window.addEventListener("irpa:data-environment-changed",refreshModuleStatus);
   retryTimer=window.setInterval(()=>{
@@ -177,7 +175,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
    attempts++;
    refreshModuleStatus();
   },500);
-  return()=>{active=false;if(retryTimer)window.clearInterval(retryTimer);window.removeEventListener("irpa:data-environment-changed",refreshModuleStatus);};
+  return()=>{active=false;controller?.abort();if(retryTimer)window.clearInterval(retryTimer);window.removeEventListener("irpa:data-environment-changed",refreshModuleStatus);};
  },[moduleEnabled]);
 
  const [voidReason,setVoidReason]=useState("");
@@ -213,12 +211,12 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  };
  useEffect(()=>{
   if(!moduleEnabled)return;
-  let active=true;
-  listDocumentAuthorisationTasks().then(result=>{
+  let active=true;const controller=new AbortController();setGovernanceTasksLoaded(false);
+  listDocumentAuthorisationTasks({signal:controller.signal}).then(result=>{
    if(active){const tasks=result.tasks||[];setGovernanceTasks(tasks);const requested=new URLSearchParams(window.location.search).get("documentGovernanceRequest");if(requested&&tasks.some(task=>task.id===requested))setSelectedGovernanceTaskId(requested);}
-  }).catch(err=>{if(active)setGovernanceTaskError(err?.message||"Authorisation tasks could not be loaded.");})
+  }).catch(err=>{if(active&&!controller.signal.aborted)setGovernanceTaskError(err?.message||"Authorisation tasks could not be loaded.");})
    .finally(()=>{if(active)setGovernanceTasksLoaded(true);});
-  return()=>{active=false;};
+  return()=>{active=false;controller.abort();};
  },[moduleEnabled]);
  const portalGovernanceTasks=governanceTasks;
  const selectedGovernanceTask=portalGovernanceTasks.find(task=>task.id===selectedGovernanceTaskId)||portalGovernanceTasks[0]||null;
@@ -237,9 +235,9 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
 
  useEffect(()=>{
   if(!canViewRegister)return;
-  let active=true;
-  listIssuedIrpaDocumentRegister().then(result=>{if(active){setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);setRegisterError("");}}).catch(err=>{if(active)setRegisterError(err?.message||"The Board Secretary register could not be loaded.");});
-  return()=>{active=false;};
+  let active=true;const controller=new AbortController();setRegisterBusy(true);
+  listIssuedIrpaDocumentRegister({signal:controller.signal}).then(result=>{if(active){setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);setRegisterError("");}}).catch(err=>{if(active&&!controller.signal.aborted)setRegisterError(err?.message||"The Board Secretary register could not be loaded.");}).finally(()=>{if(active)setRegisterBusy(false)});
+  return()=>{active=false;controller.abort();};
  },[canViewRegister]);
 
  useEffect(()=>{if(availableEntries.length&&!availableEntries.some(([key])=>key===type)){const next=availableEntries[0][0];setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setPendingIssue(null);}},[activeAuthority,portal]);
@@ -269,9 +267,9 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  };
  useEffect(()=>{
   if(!canReconcileCashReceipt)return;
-  let active=true;
-  listCashReceiptReconciliationQueue().then(result=>{if(active){setCashReceiptQueue(result.documents||[]);setCashReceiptQueueError("");}}).catch(err=>{if(active)setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");});
-  return()=>{active=false;};
+  let active=true;const controller=new AbortController();
+  listCashReceiptReconciliationQueue({signal:controller.signal}).then(result=>{if(active){setCashReceiptQueue(result.documents||[]);setCashReceiptQueueError("");}}).catch(err=>{if(active&&!controller.signal.aborted)setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");});
+  return()=>{active=false;controller.abort();};
  },[canReconcileCashReceipt]);
  const downloadCashReceiptFile=async(documentId,fileId,fallbackName,errorLabel)=>{
   try{
