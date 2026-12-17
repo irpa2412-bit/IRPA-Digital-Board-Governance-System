@@ -677,7 +677,8 @@ class PortalOutletErrorBoundary extends React.Component{
  static getDerivedStateFromError(error){return{hasError:true,error};}
  componentDidCatch(error,info){
   const safe=value=>String(value||"").replace(/(Bearer\s+)[^\s]+/gi,"$1[redacted]").replace(/([?&](?:token|key|secret|password)=)[^&\s]+/gi,"$1[redacted]").slice(0,12000);
-  const details={name:safe(error?.name||"Error"),message:safe(error?.message||"Unknown portal error"),stack:safe(error?.stack||"").split("\n").slice(0,8).join("\n"),componentStack:safe(info?.componentStack||""),activePortalId:safe(this.props.portal||"unknown"),accountRole:safe(sessionStorage.getItem("irpaActiveAccessAuthority")||"unknown"),buildStamp:safe(import.meta.env.VITE_BUILD_COMMIT||import.meta.env.VITE_BUILD_STAMP||"unavailable"),timestamp:new Date().toISOString()};
+  let accountRole="unknown";try{accountRole=sessionStorage.getItem("irpaActiveAccessAuthority")||"unknown";}catch{}
+  const details={name:safe(error?.name||"Error"),message:safe(error?.message||"Unknown portal error"),stack:safe(error?.stack||"").split("\n").slice(0,8).join("\n"),componentStack:safe(info?.componentStack||""),activePortalId:safe(this.props.portal||"unknown"),accountRole:safe(accountRole),buildStamp:safe(import.meta.env.VITE_BUILD_COMMIT||import.meta.env.VITE_BUILD_STAMP||"unavailable"),timestamp:new Date().toISOString()};
   try{sessionStorage.setItem("irpa_last_crash",JSON.stringify(details));}catch{}
   console.error("IRPA_PORTAL_OUTLET_CRASH",details);
   this.setState({details});
