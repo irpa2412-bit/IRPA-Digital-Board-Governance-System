@@ -41,9 +41,9 @@ export function createApproverAuthorisationRouter(deps){
    if(!employee||!eligibleInitiator(employee))return json({ok:true,portals:[],documentTypes:[]},200,headers);
    const grants=await queryRows(env,token,"approverDelegations","status","ACTIVE");const now=new Date();
    const live=grants.filter(g=>String(g.employeeUid)===uid&&String(g.grantType||"").toUpperCase()==="INITIATOR"&&["ACTIVE","APPROVED"].includes(String(g.status||"").toUpperCase())&&date(g.effectiveFrom)&&date(g.effectiveFrom)<=now&&(!g.effectiveTo||endDate(g.effectiveTo)>=now));
-   const portalForType=type=>{const spec=IRPA_DOCUMENT_TYPES[type];return spec?.portal==="Documents Portal"?"DOCUMENTS":spec?.portal==="Procurement Portal"?"PROCUREMENT":spec?"FINANCE":null;};
+   const portalForType=type=>{const portal=String(IRPA_DOCUMENT_TYPES[type]?.portal||"").toUpperCase();return portal==="DOCUMENTS PORTAL"?"DOCUMENTS":portal==="PROCUREMENT PORTAL"?"PROCUREMENT":portal==="FINANCE PORTFOLIO"?"FINANCE":null;};
    const portals=new Set(),documentTypes=new Set();
-   for(const grant of live){const types=Array.isArray(grant.docTypes)?grant.docTypes:[];for(const type of Object.keys(IRPA_DOCUMENT_TYPES)){if(IRPA_DOCUMENT_TYPES[type].registration===false)continue;const scope=portalForType(type);if(!scope)continue;const portal=String(grant.portal||"").toUpperCase();if(portal!=="BOTH"&&portal!==scope&&!(portal==="DOCUMENTS"&&scope==="DOCUMENTS"))continue;if(!types.includes("*")&&!types.includes(type))continue;portals.add(scope);documentTypes.add(type);}}
+   for(const grant of live){const types=Array.isArray(grant.docTypes)?grant.docTypes:[];for(const type of Object.keys(IRPA_DOCUMENT_TYPES)){if(IRPA_DOCUMENT_TYPES[type].registration===false)continue;const scope=portalForType(type);if(!scope)continue;const portal=String(grant.portal||"").toUpperCase();const aliases={DOCUMENTS:"DOCUMENTS","DOCUMENTS PORTAL":"DOCUMENTS",PROCUREMENT:"PROCUREMENT","PROCUREMENT PORTAL":"PROCUREMENT",FINANCE:"FINANCE","FINANCE PORTFOLIO":"FINANCE"};if(portal!=="BOTH"&&aliases[portal]!==scope)continue;if(!types.includes("*")&&!types.includes(type))continue;portals.add(scope);documentTypes.add(type);}}
    return json({ok:true,portals:[...portals],documentTypes:[...documentTypes]},200,headers);
   }
   if(pathname!=="/api/admin-profile/approver-authorisations")return null;
