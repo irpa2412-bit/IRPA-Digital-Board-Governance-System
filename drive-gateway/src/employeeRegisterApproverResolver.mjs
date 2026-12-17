@@ -49,6 +49,7 @@ function appointmentOf(row) {
 function delegationFor(row, portal, docType, now, delegations = INSTITUTIONAL_APPROVER_DELEGATIONS) {
   return delegations.find(item =>
     item.employeeUid === (row.uid || row.id) &&
+    String(item.grantType || "APPROVER").toUpperCase() === "APPROVER" &&
     ["APPROVED","ACTIVE"].includes(item.status) &&
     (!item.portal || item.portal === portal || item.portal === "BOTH" || (portal === "PROCUREMENT" && item.portal === "DOCUMENTS")) &&
     (!Array.isArray(item.docTypes) || item.docTypes.includes(docType) || item.docTypes.includes("*")) &&
@@ -58,11 +59,13 @@ function delegationFor(row, portal, docType, now, delegations = INSTITUTIONAL_AP
 }
 function separationConflict(row, portal, docType, requesterId, context) {
   const uid = String(row.uid || row.id || "");
-  if (uid === String(requesterId || "")) return "SELF_APPROVAL";
+  if (uid === String(requesterId || "") || uid === String(context?.initiatorUid || "")) return "SELF_APPROVAL";
   if (portal === "FINANCE" && context?.procurementInitiatorUid === uid)
     return "PROCUREMENT_INITIATOR_CANNOT_APPROVE_PAYMENT";
   if (portal === "PROCUREMENT" && docType === "PURCHASE_ORDER" &&
       context?.poStageApproverUids?.includes(uid)) return "SAME_PERSON_CANNOT_APPROVE_PO_TWICE";
+  if (portal === "PROCUREMENT" && docType === "PURCHASE_ORDER" && context?.financeApproverUids?.includes(uid))
+    return "FINANCE_APPROVER_CANNOT_APPROVE_SAME_PO";
   if (portal === "FINANCE" && context?.poStageApproverUids?.includes(uid))
     return "PO_APPROVER_CANNOT_APPROVE_PAYMENT";
   return null;
@@ -137,4 +140,77 @@ export async function assertApproverEligible({ portal, docType, requesterId, app
   const match = candidates.find(candidate => candidate.uid === String(approverId || ""));
   if (!match) throw Object.assign(new Error("Selected approver is not currently eligible in the Employee Register for this portal and document type, or a separation-of-duties conflict applies."), {code:"APPROVER_NOT_ELIGIBLE",status:403});
   return match;
+}
+
+
+/** Resolve initiation authority from the live Employee Register and ED grants. */
+export const INITIATOR_RULE_VERSION = "IRPA-EMPLOYEE-INITIATOR-V1";
+const currentAppointmentRows = row => {
+  const rows = Array.isArray(row?.appointments) ? row.appointments : [];
+  const current = row?.currentAppointment && typeof row.currentAppointment === "object" ? [row.currentAppointment] : [];
+  const base = current.length ? current : rows.length ? rows : [row];
+  return base.filter(a => {
+    const title = String(a?.title || a?.position || a?.designation || a?.institutionalDesignation || row?.role || row?.position || "");
+    const start = date(a?.effectiveFrom || a?.startDate || row?.appointmentStartDate || row?.startDate);
+    const end = endDate(a?.effectiveTo || a?.endDate || row?.appointmentEndDate || row?.endDate);
+    return title && a?.current !== false && row?.appointmentCurrent !== false && !!start && start <= new Date() && (!end || end >= new Date());
+  });
+};
+const hasOnlyBoardSecretaryAppointment = row => {
+  const current = currentAppointmentRows(row);
+  return current.length > 0 && current.every(a => boardSecretary(a.title || a.position || a.designation || a.institutionalDesignation || row?.role || row?.position));
+};
+const initiatorGrantFor = (row, portal, docType, now, delegations) => delegations.find(item =>
+  item.employeeUid === String(row.uid || row.id || "") &&
+  String(item.grantType || "").toUpperCase() === "INITIATOR" &&
+  ["ACTIVE","APPROVED"].includes(String(item.status || "").toUpperCase()) &&
+  (!item.portal || item.portal === portal || item.portal === "BOTH" || (portal === "DOCUMENTS" && item.portal === "DOCUMENTS")) &&
+  Array.isArray(item.docTypes) && (item.docTypes.includes(docType) || item.docTypes.includes("*")) &&
+  date(item.effectiveFrom) && date(item.effectiveFrom) <= now &&
+  (!item.effectiveTo || (endDate(item.effectiveTo) && endDate(item.effectiveTo) >= now))
+) || null;
+
+export async function canInitiate({ portal, docType, employeeId, deps, env = {}, now = new Date(), delegations = null }) {
+  const scope = String(portal || "").toUpperCase();
+  const type = String(docType || "").toUpperCase();
+  const uid = String(employeeId || "").trim();
+  if (!["DOCUMENTS","FINANCE","PROCUREMENT"].includes(scope) || !type || !uid)
+    throw Object.assign(new Error("A valid portal, document type and employee ID are required."), {code:"INVALID_INITIATOR_SCOPE",status:400});
+  if (typeof deps?.getFirestoreDocumentsByField !== "function" ||
+      typeof deps?.getFirestoreAdminAccessToken !== "function" ||
+      typeof deps?.firestoreDocumentToPlain !== "function")
+    throw Object.assign(new Error("Employee Register is unavailable for initiation-authority resolution."), {code:"EMPLOYEE_REGISTER_UNAVAILABLE",status:503});
+  const token = await deps.getFirestoreAdminAccessToken(env);
+  const [a,b,c] = await Promise.all([
+    deps.getFirestoreDocumentsByField(env,"employees","status","Active",token,500),
+    deps.getFirestoreDocumentsByField(env,"employees","employmentStatus","Active",token,500),
+    deps.getFirestoreDocumentsByField(env,"employees","registrationStatus","Activated",token,500)
+  ]);
+  const rows = [...new Map([...a,...b,...c].map(deps.firestoreDocumentToPlain)
+    .filter(row => row?.uid && row.fixture !== true &&
+      String(row.recordOrigin || "PRODUCTION").toUpperCase() !== "TRIAL" &&
+      row.trialData !== true && row.isTrial !== true)
+    .map(row => [String(row.uid),row])).values()];
+  const employee = rows.find(row => String(row.uid) === uid);
+  if (!employee || !active(employee) || employee.documentApprovalAvailable === false ||
+      employee.approvalEligible === false || hasOnlyBoardSecretaryAppointment(employee))
+    return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"INITIATOR_NOT_ELIGIBLE"};
+  const appointments = currentAppointmentRows(employee);
+  if (!appointments.length) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"CURRENT_APPOINTMENT_REQUIRED"};
+  // The Executive Director may initiate on the strength of the current ED appointment.
+  const hasEdAppointment = appointments.some(a => norm(a.title || a.position || a.designation || a.institutionalDesignation || employee.role || employee.position) === "executivedirector");
+  if (hasEdAppointment) return {allowed:true,employeeUid:uid,grantId:null,appointmentTitle:"Executive Director",ruleVersion:INITIATOR_RULE_VERSION};
+  if (!Array.isArray(delegations)) {
+    const stored = await deps.getFirestoreDocumentsByField(env,"approverDelegations","status","ACTIVE",token,500).catch(() => []);
+    delegations = stored.map(deps.firestoreDocumentToPlain).filter(Boolean);
+  }
+  const grant = initiatorGrantFor(employee,scope,type,now,delegations);
+  if (!grant) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"ACTIVE_INITIATOR_GRANT_REQUIRED"};
+  return {allowed:true,employeeUid:uid,grantId:grant.id || null,appointmentTitle:appointments[0].title || appointments[0].position || "",ruleVersion:INITIATOR_RULE_VERSION};
+}
+
+export async function assertInitiatorEligible(args) {
+  const result = await canInitiate(args);
+  if (!result.allowed) throw Object.assign(new Error("The employee is not currently authorised to initiate this document type. Check their active Employee Register appointment and ED-issued Initiator grant."), {code:result.reason || "INITIATOR_NOT_ELIGIBLE",status:403});
+  return result;
 }
