@@ -142,7 +142,7 @@ import { createGisUnitRouter } from "./gisUnit.mjs";
 import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAdapter } from "./storageReference.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRouter.mjs";
-import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
+import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";\nimport { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -168,7 +168,7 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
   return verifyCanonicalSignatureEnvelopeRecord(ctx,envelopeId);
 }
 
-const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
+const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});\nconst financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 
 const documentGovernanceRouter = createDocumentGovernanceRouter({
   authenticateFirebaseRequest,
@@ -1082,7 +1082,7 @@ export default {
       const signatureRecoveryResponse = await signatureRecoveryRouter(request, env, pathname);
       if (signatureRecoveryResponse) return signatureRecoveryResponse;
 
-      if(pathname === "/api/admin-profile/approver-authorisations") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }
+      if(pathname === "/api/admin-profile/approver-authorisations") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }\n      if(pathname === "/api/finance/approval" || pathname === "/api/procurement/po/approval" || pathname === "/api/procurement/po/initiate") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }
 
       const meetingPortalResponse = await meetingPortalRouter(request, env, pathname);
       if (meetingPortalResponse) return meetingPortalResponse;
