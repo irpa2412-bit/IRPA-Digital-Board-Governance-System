@@ -13,7 +13,7 @@ function fixture() {
     return Response.json({ok:true});
   }})};
   records.set("documentRequestRights/employee-1",{rights:{PAYMENT_VOUCHER:true},_v:1});
-  const directorEmployee={fields:{status:{stringValue:"Active"},role:{stringValue:"Director Internal Oversight"},emailAddress:{stringValue:"director@example.invalid"}}};
+  const directorEmployee={fields:{uid:{stringValue:"director-1"},status:{stringValue:"Active"},role:{stringValue:"Director Internal Oversight"},position:{stringValue:"Director Internal Oversight"},appointmentStartDate:{stringValue:"2025-01-01"},emailAddress:{stringValue:"director@example.invalid"}}};
   const directorAdmin={fields:{status:{stringValue:"Active"},recordType:{stringValue:"EMPLOYEE"},subjectUid:{stringValue:"director-1"},institutionalDesignation:{stringValue:"Director Internal Oversight"},documentApprovalAvailable:{booleanValue:true}}};
   const deps={
     authenticateFirebaseRequest:async()=>({user_id:"employee-1",uid:"employee-1",firebaseClaims:{}}),
@@ -23,7 +23,7 @@ function fixture() {
     resolveGovernanceActor:()=>({uid:"employee-1",authorityRole:"Employee"}),
     firestoreDocumentToPlain:raw=>Object.fromEntries(Object.entries(raw?.fields||{}).map(([key,value])=>[key,value.stringValue??value.booleanValue??(value.integerValue!==undefined?Number(value.integerValue):value)])),
     getFirestoreAdminAccessToken:async()=> "token",getFirestoreDocument:async(_env,path)=>path==="employees/director-1"?directorEmployee:path==="administrativeProfiles/director-1"?directorAdmin:null,
-    getFirestoreDocumentsByField:async(_env,_collection,field,value)=>field==="recordType"&&value==="EMPLOYEE"||field==="status"&&value==="Active"?[directorAdmin]:[],
+    getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"&&field==="status"&&value==="Active"?[directorEmployee]:collection==="administrativeProfiles"&&(field==="recordType"&&value==="EMPLOYEE"||field==="status"&&value==="Active")?[directorAdmin]:[],
     getInstitutionalProfileForUser:async()=>null,getFirestoreDocumentsByEmail:async()=>[],
     json:(body,status)=>Response.json(body,{status}),corsHeaders:()=>({}),
   };
