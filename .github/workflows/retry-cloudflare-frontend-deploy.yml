@@ -22,6 +22,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -29,5 +30,11 @@ jobs:
             echo "Retry limit reached; refusing another retry."
             exit 0
           fi
+          target_sha="$TARGET_SHA"
+          current_main="$(gh api "repos/$GH_REPO/commits/main" --jq .sha)"
+          if [[ -z "$target_sha" || "$target_sha" != "$current_main" ]]; then
+            echo "::notice::Skipping stale frontend retry for $RUN_ID: target=${target_sha:-unresolved}, current main=$current_main."
+            exit 0
+          fi
           gh run rerun --failed "$RUN_ID" --repo "$GH_REPO"
-          echo "Requested a rerun of failed jobs only for Cloudflare frontend deployment run $RUN_ID (attempt $RUN_ATTEMPT)."
+          echo "Requested a rerun of failed jobs only for current-main frontend run $RUN_ID (attempt $RUN_ATTEMPT, commit $target_sha)."
