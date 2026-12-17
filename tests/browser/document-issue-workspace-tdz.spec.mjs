@@ -11,6 +11,7 @@ const pdfBytes = Buffer.from("%PDF-1.4\nIRPA isolated fixture PDF\n%%EOF", "utf8
 
 async function signInAsExecutiveDirector(page) {
   await mockAccessAuthoritySession(page);
+  await page.route("**/api/my/initiator-portals", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, portals: [], documentTypes: [] }) }));
   await page.addInitScript(() => {
     sessionStorage.setItem("irpaDataEnvironment", "TRIAL");
   });
