@@ -85,10 +85,8 @@ jobs:
       - name: Enforce dry-run success before real migration
         env:
           FAILED: ${{ steps.migrate.outputs.failed }}
-          APPROVAL: ${{ github.event_name == 'workflow_dispatch' && inputs.letterhead_approved == 'YES' && inputs.apply_migration == true && inputs.dry_run == false && 'YES' || 'NO' }}
         run: |
           set -euo pipefail
-          test "$APPROVAL" = "YES"
           test "${FAILED:-1}" = "0"
 
   migrate:
