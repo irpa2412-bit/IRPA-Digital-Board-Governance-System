@@ -178,7 +178,7 @@ test("inactive employee INITIATOR delegation is still flagged for reassignment",
 });
 
 test("active All Documents INITIATOR grant exposes every document portal, not just Procurement Request",async()=>{
- const h=makeHarness({staff:[ed,director,ordinary]});
+ const h=makeHarness({actor:ordinary,sessionRole:"Programme Officer",staff:[ed,director,ordinary]});
  h.records.set("all-portals",{id:"all-portals",employeeUid:"ordinary",edUid:"ed-1",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],status:"ACTIVE",effectiveFrom:today,effectiveTo:future});
  const response=await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/my/initiator-portals");
  const data=await json(response);
@@ -190,7 +190,7 @@ test("active All Documents INITIATOR grant exposes every document portal, not ju
  assert.ok(!data.documentTypes.includes("DOCUMENT_REGISTER"));
 });
 test("portal-specific INITIATOR grant exposes only its granted portal",async()=>{
- const h=makeHarness({staff:[ed,director,ordinary]});
+ const h=makeHarness({actor:ordinary,sessionRole:"Programme Officer",staff:[ed,director,ordinary]});
  h.records.set("documents-only",{id:"documents-only",employeeUid:"ordinary",edUid:"ed-1",grantType:"INITIATOR",portal:"DOCUMENTS",docTypes:["*"],status:"ACTIVE",effectiveFrom:today,effectiveTo:future});
  const data=await json(await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/my/initiator-portals"));
  assert.deepEqual(data.portals,["DOCUMENTS"]);
