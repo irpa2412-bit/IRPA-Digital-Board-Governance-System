@@ -31,15 +31,39 @@ export function createFinancialApprovalRouter(deps) {
     const isProcurementApproval=pathname==="/api/procurement/po/approval";
     const isProcurementInitiation=pathname==="/api/procurement/po/initiate";
     const isProcurementApproverList=pathname==="/api/procurement/po/approvers";
-    if(!isFinance&&!isProcurementApproval&&!isProcurementInitiation&&!isProcurementApproverList)return null;
+    const isProcurementTasks=pathname==="/api/procurement/po/tasks";
+    const isFinanceTasks=pathname==="/api/finance/approval/tasks";
+    if(!isFinance&&!isProcurementApproval&&!isProcurementInitiation&&!isProcurementApproverList&&!isProcurementTasks&&!isFinanceTasks)return null;
     const headers=corsHeaders(request);
-    if((isProcurementApproverList&&request.method!=="GET")||(!isProcurementApproverList&&request.method!=="POST"))return json({ok:false,error:"Method not allowed."},405,headers);
+    if(((isProcurementApproverList||isProcurementTasks||isFinanceTasks)&&request.method!=="GET")||(!(isProcurementApproverList||isProcurementTasks||isFinanceTasks)&&request.method!=="POST"))return json({ok:false,error:"Method not allowed."},405,headers);
     let claims;try{claims=await authenticateFirebaseRequest(request,env);}catch{return json({ok:false,error:"Authentication is required."},401,headers);}
     const uid=clean(claims?.user_id||claims?.uid);
     if(!uid)return json({ok:false,error:"Authentication is required."},401,headers);
     const body=request.method==="POST"?await request.json().catch(()=>({})):{};
     const token=await getFirestoreAdminAccessToken(env);
     if(isProcurementApproverList){const candidates=await resolveApprovers({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",requesterId:"",deps:resolverDeps,env});return json({ok:true,ruleVersion:APPROVER_RULE_VERSION,approvers:candidates},200,headers);}
+    if(isProcurementTasks){
+      const docs=await getFirestoreDocumentsByField(env,"procurementRequests","status","Pending Authorization",token,500);
+      const tasks=[];
+      for(const raw of docs){const record=firestoreDocumentToPlain(raw)||{},id=String(raw?.name||"").split("/").pop()||String(record.id||"");if(!id)continue;
+        const candidates=await resolveApprovers({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",requesterId:clean(record.requestedByUid||record.initiatorUid),deps:resolverDeps,env,context:{initiatorUid:clean(record.requestedByUid||record.initiatorUid),financeApproverUids:[record.financeApproverUid].filter(Boolean)}});
+        if(candidates.some(x=>x.uid===uid))tasks.push({...record,id,workerApprovalTask:true,docType:"PURCHASE_ORDER",collection:"procurementRequests"});
+      }
+      return json({ok:true,tasks},200,headers);
+    }
+    if(isFinanceTasks){
+      const tasks=[],seen=new Set(),statuses=["Pending Approval","Pending","Under Review","Submitted for Approval"];
+      for(const collection of FINANCE_COLLECTIONS)for(const status of statuses){
+        const docs=await getFirestoreDocumentsByField(env,collection,"status",status,token,500);
+        for(const raw of docs){const record=firestoreDocumentToPlain(raw)||{},id=String(raw?.name||"").split("/").pop()||String(record.id||"");if(!id||seen.has(collection+"/"+id)||String(record.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL")continue;
+          const docType=clean(record.documentType||record.docType||(collection==="financeReports"?"DONOR_FINANCIAL_REPORT":"PAYMENT_VOUCHER")).toUpperCase();
+          const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.requestedByUid||record.ownerUid);
+          const candidates=await resolveApprovers({portal:"FINANCE",docType,requesterId:initiatorUid,deps:resolverDeps,env,context:{initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[record.authorizedByUid].filter(Boolean)}});
+          if(candidates.some(x=>x.uid===uid)){seen.add(collection+"/"+id);tasks.push({...record,id,collection,docType,workerApprovalTask:true});}
+        }
+      }
+      return json({ok:true,tasks},200,headers);
+    }
     const recordId=safeId(body.recordId||body.requestId);
     if(!recordId)return json({ok:false,error:"A valid record reference is required."},400,headers);
     try {
