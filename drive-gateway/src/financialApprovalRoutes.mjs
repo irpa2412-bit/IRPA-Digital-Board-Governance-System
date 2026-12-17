@@ -53,7 +53,7 @@ export function createFinancialApprovalRouter(deps) {
         if(String(record.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"||record.trialData===true||record.isTrial===true)
           return json({ok:false,error:"Trial records must use the isolated trial workflow."},409,headers);
         const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.requestedByUid||record.ownerUid);
-        const context={initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid||record.requestedByUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[],financeApproverUids:[]};
+        const context={initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid||record.requestedByUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[record.poStageApproverUid,record.authorizedByUid].filter(Boolean),financeApproverUids:[]};
         const targetUid=decision==="assign"?clean(body.approverUid):uid;
         const eligible=await assertApproverEligible({portal:"FINANCE",docType,requesterId:initiatorUid,approverId:targetUid,deps:resolverDeps,env,context});
         if(decision==="assign") {
@@ -66,7 +66,7 @@ export function createFinancialApprovalRouter(deps) {
         if(!expected.includes(String(record.status||record.workflowStage||"")))return json({ok:false,error:"This Finance record is not awaiting approval.",code:"FINANCE_APPROVAL_STAGE_CLOSED"},409,headers);
         const now=new Date().toISOString(),next=decision==="approve"?"Approved":"Rejected";
         await patch(env,token,collection+"/"+recordId,{status:next,workflowStage:next,approvedBy:uid,approvedByUid:uid,approvedAt:now,decision:next,updatedAt:now,lastApproverGrantId:eligible.delegationId||null,lastApproverRuleVersion:APPROVER_RULE_VERSION,lastApproverDocType:docType,initiatorUid});
-        const auditId=await audit(env,token,{actorUid:uid,action:"FINANCE_"+next.toUpperCase(),collection,recordId,initiatorUid,docType,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,details:{decision:next}});
+        if(record.sourceModule==="Procurement"&&record.procurementRequestId){await patch(env,token,"procurementRequests/"+safeId(record.procurementRequestId),{financeApproverUid:uid,financeApproverGrantId:eligible.delegationId||null,financeApproverRuleVersion:APPROVER_RULE_VERSION,financeApproverDocType:docType,financeApprovedAt:now});}\n        const auditId=await audit(env,token,{actorUid:uid,action:"FINANCE_"+next.toUpperCase(),collection,recordId,initiatorUid,docType,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,details:{decision:next}});
         return json({ok:true,status:next,approverUid:uid,initiatorUid,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,auditId},200,headers);
       }
       const raw=await getFirestoreDocument(env,"procurementRequests/"+recordId,token);
