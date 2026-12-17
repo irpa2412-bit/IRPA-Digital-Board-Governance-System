@@ -1,15 +1,15 @@
 # Portal-switch crash matrix evidence
 
-- **Run:** [50046948283](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50046948283)
-- **Commit:** [61f73c881a9bd0838e706c9b078d8bcf357f1869](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/61f73c881a9bd0838e706c9b078d8bcf357f1869)
+- **Run:** [50047432768](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768)
+- **Commit:** [f6ddf603f249947069904dc687878ac33646d722](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/f6ddf603f249947069904dc687878ac33646d722)
 - **Pull request:** [#1336](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1336)
-- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50046948283/artifacts)
+- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts)
 - **Baseline artifact:** [run 50036180734 diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50036180734/artifacts/17108325040)
 
 ## Current authenticated matrix
 
 - Enumerated cases: 30
-- Results: 0 test results; 0 passed; 0 failed; 0 timed out; 0 skipped.
+- Results: 30 test results; 1 passed; 29 failed; 0 timed out; 0 skipped.
 - Captured startup/outlet crashes: 0.
 
 ### Current-run startup crash details
@@ -18,7 +18,38 @@ _No startup-screen or portal-outlet crash was captured in the current Playwright
 
 ### Current-run failures
 
-_No failing or timed-out test results were recorded in the current Playwright JSON results._
+| Account | From portal | To portal | Route | Status | Error | Evidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| Executive Director › Documents and Document Register | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Executive Director › Document Governance and Requests | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Executive Director › Procurement | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Executive Director › Quotation RFQ | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Executive Director › Invoice Cash Receipt Payment Voucher | see test title / trace | see test title / trace | see Playwright trace | failed | Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Executive Director › Actual Institutional Records and rapid switching | see test title / trace | see test title / trace | see Playwright trace | failed | Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Board Secretary › Documents and Document Register | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Board Secretary › Document Governance and Requests | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Board Secretary › Procurement | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Board Secretary › Quotation RFQ | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Board Secretary › Invoice Cash Receipt Payment Voucher | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Board Secretary › Actual Institutional Records and rapid switching | see test title / trace | see test title / trace | see Playwright trace | failed | Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Dual-role › Documents and Document Register | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Dual-role › Procurement | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Dual-role › Quotation RFQ | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Dual-role › Invoice Cash Receipt Payment Voucher | see test title / trace | see test title / trace | see Playwright trace | failed | Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Dual-role › Actual Institutional Records and rapid switching | see test title / trace | see test title / trace | see Playwright trace | failed | Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Multi-role Administrator › Documents and Document Register | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Multi-role Administrator › Document Governance and Requests | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Multi-role Administrator › Procurement | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Multi-role Administrator › Quotation RFQ | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Multi-role Administrator › Invoice Cash Receipt Payment Voucher | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| Multi-role Administrator › Actual Institutional Records and rapid switching | see test title / trace | see test title / trace | see Playwright trace | failed | Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| No-role › Documents and Document Register | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| No-role › Document Governance and Requests | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| No-role › Procurement | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| No-role › Quotation RFQ | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| No-role › Invoice Cash Receipt Payment Voucher | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+| No-role › Actual Institutional Records and rapid switching | see test title / trace | see test title / trace | see Playwright trace | 429 | Error: uncaught browser runtime and console errors during portal navigation | [current run artifact](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50047432768/artifacts) |
+
 
 ## Baseline: classification of all 140 earlier failure records
 
@@ -194,36 +225,36 @@ _0 startup-screen crash records were captured in the earlier 140-failure baselin
 ~~~text
 npm warn deprecated eslint@9.39.1: This version is no longer supported. Please see https://eslint.org/version-support for other options.
 
-added 72 packages, removed 7 packages, and changed 72 packages in 21s
+added 72 packages, removed 7 packages, and changed 72 packages in 19s
 Installing dependencies...
 Switching to root user to install dependencies...
-Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
-Hit:2 http://azure.archive.ubuntu.com/ubuntu noble InRelease
-Get:3 http://azure.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
-Get:4 http://azure.archive.ubuntu.com/ubuntu noble-backports InRelease [126 kB]
-Get:5 http://azure.archive.ubuntu.com/ubuntu noble-security InRelease [126 kB]
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [152 B]
+Hit:2 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble InRelease
+Get:3 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
+Get:4 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-backports InRelease [126 kB]
+Get:5 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security InRelease [126 kB]
 Get:6 https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease [3600 B]
-Get:7 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 Packages [1549 kB]
-Get:8 http://azure.archive.ubuntu.com/ubuntu noble-updates/main Translation-en [329 kB]
-Get:9 http://azure.archive.ubuntu.com/ubuntu noble-updates/universe amd64 Packages [1757 kB]
-Get:10 http://azure.archive.ubuntu.com/ubuntu noble-updates/universe Translation-en [363 kB]
-Get:11 http://azure.archive.ubuntu.com/ubuntu noble-updates/restricted amd64 Packages [2082 kB]
-Get:12 http://azure.archive.ubuntu.com/ubuntu noble-updates/restricted Translation-en [471 kB]
-Get:13 http://azure.archive.ubuntu.com/ubuntu noble-updates/multiverse amd64 Packages [50.7 kB]
-Get:14 http://azure.archive.ubuntu.com/ubuntu noble-updates/multiverse Translation-en [14.9 kB]
-Get:15 http://azure.archive.ubuntu.com/ubuntu noble-backports/universe amd64 Packages [31.2 kB]
-Get:16 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 Packages [1315 kB]
-Get:24 https://packages.microsoft.com/ubuntu/24.04/prod noble/main amd64 Packages [977 kB]
-Get:17 http://azure.archive.ubuntu.com/ubuntu noble-security/main Translation-en [261 kB]
-Get:25 https://packages.microsoft.com/ubuntu/24.04/prod noble/main armhf Packages [12.7 kB]
-Get:18 http://azure.archive.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1292 kB]
-Get:26 https://packages.microsoft.com/ubuntu/24.04/prod noble/main arm64 Packages [899 kB]
-Get:19 http://azure.archive.ubuntu.com/ubuntu noble-security/universe Translation-en [275 kB]
-Get:20 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted amd64 Packages [1979 kB]
-Get:21 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted Translation-en [451 kB]
-Get:22 http://azure.archive.ubuntu.com/ubuntu noble-security/multiverse amd64 Packages [54.3 kB]
-Get:23 http://azure.archive.ubuntu.com/ubuntu noble-security/multiverse Translation-en [13.5 kB]
-Fetched 14.6 MB in 1s (14.4 MB/s)
+Get:7 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 Packages [1549 kB]
+Get:8 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/main Translation-en [329 kB]
+Get:9 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/universe amd64 Packages [1757 kB]
+Get:10 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/universe Translation-en [363 kB]
+Get:11 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/restricted amd64 Packages [2082 kB]
+Get:12 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/restricted Translation-en [471 kB]
+Get:13 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/multiverse amd64 Packages [50.7 kB]
+Get:14 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/multiverse Translation-en [14.9 kB]
+Get:15 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-backports/universe amd64 Packages [31.2 kB]
+Get:16 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/main amd64 Packages [1315 kB]
+Get:17 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/main Translation-en [261 kB]
+Get:18 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1292 kB]
+Get:19 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/universe Translation-en [275 kB]
+Get:24 https://packages.microsoft.com/ubuntu/24.04/prod noble/main armhf Packages [12.7 kB]
+Get:20 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/restricted amd64 Packages [1979 kB]
+Get:21 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/restricted Translation-en [451 kB]
+Get:25 https://packages.microsoft.com/ubuntu/24.04/prod noble/main arm64 Packages [899 kB]
+Get:22 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/multiverse amd64 Packages [54.3 kB]
+Get:23 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/multiverse Translation-en [13.5 kB]
+Get:26 https://packages.microsoft.com/ubuntu/24.04/prod noble/main amd64 Packages [977 kB]
+Fetched 14.6 MB in 1s (11.8 MB/s)
 Reading package lists...
 Reading package lists...
 Building dependency tree...
@@ -286,35 +317,35 @@ The following packages will be upgraded:
   dbus dbus-bin dbus-daemon dbus-session-bus-common dbus-system-bus-common
   dbus-user-session libasound2-data libasound2t64 libcups2t64 libdbus-1-3
   libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0
-13 upgraded, 9 newly installed, 0 to remove and 192 not upgraded.
+13 upgraded, 9 newly installed, 0 to remove and 195 not upgraded.
 Need to get 22.7 MB of archives.
 After this operation, 79.6 MB of additional disk space will be used.
-Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
-Get:2 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-ipafont-gothic all 00303-21ubuntu1 [3513 kB]
-Get:3 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-system-bus-common all 1.14.10-4ubuntu4.2 [82.4 kB]
-Get:4 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-session-bus-common all 1.14.10-4ubuntu4.2 [81.2 kB]
-Get:5 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-user-session amd64 1.14.10-4ubuntu4.2 [9968 B]
-Get:6 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-daemon amd64 1.14.10-4ubuntu4.2 [118 kB]
-Get:7 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-bin amd64 1.14.10-4ubuntu4.2 [39.3 kB]
-Get:8 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus amd64 1.14.10-4ubuntu4.2 [24.3 kB]
-Get:9 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 libdbus-1-3 amd64 1.14.10-4ubuntu4.2 [211 kB]
-Get:10 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 fonts-freefont-ttf all 20211204+svn4273-2 [5641 kB]
-Get:11 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-tlwg-loma-otf all 1:0.7.3-1 [107 kB]
-Get:12 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-unifont all 1:15.1.01-1build1 [2993 kB]
-Get:13 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-wqy-zenhei all 0.9.45-8 [7472 kB]
-Get:14 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 libasound2t64 amd64 1.2.11-1ubuntu0.6 [397 kB]
-Get:15 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 libasound2-data all 1.2.11-1ubuntu0.6 [21.8 kB]
-Get:16 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 libcups2t64 amd64 2.4.7-1.2ubuntu7.17 [275 kB]
-Get:17 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 libpangocairo-1.0-0 amd64 1.52.1+ds-1ubuntu0.24.04.1 [28.8 kB]
-Get:18 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 libpangoft2-1.0-0 amd64 1.52.1+ds-1ubuntu0.24.04.1 [42.6 kB]
-Get:19 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 libpango-1.0-0 amd64 1.52.1+ds-1ubuntu0.24.04.1 [232 kB]
-Get:20 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-encodings all 1:1.0.5-0ubuntu2 [578 kB]
-Get:21 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-utils amd64 1:7.7+6build3 [94.4 kB]
-Get:22 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 xfonts-cyrillic all 1:1.0.5+nmu1 [384 kB]
-Get:23 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-scalable all 1:1.0.3-1.3 [304 kB]
-Fetched 22.7 MB in 1s (31.0 MB/s)
+Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [152 B]
+Get:2 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-ipafont-gothic all 00303-21ubuntu1 [3513 kB]
+Get:3 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-system-bus-common all 1.14.10-4ubuntu4.2 [82.4 kB]
+Get:4 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-session-bus-common all 1.14.10-4ubuntu4.2 [81.2 kB]
+Get:5 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-user-session amd64 1.14.10-4ubuntu4.2 [9968 B]
+Get:6 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-daemon amd64 1.14.10-4ubuntu4.2 [118 kB]
+Get:7 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-bin amd64 1.14.10-4ubuntu4.2 [39.3 kB]
+Get:8 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus amd64 1.14.10-4ubuntu4.2 [24.3 kB]
+Get:9 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 libdbus-1-3 amd64 1.14.10-4ubuntu4.2 [211 kB]
+Get:10 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble/main amd64 fonts-freefont-ttf all 20211204+svn4273-2 [5641 kB]
+Get:11 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-tlwg-loma-otf all 1:0.7.3-1 [107 kB]
+Get:12 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-unifont all 1:15.1.01-1build1 [2993 kB]
+Get:13 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-wqy-zenhei all 0.9.45-8 [7472 kB]
+Get:14 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 libasound2t64 amd64 1.2.11-1ubuntu0.6 [397 kB]
+Get:15 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-updates/main amd64 libasound2-data all 1.2.11-1ubuntu0.6 [21.8 kB]
+Get:16 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/main amd64 libcups2t64 amd64 2.4.7-1.2ubuntu7.17 [275 kB]
+Get:17 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/main amd64 libpangocairo-1.0-0 amd64 1.52.1+ds-1ubuntu0.24.04.1 [28.8 kB]
+Get:18 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/main amd64 libpangoft2-1.0-0 amd64 1.52.1+ds-1ubuntu0.24.04.1 [42.6 kB]
+Get:19 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble-security/main amd64 libpango-1.0-0 amd64 1.52.1+ds-1ubuntu0.24.04.1 [232 kB]
+Get:20 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-encodings all 1:1.0.5-0ubuntu2 [578 kB]
+Get:21 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-utils amd64 1:7.7+6build3 [94.4 kB]
+Get:22 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble/universe amd64 xfonts-cyrillic all 1:1.0.5+nmu1 [384 kB]
+Get:23 http://us-west-2.ec2.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-scalable all 1:1.0.3-1.3 [304 kB]
+Fetched 22.7 MB in 0s (56.3 MB/s)
 Selecting previously unselected package fonts-ipafont-gothic.
-(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 217194 files and directories currently installed.)
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 216822 files and directories currently installed.)
 Preparing to unpack .../00-fonts-ipafont-gothic_00303-21ubuntu1_all.deb ...
 Unpacking fonts-ipafont-gothic (00303-21ubuntu1) ...
 Preparing to unpack .../01-dbus-system-bus-common_1.14.10-4ubuntu4.2_all.deb ...
@@ -491,4 +522,1215 @@ Total: 30 tests in 1 file
 ## Authenticated matrix command output
 
 ~~~text
+[31m[1m⬢  emulators:[22m[39m firebase-tools will drop support for Java version < 25 soon in firebase-tools@16. Please install a JDK at version 25 or above to get a compatible runtime.
+[36m[1mi  emulators:[22m[39m Starting emulators: auth, firestore
+[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-irpa-dgbs", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+[33m[1m⚠ [22m[39m It appears you are running in a CI environment. You can avoid downloading the Firestore Emulator repeatedly by caching the /home/runner/.cache/firebase/emulators directory.
+[36m[1mi  firestore:[22m[39m downloading cloud-firestore-emulator-v1.22.0.jar...
+
+[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
+[32m[1m✔  firestore:[22m[39m Firestore Emulator was started in standard edition.
+[32m[1m✔  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
+[36m[1mi [22m[39m Running script: [1mnode scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=3[22m
+(node:3560) MetadataLookupWarning: received unexpected error = Request failed with status code 401 code = UNKNOWN
+(Use `node --trace-warnings ...` to show where the warning was created)
+Seeded isolated Firebase Emulator two-role, multi-role administrator, one-role and no-role browser fixtures plus employee and board administrative-profile fixtures.\n[WebServer] [33m[1m(!) %VITE_BUILD_COMMIT% is not defined in env variables found in /index.html. Is the variable mistyped?[22m[39m
+[WebServer] [33m[1m(!) %VITE_BUILD_TIME% is not defined in env variables found in /index.html. Is the variable mistyped?[22m[39m
+[WebServer] [33m[plugin vite:esbuild] src/components/SystemResetControl.jsx: [33mDuplicate key "staffPaymentRequests" in object literal[33m
+[WebServer] 8  |    ["Donor & Grant Reporting",["donorFunders","grantReportingObligations"]]
+[WebServer] 9  |  ];
+[WebServer] 10 |  ..."Authorization Requests",workflowActions:"Workflow Actions",staffPaymentRequests:"Staff Payment Requests",members:...
+[WebServer]    |                                                                 ^
+[WebServer] 11 |  
+[WebServer] 12 |  export default function SystemResetControl(){
+[WebServer] [39m
+[WebServer] [33m[plugin vite:reporter] 
+[WebServer] (!) /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/firebase/auth.js is dynamically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/App.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/firebase/functions.js but also statically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/App.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/main.jsx?v=20261030-offline-install-1, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/AddAdministratorPortal.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/AuditorsSpecialInvitees.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/BoardMembers.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/Employees.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/InductionOrientation.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/InvitationActivation.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/Invitations.jsx, dynamic import will not move module into another chunk.
+[WebServer] [39m
+[WebServer] [33m[plugin vite:reporter] 
+[WebServer] (!) /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/node_modules/pdf-lib/es/index.js is dynamically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/CommunicationMediaPortal.jsx but also statically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/components/DocumentTranslationWorkspace.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/documents/IrpaDocumentIssueWorkspace.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/firebase/meetingAttendanceSigning.js, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/firebase/signaturePlatform.js, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/SignatureRecoveryOwnerPanel.jsx, dynamic import will not move module into another chunk.
+[WebServer] [39m
+[WebServer] [33m[plugin vite:reporter] 
+[WebServer] (!) /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/components/DocumentReader.jsx is dynamically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/components/PortalDocumentAccessPoint.jsx but also statically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/DocumentLifecycleModule.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/GovernanceWorkspaces.jsx, dynamic import will not move module into another chunk.
+[WebServer] [39m
+[WebServer] [33m[plugin vite:reporter] 
+[WebServer] (!)  /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/node_modules/jszip/dist/jszip.min.js?commonjs-es-import is dynamically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/utils/gisPlotExtractor.mjs but also statically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/components/DocumentTranslationWorkspace.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/CommunicationsSocialStudio.jsx, dynamic import will not move module into another chunk.
+[WebServer] [39m
+
+Running 30 tests using 1 worker
+
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3&longitude=36.45&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘   1 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Documents and Document Register (3.1s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3349&longitude=37.3404&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘   2 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Document Governance and Requests (2.4s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.73319&longitude=36.69773&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘   3 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Procurement (2.1s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.7&longitude=36.25&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘   4 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Quotation RFQ (2.3s)
+  ✘   5 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Invoice Cash Receipt Payment Voucher (31.9s)
+  ✘   6 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Actual Institutional Records and rapid switching (2.4s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.7&longitude=36.25&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘   7 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Documents and Document Register (2.3s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3349&longitude=37.3404&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘   8 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Document Governance and Requests (2.2s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.55&longitude=36.78&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘   9 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Procurement (2.0s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3&longitude=36.45&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  10 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Quotation RFQ (2.1s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.7&longitude=36.25&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  11 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Invoice Cash Receipt Payment Voucher (1.7s)
+  ✘  12 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Actual Institutional Records and rapid switching (2.3s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3349&longitude=37.3404&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  13 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Documents and Document Register (2.2s)
+IRPA_PORTAL_NETWORK_RESPONSES []
+  ✓  14 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Document Governance and Requests (2.0s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-5.067&longitude=39.098&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  15 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Procurement (1.8s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.7&longitude=36.25&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  16 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Quotation RFQ (2.2s)
+  ✘  17 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Invoice Cash Receipt Payment Voucher (31.9s)
+  ✘  18 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Actual Institutional Records and rapid switching (2.3s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3349&longitude=37.3404&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"},{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.65&longitude=36.5&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  19 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Documents and Document Register (2.1s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3349&longitude=37.3404&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  20 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Document Governance and Requests (2.1s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3869&longitude=36.683&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  21 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Procurement (2.0s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.73319&longitude=36.69773&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  22 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Quotation RFQ (2.0s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3349&longitude=37.3404&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  23 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Invoice Cash Receipt Payment Voucher (1.9s)
+  ✘  24 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Actual Institutional Records and rapid switching (2.2s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.73319&longitude=36.69773&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  25 tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Documents and Document Register (1.5s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-6.163&longitude=35.751&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  26 tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Document Governance and Requests (1.6s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.7&longitude=36.25&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  27 tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Procurement (1.5s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.55&longitude=36.78&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  28 tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Quotation RFQ (1.6s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.7&longitude=36.25&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  29 tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Invoice Cash Receipt Payment Voucher (1.6s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.55&longitude=36.78&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  30 tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Actual Institutional Records and rapid switching (1.5s)
+
+
+  1) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Documents and Document Register 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Execu-acf42-ments-and-Document-Register/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Execu-acf42-ments-and-Document-Register/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Execu-acf42-ments-and-Document-Register/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Execu-acf42-ments-and-Document-Register/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  2) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Document Governance and Requests 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Execu-559ae-ent-Governance-and-Requests/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Execu-559ae-ent-Governance-and-Requests/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Execu-559ae-ent-Governance-and-Requests/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Execu-559ae-ent-Governance-and-Requests/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  3) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Procurement ──────────
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Executive-Director-Procurement/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Executive-Director-Procurement/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Executive-Director-Procurement/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Executive-Director-Procurement/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  4) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Quotation RFQ ────────
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Executive-Director-Quotation-RFQ/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Executive-Director-Quotation-RFQ/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Executive-Director-Quotation-RFQ/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Executive-Director-Quotation-RFQ/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  5) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Invoice Cash Receipt Payment Voucher 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('heading', { name: 'Issue an IRPA Document' })
+    Expected: visible
+    Timeout: 30000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 30000ms[22m
+    [2m  - waiting for getByRole('heading', { name: 'Issue an IRPA Document' })[22m
+
+
+      180 |                 }
+      181 |               } else {
+    > 182 |                 await expect(issueHeading).toBeVisible();
+          |                                            ^
+      183 |                 const select = page.locator("form select").first();
+      184 |                 await expect(select).toBeVisible();
+      185 |                 const options = await select.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:182:44
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Execu-c8790-ash-Receipt-Payment-Voucher/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Execu-c8790-ash-Receipt-Payment-Voucher/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Execu-c8790-ash-Receipt-Payment-Voucher/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Execu-c8790-ash-Receipt-Payment-Voucher/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  6) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Actual Institutional Records and rapid switching 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/)
+    Expected: visible
+    Error: strict mode violation: locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/) resolved to 2 elements:
+        1) <strong>…</strong> aka getByText('0 authorized archive records')
+        2) <div class="auth-message">No records match this selection, or no documents …</div> aka getByText('No records match this')
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 30000ms[22m
+    [2m  - waiting for locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/)[22m
+
+
+      196 |               await retrieval.getByRole("button", { name: "Retrieve Archived Documents" }).click();
+      197 |               await expect(retrieval.getByText("Environment: Trial / Test")).toBeVisible();
+    > 198 |               await expect(retrieval.getByText(/No records match this selection|authorized archive record/)).toBeVisible();
+          |                                                                                                              ^
+      199 |               for (let i = 0; i < 5; i++) {
+      200 |                 const from = await activePortal(page);
+      201 |                 const procurement = await openPortal(page, /Procurement/i, account, from);
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:198:110
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Execu-7b178-Records-and-rapid-switching/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Execu-7b178-Records-and-rapid-switching/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Execu-7b178-Records-and-rapid-switching/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Execu-7b178-Records-and-rapid-switching/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  7) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Documents and Document Register 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-48d47-ments-and-Document-Register/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Board-48d47-ments-and-Document-Register/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-48d47-ments-and-Document-Register/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Board-48d47-ments-and-Document-Register/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  8) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Document Governance and Requests 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-2d904-ent-Governance-and-Requests/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Board-2d904-ent-Governance-and-Requests/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-2d904-ent-Governance-and-Requests/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Board-2d904-ent-Governance-and-Requests/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  9) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Procurement ─────────────
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-Secretary-Procurement/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Board-Secretary-Procurement/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-Secretary-Procurement/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Board-Secretary-Procurement/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  10) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Quotation RFQ ──────────
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-Secretary-Quotation-RFQ/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Board-Secretary-Quotation-RFQ/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-Secretary-Quotation-RFQ/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Board-Secretary-Quotation-RFQ/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  11) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Invoice Cash Receipt Payment Voucher 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-91990-ash-Receipt-Payment-Voucher/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Board-91990-ash-Receipt-Payment-Voucher/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-91990-ash-Receipt-Payment-Voucher/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Board-91990-ash-Receipt-Payment-Voucher/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  12) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Actual Institutional Records and rapid switching 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/)
+    Expected: visible
+    Error: strict mode violation: locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/) resolved to 2 elements:
+        1) <strong>…</strong> aka getByText('0 authorized archive records')
+        2) <div class="auth-message">No records match this selection, or no documents …</div> aka getByText('No records match this')
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 30000ms[22m
+    [2m  - waiting for locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/)[22m
+
+
+      196 |               await retrieval.getByRole("button", { name: "Retrieve Archived Documents" }).click();
+      197 |               await expect(retrieval.getByText("Environment: Trial / Test")).toBeVisible();
+    > 198 |               await expect(retrieval.getByText(/No records match this selection|authorized archive record/)).toBeVisible();
+          |                                                                                                              ^
+      199 |               for (let i = 0; i < 5; i++) {
+      200 |                 const from = await activePortal(page);
+      201 |                 const procurement = await openPortal(page, /Procurement/i, account, from);
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:198:110
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-86da6-Records-and-rapid-switching/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Board-86da6-Records-and-rapid-switching/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Board-86da6-Records-and-rapid-switching/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Board-86da6-Records-and-rapid-switching/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  13) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Documents and Document Register 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Dual--0cc97-ments-and-Document-Register/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Dual--0cc97-ments-and-Document-Register/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Dual--0cc97-ments-and-Document-Register/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Dual--0cc97-ments-and-Document-Register/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  14) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Procurement ──────────────────
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Dual-role-Procurement/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Dual-role-Procurement/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Dual-role-Procurement/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Dual-role-Procurement/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  15) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Quotation RFQ ────────────────
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Dual-role-Quotation-RFQ/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Dual-role-Quotation-RFQ/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Dual-role-Quotation-RFQ/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Dual-role-Quotation-RFQ/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  16) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Invoice Cash Receipt Payment Voucher 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: getByRole('heading', { name: 'Issue an IRPA Document' })
+    Expected: visible
+    Timeout: 30000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 30000ms[22m
+    [2m  - waiting for getByRole('heading', { name: 'Issue an IRPA Document' })[22m
+
+
+      180 |                 }
+      181 |               } else {
+    > 182 |                 await expect(issueHeading).toBeVisible();
+          |                                            ^
+      183 |                 const select = page.locator("form select").first();
+      184 |                 await expect(select).toBeVisible();
+      185 |                 const options = await select.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:182:44
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Dual--c328b-ash-Receipt-Payment-Voucher/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Dual--c328b-ash-Receipt-Payment-Voucher/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Dual--c328b-ash-Receipt-Payment-Voucher/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Dual--c328b-ash-Receipt-Payment-Voucher/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  17) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Actual Institutional Records and rapid switching 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/)
+    Expected: visible
+    Error: strict mode violation: locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/) resolved to 2 elements:
+        1) <strong>…</strong> aka getByText('0 authorized archive records')
+        2) <div class="auth-message">No records match this selection, or no documents …</div> aka getByText('No records match this')
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 30000ms[22m
+    [2m  - waiting for locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/)[22m
+
+
+      196 |               await retrieval.getByRole("button", { name: "Retrieve Archived Documents" }).click();
+      197 |               await expect(retrieval.getByText("Environment: Trial / Test")).toBeVisible();
+    > 198 |               await expect(retrieval.getByText(/No records match this selection|authorized archive record/)).toBeVisible();
+          |                                                                                                              ^
+      199 |               for (let i = 0; i < 5; i++) {
+      200 |                 const from = await activePortal(page);
+      201 |                 const procurement = await openPortal(page, /Procurement/i, account, from);
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:198:110
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Dual--07770-Records-and-rapid-switching/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Dual--07770-Records-and-rapid-switching/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Dual--07770-Records-and-rapid-switching/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Dual--07770-Records-and-rapid-switching/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  18) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Documents and Document Register 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 4[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-7e2db-ments-and-Document-Register/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Multi-7e2db-ments-and-Document-Register/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-7e2db-ments-and-Document-Register/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Multi-7e2db-ments-and-Document-Register/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  19) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Document Governance and Requests 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-daf7a-ent-Governance-and-Requests/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Multi-daf7a-ent-Governance-and-Requests/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-daf7a-ent-Governance-and-Requests/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Multi-daf7a-ent-Governance-and-Requests/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  20) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Procurement ───
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-role-Administrator-Procurement/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Multi-role-Administrator-Procurement/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-role-Administrator-Procurement/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Multi-role-Administrator-Procurement/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  21) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Quotation RFQ ─
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-role-Administrator-Quotation-RFQ/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Multi-role-Administrator-Quotation-RFQ/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-role-Administrator-Quotation-RFQ/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Multi-role-Administrator-Quotation-RFQ/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  22) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Invoice Cash Receipt Payment Voucher 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-dfcef-ash-Receipt-Payment-Voucher/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Multi-dfcef-ash-Receipt-Payment-Voucher/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-dfcef-ash-Receipt-Payment-Voucher/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Multi-dfcef-ash-Receipt-Payment-Voucher/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  23) tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Actual Institutional Records and rapid switching 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/)
+    Expected: visible
+    Error: strict mode violation: locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/) resolved to 2 elements:
+        1) <strong>…</strong> aka getByText('0 authorized archive records')
+        2) <div class="auth-message">No records match this selection, or no documents …</div> aka getByText('No records match this')
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 30000ms[22m
+    [2m  - waiting for locator('.document-retrieval-access-point').getByText(/No records match this selection|authorized archive record/)[22m
+
+
+      196 |               await retrieval.getByRole("button", { name: "Retrieve Archived Documents" }).click();
+      197 |               await expect(retrieval.getByText("Environment: Trial / Test")).toBeVisible();
+    > 198 |               await expect(retrieval.getByText(/No records match this selection|authorized archive record/)).toBeVisible();
+          |                                                                                                              ^
+      199 |               for (let i = 0; i < 5; i++) {
+      200 |                 const from = await activePortal(page);
+      201 |                 const procurement = await openPortal(page, /Procurement/i, account, from);
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:198:110
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-f5735-Records-and-rapid-switching/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-Multi-f5735-Records-and-rapid-switching/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-Multi-f5735-Records-and-rapid-switching/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-Multi-f5735-Records-and-rapid-switching/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  24) tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Documents and Document Register 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-role-Documents-and-Document-Register/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-No-role-Documents-and-Document-Register/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-role-Documents-and-Document-Register/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-No-role-Documents-and-Document-Register/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  25) tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Document Governance and Requests 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-ro-0c280-ent-Governance-and-Requests/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-No-ro-0c280-ent-Governance-and-Requests/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-ro-0c280-ent-Governance-and-Requests/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-No-ro-0c280-ent-Governance-and-Requests/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  26) tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Procurement ────────────────────
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-role-Procurement/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-No-role-Procurement/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-role-Procurement/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-No-role-Procurement/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  27) tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Quotation RFQ ──────────────────
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-role-Quotation-RFQ/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-No-role-Quotation-RFQ/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-role-Quotation-RFQ/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-No-role-Quotation-RFQ/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  28) tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Invoice Cash Receipt Payment Voucher 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-ro-b95a8-ash-Receipt-Payment-Voucher/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-No-ro-b95a8-ash-Receipt-Payment-Voucher/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-ro-b95a8-ash-Receipt-Payment-Voucher/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-No-ro-b95a8-ash-Receipt-Payment-Voucher/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  29) tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Actual Institutional Records and rapid switching 
+
+    Error: uncaught browser runtime and console errors during portal navigation
+
+    [2mexpect([22m[31mreceived[39m[2m).[22mtoEqual[2m([22m[32mexpected[39m[2m) // deep equality[22m
+
+    [32m- Expected  - 1[39m
+    [31m+ Received  + 3[39m
+
+    [32m- Array [][39m
+    [31m+ Array [[39m
+    [31m+   "Failed to load resource: the server responded with a status of 429 (Too Many Requests)",[39m
+    [31m+ ][39m
+
+      212 |         expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+      213 |           "unauthorized or server-error responses during portal navigation").toEqual([]);
+    > 214 |         expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
+          |                                                                                                    ^
+      215 |       });
+      216 |     }
+      217 |   });
+        at /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/browser/portal-switch-matrix.spec.mjs:214:100
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-ro-91106-Records-and-rapid-switching/test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results/portal-switch-matrix-No-ro-91106-Records-and-rapid-switching/error-context.md
+
+    attachment #3: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/portal-switch-matrix-No-ro-91106-Records-and-rapid-switching/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/portal-switch-matrix-No-ro-91106-Records-and-rapid-switching/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  29 failed
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Documents and Document Register 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Document Governance and Requests 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Procurement ───────────
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Quotation RFQ ─────────
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Invoice Cash Receipt Payment Voucher 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Actual Institutional Records and rapid switching 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Documents and Document Register 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Document Governance and Requests 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Procurement ──────────────
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Quotation RFQ ────────────
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Invoice Cash Receipt Payment Voucher 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Actual Institutional Records and rapid switching 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Documents and Document Register 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Procurement ────────────────────
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Quotation RFQ ──────────────────
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Invoice Cash Receipt Payment Voucher 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Actual Institutional Records and rapid switching 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Documents and Document Register 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Document Governance and Requests 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Procurement ─────
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Quotation RFQ ───
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Invoice Cash Receipt Payment Voucher 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Actual Institutional Records and rapid switching 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Documents and Document Register ──
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Document Governance and Requests ─
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Procurement ──────────────────────
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Quotation RFQ ────────────────────
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Invoice Cash Receipt Payment Voucher 
+    tests/browser/portal-switch-matrix.spec.mjs:134:7 › No-role › Actual Institutional Records and rapid switching 
+  1 passed (2.6m)
+[33m[1m⚠ [22m[39m Script exited unsuccessfully (code 1)
+[36m[1mi  emulators:[22m[39m Shutting down emulators.
+[36m[1mi  firestore:[22m[39m Stopping Firestore Emulator
+[36m[1mi  auth:[22m[39m Stopping Authentication Emulator
+[36m[1mi  hub:[22m[39m Stopping emulator hub
+[36m[1mi  logging:[22m[39m Stopping Logging Emulator
+[33m[1m⚠  emulators:[22m[39m firebase-tools will drop support for Java version < 25 soon in firebase-tools@16. Please install a JDK at version 25 or above to get a compatible runtime.
+
+[1m[31mError:[39m[22m Script "[1mnode scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=3[22m" exited with code 1
 ~~~
