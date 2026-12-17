@@ -156,3 +156,23 @@ test("ED may grant initiation to an active employee whose approval eligibility i
  const response=await h.route(request("POST",{employeeUid:"init-only",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],effectiveFrom:today,effectiveTo:future}),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations");
  assert.equal(response.status,201);
 });
+
+test("active employee INITIATOR delegation is not marked ineligible by approval-only rules",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const response=await h.route(request("POST",{employeeUid:"ordinary",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ assert.equal(response.status,201);
+ const data=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
+ const delegation=data.delegations.find(item=>item.employeeUid==="ordinary");
+ assert.ok(delegation,"the active initiator delegation must remain visible");
+ assert.equal(delegation.grantType,"INITIATOR");
+ assert.equal(delegation.eligible,true,"initiator eligibility must not depend on director/approver eligibility");
+});
+test("inactive employee INITIATOR delegation is still flagged for reassignment",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const response=await h.route(request("POST",{employeeUid:"ordinary",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ assert.equal(response.status,201);
+ h.staff=h.staff.map(row=>row.uid==="ordinary"?{...row,status:"Inactive"}:row);
+ const data=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
+ const delegation=data.delegations.find(item=>item.employeeUid==="ordinary");
+ assert.equal(delegation.eligible,false,"inactive initiators must still require reassignment");
+});
