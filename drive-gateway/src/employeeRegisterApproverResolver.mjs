@@ -78,7 +78,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     .map(row => [String(row.uid),row])).values()];
   const resolved = [];
   for (const row of rows) {
-    if (!active(row)) continue;
+    if (!active(row) || row.documentApprovalAvailable === false || row.approvalEligible === false) continue;
     const appointment = appointmentOf(row);
     if (!appointment.current) continue;
     // A Board Secretary appointment is never an approval basis. If the same
@@ -100,10 +100,11 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       uid:String(row.uid), displayName:String(row.fullName || row.name || row.displayName || row.email || row.uid),
       authorityRole:String(authority), appointmentTitle:appointment.title,
       delegated:!!delegation, delegationId:delegation?.id || null,
+      seniorityRank:Number.isSafeInteger(Number(row.seniorityRank || row.hierarchyRank || row.rank)) && Number(row.seniorityRank || row.hierarchyRank || row.rank) > 0 ? Number(row.seniorityRank || row.hierarchyRank || row.rank) : 9999,
       ruleVersion:APPROVER_RULE_VERSION, employeeRegisterId:String(row.id || row.uid)
     });
   }
-  return resolved.sort((a,b)=>a.displayName.localeCompare(b.displayName));
+  return resolved.sort((a,b)=>a.seniorityRank-b.seniorityRank || a.displayName.localeCompare(b.displayName));
 }
 export async function assertApproverEligible({ portal, docType, requesterId, approverId, deps, env, context, now }) {
   const candidates = await resolveApprovers({portal,docType,requesterId,deps,env,context,now});
