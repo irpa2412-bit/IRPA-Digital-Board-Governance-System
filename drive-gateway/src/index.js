@@ -143,6 +143,7 @@ import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAda
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRouter.mjs";
 import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
+import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -169,6 +170,7 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
 }
 
 const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
+const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 
 const documentGovernanceRouter = createDocumentGovernanceRouter({
   authenticateFirebaseRequest,
@@ -242,6 +244,7 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   },
   fetch: (...args) => fetch(...args),
   getFirestoreAdminAccessToken: env => getFirestoreAdminAccessToken(env),
+  getFirestoreDocumentsByField,
   issueIrpaDocument: (env,input) => issueIrpaDocumentTransaction(env,input),
   getCashReceiptOfficialStamp,
   applyCashReceiptOfficialStamp,
@@ -1083,6 +1086,7 @@ export default {
       if (signatureRecoveryResponse) return signatureRecoveryResponse;
 
       if(pathname === "/api/admin-profile/approver-authorisations") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }
+      if(pathname === "/api/finance/approval" || pathname === "/api/procurement/po/approval" || pathname === "/api/procurement/po/initiate" || pathname === "/api/procurement/po/approvers" || pathname === "/api/procurement/po/tasks" || pathname === "/api/finance/approval/tasks") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }
 
       const meetingPortalResponse = await meetingPortalRouter(request, env, pathname);
       if (meetingPortalResponse) return meetingPortalResponse;
