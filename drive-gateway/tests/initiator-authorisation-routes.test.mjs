@@ -171,7 +171,7 @@ test("inactive employee INITIATOR delegation is still flagged for reassignment",
  const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
  const response=await h.route(request("POST",{employeeUid:"ordinary",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
  assert.equal(response.status,201);
- h.staff=h.staff.map(row=>row.uid==="ordinary"?{...row,status:"Inactive"}:row);
+ h.staff.find(row=>row.uid==="ordinary").status="Inactive";
  const data=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
  const delegation=data.delegations.find(item=>item.employeeUid==="ordinary");
  assert.equal(delegation.eligible,false,"inactive initiators must still require reassignment");
