@@ -21,7 +21,7 @@ permissions:
   contents: write
 concurrency:
   group: portal-switch-matrix-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   portal-switch-matrix:
     runs-on: ubuntu-24.04
