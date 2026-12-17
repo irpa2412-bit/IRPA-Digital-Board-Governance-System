@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-17T20:26:41.745Z",
-  "expiresAt": "2026-12-20T20:26:41.745Z",
-  "lastActivityAt": "2026-12-17T20:26:41.745Z",
+  "openedAt": "2026-12-17T20:34:04.993Z",
+  "expiresAt": "2026-12-20T20:34:04.993Z",
+  "lastActivityAt": "2026-12-17T20:34:04.993Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; this shared component is separately validated by every owning portal's existing lock tests. No portal authority or archive data policy changes.",
@@ -110,6 +110,17 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7819838612",
       "command": "renew",
       "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries for PR #1356.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-17T20:34:04.993Z",
+      "expiresAt": "2026-12-20T20:34:04.993Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal I am authorizing the extension of 72 more hours",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820073816",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
     }
