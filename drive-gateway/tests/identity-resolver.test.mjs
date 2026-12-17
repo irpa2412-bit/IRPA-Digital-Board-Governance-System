@@ -100,7 +100,7 @@ test("identity profile cache reuses raw verified records but recomputes activati
   let firestoreReads=0;
   deps.getFirestoreDocument=async(...args)=>{firestoreReads+=1;return originalGet(...args);};
   const context={FIREBASE_PROJECT_ID:"identity-cache-regression"};
-  const claims={user_id:"cache-user-identity",email:"cache-user@example.invalid"};
+  const claims={user_id:"u1",email:"cache-user@example.invalid"};
   const first=await resolveActivatedIdentity({env:context,claims,...deps});
   assert.equal(first.activated,true);
   assert.equal(firestoreReads,2);
