@@ -1,4 +1,4 @@
-import { assertApproverEligible, assertInitiatorEligible, resolveApprovers, APPROVER_RULE_VERSION } from "./employeeRegisterApproverResolver.mjs";
+import { assertApproverEligible, assertInitiatorEligible, canInitiate, resolveApprovers, APPROVER_RULE_VERSION } from "./employeeRegisterApproverResolver.mjs";
 
 const FINANCE_COLLECTIONS = new Set(["financeTransactions","financeApprovals","financeReports"]);
 const clean = value => String(value ?? "").trim();
@@ -53,6 +53,7 @@ export function createFinancialApprovalRouter(deps) {
         if(String(record.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"||record.trialData===true||record.isTrial===true)
           return json({ok:false,error:"Trial records must use the isolated trial workflow."},409,headers);
         const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.requestedByUid||record.ownerUid);
+        if(record.initiatorGrantId&&initiatorUid){const live=await canInitiate({portal:"FINANCE",docType,employeeId:initiatorUid,deps:resolverDeps,env});if(!live.allowed){await patch(env,token,collection+"/"+recordId,{reassignmentRequired:true,initiatorEligibilityStatus:"REASSIGNMENT_REQUIRED",initiatorEligibilityCheckedAt:new Date().toISOString()});return json({ok:false,error:"The original initiator is no longer eligible. The request is flagged for reassignment; it has not been deleted.",code:"INITIATOR_REASSIGNMENT_REQUIRED"},409,headers);}}
         const context={initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid||record.requestedByUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[record.poStageApproverUid,record.authorizedByUid].filter(Boolean),financeApproverUids:[]};
         const targetUid=decision==="assign"?clean(body.approverUid):uid;
         const eligible=await assertApproverEligible({portal:"FINANCE",docType,requesterId:initiatorUid,approverId:targetUid,deps:resolverDeps,env,context});
@@ -76,6 +77,7 @@ export function createFinancialApprovalRouter(deps) {
       if(isProcurementApproval) {
         if(String(record.status)!=="Pending Authorization")return json({ok:false,error:"Purchase Order authorisation is not open.",code:"PO_APPROVAL_STAGE_CLOSED"},409,headers);
         const initiatorUid=clean(record.requestedByUid||record.initiatorUid);
+        if(record.initiatorGrantId&&initiatorUid){const live=await canInitiate({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",employeeId:initiatorUid,deps:resolverDeps,env});if(!live.allowed){await patch(env,token,"procurementRequests/"+recordId,{reassignmentRequired:true,initiatorEligibilityStatus:"REASSIGNMENT_REQUIRED",initiatorEligibilityCheckedAt:new Date().toISOString()});return json({ok:false,error:"The original initiator is no longer eligible. The request is flagged for reassignment; it has not been deleted.",code:"INITIATOR_REASSIGNMENT_REQUIRED"},409,headers);}}
         const financeApproverUids=[record.financeApproverUid,...(Array.isArray(record.financeApproverUids)?record.financeApproverUids:[])].filter(Boolean);
         const eligible=await assertApproverEligible({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",requesterId:initiatorUid,approverId:uid,deps:resolverDeps,env,context:{initiatorUid,financeApproverUids}});
         const now=new Date().toISOString();
