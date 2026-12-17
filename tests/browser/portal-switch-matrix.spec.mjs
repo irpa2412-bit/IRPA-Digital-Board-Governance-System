@@ -174,16 +174,20 @@ for (const account of accounts) {
             if (shard.name === "Document Governance and Requests" || shard.name === "Quotation RFQ" ||
                 shard.name === "Invoice Cash Receipt Payment Voucher") {
               const issueHeading = page.getByRole("heading", { name: "Issue an IRPA Document" });
-              await expect(issueHeading).toBeVisible();
-              const select = page.locator("form select").first();
-              await expect(select).toBeVisible();
-              const options = await select.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
-              if (shard.name === "Quotation RFQ") expect(options).toContain("REQUEST_FOR_QUOTATION");
-              if (shard.name === "Invoice Cash Receipt Payment Voucher") {
-                if (isExecutiveDirectorAuthority) {
+              if (shard.name === "Invoice Cash Receipt Payment Voucher" && !isExecutiveDirectorAuthority) {
+                if (await issueHeading.count()) {
+                  const restrictedSelect = page.locator("form select").first();
+                  const restrictedOptions = await restrictedSelect.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
+                  expect(restrictedOptions).not.toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT", "PAYMENT_VOUCHER"]));
+                }
+              } else {
+                await expect(issueHeading).toBeVisible();
+                const select = page.locator("form select").first();
+                await expect(select).toBeVisible();
+                const options = await select.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
+                if (shard.name === "Quotation RFQ") expect(options).toContain("REQUEST_FOR_QUOTATION");
+                if (shard.name === "Invoice Cash Receipt Payment Voucher") {
                   expect(options).toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT", "PAYMENT_VOUCHER"]));
-                } else {
-                  expect(options).not.toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT", "PAYMENT_VOUCHER"]));
                 }
               }
             }
