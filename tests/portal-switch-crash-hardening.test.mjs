@@ -22,7 +22,7 @@ test("issuance portal data effects suppress stale updates after unmount", async 
     readFile(new URL("../src/pages/ProcurementPortal.jsx", import.meta.url), "utf8"),
     readFile(new URL("../src/pages/FinancePortfolio.jsx", import.meta.url), "utf8")
   ]);
-  assert.match(documents, /useEffect\(\(\)=>\{let active=true;load\(\(\)=>active\);return\(\)=>\{active=false\}\},\[\]\)/);
+  assert.match(documents, /useEffect\(\(\)=>\{let active=true;const controller=new AbortController\(\);load\(\(\)=>active,controller\.signal\);return\(\)=>\{active=false;controller\.abort\(\)\}\},\[\]\)/);
   assert.match(procurement, /useEffect\(\(\)=>\{let active=true;load\(\(\)=>active\);return\(\)=>\{active=false\}\},\[\]\)/);
   assert.match(finance, /load\(\(\)=>active\)[\s\S]*?return\(\)=>\{active=false;/);
 });
