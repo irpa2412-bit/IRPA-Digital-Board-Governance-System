@@ -6,9 +6,7 @@ const issuanceSources = [
   "src/pages/ProcurementPortal.jsx",
   "src/pages/FinancePortfolio.jsx",
   "src/FieldEntryDataGate.jsx",
-  "src/components/DocumentRetrievalAccessPoint.jsx",
-  "src/App.jsx",
-  "src/main.jsx"
+  "src/components/DocumentRetrievalAccessPoint.jsx"
 ];
 
 export default [
@@ -29,5 +27,15 @@ export default [
         allowNamedExports: true
       }]
     }
+  },
+  {
+    files: ["src/App.jsx", "src/main.jsx"],
+    languageOptions: {
+      ecmaVersion: "latest",
+      sourceType: "module",
+      globals: globals.browser,
+      parserOptions: { ecmaFeatures: { jsx: true } }
+    },
+    rules: { "no-undef": "error" }
   }
 ];
