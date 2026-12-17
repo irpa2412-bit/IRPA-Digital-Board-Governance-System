@@ -4,6 +4,9 @@
  * explicit, dated, scoped config entries; empty by default (fail closed).
  */
 export const APPROVER_RULE_VERSION = "IRPA-EMPLOYEE-APPROVER-V1";
+export const APPROVER_DOC_TYPE_ROLE_SCOPE = Object.freeze({
+  PURCHASE_ORDER: Object.freeze(["procurementofficer","financeofficer","directorinternaloversight","directorofinternaloversight","internaloversightdirector"])
+});
 export const INSTITUTIONAL_APPROVER_DELEGATIONS = Object.freeze([
   // Add approved appointment/delegation records here; never infer authority
   // from a Board Secretary role or from a member/administrative profile.
@@ -83,11 +86,13 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     const titles = [appointment.title, ...(Array.isArray(row.roles) ? row.roles : [])]
       .filter(value => !boardSecretary(value));
     const operationalTitle = titles.find(director);
-    const delegation = operationalTitle ? null : delegationFor(row,String(portal).toUpperCase(),docType,now,delegations);
-    if (!operationalTitle && !delegation) continue;
+    const roleScope = APPROVER_DOC_TYPE_ROLE_SCOPE[String(docType || "").toUpperCase()];
+    const scopedOperationalTitle = operationalTitle && (!roleScope || roleScope.includes(norm(operationalTitle))) ? operationalTitle : null;
+    const delegation = scopedOperationalTitle ? null : delegationFor(row,String(portal).toUpperCase(),docType,now,delegations);
+    if (!scopedOperationalTitle && !delegation) continue;
     const conflict = separationConflict(row,String(portal).toUpperCase(),docType,requesterId,context);
     if (conflict) continue;
-    const authority = operationalTitle || delegation?.appointmentTitle;
+    const authority = scopedOperationalTitle || delegation?.appointmentTitle;
     if (!authority || boardSecretary(authority)) continue;
     if (docType === "PURCHASE_ORDER" && String(portal).toUpperCase() === "PROCUREMENT" &&
         delegation && !delegation.allowPurchaseOrder) continue;
