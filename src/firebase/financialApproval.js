@@ -26,3 +26,17 @@ export function submitProcurementPoApproval(requestId) {
 export function initiateProcurementPo(requestId) {
   return call("/api/procurement/po/initiate",{requestId});
 }
+
+export async function getProcurementPoApprovers() {
+  const user=auth.currentUser;
+  if(!user) throw new Error("Sign in again before viewing PO approvers.");
+  const token=await user.getIdToken();
+  let sessionId="";
+  try { sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim(); } catch {}
+  const response=await fetch(getGoogleDriveGatewayUrl()+"/api/procurement/po/approvers",{
+    method:"GET",headers:{Authorization:"Bearer "+token,...(sessionId?{"x-irpa-access-session":sessionId}:{})}
+  });
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok) throw new Error(result.error||"Unable to resolve current PO approvers.");
+  return result.approvers||[];
+}
