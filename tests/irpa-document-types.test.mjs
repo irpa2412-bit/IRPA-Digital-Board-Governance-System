@@ -116,3 +116,12 @@ test("amounts render in words for TZS and USD for all amount-bearing IRPA docume
  assert.equal(amountInWords(1.999,"TZS"),"two Tanzanian shillings only");
  assert.throws(()=>amountInWords(10,"EUR"));
 });
+
+test("Executive Director can issue Invoice and Cash Receipt while Board Secretary remains a non-issuer",()=>{
+ const ed={uid:"ed-1",roles:[],department:"Administration"};
+ const boardSecretary={uid:"board-secretary-1",roles:[],department:"Administration"};
+ for(const type of ["INVOICE","CASH_RECEIPT"]){
+  assert.equal(documentIssueAllowed(ed,{authorityRole:"Executive Director"},type),true,"ED must see and issue "+type);
+  assert.equal(documentIssueAllowed(boardSecretary,{authorityRole:"Board Secretary"},type),false,"Board Secretary must remain read-only for "+type);
+ }
+});
