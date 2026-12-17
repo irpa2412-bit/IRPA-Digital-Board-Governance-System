@@ -61,13 +61,13 @@ export function createApproverAuthorisationRouter(deps){
    const now=new Date().toISOString();
    await write(env,token,"approverDelegations",recordId,{...record,status:action==="revoke"?"REVOKED":"ENDED",effectiveTo:now,updatedAt:now,updatedByUid:uid});
    const auditId=crypto.randomUUID();
-   await write(env,token,"approverDelegationAudit",auditId,{edUid:uid,approverUid:record.employeeUid,recordId,action:action.toUpperCase(),portal:record.portal,docTypes:record.docTypes,effectiveFrom:record.effectiveFrom,effectiveTo:now,ruleVersion:APPROVER_RULE_VERSION,createdAt:now},true);
+   await write(env,token,"approverDelegationAudit",auditId,{edUid:uid,approverUid:record.grantType==="INITIATOR"?null:record.employeeUid,initiatorUid:record.grantType==="INITIATOR"?record.employeeUid:null,grantType:record.grantType||"APPROVER",recordId,action:action.toUpperCase(),portal:record.portal,docTypes:record.docTypes,effectiveFrom:record.effectiveFrom,effectiveTo:now,ruleVersion:APPROVER_RULE_VERSION,createdAt:now},true);
    return json({ok:true,record:{...record,status:action==="revoke"?"REVOKED":"ENDED",effectiveTo:now}},200,headers);
   }
   if(!candidate)return json({ok:false,error:"Select an employee from the Employee Register.",code:"DELEGATE_NOT_ELIGIBLE"},422,headers);
   if(employeeUid===uid)return json({ok:false,error:"The Executive Director cannot delegate approval authority to themself.",code:"SELF_DELEGATION_FORBIDDEN"},422,headers);
-  const portal=String(body.portal||"").toUpperCase(),docTypes=Array.isArray(body.docTypes)?body.docTypes.map(String):[];
-  if(!["DOCUMENTS","FINANCE","BOTH"].includes(portal)||!docTypes.length||docTypes.some(x=>! /^[A-Z][A-Z0-9_]{1,63}$/.test(x)))return json({ok:false,error:"Choose Documents, Finance or Both and at least one valid document type.",code:"INVALID_DELEGATION_SCOPE"},422,headers);
+  const grantType=String(body.grantType||"APPROVER").toUpperCase(),portal=String(body.portal||"").toUpperCase(),docTypes=Array.isArray(body.docTypes)?body.docTypes.map(String):[];
+  if(!["APPROVER","INITIATOR"].includes(grantType)||!["DOCUMENTS","FINANCE","PROCUREMENT","BOTH"].includes(portal)||!docTypes.length||docTypes.some(x=>!Object.prototype.hasOwnProperty.call(IRPA_DOCUMENT_TYPES,x)||IRPA_DOCUMENT_TYPES[x].registration===false))return json({ok:false,error:"Choose a valid grant type, portal and document type from the Worker-provided list.",code:"INVALID_DELEGATION_SCOPE"},422,headers);
   if(grantType==="APPROVER"&&!eligible(candidate,docTypes))return json({ok:false,error:"The selected employee appointment is not eligible for every selected document type.",code:"DELEGATE_NOT_ELIGIBLE"},422,headers);
   if(grantType==="INITIATOR"&&!eligibleInitiator(candidate))return json({ok:false,error:"Initiator grants require an active employee with a current appointment. Board Secretary-only and inactive employees are excluded.",code:"INITIATOR_NOT_ELIGIBLE"},422,headers);
   const from=date(body.effectiveFrom),to=date(body.effectiveTo),now=new Date();
