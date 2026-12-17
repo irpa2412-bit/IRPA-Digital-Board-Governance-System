@@ -4659,8 +4659,8 @@ async function getFirestoreDocumentsByEmail(env, collectionName, email, firebase
   if (!response.ok) {
     const failure = await response.clone().json().catch(() => ({}));
     const googleError = failure?.error || {};
-    const code = String(googleError.status || "UNKNOWN").replace(/[\\r\\n]/g, " ").slice(0, 80);
-    const message = String(googleError.message || "No Firestore error message returned").replace(/[\\r\\n]/g, " ").slice(0, 240);
+    const code = String(googleError.status || "UNKNOWN").replaceAll("\r", " ").replaceAll("\n", " ").slice(0, 80);
+    const message = String(googleError.message || "No Firestore error message returned").replaceAll("\r", " ").replaceAll("\n", " ").slice(0, 240);
     const error = new Error("Firestore " + collectionName + " email lookup failed: HTTP " + response.status + " " + code + " " + message);
     error.status = response.status;
     error.code = code;
