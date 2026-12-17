@@ -93,13 +93,13 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin "$BRANCH_NAME"
-          git rebase "origin/$BRANCH_NAME"
           git add reports/portal-switch-matrix.md reports/portal-switch-matrix.json reports/portal-switch-matrix-before.md reports/portal-switch-matrix-before.json
           if git diff --cached --quiet; then
             echo "No report changes to commit."
           else
             git commit -m "test: record portal switch matrix results"
+            git fetch origin "$BRANCH_NAME"
+            git rebase "origin/$BRANCH_NAME"
             git push origin HEAD:"$BRANCH_NAME"
           fi
       - name: Upload diagnostics
