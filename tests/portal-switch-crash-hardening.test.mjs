@@ -42,3 +42,15 @@ test("issuance portals expose loading and empty states for their registers and g
   assert.match(finance, /Loading finance registers/);
   assert.match(finance, /No records in this register/);
 });
+
+test("authority-session requests are abortable and retry once after 401 or 403", async () => {
+  const [app, data] = await Promise.all([
+    readFile(new URL("../src/App.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/firebase/data.js", import.meta.url), "utf8")
+  ]);
+  assert.match(app, /authoritySessionController=React\.useRef\(null\)/);
+  assert.match(app, /useEffect\(\(\)=>\(\)=>authoritySessionController\.current\?\.abort\(\),\[\]\)/);
+  assert.match(data, /signal\s*\n\s*\}\);/);
+  assert.match(data, /if\(\(response\.status===401\|\|response\.status===403\)&&!tokenRefreshed\)await refreshTokenAndRetry\(\)/);
+  assert.match(app, /portal="Actual Institutional Records"/);
+});
