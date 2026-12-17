@@ -109,7 +109,7 @@ test("the Executive Director cannot grant approval authority to themself",async(
 test("All Documents is accepted as a dedicated wildcard scope and is recorded in the audit",async()=>{
  const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
  const response=await h.route(request("POST",{employeeUid:"dir-1",portal:"BOTH",docTypes:["*"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
- const result=await json(response);assert.equal(response.status,201);assert.deepEqual(result.record.docTypes,["*"]);
+ const result=await json(response);assert.equal(response.status,201);assert.deepEqual(result.record.docTypes,["*"]);assert.equal(result.record.allowPurchaseOrder,true);
  const audit=[...h.audits.values()][0];assert.deepEqual(audit.docTypes,["*"]);assert.equal(audit.action,"GRANT");
 });
 test("All Documents cannot overlap another active delegation for the same employee",async()=>{
