@@ -1,4 +1,4 @@
-import { IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, documentGovernanceTier } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_INVOICE_SIGNATORY_ROLES, documentGovernanceTier } from "../../src/documents/irpaDocumentTypes.mjs";
 
 export const WITHDRAWAL_DELAY_MS=14*24*60*60*1000;
 export const CASH_RECEIPT_DIRECTORATE_ROLES=Object.freeze(["Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]);
@@ -114,7 +114,14 @@ export function withdrawAndReassignDocumentRequest(record,{actor,nextAssignee,cl
   return assignDocumentRequest(withdrawn,{actor,assignee:nextAssignee,clock});
 }
 export function assertDocumentIssueAllowed(type,request,context={}){
-  if(IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type))return assertCashReceiptIssueAllowed(context);
+  if(type==="CASH_RECEIPT")return assertCashReceiptIssueAllowed(context);
+  if(type==="INVOICE"){
+    const actor=context?.actor||{};
+    const role=normalRole(actor.authorityRole||actor.role);
+    if(!uid(actor.uid)||actor.active===false||!IRPA_INVOICE_SIGNATORY_ROLES.some(value=>normalRole(value)===role))
+      throw Object.assign(new Error("INVOICE may be issued directly only by an authorised IRPA director."),{status:403,code:"INVOICE_DIRECTORATE_REQUIRED"});
+    return true;
+  }
   const tier=documentGovernanceTier(type);
   if(!tier||tier==="readOnly")throw Object.assign(new Error("Document Register is read-only and cannot be issued."),{status:400,code:"DOCUMENT_REGISTER_NOT_ISSUABLE"});
   if(tier==="tier3")return true;
