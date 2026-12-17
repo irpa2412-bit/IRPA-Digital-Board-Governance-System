@@ -19,7 +19,7 @@ concurrency:
 jobs:
   portal-switch-matrix:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     env:
       GCLOUD_PROJECT: demo-irpa-dgbs
     steps:
@@ -57,6 +57,11 @@ jobs:
           set -euo pipefail
           npm install --no-save --package-lock=false @playwright/test@1.56.1 2>&1 | tee -a reports/portal-switch-matrix-install.log
           npx playwright install --with-deps 2>&1 | tee -a reports/portal-switch-matrix-install.log
+      - name: Install ESLint and validate issuance source declarations
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false --no-audit --no-fund eslint@9.39.1 globals@16.5.0
+          npx eslint src/documents src/pages/DocumentLifecycleModule.jsx src/pages/ProcurementPortal.jsx src/pages/FinancePortfolio.jsx src/FieldEntryDataGate.jsx src/components/DocumentRetrievalAccessPoint.jsx src/App.jsx src/main.jsx
       - name: Validate syntax and enumerate the 30 portal cases
         shell: bash
         run: |
@@ -80,7 +85,7 @@ jobs:
           mkdir -p reports
           : > reports/portal-switch-matrix-raw.log
           set +e
-          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1" 2>&1 | tee reports/portal-switch-matrix-raw.log
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=3" 2>&1 | tee reports/portal-switch-matrix-raw.log
           status=${PIPESTATUS[0]}
           echo "matrix_exit_code=$status" >> "$GITHUB_OUTPUT"
           exit "$status"
