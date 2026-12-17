@@ -911,7 +911,19 @@ useEffect(()=>{
         getAdminProfile(u.uid),
         new Promise((_,reject)=>window.setTimeout(()=>reject(new Error("Administrator authorization lookup timed out.")),3000))
       ]).catch(error=>{
-        console.warn("Administrator authorization lookup unavailable.",error);
+        console.warn("Client Administrator profile lookup unavailable; checking the Gateway identity resolver.",error);
+        return null;
+      });
+      // Use the Gateway's service-account-backed identity read as a fallback for
+      // Administrator discovery. Client Firestore quota/permission failures must
+      // not silently downgrade an already-active Administrator to an ordinary
+      // Employee session. This lookup grants nothing: the Gateway returns an
+      // Administrator profile only for the authenticated UID and active record.
+      const adminGatewayPromise=Promise.race([
+        resolveAuthenticatedLoginContext(),
+        new Promise((_,reject)=>window.setTimeout(()=>reject(new Error("Gateway Administrator identity lookup timed out.")),4500))
+      ]).then(context=>context?.administrator?.active===true?context.administrator:null).catch(error=>{
+        console.warn("Gateway Administrator identity lookup unavailable.",error);
         return null;
       });
       const tokenResult=await u.getIdTokenResult(true).catch(()=>null);
@@ -935,12 +947,14 @@ useEffect(()=>{
         console.warn("Registered identity lookup unavailable.",error);
         return [null,null,null];
       });
-      const [adminDirect,[loginContext,[memberDirect,employeeDirect,auditorDirect]]]=await Promise.all([
+      const [adminDirect,adminGatewayProfile,[loginContext,[memberDirect,employeeDirect,auditorDirect]]]=await Promise.all([
         adminDirectPromise,
+        adminGatewayPromise,
         Promise.all([loginContextPromise,registerContextPromise])
       ]);
+      const adminProfile=adminDirect?.active===true?adminDirect:adminGatewayProfile;
       const serverRoles=[...new Set([...(Array.isArray(loginContext?.roles)?loginContext.roles:[]),...tokenRoles])];
-      if(adminDirect?.active===true){
+      if(adminProfile?.active===true){
         // Reuse the already completed resolver/register results. Do not issue a
         // second round of member/employee reads inside the Administrator branch.
         // This is critical for dual-capacity accounts such as Administrator + IT.
@@ -952,10 +966,10 @@ useEffect(()=>{
         const adminAuditorAuthorized=Boolean(adminAuditor)&&adminAuditor.active!==false&&(["active","activated"].includes(String(adminAuditor?.status||"").trim().toLowerCase())||String(adminAuditor?.registrationStatus||"").trim().toLowerCase()==="activated"||adminAuditor.accountActivated===true);
         const verifiedProfile=adminMemberAuthorized?resolvedMember:null,verifiedEmployee=adminEmployeeAuthorized?adminEmployee:null,verifiedAuditor=adminAuditorAuthorized?adminAuditor:null;
         const claimsProfile={roles:serverRoles};
-        const assignedRoles=[...new Set([...resolveLoginCategories(verifiedProfile,verifiedEmployee,false),...resolveLoginCategories(claimsProfile,null,false),...resolveLoginCategories(adminDirect,null,false),"Administrator"].filter(role=>String(role||"").trim()))];
+        const assignedRoles=[...new Set([...resolveLoginCategories(verifiedProfile,verifiedEmployee,false),...resolveLoginCategories(claimsProfile,null,false),...resolveLoginCategories(adminProfile,null,false),"Administrator"].filter(role=>String(role||"").trim()))];
         setEmployee(verifiedEmployee);
         if(verifiedAuditor)setProfile(prev=>({...prev,...verifiedAuditor}));
-        setProfile({... (verifiedProfile||verifiedEmployee||verifiedAuditor||adminDirect||{}),uid:u.uid,email:u.email||resolvedMember?.email||adminEmployee?.email||adminDirect?.email||"",role:assignedRoles[0]||"Administrator",roles:assignedRoles,serverAuthorizedRoles:serverRoles,authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],administratorAvailable:true,authorizationType:"administrator",enrollmentType:verifiedAuditor&&!verifiedProfile&&!verifiedEmployee?"auditor":verifiedEmployee&&!verifiedProfile?"employee":"member",identityResolution:loginContext?.identityResolution||null});
+        setProfile({... (verifiedProfile||verifiedEmployee||verifiedAuditor||adminProfile||{}),uid:u.uid,email:u.email||resolvedMember?.email||adminEmployee?.email||adminProfile?.email||"",role:assignedRoles[0]||"Administrator",roles:assignedRoles,serverAuthorizedRoles:serverRoles,authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],administratorAvailable:true,authorizationType:"administrator",enrollmentType:verifiedAuditor&&!verifiedProfile&&!verifiedEmployee?"auditor":verifiedEmployee&&!verifiedProfile?"employee":"member",identityResolution:loginContext?.identityResolution||null});
         return;
       }
 
@@ -964,7 +978,7 @@ useEffect(()=>{
       const memberAuthorized=Boolean(memberDirect)&&((String(memberDirect?.status||"").trim().toLowerCase()==="active")||(String(memberDirect?.status||"").trim().toLowerCase()==="activated")||(String(memberDirect?.registrationStatus||"").trim().toLowerCase()==="activated"));
       const auditorAuthorized=Boolean(auditorDirect)&&auditorDirect.active!==false&&((String(auditorDirect?.status||"").trim().toLowerCase()==="active")||(String(auditorDirect?.status||"").trim().toLowerCase()==="activated")||(String(auditorDirect?.registrationStatus||"").trim().toLowerCase()==="activated")||auditorDirect.accountActivated===true);
       const employeeAuthorized=Boolean(employeeDirect)&&((String(employeeDirect?.status||"").trim().toLowerCase()==="active")||(String(employeeDirect?.employmentStatus||"").trim().toLowerCase()==="active")||(String(employeeDirect?.registrationStatus||"").trim().toLowerCase()==="activated"));
-      const administratorAuthorized=adminDirect?.active===true;
+      const administratorAuthorized=adminProfile?.active===true;
       // If the browser lost invitation context, recover the authoritative state from
       // the server before allowing an unauthorised authenticated session to continue.
       // Established Member/Employee/Admin logins are not sent through this path.
