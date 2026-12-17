@@ -39,8 +39,8 @@ class AppBootBoundary extends Component{
   constructor(props){super(props);this.state={error:null,crashDetails:null};}
   static getDerivedStateFromError(error){return{error};}
   componentDidCatch(error,info){
-    const safe=(value)=>String(value||"").replace(/(Bearer\\s+)[^\\s]+/gi,"$1[redacted]").replace(/([?&](?:token|key|secret|password)=)[^&\\s]+/gi,"$1[redacted]").slice(0,12000);
-    const stack=safe(error?.stack||"").split("\\n").slice(0,8).join("\\n");
+    const safe=(value)=>String(value||"").replace(/(Bearer\s+)[^\s]+/gi,"$1[redacted]").replace(/([?&](?:token|key|secret|password)=)[^&\s]+/gi,"$1[redacted]").slice(0,12000);
+    const stack=safe(error?.stack||"").split("\n").slice(0,8).join("\n");
     let activePortal="unknown",accountRole="unknown";
     try{activePortal=document.querySelector("[data-active-portal-content]")?.getAttribute("data-active-portal-content")||"unknown"}catch{}
     try{accountRole=sessionStorage.getItem("irpaActiveAccessAuthority")||localStorage.getItem("irpaActiveAccessAuthority")||"unknown"}catch{}
