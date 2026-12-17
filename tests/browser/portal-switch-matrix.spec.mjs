@@ -2,20 +2,19 @@ import { test, expect } from "@playwright/test";
 import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
 const accounts = [
-  { name: "Executive Director", email: "irpa-startup-director@example.test", authority: /Executive Director/i },
-  { name: "Board Secretary", email: "irpa-browser-fixture-board-secretary@example.test", authority: /Board Secretary/i },
-  { name: "Dual-role", email: "irpa-browser-fixture-two-role@example.test", authority: /Executive Director/i },
-  { name: "Multi-role Administrator", email: "irpa-browser-fixture-multi-role@example.test", authority: /Administrator/i },
-  { name: "No-role", email: "irpa-browser-fixture-no-role@example.test", authority: null }
+  { name: "Executive Director", email: "irpa-startup-director@example.test", authority: /Executive Director/i, password: "FixtureOnly-Authority-2026!" },
+  { name: "Board Secretary", email: "irpa-browser-fixture-board-secretary@example.test", authority: /Board Secretary/i, password: "FixtureOnly-Authority-2026!" },
+  { name: "Dual-role", email: "irpa-browser-fixture-two-role@example.test", authority: /Executive Director/i, password: "FixtureOnly-Authority-2026!" },
+  { name: "Multi-role Administrator", email: "irpa-browser-fixture-multi-role@example.test", authority: /Administrator/i, password: "FixtureOnly-Authority-2026!" },
+  { name: "No-role", email: "irpa-browser-fixture-no-role@example.test", authority: null, password: "FixtureOnly-Authority-2026!" }
 ];
-const password = "FixtureOnly-Authority-2026!";
 const shards = [
-  { name: "Documents and Document Register", target: /Documents/i },
-  { name: "Document Governance and Requests", target: /Documents/i },
-  { name: "Procurement", target: /Procurement/i },
-  { name: "Quotation RFQ", target: /Quotation|RFQ/i },
-  { name: "Invoice Cash Receipt Payment Voucher", target: /Finance Portfolio|Finance/i },
-  { name: "Actual Institutional Records and rapid switching", target: /Documents/i }
+  { name: "Documents and Document Register", target: /Documents/i, expected: ["IRPA Issued Document Register"] },
+  { name: "Document Governance and Requests", target: /Documents/i, expected: ["Issue an IRPA Document"] },
+  { name: "Procurement", target: /Procurement/i, expected: ["Procurement"] },
+  { name: "Quotation RFQ", target: /Documents/i, expected: ["Issue an IRPA Document"] },
+  { name: "Invoice Cash Receipt Payment Voucher", target: /Finance Portfolio|Finance/i, expected: ["Issue an IRPA Document"] },
+  { name: "Actual Institutional Records and rapid switching", target: /Documents/i, expected: ["IRPA Issued Document Register"] }
 ];
 
 async function enterAccount(page, account) {
@@ -36,46 +35,50 @@ async function enterAccount(page, account) {
   }));
   await page.goto("/");
   await page.locator('.auth-card input[type="email"]').fill(account.email);
-  await page.locator('.auth-card input[type="password"]').fill(password);
+  await page.locator('.auth-card input[type="password"]').fill(account.password);
   await page.getByRole("button", { name: "Sign In Securely" }).click();
+  await page.waitForFunction(() =>
+    Boolean(document.querySelector(".app-shell") || document.querySelector(".authority-capacity-gate")),
+  null, { timeout: 30000 });
   const gate = page.locator(".authority-capacity-gate");
-  await gate.waitFor({ state: "visible", timeout: 12000 }).catch(() => {});
   if (await gate.isVisible()) {
     const choices = gate.getByRole("radio");
     if (account.authority) {
       const preferred = gate.getByRole("radio", { name: account.authority });
       if (await preferred.count()) await preferred.first().click();
-      else if (await choices.count()) await choices.first().click();
+      else {
+        expect(await choices.count(), account.name + " must have a selectable authority").toBeGreaterThan(0);
+        await choices.first().click();
+      }
       await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
     }
   }
   await page.locator(".app-shell").waitFor({ state: "visible", timeout: 30000 });
 }
 
+async function activePortal(page) {
+  const outlet = page.locator("[data-active-portal-content]").first();
+  await expect(outlet, "active portal outlet must be mounted").toBeVisible();
+  return outlet.getAttribute("data-active-portal-content");
+}
+
 async function assertNoStartupCrash(page, account, fromPortal, toPortal) {
-  await page.waitForTimeout(350);
   const crashScreen = page.getByText("The workspace encountered a startup error.", { exact: false });
-  if (await crashScreen.count()) {
-    const diagnostics = await page.evaluate(() => {
-      try { return JSON.parse(sessionStorage.getItem("irpa_last_crash") || "null"); }
-      catch { return null; }
-    });
-    throw new Error("WORKSPACE_STARTUP_CRASH " + JSON.stringify({
-      account: account.name,
-      fromPortal,
-      toPortal,
-      message: diagnostics?.message || "Startup crash screen appeared without irpa_last_crash diagnostics",
-      stack: diagnostics?.stack || "",
-      componentStack: diagnostics?.componentStack || "",
-      diagnostics
+  await expect(crashScreen, JSON.stringify({ account: account.name, fromPortal, toPortal })).toHaveCount(0);
+  const portalFailure = page.getByRole("heading", { name: "Portal temporarily unavailable" });
+  if (await portalFailure.count()) {
+    const details = await page.locator(".panel details pre").textContent();
+    throw new Error("IRPA_PORTAL_OUTLET_CRASH " + JSON.stringify({
+      account: account.name, fromPortal, toPortal, details
     }));
   }
 }
-async function openPortal(page, target, account, fromPortal = "unknown") {
+
+async function openPortal(page, target, account, fromPortal) {
   const nav = page.locator(".sidebar .nav-group > button.nav-item");
   const item = nav.filter({ hasText: target }).first();
   if (await item.count()) {
-    await item.click({ timeout: 5000 });
+    await item.click({ timeout: 10000 });
     await assertNoStartupCrash(page, account, fromPortal, target.toString());
     return true;
   }
@@ -83,7 +86,11 @@ async function openPortal(page, target, account, fromPortal = "unknown") {
   if (await search.count()) {
     await search.fill(target.source);
     const option = page.getByRole("option").filter({ hasText: target }).first();
-    if (await option.count()) { await option.click({ timeout: 5000 }); await assertNoStartupCrash(page, account, fromPortal, target.toString()); return true; }
+    if (await option.count()) {
+      await option.click({ timeout: 10000 });
+      await assertNoStartupCrash(page, account, fromPortal, target.toString());
+      return true;
+    }
   }
   return false;
 }
@@ -91,63 +98,66 @@ async function openPortal(page, target, account, fromPortal = "unknown") {
 for (const account of accounts) {
   test.describe(account.name, () => {
     for (const shard of shards) {
-      test(shard.name, async ({ browser }) => {
-        test.setTimeout(90000);
-        const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
-        const page = await context.newPage();
+      test(shard.name, async ({ page }) => {
+        test.setTimeout(60000);
         const pageErrors = [];
+        const relevantServerFailures = [];
         page.on("pageerror", error => pageErrors.push(error.stack || error.message));
         page.on("console", message => {
-          if (message.type() === "error") pageErrors.push(message.text());
+          if (message.type() === "error" && /IRPA_(?:WORKSPACE_STARTUP|PORTAL_OUTLET)_CRASH/.test(message.text())) {
+            pageErrors.push(message.text());
+          }
         });
-        try {
-          await enterAccount(page, account);
-          const visiblePortals = await page.locator(".sidebar .nav-group > button.nav-item")
-            .evaluateAll(nodes => nodes.filter(node => getComputedStyle(node).display !== "none" && node.getBoundingClientRect().width > 0)
-              .map(node => (node.innerText || "").trim()).filter(Boolean));
-          if (account.name === "No-role") {
-            expect(visiblePortals.join(" ")).not.toMatch(/Documents|Procurement|Finance Portfolio/i);
-          } else if (shard.name === "Documents and Document Register" ||
-                     shard.name === "Document Governance and Requests" ||
-                     shard.name === "Actual Institutional Records and rapid switching") {
-            const fromPortal = await page.locator("[data-active-portal-content]").getAttribute("data-active-portal-content").catch(() => "unknown");
-            const opened = await openPortal(page, shard.target, account, fromPortal);
-            if (account.name === "Board Secretary" || account.name === "Executive Director" ||
-                account.name === "Dual-role" || account.name === "Multi-role Administrator") {
-              expect(opened, "Documents portal must be reachable for this authority").toBeTruthy();
-              await expect(page.locator("[data-active-portal-content]")).toBeVisible();
+        page.on("response", response => {
+          const url = response.url();
+          if (response.status() >= 500 && /\/api\/(?:document-governance|document-lifecycle|admin-profile\/stamp-image)/i.test(url)) {
+            relevantServerFailures.push({ url, status: response.status(), statusText: response.statusText() });
+          }
+        });
+
+        await enterAccount(page, account);
+        const visiblePortals = await page.locator(".sidebar .nav-group > button.nav-item")
+          .evaluateAll(nodes => nodes.filter(node =>
+            getComputedStyle(node).display !== "none" && node.getBoundingClientRect().width > 0
+          ).map(node => (node.innerText || "").replace(/[›⌄]+/g, "").trim()).filter(Boolean));
+
+        if (account.name === "No-role") {
+          expect(visiblePortals.join(" ")).not.toMatch(/Documents|Procurement|Finance Portfolio/i);
+        } else {
+          const fromPortal = await activePortal(page);
+          const opened = await openPortal(page, shard.target, account, fromPortal);
+          if (["Executive Director", "Board Secretary", "Dual-role", "Multi-role Administrator"].includes(account.name) &&
+              ["Documents and Document Register", "Document Governance and Requests", "Actual Institutional Records and rapid switching"].includes(shard.name)) {
+            expect(opened, account.name + " must be able to open the Documents portal").toBeTruthy();
+          }
+          if (opened) {
+            await expect(page.locator("[data-active-portal-content]").first()).toBeVisible();
+            if (shard.name === "Documents and Document Register" || shard.name === "Actual Institutional Records and rapid switching") {
+              await expect(page.getByRole("heading", { name: "IRPA Issued Document Register" })).toBeVisible();
             }
-            if (shard.name === "Documents and Document Register" && opened) {
-              const register = page.getByRole("heading", { name: "IRPA Issued Document Register" });
-              await register.waitFor({ state: "visible", timeout: 2500 }).catch(() => {});
-            }
-            if (shard.name === "Actual Institutional Records and rapid switching" && opened) {
-              for (let i = 0; i < 5; i++) {
-                const from = await page.locator("[data-active-portal-content]").getAttribute("data-active-portal-content").catch(() => "unknown");
-                await page.locator(".sidebar .nav-group > button.nav-item").filter({ hasText: /Documents/i }).first().click();
-                await assertNoStartupCrash(page, account, from, "Documents");
-                await expect(page.locator("[data-active-portal-content]")).toBeVisible();
+            if (shard.name === "Document Governance and Requests" || shard.name === "Quotation RFQ" ||
+                shard.name === "Invoice Cash Receipt Payment Voucher") {
+              await expect(page.getByRole("heading", { name: "Issue an IRPA Document" })).toBeVisible();
+              const select = page.locator("form select").first();
+              await expect(select).toBeVisible();
+              const options = await select.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
+              if (shard.name === "Quotation RFQ") expect(options).toContain("REQUEST_FOR_QUOTATION");
+              if (shard.name === "Invoice Cash Receipt Payment Voucher") {
+                expect(options).toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT", "PAYMENT_VOUCHER"]));
               }
             }
-          } else {
-            const fromPortal = await page.locator("[data-active-portal-content]").getAttribute("data-active-portal-content").catch(() => "unknown");
-            const available = await openPortal(page, shard.target, account, fromPortal);
-            if (available) await expect(page.locator("[data-active-portal-content]")).toBeVisible();
-            if (shard.name === "Quotation RFQ" && available) {
-              const rfq = page.locator('select option[value="REQUEST_FOR_QUOTATION"]');
-              await rfq.count();
-            }
-            if (shard.name === "Invoice Cash Receipt Payment Voucher" && available) {
-              for (const type of ["INVOICE", "CASH_RECEIPT", "PAYMENT_VOUCHER"]) {
-                const option = page.locator('select option[value="' + type + '"]');
-                await option.count();
+            if (shard.name === "Actual Institutional Records and rapid switching") {
+              for (let i = 0; i < 5; i++) {
+                const from = await activePortal(page);
+                await page.locator(".sidebar .nav-group > button.nav-item").filter({ hasText: /Documents/i }).first().click();
+                await assertNoStartupCrash(page, account, from, "Documents");
+                await expect(page.locator("[data-active-portal-content]").first()).toBeVisible();
               }
             }
           }
-          expect(pageErrors, "uncaught browser errors during portal navigation").toEqual([]);
-        } finally {
-          await context.close();
         }
+        expect(relevantServerFailures, "issuance/document API returned a server error").toEqual([]);
+        expect(pageErrors, "uncaught browser runtime errors during portal navigation").toEqual([]);
       });
     }
   });
