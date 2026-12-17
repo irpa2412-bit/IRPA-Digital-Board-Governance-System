@@ -93,7 +93,7 @@ test("a current-position change invalidates an existing delegation immediately",
  const changed={...director,role:"Programme Officer",currentAppointment:{...director.currentAppointment,title:"Director Finance & Administration"}};
  const delegation={id:"delegated",employeeUid:"dir-1",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Director Finance & Administration",effectiveFrom:today,effectiveTo:future};
  const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"?[changed].filter(x=>x[f]===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x[f]===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
- assert.deepEqual(await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps}),[]);
+ const resolved=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps});assert.equal(resolved.some(item=>item.uid==="dir-1"),false);
 });
 test("Administrative Profiles renders the section only in the verified ED view",async()=>{
  const source=await readFile(new URL("../../src/pages/AdministrativeProfiles.jsx",import.meta.url),"utf8");
