@@ -263,6 +263,7 @@ test("production E2E: 13 live issue canaries including grant Invoice and Cash Re
    const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",issuer.token,issuerSession,{documentId:id,base64:pdf.toString("base64")});
    expect(attached.status,JSON.stringify(attached.body)).toBe(200);
    expect(attached.body.sha256).toBe(sha(pdf));
+   if(type==="CASH_RECEIPT")expect(attached.body.officialStampApplied).toBe(true);
    const downloaded=await post(request,"/api/document-lifecycle/download",issuer.token,issuerSession,{documentId:id,fileId:attached.body.fileId});
    expect(downloaded.status,JSON.stringify(downloaded.body)).toBe(200);
    const downloadedBytes=Buffer.from(downloaded.body.base64,"base64");
@@ -623,7 +624,6 @@ test("production E2E: 13 live issue canaries including grant Invoice and Cash Re
   expect(boardVoid.status).toBe(403);
   console.log("BOARD_SECRETARY_READ_ONLY_RESULT="+JSON.stringify({registerStatus:boardRegister.status,canRead:true,voidStatus:boardVoid.status,voidDenied:boardVoid.status===403}));
 
-  const cashId=canaryId("CASH_RECEIPT");
   const stampTargets=[invoiceTzsId]; // Cash Receipt is already stamped by the official receipt-issuance path.
   for(const documentId of stampTargets){
    const original=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
