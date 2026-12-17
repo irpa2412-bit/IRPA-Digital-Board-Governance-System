@@ -26,3 +26,19 @@ test("issuance portal data effects suppress stale updates after unmount", async 
   assert.match(procurement, /useEffect\(\(\)=>\{let active=true;load\(\(\)=>active\);return\(\)=>\{active=false\}\},\[\]\)/);
   assert.match(finance, /load\(\(\)=>active\)[\s\S]*?return\(\)=>\{active=false;/);
 });
+
+test("issuance portals expose loading and empty states for their registers and governance inbox", async () => {
+  const [workspace, procurement, finance] = await Promise.all([
+    readFile(new URL("../src/documents/IrpaDocumentIssueWorkspace.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/pages/ProcurementPortal.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/pages/FinancePortfolio.jsx", import.meta.url), "utf8")
+  ]);
+  assert.match(workspace, /Loading issued document register/);
+  assert.match(workspace, /No issued IRPA documents are recorded yet/);
+  assert.match(workspace, /Loading assigned document governance requests/);
+  assert.match(workspace, /No document governance requests are currently assigned/);
+  assert.match(procurement, /Loading procurement records/);
+  assert.match(procurement, /No visible procurement requests are registered yet/);
+  assert.match(finance, /Loading finance registers/);
+  assert.match(finance, /No records in this register/);
+});
