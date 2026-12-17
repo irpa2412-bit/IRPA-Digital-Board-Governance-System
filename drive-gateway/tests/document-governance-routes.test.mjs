@@ -24,10 +24,10 @@ const T=Date.parse("2026-12-16T05:00:00Z");
 function setup(){
  let now=T;const env={ESIGN_DO:namespace(),DOCUMENT_GOVERNANCE_ENFORCED:"false"};
  const profiles={
-  "director-1":{role:"Director Internal Oversight",status:"Active",emailAddress:"director1@irpa.or.tz"},
-  "director-2":{role:"Director Finance & Administration",status:"Active",emailAddress:"director2@irpa.or.tz"},
+  "director-1":{uid:"director-1",role:"Director Internal Oversight",position:"Director Internal Oversight",appointmentStartDate:"2025-01-01",status:"Active",emailAddress:"director1@irpa.or.tz"},
+  "director-2":{uid:"director-2",role:"Director Finance & Administration",position:"Director Finance & Administration",appointmentStartDate:"2025-01-01",status:"Active",emailAddress:"director2@irpa.or.tz"},
   "appeal-1":{role:"Programme Officer",status:"Active",emailAddress:"appeal@irpa.or.tz",documentGovernanceAuthoriser:true},
-  "ed-1":{role:"Executive Director",status:"Active",emailAddress:"ed@irpa.or.tz"}
+  "ed-1":{uid:"ed-1",role:"Executive Director",position:"Executive Director",appointmentStartDate:"2025-01-01",status:"Active",emailAddress:"ed@irpa.or.tz"}
  };
  const adminProfiles={
   "director-1":{recordType:"EMPLOYEE",subjectUid:"director-1",institutionalDesignation:"Director Internal Oversight",status:"Active",seniorityRank:"1",documentApprovalAvailable:true},
@@ -41,7 +41,7 @@ function setup(){
   verifyAuthority:async(_env,_claims,authorityRole)=>({verified:true,authorityRole}),
   getFirestoreAdminAccessToken:async()=>"admin-token",
   getFirestoreDocument:async(_env,path)=>{const [collection,uid]=path.split("/");const p=collection==="employees"?profiles[uid]:collection==="administrativeProfiles"?adminProfiles[uid]:null;return p?{fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))}:null;},
-  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="administrativeProfiles"?Object.values(adminProfiles).filter(p=>p[field]===value).map(p=>({fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))})):[],
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>{const source=collection==="employees"?Object.values(profiles):collection==="administrativeProfiles"?Object.values(adminProfiles):[];return source.filter(p=>p[field]===value).map(p=>({fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))}));},
   firestoreDocumentToPlain:doc=>doc?.fields?Object.fromEntries(Object.entries(doc.fields).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue])):null,
   clock:()=>now,
   sendNotification:async(_env,message)=>{notifications.push(message)}
