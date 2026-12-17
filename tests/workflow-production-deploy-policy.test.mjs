@@ -168,5 +168,8 @@ test("quota incident disables non-essential scheduled Firestore consumers", () =
   assert.doesNotMatch(meeting, /^\s{2}workflow_run:/m);
   const gateway = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
   assert.match(gateway, /document_pathway_v2 == 'false'/);
+  assert.match(gateway, /skip-gateway-auto-deploy/);
+  const legacyGateway = readWorkflow(".github/workflows/cloudflare-gateway-deploy.yml");
+  assert.match(legacyGateway, /skip-legacy-gateway-deploy/);
   assert.match(gateway, /production data canary skipped/i);
 });
