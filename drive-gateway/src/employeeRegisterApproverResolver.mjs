@@ -37,8 +37,7 @@ const endDate = value => {
 function appointmentOf(row) {
   const appointment = row?.currentAppointment && typeof row.currentAppointment === "object"
     ? row.currentAppointment : row;
-  const title = row?.role || row?.position || appointment.title || appointment.position || appointment.designation ||
-    appointment.institutionalDesignation || "";
+  const title = appointment.title || appointment.position || appointment.designation || appointment.institutionalDesignation || row?.role || row?.position || "";
   const start = date(appointment.effectiveFrom || appointment.startDate || row?.appointmentStartDate || row?.startDate);
   const end = endDate(appointment.effectiveTo || appointment.endDate || row?.appointmentEndDate || row?.endDate);
   const now = new Date();
