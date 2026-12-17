@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync,writeFileSync } from "node:fs";
 import crypto from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import * as XLSX from "xlsx";
 import { IRPA_DOCUMENT_TYPES, IRPA_BANK_PARTICULARS, amountInWords, IRPA_TIN } from "../../src/documents/irpaDocumentTypes.mjs";
 import { encodeQrMatrix } from "../../src/documents/qrCode.mjs";
 
@@ -9,6 +10,12 @@ const BASE_URL=String(process.env.PRODUCTION_APP_URL||"https://irpa-digital-boar
 const GATEWAY_URL=String(process.env.GATEWAY_URL||"https://irpa-google-drive-gateway.irpa-governance.workers.dev").replace(/\/+$/,"");
 const RUN=String(process.env.GITHUB_RUN_ID||Date.now()).replace(/[^A-Za-z0-9_-]/g,"").slice(-10);
 const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
+function financeWorkbookBytes(fields){
+ const workbook=XLSX.utils.book_new();
+ const rows=[["IRPA FINANCE DOCUMENT"],...Object.entries(fields).map(([key,value])=>[key,String(value??"")])];
+ XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(rows),"IRPA Finance Document");
+ return Buffer.from(XLSX.write(workbook,{bookType:"xlsx",type:"buffer"}));
+}
 const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
 const apiIssuedTypes=Object.freeze([
  "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
@@ -260,7 +267,7 @@ test("production E2E: 13 live issue canaries including grant Invoice and Cash Re
    const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,words,fields.currency);
    if(type==="INVOICE"){mkdirSync("test-results/invoices",{recursive:true});writeFileSync("test-results/invoices/invoice-usd-"+id+".pdf",pdf);}
    expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
-   const workbookBytes=Buffer.from("PK\\x03\\x04IRPA-XLSX-FIXTURE","binary");
+   const workbookBytes=financeWorkbookBytes(fields);
    const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",issuer.token,issuerSession,{documentId:id,base64:pdf.toString("base64"),workbookBase64:workbookBytes.toString("base64")});
    expect(attached.status,JSON.stringify(attached.body)).toBe(200);
    expect(attached.body.sha256).toBe(sha(pdf));

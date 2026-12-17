@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import crypto from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import * as XLSX from "xlsx";
 import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_BANK_PARTICULARS, IRPA_TIN } from "../../src/documents/irpaDocumentTypes.mjs";
 import { encodeQrMatrix } from "../../src/documents/qrCode.mjs";
 
@@ -9,6 +10,12 @@ const GATEWAY_URL=String(process.env.GATEWAY_URL||"https://irpa-google-drive-gat
 const RUN=String(process.env.GITHUB_RUN_ID||"").replace(/[^A-Za-z0-9_-]/g,"").slice(-10);
 const prefix="DOC-TARGETED-CANARY-"+RUN+"-";
 const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
+function financeWorkbookBytes(fields){
+ const workbook=XLSX.utils.book_new();
+ const rows=[["IRPA FINANCE DOCUMENT"],...Object.entries(fields).map(([key,value])=>[key,String(value??"")])];
+ XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(rows),"IRPA Finance Document");
+ return Buffer.from(XLSX.write(workbook,{bookType:"xlsx",type:"buffer"}));
+}
 const canaryId=kind=>prefix+kind;
 
 async function signIn(browser,request){
@@ -94,7 +101,7 @@ async function issueAndArchive(request,ed,session,type,currency,created){
  expect(issued.body.amountInWords).toBeTruthy();
  const bytes=await renderPdf(issued.body.verificationUrl,id,issued.body.reference,issued.body.amountInWords,currency);
  expect(bytes.subarray(0,5).toString()).toBe("%PDF-");
- const workbookBytes=Buffer.from("PK\\x03\\x04IRPA-XLSX-FIXTURE","binary");
+ const workbookBytes=financeWorkbookBytes(fields);
  const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,session,{documentId:id,base64:bytes.toString("base64"),workbookBase64:workbookBytes.toString("base64")});
  expect(attached.status,JSON.stringify(attached.body)).toBe(200);
  expect(attached.body.sha256).toBe(sha(bytes));

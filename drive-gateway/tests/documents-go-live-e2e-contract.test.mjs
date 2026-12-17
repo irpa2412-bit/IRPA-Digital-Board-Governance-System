@@ -113,7 +113,7 @@ test("14-document accounting covers 13 API issue types, 13 authenticated live ca
  const suiteText=await readFile(suite,"utf8");
  assert.match(suiteText,/apiIssuedTypes/);
   assert.match(suiteText,/const types=apiIssuedTypes;/);
-  assert.match(suiteText,/officialStampApplied\)\.toBe\(undefined\)/);
+  assert.match(suiteText,/officialStampApplied\)\.toBeUndefined\(\)/);
   assert.match(suiteText,/workbookBase64/);
   assert.match(suiteText,/IRPA_BANK_PARTICULARS/);
   assert.match(suiteText,/CASH_RECEIPT\"\)\)sheet\.drawText\(\"TIN:/);
