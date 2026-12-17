@@ -6,17 +6,24 @@ export function selectAdministratorProfile(clientProfile, gatewayProfile) {
 
 export async function resolveAdministratorProfile(uid, getDirectProfile, resolveGatewayContext) {
   if (!uid) return null;
+  let directProfile = null;
   try {
-    // A missing direct profile is a normal non-Administrator result. Only an
-    // actual lookup failure warrants the server-side fallback.
-    return selectAdministratorProfile(await getDirectProfile(uid), null);
+    directProfile = await getDirectProfile(uid);
   } catch {
-    try {
-      const context = await resolveGatewayContext();
-      if (String(context?.uid || "") !== String(uid)) return null;
-      return selectAdministratorProfile(null, context?.administrator);
-    } catch {
-      return null;
-    }
+    // A direct Firestore read can fail because of transient availability,
+    // quota, or client-rule differences. The Gateway remains authoritative.
+  }
+  if (directProfile?.active === true) return directProfile;
+
+  // A missing/inactive direct document must not short-circuit an active
+  // UID-verified Administrator profile held by the server-side registry.
+  // Non-administrators remain denied because the Gateway returns no active
+  // administrator profile for their authenticated UID.
+  try {
+    const context = await resolveGatewayContext();
+    if (String(context?.uid || "") !== String(uid)) return null;
+    return selectAdministratorProfile(null, context?.administrator);
+  } catch {
+    return null;
   }
 }
