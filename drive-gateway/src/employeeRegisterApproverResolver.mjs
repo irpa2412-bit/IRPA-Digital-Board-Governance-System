@@ -120,8 +120,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     if (conflict) continue;
     const authority = scopedOperationalTitle || (delegation ? baseAppointmentTitle : null);
     if (!authority || boardSecretary(authority)) continue;
-    if (docType === "PURCHASE_ORDER" && String(portal).toUpperCase() === "PROCUREMENT" &&
-        delegation && !delegation.allowPurchaseOrder) continue;
+    if (docType === "PURCHASE_ORDER" && delegation && delegation.allowPurchaseOrder === false) continue;
     resolved.push({
       uid:String(row.uid), displayName:String(row.fullName || row.name || row.displayName || row.email || row.uid),
       authorityRole:String(authority), appointmentTitle:appointment.title,
