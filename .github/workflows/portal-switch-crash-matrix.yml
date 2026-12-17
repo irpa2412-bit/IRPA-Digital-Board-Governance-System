@@ -27,6 +27,12 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Initialize actual CI evidence files
+        run: |
+          mkdir -p reports
+          : > reports/portal-switch-matrix-install.log
+          : > reports/portal-switch-matrix-list.log
+          : > reports/portal-switch-matrix-raw.log
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -49,15 +55,15 @@ jobs:
       - name: Install Playwright and browser dependencies
         run: |
           set -euo pipefail
-          npm install --no-save --package-lock=false @playwright/test@1.56.1
-          npx playwright install --with-deps
+          npm install --no-save --package-lock=false @playwright/test@1.56.1 2>&1 | tee -a reports/portal-switch-matrix-install.log
+          npx playwright install --with-deps 2>&1 | tee -a reports/portal-switch-matrix-install.log
       - name: Validate syntax and enumerate the 30 portal cases
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p reports
-          node --check tests/browser/portal-switch-matrix.spec.mjs
-          npx playwright test --list --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs 2>&1 | tee reports/portal-switch-matrix-list.log
+          node --check tests/browser/portal-switch-matrix.spec.mjs 2>&1 | tee -a reports/portal-switch-matrix-list.log
+          npx playwright test --list --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs 2>&1 | tee -a reports/portal-switch-matrix-list.log
           count="$(grep -Eo 'Total: [0-9]+ tests?' reports/portal-switch-matrix-list.log | tail -1 | grep -Eo '[0-9]+' || true)"
           if [ -z "$count" ] || [ "$count" -lt 30 ]; then
             echo "Playwright listed fewer than 30 tests (count=${count:-0})."
@@ -91,6 +97,12 @@ jobs:
             echo "- Playwright list count: ${PLAYWRIGHT_TEST_LIST_COUNT:-not produced}"
             echo "- Matrix exit code: ${{ steps.matrix.outputs.matrix_exit_code || 'step did not start' }}"
             echo
+            echo "## Playwright install output"
+            echo
+            echo '~~~text'
+            cat reports/portal-switch-matrix-install.log
+            echo '~~~'
+            echo
             echo "## Playwright test enumeration output"
             echo
             echo '~~~text'
@@ -116,7 +128,7 @@ jobs:
           if grep -Eqi 'placeholder|no browser report was produced|not run' reports/portal-switch-matrix.md; then exit 1; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/portal-switch-matrix.md reports/portal-switch-matrix-list.log
+          git add reports/portal-switch-matrix.md reports/portal-switch-matrix-install.log reports/portal-switch-matrix-list.log
           if [ -f reports/portal-switch-matrix-raw.log ]; then git add reports/portal-switch-matrix-raw.log; fi
           if git diff --cached --quiet; then echo "Report is unchanged."; else git commit -m "test: record actual portal switch matrix output [skip ci]"; git fetch origin "${{ github.ref_name }}"; git rebase "origin/${{ github.ref_name }}"; git push origin HEAD:${{ github.ref_name }}; fi
       - name: Upload diagnostics
