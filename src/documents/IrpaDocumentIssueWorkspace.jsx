@@ -1,6 +1,7 @@
 // CI rerun after manual-only meeting verification regression correction.
 // CI coverage refresh for ED finance-form issue permissions.
 import React,{useEffect,useMemo,useState}from"react";
+import * as XLSX from "xlsx";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES,IRPA_INVOICE_SIGNATORY_ROLES,IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES,IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES} from "./irpaDocumentTypes.mjs";
 import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt,listDocumentAuthorisers,createDocumentAuthorisationRequest,getDocumentAuthorisationRequest,listDocumentAuthorisationTasks,decideDocumentAuthorisationRequest} from "../firebase/documentLifecycle";
@@ -35,7 +36,47 @@ const multiField=new Set(["items","travelDates","inspection","otherIncomeExplana
 const classificationOptions=["Public","Internal","Confidential","Restricted"];
 const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="currency"?"TZS":key==="incomeCategory"?"MEMBERSHIP":key==="classification"?"Internal":dateField.has(key)&&key==="date"?new Date().toISOString().slice(0,10):""]));
 
+function financeWorksheetRows({spec,fields,issued}){
+ const rows=[["IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",""],[spec.label.toUpperCase(),""],["Reference",issued.reference],["Date issued",new Date(issued.issuedAt||Date.now()).toLocaleDateString("en-GB")],["NGO Registration No.",IRPA_REGISTRATION_NUMBER],["TIN",IRPA_TIN],["PARTICULARS","DETAILS"]];
+ for(const key of spec.fields){const value=fields[key]??"";rows.push([spec.code==="INV"&&key==="amount"?"Agreed funding claim amount":fieldLabel(key),Array.isArray(value)?value.join(", "):String(value)]);}
+ if(fields.amount!==undefined)rows.push(["Amount in words",amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase())]);
+ if(spec.code==="INV"){
+  const currency=String(fields.currency||"TZS").toUpperCase(),account=IRPA_BANK_PARTICULARS.accounts[currency];if(!account)throw new Error("No IRPA receiving account is configured for "+currency+".");
+  rows.push(["PAYMENT DETAILS",""],["Beneficiary",IRPA_BANK_PARTICULARS.beneficiary],["Bank",IRPA_BANK_PARTICULARS.bankName],["Branch",IRPA_BANK_PARTICULARS.branch],["Branch address",IRPA_BANK_PARTICULARS.branchAddress],["Bank address",IRPA_BANK_PARTICULARS.bankAddress],[currency+" account",account],["SWIFT/BIC",IRPA_BANK_PARTICULARS.swift],["Payment reference",IRPA_BANK_PARTICULARS.paymentReference]);
+ }
+ rows.push(["QR verification URL",issued.verificationUrl]);return rows;
+}
+function buildFinanceWorkbook({spec,fields,issued}){
+ const rows=financeWorksheetRows({spec,fields,issued}),sheet=XLSX.utils.aoa_to_sheet(rows);
+ sheet["!cols"]=[{wch:34},{wch:76}];sheet["!merges"]=[{s:{r:0,c:0},e:{r:0,c:1}},{s:{r:1,c:0},e:{r:1,c:1}},{s:{r:6,c:0},e:{r:6,c:1}}];
+ sheet["!autofilter"]={ref:"A7:B"+rows.length};sheet["!pageSetup"]={orientation:"portrait",paperSize:9,fitToWidth:1,fitToHeight:0};
+ const workbook=XLSX.utils.book_new();XLSX.utils.book_append_sheet(workbook,sheet,"IRPA Finance Document");return XLSX.write(workbook,{bookType:"xlsx",type:"array"});
+}
+function downloadIssuedWorkbook(bytes,reference){
+ const blob=new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),url=URL.createObjectURL(blob),anchor=document.createElement("a");
+ anchor.href=url;anchor.download=reference+".xlsx";document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+async function renderFinancePdf({spec,fields,issued}){
+ const rows=financeWorksheetRows({spec,fields,issued}),pdf=await PDFDocument.create();let page=pdf.addPage([mm(210),mm(297)]);
+ const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold),ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),line=rgb(.72,.76,.78);
+ const letterheadImage=await pdf.embedPng(await loadLetterheadPng());page.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
+ const qr=encodeQrMatrix(issued.verificationUrl),qrSize=mm(22),qrModule=qrSize/45,qrX=mm(162),qrY=mm(237);
+ page.drawRectangle({x:qrX,y:qrY,width:qrSize,height:qrSize,color:rgb(1,1,1)});
+ for(let row=0;row<qr.length;row++)for(let column=0;column<qr[row].length;column++)if(qr[row][column])page.drawRectangle({x:qrX+qrModule*(column+4),y:qrY+qrModule*(qr.length+3-row),width:qrModule,height:qrModule,color:ink});
+ const left=mm(25),width=mm(160),labelWidth=mm(48),valueWidth=width-labelWidth;let y=mm(220);
+ const wrap=(value,font,size,maxWidth)=>{const words=String(value??"").split(/\s+/),lines=[];let current="";for(const word of words){const next=current?current+" "+word:word;if(current&&font.widthOfTextAtSize(next,size)>maxWidth){lines.push(current);current=word;}else current=next;}if(current)lines.push(current);return lines.length?lines:[""];};
+ rows.forEach((row,index)=>{const heading=index<2||row[0]==="PARTICULARS"||row[0]==="PAYMENT DETAILS",label=String(row[0]??""),value=String(row[1]??""),size=index===0?8.5:index===1?10:7.5;
+  const l=wrap(label,bold,size,labelWidth-mm(4)),v=wrap(value,regular,7.5,valueWidth-mm(4)),height=Math.max(mm(index<2?7:6),Math.max(l.length,v.length,1)*mm(3.6)+mm(2));
+  if(y-height<mm(28)){page=pdf.addPage([mm(210),mm(297)]);y=mm(260);}
+  page.drawRectangle({x:left,y:y-height,width,height,color:heading?rgb(.94,.96,.95):rgb(1,1,1),borderColor:line,borderWidth:.45});
+  if(!heading)page.drawLine({start:{x:left+labelWidth,y},end:{x:left+labelWidth,y:y-height},color:line,thickness:.45});
+  l.forEach((t,i)=>page.drawText(t,{x:left+mm(2),y:y-mm(4)-i*mm(3.6),size,font:bold,color:heading?ink:muted}));
+  v.forEach((t,i)=>page.drawText(t,{x:left+labelWidth+mm(2),y:y-mm(4)-i*mm(3.6),size:7.5,font:regular,color:ink}));y-=height;
+ });
+ return await pdf.save();
+}
 async function renderLetterheadPdf({spec,fields,issued}){
+ if(spec.department==="Finance")return renderFinancePdf({spec,fields,issued});
  const pdf=await PDFDocument.create(),page=pdf.addPage([mm(210),mm(297)]);
  const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
  const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42);
@@ -54,12 +95,7 @@ async function renderLetterheadPdf({spec,fields,issued}){
  page.drawText("Scan to verify",{x:qrOriginX,y:mm(210),size:6,font:bold,color:muted});
  page.drawText("IRPA LIVE AUTHENTICITY CHECK",{x:qrOriginX-mm(132),y:mm(210),size:6,font:bold,color:ink});
  let y=mm(210);
- if(spec.code==="CR"){
-  page.drawText("Issuer authority: "+String(issued.issuerAuthorityRole||fields.receivedBy||"Verified IRPA director"),{x:mm(25),y:mm(204),size:8,font:bold,color:ink});
-  page.drawText("Gateway verified authority signature: "+(issued.issuerSignatureVerified===true?"VERIFIED":"NOT VERIFIED"),{x:mm(25),y:mm(199),size:8,font:bold,color:ink});
-  page.drawText("Official stamp: applied and verified by the IRPA Gateway after issuance",{x:mm(25),y:mm(194),size:7,font:regular,color:muted});
- }
- let contentY=spec.code==="CR"?mm(187):mm(210);
+ let contentY=mm(210);
  for(const key of spec.fields){
 
   const value=fields[key]??"";
@@ -250,14 +286,14 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   if(!pending)return;
   setBusy(true);setError("");setMessage("");
   try{
+   const financeWorkbook=pending.spec.department==="Finance"?buildFinanceWorkbook({spec:pending.spec,fields:pending.fields,issued:{...pending.result}}):null;
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
-   const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes);
-   if(pending.spec.code==="CR"&&attachment.officialStampApplied!==true)throw new Error("Gateway did not confirm application of the official IRPA stamp; this Cash Receipt remains pending and is not reported as issued.");
-   const archived=await downloadLifecycleDocument(pending.result.documentId,attachment.fileId);
-   downloadIssuedPdf(archived.bytes,pending.result.reference);
-   setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING",officialStampApplied:attachment.officialStampApplied===true,reconciliationStatus:pending.result.reconciliationStatus||null});
+   const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes,financeWorkbook);
+   const archived=await downloadLifecycleDocument(pending.result.documentId,attachment.fileId);downloadIssuedPdf(archived.bytes,pending.result.reference);
+   if(financeWorkbook)downloadIssuedWorkbook(financeWorkbook,pending.result.reference);
+   setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING",workbookFileId:attachment.workbookFileId||null,reconciliationStatus:pending.result.reconciliationStatus||null});
    setPendingIssue(null);
-   setMessage(pending.spec.code==="CR"?"Issued "+pending.result.reference+"; Gateway official stamp verified and applied. Independent reconciliation is pending.":"Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+pending.result.reference);
+   setMessage(pending.spec.department==="Finance"?"Issued "+pending.result.reference+"; matching Excel workbook and spreadsheet-layout PDF archived in the controlled Finance Documents register.":"Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+pending.result.reference);
   }catch(err){setError(err?.message||"PDF archival failed. The allocated reference remains pending; retry the archive step.");}
   finally{setBusy(false);}
  };
@@ -440,6 +476,6 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {pendingIssue&&<div className="auth-message" style={{marginTop:10}}><strong>PDF archive pending</strong><p>Reference: {pendingIssue.result.reference}. The number is reserved and the record is not marked issued until the PDF is archived.</p><button type="button" disabled={busy} onClick={()=>archivePending(pendingIssue)}>{busy?"Archiving…":"Retry PDF archive"}</button></div>}
-  {issued&&<div className="auth-message" style={{marginTop:10}}><strong>Issued record</strong><p>Reference: {issued.reference}</p><p>Status: {issued.status}</p><p>Verification URL: {issued.verificationUrl}</p><p>Approval: {issued.approvalStatus||"PENDING"}</p>{issued.authorisation&&<><p>Authorising officer: {issued.authorisation.authorisingOfficerName} — {issued.authorisation.authorisingOfficerRole}</p><p>Authorised at: {issued.authorisation.authorisedAt?new Date(issued.authorisation.authorisedAt).toLocaleString("en-GB"):"Recorded"}</p></>}{issued.status!=="VOID"&&<div className="form-actions"><button type="button" disabled={busy||issued.approvalStatus==="APPROVED"} onClick={approveIssued}>{busy?"Saving…":"Approve document"}</button><input aria-label="Reason for voiding document" value={voidReason} onChange={event=>setVoidReason(event.target.value)} placeholder="Reason required to void" /><button type="button" disabled={busy||!voidReason.trim()} onClick={voidIssued}>Void document</button></div>}</div>}
+  {issued&&<div className="auth-message" style={{marginTop:10}}><strong>Issued record</strong><p>Reference: {issued.reference}</p><p>Status: {issued.status}</p><p>Verification URL: {issued.verificationUrl}</p><p>Approval: {issued.approvalStatus||"PENDING"}</p>{issued.authorisation&&<><p>Authorising officer: {issued.authorisation.authorisingOfficerName} — {issued.authorisation.authorisingOfficerRole}</p><p>Authorised at: {issued.authorisation.authorisedAt?new Date(issued.authorisation.authorisedAt).toLocaleString("en-GB"):"Recorded"}</p></>}{issued.workbookFileId&&<button type="button" disabled={busy} onClick={async()=>{setBusy(true);setError("");try{const workbook=await downloadLifecycleDocument(issued.documentId,issued.workbookFileId);downloadIssuedWorkbook(workbook.bytes,issued.reference);}catch(err){setError(err?.message||"The archived Excel workbook could not be downloaded.");}finally{setBusy(false);}}}>Download archived Excel workbook</button>}{issued.status!=="VOID"&&<div className="form-actions"><button type="button" disabled={busy||issued.approvalStatus==="APPROVED"} onClick={approveIssued}>{busy?"Saving…":"Approve document"}</button><input aria-label="Reason for voiding document" value={voidReason} onChange={event=>setVoidReason(event.target.value)} placeholder="Reason required to void" /><button type="button" disabled={busy||!voidReason.trim()} onClick={voidIssued}>Void document</button></div>}</div>}
  </section>}</>;
 }

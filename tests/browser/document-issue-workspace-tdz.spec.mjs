@@ -68,7 +68,7 @@ async function mockDocumentGateway(page) {
     expect(bytes.subarray(0, 4).toString("utf8")).toBe("%PDF");
     await route.fulfill({
       status: 200, contentType: "application/json",
-      body: JSON.stringify({ ok: true, fileId: "fixture-pdf-file", officialStampApplied: true, issuanceStatus: "ISSUED" })
+      body: JSON.stringify({ ok: true, fileId: "fixture-pdf-file", workbookFileId: "fixture-xlsx-file", issuanceStatus: "ISSUED" })
     });
   });
   await page.route("**/api/document-lifecycle/download", route => route.fulfill({
@@ -115,7 +115,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   const invoiceDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
   await invoiceDownload;
-  await expect(page.getByText(/Document issued, PDF archived/)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
 
   await form.locator("select").first().selectOption("CASH_RECEIPT");
   await expect(field("Payer")).toBeVisible();
@@ -126,7 +126,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   const receiptDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
   await receiptDownload;
-  await expect(page.getByText(/Gateway official stamp verified and applied/)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
 
   expect(issued.map(item => item.type)).toEqual(["INVOICE", "CASH_RECEIPT"]);
   expect(issued[0].fields.currency).toBe("USD");

@@ -7,14 +7,12 @@ export function canAccessOfficialDocumentStamp(actor){
   const role=normalRole(actor?.authorityRole||actor?.role);
   return Boolean(uid(actor?.uid))&&["executivedirector","administrativesecretary"].includes(role)&&actor?.active!==false;
 }
-export function assertCashReceiptIssueAllowed({actor,signature,officialStamp}={}){
+export function assertCashReceiptIssueAllowed({actor,signature}={}){
   const role=String(actor?.authorityRole||actor?.role||"").trim();
   if(!uid(actor?.uid)||!CASH_RECEIPT_DIRECTORATE_ROLES.some(value=>normalRole(value)===normalRole(role))||actor?.active===false)
     throw Object.assign(new Error("Cash Receipts may be issued only by the Executive Director, Director of Finance and Administration, or Director of Internal Oversight."),{status:403,code:"CASH_RECEIPT_DIRECTORATE_REQUIRED"});
   if(signature?.verified!==true||signature?.signerUid!==uid(actor.uid))
     throw Object.assign(new Error("A verified signature from the issuing director is required."),{status:409,code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"});
-  if(officialStamp?.verified!==true||!uid(officialStamp.stampId))
-    throw Object.assign(new Error("The official IRPA stamp must be applied and verified before issuing a Cash Receipt."),{status:409,code:"CASH_RECEIPT_OFFICIAL_STAMP_REQUIRED"});
   return true;
 }
 const forbiddenRole=value=>String(value||"").toLowerCase().replace(/[^a-z]/g,"")==="boardsecretary";

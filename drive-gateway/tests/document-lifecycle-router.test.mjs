@@ -44,11 +44,15 @@ function makeDeps(state){
     driveFetch:async(_env,_token,path,options={})=>{
       if(options.method==="DELETE"){state.deletedFiles.push(path);if(state.failDelete)throw new Error("simulated Drive rollback failure");return {};}
       if(path.includes("/copy"))return {id:"copied-"+Math.random().toString(16).slice(2)};
-      if(path.includes("?fields=id,name,mimeType,")&&path.includes("description,trashed")){const registered=Object.values(state.docs).find(row=>row.plain?.fileId&&path.includes(encodeURIComponent(row.plain.fileId)));return {id:registered?.plain.fileId||"drive-1",name:registered?.plain.fileName||"test.pdf",mimeType:"application/pdf",size:"4",description:JSON.stringify({irpaGovernance:true,irpaDocumentLifecycle:true,documentId:registered?.plain.documentId||"LIFE-test"})};}
+      if(path.includes("?fields=id,name,mimeType,")&&path.includes("description,trashed")){
+        const registered=Object.values(state.docs).find(row=>(row.plain?.fileId&&path.includes(encodeURIComponent(row.plain.fileId)))||(row.plain?.workbookFileId&&path.includes(encodeURIComponent(row.plain.workbookFileId))));
+        const workbook=Boolean(registered?.plain?.workbookFileId&&path.includes(encodeURIComponent(registered.plain.workbookFileId)));
+        return {id:workbook?registered.plain.workbookFileId:registered?.plain.fileId||"drive-1",name:workbook?registered.plain.workbookFileName:registered?.plain.fileName||"test.pdf",mimeType:workbook?registered.plain.workbookContentType:"application/pdf",size:"4",description:JSON.stringify({irpaGovernance:true,irpaDocumentLifecycle:true,documentId:registered?.plain.documentId||"LIFE-test"})};
+      }
       return {id:"drive-1",name:"test.pdf",mimeType:"application/pdf",size:"4"};
     },
     findOrCreateFolder:async(_env,_token,name)=>{state.folderCalls??=[];state.folderCalls.push(name);return "folder-"+name.replace(/\s+/g,"-");},
-    fetch:async(url)=>{if(String(url).includes("documents:runQuery"))return new Response(JSON.stringify(Object.entries(state.docs||{}).map(([id,row])=>({document:{name:"projects/demo-project/databases/(default)/documents/documents/"+id,plain:row.plain||plain(row.fields)}}))),{status:200,headers:{"content-type":"application/json"}});if(String(url).includes("alt=media"))return new Response(state.downloadBytes||new TextEncoder().encode("test"),{status:200,headers:{"content-type":"application/pdf"}});return new Response(JSON.stringify({id:"drive-upload-1",name:"test.pdf",mimeType:"application/pdf",size:"4",webViewLink:"https://drive.example/test"}),{status:200,headers:{"content-type":"application/json"}});},
+    fetch:async(url)=>{if(String(url).includes("documents:runQuery"))return new Response(JSON.stringify(Object.entries(state.docs||{}).map(([id,row])=>({document:{name:"projects/demo-project/databases/(default)/documents/documents/"+id,plain:row.plain||plain(row.fields)}}))),{status:200,headers:{"content-type":"application/json"}});if(String(url).includes("alt=media"))return new Response(state.downloadBytes||new TextEncoder().encode("test"),{status:200,headers:{"content-type":"application/pdf"}});state.uploadCount=(state.uploadCount||0)+1;const workbook=state.uploadCount>1;return new Response(JSON.stringify({id:"drive-upload-"+state.uploadCount,name:workbook?"IRPA-CR-2026-000007.xlsx":"test.pdf",mimeType:workbook?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/pdf",size:"4",webViewLink:"https://drive.example/test"}),{status:200,headers:{"content-type":"application/json"}});},
     recordLifecycleFailure:async(_env,claims,documentId,action,details)=>{state.failureEvents??=[];state.failureEvents.push({documentId,actorUid:claims.user_id,action,details});return {auditId:"failure-audit-1"};},
     commitDocumentAndAudit:async(_env,documentId,_token,documentFields,documentMask,auditFields,{createOnly=false}={})=>{
       if(state.failAudit)throw new Error("simulated atomic document/audit commit failure");
@@ -436,7 +440,7 @@ test("Cash Receipt is a simple payer acknowledgement and requires no evidence up
   assert.equal(data.registrationNumber,"00NGO/R/5491");
   assert.equal(state.issueInput.fields.sourceReference,"BANK-REF-2026-001");
   assert.equal(state.issueInput.fields.issuerSignatureVerified,true);
-  assert.equal(state.issueInput.fields.officialStampRequired,true);
+  assert.equal(state.issueInput.fields.officialStampRequired,undefined);
   assert.equal(state.issueInput.fields.reconciliationStatus,"PENDING");
  });
  
@@ -484,11 +488,12 @@ test("public QR verification endpoint is read-only and does not require an authe
  assert.equal(state.writes.length,0);
 });
 
-test("issued Cash Receipt PDF is Gateway-stamped once and attached to the owner-held record",async()=>{
-  const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF",issuerUid:"emp-1",issuerAuthorityRole:"Executive Director",issuerSignatureVerified:true,officialStampRequired:true,officialStampAssetId:"stamp-asset-1",officialStampSha256:"a".repeat(64),reconciliationStatus:"PENDING"};
+test("issued Cash Receipt PDF is attached and issued without an IRPA stamp",async()=>{
+  const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF",issuerUid:"emp-1",issuerAuthorityRole:"Executive Director",issuerSignatureVerified:true,reconciliationStatus:"PENDING"};
   const state={docs:{[document.documentId]:{plain:document}},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
   const bytes=new TextEncoder().encode("%PDF-1.4\\nIRPA PDF");
-  const payload={documentId:document.documentId,base64:btoa(String.fromCharCode(...bytes))};
+  const workbookBytes=new Uint8Array([0x50,0x4b,0x03,0x04,0x14,0x00,0x00,0x00]);
+  const payload={documentId:document.documentId,base64:btoa(String.fromCharCode(...bytes)),workbookBase64:btoa(String.fromCharCode(...workbookBytes))};
   const response=await router(req("/api/document-lifecycle/attach-issued-pdf",payload),env);
   assert.equal(response.status,200);
   const result=await response.json();
@@ -496,17 +501,25 @@ test("issued Cash Receipt PDF is Gateway-stamped once and attached to the owner-
   assert.equal(result.fileId,"drive-upload-1");
   assert.equal(result.status,"WORKING");
   assert.equal(result.issuanceStatus,"ISSUED");
-  assert.equal(result.officialStampApplied,true);
-  assert.equal(state.cashReceiptStampCalls,1);
+  assert.equal(result.officialStampApplied,undefined);
+  assert.equal(result.workbookFileId,"drive-upload-2");
+  assert.equal(state.cashReceiptStampCalls||0,0);
   assert.equal(state.writes.filter(row=>row.path.startsWith("documents/")).length,1);
   assert.equal(state.docs[document.documentId].plain.fileId,"drive-upload-1");
-  assert.equal(state.docs[document.documentId].plain.officialStampApplied,true);
+  assert.equal(state.docs[document.documentId].plain.officialStampApplied,undefined);
+  assert.equal(state.docs[document.documentId].plain.workbookFileName,"IRPA-CR-2026-000007.xlsx");
+  assert.equal(state.docs[document.documentId].plain.workbookSha256,await sha256(workbookBytes));
+  state.downloadBytes=workbookBytes;
+  const workbookDownload=await router(req("/api/document-lifecycle/download",{documentId:document.documentId,fileId:result.workbookFileId}),env);
+  assert.equal(workbookDownload.status,200);
+  const workbookResult=await workbookDownload.json();
+  assert.equal(workbookResult.fileName,"IRPA-CR-2026-000007.xlsx");
+  assert.equal(workbookResult.contentType,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  assert.equal(workbookResult.sha256,await sha256(workbookBytes));
   assert.equal(state.writes.at(-1).fields.action.stringValue,"DOCUMENT_LIFECYCLE_ISSUED_PDF_ATTACHED");
   const retry=await router(req("/api/document-lifecycle/attach-issued-pdf",payload),env);
   assert.equal(retry.status,409);
-  assert.equal(state.cashReceiptStampCalls,1);
-  assert.equal(state.writes.filter(row=>row.path.startsWith("documents/")).length,1);
- });
+});
  
 test("issued PDF attachment rejects a non-PDF payload",async()=>{
  const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF"};
@@ -538,7 +551,7 @@ test("Director of Finance and Administration can issue a simple Cash Receipt wit
   assert.equal(state.issueInput.fields.classification,"Confidential");
   assert.equal(state.issueInput.fields.issuerAuthorityRole,"Director Finance & Administration");
   assert.equal(state.issueInput.fields.issuerSignatureVerified,true);
-  assert.equal(state.issueInput.fields.officialStampRequired,true);
+  assert.equal(state.issueInput.fields.officialStampRequired,undefined);
   assert.equal(state.issueInput.fields.reconciliationStatus,"PENDING");
   assert.ok(state.issueInput.fields.authorizedRoles.includes("Finance Officer"));
  });

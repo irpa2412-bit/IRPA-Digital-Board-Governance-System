@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync,writeFileSync } from "node:fs";
 import crypto from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import * as XLSX from "xlsx";
 import { IRPA_DOCUMENT_TYPES, IRPA_BANK_PARTICULARS, amountInWords, IRPA_TIN } from "../../src/documents/irpaDocumentTypes.mjs";
 import { encodeQrMatrix } from "../../src/documents/qrCode.mjs";
 
@@ -9,6 +10,12 @@ const BASE_URL=String(process.env.PRODUCTION_APP_URL||"https://irpa-digital-boar
 const GATEWAY_URL=String(process.env.GATEWAY_URL||"https://irpa-google-drive-gateway.irpa-governance.workers.dev").replace(/\/+$/,"");
 const RUN=String(process.env.GITHUB_RUN_ID||Date.now()).replace(/[^A-Za-z0-9_-]/g,"").slice(-10);
 const sha=bytes=>crypto.createHash("sha256").update(bytes).digest("hex");
+function financeWorkbookBytes(fields){
+ const workbook=XLSX.utils.book_new();
+ const rows=[["IRPA FINANCE DOCUMENT"],...Object.entries(fields).map(([key,value])=>[key,String(value??"")])];
+ XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(rows),"IRPA Finance Document");
+ return Buffer.from(XLSX.write(workbook,{bookType:"xlsx",type:"buffer"}));
+}
 const canaryId=type=>"DOC-GOLIVE-CANARY-"+RUN+"-"+type;
 const apiIssuedTypes=Object.freeze([
  "PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE",
@@ -260,10 +267,12 @@ test("production E2E: 13 live issue canaries including grant Invoice and Cash Re
    const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,words,fields.currency);
    if(type==="INVOICE"){mkdirSync("test-results/invoices",{recursive:true});writeFileSync("test-results/invoices/invoice-usd-"+id+".pdf",pdf);}
    expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
-   const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",issuer.token,issuerSession,{documentId:id,base64:pdf.toString("base64")});
+   const workbookBytes=financeWorkbookBytes(fields);
+   const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",issuer.token,issuerSession,{documentId:id,base64:pdf.toString("base64"),workbookBase64:workbookBytes.toString("base64")});
    expect(attached.status,JSON.stringify(attached.body)).toBe(200);
    expect(attached.body.sha256).toBe(sha(pdf));
-   if(type==="CASH_RECEIPT")expect(attached.body.officialStampApplied).toBe(true);
+   expect(attached.body.officialStampApplied).toBeUndefined();
+   expect(attached.body.workbookFileId).toBeTruthy();
    const downloaded=await post(request,"/api/document-lifecycle/download",issuer.token,issuerSession,{documentId:id,fileId:attached.body.fileId});
    expect(downloaded.status,JSON.stringify(downloaded.body)).toBe(200);
    const downloadedBytes=Buffer.from(downloaded.body.base64,"base64");
@@ -624,7 +633,7 @@ test("production E2E: 13 live issue canaries including grant Invoice and Cash Re
   expect(boardVoid.status).toBe(403);
   console.log("BOARD_SECRETARY_READ_ONLY_RESULT="+JSON.stringify({registerStatus:boardRegister.status,canRead:true,voidStatus:boardVoid.status,voidDenied:boardVoid.status===403}));
 
-  const stampTargets=[invoiceTzsId]; // Cash Receipt is already stamped by the official receipt-issuance path.
+  const stampTargets=[invoiceTzsId]; // Cash Receipt uses QR verification and does not require the IRPA stamp.
   for(const documentId of stampTargets){
    const original=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
    expect(original.status,JSON.stringify(original.body)).toBe(200);

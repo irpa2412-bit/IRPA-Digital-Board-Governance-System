@@ -109,11 +109,12 @@ test("production E2E limits cleanup to explicit canary document IDs",async()=>{
  assert.match(source,/amountInWords/);
 });
 
-test("14-document accounting covers 13 API issue types, 13 authenticated live canaries including stamped Cash Receipt, and DOCUMENT_REGISTER",async()=>{
+test("14-document accounting covers 13 API issue types, 13 authenticated live canaries including QR-verified unstamped Cash Receipt, and DOCUMENT_REGISTER",async()=>{
  const suiteText=await readFile(suite,"utf8");
  assert.match(suiteText,/apiIssuedTypes/);
   assert.match(suiteText,/const types=apiIssuedTypes;/);
-  assert.match(suiteText,/officialStampApplied\)\.toBe\(true\)/);
+  assert.match(suiteText,/officialStampApplied\)\.toBeUndefined\(\)/);
+  assert.match(suiteText,/workbookBase64/);
   assert.match(suiteText,/IRPA_BANK_PARTICULARS/);
   assert.match(suiteText,/CASH_RECEIPT\"\)\)sheet\.drawText\(\"TIN:/);
  assert.match(suiteText,/registered:14,apiIssued:13,liveIssueCanaries:13,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14/);
