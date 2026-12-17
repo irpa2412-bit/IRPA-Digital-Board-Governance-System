@@ -9,15 +9,6 @@ on:
       - "src/**"
       - "drive-gateway/src/index.js"
       - ".github/workflows/portal-switch-crash-matrix.yml"
-  pull_request:
-    branches: [main]
-    paths:
-      - "tests/browser/portal-switch-matrix.spec.mjs"
-      - "tests/browser/helpers/mock-access-authority-session.mjs"
-      - "scripts/seed-authenticated-browser-fixture.cjs"
-      - "src/**"
-      - "drive-gateway/src/index.js"
-      - ".github/workflows/portal-switch-crash-matrix.yml"
 permissions:
   contents: write
 concurrency:
@@ -32,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          ref: ${{ github.ref_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/setup-node@v4
         with:
@@ -58,13 +49,14 @@ jobs:
           set -euo pipefail
           npm install --no-save --package-lock=false @playwright/test@1.56.1
           npx playwright install --with-deps
-      - name: Validate syntax and enumerate tests before matrix
+      - name: Validate syntax and enumerate the 30 portal cases
         shell: bash
         run: |
           set -euo pipefail
+          mkdir -p reports
           node --check tests/browser/portal-switch-matrix.spec.mjs
-          npx playwright test --list 2>&1 | tee reports-playwright-list.txt
-          count="$(grep -Eo 'Total: [0-9]+ tests?' reports-playwright-list.txt | tail -1 | grep -Eo '[0-9]+' || true)"
+          npx playwright test --list --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs 2>&1 | tee reports/portal-switch-matrix-list.log
+          count="$(grep -Eo 'Total: [0-9]+ tests?' reports/portal-switch-matrix-list.log | tail -1 | grep -Eo '[0-9]+' || true)"
           if [ -z "$count" ] || [ "$count" -lt 30 ]; then
             echo "Playwright listed fewer than 30 tests (count=${count:-0})."
             exit 1
@@ -78,6 +70,7 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p reports
+          : > reports/portal-switch-matrix-raw.log
           set +e
           npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1" 2>&1 | tee reports/portal-switch-matrix-raw.log
           status=${PIPESTATUS[0]}
@@ -93,32 +86,37 @@ jobs:
             echo "# Portal-switch matrix CI evidence"
             echo
             echo "- Commit: $GITHUB_SHA"
-            echo "- Playwright list count: ${PLAYWRIGHT_TEST_LIST_COUNT:-validation failed before enumeration}"
+            echo "- Playwright list count: ${PLAYWRIGHT_TEST_LIST_COUNT:-not produced}"
             echo "- Matrix exit code: ${{ steps.matrix.outputs.matrix_exit_code || 'step did not start' }}"
             echo
-            echo "## Actual command output"
+            echo "## Playwright test enumeration output"
             echo
             echo '~~~text'
-            if [ -f reports/portal-switch-matrix-raw.log ]; then cat reports/portal-switch-matrix-raw.log; else echo "No matrix log file was produced; inspect preceding CI step logs."; fi
+            cat reports/portal-switch-matrix-list.log
+            echo '~~~'
+            echo
+            echo "## Authenticated matrix command output"
+            echo
+            echo '~~~text'
+            if [ -f reports/portal-switch-matrix-raw.log ]; then cat reports/portal-switch-matrix-raw.log; fi
             echo '~~~'
           } > reports/portal-switch-matrix.md
-          if grep -Eqi 'placeholder|not run|no browser report was produced' reports/portal-switch-matrix.md; then
+          if grep -Eqi 'placeholder|no browser report was produced|not run' reports/portal-switch-matrix.md; then
             echo "Refusing to commit a placeholder report."
             exit 1
           fi
       - name: Commit real matrix report to PR branch
         if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
           test -s reports/portal-switch-matrix.md
-          if grep -Eqi 'placeholder|not run|no browser report was produced' reports/portal-switch-matrix.md; then exit 1; fi
+          if grep -Eqi 'placeholder|no browser report was produced|not run' reports/portal-switch-matrix.md; then exit 1; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/portal-switch-matrix.md reports/portal-switch-matrix-raw.log reports-playwright-list.txt
-          if git diff --cached --quiet; then echo "Report is unchanged."; else git commit -m "test: record actual portal switch matrix output [skip ci]"; git push origin HEAD:${{ github.event.pull_request.head.ref || github.ref_name }}; fi
+          git add reports/portal-switch-matrix.md reports/portal-switch-matrix-list.log
+          if [ -f reports/portal-switch-matrix-raw.log ]; then git add reports/portal-switch-matrix-raw.log; fi
+          if git diff --cached --quiet; then echo "Report is unchanged."; else git commit -m "test: record actual portal switch matrix output [skip ci]"; git push origin HEAD:${{ github.ref_name }}; fi
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -126,7 +124,6 @@ jobs:
           name: portal-switch-matrix-diagnostics
           path: |
             reports/
-            reports-playwright-list.txt
             test-results/
             playwright-report/
           if-no-files-found: warn
