@@ -32,4 +32,6 @@ test("PCU registers use bounded one-time reads and an administrator-only manual 
   assert.match(source, /getDocs\(query\(collection\(db,base,"nodes"\),limit\(100\)\)\)/);
   assert.match(source, /if\(!isAdmin\|\|!user\?\.uid\)return/);
   assert.match(source, /onClick=\{refreshPcuRegisters\}/);
+  assert.match(source, /startAfter\(pageCursors\[key\]\)/);
+  assert.match(source, /onClick=\{loadNextPcuPage\}/);
 });
