@@ -5,8 +5,8 @@ import { verifyHealth } from "../scripts/verify-production-health.mjs";
 const good = () => new Response(JSON.stringify({
   ok: true,
   storageProvider: "Google Drive",
-  documentPathwayV2Enabled: true,
-  documentPathwayV2Mode: "all-users",
+  documentPathwayV2Enabled: false,
+  documentPathwayV2Mode: "disabled",
   documentPathwayV2CanaryCount: 0,
   commit: "new-commit",
 }), { status: 200, headers: { "content-type": "application/json" } });
@@ -51,12 +51,12 @@ test("fails only after the retry window is exhausted", async () => {
   assert.equal(calls, 4);
 });
 
-test("rejects canary mode or non-empty allowlist during the all-users production deployment", async () => {
+test("rejects canary mode or non-empty allowlist while the production pathway is disabled", async () => {
   let calls = 0;
   const enabledCanary = () => new Response(JSON.stringify({
     ok: true,
     storageProvider: "Google Drive",
-    documentPathwayV2Enabled: true,
+    documentPathwayV2Enabled: false,
     documentPathwayV2Mode: "canary",
     documentPathwayV2CanaryCount: 1,
     commit: "new-commit",
@@ -69,7 +69,7 @@ test("rejects canary mode or non-empty allowlist during the all-users production
     sleepImpl: async () => {},
     now: () => 0,
     onAttempt: () => {},
-  }), /Document V2 mode must be exactly all-users/);
+  }), /Document V2 mode must be exactly disabled/);
   assert.equal(calls, 1);
 });
 
@@ -86,6 +86,6 @@ test("prints observed and expected health values on every successful HTTP respon
   });
   assert.equal(result.commit, "new-commit");
   assert.equal(details.length, 1);
-  assert.match(details[0], /observed HTTP=200, commit=new-commit, V2=true, mode=all-users, canaryCount=0/);
-  assert.match(details[0], /expected commit=new-commit, V2=true, mode=all-users, canaryCount=0/);
+  assert.match(details[0], /observed HTTP=200, commit=new-commit, V2=false, mode=disabled, canaryCount=0/);
+  assert.match(details[0], /expected commit=new-commit, V2=false, mode=disabled, canaryCount=0/);
 });
