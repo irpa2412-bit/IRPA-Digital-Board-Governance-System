@@ -134,17 +134,15 @@ for (const account of accounts) {
       test(shard.name, async ({ page }) => {
         test.setTimeout(60000);
         const pageErrors = [];
-        const relevantServerFailures = [];
+        const networkResponses = [];
         page.on("pageerror", error => pageErrors.push(error.stack || error.message));
         page.on("console", message => {
-          if (message.type() === "error" && /IRPA_(?:WORKSPACE_STARTUP|PORTAL_OUTLET)_CRASH/.test(message.text())) {
-            pageErrors.push(message.text());
-          }
+          if (message.type() === "error") pageErrors.push(message.text());
         });
         page.on("response", response => {
-          const url = response.url();
-          if (response.status() >= 500 && /\/api\/(?:document-governance|document-lifecycle|admin-profile\/stamp-image)/i.test(url)) {
-            relevantServerFailures.push({ url, status: response.status(), statusText: response.statusText() });
+          const status = response.status();
+          if (status >= 400) {
+            networkResponses.push({ url: response.url(), status, statusText: response.statusText() });
           }
         });
 
@@ -210,8 +208,10 @@ for (const account of accounts) {
             }
           }
         }
-        expect(relevantServerFailures, "issuance/document API returned a server error").toEqual([]);
-        expect(pageErrors, "uncaught browser runtime errors during portal navigation").toEqual([]);
+        console.log("IRPA_PORTAL_NETWORK_RESPONSES " + JSON.stringify(networkResponses));
+        expect(networkResponses.filter(item => item.status === 401 || item.status >= 500),
+          "unauthorized or server-error responses during portal navigation").toEqual([]);
+        expect(pageErrors, "uncaught browser runtime and console errors during portal navigation").toEqual([]);
       });
     }
   });
