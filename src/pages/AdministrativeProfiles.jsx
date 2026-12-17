@@ -52,6 +52,7 @@ async function createAdministrativeProfileIfMissing(refDoc,profile){
 }
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
  const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false),[stampOriginalBlob,setStampOriginalBlob]=useState(null),[stampInkMode,setStampInkMode]=useState("light-blue"),[stampInkColor,setStampInkColor]=useState(DEFAULT_STAMP_INK),[stampInkDirty,setStampInkDirty]=useState(false),[stampSessionVerified,setStampSessionVerified]=useState(false);
+ const [approverEmployees,setApproverEmployees]=useState([]),[approverDelegations,setApproverDelegations]=useState([]),[approverHistory,setApproverHistory]=useState([]),[approverForm,setApproverForm]=useState({employeeUid:"",portal:"BOTH",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:""}),[approverEditId,setApproverEditId]=useState(""),[approverBusy,setApproverBusy]=useState(false),[approverError,setApproverError]=useState(""),[approverMessage,setApproverMessage]=useState(""),[approverAuthorisationVerified,setApproverAuthorisationVerified]=useState(false);
  const uid=auth.currentUser?.uid||user?.uid||"";
  useEffect(()=>{
   let active=true;
@@ -97,6 +98,32 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      throw error;
    }
  };
+ async function approverApi(method="GET",payload=null){
+  if(!auth.currentUser)throw new Error("Sign in again before managing approver authorisations.");
+  const token=await getIdToken(auth.currentUser);
+  let sessionId="";try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+  const response=await fetch(getGoogleDriveGatewayUrl()+"/api/admin-profile/approver-authorisations",{method,headers:{Authorization:"Bearer "+token,...(sessionId?{"x-irpa-access-session":sessionId}:{}),...(payload?{"Content-Type":"application/json"}:{})},body:payload?JSON.stringify(payload):undefined});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||"Approver authorisation request failed.");
+  return result;
+ }
+ async function loadApproverAuthorisations(){
+  try{const result=await approverApi("GET");setApproverEmployees(result.employees||[]);setApproverDelegations(result.delegations||[]);setApproverHistory(result.history||[]);setApproverAuthorisationVerified(true);setApproverError("");}
+  catch(error){setApproverAuthorisationVerified(false);setApproverError(error?.message||"Unable to load approver authorisations.");}
+ }
+ useEffect(()=>{if(isExecutive&&stampSessionVerified)loadApproverAuthorisations();else{setApproverAuthorisationVerified(false);setApproverEmployees([]);setApproverDelegations([]);setApproverHistory([]);}},[isExecutive,stampSessionVerified,uid]);
+ async function saveApproverAuthorisation(e){
+  e.preventDefault();setApproverBusy(true);setApproverError("");setApproverMessage("");
+  try{const result=await approverApi("POST",{action:approverEditId?"edit":"grant",recordId:approverEditId||undefined,...approverForm});setApproverMessage(approverEditId?"Delegation updated.":"Delegation granted.");setApproverEditId("");setApproverForm(old=>({...old,employeeUid:""}));await loadApproverAuthorisations();}
+  catch(error){setApproverError(error?.message||"Unable to save delegation.");}
+  finally{setApproverBusy(false);}
+ }
+ async function changeApproverDelegation(recordId,action){
+  setApproverBusy(true);setApproverError("");setApproverMessage("");
+  try{await approverApi("POST",{action,recordId});setApproverMessage(action==="revoke"?"Delegation revoked immediately.":"Delegation ended immediately.");await loadApproverAuthorisations();}
+  catch(error){setApproverError(error?.message||"Unable to update delegation.");}
+  finally{setApproverBusy(false);}
+ }
  async function renderStampPreview(blob,mode=stampInkMode,color=stampInkColor){
    const bitmap=await createImageBitmap(blob);
    const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
@@ -288,6 +315,21 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    {stampPreview&&<div style={{marginTop:14}}><img src={stampPreview} alt="Stored Executive Director stamp" style={{display:"block",maxWidth:260,maxHeight:160,objectFit:"contain",border:"1px solid var(--border-color, #ccc)",padding:8,borderRadius:8}}/></div>}
    {stampError&&<div className="error-message action-feedback" role="alert">{stampError}</div>}{stampMessage&&<div className="success-message action-feedback" role="status">{stampMessage}</div>}
   </div>}
+  {isExecutive&&stampSessionVerified&&approverAuthorisationVerified&&<section className="panel" aria-labelledby="approver-authorisation-heading" style={{minWidth:0,overflowWrap:"anywhere"}}>
+   <div className="panel-header"><div><h2 id="approver-authorisation-heading">Approver Authorisation</h2><span>Executive Director-controlled delegations sourced from the Employee Register. Eligibility is rechecked by the Gateway on every request.</span></div></div>
+   <form onSubmit={saveApproverAuthorisation} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,220px),1fr))",gap:12,minWidth:0}}>
+    <div className="form-field"><label htmlFor="approver-employee">Eligible employee</label><select id="approver-employee" required value={approverForm.employeeUid} onChange={e=>setApproverForm(old=>({...old,employeeUid:e.target.value}))}><option value="">Select from Employee Register</option>{approverEmployees.map(person=><option key={person.uid} value={person.uid}>{person.name} · {person.position}</option>)}</select></div>
+    <div className="form-field"><label htmlFor="approver-scope">Portal scope</label><select id="approver-scope" value={approverForm.portal} onChange={e=>setApproverForm(old=>({...old,portal:e.target.value}))}><option value="DOCUMENTS">Documents</option><option value="FINANCE">Finance</option><option value="BOTH">Documents and Finance</option></select></div>
+    <div className="form-field"><label htmlFor="approver-doctype">Document type</label><select id="approver-doctype" value={approverForm.docTypes[0]||""} onChange={e=>setApproverForm(old=>({...old,docTypes:[e.target.value]}))}><option value="PAYMENT_VOUCHER">Payment Voucher</option><option value="INVOICE">Invoice</option><option value="CASH_RECEIPT">Cash Receipt</option><option value="PURCHASE_ORDER">Purchase Order</option><option value="PROCUREMENT_REQUEST">Procurement Request</option><option value="REQUEST_FOR_QUOTATION">Request for Quotation</option><option value="EXPENSE_CLAIM_TRAVEL_AUTHORISATION">Expense Claim / Travel Authorisation</option><option value="PETTY_CASH_IMPREST_VOUCHER">Petty Cash Imprest Voucher</option><option value="DONOR_INVOICE_FUND_REQUEST">Donor Invoice / Fund Request</option></select></div>
+    <div className="form-field"><label htmlFor="approver-start">Start date</label><input id="approver-start" type="date" required value={approverForm.effectiveFrom} onChange={e=>setApproverForm(old=>({...old,effectiveFrom:e.target.value}))}/></div>
+    <div className="form-field"><label htmlFor="approver-end">End date</label><input id="approver-end" type="date" required value={approverForm.effectiveTo} onChange={e=>setApproverForm(old=>({...old,effectiveTo:e.target.value}))}/></div>
+    <div className="form-field" style={{display:"flex",alignItems:"end",gap:8,flexWrap:"wrap"}}><button type="submit" disabled={approverBusy||!approverForm.employeeUid||!approverForm.effectiveTo}>{approverBusy?"Saving…":approverEditId?"Save changes":"Grant authorisation"}</button>{approverEditId&&<button type="button" className="secondary-button" onClick={()=>{setApproverEditId("");setApproverForm({employeeUid:"",portal:"BOTH",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:""});}}>Cancel edit</button>}</div>
+   </form>
+   {approverError&&<div className="error-message action-feedback" role="alert">{approverError}</div>}{approverMessage&&<div className="success-message action-feedback" role="status">{approverMessage}</div>}
+   <h3>Current delegations</h3>
+   {approverDelegations.length===0?<p>No active delegation records.</p>:<div style={{display:"grid",gap:10,minWidth:0}}>{approverDelegations.map(item=><article key={item.id} style={{border:"1px solid var(--border-color, #cbd5e1)",borderRadius:10,padding:12,minWidth:0,overflowWrap:"anywhere"}}><strong>{item.employeeName||item.employeeUid}</strong><div>{item.portal} · {(item.docTypes||[]).join(", ")}</div><div>{String(item.effectiveFrom||"").slice(0,10)} to {String(item.effectiveTo||"").slice(0,10)}</div>{!item.eligible&&<p role="alert" style={{color:"var(--danger, #b91c1c)"}}>Employee is no longer eligible. Reassign this delegation.</p>}<div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:8}}><button type="button" className="secondary-button" disabled={approverBusy} onClick={()=>{setApproverEditId(item.id);setApproverForm({employeeUid:item.eligible?item.employeeUid:"",portal:item.portal,docTypes:item.docTypes||[],effectiveFrom:String(item.effectiveFrom).slice(0,10),effectiveTo:String(item.effectiveTo).slice(0,10)});}}>Edit / Reassign</button><button type="button" className="secondary-button" disabled={approverBusy} onClick={()=>changeApproverDelegation(item.id,"end")}>End early</button><button type="button" className="secondary-button" disabled={approverBusy} onClick={()=>changeApproverDelegation(item.id,"revoke")}>Revoke</button></div></article>)}</div>}
+   <h3>Authorisation history</h3>{approverHistory.length===0?<p>No authorisation changes recorded.</p>:<ul style={{paddingInlineStart:20,overflowWrap:"anywhere"}}>{approverHistory.map((item,i)=><li key={item.id||i}>{item.action} · approver {item.approverUid} · {item.portal} · {(item.docTypes||[]).join(", ")} · {String(item.createdAt||"")}</li>)}</ul>}
+  </section>}
   <div className="panel"><div className="panel-header"><div><h2>Administrative record directory</h2><span>Profile owners are excluded from their own administrative records and archives.</span></div></div>
    <div className="form-grid"><div className="form-field"><label>Record category</label><select value={selectedType} onChange={e=>{setSelectedType(e.target.value);setSelectedRecord("");setSelectedProfile(null);setDocuments([])}}><option value="EMPLOYEE" disabled={!canEmployee}>Employee HR records</option><option value="BOARD_MEMBER" disabled={!canBoard}>Board Member records</option></select></div><div className="form-field"><label>Search register</label><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Name, number, designation or email"/></div><div className="form-field"><label>Individual</label><select value={selectedRecord} onChange={e=>{setSelectedRecord(e.target.value);const r=availableRecords.find(x=>x.id===e.target.value);if(r)chooseRecord(r)}}><option value="">Select a person</option>{availableRecords.map(r=><option key={r.id} value={r.id}>{clean(r.name)||"Unnamed"} · {clean(selectedType==="EMPLOYEE"?r.employeeNumber:r.memberNumber)||r.id} · {clean(r.role||r.boardPosition)}</option>)}</select></div></div>
    {selectedProfile&&<div className="auth-message" style={{marginTop:12}}><strong>{selectedProfile.recordType==="BOARD_MEMBER"?"BOARD MEMBER ARCHIVE":"EMPLOYEE HR ARCHIVE"}</strong><span style={{display:"block"}}>Registered Firebase UID: <strong>{selectedProfile.subjectUid||"UID NOT VERIFIED"}</strong></span><span style={{display:"block"}}>Records custodian: {selectedProfile.custodian}. Archive status: {selectedProfile.archiveStatus||"Not yet provisioned"}.</span></div>}

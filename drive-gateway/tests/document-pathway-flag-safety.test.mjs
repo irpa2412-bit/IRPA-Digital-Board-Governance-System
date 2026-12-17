@@ -97,7 +97,7 @@ test("fixture checks require the exact expected mode and UID count for their rel
   const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
   const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
   assert.match(canaryWorkflow, /id: fixture[\s\S]*?if: steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.canary_count == '1'/);
-  assert.match(noSecretSync, /id: document-fixture-canary[\s\S]*?if: [^\n]*steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.document_pathway_v2_mode == 'all-users' && steps\.health\.outputs\.canary_count == '0'/);
+  assert.match(noSecretSync, /id: document-fixture-canary[\s\S]*?if: steps\.preflight\.outputs\.already_deployed != 'true' && steps\.recheck\.outputs\.already_deployed != 'true' && steps\.health\.outcome == 'success' && steps\.health\.outputs\.document_pathway_v2 == 'true' && steps\.health\.outputs\.document_pathway_v2_mode == 'all-users' && steps\.health\.outputs\.canary_count == '0'/);
   assert.match(noSecretSync, /Five category refusals|restricted-administrative/);
   assert.doesNotMatch(noSecretSync, /shared-documents\/send-to-signature/);
 });
