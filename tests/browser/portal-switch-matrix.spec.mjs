@@ -55,7 +55,9 @@ test("capture every visible portal transition and five rapid switches", async ({
       };
       if(!labels.length && account!=="No-role") failures.push({account,from:"gateway",to:"portal list",error:"No visible portal navigation",route:"/",status:"DOM"});
       for(const from of labels){
+        const sourceErrorStart=errors.length;
         if(!await select(from)){failures.push({account,from,to:from,error:"Source portal not selectable",route:"/",status:"DOM"});continue;}
+        for(const e of errors.slice(sourceErrorStart))failures.push({account,from:"gateway",to:from,error:e.message,route:e.route||page.url(),status:e.status||e.kind});
         for(const to of labels){
           if(to===from)continue;
           const start=errors.length;
@@ -66,7 +68,7 @@ test("capture every visible portal transition and five rapid switches", async ({
             const blank=await page.locator(".content-area").innerText().catch(()=>"");
             if(!ok||!outlet||!heading||!blank.trim()) failures.push({account,from,to,error:"Portal transition failed or rendered blank outlet",route:page.url(),status:"DOM"});
             for(const e of errors.slice(start)) failures.push({account,from,to,error:e.message,route:e.route||page.url(),status:e.status||e.kind});
-          }catch(e){failures.push({account,from,to,error:e.stack||e.message,route:page.url(),status:"exception"});}
+          }catch(e){failures.push({account,from,to,error:e.stack||e.message,route:page.url(),status:"exception"});for(const item of errors.slice(start))failures.push({account,from,to,error:item.message,route:item.route||page.url(),status:item.status||item.kind});}
         }
       }
       if (account === "Executive Director" || account === "Dual-role") {
