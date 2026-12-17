@@ -1,0 +1,82 @@
+name: Portal Switch Crash Matrix
+on:
+  push:
+    branches: [fix/portal-switch-crash-20261217]
+    paths:
+      - "tests/browser/portal-switch-matrix.spec.mjs"
+      - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "src/App.jsx"
+      - "src/firebase/data.js"
+      - ".github/workflows/portal-switch-crash-matrix.yml"
+permissions:
+  contents: write
+concurrency:
+  group: portal-switch-matrix-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  portal-switch-matrix:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      GCLOUD_PROJECT: demo-irpa-dgbs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+      - run: npm ci --prefix functions --omit=dev --no-audit --no-fund
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save --package-lock=false @playwright/test@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Run isolated authenticated portal matrix
+        if: ${{ !cancelled() }}
+        run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1"
+      - name: Ensure a report exists
+        if: always()
+        run: |
+          mkdir -p reports
+          test -f reports/portal-switch-matrix.md || printf '# Portal-switch matrix\n\nWorkflow failed before the browser report was generated. See the preceding job steps.\n' > reports/portal-switch-matrix.md
+      - name: Commit matrix report to this branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/portal-switch-matrix.md reports/portal-switch-matrix.json
+          if git diff --cached --quiet; then
+            echo "No report changes to commit."
+          else
+            git commit -m "test: record portal switch matrix results [skip ci]"
+            git push origin HEAD:${{ github.ref_name }}
+          fi
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: portal-switch-matrix-diagnostics
+          path: |
+            reports/portal-switch-matrix.*
+            test-results/
+            playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
