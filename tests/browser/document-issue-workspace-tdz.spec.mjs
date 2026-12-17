@@ -1,0 +1,108 @@
+import { test, expect } from "@playwright/test";
+import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
+
+const fixture = {
+  email: "irpa-startup-director@example.test",
+  password: "FixtureOnly-Authority-2026!"
+};
+const issued = [];
+const pdfBytes = Buffer.from("%PDF-1.4\nIRPA isolated fixture PDF\n%%EOF", "utf8");
+
+async function signInAsExecutiveDirector(page) {
+  await mockAccessAuthoritySession(page);
+  await page.addInitScript(() => {
+    sessionStorage.setItem("irpaDataEnvironment", "TRIAL");
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await page.locator('.auth-card input[type="email"]').fill(fixture.email);
+  await page.locator('.auth-card input[type="password"]').fill(fixture.password);
+  await page.getByRole("button", { name: "Sign In Securely" }).click();
+  const gate = page.locator(".authority-capacity-gate");
+  await expect(gate).toBeVisible({ timeout: 45000 });
+  await gate.getByRole("radio", { name: /Executive Director/ }).click();
+  await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
+  await expect(gate).toHaveCount(0);
+  await page.locator(".sidebar").getByRole("button", { name: /Finance Portal|Finance Portfolio/ }).first().click();
+  await expect(page.locator(".topbar h2")).toContainText(/Finance/, { timeout: 30000 });
+  await expect(page.getByRole("heading", { name: "Issue an IRPA Document" })).toBeVisible({ timeout: 30000 });
+}
+
+async function mockDocumentGateway(page) {
+  await page.route("**/health", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ ok: true, documentIssuanceModuleEnabled: true, documentGovernanceEnforced: false })
+  }));
+  await page.route("**/api/document-governance/my-tasks", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, tasks: [] })
+  }));
+  await page.route("**/api/document-lifecycle/issue", async route => {
+    const body = route.request().postDataJSON();
+    const record = {
+      documentId: "fixture-" + body.documentType.toLowerCase(),
+      reference: "IRPA-" + (body.documentType === "INVOICE" ? "INV" : "CR") + "-2026-000001",
+      verificationUrl: "https://verify.example.test/fixture",
+      issuedAt: "2026-12-17T08:00:00.000Z",
+      status: "PENDING"
+    };
+    issued.push({ type: body.documentType, fields: body.fields, record });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, ...record }) });
+  });
+  await page.route("**/api/document-lifecycle/attach-issued-pdf", async route => {
+    const body = route.request().postDataJSON();
+    const bytes = Buffer.from(body.base64 || "", "base64");
+    expect(bytes.subarray(0, 4).toString("utf8")).toBe("%PDF");
+    await route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({ ok: true, fileId: "fixture-pdf-file", officialStampApplied: true, issuanceStatus: "ISSUED" })
+    });
+  });
+  await page.route("**/api/document-lifecycle/download", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      ok: true, base64: pdfBytes.toString("base64"), contentType: "application/pdf",
+      fileName: "fixture-issued-document.pdf"
+    })
+  }));
+}
+
+test("Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs", async ({ page }) => {
+  await mockDocumentGateway(page);
+  await signInAsExecutiveDirector(page);
+
+  const form = page.locator("form");
+  await form.locator("select").first().selectOption("INVOICE");
+  await expect(form.getByLabel("Agreed funding claim amount")).toBeVisible();
+  await form.getByLabel("Grantor / Funding Institution").fill("Fixture Funder");
+  await form.getByLabel("Grantor Address").fill("Fixture Address");
+  await form.getByLabel("Grant / Funding Agreement Reference").fill("FIXTURE-GRANT-001");
+  await form.getByLabel("Funding Agreement Date").fill("2026-12-01");
+  await form.getByLabel("Project").fill("Fixture Project");
+  await form.getByLabel("Funding Period").fill("2026");
+  await form.getByLabel("Agreed funding claim amount").fill("1250");
+  await expect(page.getByText(/one thousand two hundred fifty Tanzanian shillings only/i)).toBeVisible();
+  await form.getByLabel("Agreed funding claim amount").fill("1250.50");
+  await form.getByLabel("Currency").selectOption("USD");
+  await form.getByLabel("Funding Milestone").fill("Fixture milestone");
+  await form.getByLabel("Payment Due Date").fill("2027-01-15");
+  const invoiceDownload = page.waitForEvent("download");
+  await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
+  await invoiceDownload;
+  await expect(page.getByText(/Document issued, PDF archived/)).toBeVisible({ timeout: 30000 });
+
+  await form.locator("select").first().selectOption("CASH_RECEIPT");
+  await expect(form.getByLabel("Payer")).toBeVisible();
+  await form.getByLabel("Payer").fill("Fixture Payer");
+  await form.getByLabel("Amount").fill("500");
+  await form.getByLabel("Payment Method").fill("Bank transfer");
+  await form.getByLabel("Source Reference").fill("FIXTURE-RECEIPT-001");
+  const receiptDownload = page.waitForEvent("download");
+  await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
+  await receiptDownload;
+  await expect(page.getByText(/Gateway official stamp verified and applied/)).toBeVisible({ timeout: 30000 });
+
+  expect(issued.map(item => item.type)).toEqual(["INVOICE", "CASH_RECEIPT"]);
+  expect(issued[0].fields.currency).toBe("USD");
+  expect(issued[1].fields.payer).toBe("Fixture Payer");
+});
