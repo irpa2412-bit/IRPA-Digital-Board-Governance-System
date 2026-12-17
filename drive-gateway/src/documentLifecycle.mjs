@@ -265,7 +265,7 @@ export function createDocumentLifecycleRouter(deps) {
       const legacyAuthority=type==="PURCHASE_ORDER"?purchaseOrderReleaseAllowed(identity,authoritySession):documentIssueAllowed(identity,authoritySession,type);
       const initiatorAuthority=legacyAuthority?{allowed:false}:await canInitiate({portal,docType:type,employeeId:identity.uid,deps:{getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,getFirestoreDocumentsByField:deps.getFirestoreDocumentsByField,firestoreDocumentToPlain:deps.firestoreDocumentToPlain},env});
       if(!legacyAuthority&&!initiatorAuthority.allowed){
-        return deps.json({ok:false,error:"The active IRPA profile or ED-granted Initiator authority does not permit issuing this document type.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
+        return deps.json({ok:false,error:"The selected access authority or ED-granted Initiator authority does not permit issuing this document type.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       }
       if(type==="DOCUMENT_REGISTER"||spec.registration===false)return deps.json({ok:false,error:"The Document Register is a read-only register, not an issuable document type.",code:"DOCUMENT_REGISTER_NOT_ISSUABLE"},400,deps.corsHeaders(request));
       let governanceRequest=null;
