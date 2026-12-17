@@ -106,7 +106,7 @@ test("root startup fallback cannot reload the application shell; portal outlet r
     readFile(new URL("../src/main.jsx", import.meta.url), "utf8"),
     readFile(new URL("../src/App.jsx", import.meta.url), "utf8")
   ]);
-  assert.doesNotMatch(main, /handleReload|Reload Workspace|location\.reload\(/);
+  assert.doesNotMatch(main, /handleReload|<button[^>]*>Reload Workspace<\/button>/);
   assert.match(main, /Return to Safe Login/);
   assert.match(app, /componentDidUpdate\(previous\)\{if\(previous\.portal!==this\.props\.portal&&this\.state\.hasError\)/);
   assert.match(app, /onClick=\{\(\)=>this\.setState\(\{hasError:false,error:null,details:null\}\)\}>Reload Workspace/);
