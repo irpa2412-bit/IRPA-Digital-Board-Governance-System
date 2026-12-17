@@ -32,7 +32,7 @@ jobs:
           mkdir -p worker-tail
           echo "Tail started at $(date -u +%Y-%m-%dT%H:%M:%SZ); duration=60s; worker=irpa-google-drive-gateway" | tee worker-tail/session.txt
           set +e
-          timeout --signal=INT --kill-after=10s 60s npx --yes wrangler@4 tail irpa-google-drive-gateway --format json --sampling-rate 1 2>&1 | tee worker-tail/production-gateway-tail.jsonl
+          timeout --signal=INT --kill-after=10s 60s npx --yes wrangler@4 tail irpa-google-drive-gateway --format json --sampling-rate 0.99 2>&1 | tee worker-tail/production-gateway-tail.jsonl
           status=${PIPESTATUS[0]}
           set -e
           echo "Tail process exit=$status; ended at $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a worker-tail/session.txt
