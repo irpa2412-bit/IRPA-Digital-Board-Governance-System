@@ -15,9 +15,9 @@ function resolveRecordOrigin(value){
  if(explicit==="TRIAL"||explicit==="PRODUCTION")return explicit;
  try{return window.sessionStorage.getItem("irpaDataEnvironment")==="TRIAL"?"TRIAL":"PRODUCTION"}catch{return "PRODUCTION"}
 }
-async function post(path,payload={}){if(!auth.currentUser)throw new Error("Authentication is required.");const token=await getIdToken(auth.currentUser);let accessSession="";try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}const response=await fetch(getGatewayUrl()+path,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(accessSession?{"x-irpa-access-session":accessSession}:{})},body:JSON.stringify(payload)});const data=await response.json().catch(()=>({}));if(!response.ok||data.ok===false)throw new Error(data.error||"Document lifecycle gateway request failed.");return data;}
+async function post(path,payload={},options={}){if(!auth.currentUser)throw new Error("Authentication is required.");const token=await getIdToken(auth.currentUser);let accessSession="";try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}const response=await fetch(getGatewayUrl()+path,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(accessSession?{"x-irpa-access-session":accessSession}:{})},body:JSON.stringify(payload),signal:options.signal});const data=await response.json().catch(()=>({}));if(!response.ok||data.ok===false)throw new Error(data.error||"Document lifecycle gateway request failed.");return data;}
 function base64(bytes){let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));return btoa(binary);}
-export async function listLifecycleDocuments(){return post("/api/document-lifecycle/list",{});}
+export async function listLifecycleDocuments({signal}={}){return post("/api/document-lifecycle/list",{}, {signal});}
 export async function getLifecycleDocument(documentId){return post("/api/document-lifecycle/get",{documentId});}
 export async function uploadLifecycleDocument({file,contentType:requestedContentType,title,documentType,archiveCategory,classification,version="1.0",recordOrigin,parentDocumentId}={}){if(!file)throw new Error("Select a document file.");const bytes=new Uint8Array(await file.arrayBuffer());const contentType=requestedContentType||file.type||"application/octet-stream";return post("/api/document-lifecycle/upload",{fileName:file.name,contentType,base64:base64(bytes),title,documentType,archiveCategory,classification,version,recordOrigin:resolveRecordOrigin(recordOrigin),parentDocumentId:parentDocumentId||undefined});}
 export async function downloadLifecycleDocument(documentId,fileId){const result=await post("/api/document-lifecycle/download",{documentId,fileId});const binary=atob(result.base64||"");const bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return{...result,bytes};}
@@ -30,7 +30,7 @@ export async function hideLifecyclePdfFromProfile(documentId){return post("/api/
 
 
 
-async function getGovernance(path){
+async function getGovernance(path,{signal}={}){
  if(!auth.currentUser)throw new Error("Authentication is required.");
  const token=await getIdToken(auth.currentUser);let accessSession="";
  try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
