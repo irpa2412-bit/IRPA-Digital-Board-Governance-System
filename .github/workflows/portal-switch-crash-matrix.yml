@@ -68,21 +68,33 @@ jobs:
           git fetch origin main
           cp src/App.jsx "$RUNNER_TEMP/App.fixed.jsx"
           cp src/firebase/data.js "$RUNNER_TEMP/data.fixed.js"
+          cp src/documents/IrpaDocumentIssueWorkspace.jsx "$RUNNER_TEMP/issue.fixed.jsx"
+          cp src/pages/DocumentLifecycleModule.jsx "$RUNNER_TEMP/documents.fixed.jsx"
+          cp src/pages/ProcurementPortal.jsx "$RUNNER_TEMP/procurement.fixed.jsx"
+          cp src/pages/FinancePortfolio.jsx "$RUNNER_TEMP/finance.fixed.jsx"
           git show origin/main:src/App.jsx > src/App.jsx
           git show origin/main:src/firebase/data.js > src/firebase/data.js
+          git show origin/main:src/documents/IrpaDocumentIssueWorkspace.jsx > src/documents/IrpaDocumentIssueWorkspace.jsx
+          git show origin/main:src/pages/DocumentLifecycleModule.jsx > src/pages/DocumentLifecycleModule.jsx
+          git show origin/main:src/pages/ProcurementPortal.jsx > src/pages/ProcurementPortal.jsx
+          git show origin/main:src/pages/FinancePortfolio.jsx > src/pages/FinancePortfolio.jsx
           set +e
-          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1"
+          PORTAL_MATRIX_PHASE=before npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1"
           baseline_status=$?
           set -e
           cp "$RUNNER_TEMP/App.fixed.jsx" src/App.jsx
           cp "$RUNNER_TEMP/data.fixed.js" src/firebase/data.js
+          cp "$RUNNER_TEMP/issue.fixed.jsx" src/documents/IrpaDocumentIssueWorkspace.jsx
+          cp "$RUNNER_TEMP/documents.fixed.jsx" src/pages/DocumentLifecycleModule.jsx
+          cp "$RUNNER_TEMP/procurement.fixed.jsx" src/pages/ProcurementPortal.jsx
+          cp "$RUNNER_TEMP/finance.fixed.jsx" src/pages/FinancePortfolio.jsx
           test -f reports/portal-switch-matrix.md || printf '# Portal-switch baseline matrix\n\nNo browser report was produced. Inspect the baseline job output.\n' > reports/portal-switch-matrix.md
           cp reports/portal-switch-matrix.md reports/portal-switch-matrix-before.md
           if test -f reports/portal-switch-matrix.json; then cp reports/portal-switch-matrix.json reports/portal-switch-matrix-before.json; else printf '{"failures":[{"error":"baseline did not produce a JSON report"}]}' > reports/portal-switch-matrix-before.json; fi
           echo "Baseline matrix exit code: $baseline_status"
       - name: Run repaired authenticated portal matrix
         if: ${{ !cancelled() }}
-        run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1"
+        run: PORTAL_MATRIX_PHASE=after npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1"
       - name: Ensure a report exists
         if: always()
         run: |
