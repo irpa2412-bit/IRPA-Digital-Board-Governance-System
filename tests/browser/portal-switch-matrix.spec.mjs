@@ -77,4 +77,5 @@ test("capture every visible portal transition and five rapid switches", async ({
   const lines=["# Portal-switch matrix","","- Environment: isolated Firebase Auth and Firestore emulators; no production data.","- Failure count: "+failures.length,"","## Coverage",...coverage.map(x=>"- **"+x.account+"**: "+(x.portals.join(", ")||"No visible portals")),"","## Failures",...(failures.length?failures.map((x,i)=>(i+1)+". **"+x.account+"** | "+x.from+" → "+x.to+" | "+String(x.error).replace(/\n/g," ").slice(0,1000)+" | route: "+x.route+" | status: "+x.status):["0 failures."]),""] ;
   fs.writeFileSync("reports/portal-switch-matrix.md",lines.join("\n"));
   fs.writeFileSync("reports/portal-switch-matrix.json",JSON.stringify({failures,coverage},null,2)+"\n");
+  if(failures.length) throw new Error("Portal-switch matrix recorded "+failures.length+" failure(s); see reports/portal-switch-matrix.md");
 });
