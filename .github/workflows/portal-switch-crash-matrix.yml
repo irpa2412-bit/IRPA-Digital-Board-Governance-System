@@ -11,6 +11,8 @@ on:
       - "src/pages/DocumentLifecycleModule.jsx"
       - "src/pages/ProcurementPortal.jsx"
       - "src/pages/FinancePortfolio.jsx"
+      - "src/components/DocumentRetrievalAccessPoint.jsx"
+      - "src/firebase/documentLifecycle.js"
       - "tests/irpa-document-workspace-initialization.test.mjs"
       - "tests/portal-switch-crash-hardening.test.mjs"
       - ".github/workflows/portal-switch-crash-matrix.yml"
