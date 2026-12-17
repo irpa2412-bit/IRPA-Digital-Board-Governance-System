@@ -685,9 +685,10 @@ export function createDocumentLifecycleRouter(deps) {
       const access=canRead(identity,document);if(!access.allowed)return deps.json({ok:false,error:access.reason},403,deps.corsHeaders(request));
       if(typeof deps.storageReferences==="function"){
         const storage=await deps.storageReferences(env);
-        let reference=storage.normalize(document.storageReference);
-        if(!reference&&document.fileId)reference={provider:"drive",fileId:String(document.fileId)};
-        if(!reference&&document.primaryStorageId){
+        const workbookRequested=Boolean(suppliedFileId&&suppliedFileId===cleanId(document.workbookFileId));
+        let reference=workbookRequested?{provider:"drive",fileId:String(document.workbookFileId)}:storage.normalize(document.storageReference);
+        if(!reference&&!workbookRequested&&document.fileId)reference={provider:"drive",fileId:String(document.fileId)};
+        if(!reference&&!workbookRequested&&document.primaryStorageId){
           const provider=document.storageProvider||(storage.hasR2?"r2":"drive");
           reference=provider==="r2"?{provider:"r2",primaryStorageId:String(document.primaryStorageId)}:{provider:"drive",fileId:String(document.primaryStorageId)};
         }
@@ -705,18 +706,19 @@ export function createDocumentLifecycleRouter(deps) {
         }
         const bytes=await storage.read(reference);
         if(!bytes)return deps.json({ok:false,error:"The registered document file was not found in its storage provider."},404,deps.corsHeaders(request));
-        const actualHash=await storage.hash(bytes);
-        if(document.sha256&&actualHash!==document.sha256)return deps.json({ok:false,error:"Document integrity verification failed."},409,deps.corsHeaders(request));
+        const actualHash=await storage.hash(bytes),expectedHash=workbookRequested?document.workbookSha256:document.sha256;
+        if(expectedHash&&actualHash!==expectedHash)return deps.json({ok:false,error:"Document integrity verification failed."},409,deps.corsHeaders(request));
         let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));
         return deps.json({
           ok:true,fileId:reference.provider==="drive"?reference.fileId:null,
           primaryStorageId:reference.provider==="r2"?reference.primaryStorageId:null,
-          storageReference:reference,fileName:metadata?.name||document.fileName||documentId+".pdf",
-          contentType:metadata?.mimeType||document.contentType||"application/pdf",
+          storageReference:reference,fileName:metadata?.name||(workbookRequested?document.workbookFileName:document.fileName)||documentId+(workbookRequested?".xlsx":".pdf"),
+          contentType:metadata?.mimeType||(workbookRequested?document.workbookContentType:document.contentType)||"application/pdf",
           base64:btoa(binary),sha256:actualHash
         },200,deps.corsHeaders(request));
       }
-      if(!suppliedFileId||suppliedFileId!==cleanId(document.fileId))return deps.json({ok:false,error:"The supplied Drive file does not match the controlled document record."},409,deps.corsHeaders(request));
+      const workbookRequested=Boolean(suppliedFileId&&suppliedFileId===cleanId(document.workbookFileId));
+      if(!suppliedFileId||(!workbookRequested&&suppliedFileId!==cleanId(document.fileId)))return deps.json({ok:false,error:"The supplied Drive file does not match the controlled document record."},409,deps.corsHeaders(request));
       const accessToken=await deps.getDriveAccessToken(env);
       const metadata=await deps.driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(suppliedFileId)+"?fields=id,name,mimeType,size,description,trashed");
       const description=JSON.parse(metadata.description||"{}");
@@ -725,7 +727,8 @@ export function createDocumentLifecycleRouter(deps) {
       if(!media.ok)throw new Error("Google Drive download failed.");
       const bytes=new Uint8Array(await media.arrayBuffer());
       const actualHash=await sha256(bytes);
-      if(document.sha256&&actualHash!==document.sha256)return deps.json({ok:false,error:"Document integrity verification failed."},409,deps.corsHeaders(request));
+      const expectedHash=workbookRequested?document.workbookSha256:document.sha256;
+      if(expectedHash&&actualHash!==expectedHash)return deps.json({ok:false,error:"Document integrity verification failed."},409,deps.corsHeaders(request));
       let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));return deps.json({ok:true,fileId:suppliedFileId,fileName:metadata.name,contentType:metadata.mimeType,base64:btoa(binary),sha256:actualHash},200,deps.corsHeaders(request));
     }
 
