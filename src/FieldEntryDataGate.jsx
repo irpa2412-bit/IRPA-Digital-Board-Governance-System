@@ -142,14 +142,15 @@ export default function FieldEntryDataGate({portal}){
   useEffect(()=>{
     if(!field){setActualDataAccessLoading(false);return;}
     let current=true;
+    const controller=new AbortController();
     setActualDataAccessLoading(true);
-    getActualDataAccessStatus().then(status=>{
+    getActualDataAccessStatus({signal:controller.signal}).then(status=>{
       if(current){setActualDataAccessOpen(status?.enabled===true);try{window.sessionStorage.setItem("irpaActualDataAccessOpen",status?.enabled===true?"true":"false")}catch{}}
-    }).catch(()=>{
+    }).catch(error=>{
       // Fail closed: a missing/unavailable gate status never enables actual-data entry.
-      if(current){setActualDataAccessOpen(false);try{window.sessionStorage.setItem("irpaActualDataAccessOpen","false");window.sessionStorage.setItem("irpaActualDataAccessVerified","false")}catch{}}
+      if(current&&error?.name!=="AbortError"){setActualDataAccessOpen(false);try{window.sessionStorage.setItem("irpaActualDataAccessOpen","false");window.sessionStorage.setItem("irpaActualDataAccessVerified","false")}catch{}}
     }).finally(()=>{if(current)setActualDataAccessLoading(false)});
-    return()=>{current=false};
+    return()=>{current=false;controller.abort()};
   },[field?.portal]);
 
   const previousPortalRef=useRef(currentPortal);
