@@ -152,14 +152,14 @@ export function createDocumentGovernanceRouter(deps){
     let selectedOfficer=null;
     if(selectedOfficerUid){
      const allowed=await documentAuthoriserCandidates(clean(body.documentType),env,deps,actor.uid);
-     const match=allowed.find(candidate=>candidate.uid===selectedOfficerUid);
+     const match=allowed.find(candidate=>candidate.uid===selectedOfficerUid&&candidate.selectable!==false);
      if(!match)fail(403,"The selected officer is not an eligible authoriser for this document type.","INVALID_DOCUMENT_AUTHORISER");
      selectedOfficer=match;
     }
     let selectedDirector=null;
     if(edRole(actor.authorityRole)&&!selectedOfficer){
      const candidates=await documentAuthoriserCandidates(requestedType,env,deps,actor.uid);
-     selectedDirector=candidates[0]||null;
+     selectedDirector=candidates.find(candidate=>candidate.selectable!==false)||null;
      if(!selectedDirector)fail(409,"No eligible active authorising officer other than the requester is available for this document type.","ED_REQUEST_NO_ELIGIBLE_DIRECTOR");
     }
     const record=createDocumentRequest({id:testRunId?"DOC-GOV-CANARY-"+testRunId+"-"+crypto.randomUUID():crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{},clock:routeClock(deps)});
@@ -229,7 +229,7 @@ export function createDocumentGovernanceRouter(deps){
    }
    if(action==="assign"&&request.method==="POST"){
     const eligibleCandidates=await documentAuthoriserCandidates(record.type,env,deps,record.requesterUid);
-    const candidate=eligibleCandidates.find(item=>item.uid===clean(body.assigneeUid));
+    const candidate=eligibleCandidates.find(item=>item.uid===clean(body.assigneeUid)&&item.selectable!==false);
     if(!candidate)fail(403,"The selected assignee is not an eligible authorising officer for this document type.","INVALID_ASSIGNEE");
     
     const next=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:actor.claims.firebaseClaims?.admin||edRole(actor.authorityRole)||actor.uid===record.requesterUid},assignee:{...candidate,authorised:true},clock:routeClock(deps)});
@@ -264,7 +264,7 @@ export function createDocumentGovernanceRouter(deps){
    }
    if(action==="withdraw"&&request.method==="POST"){
     const eligibleCandidates=await documentAuthoriserCandidates(record.type,env,deps,record.requesterUid);
-    const nextAssignee=eligibleCandidates.find(item=>item.uid===clean(body.nextAssigneeUid));
+    const nextAssignee=eligibleCandidates.find(item=>item.uid===clean(body.nextAssigneeUid)&&item.selectable!==false);
     if(!nextAssignee)fail(403,"Choose an active officer eligible for this document type.","INVALID_ASSIGNEE");
     
     const next=withdrawAndReassignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},nextAssignee:{...nextAssignee,authorised:true},clock:routeClock(deps)});
