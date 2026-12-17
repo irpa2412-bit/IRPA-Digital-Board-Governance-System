@@ -1,3 +1,4 @@
+// CI rerun after emulator authority-session mock correction.
 // CI rerun after manual-only meeting verification regression correction.
 const test = require("node:test");
 const assert = require("node:assert/strict");

@@ -1,3 +1,4 @@
+// CI rerun after emulator authority-session mock correction.
 // CI rerun after manual-only meeting verification regression correction.
 // CI coverage refresh for ED finance-form issue permissions.
 import React,{useEffect,useMemo,useState}from"react";

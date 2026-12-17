@@ -1,3 +1,4 @@
+// CI rerun after emulator authority-session mock correction.
 // CI rerun after manual-only meeting verification regression correction.
 // CI coverage refresh for the ED identity-profile quota repair.
 import { createLocalJWKSet, jwtVerify } from "jose";

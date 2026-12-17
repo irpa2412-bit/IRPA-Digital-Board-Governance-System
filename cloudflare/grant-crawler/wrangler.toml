@@ -1,3 +1,4 @@
+# CI rerun after emulator authority-session mock correction.
 # CI rerun after manual-only meeting verification regression correction.
 # CI coverage refresh: scheduled Firestore cron remains disabled during quota recovery.
 name = "irpa-dbgs-grant-crawler"

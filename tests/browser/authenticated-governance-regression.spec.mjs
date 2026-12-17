@@ -1,3 +1,4 @@
+// CI rerun after emulator authority-session mock correction.
 import { test, expect } from "@playwright/test";
 import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
