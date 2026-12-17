@@ -15,3 +15,14 @@ test("portal outlet is protected by a recoverable error boundary", async () => {
   assert.match(app, /Back to Dashboard/);
   assert.match(app, /<PortalErrorBoundary key=\{active\} portal=\{active\}/);
 });
+
+test("issuance portal data effects suppress stale updates after unmount", async () => {
+  const [documents, procurement, finance] = await Promise.all([
+    readFile(new URL("../src/pages/DocumentLifecycleModule.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/pages/ProcurementPortal.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/pages/FinancePortfolio.jsx", import.meta.url), "utf8")
+  ]);
+  assert.match(documents, /useEffect\(\(\)=>\{let active=true;load\(\(\)=>active\);return\(\)=>\{active=false\}\},\[\]\)/);
+  assert.match(procurement, /useEffect\(\(\)=>\{let active=true;load\(\(\)=>active\);return\(\)=>\{active=false\}\},\[\]\)/);
+  assert.match(finance, /load\(\(\)=>active\)[\s\S]*?return\(\)=>\{active=false;/);
+});
