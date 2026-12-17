@@ -260,10 +260,12 @@ test("production E2E: 13 live issue canaries including grant Invoice and Cash Re
    const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,words,fields.currency);
    if(type==="INVOICE"){mkdirSync("test-results/invoices",{recursive:true});writeFileSync("test-results/invoices/invoice-usd-"+id+".pdf",pdf);}
    expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
-   const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",issuer.token,issuerSession,{documentId:id,base64:pdf.toString("base64")});
+   const workbookBytes=Buffer.from("PK\\x03\\x04IRPA-XLSX-FIXTURE","binary");
+   const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",issuer.token,issuerSession,{documentId:id,base64:pdf.toString("base64"),workbookBase64:workbookBytes.toString("base64")});
    expect(attached.status,JSON.stringify(attached.body)).toBe(200);
    expect(attached.body.sha256).toBe(sha(pdf));
-   if(type==="CASH_RECEIPT")expect(attached.body.officialStampApplied).toBe(true);
+   expect(attached.body.officialStampApplied).toBeUndefined();
+   expect(attached.body.workbookFileId).toBeTruthy();
    const downloaded=await post(request,"/api/document-lifecycle/download",issuer.token,issuerSession,{documentId:id,fileId:attached.body.fileId});
    expect(downloaded.status,JSON.stringify(downloaded.body)).toBe(200);
    const downloadedBytes=Buffer.from(downloaded.body.base64,"base64");
@@ -624,7 +626,7 @@ test("production E2E: 13 live issue canaries including grant Invoice and Cash Re
   expect(boardVoid.status).toBe(403);
   console.log("BOARD_SECRETARY_READ_ONLY_RESULT="+JSON.stringify({registerStatus:boardRegister.status,canRead:true,voidStatus:boardVoid.status,voidDenied:boardVoid.status===403}));
 
-  const stampTargets=[invoiceTzsId]; // Cash Receipt is already stamped by the official receipt-issuance path.
+  const stampTargets=[invoiceTzsId]; // Cash Receipt uses QR verification and does not require the IRPA stamp.
   for(const documentId of stampTargets){
    const original=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
    expect(original.status,JSON.stringify(original.body)).toBe(200);

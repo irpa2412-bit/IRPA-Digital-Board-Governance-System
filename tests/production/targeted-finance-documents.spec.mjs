@@ -94,10 +94,13 @@ async function issueAndArchive(request,ed,session,type,currency,created){
  expect(issued.body.amountInWords).toBeTruthy();
  const bytes=await renderPdf(issued.body.verificationUrl,id,issued.body.reference,issued.body.amountInWords,currency);
  expect(bytes.subarray(0,5).toString()).toBe("%PDF-");
- const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,session,{documentId:id,base64:bytes.toString("base64")});
+ const workbookBytes=Buffer.from("PK\\x03\\x04IRPA-XLSX-FIXTURE","binary");
+ const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,session,{documentId:id,base64:bytes.toString("base64"),workbookBase64:workbookBytes.toString("base64")});
  expect(attached.status,JSON.stringify(attached.body)).toBe(200);
  expect(attached.body.sha256).toBe(sha(bytes));
- if(type==="CASH_RECEIPT"){expect(attached.body.officialStampApplied).toBeUndefined();expect(attached.body.workbookFileId).toBeTruthy();}
+ expect(attached.body.officialStampApplied).toBeUndefined();
+ expect(attached.body.workbookFileId).toBeTruthy();
+ expect(attached.body.workbookSha256).toBe(sha(workbookBytes));
  const archived=await post(request,"/api/document-lifecycle/get",ed.token,session,{documentId:id});
  expect(archived.status,JSON.stringify(archived.body)).toBe(200);
  expect(archived.body.document.fileId).toBeTruthy();

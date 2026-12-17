@@ -64,7 +64,7 @@ async function renderFinancePdf({spec,fields,issued}){
  page.drawRectangle({x:qrX,y:qrY,width:qrSize,height:qrSize,color:rgb(1,1,1)});
  for(let row=0;row<qr.length;row++)for(let column=0;column<qr[row].length;column++)if(qr[row][column])page.drawRectangle({x:qrX+qrModule*(column+4),y:qrY+qrModule*(qr.length+3-row),width:qrModule,height:qrModule,color:ink});
  const left=mm(25),width=mm(160),labelWidth=mm(48),valueWidth=width-labelWidth;let y=mm(220);
- const wrap=(value,font,size,maxWidth)=>{const words=String(value??"").split(/\\s+/),lines=[];let current="";for(const word of words){const next=current?current+" "+word:word;if(current&&font.widthOfTextAtSize(next,size)>maxWidth){lines.push(current);current=word;}else current=next;}if(current)lines.push(current);return lines.length?lines:[""];};
+ const wrap=(value,font,size,maxWidth)=>{const words=String(value??"").split(/\s+/),lines=[];let current="";for(const word of words){const next=current?current+" "+word:word;if(current&&font.widthOfTextAtSize(next,size)>maxWidth){lines.push(current);current=word;}else current=next;}if(current)lines.push(current);return lines.length?lines:[""];};
  rows.forEach((row,index)=>{const heading=index<2||row[0]==="PARTICULARS"||row[0]==="PAYMENT DETAILS",label=String(row[0]??""),value=String(row[1]??""),size=index===0?8.5:index===1?10:7.5;
   const l=wrap(label,bold,size,labelWidth-mm(4)),v=wrap(value,regular,7.5,valueWidth-mm(4)),height=Math.max(mm(index<2?7:6),Math.max(l.length,v.length,1)*mm(3.6)+mm(2));
   if(y-height<mm(28)){page=pdf.addPage([mm(210),mm(297)]);y=mm(260);}

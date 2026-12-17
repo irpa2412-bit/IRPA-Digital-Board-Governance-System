@@ -488,7 +488,8 @@ test("issued Cash Receipt PDF is attached and issued without an IRPA stamp",asyn
   const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF",issuerUid:"emp-1",issuerAuthorityRole:"Executive Director",issuerSignatureVerified:true,reconciliationStatus:"PENDING"};
   const state={docs:{[document.documentId]:{plain:document}},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
   const bytes=new TextEncoder().encode("%PDF-1.4\\nIRPA PDF");
-  const payload={documentId:document.documentId,base64:btoa(String.fromCharCode(...bytes))};
+  const workbookBytes=new TextEncoder().encode("PK\\x03\\x04IRPA-XLSX-FIXTURE");
+  const payload={documentId:document.documentId,base64:btoa(String.fromCharCode(...bytes)),workbookBase64:btoa(String.fromCharCode(...workbookBytes))};
   const response=await router(req("/api/document-lifecycle/attach-issued-pdf",payload),env);
   assert.equal(response.status,200);
   const result=await response.json();
@@ -497,10 +498,13 @@ test("issued Cash Receipt PDF is attached and issued without an IRPA stamp",asyn
   assert.equal(result.status,"WORKING");
   assert.equal(result.issuanceStatus,"ISSUED");
   assert.equal(result.officialStampApplied,undefined);
+  assert.ok(result.workbookFileId);
   assert.equal(state.cashReceiptStampCalls||0,0);
   assert.equal(state.writes.filter(row=>row.path.startsWith("documents/")).length,1);
   assert.equal(state.docs[document.documentId].plain.fileId,"drive-upload-1");
   assert.equal(state.docs[document.documentId].plain.officialStampApplied,undefined);
+  assert.equal(state.docs[document.documentId].plain.workbookFileName,"IRPA-CR-2026-000007.xlsx");
+  assert.equal(state.docs[document.documentId].plain.workbookSha256,await sha256(workbookBytes));
   assert.equal(state.writes.at(-1).fields.action.stringValue,"DOCUMENT_LIFECYCLE_ISSUED_PDF_ATTACHED");
   const retry=await router(req("/api/document-lifecycle/attach-issued-pdf",payload),env);
   assert.equal(retry.status,409);

@@ -444,6 +444,8 @@ export function createDocumentLifecycleRouter(deps) {
       if(clean(document.documentType)==="CASH_RECEIPT"&&(document.issuerSignatureVerified!==true||clean(document.reconciliationStatus)!=="PENDING"))
         return deps.json({ok:false,error:"Cash Receipt issuer authority and reconciliation metadata are incomplete.",code:"CASH_RECEIPT_ISSUANCE_METADATA_INVALID"},409,deps.corsHeaders(request));
       let workbookBytes=null,workbookHash=null,workbookUpload=null;
+      if(clean(document.archiveCategory)==="Finance Documents"&&data.workbookBase64===undefined)
+        return deps.json({ok:false,error:"A matching Excel workbook is required for every Finance Document.",code:"FINANCE_WORKBOOK_REQUIRED"},400,deps.corsHeaders(request));
       if(data.workbookBase64!==undefined){
         if(clean(document.archiveCategory)!=="Finance Documents")return deps.json({ok:false,error:"Excel workbooks are accepted only for Finance Documents.",code:"FINANCE_WORKBOOK_NOT_ALLOWED"},400,deps.corsHeaders(request));
         workbookBytes=bytesFromBase64(data.workbookBase64);
@@ -472,7 +474,7 @@ export function createDocumentLifecycleRouter(deps) {
       if(authorityDenied)return authorityDenied;
       const documents=await listIssuedRegisterRecords(deps,env);
       const queue=documents.filter(document=>clean(document.documentType)==="CASH_RECEIPT"&&
-        clean(document.reconciliationStatus)==="PENDING"&&document.officialStampApplied===true&&
+        clean(document.reconciliationStatus)==="PENDING"&&
         clean(document.issuerUid)!==clean(identity.uid)).map(document=>({
           documentId:document.documentId,reference:document.reference,issuedAt:document.issuedAt,fileId:document.fileId,fileName:document.fileName,
           payer:document.payer,amount:document.amount,currency:document.currency,
