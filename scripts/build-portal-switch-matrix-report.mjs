@@ -132,13 +132,17 @@ const out = [
         if (typeof details.details === "string") { try { nested = JSON.parse(details.details); } catch {} }
         return { account: details.account || result.title, from: details.fromPortal, to: details.toPortal, route: details.activePortalId || nested.activePortalId, status: "startup crash", error, stack: details.stack || nested.stack, componentStack: details.componentStack || nested.componentStack };
       }), ["Account", "From portal", "To portal", "Route", "Status", "Error", "Captured stack / component stack", "File:line", "Evidence"])
-    : "_No startup-screen or portal-outlet crash was captured in the current Playwright JSON results._",
+    : browserJson
+      ? "_No startup-screen or portal-outlet crash was captured in the current Playwright JSON results._"
+      : "_Current-run Playwright JSON is unavailable; startup-crash count cannot be determined from this run._",
   "",
   "### Current-run failures",
   "",
   currentFailureRows.length
     ? table(currentFailureRows, ["Account", "From portal", "To portal", "Route", "Status", "Error", "Evidence"])
-    : "_No failing or timed-out test results were recorded in the current Playwright JSON results._",
+    : browserJson
+      ? "_No failing or timed-out test results were recorded in the current Playwright JSON results._"
+      : "_Current-run Playwright JSON is unavailable; the browser matrix result must be read from the run's completed step status._",
   "",
   "## Baseline: classification of all 140 earlier failure records",
   "",
