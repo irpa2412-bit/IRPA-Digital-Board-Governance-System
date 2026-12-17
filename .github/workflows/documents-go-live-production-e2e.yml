@@ -1,9 +1,15 @@
 name: IRPA Documents Go-Live Production E2E
 
 on:
-  # Live production E2E is never triggered by pushes. This prevents an ordinary
-  # merge from consuming production Firestore quota. Live runs require an
-  # explicit workflow_dispatch acknowledgement after quota recovery.
+  push:
+    branches: [main]
+    paths:
+      - "tests/production/documents-go-live-production.spec.mjs"
+      - "src/documents/IrpaDocumentIssueWorkspace.jsx"
+      - "drive-gateway/src/**"
+      - "scripts/production-document-e2e-fixtures.cjs"
+      - "playwright.documents-go-live.config.mjs"
+      - ".github/workflows/documents-go-live-production-e2e.yml"
   pull_request:
     branches: [main]
     paths:
