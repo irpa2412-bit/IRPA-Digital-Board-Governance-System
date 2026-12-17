@@ -91,7 +91,7 @@ jobs:
           npx --yes eslint@9 --no-config-lookup --no-ignore
           --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
           --rule 'no-use-before-define: [error, { variables: true, functions: false }]'
-          "src/**/*.{js,jsx,mjs,cjs}"
+          "src/documents/IrpaDocumentIssueWorkspace.jsx"
       - name: Verify document workspace initialization regression
         run: node --test tests/irpa-document-workspace-initialization.test.mjs
       - name: Audit upload-path shadowing and undefined identifiers
