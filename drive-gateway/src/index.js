@@ -142,7 +142,8 @@ import { createGisUnitRouter } from "./gisUnit.mjs";
 import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAdapter } from "./storageReference.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRouter.mjs";
-import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";\nimport { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
+import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
+import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -168,7 +169,8 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
   return verifyCanonicalSignatureEnvelopeRecord(ctx,envelopeId);
 }
 
-const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});\nconst financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
+const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
+const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 
 const documentGovernanceRouter = createDocumentGovernanceRouter({
   authenticateFirebaseRequest,
