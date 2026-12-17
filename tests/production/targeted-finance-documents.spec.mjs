@@ -97,7 +97,7 @@ async function issueAndArchive(request,ed,session,type,currency,created){
  const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,session,{documentId:id,base64:bytes.toString("base64")});
  expect(attached.status,JSON.stringify(attached.body)).toBe(200);
  expect(attached.body.sha256).toBe(sha(bytes));
- if(type==="CASH_RECEIPT")expect(attached.body.officialStampApplied).toBe(true);
+ if(type==="CASH_RECEIPT"){expect(attached.body.officialStampApplied).toBeUndefined();expect(attached.body.workbookFileId).toBeTruthy();}
  const archived=await post(request,"/api/document-lifecycle/get",ed.token,session,{documentId:id});
  expect(archived.status,JSON.stringify(archived.body)).toBe(200);
  expect(archived.body.document.fileId).toBeTruthy();

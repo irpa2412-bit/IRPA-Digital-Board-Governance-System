@@ -1,7 +1,7 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
 import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType, purchaseOrderReleaseAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
-import { assertDocumentIssueAllowed, assertCashReceiptIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
+import { assertDocumentIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -296,17 +296,7 @@ export function createDocumentLifecycleRouter(deps) {
         const authorityRole=clean(authoritySession?.authorityRole);
         const authorityDenied=await requireDocumentAuthority(authorityRole,"ISSUE",type);
         if(authorityDenied)return authorityDenied;
-        if(typeof deps.getCashReceiptOfficialStamp!=="function")return deps.json({ok:false,error:"Gateway Cash Receipt stamp verification is not configured.",code:"CASH_RECEIPT_STAMP_UNAVAILABLE"},503,deps.corsHeaders(request));
-        let officialStamp;
-        try{officialStamp=await deps.getCashReceiptOfficialStamp({env,identity});}
-        catch(error){return deps.json({ok:false,error:error?.message||"Official IRPA stamp verification failed.",code:"CASH_RECEIPT_STAMP_UNAVAILABLE"},409,deps.corsHeaders(request));}
-        try{
-          assertCashReceiptIssueAllowed({
-            actor:{uid:identity.uid,authorityRole,active:true},
-            signature:{verified:true,signerUid:identity.uid,authorityRole},
-            officialStamp
-          });
-        }catch(error){return deps.json({ok:false,error:error.message,code:error.code||"CASH_RECEIPT_AUTHORITY_REQUIRED"},Number(error.status)||409,deps.corsHeaders(request));}
+        if(!lastVerifiedAuthority?.verified)return deps.json({ok:false,error:"A verified director authority signature is required.",code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"},403,deps.corsHeaders(request));
         fields.issuerUid=identity.uid;
         fields.issuerAuthorityRole=authorityRole;
         fields.issuerSignatureVerified=true;
@@ -314,9 +304,6 @@ export function createDocumentLifecycleRouter(deps) {
         fields.issuerSignatureVerificationMethod=String(lastVerifiedAuthority?.verificationMethod||"Gateway authenticated Member/Employee register match");
         fields.issuerAuthoritySourceCollection=String(lastVerifiedAuthority?.authoritySourceCollection||"");
         fields.issuerAuthoritySourceRecordId=String(lastVerifiedAuthority?.authoritySourceRecordId||"");
-        fields.officialStampRequired=true;
-        fields.officialStampAssetId=officialStamp.stampId;
-        fields.officialStampSha256=officialStamp.sha256;
         fields.reconciliationStatus="PENDING";
         fields.reconciliationRequired=true;
       }
@@ -454,25 +441,27 @@ export function createDocumentLifecycleRouter(deps) {
       if(clean(document.issuanceStatus)!=="PENDING_PDF")return deps.json({ok:false,error:"Only an issued record awaiting its first PDF attachment may be finalized."},409,deps.corsHeaders(request));
       let bytes=bytesFromBase64(data.base64);
       if(bytes.length<8||bytes.length>MAX_BYTES||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return deps.json({ok:false,error:"A valid PDF file no larger than 10 MB is required."},400,deps.corsHeaders(request));
-      let stampResult=null;
-      if(clean(document.documentType)==="CASH_RECEIPT"){
-        if(document.issuerSignatureVerified!==true||document.officialStampRequired!==true||clean(document.reconciliationStatus)!=="PENDING")
-          return deps.json({ok:false,error:"Cash Receipt issuer authority and reconciliation metadata are incomplete.",code:"CASH_RECEIPT_ISSUANCE_METADATA_INVALID"},409,deps.corsHeaders(request));
-        if(typeof deps.applyCashReceiptOfficialStamp!=="function")return deps.json({ok:false,error:"Gateway Cash Receipt stamping is not configured.",code:"CASH_RECEIPT_STAMP_UNAVAILABLE"},503,deps.corsHeaders(request));
-        try{
-          stampResult=await deps.applyCashReceiptOfficialStamp({env,bytes,document,identity});
-          if(!stampResult?.bytes||!stampResult?.stampId)throw new Error("The Gateway did not return a stamped PDF and verified stamp identifier.");
-          bytes=stampResult.bytes instanceof Uint8Array?stampResult.bytes:new Uint8Array(stampResult.bytes);
-        }catch(error){return deps.json({ok:false,error:error?.message||"The Gateway could not apply the official IRPA stamp.",code:error?.code||"CASH_RECEIPT_STAMP_FAILED"},Number(error?.status)||409,deps.corsHeaders(request));}
+      if(clean(document.documentType)==="CASH_RECEIPT"&&(document.issuerSignatureVerified!==true||clean(document.reconciliationStatus)!=="PENDING"))
+        return deps.json({ok:false,error:"Cash Receipt issuer authority and reconciliation metadata are incomplete.",code:"CASH_RECEIPT_ISSUANCE_METADATA_INVALID"},409,deps.corsHeaders(request));
+      let workbookBytes=null,workbookHash=null,workbookUpload=null;
+      if(data.workbookBase64!==undefined){
+        if(clean(document.archiveCategory)!=="Finance Documents")return deps.json({ok:false,error:"Excel workbooks are accepted only for Finance Documents.",code:"FINANCE_WORKBOOK_NOT_ALLOWED"},400,deps.corsHeaders(request));
+        workbookBytes=bytesFromBase64(data.workbookBase64);
+        if(workbookBytes.length<4||workbookBytes.length>MAX_BYTES||workbookBytes[0]!==0x50||workbookBytes[1]!==0x4b)
+          return deps.json({ok:false,error:"A valid Excel .xlsx workbook no larger than 10 MB is required.",code:"FINANCE_WORKBOOK_INVALID"},400,deps.corsHeaders(request));
+        workbookHash=await sha256(workbookBytes);
       }
       const hash=await sha256(bytes),accessToken=await deps.getDriveAccessToken(env);
       const category=clean(document.archiveCategory||"Administrative Documents"),classification=clean(document.classification||"Internal");
       const archive=await ensureLifecycleArchive(deps,env,accessToken,{category,classification,stage:"WORKING",documentId,title:document.title,reference:document.reference});
       const uploaded=await uploadToDrive(deps,env,accessToken,{folderId:archive.folderId,fileName:clean(document.reference)+".pdf",contentType:"application/pdf",bytes,description:{irpaGovernance:true,irpaDocumentLifecycle:true,irpaIssuedDocument:true,documentId,reference:document.reference,documentType:document.documentType,stage:"WORKING",ownerUid:identity.uid,classification,archiveCategory:category,sha256:hash}});
+      try{
+        if(workbookBytes)workbookUpload=await uploadToDrive(deps,env,accessToken,{folderId:archive.folderId,fileName:clean(document.reference)+".xlsx",contentType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",bytes:workbookBytes,description:{irpaGovernance:true,irpaDocumentLifecycle:true,irpaIssuedDocument:true,irpaFinanceWorkbook:true,documentId,reference:document.reference,documentType:document.documentType,stage:"WORKING",ownerUid:identity.uid,classification,archiveCategory:category,sha256:workbookHash}});
+      }catch(error){try{await deleteDriveFile(deps,env,accessToken,uploaded.id);}catch{}throw error;}
       const patch={fileId:uploaded.id,fileName:clean(document.reference)+".pdf",contentType:"application/pdf",fileSize:bytes.length,sha256:hash,archiveFolderId:archive.folderId,archivePath:archive.archivePath,archiveFileWebViewLink:uploaded.webViewLink||null,webViewLink:uploaded.webViewLink||null,fileUrl:"drive://"+uploaded.id,status:"WORKING",issuanceStatus:"ISSUED",pdfAttachedAt:nowIso(),updatedAt:nowIso()};
-      if(stampResult)Object.assign(patch,{officialStampApplied:true,officialStampAppliedByGateway:true,officialStampAppliedAt:nowIso(),officialStampAssetId:stampResult.stampId,officialStampSha256:stampResult.stampSha256||document.officialStampSha256});
-      await commitDocumentAndAudit(deps,env,claims,documentId,patch,"ISSUED_PDF_ATTACHED",{reference:document.reference,sha256:hash,fileId:uploaded.id,officialStampApplied:Boolean(stampResult)});
-      return deps.json({ok:true,documentId,fileId:uploaded.id,sha256:hash,fileName:patch.fileName,status:"WORKING",issuanceStatus:"ISSUED",officialStampApplied:Boolean(stampResult)},200,deps.corsHeaders(request));
+      if(workbookUpload)Object.assign(patch,{workbookFileId:workbookUpload.id,workbookFileName:clean(document.reference)+".xlsx",workbookContentType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",workbookFileSize:workbookBytes.length,workbookSha256:workbookHash,workbookWebViewLink:workbookUpload.webViewLink||null});
+      await commitDocumentAndAudit(deps,env,claims,documentId,patch,"ISSUED_PDF_ATTACHED",{reference:document.reference,sha256:hash,fileId:uploaded.id,workbookFileId:workbookUpload?.id||null,workbookSha256:workbookHash});
+      return deps.json({ok:true,documentId,fileId:uploaded.id,sha256:hash,fileName:patch.fileName,status:"WORKING",issuanceStatus:"ISSUED",workbookFileId:workbookUpload?.id||null,workbookSha256:workbookHash},200,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/cash-receipt-reconciliation-queue"&&method==="POST"){
@@ -501,7 +490,7 @@ export function createDocumentLifecycleRouter(deps) {
       const document=await getPlainDocument(deps,env,claims,documentId);
       if(!document||clean(document.documentType)!=="CASH_RECEIPT")return deps.json({ok:false,error:"Cash Receipt was not found."},404,deps.corsHeaders(request));
       if(clean(document.issuerUid)===clean(identity.uid))return deps.json({ok:false,error:"The issuer cannot reconcile their own Cash Receipt.",code:"CASH_RECEIPT_SELF_RECONCILIATION_FORBIDDEN"},403,deps.corsHeaders(request));
-      if(clean(document.issuanceStatus)!=="ISSUED"||document.officialStampApplied!==true)return deps.json({ok:false,error:"Only a Gateway-stamped, issued Cash Receipt can be reconciled.",code:"CASH_RECEIPT_NOT_READY_FOR_RECONCILIATION"},409,deps.corsHeaders(request));
+      if(clean(document.issuanceStatus)!=="ISSUED")return deps.json({ok:false,error:"Only an issued Cash Receipt can be reconciled.",code:"CASH_RECEIPT_NOT_READY_FOR_RECONCILIATION"},409,deps.corsHeaders(request));
       if(clean(document.reconciliationStatus)!=="PENDING")return deps.json({ok:false,error:"This Cash Receipt is not pending reconciliation.",code:"CASH_RECEIPT_RECONCILIATION_ALREADY_FINAL"},409,deps.corsHeaders(request));
       const authoritySession=typeof deps.getDocumentAuthoritySession==="function"?await deps.getDocumentAuthoritySession({request,env,identity}):null;
       const expectedRole=clean(authoritySession?.authorityRole);

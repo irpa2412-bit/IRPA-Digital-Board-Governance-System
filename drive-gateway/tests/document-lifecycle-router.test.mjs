@@ -484,8 +484,8 @@ test("public QR verification endpoint is read-only and does not require an authe
  assert.equal(state.writes.length,0);
 });
 
-test("issued Cash Receipt PDF is Gateway-stamped once and attached to the owner-held record",async()=>{
-  const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF",issuerUid:"emp-1",issuerAuthorityRole:"Executive Director",issuerSignatureVerified:true,officialStampRequired:true,officialStampAssetId:"stamp-asset-1",officialStampSha256:"a".repeat(64),reconciliationStatus:"PENDING"};
+test("issued Cash Receipt PDF is attached and issued without an IRPA stamp",async()=>{
+  const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF",issuerUid:"emp-1",issuerAuthorityRole:"Executive Director",issuerSignatureVerified:true,reconciliationStatus:"PENDING"};
   const state={docs:{[document.documentId]:{plain:document}},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
   const bytes=new TextEncoder().encode("%PDF-1.4\\nIRPA PDF");
   const payload={documentId:document.documentId,base64:btoa(String.fromCharCode(...bytes))};
@@ -496,17 +496,15 @@ test("issued Cash Receipt PDF is Gateway-stamped once and attached to the owner-
   assert.equal(result.fileId,"drive-upload-1");
   assert.equal(result.status,"WORKING");
   assert.equal(result.issuanceStatus,"ISSUED");
-  assert.equal(result.officialStampApplied,true);
-  assert.equal(state.cashReceiptStampCalls,1);
+  assert.equal(result.officialStampApplied,undefined);
+  assert.equal(state.cashReceiptStampCalls||0,0);
   assert.equal(state.writes.filter(row=>row.path.startsWith("documents/")).length,1);
   assert.equal(state.docs[document.documentId].plain.fileId,"drive-upload-1");
-  assert.equal(state.docs[document.documentId].plain.officialStampApplied,true);
+  assert.equal(state.docs[document.documentId].plain.officialStampApplied,undefined);
   assert.equal(state.writes.at(-1).fields.action.stringValue,"DOCUMENT_LIFECYCLE_ISSUED_PDF_ATTACHED");
   const retry=await router(req("/api/document-lifecycle/attach-issued-pdf",payload),env);
   assert.equal(retry.status,409);
-  assert.equal(state.cashReceiptStampCalls,1);
-  assert.equal(state.writes.filter(row=>row.path.startsWith("documents/")).length,1);
- });
+});
  
 test("issued PDF attachment rejects a non-PDF payload",async()=>{
  const document={documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",ownerUid:"emp-1",classification:"Internal",archiveCategory:"Finance Documents",status:"WORKING",issuanceStatus:"PENDING_PDF"};

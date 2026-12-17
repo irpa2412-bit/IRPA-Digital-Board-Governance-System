@@ -31,8 +31,8 @@ test("Cash Receipt bypasses request workflow but requires one authorised directo
  assert.throws(()=>createDocumentRequest({id:"cash-1",type:"CASH_RECEIPT",requester,profile:{active:true,documentRequestRights:{CASH_RECEIPT:true}},clock}),{code:"DOCUMENT_REQUEST_FORBIDDEN"});
  const issuing={uid:"dio-1",authorityRole:"Director of Internal Oversight",active:true};
  assert.throws(()=>assertDocumentIssueAllowed("CASH_RECEIPT",null,{actor:issuing}),{code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"});
- assert.throws(()=>assertDocumentIssueAllowed("CASH_RECEIPT",null,{actor:issuing,signature:{verified:true,signerUid:"dio-1"}}),{code:"CASH_RECEIPT_OFFICIAL_STAMP_REQUIRED"});
- assert.equal(assertDocumentIssueAllowed("CASH_RECEIPT",null,{actor:issuing,signature:{verified:true,signerUid:"dio-1"},officialStamp:{verified:true,stampId:"irpa-official"}}),true);
+ assert.equal(assertDocumentIssueAllowed("CASH_RECEIPT",null,{actor:issuing,signature:{verified:true,signerUid:"dio-1"}}),true);
+ assert.equal(assertDocumentIssueAllowed("CASH_RECEIPT",null,{actor:issuing,signature:{verified:true,signerUid:"dio-1"},officialStamp:{verified:false}}),true);
  assert.throws(()=>assertDocumentIssueAllowed("CASH_RECEIPT",null,{actor:{uid:"staff-1",authorityRole:"Finance Officer",active:true},signature:{verified:true,signerUid:"staff-1"},officialStamp:{verified:true,stampId:"irpa-official"}}),{code:"CASH_RECEIPT_DIRECTORATE_REQUIRED"});
 });
 test("official stamp access is limited to Executive Director and Administrative Secretary, not Board Secretary",()=>{
