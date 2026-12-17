@@ -382,11 +382,12 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   <div style={{overflowX:"auto"}}><table><thead><tr><th>Reference</th><th>Type</th><th>Issued</th><th>Amount</th><th>Status</th><th>Approval</th>{isExecutiveDirector&&<th>Actions</th>}</tr></thead><tbody>{filteredRegisterRows.map(row=><tr key={row.reference}><td>{row.reference}</td><td>{fieldLabel(row.documentType)}</td><td>{row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</td><td>{row.status||"—"}</td><td>{row.approvalStatus||"—"}</td>{isExecutiveDirector&&<td><div className="form-actions"><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||row.approvalStatus==="APPROVED"} onClick={()=>approveRegisterRow(row)}>{registerActionBusy===row.documentId?"Saving…":"Approve"}</button><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||!voidReason.trim()} onClick={()=>voidRegisterRow(row)}>Void</button></div></td>}</tr>)}</tbody></table></div>
   {!registerBusy&&!filteredRegisterRows.length&&!registerError&&<p>{registerRows.length?"No issued records match the selected search and filters.":"No issued IRPA documents are recorded yet."}</p>}
  </section>:null;
- const governanceTasksPanel=moduleEnabled&&(portalGovernanceTasks.length||governanceTaskError||!governanceTasksLoaded)?<section className="panel" style={{marginBottom:14}}>
+ const governanceTasksPanel=moduleEnabled?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">DOCUMENT GOVERNANCE · AUTHORISATION INBOX</span>
   <h3 style={{margin:"5px 0"}}>Requests awaiting your decision</h3>
   <p className="panel-description">Review the creator's enquiry and document details. Approval or rejection is recorded against your verified officer identity.</p>
-  <div className="form-actions"><button type="button" className="secondary-button" onClick={refreshGovernanceTasks} disabled={governanceTaskBusy}>Refresh requests</button></div>
+  {!governanceTasksLoaded&&<p role="status">Loading assigned document governance requests…</p>}{governanceTasksLoaded&&!portalGovernanceTasks.length&&!governanceTaskError&&<p role="status">No document governance requests are currently assigned to this authority.</p>}
+   <div className="form-actions"><button type="button" className="secondary-button" onClick={refreshGovernanceTasks} disabled={governanceTaskBusy||!governanceTasksLoaded}>Refresh requests</button></div>
   <div className="form-field"><label htmlFor="irpa-governance-task-select">Assigned request</label>
    <select id="irpa-governance-task-select" value={selectedGovernanceTask?.id||""} onChange={event=>{setSelectedGovernanceTaskId(event.target.value);setGovernanceRejectReason("");}}>
     {portalGovernanceTasks.map(task=><option key={task.id} value={task.id}>{task.type} · {task.id} · {task.requesterRole||"Requester"}</option>)}
