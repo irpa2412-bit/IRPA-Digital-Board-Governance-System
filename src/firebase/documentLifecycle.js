@@ -81,7 +81,8 @@ export async function reconcileCashReceipt(documentId,note){
 }
 
 export async function getDocumentIssuanceModuleStatus(){
- const response=await fetch(getGatewayUrl()+"/health",{cache:"no-store"});
+ // Read-only feature discovery must work before data entry; all data routes still fail closed until the environment gate is declared.
+ const response=await fetch(getGoogleDriveGatewayUrl()+"/health",{cache:"no-store"});
  if(!response.ok)return false;
  const health=await response.json().catch(()=>({}));
  return health.documentIssuanceModuleEnabled===true;
