@@ -142,15 +142,14 @@ export default function FieldEntryDataGate({portal}){
   useEffect(()=>{
     if(!field){setActualDataAccessLoading(false);return;}
     let current=true;
-    const controller=new AbortController();
     setActualDataAccessLoading(true);
-    getActualDataAccessStatus({signal:controller.signal}).then(status=>{
+    getActualDataAccessStatus().then(status=>{
       if(current){setActualDataAccessOpen(status?.enabled===true);try{window.sessionStorage.setItem("irpaActualDataAccessOpen",status?.enabled===true?"true":"false")}catch{}}
-    }).catch(error=>{
+    }).catch(()=>{
       // Fail closed: a missing/unavailable gate status never enables actual-data entry.
-      if(current&&error?.name!=="AbortError"){setActualDataAccessOpen(false);try{window.sessionStorage.setItem("irpaActualDataAccessOpen","false");window.sessionStorage.setItem("irpaActualDataAccessVerified","false")}catch{}}
+      if(current){setActualDataAccessOpen(false);try{window.sessionStorage.setItem("irpaActualDataAccessOpen","false");window.sessionStorage.setItem("irpaActualDataAccessVerified","false")}catch{}}
     }).finally(()=>{if(current)setActualDataAccessLoading(false)});
-    return()=>{current=false;controller.abort()};
+    return()=>{current=false};
   },[field?.portal]);
 
   const previousPortalRef=useRef(currentPortal);
@@ -183,6 +182,7 @@ export default function FieldEntryDataGate({portal}){
     if(record)applyRecord(record);
     else if(OPEN_ON_SELECTION.has(currentPortal)){openGate(currentPortal,null);return}
     setField(null);openRef.current=false;pending.current=null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   },[currentPortal]);
 
   /* The gate opens only when the user attempts to enter data in a portal that has not been verified yet. */
