@@ -12,7 +12,11 @@ const baselineRunUrl = `${server}/${repo}/actions/runs/50036180734`;
 const baselineArtifactUrl = `${baselineRunUrl}/artifacts/17108325040`;
 const currentArtifactUrl = `${runUrl}/artifacts`;
 
-const readJson = file => fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : null;
+const readJson = file => {
+  if (!fs.existsSync(file)) return null;
+  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch { return null; }
+};
 const baseline = readJson("reports/portal-switch-matrix-before.json") || { failures: [] };
 const failures = Array.isArray(baseline.failures) ? baseline.failures : [];
 const startup = [];
