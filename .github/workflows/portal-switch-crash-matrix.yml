@@ -8,6 +8,13 @@ on:
       - "src/App.jsx"
       - "src/firebase/data.js"
       - ".github/workflows/portal-switch-crash-matrix.yml"
+  pull_request:
+    paths:
+      - "tests/browser/portal-switch-matrix.spec.mjs"
+      - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "src/App.jsx"
+      - "src/firebase/data.js"
+      - ".github/workflows/portal-switch-crash-matrix.yml"
 permissions:
   contents: write
 concurrency:
