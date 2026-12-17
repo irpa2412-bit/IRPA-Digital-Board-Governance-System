@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createApproverAuthorisationRouter} from "../src/approverAuthorisationRoutes.mjs";
-import {resolveApprovers,canInitiate,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
+import {resolveApprovers,canInitiate,assertInitiatorEligible,assertApproverEligible,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const today=new Date().toISOString().slice(0,10);
 const future=new Date(Date.now()+86400000*30).toISOString().slice(0,10);
 const past="2025-01-01";
@@ -196,9 +196,38 @@ test("portal-specific INITIATOR grant exposes only its granted portal",async()=>
  assert.deepEqual(data.portals,["DOCUMENTS"]);
 });
 test("expired and revoked INITIATOR grants do not open any portal",async()=>{
- const h=makeHarness({staff:[ed,director,ordinary]});
+ const h=makeHarness({actor:ordinary,sessionRole:"Programme Officer",staff:[ed,director,ordinary]});
  h.records.set("expired",{id:"expired",employeeUid:"ordinary",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],status:"ACTIVE",effectiveFrom:past,effectiveTo:past});
  h.records.set("revoked",{id:"revoked",employeeUid:"ordinary",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],status:"REVOKED",effectiveFrom:today,effectiveTo:future});
  const data=await json(await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/my/initiator-portals"));
  assert.deepEqual(data.portals,[]);
+ assert.deepEqual(data.documentTypes,[]);
+});
+
+function resolverDeps(staff){
+ return {
+  getFirestoreAdminAccessToken:async()=>"mock-token",
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?staff.filter(row=>row[field]===value).map(data=>({data})):[],
+  firestoreDocumentToPlain:raw=>raw.data
+ };
+}
+test("server refuses initiation when the employee appointment is inactive",async()=>{
+ const inactiveAppointment=employee("inactive-appointment","Programme Officer",{currentAppointment:{title:"Programme Officer",effectiveFrom:today,effectiveTo:future,current:false}});
+ const grant={id:"active-grant",employeeUid:"inactive-appointment",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],status:"ACTIVE",effectiveFrom:today,effectiveTo:future};
+ await assert.rejects(()=>assertInitiatorEligible({portal:"FINANCE",docType:"INVOICE",employeeId:"inactive-appointment",deps:resolverDeps([inactiveAppointment]),delegations:[grant]}),error=>error.status===403&&error.code==="CURRENT_APPOINTMENT_REQUIRED");
+});
+test("server refuses expired and revoked INITIATOR grants",async()=>{
+ const expired={id:"expired",employeeUid:"ordinary",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],status:"ACTIVE",effectiveFrom:past,effectiveTo:past};
+ const revoked={id:"revoked",employeeUid:"ordinary",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],status:"REVOKED",effectiveFrom:today,effectiveTo:future};
+ for(const grant of [expired,revoked]){
+  await assert.rejects(()=>assertInitiatorEligible({portal:"FINANCE",docType:"INVOICE",employeeId:"ordinary",deps:resolverDeps([ordinary]),delegations:[grant]}),error=>error.status===403&&error.code==="ACTIVE_INITIATOR_GRANT_REQUIRED");
+ }
+});
+test("server refuses an ungranted document type",async()=>{
+ const grant={id:"invoice-only",employeeUid:"ordinary",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],status:"ACTIVE",effectiveFrom:today,effectiveTo:future};
+ await assert.rejects(()=>assertInitiatorEligible({portal:"FINANCE",docType:"CASH_RECEIPT",employeeId:"ordinary",deps:resolverDeps([ordinary]),delegations:[grant]}),error=>error.status===403&&error.code==="ACTIVE_INITIATOR_GRANT_REQUIRED");
+});
+test("server refuses self-approval",async()=>{
+ const deps=resolverDeps([ed]);
+ await assert.rejects(()=>assertApproverEligible({portal:"FINANCE",docType:"INVOICE",requesterId:"ed-1",approverId:"ed-1",deps}),error=>error.status===403&&error.code==="APPROVER_NOT_ELIGIBLE");
 });

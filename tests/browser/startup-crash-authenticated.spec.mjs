@@ -49,6 +49,7 @@ for (const fixture of fixtures) {
     });
     await page.route("**/*", route => {
       const url = new URL(route.request().url());
+      if (url.pathname === "/api/my/initiator-portals") return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,portals:[],documentTypes:[]})});
       if (url.pathname === "/__irpa_gateway/api/auth/login-context") {
         const authorization = route.request().headers()["authorization"] || "";
         const token = authorization.replace(/^Bearer\\s+/i, "");
