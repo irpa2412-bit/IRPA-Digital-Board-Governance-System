@@ -48,3 +48,17 @@ test("Worker-provided Procurement approver list is sourced from shared resolver"
  const response=await h.route(req("/api/procurement/po/approvers",null,"GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approvers");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.approvers[0].uid,"approver");
 });
+
+test("Procurement PO initiator cannot approve the linked Finance payment",async()=>{
+ const h=harness({actor:"approver",employees:[employee("ed","Executive Director"),employee("approver","Director Finance & Administration")],grants:[approverGrant],record:{status:"Pending Approval",sourceModule:"Procurement",poInitiatorUid:"approver",createdByUid:"requester"}});
+ const response=await h.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"PAYMENT_VOUCHER",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ assert.equal(response.status,403);
+});
+test("legacy Finance and Procurement client approval attempts fail closed at Worker boundary without grants",async()=>{
+ const rows=[employee("staff","Programme Officer")];
+ const finance=harness({actor:"staff",employees:rows,record:{status:"Pending Approval",createdByUid:"requester"}});
+ const financeResponse=await finance.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"PAYMENT_VOUCHER",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ const procurement=harness({actor:"staff",employees:rows,record:{status:"Pending Authorization",requestedByUid:"requester"}});
+ const procurementResponse=await procurement.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
+ assert.equal(financeResponse.status,403);assert.equal(procurementResponse.status,403);
+});
