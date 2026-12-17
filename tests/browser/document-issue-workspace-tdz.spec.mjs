@@ -115,7 +115,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   const invoiceDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
   await invoiceDownload;
-  await expect(page.getByText(/Document issued, PDF archived/)).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
 
   await form.locator("select").first().selectOption("CASH_RECEIPT");
   await expect(field("Payer")).toBeVisible();
