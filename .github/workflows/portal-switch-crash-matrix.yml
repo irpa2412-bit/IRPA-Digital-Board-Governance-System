@@ -6,19 +6,17 @@ on:
       - "tests/browser/portal-switch-matrix.spec.mjs"
       - "tests/browser/helpers/mock-access-authority-session.mjs"
       - "scripts/seed-authenticated-browser-fixture.cjs"
-      - "src/App.jsx"
-      - "src/firebase/data.js"
-      - "src/documents/IrpaDocumentIssueWorkspace.jsx"
-      - "src/pages/DocumentLifecycleModule.jsx"
-      - "src/pages/ProcurementPortal.jsx"
-      - "src/pages/FinancePortfolio.jsx"
-      - "src/components/DocumentRetrievalAccessPoint.jsx"
-      - "src/firebase/documentLifecycle.js"
-      - "src/firebase/systemControl.js"
-      - "src/FieldEntryDataGate.jsx"
+      - "src/**"
       - "drive-gateway/src/index.js"
-      - "tests/irpa-document-workspace-initialization.test.mjs"
-      - "tests/portal-switch-crash-hardening.test.mjs"
+      - ".github/workflows/portal-switch-crash-matrix.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "tests/browser/portal-switch-matrix.spec.mjs"
+      - "tests/browser/helpers/mock-access-authority-session.mjs"
+      - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "src/**"
+      - "drive-gateway/src/index.js"
       - ".github/workflows/portal-switch-crash-matrix.yml"
 permissions:
   contents: write
@@ -34,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.head_ref || github.ref_name }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/setup-node@v4
         with:
@@ -55,91 +53,80 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install Playwright Chromium
+      - name: Install Playwright and browser dependencies
         run: |
+          set -euo pipefail
           npm install --no-save --package-lock=false @playwright/test@1.56.1
-          npx playwright install --with-deps chromium
-      - name: Run focused crash and lifecycle regression tests
-        run: node --test tests/irpa-document-workspace-initialization.test.mjs tests/portal-switch-crash-hardening.test.mjs
-      - name: Run baseline matrix against main before the repair
-        if: ${{ !cancelled() && github.ref_name != 'main' }}
+          npx playwright install --with-deps
+      - name: Validate syntax and enumerate tests before matrix
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin main
-          cp src/App.jsx "$RUNNER_TEMP/App.fixed.jsx"
-          cp src/firebase/data.js "$RUNNER_TEMP/data.fixed.js"
-          cp src/firebase/documentLifecycle.js "$RUNNER_TEMP/document-lifecycle.fixed.js"
-          cp src/firebase/systemControl.js "$RUNNER_TEMP/system-control.fixed.js"
-          cp src/FieldEntryDataGate.jsx "$RUNNER_TEMP/field-entry-gate.fixed.jsx"
-          cp src/components/DocumentRetrievalAccessPoint.jsx "$RUNNER_TEMP/document-retrieval.fixed.jsx"
-          cp drive-gateway/src/index.js "$RUNNER_TEMP/gateway-index.fixed.js"
-          cp src/documents/IrpaDocumentIssueWorkspace.jsx "$RUNNER_TEMP/issue.fixed.jsx"
-          cp src/pages/DocumentLifecycleModule.jsx "$RUNNER_TEMP/documents.fixed.jsx"
-          cp src/pages/ProcurementPortal.jsx "$RUNNER_TEMP/procurement.fixed.jsx"
-          cp src/pages/FinancePortfolio.jsx "$RUNNER_TEMP/finance.fixed.jsx"
-          git show origin/main:src/App.jsx > src/App.jsx
-          git show origin/main:src/firebase/data.js > src/firebase/data.js
-          git show origin/main:src/firebase/documentLifecycle.js > src/firebase/documentLifecycle.js
-          git show origin/main:src/firebase/systemControl.js > src/firebase/systemControl.js
-          git show origin/main:src/FieldEntryDataGate.jsx > src/FieldEntryDataGate.jsx
-          git show origin/main:src/components/DocumentRetrievalAccessPoint.jsx > src/components/DocumentRetrievalAccessPoint.jsx
-          git show origin/main:drive-gateway/src/index.js > drive-gateway/src/index.js
-          git show origin/main:src/documents/IrpaDocumentIssueWorkspace.jsx > src/documents/IrpaDocumentIssueWorkspace.jsx
-          git show origin/main:src/pages/DocumentLifecycleModule.jsx > src/pages/DocumentLifecycleModule.jsx
-          git show origin/main:src/pages/ProcurementPortal.jsx > src/pages/ProcurementPortal.jsx
-          git show origin/main:src/pages/FinancePortfolio.jsx > src/pages/FinancePortfolio.jsx
-          set +e
-          PORTAL_MATRIX_PHASE=before npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1"
-          baseline_status=$?
-          set -e
-          cp "$RUNNER_TEMP/App.fixed.jsx" src/App.jsx
-          cp "$RUNNER_TEMP/data.fixed.js" src/firebase/data.js
-          cp "$RUNNER_TEMP/document-lifecycle.fixed.js" src/firebase/documentLifecycle.js
-          cp "$RUNNER_TEMP/system-control.fixed.js" src/firebase/systemControl.js
-          cp "$RUNNER_TEMP/field-entry-gate.fixed.jsx" src/FieldEntryDataGate.jsx
-          cp "$RUNNER_TEMP/document-retrieval.fixed.jsx" src/components/DocumentRetrievalAccessPoint.jsx
-          cp "$RUNNER_TEMP/gateway-index.fixed.js" drive-gateway/src/index.js
-          cp "$RUNNER_TEMP/issue.fixed.jsx" src/documents/IrpaDocumentIssueWorkspace.jsx
-          cp "$RUNNER_TEMP/documents.fixed.jsx" src/pages/DocumentLifecycleModule.jsx
-          cp "$RUNNER_TEMP/procurement.fixed.jsx" src/pages/ProcurementPortal.jsx
-          cp "$RUNNER_TEMP/finance.fixed.jsx" src/pages/FinancePortfolio.jsx
-          test -f reports/portal-switch-matrix.md || printf '# Portal-switch baseline matrix\n\nNo browser report was produced. Inspect the baseline job output.\n' > reports/portal-switch-matrix.md
-          cp reports/portal-switch-matrix.md reports/portal-switch-matrix-before.md
-          if test -f reports/portal-switch-matrix.json; then cp reports/portal-switch-matrix.json reports/portal-switch-matrix-before.json; else printf '{"failures":[{"error":"baseline did not produce a JSON report"}]}' > reports/portal-switch-matrix-before.json; fi
-          echo "Baseline matrix exit code: $baseline_status"
-      - name: Run repaired authenticated portal matrix
-        if: ${{ !cancelled() }}
-        run: PORTAL_MATRIX_PHASE=after npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1"
-      - name: Ensure a report exists
-        if: always()
+          node --check tests/browser/portal-switch-matrix.spec.mjs
+          npx playwright test --list 2>&1 | tee reports-playwright-list.txt
+          count="$(grep -Eo 'Total: [0-9]+ tests?' reports-playwright-list.txt | tail -1 | grep -Eo '[0-9]+' || true)"
+          if [ -z "$count" ] || [ "$count" -lt 30 ]; then
+            echo "Playwright listed fewer than 30 tests (count=${count:-0})."
+            exit 1
+          fi
+          echo "PLAYWRIGHT_TEST_LIST_COUNT=$count" >> "$GITHUB_ENV"
+      - name: Run focused crash and lifecycle regression tests
+        run: node --test tests/irpa-document-workspace-initialization.test.mjs tests/portal-switch-crash-hardening.test.mjs
+      - name: Run authenticated portal matrix
+        id: matrix
+        shell: bash
         run: |
+          set -o pipefail
           mkdir -p reports
-          test -f reports/portal-switch-matrix.md || printf '# Portal-switch matrix\n\nWorkflow failed before the browser report was generated. See the preceding job steps.\n' > reports/portal-switch-matrix.md
-          test -f reports/portal-switch-matrix.json || printf '{"failures":[{"error":"matrix did not produce a JSON report"}]}' > reports/portal-switch-matrix.json
-          test -f reports/portal-switch-matrix-before.md || printf '# Portal-switch baseline matrix\n\nBaseline matrix did not produce a report.\n' > reports/portal-switch-matrix-before.md
-          test -f reports/portal-switch-matrix-before.json || printf '{"failures":[{"error":"baseline did not produce a JSON report"}]}' > reports/portal-switch-matrix-before.json
-      - name: Commit matrix report to this branch
+          set +e
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=1" 2>&1 | tee reports/portal-switch-matrix-raw.log
+          status=${PIPESTATUS[0]}
+          echo "matrix_exit_code=$status" >> "$GITHUB_OUTPUT"
+          exit "$status"
+      - name: Build evidence report from actual CI output
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p reports
+          {
+            echo "# Portal-switch matrix CI evidence"
+            echo
+            echo "- Commit: $GITHUB_SHA"
+            echo "- Playwright list count: ${PLAYWRIGHT_TEST_LIST_COUNT:-validation failed before enumeration}"
+            echo "- Matrix exit code: ${{ steps.matrix.outputs.matrix_exit_code || 'step did not start' }}"
+            echo
+            echo "## Actual command output"
+            echo
+            echo '~~~text'
+            if [ -f reports/portal-switch-matrix-raw.log ]; then cat reports/portal-switch-matrix-raw.log; else echo "No matrix log file was produced; inspect preceding CI step logs."; fi
+            echo '~~~'
+          } > reports/portal-switch-matrix.md
+          if grep -Eqi 'placeholder|not run|no browser report was produced' reports/portal-switch-matrix.md; then
+            echo "Refusing to commit a placeholder report."
+            exit 1
+          fi
+      - name: Commit real matrix report to PR branch
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
         run: |
+          set -euo pipefail
+          test -s reports/portal-switch-matrix.md
+          if grep -Eqi 'placeholder|not run|no browser report was produced' reports/portal-switch-matrix.md; then exit 1; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/portal-switch-matrix.md reports/portal-switch-matrix.json reports/portal-switch-matrix-before.md reports/portal-switch-matrix-before.json
-          if git diff --cached --quiet; then
-            echo "No report changes to commit."
-          else
-            git commit -m "test: record portal switch matrix results [skip ci]"
-            git push origin HEAD:${{ github.ref_name }}
-          fi
+          git add reports/portal-switch-matrix.md reports/portal-switch-matrix-raw.log reports-playwright-list.txt
+          if git diff --cached --quiet; then echo "Report is unchanged."; else git commit -m "test: record actual portal switch matrix output [skip ci]"; git push origin HEAD:${{ github.event.pull_request.head.ref || github.ref_name }}; fi
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: portal-switch-matrix-diagnostics
           path: |
-            reports/portal-switch-matrix*.*
+            reports/
+            reports-playwright-list.txt
             test-results/
             playwright-report/
           if-no-files-found: warn
