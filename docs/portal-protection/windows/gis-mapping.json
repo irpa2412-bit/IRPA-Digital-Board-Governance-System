@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-14T08:42:25.170Z",
-  "expiresAt": "2026-12-17T08:42:25.170Z",
-  "lastActivityAt": "2026-12-14T08:42:25.170Z",
+  "openedAt": "2026-12-17T20:38:49.682Z",
+  "expiresAt": "2026-12-20T20:38:49.682Z",
+  "lastActivityAt": "2026-12-17T20:38:49.682Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised platform-wide contrast remediation covering the shared application shell, authentication controls and shared design tokens; GIS Mapping is an eighth independent owner and its existing lock tests remain mandatory.",
@@ -44,6 +44,17 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692650858",
       "command": "renew",
       "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-17T20:38:49.682Z",
+      "expiresAt": "2026-12-20T20:38:49.682Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW GIS Mapping I am authorizing the extension of 72 more hours for PR #1356",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820216512",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1356",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
     }
