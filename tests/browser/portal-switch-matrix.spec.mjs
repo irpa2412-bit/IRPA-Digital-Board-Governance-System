@@ -51,7 +51,7 @@ test("capture every visible portal transition and five rapid switches", async ({
       for(const e of errors.splice(0)) failures.push({account,from:"sign-in",to:"gateway",error:e.message,route:e.route||page.url(),status:e.status||e.kind});
       const completeDataGate = async label => {
         const gate=page.locator("[data-irpa-field-gate]");
-        await gate.waitFor({state:"visible",timeout:1200}).catch(()=>{});
+        await gate.waitFor({state:"visible",timeout:250}).catch(()=>{});
         if(!await gate.isVisible())return;
         const dataType=/Finance/i.test(label)?"finance":/Procurement/i.test(label)?"procurement":/Documents/i.test(label)?"documents":/Meeting|Resolution|Voting/i.test(label)?"governance":"other";
         await gate.locator('input[name="irpa-data-type"][value="'+dataType+'"]').check();
