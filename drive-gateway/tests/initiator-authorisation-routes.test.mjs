@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createApproverAuthorisationRouter} from "../src/approverAuthorisationRoutes.mjs";
-import {resolveApprovers,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
+import {resolveApprovers,canInitiate,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const today=new Date().toISOString().slice(0,10);
 const future=new Date(Date.now()+86400000*30).toISOString().slice(0,10);
 const past="2025-01-01";
@@ -132,4 +132,27 @@ test("Worker-issued All Documents scope is accepted and cannot overlap another d
  const result=await json(first);assert.equal(first.status,201);assert.equal(result.record.allowPurchaseOrder,true);
  const second=await h.route(request("POST",{employeeUid:"ordinary",grantType:"APPROVER",portal:"FINANCE",docTypes:["CASH_RECEIPT"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
  assert.equal(second.status,422);
+});
+
+ 
+test("owner-granted initiation remains valid when employee is not approval-eligible",async()=>{
+ const grantedEmployee=employee("init-only","Programme Officer",{documentApprovalAvailable:false,approvalEligible:false});
+ const delegation={id:"init-grant",employeeUid:"init-only",edUid:"ed-1",grantType:"INITIATOR",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],effectiveFrom:today,effectiveTo:future};
+ const deps={
+  getFirestoreAdminAccessToken:async()=>"mock-token",
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?[grantedEmployee].filter(row=>row[field]===value).map(data=>({data})):[],
+  firestoreDocumentToPlain:row=>row.data
+ };
+ const result=await canInitiate({portal:"FINANCE",docType:"INVOICE",employeeId:"init-only",deps,delegations:[delegation]});
+ assert.equal(result.allowed,true);
+ assert.equal(result.grantId,"init-grant");
+});
+
+test("ED may grant initiation to an active employee whose approval eligibility is disabled",async()=>{
+ const initOnly=employee("init-only","Programme Officer",{documentApprovalAvailable:false,approvalEligible:false});
+ const h=makeHarness({staff:[ed,director,inactive,bs,initOnly]});
+ const data=await json(await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations"));
+ assert.ok(data.initiatorEmployees.some(x=>x.uid==="init-only"));
+ const response=await h.route(request("POST",{employeeUid:"init-only",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],effectiveFrom:today,effectiveTo:future}),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations");
+ assert.equal(response.status,201);
 });
