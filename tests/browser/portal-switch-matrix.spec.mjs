@@ -4,7 +4,7 @@ import fs from "node:fs";
 const accounts = [
   ["Executive Director","irpa-startup-director@example.test"],
   ["Board Secretary","irpa-browser-fixture-board-secretary@example.test"],
-  ["Board Member","irpa-startup-board@example.test"],
+
   ["Dual-role","irpa-browser-fixture-two-role@example.test"],
   ["Multi-role Administrator","irpa-browser-fixture-multi-role@example.test"],
   ["Member","irpa-startup-board@example.test"],
