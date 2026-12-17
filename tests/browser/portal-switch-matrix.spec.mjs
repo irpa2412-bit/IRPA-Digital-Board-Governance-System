@@ -29,6 +29,7 @@ test("capture every visible portal transition and five rapid switches", async ({
       await page.addInitScript(() => { sessionStorage.setItem("irpaDataEnvironment", "TRIAL"); });
       await page.route("**/health", route => route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true,documentGovernanceEnforced:false})}));
       await page.route("**/api/document-governance/**", route => route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,tasks:[]})}));
+      await page.route("**/api/document-lifecycle/**", route => route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documents:[],tasks:[],summary:{}})}));
       await page.goto("/");
       await page.locator('.auth-card input[type="email"]').fill(email);
       await page.locator('.auth-card input[type="password"]').fill(password);
