@@ -113,6 +113,16 @@
       "command": "renew",
       "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-17T20:26:41.745Z",
+      "expiresAt": "2026-12-20T20:26:41.745Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries for PR #1356.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7819838612",
+      "command": "renew",
+      "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries for PR #1356.",
+      "prNumber": null
     }
   ],
   "activeAmendment": {
