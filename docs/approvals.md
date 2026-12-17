@@ -87,3 +87,5 @@ main
 - 2026-12-17T20:38:49.682Z — GIS Mapping — RENEW GIS Mapping I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820216512 — expires 2026-12-20T20:38:49.682Z
 
 - 2026-12-17T20:39:57.398Z — Grants Intelligence and Funding Opportunities Portal — RENEW Grants Intelligence and Funding Opportunities Portal I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820263120 — expires 2026-12-20T20:39:57.398Z
+
+- 2026-12-17T20:40:19.079Z — Invitation Portal — RENEW Invitation Portal I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820275149 — expires 2026-12-20T20:40:19.079Z
