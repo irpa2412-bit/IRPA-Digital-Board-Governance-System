@@ -6,7 +6,7 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 import { canAccessMeetingCategory, MEETING_CATEGORIES } from "./meetingPolicy.js";
 import { listLifecycleDocuments } from "./documentLifecycle.js";
 import { reconcileRegisteredIdentityUidsViaGateway } from "./registeredIdentityReconciliation";
-import { selectAdministratorProfile } from "./adminIdentityResolution";
+import { resolveAdministratorProfile } from "./adminIdentityResolution";
 import { listMeetingInviteeDirectory as listMeetingInviteeDirectoryViaGateway } from "./meetingGatewayApi";
 
 const uniqueInductionValues=(values)=>[...new Set(values.flatMap(v=>Array.isArray(v)?v:String(v||"").split(",")).map(v=>String(v||"").trim()).filter(Boolean))];
@@ -199,26 +199,11 @@ export async function updateRecord(collectionName,id,data,options={}){if(isTrial
 export async function processPaymentRequest(id,changes){const actor=currentActor();await updateDoc(doc(db,COLLECTIONS.staffPaymentRequests,id),{...changes,actionByUid:actor.uid,actionByEmail:actor.email,actionAt:serverTimestamp(),updatedAt:serverTimestamp()});await writeAudit("PAYMENT_WORKFLOW_ACTION",COLLECTIONS.staffPaymentRequests,id,{...changes,actorUid:actor.uid,actorEmail:actor.email});}
 export async function deleteRecord(collectionName,id){if(isTrialDataMode()){if(isActualOnlyCollection(collectionName))throw new Error("Trial mode cannot delete protected actual identity, security, signature or audit records.");const snap=await getDoc(doc(db,collectionName,id));if(!snap.exists())throw new Error("The record could not be found.");if(!hasTrialMarker(snap.data()||{}))throw new Error("Trial mode is read-only for actual institutional records. Select the actual-data environment through the authorised workflow to make this change.");}await deleteDoc(doc(db,collectionName,id));await writeAudit("DELETE",collectionName,id);}
 export async function getAdminProfile(uid){
-  if(!uid)return null;
-  try{
-    // A normal missing profile is not an Administrator grant. Keep ordinary
-    // Employee/Member sessions off the Gateway admin fallback path.
-    const direct=await getRecord(COLLECTIONS.adminProfiles,uid);
-    return selectAdministratorProfile(direct,null);
-  }catch(error){
-    // Use the Gateway only when the direct lookup itself failed (for example,
-    // a transient client Firestore quota/permission error). The Gateway checks
-    // the authenticated UID against adminProfiles/{uid}; no role is inferred.
-    console.warn("Direct Administrator profile lookup failed; checking Gateway identity.",error);
-    try{
-      const context=await resolveAuthenticatedLoginContext();
-      if(String(context?.uid||"")!==String(uid))return null;
-      return selectAdministratorProfile(null,context?.administrator);
-    }catch(gatewayError){
-      console.warn("Gateway Administrator identity fallback unavailable.",gatewayError);
-      return null;
-    }
-  }
+  return resolveAdministratorProfile(
+    uid,
+    targetUid=>getRecord(COLLECTIONS.adminProfiles,targetUid),
+    resolveAuthenticatedLoginContext
+  );
 }
 function institutionalRoleValues(record){
   if(!record)return[];
