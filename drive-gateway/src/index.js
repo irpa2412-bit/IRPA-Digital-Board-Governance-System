@@ -98,7 +98,7 @@ import { runCleanup } from "./upload.mjs";
 import { createDocumentLifecycleRouter } from "./documentLifecycle.mjs";
 import { createSharedDocumentPathway } from "./sharedDocumentPathway.mjs";
 import { documentPathwayFlags } from "./documentPathwayFlags.mjs";
-import { resolveActivatedIdentity } from "./identityResolver.mjs";
+import { resolveActivatedIdentity, isFirestoreCapacityFailure } from "./identityResolver.mjs";
 import { canProvisionSignatureProfileFolder } from "./signatureProfileAuthorization.mjs";
 import { canReadSignatureAsset, canReadFirestoreSignatureAsset, canUploadSignedDocument } from "./signatureAssetAuthorization.mjs";
 import { filterSignatureEnvelopeForCaller } from "./signatureWorkflowVisibility.mjs";
@@ -4555,9 +4555,12 @@ async function assertActivatedPortalUser(claims, env) {
     throw error;
   } catch (cause) {
     if (cause?.code === "NOT_ACTIVATED") throw cause;
-    const error = new Error("Portal activation profile lookup failed.");
+    const capacity = isFirestoreCapacityFailure(cause);
+    const error = new Error(capacity
+      ? "IRPA identity verification service is temporarily at capacity."
+      : "Portal activation profile lookup failed.");
     error.status = 503;
-    error.code = "PROFILE_LOOKUP_FAILED";
+    error.code = capacity ? "PROFILE_LOOKUP_CAPACITY" : "PROFILE_LOOKUP_FAILED";
     error.requestId = crypto.randomUUID();
     error.cause = cause;
     throw error;
@@ -4653,7 +4656,16 @@ async function getFirestoreDocumentsByEmail(env, collectionName, email, firebase
       })
     }
   );
-  if (!response.ok) throw new Error("Unable to verify the Firestore institutional profile.");
+  if (!response.ok) {
+    const failure = await response.clone().json().catch(() => ({}));
+    const googleError = failure?.error || {};
+    const code = String(googleError.status || "UNKNOWN").replace(/[\\r\\n]/g, " ").slice(0, 80);
+    const message = String(googleError.message || "No Firestore error message returned").replace(/[\\r\\n]/g, " ").slice(0, 240);
+    const error = new Error("Firestore " + collectionName + " email lookup failed: HTTP " + response.status + " " + code + " " + message);
+    error.status = response.status;
+    error.code = code;
+    throw error;
+  }
   const rows = await response.json();
   return rows.filter(row => row.document).map(row => row.document);
 }
