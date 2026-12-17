@@ -56,12 +56,11 @@ jobs:
       - name: Install Playwright and browser dependencies
         run: |
           set -euo pipefail
-          npm install --no-save --package-lock=false @playwright/test@1.56.1 2>&1 | tee -a reports/portal-switch-matrix-install.log
+          npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1 eslint@9.39.1 globals@16.5.0 2>&1 | tee -a reports/portal-switch-matrix-install.log
           npx playwright install --with-deps chromium 2>&1 | tee -a reports/portal-switch-matrix-install.log
       - name: Install ESLint and validate issuance source declarations
         run: |
           set -euo pipefail
-          npm install --no-save --package-lock=false --no-audit --no-fund eslint@9.39.1 globals@16.5.0
           npx eslint src/documents src/pages/DocumentLifecycleModule.jsx src/pages/ProcurementPortal.jsx src/pages/FinancePortfolio.jsx src/FieldEntryDataGate.jsx src/components/DocumentRetrievalAccessPoint.jsx src/App.jsx src/main.jsx
       - name: Validate syntax and enumerate the 30 portal cases
         shell: bash
