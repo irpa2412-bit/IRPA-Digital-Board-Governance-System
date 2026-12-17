@@ -11,10 +11,21 @@ const accounts = [
 const password = "FixtureOnly-Authority-2026!";
 const failures = [];
 const coverage = [];
+let matrixCompleted = false;
+let reportWritten = false;
+let currentAccount = "";
+function writeMatrixReport(){
+  if(reportWritten)return;
+  fs.mkdirSync("reports",{recursive:true});
+  const lines=["# Portal-switch matrix","","- Environment: isolated Firebase Auth and Firestore emulators; no production data.","- Failure count: "+failures.length,"","## Coverage",...coverage.map(x=>"- **"+x.account+"**: "+(x.portals.join(", ")||"No visible portals")),"","## Failures",...(failures.length?failures.map((x,i)=>(i+1)+". **"+x.account+"** | "+x.from+" → "+x.to+" | "+String(x.error).replace(/\\n/g," ").slice(0,1000)+" | route: "+x.route+" | status: "+x.status):["0 failures."]),""] ;
+  fs.writeFileSync("reports/portal-switch-matrix.md",lines.join("\\n"));
+  fs.writeFileSync("reports/portal-switch-matrix.json",JSON.stringify({failures,coverage,matrixCompleted},null,2)+"\\n");
+  reportWritten=true;
+}
 
 test("capture every visible portal transition and five rapid switches", async ({ browser }) => {
   test.setTimeout(12 * 60 * 1000);
-  for (const [account,email] of accounts) {
+  for (const [account,email] of accounts) {\n    currentAccount=account;
     const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
     const page = await context.newPage();
     const errors = [];
@@ -76,9 +87,11 @@ test("capture every visible portal transition and five rapid switches", async ({
     }catch(e){failures.push({account,from:"sign-in",to:"matrix",error:e.stack||e.message,route:page.url(),status:"setup"});}
     finally{await context.close().catch(()=>{});}
   }
-  fs.mkdirSync("reports",{recursive:true});
-  const lines=["# Portal-switch matrix","","- Environment: isolated Firebase Auth and Firestore emulators; no production data.","- Failure count: "+failures.length,"","## Coverage",...coverage.map(x=>"- **"+x.account+"**: "+(x.portals.join(", ")||"No visible portals")),"","## Failures",...(failures.length?failures.map((x,i)=>(i+1)+". **"+x.account+"** | "+x.from+" → "+x.to+" | "+String(x.error).replace(/\n/g," ").slice(0,1000)+" | route: "+x.route+" | status: "+x.status):["0 failures."]),""] ;
-  fs.writeFileSync("reports/portal-switch-matrix.md",lines.join("\n"));
-  fs.writeFileSync("reports/portal-switch-matrix.json",JSON.stringify({failures,coverage},null,2)+"\n");
+  matrixCompleted=true;
+  writeMatrixReport();
   if(failures.length) throw new Error("Portal-switch matrix recorded "+failures.length+" failure(s); see reports/portal-switch-matrix.md");
+});
+test.afterAll(()=>{
+  if(!matrixCompleted) failures.push({account:currentAccount||"unknown",from:"matrix",to:"completion",error:"Matrix interrupted before all accounts and portal pairs completed.",route:"unknown",status:"incomplete"});
+  writeMatrixReport();
 });
