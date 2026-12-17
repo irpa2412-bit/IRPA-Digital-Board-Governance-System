@@ -100,3 +100,15 @@ test("document lifecycle reads are cached per UID, authority and environment", a
   assert.match(client, /invalidateDocumentReadCache\("documentRegister"/);
   assert.match(client, /ttlMs:15000/);
 });
+
+test("root startup fallback cannot reload the application shell; portal outlet recovery is local and resets on portal change", async () => {
+  const [main, app] = await Promise.all([
+    readFile(new URL("../src/main.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/App.jsx", import.meta.url), "utf8")
+  ]);
+  assert.doesNotMatch(main, /handleReload|Reload Workspace|location\.reload\(/);
+  assert.match(main, /Return to Safe Login/);
+  assert.match(app, /componentDidUpdate\(previous\)\{if\(previous\.portal!==this\.props\.portal&&this\.state\.hasError\)/);
+  assert.match(app, /onClick=\{\(\)=>this\.setState\(\{hasError:false,error:null,details:null\}\)\}>Reload Workspace/);
+  assert.match(app, /<PortalOutletErrorBoundary key=\{active\} portal=\{active\}/);
+});
