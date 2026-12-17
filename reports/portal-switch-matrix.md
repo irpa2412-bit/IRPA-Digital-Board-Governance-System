@@ -1,9 +1,9 @@
 # Portal-switch crash matrix evidence
 
-- **Run:** [50040357121](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50040357121)
-- **Commit:** [90c8bc4b1dc96a03e56fef5911e5b92699cb68a8](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/90c8bc4b1dc96a03e56fef5911e5b92699cb68a8)
+- **Run:** [50041176296](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50041176296)
+- **Commit:** [cdf5758a6d77502b57ef6eb92df152c786e03336](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/cdf5758a6d77502b57ef6eb92df152c786e03336)
 - **Pull request:** [#1336](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1336)
-- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50040357121/artifacts)
+- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50041176296/artifacts)
 - **Baseline artifact:** [run 50036180734 diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50036180734/artifacts/17108325040)
 
 ## Current authenticated matrix
