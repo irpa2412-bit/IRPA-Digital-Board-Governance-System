@@ -23,6 +23,12 @@ async function signInAsExecutiveDirector(page) {
   await gate.getByRole("radio", { name: /Executive Director/ }).click();
   await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
   await expect(gate).toHaveCount(0);
+  await page.evaluate(() => {
+    sessionStorage.setItem("irpaDataEnvironment", "TRIAL");
+    sessionStorage.setItem("irpaDataEnvironmentTarget", "Finance Portfolio");
+    sessionStorage.setItem("irpaActualDataAccessVerified", "false");
+    window.dispatchEvent(new CustomEvent("irpa:data-environment-changed", { detail: { environment: "TRIAL", portal: "Finance Portfolio" } }));
+  });
   await page.locator(".sidebar").getByRole("button", { name: /Finance Portal|Finance Portfolio/ }).first().click();
   await expect(page.locator(".topbar h2")).toContainText(/Finance/, { timeout: 30000 });
   await expect(page.getByRole("heading", { name: "Issue an IRPA Document" })).toBeVisible({ timeout: 30000 });
