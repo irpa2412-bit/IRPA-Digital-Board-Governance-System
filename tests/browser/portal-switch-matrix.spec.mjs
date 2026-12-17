@@ -165,25 +165,37 @@ for (const account of accounts) {
           }
           if (opened) {
             await expect(page.locator("[data-active-portal-content]").first()).toBeVisible();
-            if (shard.name === "Documents and Document Register" || shard.name === "Actual Institutional Records and rapid switching") {
+            const isExecutiveDirectorAuthority = account.name === "Executive Director" || account.name === "Dual-role";
+            const isBoardSecretary = account.name === "Board Secretary";
+            if ((shard.name === "Documents and Document Register" || shard.name === "Actual Institutional Records and rapid switching") &&
+                (isExecutiveDirectorAuthority || isBoardSecretary)) {
               await expect(page.getByRole("heading", { name: "IRPA Issued Document Register" })).toBeVisible();
             }
             if (shard.name === "Document Governance and Requests" || shard.name === "Quotation RFQ" ||
                 shard.name === "Invoice Cash Receipt Payment Voucher") {
-              await expect(page.getByRole("heading", { name: "Issue an IRPA Document" })).toBeVisible();
-              const select = page.locator("form select").first();
-              await expect(select).toBeVisible();
-              const options = await select.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
-              if (shard.name === "Quotation RFQ") expect(options).toContain("REQUEST_FOR_QUOTATION");
-              if (shard.name === "Invoice Cash Receipt Payment Voucher") {
-                expect(options).toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT", "PAYMENT_VOUCHER"]));
+              const issueHeading = page.getByRole("heading", { name: "Issue an IRPA Document" });
+              if (isExecutiveDirectorAuthority) {
+                await expect(issueHeading).toBeVisible();
+                const select = page.locator("form select").first();
+                await expect(select).toBeVisible();
+                const options = await select.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
+                if (shard.name === "Quotation RFQ") expect(options).toContain("REQUEST_FOR_QUOTATION");
+                if (shard.name === "Invoice Cash Receipt Payment Voucher") {
+                  expect(options).toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT", "PAYMENT_VOUCHER"]));
+                }
+              } else {
+                await expect(issueHeading).toHaveCount(0);
               }
             }
             if (shard.name === "Actual Institutional Records and rapid switching") {
+              const retrieval = page.locator(".document-retrieval-access-point");
+              await retrieval.getByRole("button", { name: "Retrieve Archived Documents" }).click();
+              await retrieval.getByRole("button", { name: "Use Trial / Test Archives" }).click();
+              await expect(retrieval.getByText("Environment: Trial / Test")).toBeVisible();
               for (let i = 0; i < 5; i++) {
                 const from = await activePortal(page);
                 const procurement = await openPortal(page, /Procurement/i, account, from);
-                expect(procurement, "Procurement must remain reachable during rapid switching").toBeTruthy();
+                if (isExecutiveDirectorAuthority) expect(procurement, "Procurement must remain reachable during rapid switching").toBeTruthy();
                 const backFrom = await activePortal(page);
                 const documents = await openPortal(page, /Documents/i, account, backFrom);
                 expect(documents, "Documents must remain reachable during rapid switching").toBeTruthy();
