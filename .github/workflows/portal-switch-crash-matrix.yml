@@ -24,7 +24,7 @@ on:
       - "drive-gateway/src/index.js"
       - ".github/workflows/portal-switch-crash-matrix.yml"
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: portal-switch-matrix-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
@@ -128,29 +128,11 @@ jobs:
             echo '~~~'
           } >> reports/portal-switch-matrix.md
           test -s reports/portal-switch-matrix.md
-      - name: Commit real matrix report to PR branch
-        if: always()
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -s reports/portal-switch-matrix.md
-          if grep -Eqi 'placeholder|no browser report was produced|not run' reports/portal-switch-matrix.md; then exit 1; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f reports/portal-switch-matrix.md reports/portal-switch-matrix-install.log reports/portal-switch-matrix-list.log
-          if [ -f reports/portal-switch-matrix-raw.log ]; then git add -f reports/portal-switch-matrix-raw.log; fi
-          if git diff --cached --quiet; then echo "Report is unchanged."; else
-            git commit -m "test: record actual portal switch matrix output [skip ci]"
-            branch="${{ github.event.pull_request.head.ref || github.ref_name }}"
-            git fetch origin "$branch"
-            git rebase "origin/$branch"
-            git push origin "HEAD:$branch"
-          fi
       - name: Upload diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: portal-switch-matrix-diagnostics
+          name: portal-switch-matrix-diagnostics-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             reports/
             test-results/
