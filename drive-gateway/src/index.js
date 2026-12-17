@@ -1,5 +1,6 @@
 // CI rerun after manual-only meeting verification regression correction.
 // CI coverage refresh for the ED identity-profile quota repair.
+// Portal-switch release parity: authority-session cancellation and retry remain client-side; Gateway authorization policy is unchanged.
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
