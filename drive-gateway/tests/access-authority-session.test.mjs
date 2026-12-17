@@ -77,7 +77,7 @@ test("activated-profile lookup outage preserves service-unavailable status inste
  const body=await response.json();
  assert.equal(response.status,503);
  assert.equal(body.reasonCode,"PROFILE_LOOKUP_FAILED");
- assert.match(body.error,/could not verify the active IRPA identity profile/i);
+ assert.match(body.error,/could not complete IRPA identity verification/i);
  assert.doesNotMatch(body.error,/Firestore|service account|private key/i);
 });
 
@@ -89,4 +89,15 @@ test("invalid Firebase ID token remains a distinct 401 authentication failure",a
  assert.equal(response.status,401);
  assert.equal(body.reasonCode,"AUTHENTICATION_REQUIRED");
  assert.match(body.error,/Refresh your IRPA sign-in session/);
+});
+
+test("Firestore capacity failure is shown as temporary service capacity, not a missing identity profile",async()=>{
+ const unavailable=Object.assign(new Error("Firestore returned RESOURCE_EXHAUSTED: Quota exceeded."),{status:503,code:"PROFILE_LOOKUP_CAPACITY"});
+ const h=harness(undefined,async()=>{throw unavailable;});
+ const response=await h.route(new Request("https://gateway/api/auth/access-authority-session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({authorityRole:"Executive Director"})}),h.env);
+ const body=await response.json();
+ assert.equal(response.status,503);
+ assert.equal(body.reasonCode,"SERVICE_TEMPORARILY_AT_CAPACITY");
+ assert.match(body.error,/temporarily at capacity/i);
+ assert.doesNotMatch(body.error,/profile.*not found/i);
 });

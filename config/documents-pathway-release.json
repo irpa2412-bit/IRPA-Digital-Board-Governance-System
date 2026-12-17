@@ -1,11 +1,11 @@
 {
   "gateway": {
-    "documentsV2": true,
-    "mode": "all-users",
+    "documentsV2": false,
+    "mode": "disabled",
     "canaryUids": []
   },
   "frontend": {
-    "documentsV2": true
+    "documentsV2": false
   }
 }
 

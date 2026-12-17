@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   deploy:
-    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip-gateway-auto-deploy]') }}
+    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip-legacy-gateway-deploy]') }}
     # Deployment-record permission does not bypass the protected production environment.
     permissions:
       contents: read
@@ -53,14 +53,14 @@ jobs:
           node <<'NODE'
           const fs = require("node:fs");
           const c = JSON.parse(fs.readFileSync("../config/documents-pathway-release.json", "utf8"));
-          if (c.gateway?.documentsV2 !== true || c.gateway?.mode !== "all-users" ||
+          if (c.gateway?.documentsV2 !== false || c.gateway?.mode !== "disabled" ||
               !Array.isArray(c.gateway?.canaryUids) || c.gateway.canaryUids.length !== 0 ||
-              c.frontend?.documentsV2 !== true) {
+              c.frontend?.documentsV2 !== false) {
             throw new Error("DOCUMENT_PATHWAY_RELEASE_CONFIG_INVALID");
           }
           fs.appendFileSync(process.env.GITHUB_OUTPUT,
-            "documents_v2=true\nmode=all-users\nall_users=true\ncanary_uids=\nfrontend_v2=true\n");
-          console.log("Validated release config: Gateway V2=true, mode=all-users, canaryCount=0; frontend V2=true.");
+            "documents_v2=false\nmode=disabled\nall_users=false\ncanary_uids=\nfrontend_v2=false\n");
+          console.log("Validated release config: Gateway V2=false, mode=disabled, canaryCount=0; frontend V2=false.");
           NODE
 
       - name: Refuse to re-enable a release already rolled back
@@ -79,7 +79,7 @@ jobs:
             throw new Error("RELEASE_ALREADY_ROLLED_BACK; refusing to re-enable V2 in another queued deployment.");
           }
           if (h.commit === process.env.GIT_SHA &&
-              (h.documentPathwayV2Enabled !== true || h.documentPathwayV2Mode !== "all-users" || h.documentPathwayV2CanaryCount !== 0)) {
+              (h.documentPathwayV2Enabled !== false || h.documentPathwayV2Mode !== "disabled" || h.documentPathwayV2CanaryCount !== 0)) {
             throw new Error("CURRENT_RELEASE_COMMIT_HAS_UNEXPECTED_DOCUMENT_PATHWAY_STATE");
           }
           console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},targetCommit:process.env.GIT_SHA,action:"proceed"}));
@@ -254,9 +254,9 @@ jobs:
           const fs = require("fs");
           const c = JSON.parse(fs.readFileSync("wrangler.json", "utf8"));
           const release = JSON.parse(fs.readFileSync("../config/documents-pathway-release.json", "utf8"));
-          if (release.gateway?.documentsV2 !== true || release.gateway?.mode !== "all-users" ||
+          if (release.gateway?.documentsV2 !== false || release.gateway?.mode !== "disabled" ||
               !Array.isArray(release.gateway?.canaryUids) || release.gateway.canaryUids.length !== 0 ||
-              release.frontend?.documentsV2 !== true) throw new Error("Shared document pathway release config is invalid.");
+              release.frontend?.documentsV2 !== false) throw new Error("Shared document pathway release config is invalid.");
           if (c.name !== "irpa-google-drive-gateway") throw new Error("Worker identity mismatch.");
           if (c.vars?.FIREBASE_PROJECT_ID !== "irpa-digital-board-governance") throw new Error("Production Firebase project binding is incorrect. Deployment blocked.");
           if (c.vars?.IRPA_ENVIRONMENT !== "production") throw new Error("Worker environment must be production. Deployment blocked.");
@@ -317,10 +317,10 @@ jobs:
             throw new Error("RELEASE_ALREADY_ROLLED_BACK; refusing queued Gateway re-enable.");
           }
           if (h.commit === process.env.GIT_SHA &&
-              (h.documentPathwayV2Enabled !== true || h.documentPathwayV2Mode !== "all-users" || h.documentPathwayV2CanaryCount !== 0)) {
+              (h.documentPathwayV2Enabled !== false || h.documentPathwayV2Mode !== "disabled" || h.documentPathwayV2CanaryCount !== 0)) {
             throw new Error("GATEWAY_PREDEPLOY_STATE_MISMATCH");
           }
-          console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},expected:{commit:process.env.GIT_SHA,V2:true,mode:"all-users",canaryCount:0},action:"proceed"}));
+          console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},expected:{commit:process.env.GIT_SHA,V2:false,mode:"disabled",canaryCount:0},action:"proceed"}));
           NODE
 
       - name: Deploy production Worker — authorized cutover

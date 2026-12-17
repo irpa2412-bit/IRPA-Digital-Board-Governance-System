@@ -1,3 +1,5 @@
+// CI rerun after manual-only meeting verification regression correction.
+// CI coverage refresh for ED invoice and cash-receipt issue permissions.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed} from "../src/documents/irpaDocumentTypes.mjs";
@@ -115,4 +117,13 @@ test("amounts render in words for TZS and USD for all amount-bearing IRPA docume
  assert.throws(()=>amountInWords(-1,"TZS"));
  assert.equal(amountInWords(1.999,"TZS"),"two Tanzanian shillings only");
  assert.throws(()=>amountInWords(10,"EUR"));
+});
+
+test("Executive Director can issue Invoice and Cash Receipt while Board Secretary remains a non-issuer",()=>{
+ const ed={uid:"ed-1",roles:[],department:"Administration"};
+ const boardSecretary={uid:"board-secretary-1",roles:[],department:"Administration"};
+ for(const type of ["INVOICE","CASH_RECEIPT"]){
+  assert.equal(documentIssueAllowed(ed,{authorityRole:"Executive Director"},type),true,"ED must see and issue "+type);
+  assert.equal(documentIssueAllowed(boardSecretary,{authorityRole:"Board Secretary"},type),false,"Board Secretary must remain read-only for "+type);
+ }
 });

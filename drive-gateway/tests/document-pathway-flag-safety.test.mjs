@@ -27,12 +27,12 @@ test("only exact UIDs in the explicit canary allowlist can use V2", () => {
   );
 });
 
-test("all three production workflows consume and validate the single all-users release config", () => {
+test("all three production workflows consume and validate the single disabled release config", () => {
   const root = new URL("../../", import.meta.url);
   const config = JSON.parse(fs.readFileSync(new URL("config/documents-pathway-release.json", root), "utf8"));
   assert.deepEqual(config, {
-    gateway: { documentsV2: true, mode: "all-users", canaryUids: [] },
-    frontend: { documentsV2: true }
+    gateway: { documentsV2: false, mode: "disabled", canaryUids: [] },
+    frontend: { documentsV2: false }
   });
   const gateway = fs.readFileSync(new URL(".github/workflows/cloudflare-gateway-deploy.yml", root), "utf8");
   const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
@@ -58,16 +58,16 @@ test("all three production workflows consume and validate the single all-users r
   assert.match(gateway, /Recheck rollback state immediately before Gateway deployment/);
   assert.match(gateway, /Rollback Gateway and frontend V2 if any production gate fails/);
   assert.match(gateway, /VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS=false/);
-  assert.match(frontend, /Wait for Gateway all-users health before frontend release/);
+  assert.match(frontend, /Wait for Gateway disabled-pathway health before frontend release/);
   assert.match(frontend, /Disable Gateway V2 if any frontend release gate fails/);
   assert.match(frontend, /PREVIOUS_FRONTEND_BUILD_COMMIT/);
   assert.match(frontend, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
   assert.match(noSecretSync, /document_pathway_v2_mode/);
-  assert.match(noSecretSync, /all-users/);
+  assert.match(noSecretSync, /disabled/);
   assert.match(noSecretSync, /canary_count.*0|canaryCount.*0/);
   assert.match(frontend, /steps\.pathway\.outputs\.frontend_v2/);
   assert.match(frontend, /wrangler deploy --keep-vars|wrangler deploy[^\n]*--keep-vars/);
-  assert.match(healthVerifier, /documentPathwayV2Mode !== "all-users"/);
+  assert.match(healthVerifier, /documentPathwayV2Mode !== "disabled"/);
   assert.match(healthVerifier, /documentPathwayV2CanaryCount !== 0/);
 
   assert.match(canaryWorkflow, /workflow_dispatch:/);

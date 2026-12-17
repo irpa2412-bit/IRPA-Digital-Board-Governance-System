@@ -21,25 +21,25 @@ export async function verifyHealth({
     try {
       const response = await fetchImpl(url, { headers: { accept: "application/json" } });
       if (!response.ok) {
-        onAttempt(attempt, `observed HTTP=${response.status}, health payload unavailable; expected commit=${expectedCommit}, V2=true, mode=all-users, canaryCount=0`);
+        onAttempt(attempt, `observed HTTP=${response.status}, health payload unavailable; expected commit=${expectedCommit}, V2=false, mode=disabled, canaryCount=0`);
         attemptReported = true;
         throw new Error(`HTTP ${response.status}`);
       }
       const health = await response.json();
-      onAttempt(attempt, `observed HTTP=${response.status}, commit=${String(health?.commit)}, V2=${String(health?.documentPathwayV2Enabled)}, mode=${String(health?.documentPathwayV2Mode)}, canaryCount=${String(health?.documentPathwayV2CanaryCount)}; expected commit=${expectedCommit}, V2=true, mode=all-users, canaryCount=0`);
+      onAttempt(attempt, `observed HTTP=${response.status}, commit=${String(health?.commit)}, V2=${String(health?.documentPathwayV2Enabled)}, mode=${String(health?.documentPathwayV2Mode)}, canaryCount=${String(health?.documentPathwayV2CanaryCount)}; expected commit=${expectedCommit}, V2=false, mode=disabled, canaryCount=0`);
       attemptReported = true;
       if (health?.ok !== true) throw new Error("Health response did not report ok:true.");
       if (health?.storageProvider !== "Google Drive") throw new Error("Health response storage provider mismatch.");
-      if (health?.documentPathwayV2Enabled !== true) throw new Error("Document V2 must be enabled for the all-users production release.");
-      if (health?.documentPathwayV2Mode !== "all-users") throw new Error("Document V2 mode must be exactly all-users.");
-      if (health?.documentPathwayV2CanaryCount !== 0) throw new Error("Document V2 canary UID count must be zero in all-users mode.");
+      if (health?.documentPathwayV2Enabled !== false) throw new Error("Document V2 must remain disabled for this production release.");
+      if (health?.documentPathwayV2Mode !== "disabled") throw new Error("Document V2 mode must be exactly disabled.");
+      if (health?.documentPathwayV2CanaryCount !== 0) throw new Error("Document V2 canary UID count must be zero in disabled mode.");
       if (health?.commit !== expectedCommit) {
         throw new Error(`Commit mismatch: expected ${expectedCommit}; received ${String(health?.commit)}.`);
       }
       return { attempts: attempt, commit: health.commit };
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
-      if (!attemptReported) onAttempt(attempt, `observed error=${lastError}; expected commit=${expectedCommit}, V2=true, mode=all-users, canaryCount=0`);
+      if (!attemptReported) onAttempt(attempt, `observed error=${lastError}; expected commit=${expectedCommit}, V2=false, mode=disabled, canaryCount=0`);
     }
     const remaining = deadline - now();
     if (remaining <= 0) {

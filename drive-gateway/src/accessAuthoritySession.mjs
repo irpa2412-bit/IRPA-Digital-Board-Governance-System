@@ -22,8 +22,10 @@ export function createAccessAuthoritySessionRoute({authenticateFirebaseRequest,v
    let failure;
    if(code==="NOT_ACTIVATED") {
     failure={status:403,error:"An active IRPA identity profile is required. Complete account activation or contact IRPA support.",reasonCode:"PORTAL_ACTIVATION_REQUIRED"};
+   } else if(code==="PROFILE_LOOKUP_CAPACITY") {
+    failure={status:503,error:"IRPA identity verification service is temporarily at capacity. Please retry shortly.",reasonCode:"SERVICE_TEMPORARILY_AT_CAPACITY"};
    } else if(code==="PROFILE_LOOKUP_FAILED") {
-    failure={status:503,error:"The Gateway could not verify the active IRPA identity profile. Retry; if the problem persists, contact IRPA support.",reasonCode:"PROFILE_LOOKUP_FAILED"};
+    failure={status:503,error:"The Gateway could not complete IRPA identity verification. Retry; if the problem persists, contact IRPA support.",reasonCode:"PROFILE_LOOKUP_FAILED"};
    } else if(code==="TOKEN_INVALID"||Number(error?.status)===401) {
     failure={status:401,error:"Authentication is required. Refresh your IRPA sign-in session and retry.",reasonCode:"AUTHENTICATION_REQUIRED"};
    } else if(Number(error?.status)===403) {

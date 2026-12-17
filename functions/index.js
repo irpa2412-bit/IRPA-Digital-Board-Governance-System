@@ -1,3 +1,5 @@
+// CI rerun after manual-only meeting verification regression correction.
+// CI coverage refresh; no Firebase Functions deployment is part of this release.
 const { onDocumentUpdated, onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { defineSecret } = require("firebase-functions/params");
