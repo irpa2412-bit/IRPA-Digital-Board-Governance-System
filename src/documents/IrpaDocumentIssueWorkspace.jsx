@@ -147,7 +147,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [moduleEnabled,setModuleEnabled]=useState(false);
  useEffect(()=>{
   let active=true;
-  setAuthorisers([]);setAuthorisingOfficerUid("");setGovernanceRequest(null);
+  setAuthorisers([]);setAuthorisingOfficerUid("");setGovernanceRequest(null);setAuthorisersLoading(false);
   if(!moduleEnabled||!requiresAuthorisation)return;
   setAuthorisersLoading(true);
   listDocumentAuthorisers(type).then(result=>{
