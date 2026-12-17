@@ -201,7 +201,8 @@ export async function deleteRecord(collectionName,id){if(isTrialDataMode()){if(i
 export async function getAdminProfile(uid){
   if(!uid)return null;
   const activeProfile=promise=>promise.then(profile=>{
-    if(profile?.active===true)return profile;
+    const selected=selectAdministratorProfile(profile,null);
+    if(selected)return selected;
     throw new Error("No active Administrator profile in this identity source.");
   });
   const direct=activeProfile(getRecord(COLLECTIONS.adminProfiles,uid));
