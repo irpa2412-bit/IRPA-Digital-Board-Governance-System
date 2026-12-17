@@ -2,6 +2,7 @@ import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord
 import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType, purchaseOrderReleaseAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { assertDocumentIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
+import { canInitiate } from "./employeeRegisterApproverResolver.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -260,8 +261,11 @@ export function createDocumentLifecycleRouter(deps) {
       if(!spec)return deps.json({ok:false,error:"Unsupported IRPA document type."},400,deps.corsHeaders(request));
       const authoritySession=typeof deps.getDocumentAuthoritySession==="function"
         ?await deps.getDocumentAuthoritySession({request,env,identity}):null;
-      if(!(type==="PURCHASE_ORDER"?purchaseOrderReleaseAllowed(identity,authoritySession):documentIssueAllowed(identity,authoritySession,type))){
-        return deps.json({ok:false,error:"The active IRPA profile or selected access authority does not permit issuing this document type.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
+      const portal=spec.portal==="Documents Portal"?"DOCUMENTS":spec.portal==="Procurement Portal"?"PROCUREMENT":"FINANCE";
+      const initiatorAuthority=await canInitiate({portal,docType:type,employeeId:identity.uid,deps:{getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,getFirestoreDocumentsByField:deps.getFirestoreDocumentsByField,firestoreDocumentToPlain:deps.firestoreDocumentToPlain},env});
+      const legacyAuthority=type==="PURCHASE_ORDER"?purchaseOrderReleaseAllowed(identity,authoritySession):documentIssueAllowed(identity,authoritySession,type);
+      if(!legacyAuthority&&!initiatorAuthority.allowed){
+        return deps.json({ok:false,error:"The active IRPA profile or ED-granted Initiator authority does not permit issuing this document type.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       }
       if(type==="DOCUMENT_REGISTER"||spec.registration===false)return deps.json({ok:false,error:"The Document Register is a read-only register, not an issuable document type.",code:"DOCUMENT_REGISTER_NOT_ISSUABLE"},400,deps.corsHeaders(request));
       let governanceRequest=null;
