@@ -48,7 +48,7 @@ export function createApproverAuthorisationRouter(deps){
   const history=await queryRows(env,token,"approverDelegationAudit","edUid",uid);
   if(request.method==="GET"){
    const eligibleEmployees=staff.filter(x=>eligible(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
-   const records=activeRows.filter(x=>x.edUid===uid).map(x=>({...x,eligible:!!staff.find(s=>String(s.uid)===String(x.employeeUid)&&eligible(s))}));
+   const records=activeRows.filter(x=>x.edUid===uid).map(x=>{const employee=staff.find(s=>String(s.uid)===String(x.employeeUid));const grantType=String(x.grantType||"APPROVER").toUpperCase();const isEligible=employee&&(grantType==="INITIATOR"?eligibleInitiator(employee):eligible(employee));return {...x,eligible:!!isEligible};});
    const initiatorEmployees=staff.filter(x=>eligibleInitiator(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
    const documentTypes=[{value:"*",label:"All Documents",portal:"BOTH"},...Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>spec.registration!==false).map(([value,spec])=>({value,label:spec.label,portal:spec.portal==="Documents Portal"?"DOCUMENTS":spec.portal==="Procurement Portal"?"PROCUREMENT":"FINANCE"}))];
    return json({ok:true,ruleVersion:APPROVER_RULE_VERSION,employees:eligibleEmployees,initiatorEmployees,documentTypes,delegations:records,history:history.sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))},200,headers);
