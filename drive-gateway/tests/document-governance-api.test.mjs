@@ -14,7 +14,10 @@ function fixture() {
   }})};
   records.set("documentRequestRights/employee-1",{rights:{PAYMENT_VOUCHER:true},_v:1});
   const directorEmployee={fields:{uid:{stringValue:"director-1"},status:{stringValue:"Active"},role:{stringValue:"Director Internal Oversight"},position:{stringValue:"Director Internal Oversight"},appointmentStartDate:{stringValue:"2025-01-01"},emailAddress:{stringValue:"director@example.invalid"}}};
+  const edEmployee={fields:{uid:{stringValue:"ed-1"},status:{stringValue:"Active"},role:{stringValue:"Executive Director"},position:{stringValue:"Executive Director"},appointmentStartDate:{stringValue:"2025-01-01"}}};
   const directorAdmin={fields:{status:{stringValue:"Active"},recordType:{stringValue:"EMPLOYEE"},subjectUid:{stringValue:"director-1"},institutionalDesignation:{stringValue:"Director Internal Oversight"},documentApprovalAvailable:{booleanValue:true}}};
+  const delegations=[{id:"delegate-director-1",employeeUid:"director-1",edUid:"ed-1",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:true}];
+  const encodeDelegation=p=>({fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,Array.isArray(v)?{arrayValue:{values:v.map(x=>({stringValue:String(x)}))}}:typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))});
   const deps={
     authenticateFirebaseRequest:async()=>({user_id:"employee-1",uid:"employee-1",firebaseClaims:{}}),
     readAccessAuthoritySession:async()=>({authorityRole:"Employee"}),
@@ -23,7 +26,7 @@ function fixture() {
     resolveGovernanceActor:()=>({uid:"employee-1",authorityRole:"Employee"}),
     firestoreDocumentToPlain:raw=>Object.fromEntries(Object.entries(raw?.fields||{}).map(([key,value])=>[key,value.stringValue??value.booleanValue??(value.integerValue!==undefined?Number(value.integerValue):value)])),
     getFirestoreAdminAccessToken:async()=> "token",getFirestoreDocument:async(_env,path)=>path==="employees/director-1"?directorEmployee:path==="administrativeProfiles/director-1"?directorAdmin:null,
-    getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"&&field==="status"&&value==="Active"?[directorEmployee]:collection==="administrativeProfiles"&&(field==="recordType"&&value==="EMPLOYEE"||field==="status"&&value==="Active")?[directorAdmin]:[],
+    getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"&&field==="status"&&value==="Active"?[directorEmployee,edEmployee]:collection==="approverDelegations"&&field==="status"&&value==="ACTIVE"?delegations.map(encodeDelegation):collection==="administrativeProfiles"&&(field==="recordType"&&value==="EMPLOYEE"||field==="status"&&value==="Active")?[directorAdmin]:[],
     getInstitutionalProfileForUser:async()=>null,getFirestoreDocumentsByEmail:async()=>[],
     json:(body,status)=>Response.json(body,{status}),corsHeaders:()=>({}),
   };

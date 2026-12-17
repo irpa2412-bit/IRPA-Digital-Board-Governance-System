@@ -142,6 +142,7 @@ import { createGisUnitRouter } from "./gisUnit.mjs";
 import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAdapter } from "./storageReference.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRouter.mjs";
+import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -166,6 +167,8 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
   const ctx=buildEsignContext({env,verifyUser:async()=>null,sendInvitation:async()=>{},logger:console,driveHelpers:{getDriveAccessToken,driveFetch}});
   return verifyCanonicalSignatureEnvelopeRecord(ctx,envelopeId);
 }
+
+const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 
 const documentGovernanceRouter = createDocumentGovernanceRouter({
   authenticateFirebaseRequest,
@@ -1078,6 +1081,8 @@ export default {
 
       const signatureRecoveryResponse = await signatureRecoveryRouter(request, env, pathname);
       if (signatureRecoveryResponse) return signatureRecoveryResponse;
+
+      if(pathname === "/api/admin-profile/approver-authorisations") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }
 
       const meetingPortalResponse = await meetingPortalRouter(request, env, pathname);
       if (meetingPortalResponse) return meetingPortalResponse;

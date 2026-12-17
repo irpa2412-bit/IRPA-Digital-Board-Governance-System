@@ -1,0 +1,80 @@
+import { resolveApprovers, APPROVER_RULE_VERSION, INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS } from "./employeeRegisterApproverResolver.mjs";
+const norm=v=>String(v??"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
+const date=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?null:d;};
+const endDate=v=>{const raw=String(v??"");if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return new Date(raw+"T23:59:59.999Z");return date(v);};
+const active=r=>{const s=[r?.status,r?.employmentStatus,r?.registrationStatus].filter(v=>v!==null&&v!==undefined&&String(v).trim()!=="").map(v=>String(v).trim().toLowerCase());return s.some(v=>["active","activated","registered"].includes(v))&&!s.some(v=>["inactive","suspended","former","terminated","archived"].includes(v));};
+const appointment=r=>r?.currentAppointment&&typeof r.currentAppointment==="object"?r.currentAppointment:r||{};
+const title=r=>String(r?.role||r?.position||appointment(r).title||appointment(r).position||appointment(r).designation||"");
+const current=r=>{const a=appointment(r),start=date(a.effectiveFrom||a.startDate||r?.appointmentStartDate||r?.startDate),end=endDate(a.effectiveTo||a.endDate||r?.appointmentEndDate||r?.endDate);return !!start&&start<=new Date()&&(!end||end>=new Date())&&a.current!==false&&r?.appointmentCurrent!==false;};
+const ed=r=>active(r)&&current(r)&&norm(title(r))==="executivedirector";
+const eligible=(r,scopeDocTypes=null)=>active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&norm(title(r))!=="boardsecretary"&&(norm(title(r)).includes("director")||INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS.some(x=>x.status==="APPROVED"&&norm(x.appointmentTitle)===norm(title(r))&&date(x.effectiveFrom)&&date(x.effectiveFrom)<=new Date()&&(!x.effectiveTo||endDate(x.effectiveTo)>=new Date())&&(!scopeDocTypes||!Array.isArray(x.docTypes)||scopeDocTypes.every(t=>x.docTypes.includes(t)||x.docTypes.includes("*")))));
+const safeId=v=>String(v||"").replace(/[^A-Za-z0-9_-]/g,"");
+const fs=v=>v===null||v===undefined?{nullValue:null}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(fs)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fs(x)]))}}:{stringValue:String(v)};
+const plain=doc=>Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue??v.timestampValue??(v.arrayValue?.values||[]).map(x=>x.stringValue??x.booleanValue??x.integerValue)??v]));
+export function createApproverAuthorisationRouter(deps){
+ const {authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders,fetchFn=fetch}=deps;
+ async function employees(env,token){
+  const [a,b,c]=await Promise.all([
+   getFirestoreDocumentsByField(env,"employees","status","Active",token,500),
+   getFirestoreDocumentsByField(env,"employees","employmentStatus","Active",token,500),
+   getFirestoreDocumentsByField(env,"employees","registrationStatus","Activated",token,500)
+  ]);
+  return [...new Map([...a,...b,...c].map(firestoreDocumentToPlain).filter(x=>x?.uid).map(x=>[String(x.uid),x])).values()];
+ }
+ async function queryRows(env,token,collection,field,value){
+  return (await getFirestoreDocumentsByField(env,collection,field,value,token,500)).map(x=>({...firestoreDocumentToPlain(x),id:x?.name?.split("/").pop()||firestoreDocumentToPlain(x)?.id}));
+ }
+ async function write(env,token,collection,id,fields,createOnly=false){
+  const url="https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents/"+collection+(createOnly?"?documentId="+encodeURIComponent(id):"/"+encodeURIComponent(id));
+  const response=await fetchFn(url,{method:createOnly?"POST":"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,fs(v)]))})});
+  if(!response.ok)throw Object.assign(new Error("Unable to save approver authorisation record."),{status:503,code:"APPROVER_CONFIG_WRITE_FAILED"});
+ }
+ return async function route(request,env,pathname){
+  if(pathname!=="/api/admin-profile/approver-authorisations")return null;
+  const headers=corsHeaders(request);
+  if(!["GET","POST"].includes(request.method))return json({ok:false,error:"Method not allowed."},405,headers);
+  let claims;try{claims=await authenticateFirebaseRequest(request,env);}catch{return json({ok:false,error:"Authentication is required."},401,headers);}
+  const uid=String(claims?.user_id||"").trim();if(!uid)return json({ok:false,error:"Authentication is required."},401,headers);
+  const sessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
+  const session=await readAccessAuthoritySession(env,uid,sessionId);
+  if(session?.authorityRole!=="Executive Director")return json({ok:false,error:"Only the active Executive Director authority may manage approver authorisations.",code:"ED_AUTHORITY_REQUIRED"},403,headers);
+  const token=await getFirestoreAdminAccessToken(env);
+  const staff=await employees(env,token),actor=staff.find(x=>String(x.uid)===uid);
+  if(!actor||!ed(actor))return json({ok:false,error:"The Employee Register does not show a current active Executive Director appointment.",code:"ACTIVE_ED_APPOINTMENT_REQUIRED"},403,headers);
+  const activeRows=await queryRows(env,token,"approverDelegations","status","ACTIVE");
+  const history=await queryRows(env,token,"approverDelegationAudit","edUid",uid);
+  if(request.method==="GET"){
+   const eligibleEmployees=staff.filter(x=>eligible(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
+   const records=activeRows.filter(x=>x.edUid===uid).map(x=>({...x,eligible:!!staff.find(s=>String(s.uid)===String(x.employeeUid)&&eligible(s))}));
+   return json({ok:true,ruleVersion:APPROVER_RULE_VERSION,employees:eligibleEmployees,delegations:records,history:history.sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))},200,headers);
+  }
+  const body=await request.json().catch(()=>({})),action=String(body.action||"grant").toLowerCase(),recordId=safeId(body.recordId);
+  if(!["grant","edit","revoke","end"].includes(action))return json({ok:false,error:"Unsupported approver authorisation action.",code:"INVALID_DELEGATION_ACTION"},400,headers);
+  const employeeUid=String(body.employeeUid||"").trim(),candidate=staff.find(x=>String(x.uid)===employeeUid);
+  if(action==="revoke"||action==="end"){
+   const record=activeRows.find(x=>x.id===recordId&&x.edUid===uid);
+   if(!record)return json({ok:false,error:"Active delegation record was not found.",code:"DELEGATION_NOT_FOUND"},404,headers);
+   const now=new Date().toISOString();
+   await write(env,token,"approverDelegations",recordId,{...record,status:action==="revoke"?"REVOKED":"ENDED",effectiveTo:now,updatedAt:now,updatedByUid:uid});
+   const auditId=crypto.randomUUID();
+   await write(env,token,"approverDelegationAudit",auditId,{edUid:uid,approverUid:record.employeeUid,recordId,action:action.toUpperCase(),portal:record.portal,docTypes:record.docTypes,effectiveFrom:record.effectiveFrom,effectiveTo:now,ruleVersion:APPROVER_RULE_VERSION,createdAt:now},true);
+   return json({ok:true,record:{...record,status:action==="revoke"?"REVOKED":"ENDED",effectiveTo:now}},200,headers);
+  }
+  if(!candidate)return json({ok:false,error:"Select an employee from the Employee Register.",code:"DELEGATE_NOT_ELIGIBLE"},422,headers);
+  if(employeeUid===uid)return json({ok:false,error:"The Executive Director cannot delegate approval authority to themself.",code:"SELF_DELEGATION_FORBIDDEN"},422,headers);
+  const portal=String(body.portal||"").toUpperCase(),docTypes=Array.isArray(body.docTypes)?body.docTypes.map(String):[];
+  if(!["DOCUMENTS","FINANCE","BOTH"].includes(portal)||!docTypes.length||docTypes.some(x=>! /^[A-Z][A-Z0-9_]{1,63}$/.test(x)))return json({ok:false,error:"Choose Documents, Finance or Both and at least one valid document type.",code:"INVALID_DELEGATION_SCOPE"},422,headers);
+  if(!eligible(candidate,docTypes))return json({ok:false,error:"The selected employee appointment is not eligible for every selected document type.",code:"DELEGATE_NOT_ELIGIBLE"},422,headers);
+  const from=date(body.effectiveFrom),to=date(body.effectiveTo),now=new Date();
+  if(!from||!to||from<new Date(now.toISOString().slice(0,10))||to<from)return json({ok:false,error:"Delegation dates must be valid; the end date cannot precede the start date.",code:"INVALID_DELEGATION_DATES"},422,headers);
+  if(docTypes.includes("PURCHASE_ORDER")&&docTypes.some(x=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(x)))return json({ok:false,error:"A single delegation cannot authorise both Purchase Order and payment-stage documents. This would violate separation of duties.",code:"SOD_PO_PAYMENT_CONFLICT"},422,headers);
+  const conflicts=activeRows.filter(x=>x.id!==recordId&&x.edUid===uid&&x.employeeUid===employeeUid&&x.status==="ACTIVE"&&date(x.effectiveFrom)&&date(x.effectiveFrom)<=to&&endDate(x.effectiveTo||"9999-12-31")>=from);
+  if(conflicts.some(x=>(x.docTypes||[]).includes("PURCHASE_ORDER")&&docTypes.some(t=>["PAYMENT_VOUCHER","INVOICE"].includes(t))||(docTypes.includes("PURCHASE_ORDER")&&(x.docTypes||[]).some(t=>["PAYMENT_VOUCHER","INVOICE"].includes(t)))))return json({ok:false,error:"This employee already has an overlapping Purchase Order/payment delegation. Assign separate officers.",code:"SOD_PO_PAYMENT_CONFLICT"},422,headers);
+  const id=recordId||crypto.randomUUID(),old=activeRows.find(x=>x.id===id&&x.edUid===uid);
+  if(action==="edit"&&!old)return json({ok:false,error:"Delegation record was not found for editing.",code:"DELEGATION_NOT_FOUND"},404,headers);
+  const nowIso=now.toISOString(),record={id,edUid:uid,employeeUid,employeeName:String(candidate.fullName||candidate.name||candidate.uid),appointmentTitle:title(candidate),portal,docTypes,allowPurchaseOrder:docTypes.includes("PURCHASE_ORDER"),effectiveFrom:from.toISOString(),effectiveTo:new Date(Date.UTC(to.getUTCFullYear(),to.getUTCMonth(),to.getUTCDate(),23,59,59,999)).toISOString(),status:"ACTIVE",ruleVersion:APPROVER_RULE_VERSION,createdAt:old?.createdAt||nowIso,updatedAt:nowIso};
+  await write(env,token,"approverDelegations",id,record,!old);
+  await write(env,token,"approverDelegationAudit",crypto.randomUUID(),{edUid:uid,approverUid:employeeUid,recordId:id,action:old?"EDIT":"GRANT",portal,docTypes,effectiveFrom:record.effectiveFrom,effectiveTo:record.effectiveTo,ruleVersion:APPROVER_RULE_VERSION,createdAt:nowIso},true);
+  return json({ok:true,record},old?200:201,headers);
+ };
+}

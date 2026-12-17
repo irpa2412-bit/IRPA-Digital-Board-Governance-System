@@ -29,6 +29,10 @@ function setup(){
   "appeal-1":{role:"Programme Officer",status:"Active",emailAddress:"appeal@irpa.or.tz",documentGovernanceAuthoriser:true},
   "ed-1":{uid:"ed-1",role:"Executive Director",position:"Executive Director",appointmentStartDate:"2025-01-01",seniorityRank:2,status:"Active",emailAddress:"ed@irpa.or.tz"}
  };
+ const delegations=[
+  {id:"delegate-director-1",employeeUid:"director-1",edUid:"ed-1",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:true},
+  {id:"delegate-director-2",employeeUid:"director-2",edUid:"ed-1",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:false}
+ ];
  const adminProfiles={
   "director-1":{recordType:"EMPLOYEE",subjectUid:"director-1",institutionalDesignation:"Director Internal Oversight",status:"Active",seniorityRank:"1",documentApprovalAvailable:true},
   "director-2":{recordType:"EMPLOYEE",subjectUid:"director-2",institutionalDesignation:"Director Finance & Administration",status:"Active",seniorityRank:"2",documentApprovalAvailable:true},
@@ -41,7 +45,7 @@ function setup(){
   verifyAuthority:async(_env,_claims,authorityRole)=>({verified:true,authorityRole}),
   getFirestoreAdminAccessToken:async()=>"admin-token",
   getFirestoreDocument:async(_env,path)=>{const [collection,uid]=path.split("/");const p=collection==="employees"?profiles[uid]:collection==="administrativeProfiles"?adminProfiles[uid]:null;return p?{fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))}:null;},
-  getFirestoreDocumentsByField:async(_env,collection,field,value)=>{const source=collection==="employees"?Object.values(profiles):collection==="administrativeProfiles"?Object.values(adminProfiles):[];return source.filter(p=>p[field]===value).map(p=>({fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))}));},
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>{const source=collection==="employees"?Object.values(profiles):collection==="administrativeProfiles"?Object.values(adminProfiles):collection==="approverDelegations"?delegations:[];return source.filter(p=>p[field]===value).map(p=>({fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))}));},
   firestoreDocumentToPlain:doc=>doc?.fields?Object.fromEntries(Object.entries(doc.fields).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue])):null,
   clock:()=>now,
   sendNotification:async(_env,message)=>{notifications.push(message)}
@@ -50,7 +54,7 @@ function setup(){
  const route=createDocumentGovernanceRouter(deps);
  const store=createCloudflareGovernanceStore(env);
  const call=async(path,uid,role,method="GET",body={})=>{const response=await route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-test-uid":uid,"x-irpa-access-session":role},body:method==="GET"?undefined:JSON.stringify(body)}),env,new URL("https://gateway.test"+path).pathname);return {status:response.status,body:await response.json()};};
- return {env,route,store,call,notifications,setNow:value=>{now=value},profiles,adminProfiles};
+ return {env,route,store,call,notifications,setNow:value=>{now=value},profiles,adminProfiles,delegations};
 }
 test("durable request route persists request, assignment, decision, timeline and append-only audit events",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
