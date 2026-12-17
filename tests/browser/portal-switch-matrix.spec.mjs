@@ -30,6 +30,8 @@ test("capture every visible portal transition and five rapid switches", async ({
       await page.route("**/health", route => route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true,documentGovernanceEnforced:false})}));
       await page.route("**/api/document-governance/**", route => route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,tasks:[]})}));
       await page.route("**/api/document-lifecycle/**", route => route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documents:[],tasks:[],summary:{}})}));
+      const actualAccessRoute="**/api/system/"+"actual-data-access";
+      await page.route(actualAccessRoute, route => route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,enabled:false})}));
       await page.goto("/");
       await page.locator('.auth-card input[type="email"]').fill(email);
       await page.locator('.auth-card input[type="password"]').fill(password);
@@ -47,11 +49,21 @@ test("capture every visible portal transition and five rapid switches", async ({
       const labels=[...new Set(portals)];
       coverage.push({account,portals:labels});
       for(const e of errors.splice(0)) failures.push({account,from:"sign-in",to:"gateway",error:e.message,route:e.route||page.url(),status:e.status||e.kind});
+      const completeDataGate = async label => {
+        const gate=page.locator("[data-irpa-field-gate]");
+        await gate.waitFor({state:"visible",timeout:1200}).catch(()=>{});
+        if(!await gate.isVisible())return;
+        const dataType=/Finance/i.test(label)?"finance":/Procurement/i.test(label)?"procurement":/Documents/i.test(label)?"documents":/Meeting|Resolution|Voting/i.test(label)?"governance":"other";
+        await gate.locator('input[name="irpa-data-type"][value="'+dataType+'"]').check();
+        await gate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
+        await gate.getByRole("button",{name:"Confirm environment and continue"}).click();
+        await gate.waitFor({state:"hidden",timeout:5000});
+      };
       const select=async label=>{
         const item=page.locator(".sidebar .nav-item").filter({hasText:label}).first();
-        if(await item.count()){await item.click({timeout:6000});return true;}
+        if(await item.count()){await item.click({timeout:6000});await completeDataGate(label);return true;}
         const search=page.getByRole("combobox",{name:"Find a portal or profile"});
-        if(await search.count()){await search.fill(label);const option=page.getByRole("option").filter({hasText:label}).first();if(await option.count()){await option.click({timeout:6000});return true;}}
+        if(await search.count()){await search.fill(label);const option=page.getByRole("option").filter({hasText:label}).first();if(await option.count()){await option.click({timeout:6000});await completeDataGate(label);return true;}}
         return false;
       };
       if(!labels.length && account!=="No-role") failures.push({account,from:"gateway",to:"portal list",error:"No visible portal navigation",route:"/",status:"DOM"});
