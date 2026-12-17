@@ -10,10 +10,10 @@ test("portal registry loads once per authenticated UID, not authority/admin chan
 
 test("portal outlet is protected by a recoverable error boundary", async () => {
   const app = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
-  assert.match(app, /class PortalErrorBoundary extends React\.Component/);
+  assert.match(app, /class PortalOutletErrorBoundary extends React\.Component/);
   assert.match(app, /componentDidCatch\(error,info\)/);
   assert.match(app, /Back to Dashboard/);
-  assert.match(app, /<PortalErrorBoundary key=\{active\} portal=\{active\}/);
+  assert.match(app, /<PortalOutletErrorBoundary key=\{active\} portal=\{active\}/);
 });
 
 test("issuance portal data effects suppress stale updates after unmount", async () => {
