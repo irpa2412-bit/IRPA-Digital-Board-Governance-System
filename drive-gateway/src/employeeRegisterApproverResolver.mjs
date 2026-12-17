@@ -5,7 +5,7 @@
  */
 export const APPROVER_RULE_VERSION = "IRPA-EMPLOYEE-APPROVER-V1";
 export const APPROVER_DOC_TYPE_ROLE_SCOPE = Object.freeze({
-  PURCHASE_ORDER: Object.freeze(["procurementofficer","financeofficer","directorinternaloversight","directorofinternaloversight","internaloversightdirector"])
+  PURCHASE_ORDER: Object.freeze(["executivedirector","procurementofficer","financeofficer","directorinternaloversight","directorofinternaloversight","internaloversightdirector"])
 });
 export const INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS = Object.freeze([
   // Add only formally approved higher-official appointment titles, with dated scope.
