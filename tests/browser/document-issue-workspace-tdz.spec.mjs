@@ -88,6 +88,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   const field = label => form.locator(".form-field").filter({ hasText: label }).locator("input, select, textarea").first();
   await form.locator("select").first().selectOption("INVOICE");
   await expect(field("Agreed funding claim amount")).toBeVisible();
+  await field("Date").fill("2026-12-17");
   await field("Grantor / Funding Institution").fill("Fixture Funder");
   await field("Grantor Address").fill("Fixture Address");
   await field("Grant / Funding Agreement Reference").fill("FIXTURE-GRANT-001");
