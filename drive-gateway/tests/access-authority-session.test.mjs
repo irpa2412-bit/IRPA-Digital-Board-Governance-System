@@ -72,7 +72,7 @@ test("inactive IRPA profile is reported as activation-required, not missing auth
 
 test("activated-profile lookup outage preserves service-unavailable status instead of masking it as 401",async()=>{
  const unavailable=Object.assign(new Error("Portal activation profile lookup failed."),{status:503,code:"PROFILE_LOOKUP_FAILED"});
- const h=harness(undefined,async()=>{throw unavailable;});
+ const h=harness(async()=>{throw unavailable;});
  const response=await h.route(new Request("https://gateway/api/auth/access-authority-session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({authorityRole:"Executive Director"})}),h.env);
  const body=await response.json();
  assert.equal(response.status,503);
