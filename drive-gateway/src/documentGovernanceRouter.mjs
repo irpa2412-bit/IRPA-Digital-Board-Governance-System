@@ -57,9 +57,8 @@ async function documentAuthoriserCandidates(type,env,deps,requesterUid,context={
  const candidates=await resolveApprovers({portal:"DOCUMENTS",docType:type,requesterId:requesterUid,deps,env,context});
  const out=[];
  for(const candidate of candidates){
-  const profile=await profileForUid(candidate.uid,env,deps);
-  if(!profile?.active)continue;
-  out.push({...candidate,profile,active:true,authorised:true,seniorityRank:profile.seniorityRank});
+  const profile={uid:candidate.uid,name:candidate.displayName,email:candidate.email,emailAddress:candidate.email,role:candidate.authorityRole,position:candidate.appointmentTitle};
+  out.push({...candidate,profile,active:true,authorised:true,seniorityRank:candidate.seniorityRank});
  }
  return out;
 }
@@ -152,11 +151,10 @@ export function createDocumentGovernanceRouter(deps){
     if(!selectedOfficerUid&&!edRole(actor.authorityRole))fail(400,"Select the authorising officer before submitting this document request.","DOCUMENT_AUTHORISER_REQUIRED");
     let selectedOfficer=null;
     if(selectedOfficerUid){
-     selectedOfficer=await profileForUid(selectedOfficerUid,env,deps);
      const allowed=await documentAuthoriserCandidates(clean(body.documentType),env,deps,actor.uid);
      const match=allowed.find(candidate=>candidate.uid===selectedOfficerUid);
-     if(!selectedOfficer?.active||!match)fail(403,"The selected officer is not an eligible authoriser for this document type.","INVALID_DOCUMENT_AUTHORISER");
-     selectedOfficer={...selectedOfficer,authorityRole:match.authorityRole,authorised:true};
+     if(!match)fail(403,"The selected officer is not an eligible authoriser for this document type.","INVALID_DOCUMENT_AUTHORISER");
+     selectedOfficer=match;
     }
     let selectedDirector=null;
     if(edRole(actor.authorityRole)&&!selectedOfficer){
@@ -230,11 +228,9 @@ export function createDocumentGovernanceRouter(deps){
     return json(200,{ok:true,request:{...record,audit:record.audit||[]}});
    }
    if(action==="assign"&&request.method==="POST"){
-    const candidate=await profileForUid(clean(body.assigneeUid),env,deps);
     const eligibleCandidates=await documentAuthoriserCandidates(record.type,env,deps,record.requesterUid);
-    const eligibleMatch=eligibleCandidates.find(item=>item.uid===clean(body.assigneeUid));
-    if(!candidate?.active||!eligibleMatch)fail(403,"The selected assignee is not an eligible authorising officer for this document type.","INVALID_ASSIGNEE");
-    candidate.authorityRole=eligibleMatch.authorityRole;
+    const candidate=eligibleCandidates.find(item=>item.uid===clean(body.assigneeUid));
+    if(!candidate)fail(403,"The selected assignee is not an eligible authorising officer for this document type.","INVALID_ASSIGNEE");
     
     const next=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:actor.claims.firebaseClaims?.admin||edRole(actor.authorityRole)||actor.uid===record.requesterUid},assignee:{...candidate,authorised:true},clock:routeClock(deps)});
     await persist(store,next);
@@ -267,15 +263,13 @@ export function createDocumentGovernanceRouter(deps){
     return json(200,{ok:true,request:next,notificationSent});
    }
    if(action==="withdraw"&&request.method==="POST"){
-    const nextAssignee=await profileForUid(clean(body.nextAssigneeUid),env,deps);
     const eligibleCandidates=await documentAuthoriserCandidates(record.type,env,deps,record.requesterUid);
-    const eligibleMatch=eligibleCandidates.find(item=>item.uid===clean(body.nextAssigneeUid));
-    if(!nextAssignee?.active||!eligibleMatch)fail(403,"Choose an active officer eligible for this document type.","INVALID_ASSIGNEE");
-    nextAssignee.authorityRole=eligibleMatch.authorityRole;
+    const nextAssignee=eligibleCandidates.find(item=>item.uid===clean(body.nextAssigneeUid));
+    if(!nextAssignee)fail(403,"Choose an active officer eligible for this document type.","INVALID_ASSIGNEE");
     
     const next=withdrawAndReassignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},nextAssignee:{...nextAssignee,authorised:true},clock:routeClock(deps)});
-    const originalAssignee=await profileForUid(record.assigneeUid,env,deps);
-    if(!originalAssignee?.active||originalAssignee.seniorityRank>=9999||nextAssignee.seniorityRank>=9999)fail(409,"Official seniority ranks are required before withdrawal/reassignment.","REASSIGNMENT_SENIORITY_UNAVAILABLE");
+    const originalAssignee=eligibleCandidates.find(item=>item.uid===record.assigneeUid);
+    if(!originalAssignee||originalAssignee.seniorityRank>=9999||nextAssignee.seniorityRank>=9999)fail(409,"Official seniority ranks are required before withdrawal/reassignment.","REASSIGNMENT_SENIORITY_UNAVAILABLE");
     if(nextAssignee.seniorityRank>originalAssignee.seniorityRank)fail(403,"Reassignment must be to an officer of equal or higher seniority.","REASSIGNMENT_SENIORITY_TOO_LOW");
     await persist(store,next);
     const notificationSent=await sendNotice(env,deps,record,nextAssignee.profile,"IRPA Document Governance task reassigned","A document request has been reassigned to you. Request ID: "+record.id+"; type: "+record.type+".");
