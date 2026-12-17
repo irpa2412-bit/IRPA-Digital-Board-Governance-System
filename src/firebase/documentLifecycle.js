@@ -51,10 +51,10 @@ export async function getLifecycleDocument(documentId){return post("/api/documen
 export async function uploadLifecycleDocument({file,contentType:requestedContentType,title,documentType,archiveCategory,classification,version="1.0",recordOrigin,parentDocumentId}={}){if(!file)throw new Error("Select a document file.");const bytes=new Uint8Array(await file.arrayBuffer());const contentType=requestedContentType||file.type||"application/octet-stream";const result=await post("/api/document-lifecycle/upload",{fileName:file.name,contentType,base64:base64(bytes),title,documentType,archiveCategory,classification,version,recordOrigin:resolveRecordOrigin(recordOrigin),parentDocumentId:parentDocumentId||undefined});invalidateDocumentReadCache("lifecycleDocuments");return result;}
 export async function downloadLifecycleDocument(documentId,fileId,{signal}={}){const result=await post("/api/document-lifecycle/download",{documentId,fileId},{signal});const binary=atob(result.base64||"");const bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return{...result,bytes};}
 export async function transitionLifecycleDocument(documentId,targetStage,extra={}){const result=await post("/api/document-lifecycle/transition",{documentId,targetStage,...extra});invalidateDocumentReadCache("lifecycleDocuments");return result;}
-export async function completeLifecycleSignature(documentId,envelopeId){return post("/api/document-lifecycle/signature-complete",{documentId,envelopeId});}
-export async function shareLifecycleDocument(documentId,targetUid){return post("/api/document-lifecycle/share",{documentId,targetUid});}
+export async function completeLifecycleSignature(documentId,envelopeId){const result=await post("/api/document-lifecycle/signature-complete",{documentId,envelopeId});invalidateDocumentReadCache("lifecycleDocuments");return result;}
+export async function shareLifecycleDocument(documentId,targetUid){const result=await post("/api/document-lifecycle/share",{documentId,targetUid});invalidateDocumentReadCache("lifecycleDocuments");return result;}
 
-export async function hideLifecyclePdfFromProfile(documentId){return post("/api/document-lifecycle/profile-hide",{documentId});}
+export async function hideLifecyclePdfFromProfile(documentId){const result=await post("/api/document-lifecycle/profile-hide",{documentId});invalidateDocumentReadCache("lifecycleDocuments");return result;}
 
 
 
