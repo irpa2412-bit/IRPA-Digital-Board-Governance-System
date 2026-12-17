@@ -57,3 +57,14 @@ test("SoD blocks procurement initiator from approving payment and same PO approv
 test("Finance also rejects an officer who approved the PO stage",async()=>{
  const finance=await resolve([row("ed","Executive Director"),row("po-approver","Director Internal Oversight")],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",context:{poStageApproverUids:["po-approver"]}});assert.equal(finance.some(item=>item.uid==="po-approver"),false);
 });
+
+
+test("All Documents wildcard delegation covers every document type across authorised portals",async()=>{
+ const rows=[row("ed","Executive Director"),row("delegate","Director Internal Oversight")];
+ const delegation={id:"all-documents",employeeUid:"delegate",edUid:"ed",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:true};
+ for(const [portal,docType] of [["DOCUMENTS","PROCUREMENT_REQUEST"],["DOCUMENTS","PURCHASE_ORDER"],["FINANCE","PAYMENT_VOUCHER"],["FINANCE","INVOICE"],["FINANCE","CASH_RECEIPT"],["PROCUREMENT","REQUEST_FOR_QUOTATION"]]){
+  const result=await resolve(rows,{portal,docType,delegations:[delegation]});assert.ok(result.some(item=>item.uid==="delegate"),portal+" / "+docType+" should be covered by All Documents");
+ }
+ const separated=await resolve(rows,{portal:"FINANCE",docType:"PAYMENT_VOUCHER",context:{poStageApproverUids:["delegate"]},delegations:[delegation]});
+ assert.equal(separated.some(item=>item.uid==="delegate"),false,"All Documents must not bypass purchase-order/payment separation of duties");
+});
