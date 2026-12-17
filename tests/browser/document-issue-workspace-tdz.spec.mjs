@@ -91,7 +91,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await expect(page.getByText(/one thousand two hundred fifty Tanzanian shillings only/i)).toBeVisible();
   await field("Agreed funding claim amount").fill("1250.50");
   await field("Currency").selectOption("USD");
-  await field("Funding Milestone").fill("Fixture milestone");
+  await field("Agreed Funding Tranche / Milestone").fill("Fixture milestone");
   await field("Payment Due Date").fill("2027-01-15");
   const invoiceDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
