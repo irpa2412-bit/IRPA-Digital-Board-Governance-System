@@ -194,8 +194,8 @@ for (const account of accounts) {
             if (shard.name === "Actual Institutional Records and rapid switching") {
               const retrieval = page.locator(".document-retrieval-access-point");
               await retrieval.getByRole("button", { name: "Retrieve Archived Documents" }).click();
-              await retrieval.getByRole("button", { name: "Use Trial / Test Archives" }).click();
               await expect(retrieval.getByText("Environment: Trial / Test")).toBeVisible();
+              await expect(retrieval.getByText(/No records match this selection|authorized archive record/)).toBeVisible();
               for (let i = 0; i < 5; i++) {
                 const from = await activePortal(page);
                 const procurement = await openPortal(page, /Procurement/i, account, from);
