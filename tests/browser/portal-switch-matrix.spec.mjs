@@ -74,11 +74,24 @@ async function assertNoStartupCrash(page, account, fromPortal, toPortal) {
   }
 }
 
+async function confirmTrialEnvironment(page, dataCategory) {
+  const gate = page.getByRole("dialog", { name: /Confirm this portal’s data environment/i });
+  if (await gate.count()) {
+    await gate.getByRole("radio", { name: new RegExp(dataCategory, "i") }).check();
+    await gate.getByRole("radio", { name: /Trial data — testing and demonstrations/i }).check();
+    await gate.getByRole("button", { name: "Confirm environment and continue" }).click();
+    await expect(gate).toHaveCount(0);
+  }
+}
+
 async function openPortal(page, target, account, fromPortal) {
   const nav = page.locator(".sidebar .nav-group > button.nav-item");
   const item = nav.filter({ hasText: target }).first();
   if (await item.count()) {
     await item.click({ timeout: 10000 });
+    if (/Documents/i.test(target.source)) {
+      await confirmTrialEnvironment(page, "Documents, correspondence and files");
+    }
     await assertNoStartupCrash(page, account, fromPortal, target.toString());
     return true;
   }
@@ -88,6 +101,9 @@ async function openPortal(page, target, account, fromPortal) {
     const option = page.getByRole("option").filter({ hasText: target }).first();
     if (await option.count()) {
       await option.click({ timeout: 10000 });
+      if (/Documents/i.test(target.source)) {
+        await confirmTrialEnvironment(page, "Documents, correspondence and files");
+      }
       await assertNoStartupCrash(page, account, fromPortal, target.toString());
       return true;
     }
@@ -149,8 +165,11 @@ for (const account of accounts) {
             if (shard.name === "Actual Institutional Records and rapid switching") {
               for (let i = 0; i < 5; i++) {
                 const from = await activePortal(page);
-                await page.locator(".sidebar .nav-group > button.nav-item").filter({ hasText: /Documents/i }).first().click();
-                await assertNoStartupCrash(page, account, from, "Documents");
+                const procurement = await openPortal(page, /Procurement/i, account, from);
+                expect(procurement, "Procurement must remain reachable during rapid switching").toBeTruthy();
+                const backFrom = await activePortal(page);
+                const documents = await openPortal(page, /Documents/i, account, backFrom);
+                expect(documents, "Documents must remain reachable during rapid switching").toBeTruthy();
                 await expect(page.locator("[data-active-portal-content]").first()).toBeVisible();
               }
             }
