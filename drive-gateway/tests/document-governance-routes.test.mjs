@@ -98,8 +98,13 @@ test("rejection requires reason; reminders and emergency appeals are persisted a
  const timeline=await x.call("/api/document-governance/requests/"+id+"/timeline","employee-2","Programme Officer");
  assert.deepEqual(timeline.body.request.audit.slice(-2).map(e=>e.action),["REMINDER_SENT","EMERGENCY_APPEAL"]);
 });
-test("ED requester auto-routes to the most senior available director other than the requester",async()=>{
+test("ED requester remains visible but disabled in authoriser choices and auto-routes to another eligible director",async()=>{
  const x=setup();await x.store.create("documentRequestRights","ed-1",{rights:{PURCHASE_ORDER:true}});
+ const choices=await x.call("/api/document-governance/authorisers?documentType=PURCHASE_ORDER","ed-1","Executive Director");
+ const edChoice=choices.body.authorisers.find(item=>item.uid==="ed-1");
+ assert.ok(edChoice,"the ED remains in the authoriser list for their own request");
+ assert.equal(edChoice.selectable,false);
+ assert.equal(edChoice.selectionDisabledReason,"REQUESTER_CANNOT_APPROVE_OWN_REQUEST");
  const result=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER",candidateUids:["director-2"]});
  assert.equal(result.status,201);assert.equal(result.body.autoAssigned,true);assert.equal(result.body.request.assigneeUid,"director-1");
  assert.equal(result.body.request.assigneeRole,"Director Internal Oversight");
@@ -163,6 +168,20 @@ test("authorised inbox separates new unassigned requests from assigned pending t
  assert.equal(directorInbox.body.notifications[0].kind,"TASK_ASSIGNED");
  const boardDenied=await x.call("/api/document-governance/inbox","board-1","Board Secretary");
  assert.equal(boardDenied.status,403);
+});
+
+test("a logged-in approver sees their own option disabled while the ED remains selectable for others",async()=>{
+ const x=setup();
+ const choices=await x.call("/api/document-governance/authorisers?documentType=DONOR_FINANCIAL_REPORT","director-1","Director Internal Oversight");
+ const own=choices.body.authorisers.find(item=>item.uid==="director-1");
+ const edChoice=choices.body.authorisers.find(item=>item.uid==="ed-1");
+ assert.equal(own?.selectable,false);
+ assert.equal(own?.selectionDisabledReason,"REQUESTER_CANNOT_APPROVE_OWN_REQUEST");
+ assert.equal(edChoice?.selectable,true);
+ await x.store.create("documentRequestRights","director-1",{rights:{DONOR_FINANCIAL_REPORT:true}});
+ const self=await x.call("/api/document-governance/requests","director-1","Director Internal Oversight","POST",{documentType:"DONOR_FINANCIAL_REPORT",authorisingOfficerUid:"director-1"});
+ assert.equal(self.status,403);
+ assert.equal(self.body.code,"INVALID_DOCUMENT_AUTHORISER");
 });
 
 test("authoriser choices are document-specific and request creation assigns and alerts the selected officer",async()=>{
