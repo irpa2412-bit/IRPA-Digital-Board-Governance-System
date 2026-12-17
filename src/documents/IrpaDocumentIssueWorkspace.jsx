@@ -222,7 +222,26 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [registerSearch,setRegisterSearch]=useState("");
  const [registerTypeFilter,setRegisterTypeFilter]=useState("ALL");
  const [registerStatusFilter,setRegisterStatusFilter]=useState("ALL");
+ const [registerView,setRegisterView]=useState("PENDING");
+ const [registerPage,setRegisterPage]=useState(1);
+ const [reviewDocument,setReviewDocument]=useState(null);
+ const [reviewUrl,setReviewUrl]=useState("");
+ const [reviewLoading,setReviewLoading]=useState(false);
+ const [reviewConfirmed,setReviewConfirmed]=useState(false);
  const filteredRegisterRows=useMemo(()=>{const query=registerSearch.trim().toLowerCase();return registerRows.filter(row=>{const type=String(row.documentType||"").toUpperCase(),status=String(row.status||"").toUpperCase();const searchable=[row.reference,row.documentType,row.issuedAt,row.amount,row.currency,row.status,row.approvalStatus].join(" ").toLowerCase();return(!query||searchable.includes(query))&&(registerTypeFilter==="ALL"||type===registerTypeFilter)&&(registerStatusFilter==="ALL"||status===registerStatusFilter);});},[registerRows,registerSearch,registerTypeFilter,registerStatusFilter]);
+ const registerBuckets=useMemo(()=>({PENDING:filteredRegisterRows.filter(row=>String(row.status||"").toUpperCase()==="ISSUED"&&String(row.approvalStatus||"PENDING").toUpperCase()!=="APPROVED"),AWAITING_PDF:filteredRegisterRows.filter(row=>String(row.status||"").toUpperCase()==="PENDING_PDF"),COMPLETED:filteredRegisterRows.filter(row=>String(row.approvalStatus||"").toUpperCase()==="APPROVED"&&String(row.status||"").toUpperCase()!=="VOID"),VOIDED:filteredRegisterRows.filter(row=>String(row.status||"").toUpperCase()==="VOID")}),[filteredRegisterRows]);
+ const registerPageSize=10,registerViewRows=registerBuckets[registerView]||[],registerPageCount=Math.max(1,Math.ceil(registerViewRows.length/registerPageSize));
+ const pagedRegisterRows=registerViewRows.slice((registerPage-1)*registerPageSize,registerPage*registerPageSize);
+ useEffect(()=>{setRegisterPage(1)},[registerView,registerSearch,registerTypeFilter,registerStatusFilter]);
+ const openRegisterReview=async row=>{
+  if(!row?.documentId||!row?.fileId){setRegisterError("The registered PDF file reference is unavailable. This record cannot be reviewed until its archived PDF is verified.");return;}
+  setReviewLoading(true);setRegisterError("");setReviewConfirmed(false);
+  try{const result=await downloadLifecycleDocument(row.documentId,row.fileId);if(!result?.bytes?.length)throw new Error("The archive returned an empty document.");const blob=new Blob([result.bytes],{type:result.contentType||row.contentType||"application/pdf"});const url=URL.createObjectURL(blob);setReviewUrl(old=>{if(old)URL.revokeObjectURL(old);return url});setReviewDocument(row);}
+  catch(error){setRegisterError(error?.message||"Unable to open the archived document for review.");}
+  finally{setReviewLoading(false);}
+ };
+ const closeRegisterReview=()=>{setReviewDocument(null);setReviewConfirmed(false);setReviewUrl(old=>{if(old)URL.revokeObjectURL(old);return ""});};
+ useEffect(()=>()=>{if(reviewUrl)URL.revokeObjectURL(reviewUrl)},[reviewUrl]);
  const [registerBusy,setRegisterBusy]=useState(false);
  const [registerActionBusy,setRegisterActionBusy]=useState("");
  const [registerError,setRegisterError]=useState("");
@@ -344,7 +363,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const approveRegisterRow=async row=>{
   if(!row?.documentId)return;
   setRegisterActionBusy(row.documentId);setRegisterError("");
-  try{await approveIssuedIrpaDocument(row.documentId);await refreshRegister();}
+  try{await approveIssuedIrpaDocument(row.documentId);await refreshRegister();if(reviewDocument?.documentId===row.documentId){closeRegisterReview();setRegisterView("COMPLETED");}}
   catch(err){setRegisterError(err?.message||"The document could not be approved.");}
   finally{setRegisterActionBusy("");}
  };
@@ -407,16 +426,33 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  if(requestedHashType&&requestedHashType!=="DOCUMENT_REGISTER"&&IRPA_DOCUMENT_TYPES[requestedHashType]&&!availableEntries.some(([key])=>key===requestedHashType)&&!portalGovernanceTasks.some(task=>task.type===requestedHashType))return <section className="panel" role="alert"><h3>Document access not authorised</h3><p>Your current verified IRPA access authority does not permit issuing this document type. The direct link is valid, but access remains governed by the document type policy.</p></section>;
  const registerPanel=canViewRegister?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">{isBoardSecretary?"BOARD SECRETARY · GOVERNANCE REGISTER":"EXECUTIVE DIRECTOR · ISSUED DOCUMENT CONTROL"}</span>
-  <h3 style={{margin:"5px 0"}}>IRPA Issued Document Register</h3>
-  <p className="panel-description">{isBoardSecretary?"Read-only register and report. The Gateway returns only document reference, type, issue date, amount, currency and status fields.":"Review issued records, approve completed PDFs, or void a record with a reason. All actions are checked and audited by the Gateway."}</p>
+  <h3 style={{margin:"5px 0"}}>IRPA Documents Inbox</h3>
+  <p className="panel-description">{isBoardSecretary?"Read-only governance register. Open each archived PDF for inspection; approval actions remain unavailable in this authority.":"Review the complete archived PDF before approving. Pending, completed and voided records are separated into dedicated inboxes."}</p>
   <div className="form-grid" style={{marginTop:12}}><div className="form-field"><label htmlFor="irpa-issued-register-search">Search register</label><input id="irpa-issued-register-search" type="search" value={registerSearch} onChange={event=>setRegisterSearch(event.target.value)} placeholder="Search reference, type, amount or status" /></div><div className="form-field"><label htmlFor="irpa-issued-register-type-filter">Filter by document type</label><select id="irpa-issued-register-type-filter" value={registerTypeFilter} onChange={event=>setRegisterTypeFilter(event.target.value)}><option value="ALL">All document types</option>{Array.from(new Set(registerRows.map(row=>String(row.documentType||"").toUpperCase()).filter(Boolean))).sort().map(type=><option key={type} value={type}>{fieldLabel(type)}</option>)}</select></div><div className="form-field"><label htmlFor="irpa-issued-register-status-filter">Filter by status</label><select id="irpa-issued-register-status-filter" value={registerStatusFilter} onChange={event=>setRegisterStatusFilter(event.target.value)}><option value="ALL">All statuses</option>{Array.from(new Set(registerRows.map(row=>String(row.status||"").toUpperCase()).filter(Boolean))).sort().map(status=><option key={status} value={status}>{fieldLabel(status)}</option>)}</select></div></div>
-  <p role="status">Showing {filteredRegisterRows.length} of {registerRows.length} issued records.</p>
-  <div className="form-actions"><button type="button" onClick={refreshRegister} disabled={registerBusy}>{registerBusy?"Refreshing…":"Refresh register"}</button><button type="button" onClick={exportRegister} disabled={!registerRows.length}>Export CSV report</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/document-register";try{await navigator.clipboard.writeText(link);setRegisterError("Document Register link copied: "+link);}catch{setRegisterError("Clipboard unavailable. Copy manually: "+link);}}}>Copy register link</button></div>
-  {isExecutiveDirector&&<div className="form-field"><label>Reason for voiding a selected record</label><input value={voidReason} onChange={event=>setVoidReason(event.target.value)} placeholder="Required for a void action" /></div>}
-  {registerError&&<div className="error-message action-feedback" role="alert">{registerError}</div>}
-  {registerSummary&&<p role="status">Records: {registerSummary.total||0} · {Object.entries(registerSummary.byStatus||{}).map(([status,count])=>status+" "+count).join(" · ")}</p>}
-  <div style={{overflowX:"auto"}}><table><thead><tr><th>Reference</th><th>Type</th><th>Issued</th><th>Amount</th><th>Status</th><th>Approval</th>{isExecutiveDirector&&<th>Actions</th>}</tr></thead><tbody>{filteredRegisterRows.map(row=><tr key={row.reference}><td>{row.reference}</td><td>{fieldLabel(row.documentType)}</td><td>{row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"—"}</td><td>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</td><td>{row.status||"—"}</td><td>{row.approvalStatus||"—"}</td>{isExecutiveDirector&&<td><div className="form-actions"><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||row.approvalStatus==="APPROVED"} onClick={()=>approveRegisterRow(row)}>{registerActionBusy===row.documentId?"Saving…":"Approve"}</button><button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||!voidReason.trim()} onClick={()=>voidRegisterRow(row)}>Void</button></div></td>}</tr>)}</tbody></table></div>
-  {!filteredRegisterRows.length&&!registerError&&<p>{registerRows.length?"No issued records match the selected search and filters.":"No issued IRPA documents are recorded yet."}</p>}
+  <div className="form-actions" role="tablist" aria-label="Document inbox">
+   <button type="button" role="tab" aria-selected={registerView==="PENDING"} className={registerView==="PENDING"?"":"secondary-button"} onClick={()=>setRegisterView("PENDING")}>Pending review ({registerBuckets.PENDING.length})</button>
+   <button type="button" role="tab" aria-selected={registerView==="AWAITING_PDF"} className={registerView==="AWAITING_PDF"?"":"secondary-button"} onClick={()=>setRegisterView("AWAITING_PDF")}>Awaiting PDF ({registerBuckets.AWAITING_PDF.length})</button>
+   <button type="button" role="tab" aria-selected={registerView==="COMPLETED"} className={registerView==="COMPLETED"?"":"secondary-button"} onClick={()=>setRegisterView("COMPLETED")}>Completed ({registerBuckets.COMPLETED.length})</button>
+   <button type="button" role="tab" aria-selected={registerView==="VOIDED"} className={registerView==="VOIDED"?"":"secondary-button"} onClick={()=>setRegisterView("VOIDED")}>Voided ({registerBuckets.VOIDED.length})</button>
+  </div>
+  <p role="status">Showing {pagedRegisterRows.length} of {registerViewRows.length} {registerView.toLowerCase()} records · page {registerPage} of {registerPageCount}.</p>
+  <div style={{display:"grid",gap:10}}>
+   {pagedRegisterRows.map(row=><article key={row.documentId||row.reference} className="panel" style={{margin:0}}>
+    <div style={{display:"flex",justifyContent:"space-between",gap:12,flexWrap:"wrap",alignItems:"flex-start"}}>
+     <div><strong>{row.reference}</strong><div>{fieldLabel(row.documentType)} · {row.issuedAt?new Date(row.issuedAt).toLocaleDateString("en-GB"):"Date unavailable"}</div><div>{row.amount===null?"—":String(row.amount)+" "+(row.currency||"")}</div><small>Issuance: {row.status||"—"} · Approval: {row.approvalStatus||"PENDING"}</small></div>
+     <div className="form-actions">{isExecutiveDirector&&<button type="button" className="secondary-button" onClick={()=>openRegisterReview(row)} disabled={reviewLoading||!row.fileId}>{reviewLoading?"Opening…":"Review document"}</button> }
+     {isExecutiveDirector&&registerView==="PENDING"&&<button type="button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||row.approvalStatus==="APPROVED"||!row.fileId} onClick={()=>{if(reviewDocument?.documentId===row.documentId&&reviewConfirmed)approveRegisterRow(row);else openRegisterReview(row)}}>{registerActionBusy===row.documentId?"Saving…":"Approve after review"}</button>}
+     {isExecutiveDirector&&registerView!=="VOIDED"&&<button type="button" className="secondary-button" disabled={Boolean(registerActionBusy)||row.status==="VOID"||!voidReason.trim()} onClick={()=>voidRegisterRow(row)}>Void</button>}</div>
+    </div>
+   </article>)}
+  </div>
+  <div className="form-actions" style={{justifyContent:"space-between"}}><button type="button" className="secondary-button" disabled={registerPage<=1} onClick={()=>setRegisterPage(page=>Math.max(1,page-1))}>Previous</button><span>Page {registerPage} / {registerPageCount}</span><button type="button" className="secondary-button" disabled={registerPage>=registerPageCount} onClick={()=>setRegisterPage(page=>Math.min(registerPageCount,page+1))}>Next</button></div>
+  {!registerViewRows.length&&!registerError&&<p>{registerRows.length?"No records in this inbox match the selected search and filters.":"No issued IRPA documents are recorded yet."}</p>}
+  {reviewDocument&&<div role="dialog" aria-modal="true" aria-label={"Review "+reviewDocument.reference} className="panel" style={{position:"relative",marginTop:14,border:"2px solid var(--border-color, #64748b)"}}>
+   <div style={{display:"flex",justifyContent:"space-between",gap:12,alignItems:"center",flexWrap:"wrap"}}><div><h3>Document review</h3><strong>{reviewDocument.reference}</strong><div>{fieldLabel(reviewDocument.documentType)} · {reviewDocument.fileName||"Archived PDF"}</div></div><button type="button" className="secondary-button" onClick={closeRegisterReview}>Close review</button></div>
+   <iframe title={"Archived PDF "+reviewDocument.reference} src={reviewUrl} style={{width:"100%",height:"min(72vh,760px)",minHeight:420,border:"1px solid var(--border-color, #64748b)",borderRadius:8,marginTop:12}}/>
+   {isExecutiveDirector&&<div className="form-actions" style={{marginTop:12}}><label style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" checked={reviewConfirmed} onChange={event=>setReviewConfirmed(event.target.checked)}/>I have opened and reviewed the complete document.</label><button type="button" disabled={!reviewConfirmed||Boolean(registerActionBusy)||reviewDocument.approvalStatus==="APPROVED"||reviewDocument.status==="VOID"} onClick={()=>approveRegisterRow(reviewDocument)}>{registerActionBusy===reviewDocument.documentId?"Approving…":"Approve reviewed document"}</button></div>}
+  </div>}
  </section>:null;
  const governanceTasksPanel=portalGovernanceTasks.length?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">DOCUMENT GOVERNANCE · AUTHORISATION INBOX</span>

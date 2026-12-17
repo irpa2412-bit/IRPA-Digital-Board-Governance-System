@@ -208,6 +208,24 @@ test("PDF owner profile removal rejects non-PDF documents",async()=>{
   assert.equal(response.status,415);
   assert.equal(state.writes.length,0);
 });
+test("verified Executive Director authority can review a restricted issued document",async()=>{
+ const id="IRPA-TEST-RESTRICTED-ISSUED";
+ const state={docs:{[id]:{plain:{documentId:id,reference:"IRPA-INV-2026-000001",documentType:"INVOICE",fileId:"registered-file",classification:"Restricted",ownerUid:"finance-owner",issuanceStatus:"ISSUED",approvalStatus:"PENDING"}}},writes:[],authorityRole:"Executive Director"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/download",{documentId:id,fileId:"different-file"}),env);
+ assert.equal(response.status,409,"verified ED review authority must pass the access gate before the mismatched file reference is rejected");
+ assert.match(await response.text(),/does not match/);
+});
+
+test("Finance authority cannot use the Executive Director restricted issued-document review override",async()=>{
+ const id="IRPA-TEST-RESTRICTED-ISSUED";
+ const state={docs:{[id]:{plain:{documentId:id,reference:"IRPA-INV-2026-000001",documentType:"INVOICE",fileId:"registered-file",classification:"Restricted",ownerUid:"finance-owner",issuanceStatus:"ISSUED",approvalStatus:"PENDING"}}},writes:[],authorityRole:"Finance Officer"};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/download",{documentId:id,fileId:"registered-file"}),env);
+ assert.equal(response.status,403);
+ assert.match(await response.text(),/selected access authority does not permit/i);
+});
+
 test("download requires documentId even when fileId is supplied",async()=>{
   const state={docs:{},writes:[]};const router=createDocumentLifecycleRouter(makeDeps(state));
   const response=await router(req("/api/document-lifecycle/download",{fileId:"drive-1"}),env);
@@ -659,7 +677,7 @@ test("Executive Director can void an issued document with a reason and an audit 
 });
 
 test("Board Secretary can view and export only the sanitized issued-document register",async()=>{
- const state={docs:{"IRPA-TEST000000000000000000":{plain:{documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"WORKING",issuanceStatus:"ISSUED",approvalStatus:"APPROVED",donor:"Sensitive Donor",ownerEmail:"private@example.invalid"}}},writes:[],deletedFiles:[],authorityRole:"Board Secretary"};
+ const state={docs:{"IRPA-TEST000000000000000000":{plain:{documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",fileId:"drive-private-pdf",fileName:"receipt.pdf",contentType:"application/pdf",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"WORKING",issuanceStatus:"ISSUED",approvalStatus:"APPROVED",donor:"Sensitive Donor",ownerEmail:"private@example.invalid"}}},writes:[],deletedFiles:[],authorityRole:"Board Secretary"};
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issued-register",{}),env);
  assert.equal(response.status,200);
@@ -670,6 +688,7 @@ test("Board Secretary can view and export only the sanitized issued-document reg
  assert.equal(result.documents[0].approvalStatus,"APPROVED");
  assert.equal(Object.hasOwn(result.documents[0],"donor"),false);
  assert.equal(Object.hasOwn(result.documents[0],"ownerEmail"),false);
+ assert.equal(Object.hasOwn(result.documents[0],"fileId"),false,"Board Secretary register must not expose finance archive file references");
 });
 
 test("non-Board Secretary cannot view the issued-document register",async()=>{
