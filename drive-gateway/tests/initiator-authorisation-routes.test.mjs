@@ -125,3 +125,11 @@ test("overlapping Initiator and Approver grants for the same document type are r
  const second=await h.route(request("POST",{employeeUid:"ordinary",grantType:"APPROVER",portal:"FINANCE",docTypes:["CASH_RECEIPT"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
  assert.equal(second.status,422);assert.equal((await json(second)).code,"SOD_INITIATOR_APPROVER_OVERLAP");
 });
+
+test("Worker-issued All Documents scope is accepted and cannot overlap another delegation",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const first=await h.route(request("POST",{employeeUid:"ordinary",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ const result=await json(first);assert.equal(first.status,201);assert.equal(result.record.allowPurchaseOrder,true);
+ const second=await h.route(request("POST",{employeeUid:"ordinary",grantType:"APPROVER",portal:"FINANCE",docTypes:["CASH_RECEIPT"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ assert.equal(second.status,422);
+});
