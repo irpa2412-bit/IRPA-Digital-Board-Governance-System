@@ -39,5 +39,10 @@ test("workflow gates real migration on a successful zero-failure dry-run",async(
  assert.match(source,/DRY_RUN: "true"/);
  assert.match(source,/DRY_RUN: "false"/);
  assert.match(source,/needs\.dry-run\.outputs\.failed == '0'/);
- assert.match(source,/github\.event_name == 'push'/);
+ assert.match(source,/apply_migration:/);
+ assert.match(source,/default: false/);
+ assert.match(source,/github\.event_name == 'workflow_dispatch'/);
+ assert.match(source,/inputs\.apply_migration == true/);
+ assert.match(source,/inputs\.dry_run == false/);
+ assert.doesNotMatch(source,/github\.event_name == 'push' \|\| inputs\.dry_run/);
 });
