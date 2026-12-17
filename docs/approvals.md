@@ -79,3 +79,5 @@ main
 - 2026-12-17T20:26:41.745Z — Board Members Portal — RENEW Board Members Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries for PR #1356. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7819838612 — expires 2026-12-20T20:26:41.745Z
 
 - 2026-12-17T20:34:04.993Z — Board Members Portal — RENEW Board Members Portal I am authorizing the extension of 72 more hours — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820073816 — expires 2026-12-20T20:34:04.993Z
+
+- 2026-12-17T20:36:52.246Z — Communication and Media Portal — RENEW Communication and Media Portal I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820174889 — expires 2026-12-20T20:36:52.246Z
