@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveActivatedIdentity } from "../src/identityResolver.mjs";
+import { resolveActivatedIdentity, isFirestoreCapacityFailure } from "../src/identityResolver.mjs";
 import { resolveIdentity, canUpload } from "../src/documentPolicy.mjs";
 
 function firestore(fields) {
@@ -103,18 +103,18 @@ test("identity profile cache reuses raw verified records but recomputes activati
   const claims={user_id:"cache-user-identity",email:"cache-user@example.invalid"};
   const first=await resolveActivatedIdentity({env:context,claims,...deps});
   assert.equal(first.activated,true);
-  assert.equal(firestoreReads,4);
+  assert.equal(firestoreReads,2);
   admin.fields.active.booleanValue=false;
   const second=await resolveActivatedIdentity({env:context,claims,...deps});
-  assert.equal(firestoreReads,4,"cached profile records avoid repeated Firestore reads");
+  assert.equal(firestoreReads,2,"cached profile records avoid repeated Firestore reads");
   assert.equal(second.activated,false,"activation is recalculated from the cached profile, not cached as a decision");
 });
 
 test("Firestore quota and RESOURCE_EXHAUSTED causes are classified as temporary capacity failures",()=>{
-  assert.equal((await import("../src/identityResolver.mjs")).isFirestoreCapacityFailure(
+  assert.equal(isFirestoreCapacityFailure(
     Object.assign(new Error("Firestore returned RESOURCE_EXHAUSTED: Quota exceeded."),{status:429})
   ),true);
-  assert.equal((await import("../src/identityResolver.mjs")).isFirestoreCapacityFailure(
+  assert.equal(isFirestoreCapacityFailure(
     Object.assign(new Error("profile document is missing"),{status:404})
   ),false);
 });
