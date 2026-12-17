@@ -1,9 +1,9 @@
 # Portal-switch crash matrix evidence
 
-- **Run:** [50043163014](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50043163014)
-- **Commit:** [596ed15359f2a481b08c43eba88a77699e6a0862](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/596ed15359f2a481b08c43eba88a77699e6a0862)
+- **Run:** [50043585770](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50043585770)
+- **Commit:** [2a7a8c72adeef27c63702d0ee2f23cfe5e5bda30](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/2a7a8c72adeef27c63702d0ee2f23cfe5e5bda30)
 - **Pull request:** [#1336](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1336)
-- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50043163014/artifacts)
+- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50043585770/artifacts)
 - **Baseline artifact:** [run 50036180734 diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50036180734/artifacts/17108325040)
 
 ## Current authenticated matrix
@@ -192,7 +192,7 @@ _0 startup-screen crash records were captured in the earlier 140-failure baselin
 ~~~text
 npm warn deprecated eslint@9.39.1: This version is no longer supported. Please see https://eslint.org/version-support for other options.
 
-added 72 packages, removed 7 packages, and changed 72 packages in 25s
+added 72 packages, removed 7 packages, and changed 72 packages in 26s
 Installing dependencies...
 Switching to root user to install dependencies...
 Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
@@ -201,8 +201,8 @@ Get:6 https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease [3600 B]
 Get:3 http://azure.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
 Get:4 http://azure.archive.ubuntu.com/ubuntu noble-backports InRelease [126 kB]
 Get:5 http://azure.archive.ubuntu.com/ubuntu noble-security InRelease [126 kB]
-Get:7 https://packages.microsoft.com/ubuntu/24.04/prod noble/main armhf Packages [12.7 kB]
-Get:8 https://packages.microsoft.com/ubuntu/24.04/prod noble/main arm64 Packages [899 kB]
+Get:7 https://packages.microsoft.com/ubuntu/24.04/prod noble/main arm64 Packages [899 kB]
+Get:8 https://packages.microsoft.com/ubuntu/24.04/prod noble/main armhf Packages [12.7 kB]
 Get:9 https://packages.microsoft.com/ubuntu/24.04/prod noble/main amd64 Packages [977 kB]
 Get:10 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 Packages [1549 kB]
 Get:11 http://azure.archive.ubuntu.com/ubuntu noble-updates/main Translation-en [329 kB]
@@ -221,7 +221,7 @@ Get:23 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted amd64 Pa
 Get:24 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted Translation-en [451 kB]
 Get:25 http://azure.archive.ubuntu.com/ubuntu noble-security/multiverse amd64 Packages [54.3 kB]
 Get:26 http://azure.archive.ubuntu.com/ubuntu noble-security/multiverse Translation-en [13.5 kB]
-Fetched 14.6 MB in 1s (10.1 MB/s)
+Fetched 14.6 MB in 1s (10.5 MB/s)
 Reading package lists...
 Reading package lists...
 Building dependency tree...
@@ -310,7 +310,7 @@ Get:20 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-encodings 
 Get:21 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-utils amd64 1:7.7+6build3 [94.4 kB]
 Get:22 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 xfonts-cyrillic all 1:1.0.5+nmu1 [384 kB]
 Get:23 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-scalable all 1:1.0.3-1.3 [304 kB]
-Fetched 22.7 MB in 0s (80.2 MB/s)
+Fetched 22.7 MB in 0s (53.1 MB/s)
 Selecting previously unselected package fonts-ipafont-gothic.
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 217194 files and directories currently installed.)
 Preparing to unpack .../00-fonts-ipafont-gothic_00303-21ubuntu1_all.deb ...
@@ -524,12 +524,33 @@ Seeded isolated Firebase Emulator two-role, multi-role administrator, one-role a
 
 Running 30 tests using 1 worker
 
-IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.7&longitude=36.25&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
-  ✘   1 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Documents and Document Register (4.4s)
-IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3349&longitude=37.3404&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
-  ✘   2 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Document Governance and Requests (3.4s)
 IRPA_PORTAL_NETWORK_RESPONSES []
-  ✓   3 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Procurement (2.4s)
-IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.7&longitude=36.25&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"},{"url":"https://api.open-meteo.com/v1/forecast?latitude=-4.817&longitude=34.743&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
-  ✘   4 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Quotation RFQ (2.9s)
+  ✓   1 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Documents and Document Register (3.8s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3349&longitude=37.3404&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘   2 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Document Governance and Requests (3.3s)
+IRPA_PORTAL_NETWORK_RESPONSES []
+  ✓   3 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Procurement (2.8s)
+IRPA_PORTAL_NETWORK_RESPONSES []
+  ✓   4 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Quotation RFQ (2.8s)
+  ✘   5 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Invoice Cash Receipt Payment Voucher (32.7s)
+  ✘   6 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Actual Institutional Records and rapid switching (3.0s)
+IRPA_PORTAL_NETWORK_RESPONSES []
+  ✓   7 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Documents and Document Register (2.7s)
+IRPA_PORTAL_NETWORK_RESPONSES []
+  ✓   8 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Document Governance and Requests (2.5s)
+IRPA_PORTAL_NETWORK_RESPONSES []
+  ✓   9 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Procurement (2.1s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.7&longitude=36.25&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  10 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Quotation RFQ (2.7s)
+IRPA_PORTAL_NETWORK_RESPONSES []
+  ✓  11 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Invoice Cash Receipt Payment Voucher (2.1s)
+  ✘  12 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Actual Institutional Records and rapid switching (2.9s)
+IRPA_PORTAL_NETWORK_RESPONSES []
+  ✓  13 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Documents and Document Register (2.7s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3349&longitude=37.3404&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  14 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Document Governance and Requests (2.7s)
+IRPA_PORTAL_NETWORK_RESPONSES []
+  ✓  15 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Procurement (2.2s)
+IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3869&longitude=36.683&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
+  ✘  16 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Quotation RFQ (2.7s)
 ~~~
