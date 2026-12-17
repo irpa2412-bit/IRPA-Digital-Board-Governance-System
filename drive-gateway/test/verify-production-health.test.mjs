@@ -14,6 +14,7 @@ const stale = () => new Response(JSON.stringify({
   ok: true,
   storageProvider: "Google Drive",
   documentPathwayV2Enabled: false,
+  documentPathwayV2Mode: "disabled",
   documentPathwayV2CanaryCount: 0,
   commit: "old-commit",
 }), { status: 200, headers: { "content-type": "application/json" } });
