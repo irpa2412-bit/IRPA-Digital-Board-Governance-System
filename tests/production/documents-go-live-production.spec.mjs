@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync,writeFileSync } from "node:fs";
 import crypto from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_TIN } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, IRPA_BANK_PARTICULARS, amountInWords, IRPA_TIN } from "../../src/documents/irpaDocumentTypes.mjs";
 import { encodeQrMatrix } from "../../src/documents/qrCode.mjs";
 
 const BASE_URL=String(process.env.PRODUCTION_APP_URL||"https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev").replace(/\/+$/,"");
@@ -15,7 +15,7 @@ const apiIssuedTypes=Object.freeze([
  "INVOICE","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","CASH_RECEIPT","EXPENSE_CLAIM_TRAVEL_AUTHORISATION",
  "PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"
 ]);
-const documentCheckAccounting=Object.freeze({registered:14,apiIssued:13,liveIssueCanaries:12,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14});
+const documentCheckAccounting=Object.freeze({registered:14,apiIssued:13,liveIssueCanaries:13,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14});
 
 
 async function logPageDiagnostics(page,label){
@@ -142,7 +142,7 @@ function valuesFor(type,refs){
  values.currency=values.currency||"TZS";
  return values;
 }
-async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference,amountInWords){
+async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference,amountInWords,currency="TZS"){
  const pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.Helvetica);
  const sheet=pdf.addPage([595.28,841.89]);
  const header=await pdf.embedPng(letterheadPng);
@@ -151,7 +151,15 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
  sheet.drawText("Reference: "+reference,{x:42,y:662,size:10,font});
  sheet.drawText("Document UID: "+documentId,{x:42,y:644,size:9,font});
  if(amountInWords)sheet.drawText("Amount in words: "+amountInWords,{x:42,y:624,size:9,font,maxWidth:480});
- if(documentId.includes("-INVOICE"))sheet.drawText("TIN: "+IRPA_TIN,{x:42,y:604,size:9,font});
+ if(documentId.includes("-INVOICE")||documentId.includes("-CASH_RECEIPT"))sheet.drawText("TIN: "+IRPA_TIN,{x:42,y:604,size:9,font});
+ if(documentId.includes("-INVOICE")){
+  const bankCurrency=String(currency||"TZS").toUpperCase(),account=IRPA_BANK_PARTICULARS.accounts[bankCurrency];
+  if(!account)throw new Error("UNSUPPORTED_INVOICE_CURRENCY_"+bankCurrency);
+  sheet.drawText("Bank: "+IRPA_BANK_PARTICULARS.bankName+" | Branch: "+IRPA_BANK_PARTICULARS.branch,{x:42,y:580,size:8,font});
+  sheet.drawText("Beneficiary: "+IRPA_BANK_PARTICULARS.beneficiary,{x:42,y:566,size:8,font});
+  sheet.drawText(bankCurrency+" Account: "+account+" | SWIFT: "+IRPA_BANK_PARTICULARS.swift,{x:42,y:552,size:8,font});
+  sheet.drawText(IRPA_BANK_PARTICULARS.paymentReference,{x:42,y:538,size:8,font});
+ }
  const matrix=encodeQrMatrix(verificationUrl),cell=2.2,total=matrix.length*cell;
  for(let y=0;y<matrix.length;y++)for(let x=0;x<matrix[y].length;x++)if(matrix[y][x]){
   sheet.drawRectangle({x:470+x*cell,y:36+(matrix.length-1-y)*cell,width:cell,height:cell,color:rgb(0,0,0)});
@@ -161,7 +169,7 @@ async function renderPdf(page,letterheadPng,verificationUrl,documentId,reference
  return Buffer.from(await pdf.save());
 }
 
-test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Document Register, role access, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
+test("production E2E: 13 live issue canaries including grant Invoice and Cash Receipt, Document Register, role access, QR, UID, void and ED stamp lifecycle",async({browser,request})=>{
  expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(14);
  const ed=await signIn(browser,request,process.env.IRPA_E2E_ED_EMAIL,process.env.IRPA_E2E_ED_PASSWORD,"executive-director","Executive Director");
  const edFailureEvidence=attachFailureDiagnostics(ed.page);
@@ -216,7 +224,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(letterheadPng.length).toBeGreaterThan(1000);
   expect(renderedLetterhead.logoPixels).toBeGreaterThan(100);
 
-  const types=apiIssuedTypes.filter(type=>type!=="CASH_RECEIPT");
+  const types=apiIssuedTypes;
   expect(apiIssuedTypes).toHaveLength(documentCheckAccounting.apiIssued);
   expect(Object.keys(IRPA_DOCUMENT_TYPES)).toHaveLength(documentCheckAccounting.registered);
   expect(documentCheckAccounting.totalChecks).toBe(documentCheckAccounting.apiIssued+1);
@@ -234,6 +242,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   for(const type of types){
    const id=canaryId(type);
    const fields=valuesFor(type,references);
+   if(type==="CASH_RECEIPT")Object.assign(fields,{payer:"IRPA production grant funding canary",paymentMethod:"Bank transfer",sourceReference:"PRODUCTION-CANARY-GRANT-RECEIPT"});
    // Purchase Orders are released under a separately selected Procurement Manager
    // authority; the Executive Director is not in the PO release-role allowlist.
    const issuer=type==="PURCHASE_ORDER"?procurementManager:ed;
@@ -248,12 +257,13 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    references[type]=issued.body.reference;
    results[type]=issued.body;
    const words=fields.amount!==undefined?amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase()):null;
-   const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,words);
+   const pdf=await renderPdf(ed.page,letterheadPng,issued.body.verificationUrl,id,issued.body.reference,words,fields.currency);
    if(type==="INVOICE"){mkdirSync("test-results/invoices",{recursive:true});writeFileSync("test-results/invoices/invoice-usd-"+id+".pdf",pdf);}
    expect(pdf.subarray(0,5).toString()).toBe("%PDF-");
    const attached=await post(request,"/api/document-lifecycle/attach-issued-pdf",issuer.token,issuerSession,{documentId:id,base64:pdf.toString("base64")});
    expect(attached.status,JSON.stringify(attached.body)).toBe(200);
    expect(attached.body.sha256).toBe(sha(pdf));
+   if(type==="CASH_RECEIPT")expect(attached.body.officialStampApplied).toBe(true);
    const downloaded=await post(request,"/api/document-lifecycle/download",issuer.token,issuerSession,{documentId:id,fileId:attached.body.fileId});
    expect(downloaded.status,JSON.stringify(downloaded.body)).toBe(200);
    const downloadedBytes=Buffer.from(downloaded.body.base64,"base64");
@@ -278,7 +288,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(invoiceTzs.body.documentId).toBe(invoiceTzsId);
   expect(invoiceTzs.body.amountInWords).toMatch(/one thousand Tanzanian shillings/i);
   created.push(invoiceTzsId);
-  const invoiceTzsPdf=await renderPdf(ed.page,letterheadPng,invoiceTzs.body.verificationUrl,invoiceTzsId,invoiceTzs.body.reference,invoiceTzs.body.amountInWords);
+  const invoiceTzsPdf=await renderPdf(ed.page,letterheadPng,invoiceTzs.body.verificationUrl,invoiceTzsId,invoiceTzs.body.reference,invoiceTzs.body.amountInWords,invoiceTzsFields.currency);
   mkdirSync("test-results/invoices",{recursive:true});writeFileSync("test-results/invoices/invoice-tzs-"+invoiceTzsId+".pdf",invoiceTzsPdf);
   expect(invoiceTzsPdf.subarray(0,5).toString()).toBe("%PDF-");
   const invoiceTzsAttached=await post(request,"/api/document-lifecycle/attach-issued-pdf",ed.token,edSession,{documentId:invoiceTzsId,base64:invoiceTzsPdf.toString("base64")});
@@ -447,7 +457,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(register.status,JSON.stringify(register.body)).toBe(200);
   for(const type of types)expect(register.body.documents.some(row=>row.documentId===canaryId(type))).toBe(true);
   expect(register.body.documents.filter(row=>types.some(type=>row.documentId===canaryId(type)))).toHaveLength(types.length);
-  console.log("ISSUED_REGISTER_RESULT="+JSON.stringify({status:register.status,count:register.body.documents.length,all12DocumentTypesPresent:true}));
+  console.log("ISSUED_REGISTER_RESULT="+JSON.stringify({status:register.status,count:register.body.documents.length,all13DocumentTypesPresent:true}));
 
   const boardRegister=await post(request,"/api/document-lifecycle/issued-register",board.token,boardSession,{});
   expect(boardRegister.status,JSON.stringify(boardRegister.body)).toBe(200);
@@ -542,11 +552,8 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
    console.log("DOCUMENT_REGISTER_ROW_SCREENSHOT="+type+":"+screenshotPath);
   }
   const typeFilter=edRegister.getByLabel("Filter by document type");
-  // Cash Receipt issuance is deliberately rejected in this canary: only its
-  // supporting evidence is uploaded. The register fixture therefore contains
-  // the 12 issued document types, not a synthetic Cash Receipt row.
-  expect(references.CASH_RECEIPT).toBeUndefined();
-  await expect(typeFilter.locator('option[value="CASH_RECEIPT"]')).toHaveCount(0);
+  expect(references.CASH_RECEIPT).toBeTruthy();
+  await expect(typeFilter.locator('option[value="CASH_RECEIPT"]')).toHaveCount(1);
   await typeFilter.selectOption("PROCUREMENT_REQUEST");
   await expect(edRegisterTable).toContainText(references.PROCUREMENT_REQUEST);
   await typeFilter.selectOption("ALL");
@@ -560,7 +567,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   await expect(edRegisterTable).toContainText(references.PROCUREMENT_REQUEST);
   await search.fill("");
   for(const type of types)await expect(edRegisterTable).toContainText(references[type]);
-  console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all12TypesPresent:true,registerSeparateFromIssueForm:true,documentRegisterNotIssuable:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
+  console.log("ED_REGISTER_UI_RESULT="+JSON.stringify({visible:true,rows:types.length,all13TypesPresent:true,registerSeparateFromIssueForm:true,documentRegisterNotIssuable:true,typeFilter:"PASS",statusFilter:"PASS",search:"PASS"}));
 
   // Exercise the real deep link on a fresh document load, not replaceState +
   // a synthetic portal event. The query parameter must remain before the hash.
@@ -617,8 +624,7 @@ test("production E2E: 12 live issue canaries, Cash Receipt evidence guard and Do
   expect(boardVoid.status).toBe(403);
   console.log("BOARD_SECRETARY_READ_ONLY_RESULT="+JSON.stringify({registerStatus:boardRegister.status,canRead:true,voidStatus:boardVoid.status,voidDenied:boardVoid.status===403}));
 
-  const cashId=canaryId("CASH_RECEIPT");
-  const stampTargets=[invoiceTzsId]; // Stamp a document that this run actually issued; the Cash Receipt canary was intentionally rejected because its evidence is TRIAL-only.
+  const stampTargets=[invoiceTzsId]; // Cash Receipt is already stamped by the official receipt-issuance path.
   for(const documentId of stampTargets){
    const original=await post(request,"/api/document-lifecycle/get",ed.token,edSession,{documentId});
    expect(original.status,JSON.stringify(original.body)).toBe(200);
