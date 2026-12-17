@@ -99,7 +99,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "No report changes to commit."
           else
-            git commit -m "test: record portal switch matrix results [skip ci]"
+            git commit -m "test: record portal switch matrix results"
             git push origin HEAD:"$BRANCH_NAME"
           fi
       - name: Upload diagnostics
