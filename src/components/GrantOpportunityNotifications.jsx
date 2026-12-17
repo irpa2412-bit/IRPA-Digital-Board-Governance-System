@@ -6,6 +6,8 @@ export default function GrantOpportunityNotifications(){
  const [current,setCurrent]=useState(null);
  const [queue,setQueue]=useState([]);
  const uid=auth.currentUser?.uid||"";
+ const key="irpa-grant-notifications-seen:"+uid;
+ const readSeen=()=>{try{return new Set(JSON.parse(localStorage.getItem(key)||"[]"))}catch{return new Set()}};
  async function refresh(){
   if(!uid)return;
   try{
@@ -21,11 +23,10 @@ export default function GrantOpportunityNotifications(){
  useEffect(()=>{refresh();},[uid]);
  function dismiss(){
   if(!current)return;
-  const key="irpa-grant-notifications-seen:"+uid;
   try{const seen=new Set(JSON.parse(localStorage.getItem(key)||"[]"));seen.add(current.id);localStorage.setItem(key,JSON.stringify([...seen].slice(-300)));}catch{}
   const next=queue.filter(x=>x.id!==current.id);setQueue(next);setCurrent(next[0]||null);
  }
- if(!current)return null;
+ if(!current)return <button type="button" onClick={refresh} style={{position:"fixed",right:18,bottom:18,zIndex:18000,background:"var(--panel-bg,#101b2a)",color:"var(--text-primary,#f2f6fb)",border:"1px solid #526579",borderRadius:8,padding:"8px 11px"}}>Refresh funding updates</button>;
  return <div role="dialog" aria-modal="true" aria-labelledby="grant-update-title" style={{position:"fixed",zIndex:18000,right:18,bottom:18,width:"min(440px,calc(100vw - 36px))",boxSizing:"border-box",padding:18,borderRadius:16,background:"var(--panel-bg,#101b2a)",color:"var(--text-primary,#f2f6fb)",border:"1px solid #3f7d77",boxShadow:"0 18px 55px #0008"}}>
   <div style={{display:"flex",alignItems:"center",gap:10,marginBottom:10}}><span aria-hidden="true" style={{fontSize:23}}>◉</span><div style={{flex:1}}><div style={{fontSize:10,fontWeight:800,letterSpacing:1.3,color:"#76d7bc"}}>IRPA-DBGS FUNDING UPDATE</div><h2 id="grant-update-title" style={{fontSize:17,margin:"4px 0 0"}}>New funding opportunity</h2></div><button type="button" onClick={dismiss} aria-label="Dismiss funding update" style={{background:"transparent",color:"inherit",border:0,fontSize:22,cursor:"pointer"}}>×</button></div>
   <strong style={{display:"block",fontSize:15,marginBottom:6}}>{current.title||"New opportunity added"}</strong>
