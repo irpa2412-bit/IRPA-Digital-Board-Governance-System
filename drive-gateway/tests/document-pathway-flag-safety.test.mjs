@@ -27,7 +27,7 @@ test("only exact UIDs in the explicit canary allowlist can use V2", () => {
   );
 });
 
-test("all three production workflows consume and validate the single all-users release config", () => {
+test("all three production workflows consume and validate the single disabled release config", () => {
   const root = new URL("../../", import.meta.url);
   const config = JSON.parse(fs.readFileSync(new URL("config/documents-pathway-release.json", root), "utf8"));
   assert.deepEqual(config, {
