@@ -77,7 +77,7 @@ test("activated-profile lookup outage preserves service-unavailable status inste
  const body=await response.json();
  assert.equal(response.status,503);
  assert.equal(body.reasonCode,"PROFILE_LOOKUP_FAILED");
- assert.match(body.error,/could not verify the active IRPA identity profile/i);
+ assert.match(body.error,/could not complete IRPA identity verification/i);
  assert.doesNotMatch(body.error,/Firestore|service account|private key/i);
 });
 
