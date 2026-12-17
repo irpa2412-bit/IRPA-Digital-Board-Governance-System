@@ -189,6 +189,7 @@ for (const account of accounts) {
                 if (shard.name === "Quotation RFQ") expect(options).toContain("REQUEST_FOR_QUOTATION");
                 if (shard.name === "Invoice Cash Receipt Payment Voucher") {
                   expect(options).toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT"]));
+                  expect(options).not.toContain("PAYMENT_VOUCHER");
                 }
               }
             }
