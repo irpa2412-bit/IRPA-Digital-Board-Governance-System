@@ -55,3 +55,11 @@ jobs:
           "node scripts/seed-authenticated-browser-fixture.cjs &&
           npx playwright test --config=playwright.authenticated-governance.config.mjs
           tests/browser/document-issue-workspace-tdz.spec.mjs --workers=1"
+      - name: Upload targeted finance fixture diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: document-workspace-finance-fixture-diagnostics
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
