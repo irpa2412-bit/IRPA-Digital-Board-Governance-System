@@ -133,8 +133,8 @@ jobs:
           if grep -Eqi 'placeholder|no browser report was produced|not run' reports/portal-switch-matrix.md; then exit 1; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add reports/portal-switch-matrix.md reports/portal-switch-matrix-install.log reports/portal-switch-matrix-list.log
-          if [ -f reports/portal-switch-matrix-raw.log ]; then git add reports/portal-switch-matrix-raw.log; fi
+          git add -f reports/portal-switch-matrix.md reports/portal-switch-matrix-install.log reports/portal-switch-matrix-list.log
+          if [ -f reports/portal-switch-matrix-raw.log ]; then git add -f reports/portal-switch-matrix-raw.log; fi
           if git diff --cached --quiet; then echo "Report is unchanged."; else git commit -m "test: record actual portal switch matrix output [skip ci]"; git fetch origin "${{ github.ref_name }}"; git rebase "origin/${{ github.ref_name }}"; git push origin HEAD:${{ github.ref_name }}; fi
       - name: Upload diagnostics
         if: always()
