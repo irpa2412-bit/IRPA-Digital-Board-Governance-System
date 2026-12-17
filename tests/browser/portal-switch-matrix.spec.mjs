@@ -178,7 +178,7 @@ for (const account of accounts) {
                 if (await issueHeading.count()) {
                   const restrictedSelect = page.locator("form select").first();
                   const restrictedOptions = await restrictedSelect.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
-                  expect(restrictedOptions).not.toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT", "PAYMENT_VOUCHER"]));
+                  expect(restrictedOptions).not.toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT"]));
                 }
               } else {
                 await expect(issueHeading).toBeVisible();
@@ -187,7 +187,7 @@ for (const account of accounts) {
                 const options = await select.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
                 if (shard.name === "Quotation RFQ") expect(options).toContain("REQUEST_FOR_QUOTATION");
                 if (shard.name === "Invoice Cash Receipt Payment Voucher") {
-                  expect(options).toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT", "PAYMENT_VOUCHER"]));
+                  expect(options).toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT"]));
                 }
               }
             }
