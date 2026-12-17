@@ -185,6 +185,7 @@ for (const account of accounts) {
                 const select = page.locator("form select").first();
                 await expect(select).toBeVisible();
                 const options = await select.locator("option").evaluateAll(nodes => nodes.map(node => node.value));
+                expect(options).not.toContain("DOCUMENT_REGISTER");
                 if (shard.name === "Quotation RFQ") expect(options).toContain("REQUEST_FOR_QUOTATION");
                 if (shard.name === "Invoice Cash Receipt Payment Voucher") {
                   expect(options).toEqual(expect.arrayContaining(["INVOICE", "CASH_RECEIPT"]));
