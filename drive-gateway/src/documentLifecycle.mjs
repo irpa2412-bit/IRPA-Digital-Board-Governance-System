@@ -262,8 +262,8 @@ export function createDocumentLifecycleRouter(deps) {
       const authoritySession=typeof deps.getDocumentAuthoritySession==="function"
         ?await deps.getDocumentAuthoritySession({request,env,identity}):null;
       const portal=spec.portal==="Documents Portal"?"DOCUMENTS":spec.portal==="Procurement Portal"?"PROCUREMENT":"FINANCE";
-      const initiatorAuthority=await canInitiate({portal,docType:type,employeeId:identity.uid,deps:{getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,getFirestoreDocumentsByField:deps.getFirestoreDocumentsByField,firestoreDocumentToPlain:deps.firestoreDocumentToPlain},env});
       const legacyAuthority=type==="PURCHASE_ORDER"?purchaseOrderReleaseAllowed(identity,authoritySession):documentIssueAllowed(identity,authoritySession,type);
+      const initiatorAuthority=legacyAuthority?{allowed:false}:await canInitiate({portal,docType:type,employeeId:identity.uid,deps:{getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,getFirestoreDocumentsByField:deps.getFirestoreDocumentsByField,firestoreDocumentToPlain:deps.firestoreDocumentToPlain},env});
       if(!legacyAuthority&&!initiatorAuthority.allowed){
         return deps.json({ok:false,error:"The active IRPA profile or ED-granted Initiator authority does not permit issuing this document type.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       }
@@ -300,7 +300,8 @@ export function createDocumentLifecycleRouter(deps) {
           if(normalise(approvedValue)!==normalise(submittedValue))return deps.json({ok:false,error:"The submitted document fields differ from the authorisation request. Create a new request for changed details.",code:"DOCUMENT_REQUEST_DETAILS_MISMATCH"},409,deps.corsHeaders(request));
         }
       }
-      if(type==="CASH_RECEIPT"){
+      if(initiatorAuthority.allowed){fields.initiatorUid=identity.uid;fields.initiatorGrantId=initiatorAuthority.grantId||null;fields.initiatorRuleVersion=initiatorAuthority.ruleVersion;fields.initiatorDocType=type;fields.initiatorPortal=portal;fields.initiatorAuthorizedAt=nowIso();}
+      if(type==="CASH_RECEIPT"&&!initiatorAuthority.allowed){
         const authorityRole=clean(authoritySession?.authorityRole);
         const authorityDenied=await requireDocumentAuthority(authorityRole,"ISSUE",type);
         if(authorityDenied)return authorityDenied;
