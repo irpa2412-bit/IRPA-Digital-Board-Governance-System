@@ -54,3 +54,21 @@ test("authority-session requests are abortable and retry once after 401 or 403",
   assert.match(data, /if\(\(response\.status===401\|\|response\.status===403\)&&!tokenRefreshed\)await refreshTokenAndRetry\(\)/);
   assert.match(app, /portal="Actual Institutional Records"/);
 });
+
+test("document Gateway reads accept AbortSignals and retrieval aborts on unmount", async () => {
+  const [client, workspace, retrieval, module] = await Promise.all([
+    readFile(new URL("../src/firebase/documentLifecycle.js", import.meta.url), "utf8"),
+    readFile(new URL("../src/documents/IrpaDocumentIssueWorkspace.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/components/DocumentRetrievalAccessPoint.jsx", import.meta.url), "utf8"),
+    readFile(new URL("../src/pages/DocumentLifecycleModule.jsx", import.meta.url), "utf8")
+  ]);
+  assert.match(client, /async function post\(path,payload=\{\},options=\{\}\)/);
+  assert.match(client, /signal:options\.signal/);
+  assert.match(client, /getDocumentIssuanceModuleStatus\(\{signal\}=\{\}\)/);
+  assert.match(workspace, /getDocumentIssuanceModuleStatus\(\{signal:controller\.signal\}\)/);
+  assert.match(workspace, /listIssuedIrpaDocumentRegister\(\{signal:controller\.signal\}\)/);
+  assert.match(workspace, /listDocumentAuthorisationTasks\(\{signal:controller\.signal\}\)/);
+  assert.match(retrieval, /requestController\.current\?\.abort\(\)/);
+  assert.match(retrieval, /useEffect\(\(\)=>\(\)=>requestController\.current\?\.abort\(\),\[\]\)/);
+  assert.match(module, /controller\.abort\(\)/);
+});
