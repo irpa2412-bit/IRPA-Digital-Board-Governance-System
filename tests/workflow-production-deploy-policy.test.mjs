@@ -171,5 +171,7 @@ test("quota incident disables non-essential scheduled Firestore consumers", () =
   assert.match(gateway, /skip-gateway-auto-deploy/);
   const legacyGateway = readWorkflow(".github/workflows/cloudflare-gateway-deploy.yml");
   assert.match(legacyGateway, /skip-legacy-gateway-deploy/);
+  const firebase = readWorkflow(".github/workflows/firebase-deploy.yml");
+  assert.match(firebase, /skip-firebase-auto-deploy/);
   assert.match(gateway, /production data canary skipped/i);
 });
