@@ -12,10 +12,22 @@ on:
       - "scripts/build-portal-switch-matrix-report.mjs"
       - "drive-gateway/src/index.js"
       - ".github/workflows/portal-switch-crash-matrix.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "tests/browser/portal-switch-matrix.spec.mjs"
+      - "tests/browser/helpers/mock-access-authority-session.mjs"
+      - "scripts/seed-authenticated-browser-fixture.cjs"
+      - "tests/portal-switch-crash-hardening.test.mjs"
+      - "tests/irpa-document-workspace-initialization.test.mjs"
+      - "src/**"
+      - "scripts/build-portal-switch-matrix-report.mjs"
+      - "drive-gateway/src/index.js"
+      - ".github/workflows/portal-switch-crash-matrix.yml"
 permissions:
   contents: write
 concurrency:
-  group: portal-switch-matrix-${{ github.ref }}
+  group: portal-switch-matrix-${{ github.event.pull_request.head.ref || github.ref }}
   cancel-in-progress: true
 jobs:
   portal-switch-matrix:
@@ -26,7 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
       - name: Initialize actual CI evidence files
         run: |
