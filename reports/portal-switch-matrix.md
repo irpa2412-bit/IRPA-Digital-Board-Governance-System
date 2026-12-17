@@ -1,22 +1,24 @@
 # Portal-switch crash matrix evidence
 
-- **Run:** [50046078153](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50046078153)
-- **Commit:** [083ba738faf521e859de03dacb8f18dcde7a0535](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/083ba738faf521e859de03dacb8f18dcde7a0535)
+- **Run:** [50046948283](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50046948283)
+- **Commit:** [61f73c881a9bd0838e706c9b078d8bcf357f1869](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/61f73c881a9bd0838e706c9b078d8bcf357f1869)
 - **Pull request:** [#1336](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1336)
-- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50046078153/artifacts)
+- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50046948283/artifacts)
 - **Baseline artifact:** [run 50036180734 diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50036180734/artifacts/17108325040)
 
 ## Current authenticated matrix
 
-- Playwright JSON result file was not generated; use the run and artifact links above for the actual step outcome.
+- Enumerated cases: 30
+- Results: 0 test results; 0 passed; 0 failed; 0 timed out; 0 skipped.
+- Captured startup/outlet crashes: 0.
 
 ### Current-run startup crash details
 
-_Current-run Playwright JSON is unavailable; startup-crash count cannot be determined from this run._
+_No startup-screen or portal-outlet crash was captured in the current Playwright JSON results._
 
 ### Current-run failures
 
-_Current-run Playwright JSON is unavailable; the browser matrix result must be read from the run's completed step status._
+_No failing or timed-out test results were recorded in the current Playwright JSON results._
 
 ## Baseline: classification of all 140 earlier failure records
 
@@ -192,7 +194,7 @@ _0 startup-screen crash records were captured in the earlier 140-failure baselin
 ~~~text
 npm warn deprecated eslint@9.39.1: This version is no longer supported. Please see https://eslint.org/version-support for other options.
 
-added 72 packages, removed 7 packages, and changed 72 packages in 25s
+added 72 packages, removed 7 packages, and changed 72 packages in 21s
 Installing dependencies...
 Switching to root user to install dependencies...
 Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
@@ -211,17 +213,17 @@ Get:13 http://azure.archive.ubuntu.com/ubuntu noble-updates/multiverse amd64 Pac
 Get:14 http://azure.archive.ubuntu.com/ubuntu noble-updates/multiverse Translation-en [14.9 kB]
 Get:15 http://azure.archive.ubuntu.com/ubuntu noble-backports/universe amd64 Packages [31.2 kB]
 Get:16 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 Packages [1315 kB]
-Get:24 https://packages.microsoft.com/ubuntu/24.04/prod noble/main arm64 Packages [899 kB]
+Get:24 https://packages.microsoft.com/ubuntu/24.04/prod noble/main amd64 Packages [977 kB]
 Get:17 http://azure.archive.ubuntu.com/ubuntu noble-security/main Translation-en [261 kB]
+Get:25 https://packages.microsoft.com/ubuntu/24.04/prod noble/main armhf Packages [12.7 kB]
 Get:18 http://azure.archive.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1292 kB]
-Get:25 https://packages.microsoft.com/ubuntu/24.04/prod noble/main amd64 Packages [977 kB]
+Get:26 https://packages.microsoft.com/ubuntu/24.04/prod noble/main arm64 Packages [899 kB]
 Get:19 http://azure.archive.ubuntu.com/ubuntu noble-security/universe Translation-en [275 kB]
 Get:20 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted amd64 Packages [1979 kB]
-Get:26 https://packages.microsoft.com/ubuntu/24.04/prod noble/main armhf Packages [12.7 kB]
 Get:21 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted Translation-en [451 kB]
 Get:22 http://azure.archive.ubuntu.com/ubuntu noble-security/multiverse amd64 Packages [54.3 kB]
 Get:23 http://azure.archive.ubuntu.com/ubuntu noble-security/multiverse Translation-en [13.5 kB]
-Fetched 14.6 MB in 1s (11.7 MB/s)
+Fetched 14.6 MB in 1s (14.4 MB/s)
 Reading package lists...
 Reading package lists...
 Building dependency tree...
@@ -310,7 +312,7 @@ Get:20 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-encodings 
 Get:21 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-utils amd64 1:7.7+6build3 [94.4 kB]
 Get:22 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 xfonts-cyrillic all 1:1.0.5+nmu1 [384 kB]
 Get:23 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-scalable all 1:1.0.3-1.3 [304 kB]
-Fetched 22.7 MB in 1s (17.8 MB/s)
+Fetched 22.7 MB in 1s (31.0 MB/s)
 Selecting previously unselected package fonts-ipafont-gothic.
 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 217194 files and directories currently installed.)
 Preparing to unpack .../00-fonts-ipafont-gothic_00303-21ubuntu1_all.deb ...
@@ -452,6 +454,38 @@ Chromium Headless Shell 141.0.7390.37 (playwright build v1194) downloaded to /ho
 ## Playwright test enumeration output
 
 ~~~text
+Listing tests:
+  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Documents and Document Register
+  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Document Governance and Requests
+  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Procurement
+  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Quotation RFQ
+  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Invoice Cash Receipt Payment Voucher
+  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Actual Institutional Records and rapid switching
+  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Documents and Document Register
+  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Document Governance and Requests
+  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Procurement
+  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Quotation RFQ
+  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Invoice Cash Receipt Payment Voucher
+  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Actual Institutional Records and rapid switching
+  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Documents and Document Register
+  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Document Governance and Requests
+  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Procurement
+  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Quotation RFQ
+  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Invoice Cash Receipt Payment Voucher
+  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Actual Institutional Records and rapid switching
+  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Documents and Document Register
+  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Document Governance and Requests
+  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Procurement
+  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Quotation RFQ
+  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Invoice Cash Receipt Payment Voucher
+  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Actual Institutional Records and rapid switching
+  portal-switch-matrix.spec.mjs:134:7 › No-role › Documents and Document Register
+  portal-switch-matrix.spec.mjs:134:7 › No-role › Document Governance and Requests
+  portal-switch-matrix.spec.mjs:134:7 › No-role › Procurement
+  portal-switch-matrix.spec.mjs:134:7 › No-role › Quotation RFQ
+  portal-switch-matrix.spec.mjs:134:7 › No-role › Invoice Cash Receipt Payment Voucher
+  portal-switch-matrix.spec.mjs:134:7 › No-role › Actual Institutional Records and rapid switching
+Total: 30 tests in 1 file
 ~~~
 
 ## Authenticated matrix command output
