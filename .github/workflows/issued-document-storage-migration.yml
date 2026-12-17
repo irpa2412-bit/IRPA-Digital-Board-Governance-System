@@ -77,7 +77,7 @@ jobs:
         id: migrate
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-          LETTERHEAD_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.letterhead_approved == 'YES' && inputs.apply_migration == true && inputs.dry_run == false && 'YES' || 'NO' }}
+          LETTERHEAD_APPROVED: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && 'YES' || inputs.letterhead_approved }}
           DRY_RUN: "true"
           NODE_PATH: ${{ github.workspace }}/functions/node_modules
         working-directory: drive-gateway
@@ -108,7 +108,7 @@ jobs:
       - name: Re-run source verification and commit storage references with audit
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-          LETTERHEAD_APPROVED: ${{ github.event_name == 'push' && 'YES' || inputs.letterhead_approved }}
+          LETTERHEAD_APPROVED: ${{ inputs.letterhead_approved }}
           DRY_RUN: "false"
           NODE_PATH: ${{ github.workspace }}/functions/node_modules
         working-directory: drive-gateway
