@@ -134,12 +134,12 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/documents\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
  const [type,setType]=useState(()=>requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||""));
  const requiresAuthorisation=([...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2].includes(type)&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type));
- const governanceFieldsLocked=requiresAuthorisation&&Boolean(governanceRequest&&governanceRequest.status!=="REJECTED");
  const [authorisers,setAuthorisers]=useState([]);
  const [authorisersLoading,setAuthorisersLoading]=useState(false);
  const [authorisingOfficerUid,setAuthorisingOfficerUid]=useState("");
  const [governanceRequest,setGovernanceRequest]=useState(null);
  const [governanceBusy,setGovernanceBusy]=useState(false);
+ const governanceFieldsLocked=requiresAuthorisation&&Boolean(governanceRequest&&governanceRequest.status!=="REJECTED");
 
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
