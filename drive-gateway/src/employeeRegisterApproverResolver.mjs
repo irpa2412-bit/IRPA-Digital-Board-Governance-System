@@ -99,6 +99,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     resolved.push({
       uid:String(row.uid), displayName:String(row.fullName || row.name || row.displayName || row.email || row.uid),
       authorityRole:String(authority), appointmentTitle:appointment.title,
+      email:String(row.emailAddress || row.email || ""),
       delegated:!!delegation, delegationId:delegation?.id || null,
       seniorityRank:Number.isSafeInteger(Number(row.seniorityRank || row.hierarchyRank || row.rank)) && Number(row.seniorityRank || row.hierarchyRank || row.rank) > 0 ? Number(row.seniorityRank || row.hierarchyRank || row.rank) : 9999,
       ruleVersion:APPROVER_RULE_VERSION, employeeRegisterId:String(row.id || row.uid)
