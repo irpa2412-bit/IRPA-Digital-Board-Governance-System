@@ -57,7 +57,7 @@ test("expired delegation is ignored by shared resolver",async()=>{
  const rows=[ed,director];const delegation={id:"expired",employeeUid:"dir-1",edUid:"ed-1",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Delegated Director",effectiveFrom:"2025-01-01",effectiveTo:"2025-02-01"};
  const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"&&f==="status"?rows.filter(x=>x.status===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x.status===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
  const resolved=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps,now:new Date("2026-12-17T00:00:00Z")});
- assert.deepEqual(resolved,[]);
+ assert.equal(resolved.some(item=>item.uid==="dir-1"),false);assert.equal(resolved.some(item=>item.uid==="ed-1"),true);
 });
 test("revoke takes effect immediately in persisted config and resolver",async()=>{
  const h=makeHarness();const env={FIREBASE_PROJECT_ID:"mock"};
@@ -65,7 +65,7 @@ test("revoke takes effect immediately in persisted config and resolver",async()=
  const id=grant.record.id;await h.route(request("POST",{action:"revoke",recordId:id}),env,"/api/admin-profile/approver-authorisations");
  assert.equal(h.records.get(id).status,"REVOKED");
  const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"?[ed,director].filter(x=>x[f]===v).map(data=>({data})):c==="approverDelegations"?[...h.records.values()].filter(x=>x[f]===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
- const afterRevoke=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps});assert.deepEqual(afterRevoke,[]);
+ const afterRevoke=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps});assert.equal(afterRevoke.some(item=>item.uid==="dir-1"),false);assert.equal(afterRevoke.some(item=>item.uid==="ed-1"),true);
 });
 test("SoD conflict rejects overlapping Purchase Order and payment delegations",async()=>{
  const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
