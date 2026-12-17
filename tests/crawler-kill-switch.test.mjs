@@ -25,3 +25,23 @@ test("Firebase scheduled crawler kill switch defaults off", async () => {
   const env = await read("functions/.env");
   assert.match(env, /^CRAWLERS_ENABLED=false\s*$/);
 });
+
+test("grant opportunity UI uses bounded one-time pages and manual refresh instead of global listeners", async () => {
+  const [portal, notifications] = await Promise.all([
+    read("src/pages/GrantIntelligencePortal.jsx"),
+    read("src/components/GrantOpportunityNotifications.jsx")
+  ]);
+  assert.match(portal, /orderBy\("createdAt","desc"\),limit\(50\)/);
+  assert.match(portal, /Refresh records/);
+  assert.doesNotMatch(portal, /onSnapshot\(collection\(db,"grantOpportunities"\)/);
+  assert.match(notifications, /orderBy\("createdAt","desc"\),limit\(50\)/);
+  assert.doesNotMatch(notifications, /onSnapshot/);
+});
+
+test("PCU registers use bounded one-time reads and an administrator-only manual refresh", async () => {
+  const source = await read("src/pages/PortalsControlUnit.jsx");
+  assert.doesNotMatch(source, /onSnapshot/);
+  assert.match(source, /getDocs\(query\(collection\(db,base,"nodes"\),limit\(100\)\)\)/);
+  assert.match(source, /if\(!isAdmin\|\|!user\?\.uid\)return/);
+  assert.match(source, /onClick=\{refreshPcuRegisters\}/);
+});
