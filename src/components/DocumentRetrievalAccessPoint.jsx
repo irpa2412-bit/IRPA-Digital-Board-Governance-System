@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useRef,useState} from "react";
+import React,{useEffect,useMemo,useState} from "react";
 import { listLifecycleDocuments, downloadLifecycleDocument } from "../firebase/documentLifecycle";
 
 const ARCHIVES=["Finance Documents","Procurement Documents","Governance Documents","Administrative Documents","Administrator Documents"];
@@ -18,8 +18,6 @@ function readableDate(value){
 }
 
 export default function DocumentRetrievalAccessPoint(){
-  const requestController=useRef(null);
-  useEffect(()=>()=>requestController.current?.abort(),[]);
   const [open,setOpen]=useState(false);
   const [environment,setEnvironment]=useState(()=>{try{return sessionStorage.getItem("irpaDataEnvironment")||""}catch{return ""}});
   useEffect(()=>{const handlePortalBranch=e=>{if(e?.detail?.portal==="Documents"&&e?.detail?.branch==="RETRIEVAL"){setOpen(true);if(environment)refresh();}};window.addEventListener("irpa:portal-branch",handlePortalBranch);return()=>window.removeEventListener("irpa:portal-branch",handlePortalBranch)},[environment]);
@@ -37,16 +35,14 @@ export default function DocumentRetrievalAccessPoint(){
   const [message,setMessage]=useState("");
 
   async function refresh(){
-    requestController.current?.abort();const controller=new AbortController();requestController.current=controller;
     setBusy(true);setError("");setMessage("");
     try{
-      const result=await listLifecycleDocuments({signal:controller.signal,force:true});
-      if(controller.signal.aborted)return;
+      const result=await listLifecycleDocuments();
       setDocuments(Array.isArray(result.documents)?result.documents:[]);
       setMessage("Archive register refreshed. Only records authorized for this registered profile are listed.");
     }catch(e){
-      if(!controller.signal.aborted)setError(e?.message||"The controlled document archive could not be retrieved.");
-    }finally{if(!controller.signal.aborted)setBusy(false);}
+      setError(e?.message||"The controlled document archive could not be retrieved.");
+    }finally{setBusy(false);}
   }
 
   async function selectEnvironment(value){
@@ -64,9 +60,7 @@ export default function DocumentRetrievalAccessPoint(){
     setBusy(true);setError("");setMessage("");
     try{
       if(!record?.documentId||!record?.fileId)throw new Error("The archive record is missing its registered document or file identifier.");
-      requestController.current?.abort();const controller=new AbortController();requestController.current=controller;
-      const result=await downloadLifecycleDocument(record.documentId,record.fileId,{signal:controller.signal});
-      if(controller.signal.aborted)return;
+      const result=await downloadLifecycleDocument(record.documentId,record.fileId);
       if(!result?.bytes?.length)throw new Error("The authorized archive returned no document content.");
       const contentType=result.contentType||"application/octet-stream";
       const blob=new Blob([result.bytes],{type:contentType});
@@ -85,8 +79,8 @@ export default function DocumentRetrievalAccessPoint(){
         window.setTimeout(()=>URL.revokeObjectURL(url),1500);
         setMessage("Document retrieved. This file type was downloaded because in-browser preview is unavailable.");
       }
-    }catch(e){if(!requestController.current?.signal.aborted)setError(e?.message||"Document retrieval failed. Access may be restricted by your registered authority.");}
-    finally{if(!requestController.current?.signal.aborted)setBusy(false);}
+    }catch(e){setError(e?.message||"Document retrieval failed. Access may be restricted by your registered authority.");}
+    finally{setBusy(false);}
   }
 
   const visible=useMemo(()=>{
