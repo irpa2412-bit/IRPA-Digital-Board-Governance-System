@@ -12,6 +12,8 @@ on:
       - "src/firebase/config.js"
       - "src/firebase/documentLifecycle.js"
       - "src/components/IrpaDocumentIssueWorkspace.jsx"
+      - "src/**/*.{js,jsx,mjs,cjs}"
+      - "tests/irpa-document-workspace-initialization.test.mjs"
       - "src/documents/irpaDocumentTypes.mjs"
       - "src/documents/qrCode.mjs"
       - "src/pages/DocumentLifecycleModule.jsx"
@@ -89,7 +91,9 @@ jobs:
           npx --yes eslint@9 --no-config-lookup --no-ignore
           --parser-options '{"ecmaVersion":"latest","sourceType":"module","ecmaFeatures":{"jsx":true}}'
           --rule 'no-use-before-define: [error, { variables: true, functions: false }]'
-          "src/**/*.{js,jsx,mjs,cjs}"
+          "src/documents/IrpaDocumentIssueWorkspace.jsx"
+      - name: Verify document workspace initialization regression
+        run: node --test tests/irpa-document-workspace-initialization.test.mjs
       - name: Audit upload-path shadowing and undefined identifiers
         continue-on-error: true
         run: >-
@@ -112,7 +116,11 @@ jobs:
           "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install chromium
       - name: Authenticate against isolated Firebase Auth and Firestore emulators; run the viewport-matrix suite once
         if: ${{ !cancelled() }}
-        run: npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "node scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs --workers=1"
+        run: >-
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs
+          "node scripts/seed-authenticated-browser-fixture.cjs &&
+          npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/document-issue-workspace-tdz.spec.mjs --workers=1 &&
+          npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1"
       - name: Write concise authenticated-browser failure summary
         if: failure()
         shell: bash

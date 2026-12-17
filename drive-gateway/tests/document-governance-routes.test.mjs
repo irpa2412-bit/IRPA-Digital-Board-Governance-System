@@ -78,8 +78,8 @@ test("Board Secretary is denied requests and receives only read-only board repor
  assert.equal(tasks.status,403);
 });
 test("rejection requires reason; reminders and emergency appeals are persisted and notified",async()=>{
- const x=setup();await x.store.create("documentRequestRights","employee-2",{rights:{INVOICE:true}});
- const created=await x.call("/api/document-governance/requests","employee-2","Programme Officer","POST",{documentType:"INVOICE",authorisingOfficerUid:"director-1"});
+ const x=setup();await x.store.create("documentRequestRights","employee-2",{rights:{DONOR_FINANCIAL_REPORT:true}});
+ const created=await x.call("/api/document-governance/requests","employee-2","Programme Officer","POST",{documentType:"DONOR_FINANCIAL_REPORT",authorisingOfficerUid:"director-1"});
  const id=created.body.request.id;
  const noReason=await x.call("/api/document-governance/requests/"+id+"/reject","director-1","Director Internal Oversight","POST",{});
  assert.equal(noReason.status,400);
@@ -137,7 +137,7 @@ test("enforcement switch defaults off; when on Tier 1/2 require matching approve
  assert.equal(await assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"unapproved-request",store:x.store}),null);
  x.env.DOCUMENT_GOVERNANCE_ENFORCED="true";
  await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
- await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"INVOICE",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
+ assert.equal(await assertGovernanceIssue({env:x.env,type:"INVOICE",requestId:"",store:x.store}),null);
  assert.equal(await assertGovernanceIssue({env:x.env,type:"GOODS_SERVICES_RECEIVED_NOTE",requestId:"",store:x.store}),null);
  assert.equal(await assertGovernanceIssue({env:x.env,type:"CASH_RECEIPT",requestId:"",store:x.store}),null);
 });
@@ -163,15 +163,15 @@ test("authorised inbox separates new unassigned requests from assigned pending t
 
 test("authoriser choices are document-specific and request creation assigns and alerts the selected officer",async()=>{
  const x=setup();
- const invoiceChoices=await x.call("/api/document-governance/authorisers?documentType=INVOICE","employee-1","Programme Officer");
- assert.equal(invoiceChoices.status,200);
- assert.deepEqual(invoiceChoices.body.authorisers.map(item=>item.uid),["director-1","ed-1","director-2"]);
+ const donorReportChoices=await x.call("/api/document-governance/authorisers?documentType=DONOR_FINANCIAL_REPORT","employee-1","Programme Officer");
+ assert.equal(donorReportChoices.status,200);
+ assert.deepEqual(donorReportChoices.body.authorisers.map(item=>item.uid),["director-1","ed-1","director-2"]);
  const poChoices=await x.call("/api/document-governance/authorisers?documentType=PURCHASE_ORDER","employee-1","Programme Officer");
  assert.equal(poChoices.status,200);
  assert.deepEqual(poChoices.body.authorisers.map(item=>item.uid),["director-1"]);
- await x.store.create("documentRequestRights","employee-1",{rights:{INVOICE:true,PURCHASE_ORDER:true}});
+ await x.store.create("documentRequestRights","employee-1",{rights:{DONOR_FINANCIAL_REPORT:true,PURCHASE_ORDER:true}});
  const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{
-  documentType:"INVOICE",authorisingOfficerUid:"director-2",details:{amount:"1250",currency:"TZS"}
+  documentType:"DONOR_FINANCIAL_REPORT",authorisingOfficerUid:"director-2",details:{amount:"1250",currency:"TZS"}
  });
  assert.equal(created.status,201);
  assert.equal(created.body.request.status,"ASSIGNED");
