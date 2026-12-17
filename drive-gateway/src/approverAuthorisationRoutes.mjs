@@ -1,13 +1,15 @@
 import { resolveApprovers, APPROVER_RULE_VERSION, INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS } from "./employeeRegisterApproverResolver.mjs";
+import { IRPA_DOCUMENT_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
 const norm=v=>String(v??"").trim().toLowerCase().replace(/[^a-z0-9]/g,"");
 const date=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?null:d;};
 const endDate=v=>{const raw=String(v??"");if(/^\d{4}-\d{2}-\d{2}$/.test(raw))return new Date(raw+"T23:59:59.999Z");return date(v);};
 const active=r=>{const s=[r?.status,r?.employmentStatus,r?.registrationStatus].filter(v=>v!==null&&v!==undefined&&String(v).trim()!=="").map(v=>String(v).trim().toLowerCase());return s.some(v=>["active","activated","registered"].includes(v))&&!s.some(v=>["inactive","suspended","former","terminated","archived"].includes(v));};
 const appointment=r=>r?.currentAppointment&&typeof r.currentAppointment==="object"?r.currentAppointment:r||{};
-const title=r=>String(r?.role||r?.position||appointment(r).title||appointment(r).position||appointment(r).designation||"");
+const title=r=>String(appointment(r).title||appointment(r).position||appointment(r).designation||r?.role||r?.position||"");
 const current=r=>{const a=appointment(r),start=date(a.effectiveFrom||a.startDate||r?.appointmentStartDate||r?.startDate),end=endDate(a.effectiveTo||a.endDate||r?.appointmentEndDate||r?.endDate);return !!start&&start<=new Date()&&(!end||end>=new Date())&&a.current!==false&&r?.appointmentCurrent!==false;};
 const ed=r=>active(r)&&current(r)&&norm(title(r))==="executivedirector";
 const eligible=(r,scopeDocTypes=null)=>active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&norm(title(r))!=="boardsecretary"&&(norm(title(r)).includes("director")||INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS.some(x=>x.status==="APPROVED"&&norm(x.appointmentTitle)===norm(title(r))&&date(x.effectiveFrom)&&date(x.effectiveFrom)<=new Date()&&(!x.effectiveTo||endDate(x.effectiveTo)>=new Date())&&(!scopeDocTypes||!Array.isArray(x.docTypes)||scopeDocTypes.every(t=>x.docTypes.includes(t)||x.docTypes.includes("*")))));
+const eligibleInitiator=r=>active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&norm(title(r))!=="boardsecretary";
 const safeId=v=>String(v||"").replace(/[^A-Za-z0-9_-]/g,"");
 const fs=v=>v===null||v===undefined?{nullValue:null}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(fs)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fs(x)]))}}:{stringValue:String(v)};
 const plain=doc=>Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue??v.timestampValue??(v.arrayValue?.values||[]).map(x=>x.stringValue??x.booleanValue??x.integerValue)??v]));
@@ -46,7 +48,9 @@ export function createApproverAuthorisationRouter(deps){
   if(request.method==="GET"){
    const eligibleEmployees=staff.filter(x=>eligible(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
    const records=activeRows.filter(x=>x.edUid===uid).map(x=>({...x,eligible:!!staff.find(s=>String(s.uid)===String(x.employeeUid)&&eligible(s))}));
-   return json({ok:true,ruleVersion:APPROVER_RULE_VERSION,employees:eligibleEmployees,delegations:records,history:history.sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))},200,headers);
+   const initiatorEmployees=staff.filter(x=>eligibleInitiator(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
+   const documentTypes=[{value:"*",label:"All Documents",portal:"BOTH"},...Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>spec.registration!==false).map(([value,spec])=>({value,label:spec.label,portal:spec.portal==="Documents Portal"?"DOCUMENTS":spec.portal==="Procurement Portal"?"PROCUREMENT":"FINANCE"}))];
+   return json({ok:true,ruleVersion:APPROVER_RULE_VERSION,employees:eligibleEmployees,initiatorEmployees,documentTypes,delegations:records,history:history.sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))},200,headers);
   }
   const body=await request.json().catch(()=>({})),action=String(body.action||"grant").toLowerCase(),recordId=safeId(body.recordId);
   if(!["grant","edit","revoke","end"].includes(action))return json({ok:false,error:"Unsupported approver authorisation action.",code:"INVALID_DELEGATION_ACTION"},400,headers);
@@ -57,27 +61,29 @@ export function createApproverAuthorisationRouter(deps){
    const now=new Date().toISOString();
    await write(env,token,"approverDelegations",recordId,{...record,status:action==="revoke"?"REVOKED":"ENDED",effectiveTo:now,updatedAt:now,updatedByUid:uid});
    const auditId=crypto.randomUUID();
-   await write(env,token,"approverDelegationAudit",auditId,{edUid:uid,approverUid:record.employeeUid,recordId,action:action.toUpperCase(),portal:record.portal,docTypes:record.docTypes,effectiveFrom:record.effectiveFrom,effectiveTo:now,ruleVersion:APPROVER_RULE_VERSION,createdAt:now},true);
+   await write(env,token,"approverDelegationAudit",auditId,{edUid:uid,approverUid:record.grantType==="INITIATOR"?null:record.employeeUid,initiatorUid:record.grantType==="INITIATOR"?record.employeeUid:null,grantType:record.grantType||"APPROVER",recordId,action:action.toUpperCase(),portal:record.portal,docTypes:record.docTypes,effectiveFrom:record.effectiveFrom,effectiveTo:now,ruleVersion:APPROVER_RULE_VERSION,createdAt:now},true);
    return json({ok:true,record:{...record,status:action==="revoke"?"REVOKED":"ENDED",effectiveTo:now}},200,headers);
   }
   if(!candidate)return json({ok:false,error:"Select an employee from the Employee Register.",code:"DELEGATE_NOT_ELIGIBLE"},422,headers);
   if(employeeUid===uid)return json({ok:false,error:"The Executive Director cannot delegate approval authority to themself.",code:"SELF_DELEGATION_FORBIDDEN"},422,headers);
-  const portal=String(body.portal||"").toUpperCase(),docTypes=Array.isArray(body.docTypes)?body.docTypes.map(String):[];
+  const grantType=String(body.grantType||"APPROVER").toUpperCase(),portal=String(body.portal||"").toUpperCase(),docTypes=Array.isArray(body.docTypes)?body.docTypes.map(String):[];
   const allDocuments=docTypes.length===1&&docTypes[0]==="*";
-  if(!["DOCUMENTS","FINANCE","BOTH"].includes(portal)||!docTypes.length||(!allDocuments&&docTypes.some(x=>! /^[A-Z][A-Z0-9_]{1,63}$/.test(x))))return json({ok:false,error:"Choose Documents, Finance or Both and at least one valid document type.",code:"INVALID_DELEGATION_SCOPE"},422,headers);
-  if(!eligible(candidate,docTypes))return json({ok:false,error:"The selected employee appointment is not eligible for every selected document type.",code:"DELEGATE_NOT_ELIGIBLE"},422,headers);
+  if(!["APPROVER","INITIATOR"].includes(grantType)||!["DOCUMENTS","FINANCE","PROCUREMENT","BOTH"].includes(portal)||!docTypes.length||(!allDocuments&&docTypes.some(x=>!Object.prototype.hasOwnProperty.call(IRPA_DOCUMENT_TYPES,x)||IRPA_DOCUMENT_TYPES[x].registration===false)))return json({ok:false,error:"Choose a valid grant type, portal and document type from the Worker-provided list.",code:"INVALID_DELEGATION_SCOPE"},422,headers);
+  if(grantType==="APPROVER"&&!eligible(candidate,docTypes))return json({ok:false,error:"The selected employee appointment is not eligible for every selected document type.",code:"DELEGATE_NOT_ELIGIBLE"},422,headers);
+  if(grantType==="INITIATOR"&&!eligibleInitiator(candidate))return json({ok:false,error:"Initiator grants require an active employee with a current appointment. Board Secretary-only and inactive employees are excluded.",code:"INITIATOR_NOT_ELIGIBLE"},422,headers);
   const from=date(body.effectiveFrom),to=date(body.effectiveTo),now=new Date();
   if(!from||!to||from<new Date(now.toISOString().slice(0,10))||to<from)return json({ok:false,error:"Delegation dates must be valid; the end date cannot precede the start date.",code:"INVALID_DELEGATION_DATES"},422,headers);
-  if(docTypes.includes("PURCHASE_ORDER")&&docTypes.some(x=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(x)))return json({ok:false,error:"A single delegation cannot authorise both Purchase Order and payment-stage documents. This would violate separation of duties.",code:"SOD_PO_PAYMENT_CONFLICT"},422,headers);
+  if(!allDocuments&&docTypes.includes("PURCHASE_ORDER")&&docTypes.some(x=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(x)))return json({ok:false,error:"A single delegation cannot authorise both Purchase Order and payment-stage documents. This would violate separation of duties.",code:"SOD_PO_PAYMENT_CONFLICT"},422,headers);
   const conflicts=activeRows.filter(x=>x.id!==recordId&&x.edUid===uid&&x.employeeUid===employeeUid&&x.status==="ACTIVE"&&date(x.effectiveFrom)&&date(x.effectiveFrom)<=to&&endDate(x.effectiveTo||"9999-12-31")>=from);
+  const grantConflict=conflicts.find(x=>String(x.grantType||"APPROVER").toUpperCase()!==grantType&&(x.docTypes||[]).some(t=>docTypes.includes(t)||t==="*"||docTypes.includes("*")));
+  if(grantConflict)return json({ok:false,error:"This employee already holds an overlapping "+String(grantConflict.grantType||"APPROVER").toLowerCase()+" grant for one or more of these document types. Separate initiator and approver duties.",code:"SOD_INITIATOR_APPROVER_OVERLAP"},422,headers);
   const scopeHas=(scope,type)=>Array.isArray(scope)&&(scope.includes("*")||scope.includes(type));
-  if(!allDocuments&&docTypes.includes("PURCHASE_ORDER")&&docTypes.some(x=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(x)))return json({ok:false,error:"A single scoped delegation cannot authorise both Purchase Order and payment-stage documents. This would violate separation of duties.",code:"SOD_PO_PAYMENT_CONFLICT"},422,headers);
-  if(conflicts.some(x=>allDocuments||(x.docTypes||[]).includes("*")||scopeHas(x.docTypes,"PURCHASE_ORDER")&&docTypes.some(t=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(t))||scopeHas(docTypes,"PURCHASE_ORDER")&&(x.docTypes||[]).some(t=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(t))))return json({ok:false,error:"This employee already has an overlapping document delegation or Purchase Order/payment delegation. Revoke or end the existing scope before assigning a new one.",code:"SOD_PO_PAYMENT_CONFLICT"},422,headers);
+  if(conflicts.some(x=>allDocuments||(x.docTypes||[]).includes("*")||scopeHas(x.docTypes,"PURCHASE_ORDER")&&docTypes.some(t=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(t))||scopeHas(docTypes,"PURCHASE_ORDER")&&(x.docTypes||[]).some(t=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(t))))return json({ok:false,error:"This employee already has an overlapping Purchase Order/payment delegation. Assign separate officers.",code:"SOD_PO_PAYMENT_CONFLICT"},422,headers);
   const id=recordId||crypto.randomUUID(),old=activeRows.find(x=>x.id===id&&x.edUid===uid);
   if(action==="edit"&&!old)return json({ok:false,error:"Delegation record was not found for editing.",code:"DELEGATION_NOT_FOUND"},404,headers);
-  const nowIso=now.toISOString(),record={id,edUid:uid,employeeUid,employeeName:String(candidate.fullName||candidate.name||candidate.uid),appointmentTitle:title(candidate),portal,docTypes,allowPurchaseOrder:allDocuments||docTypes.includes("PURCHASE_ORDER"),effectiveFrom:from.toISOString(),effectiveTo:new Date(Date.UTC(to.getUTCFullYear(),to.getUTCMonth(),to.getUTCDate(),23,59,59,999)).toISOString(),status:"ACTIVE",ruleVersion:APPROVER_RULE_VERSION,createdAt:old?.createdAt||nowIso,updatedAt:nowIso};
+  const nowIso=now.toISOString(),record={id,edUid:uid,employeeUid,employeeName:String(candidate.fullName||candidate.name||candidate.uid),appointmentTitle:title(candidate),grantType,portal,docTypes,allowPurchaseOrder:allDocuments||docTypes.includes("PURCHASE_ORDER"),effectiveFrom:from.toISOString(),effectiveTo:new Date(Date.UTC(to.getUTCFullYear(),to.getUTCMonth(),to.getUTCDate(),23,59,59,999)).toISOString(),status:"ACTIVE",ruleVersion:APPROVER_RULE_VERSION,createdAt:old?.createdAt||nowIso,updatedAt:nowIso};
   await write(env,token,"approverDelegations",id,record,!old);
-  await write(env,token,"approverDelegationAudit",crypto.randomUUID(),{edUid:uid,approverUid:employeeUid,recordId:id,action:old?"EDIT":"GRANT",portal,docTypes,effectiveFrom:record.effectiveFrom,effectiveTo:record.effectiveTo,ruleVersion:APPROVER_RULE_VERSION,createdAt:nowIso},true);
+  await write(env,token,"approverDelegationAudit",crypto.randomUUID(),{edUid:uid,approverUid:employeeUid,initiatorUid:grantType==="INITIATOR"?employeeUid:null,grantType,recordId:id,action:old?"EDIT":"GRANT",portal,docTypes,effectiveFrom:record.effectiveFrom,effectiveTo:record.effectiveTo,ruleVersion:APPROVER_RULE_VERSION,createdAt:nowIso},true);
   return json({ok:true,record},old?200:201,headers);
  };
 }
