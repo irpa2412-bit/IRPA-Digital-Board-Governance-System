@@ -33,6 +33,19 @@ export function createApproverAuthorisationRouter(deps){
   if(!response.ok)throw Object.assign(new Error("Unable to save approver authorisation record."),{status:503,code:"APPROVER_CONFIG_WRITE_FAILED"});
  }
  return async function route(request,env,pathname){
+  if(pathname==="/api/my/initiator-portals"){
+   const headers=corsHeaders(request);if(request.method!=="GET")return json({ok:false,error:"Method not allowed."},405,headers);
+   let claims;try{claims=await authenticateFirebaseRequest(request,env);}catch{return json({ok:false,error:"Authentication is required."},401,headers);}
+   const uid=String(claims?.user_id||"").trim();if(!uid)return json({ok:false,error:"Authentication is required."},401,headers);
+   const token=await getFirestoreAdminAccessToken(env),staff=await employees(env,token),employee=staff.find(x=>String(x.uid)===uid);
+   if(!employee||!eligibleInitiator(employee))return json({ok:true,portals:[],documentTypes:[]},200,headers);
+   const grants=await queryRows(env,token,"approverDelegations","status","ACTIVE");const now=new Date();
+   const live=grants.filter(g=>String(g.employeeUid)===uid&&String(g.grantType||"").toUpperCase()==="INITIATOR"&&["ACTIVE","APPROVED"].includes(String(g.status||"").toUpperCase())&&date(g.effectiveFrom)&&date(g.effectiveFrom)<=now&&(!g.effectiveTo||endDate(g.effectiveTo)>=now));
+   const portalForType=type=>{const spec=IRPA_DOCUMENT_TYPES[type];return spec?.portal==="Documents Portal"?"DOCUMENTS":spec?.portal==="Procurement Portal"?"PROCUREMENT":spec?"FINANCE":null;};
+   const portals=new Set(),documentTypes=new Set();
+   for(const grant of live){const types=Array.isArray(grant.docTypes)?grant.docTypes:[];for(const type of Object.keys(IRPA_DOCUMENT_TYPES)){if(IRPA_DOCUMENT_TYPES[type].registration===false)continue;const scope=portalForType(type);if(!scope)continue;const portal=String(grant.portal||"").toUpperCase();if(portal!=="BOTH"&&portal!==scope&&!(portal==="DOCUMENTS"&&scope==="DOCUMENTS"))continue;if(!types.includes("*")&&!types.includes(type))continue;portals.add(scope);documentTypes.add(type);}}
+   return json({ok:true,portals:[...portals],documentTypes:[...documentTypes]},200,headers);
+  }
   if(pathname!=="/api/admin-profile/approver-authorisations")return null;
   const headers=corsHeaders(request);
   if(!["GET","POST"].includes(request.method))return json({ok:false,error:"Method not allowed."},405,headers);
