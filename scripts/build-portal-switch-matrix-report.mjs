@@ -41,7 +41,7 @@ const table = (items, fields) => {
   const head = "| " + fields.join(" | ") + " |";
   const sep = "| " + fields.map(() => "---").join(" | ") + " |";
   const rows = items.map(item => "| " + fields.map(field => {
-    if (field === "Evidence") return evidence;
+    if (field === "Evidence") return item.evidenceUrl ? `[current run artifact](${item.evidenceUrl})` : evidence;
     if (field === "Error") return md(firstLine(item.error));
     if (field === "Captured stack / component stack") {
       const match = String(item.error || "").match(/(WORKSPACE_STARTUP_CRASH|IRPA_PORTAL_OUTLET_CRASH)\s+(\{[\s\S]*\})/);
@@ -61,7 +61,8 @@ const table = (items, fields) => {
       const code = error.match(/(?:status|responded with a status of)\s+(401|403|404|409|429|500|502|503)/i);
       return md(code?.[1] || item.status || "Not captured");
     }
-    return md(item[field.toLowerCase()] ?? item[field] ?? "—");
+    const property = ({ "Account": "account", "From portal": "from", "To portal": "to" })[field] || field.toLowerCase();
+    return md(item[property] ?? item[field] ?? "—");
   }).join(" | ") + " |");
   return [head, sep, ...rows].join("\n") + "\n";
 };
@@ -94,7 +95,8 @@ const currentFailureRows = currentFailures.map(result => ({
   to: "see test title / trace",
   route: "see Playwright trace",
   status: result.status,
-  error: result.error?.message || result.error?.stack || "No error text captured"
+  error: result.error?.message || result.error?.stack || "No error text captured",
+  evidenceUrl: currentArtifactUrl
 }));
 
 const out = [
@@ -124,10 +126,17 @@ const out = [
       }), ["Account", "From portal", "To portal", "Route", "Status", "Error", "Captured stack / component stack", "File:line", "Evidence"])
     : "_No startup-screen or portal-outlet crash was captured in the current Playwright JSON results._",
   "",
+  "### Current-run failures",
+  "",
+  currentFailureRows.length
+    ? table(currentFailureRows, ["Account", "From portal", "To portal", "Route", "Status", "Error", "Evidence"])
+    : "_No failing or timed-out test results were recorded in the current Playwright JSON results._",
+  "",
   "## Baseline: classification of all 140 earlier failure records",
   "",
   `- Baseline source: [run 50036180734](${baselineRunUrl}) and [its diagnostics artifact](${baselineArtifactUrl}).`,
   `- Classification totals: A ${startup.length}; B ${navigationAuthNetwork.length}; C ${harness.length}; total ${failures.length}.`,
+  "- Baseline console rows record the browser page URL rather than each failed request URL; the current matrix records full request URLs and HTTP statuses for relevant issuance APIs.",
   "",
   "### A. Startup-screen crashes",
   "",
