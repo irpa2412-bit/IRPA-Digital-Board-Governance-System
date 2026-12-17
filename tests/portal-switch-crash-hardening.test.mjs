@@ -72,3 +72,14 @@ test("document Gateway reads accept AbortSignals and retrieval aborts on unmount
   assert.match(retrieval, /useEffect\(\(\)=>\(\)=>requestController\.current\?\.abort\(\),\[\]\)/);
   assert.match(module, /controller\.abort\(\)/);
 });
+
+test("document lifecycle reads are cached per UID, authority and environment", async () => {
+  const client = await readFile(new URL("../src/firebase/documentLifecycle.js", import.meta.url), "utf8");
+  assert.match(client, /const documentReadCache=new Map\(\)/);
+  assert.match(client, /function documentReadCacheKey\(name,suffix=""\)/);
+  assert.match(client, /cachedDocumentRead\("governanceTasks"/);
+  assert.match(client, /cachedDocumentRead\("documentRegister"/);
+  assert.match(client, /cachedDocumentRead\("cashReceiptQueue"/);
+  assert.match(client, /invalidateDocumentReadCache\("documentRegister"/);
+  assert.match(client, /ttlMs:15000/);
+});
