@@ -13,6 +13,7 @@ test("ED reviews the archived PDF before approval; Board Secretary remains read-
  assert.match(page,/<iframe title=\{"Archived PDF "/);
  assert.match(page,/I have opened and reviewed the complete document/);
  assert.match(page,/disabled={!reviewConfirmed/);
+ assert.match(page,/PDF file references and approval actions remain unavailable in this authority/);
  assert.match(gateway,/expectedRole==="Executive Director"\?listedDocuments:listedDocuments\.map\(\(\{fileId,fileName,contentType,issuedByUid/);
 });
 test("document inbox view state is initialized before derived rows (no TDZ)",async()=>{
