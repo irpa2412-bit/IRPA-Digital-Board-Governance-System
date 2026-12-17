@@ -12,7 +12,7 @@ on:
       - "src/firebase/config.js"
       - "src/firebase/documentLifecycle.js"
       - "src/components/IrpaDocumentIssueWorkspace.jsx"
-      - "src/documents/IrpaDocumentIssueWorkspace.jsx"
+      - "src/**/*.{js,jsx,mjs,cjs}"
       - "tests/irpa-document-workspace-initialization.test.mjs"
       - "src/documents/irpaDocumentTypes.mjs"
       - "src/documents/qrCode.mjs"
