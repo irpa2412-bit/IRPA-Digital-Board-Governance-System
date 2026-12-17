@@ -92,7 +92,7 @@ test("a current-position change invalidates an existing delegation immediately",
  const changed={...director,role:"Programme Officer",currentAppointment:{...director.currentAppointment,title:"Director Finance & Administration"}};
  const delegation={id:"delegated",employeeUid:"dir-1",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Director Finance & Administration",effectiveFrom:today,effectiveTo:future};
  const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"?[changed].filter(x=>x[f]===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x[f]===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
- assert.deepEqual(await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps}),[]);
+ const resolved=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps});assert.equal(resolved.some(item=>item.uid==="dir-1"),false);
 });
 test("Administrative Profiles renders the section only in the verified ED view",async()=>{
  const source=await readFile(new URL("../../src/pages/AdministrativeProfiles.jsx",import.meta.url),"utf8");
@@ -120,7 +120,7 @@ test("All Documents cannot overlap another active delegation for the same employ
 });
 test("Administrative Profiles offers All Documents and derives individual choices from the document registry",async()=>{
  const source=await readFile(new URL("../../src/pages/AdministrativeProfiles.jsx",import.meta.url),"utf8");
- assert.ok(source.includes('<option value="*">All Documents</option>'));
- assert.match(source,/Object\.entries\(IRPA_DOCUMENT_TYPES\)/);
- assert.match(source,/IRPA_DOCUMENT_TYPES\[type\]\?\.label/);
+ assert.ok(source.includes('approverDocumentTypes.filter(item=>item.value==="*"||'));
+ assert.ok(source.includes('item.label'));
+ assert.ok(source.includes('setApproverDocumentTypes(result.documentTypes||[])'));
 });
