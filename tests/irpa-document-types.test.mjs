@@ -1,3 +1,4 @@
+// CI coverage refresh for ED invoice and cash-receipt issue permissions.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed} from "../src/documents/irpaDocumentTypes.mjs";

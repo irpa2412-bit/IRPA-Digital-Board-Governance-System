@@ -1,3 +1,4 @@
+# CI coverage refresh: production Firestore verification is manual-only during quota recovery.
 name: Live Meeting REAL Record Protection Verification
 
 on:

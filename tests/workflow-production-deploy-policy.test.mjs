@@ -1,3 +1,4 @@
+// CI coverage refresh for production quota safeguards.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
