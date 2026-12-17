@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import {resolveApprovers,assertApproverEligible,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const NOW=new Date("2026-12-17T10:00:00Z");
 const row=(uid,role,extra={})=>({uid,name:uid,status:"Active",position:role,appointmentStartDate:"2025-01-01",...extra});
-function fixture(rows){
+function fixture(rows,delegations=[]){
  const deps={
   getFirestoreAdminAccessToken:async()=>"mock-token",
-  getFirestoreDocumentsByField:async(_env,_collection,field,value)=>rows.filter(r=>r[field]===value).map(data=>({data})),
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>(collection==="employees"?rows:collection==="approverDelegations"?delegations:[]).filter(r=>r[field]===value).map(data=>({data})),
   firestoreDocumentToPlain:doc=>doc.data
  };
  return deps;
@@ -39,7 +39,7 @@ test("requester remains visible but unselectable and cannot self-approve for eve
   assert.ok(self,"requester's otherwise eligible appointment remains visible");
   assert.equal(self.selectable,false);
   assert.equal(self.selectionDisabledReason,"REQUESTER_CANNOT_APPROVE_OWN_REQUEST");
-  await assert.rejects(()=>assertApproverEligible({portal:"DOCUMENTS",docType:"PAYMENT_VOUCHER",requesterId:requester,approverId:requester,deps:fixture(rows),now:NOW,context:{}}),{code:"APPROVER_NOT_ELIGIBLE"});
+  await assert.rejects(()=>assertApproverEligible({portal:"DOCUMENTS",docType:"PAYMENT_VOUCHER",requesterId:requester,approverId:requester,deps:fixture(rows,delegations),now:NOW,context:{}}),{code:"APPROVER_NOT_ELIGIBLE"});
  }
 });
 test("expired delegation is excluded",async()=>{
