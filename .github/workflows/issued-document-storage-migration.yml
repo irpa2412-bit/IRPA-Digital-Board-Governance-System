@@ -23,7 +23,12 @@ on:
         required: true
         type: choice
         options: ["YES", "NO"]
-        default: "YES"
+        default: "NO"
+      apply_migration:
+        description: "Explicitly authorize production Firestore storage-reference writes after a successful dry-run"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -72,7 +77,7 @@ jobs:
         id: migrate
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-          LETTERHEAD_APPROVED: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && 'YES' || inputs.letterhead_approved }}
+          LETTERHEAD_APPROVED: ${{ github.event_name == 'workflow_dispatch' && inputs.letterhead_approved == 'YES' && inputs.apply_migration == true && inputs.dry_run == false && 'YES' || 'NO' }}
           DRY_RUN: "true"
           NODE_PATH: ${{ github.workspace }}/functions/node_modules
         working-directory: drive-gateway
@@ -80,7 +85,7 @@ jobs:
       - name: Enforce dry-run success before real migration
         env:
           FAILED: ${{ steps.migrate.outputs.failed }}
-          APPROVAL: ${{ (github.event_name == 'push' || github.event_name == 'workflow_run') && 'YES' || inputs.letterhead_approved }}
+          APPROVAL: ${{ github.event_name == 'workflow_dispatch' && inputs.letterhead_approved == 'YES' && inputs.apply_migration == true && inputs.dry_run == false && 'YES' || 'NO' }}
         run: |
           set -euo pipefail
           test "$APPROVAL" = "YES"
@@ -89,7 +94,7 @@ jobs:
   migrate:
     name: Apply verified Drive storage references (never delete originals)
     needs: dry-run
-    if: ${{ needs.dry-run.result == 'success' && needs.dry-run.outputs.failed == '0' && (github.event_name == 'push' || inputs.dry_run == false) && (github.event_name == 'push' || inputs.letterhead_approved == 'YES') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.apply_migration == true && inputs.dry_run == false && inputs.letterhead_approved == 'YES' && needs.dry-run.result == 'success' && needs.dry-run.outputs.failed == '0' }}
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 30
