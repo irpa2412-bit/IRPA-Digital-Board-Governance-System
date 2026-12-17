@@ -64,7 +64,24 @@ async function activePortal(page) {
 
 async function assertNoStartupCrash(page, account, fromPortal, toPortal) {
   const crashScreen = page.getByText("The workspace encountered a startup error.", { exact: false });
-  await expect(crashScreen, JSON.stringify({ account: account.name, fromPortal, toPortal })).toHaveCount(0);
+  if (await crashScreen.count()) {
+    const diagnostics = await page.evaluate(() => {
+      const value = sessionStorage.getItem("irpa_last_crash");
+      return value ? JSON.parse(value) : null;
+    });
+    throw new Error("WORKSPACE_STARTUP_CRASH " + JSON.stringify({
+      account: account.name,
+      fromPortal,
+      toPortal,
+      message: diagnostics?.message || "Startup fallback appeared without captured diagnostics",
+      stack: diagnostics?.stack || "",
+      componentStack: diagnostics?.componentStack || "",
+      activePortalId: diagnostics?.activePortalId || "unknown",
+      accountRole: diagnostics?.accountRole || account.name,
+      buildStamp: diagnostics?.buildStamp || "unavailable",
+      diagnostics
+    }));
+  }
   const portalFailure = page.getByRole("heading", { name: "Portal temporarily unavailable" });
   if (await portalFailure.count()) {
     const details = await page.locator(".panel details pre").textContent();
