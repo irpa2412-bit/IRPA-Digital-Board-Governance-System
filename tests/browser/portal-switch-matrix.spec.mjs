@@ -20,6 +20,22 @@ const shards = [
 async function enterAccount(page, account) {
   await mockAccessAuthoritySession(page);
   await page.addInitScript(() => sessionStorage.setItem("irpaDataEnvironment", "TRIAL"));
+  // The dashboard weather panel is unrelated to portal switching. Keep the matrix
+  // deterministic and avoid exhausting the public forecast service across 30 cases.
+  await page.route("https://api.open-meteo.com/v1/forecast**", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      current: { temperature_2m: 24, relative_humidity_2m: 55, apparent_temperature: 25, weather_code: 1, wind_speed_10m: 8 },
+      daily: {
+        time: ["2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"],
+        weather_code: [1, 2, 1, 3],
+        temperature_2m_max: [29, 28, 30, 27],
+        temperature_2m_min: [18, 19, 18, 17],
+        precipitation_probability_max: [5, 10, 0, 20]
+      }
+    })
+  }));
   await page.route("**/health", route => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({ ok: true, documentIssuanceModuleEnabled: true, documentGovernanceEnforced: false })
