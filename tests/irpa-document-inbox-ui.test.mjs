@@ -5,6 +5,8 @@ test("issued document register has pending, awaiting PDF, completed and voided i
  const page=await readFile(new URL("../src/documents/IrpaDocumentIssueWorkspace.jsx",import.meta.url),"utf8");
  for(const label of ["Pending review (","Awaiting PDF (","Completed (","Voided (","registerPageSize=10","Previous","Next"])assert.ok(page.includes(label),label);
  assert.match(page,/registerBuckets=useMemo/);
+ assert.match(page,/issued document\(s\) are awaiting Executive Director review/);
+ assert.match(page,/issued document\(s\) are awaiting their archived PDF/);
 });
 test("ED reviews the archived PDF before approval; Board Secretary remains read-only",async()=>{
  const page=await readFile(new URL("../src/documents/IrpaDocumentIssueWorkspace.jsx",import.meta.url),"utf8");
