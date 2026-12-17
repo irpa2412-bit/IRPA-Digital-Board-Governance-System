@@ -81,12 +81,13 @@ async function renderPdf(verificationUrl,documentId,reference,amountWords,curren
  page.drawText("Scan to verify",{x:x0,y:24,size:7,font});
  return Buffer.from(await pdf.save());
 }
-async function issueAndArchive(request,ed,session,type,currency){
+async function issueAndArchive(request,ed,session,type,currency,created){
  const id=canaryId(type+"-"+currency);
  const fields=valuesFor(type,currency);
  const issued=await post(request,"/api/document-lifecycle/issue",ed.token,session,{documentType:type,fields,canaryDocumentId:id});
  expect(issued.status,JSON.stringify(issued.body)).toBe(201);
  expect(issued.body.documentId).toBe(id);
+ created.push(id);
  expect(issued.body.reference).toBeTruthy();
  expect(issued.body.verificationUrl).toBeTruthy();
  expect(issued.body.verificationToken).toBeTruthy();
@@ -117,9 +118,9 @@ test("targeted finance/document production canary: TZS and USD invoices, Cash Re
  if(!/^\d{1,20}$/.test(String(process.env.GITHUB_RUN_ID||"")))throw new Error("A unique GitHub run ID is required.");
  const ed=await signIn(browser,request),session=await authoritySession(request,ed.token),created=[];
  try{
-  const tzs=await issueAndArchive(request,ed,session,"INVOICE","TZS");created.push(tzs.id);
-  const usd=await issueAndArchive(request,ed,session,"INVOICE","USD");created.push(usd.id);
-  const receipt=await issueAndArchive(request,ed,session,"CASH_RECEIPT","TZS");created.push(receipt.id);
+  const tzs=await issueAndArchive(request,ed,session,"INVOICE","TZS",created);
+  const usd=await issueAndArchive(request,ed,session,"INVOICE","USD",created);
+  const receipt=await issueAndArchive(request,ed,session,"CASH_RECEIPT","TZS",created);
 
   const before=await post(request,"/api/document-lifecycle/get",ed.token,session,{documentId:tzs.id});
   expect(before.status).toBe(200);
