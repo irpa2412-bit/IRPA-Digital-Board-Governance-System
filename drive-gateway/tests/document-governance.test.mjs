@@ -16,6 +16,16 @@ test("reminder and emergency appeal are separately audited and preserve original
 test("withdrawal is blocked before 14 days and preserves withdrawn assignment on expiry",()=>{let r=assignDocumentRequest(requested(),{actor:requester,assignee:ed,clock});assert.throws(()=>withdrawAndReassignDocumentRequest(r,{actor:requester,nextAssignee:director,clock:()=>T+WITHDRAWAL_DELAY_MS-1}),{code:"WITHDRAWAL_TOO_EARLY"});r=withdrawAndReassignDocumentRequest(r,{actor:requester,nextAssignee:director,clock:()=>T+WITHDRAWAL_DELAY_MS});assert.equal(r.assignments[0].status,"WITHDRAWN_NO_RESPONSE");assert.equal(r.assignments[1].assigneeUid,"director-2");});
 test("Tier 1/2 require approved request; Tier 3 direct issue; register is forbidden",()=>{assert.throws(()=>assertDocumentIssueAllowed("PAYMENT_VOUCHER",null),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});assert.equal(assertDocumentIssueAllowed("GOODS_SERVICES_RECEIVED_NOTE",null),true);assert.throws(()=>assertDocumentIssueAllowed("DOCUMENT_REGISTER",null),{code:"DOCUMENT_REGISTER_NOT_ISSUABLE"});let r=assignDocumentRequest(requested(),{actor:requester,assignee:ed,clock});r=decideDocumentRequest(r,{actor:ed,decision:"APPROVED",clock});assert.equal(assertDocumentIssueAllowed("PAYMENT_VOUCHER",r),true);r=markDocumentRequestIssued(r,{actor:ed,documentId:"doc-1",reference:"IRPA-PV-2026-000001",clock});assert.equal(r.status,"ISSUED");});
 
+test("INVOICE bypasses request workflow only for an authorised IRPA director",()=>{
+ const edActor={uid:"ed-1",authorityRole:"Executive Director",active:true};
+ const dioActor={uid:"dio-1",authorityRole:"Director of Internal Oversight",active:true};
+ const dfaActor={uid:"dfa-1",authorityRole:"Director of Finance and Administration",active:true};
+ assert.equal(assertDocumentIssueAllowed("INVOICE",null,{actor:edActor}),true);
+ assert.equal(assertDocumentIssueAllowed("INVOICE",null,{actor:dioActor}),true);
+ assert.equal(assertDocumentIssueAllowed("INVOICE",null,{actor:dfaActor}),true);
+ assert.throws(()=>assertDocumentIssueAllowed("INVOICE",null,{actor:{uid:"staff-1",authorityRole:"Finance Officer",active:true}}),{code:"INVOICE_DIRECTORATE_REQUIRED"});
+ assert.throws(()=>assertDocumentIssueAllowed("INVOICE",null,{actor:{uid:"board-1",authorityRole:"Board Secretary",active:true}}),{code:"INVOICE_DIRECTORATE_REQUIRED"});
+});
 test("Cash Receipt bypasses request workflow but requires one authorised director signature and verified official stamp",()=>{
  assert.equal(employeeCanRequest({active:true,documentRequestRights:{CASH_RECEIPT:true}},"CASH_RECEIPT"),false);
  assert.throws(()=>createDocumentRequest({id:"cash-1",type:"CASH_RECEIPT",requester,profile:{active:true,documentRequestRights:{CASH_RECEIPT:true}},clock}),{code:"DOCUMENT_REQUEST_FORBIDDEN"});
