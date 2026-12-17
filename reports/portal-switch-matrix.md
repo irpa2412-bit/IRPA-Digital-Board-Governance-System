@@ -1,9 +1,9 @@
 # Portal-switch crash matrix evidence
 
-- **Run:** [50043585770](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50043585770)
-- **Commit:** [2a7a8c72adeef27c63702d0ee2f23cfe5e5bda30](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/2a7a8c72adeef27c63702d0ee2f23cfe5e5bda30)
+- **Run:** [50044286704](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50044286704)
+- **Commit:** [7b0bb82d4f8e1331e47fe954da6b8496c98ac28f](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/7b0bb82d4f8e1331e47fe954da6b8496c98ac28f)
 - **Pull request:** [#1336](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1336)
-- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50043585770/artifacts)
+- **Current run artifact:** [diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50044286704/artifacts)
 - **Baseline artifact:** [run 50036180734 diagnostics](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/50036180734/artifacts/17108325040)
 
 ## Current authenticated matrix
@@ -190,367 +190,14 @@ _0 startup-screen crash records were captured in the earlier 140-failure baselin
 ## Playwright install output
 
 ~~~text
-npm warn deprecated eslint@9.39.1: This version is no longer supported. Please see https://eslint.org/version-support for other options.
-
-added 72 packages, removed 7 packages, and changed 72 packages in 26s
-Installing dependencies...
-Switching to root user to install dependencies...
-Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
-Hit:2 http://azure.archive.ubuntu.com/ubuntu noble InRelease
-Get:6 https://packages.microsoft.com/ubuntu/24.04/prod noble InRelease [3600 B]
-Get:3 http://azure.archive.ubuntu.com/ubuntu noble-updates InRelease [126 kB]
-Get:4 http://azure.archive.ubuntu.com/ubuntu noble-backports InRelease [126 kB]
-Get:5 http://azure.archive.ubuntu.com/ubuntu noble-security InRelease [126 kB]
-Get:7 https://packages.microsoft.com/ubuntu/24.04/prod noble/main arm64 Packages [899 kB]
-Get:8 https://packages.microsoft.com/ubuntu/24.04/prod noble/main armhf Packages [12.7 kB]
-Get:9 https://packages.microsoft.com/ubuntu/24.04/prod noble/main amd64 Packages [977 kB]
-Get:10 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 Packages [1549 kB]
-Get:11 http://azure.archive.ubuntu.com/ubuntu noble-updates/main Translation-en [329 kB]
-Get:12 http://azure.archive.ubuntu.com/ubuntu noble-updates/universe amd64 Packages [1757 kB]
-Get:13 http://azure.archive.ubuntu.com/ubuntu noble-updates/universe Translation-en [363 kB]
-Get:14 http://azure.archive.ubuntu.com/ubuntu noble-updates/restricted amd64 Packages [2082 kB]
-Get:15 http://azure.archive.ubuntu.com/ubuntu noble-updates/restricted Translation-en [471 kB]
-Get:16 http://azure.archive.ubuntu.com/ubuntu noble-updates/multiverse amd64 Packages [50.7 kB]
-Get:17 http://azure.archive.ubuntu.com/ubuntu noble-updates/multiverse Translation-en [14.9 kB]
-Get:18 http://azure.archive.ubuntu.com/ubuntu noble-backports/universe amd64 Packages [31.2 kB]
-Get:19 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 Packages [1315 kB]
-Get:20 http://azure.archive.ubuntu.com/ubuntu noble-security/main Translation-en [261 kB]
-Get:21 http://azure.archive.ubuntu.com/ubuntu noble-security/universe amd64 Packages [1292 kB]
-Get:22 http://azure.archive.ubuntu.com/ubuntu noble-security/universe Translation-en [275 kB]
-Get:23 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted amd64 Packages [1979 kB]
-Get:24 http://azure.archive.ubuntu.com/ubuntu noble-security/restricted Translation-en [451 kB]
-Get:25 http://azure.archive.ubuntu.com/ubuntu noble-security/multiverse amd64 Packages [54.3 kB]
-Get:26 http://azure.archive.ubuntu.com/ubuntu noble-security/multiverse Translation-en [13.5 kB]
-Fetched 14.6 MB in 1s (10.5 MB/s)
-Reading package lists...
-Reading package lists...
-Building dependency tree...
-Reading state information...
-libatk-bridge2.0-0t64 is already the newest version (2.52.0-1build1).
-libatk-bridge2.0-0t64 set to manually installed.
-libatk1.0-0t64 is already the newest version (2.52.0-1build1).
-libatk1.0-0t64 set to manually installed.
-libatspi2.0-0t64 is already the newest version (2.52.0-1build1).
-libatspi2.0-0t64 set to manually installed.
-libcairo2 is already the newest version (1.18.0-3build1).
-libcairo2 set to manually installed.
-libdrm2 is already the newest version (2.4.125-1ubuntu0.1~24.04.2).
-libdrm2 set to manually installed.
-libgbm1 is already the newest version (25.2.8-0ubuntu0.24.04.5).
-libgbm1 set to manually installed.
-libglib2.0-0t64 is already the newest version (2.80.0-6ubuntu3.10).
-libglib2.0-0t64 set to manually installed.
-libnspr4 is already the newest version (2:4.35-1.1build1).
-libnspr4 set to manually installed.
-libnss3 is already the newest version (2:3.98-1ubuntu0.3).
-libnss3 set to manually installed.
-libx11-6 is already the newest version (2:1.8.7-1ubuntu0.1).
-libx11-6 set to manually installed.
-libxcb1 is already the newest version (1.15-1ubuntu2).
-libxcb1 set to manually installed.
-libxcomposite1 is already the newest version (1:0.4.5-1build3).
-libxcomposite1 set to manually installed.
-libxdamage1 is already the newest version (1:1.1.6-1build1).
-libxdamage1 set to manually installed.
-libxext6 is already the newest version (2:1.3.4-1build2).
-libxext6 set to manually installed.
-libxfixes3 is already the newest version (1:6.0.0-2build1).
-libxfixes3 set to manually installed.
-libxkbcommon0 is already the newest version (1.6.0-1build1).
-libxkbcommon0 set to manually installed.
-libxrandr2 is already the newest version (2:1.5.2-2build1).
-libxrandr2 set to manually installed.
-xvfb is already the newest version (2:21.1.12-1ubuntu1.9).
-fonts-noto-color-emoji is already the newest version (2.047-0ubuntu0.24.04.1).
-libfontconfig1 is already the newest version (2.15.0-1.1ubuntu2).
-libfontconfig1 set to manually installed.
-libfreetype6 is already the newest version (2.13.2+dfsg-1ubuntu0.2).
-libfreetype6 set to manually installed.
-fonts-liberation is already the newest version (1:2.1.5-3).
-fonts-liberation set to manually installed.
-The following additional packages will be installed:
-  dbus dbus-bin dbus-daemon dbus-session-bus-common dbus-system-bus-common
-  dbus-user-session libasound2-data libpangocairo-1.0-0 libpangoft2-1.0-0
-  xfonts-encodings xfonts-utils
-Suggested packages:
-  alsa-utils libasound2-plugins cups-common
-Recommended packages:
-  fonts-ipafont-mincho fonts-tlwg-loma alsa-ucm-conf alsa-topology-conf
-The following NEW packages will be installed:
-  fonts-freefont-ttf fonts-ipafont-gothic fonts-tlwg-loma-otf fonts-unifont
-  fonts-wqy-zenhei xfonts-cyrillic xfonts-encodings xfonts-scalable
-  xfonts-utils
-The following packages will be upgraded:
-  dbus dbus-bin dbus-daemon dbus-session-bus-common dbus-system-bus-common
-  dbus-user-session libasound2-data libasound2t64 libcups2t64 libdbus-1-3
-  libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0
-13 upgraded, 9 newly installed, 0 to remove and 192 not upgraded.
-Need to get 22.7 MB of archives.
-After this operation, 79.6 MB of additional disk space will be used.
-Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
-Get:2 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-ipafont-gothic all 00303-21ubuntu1 [3513 kB]
-Get:3 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-system-bus-common all 1.14.10-4ubuntu4.2 [82.4 kB]
-Get:4 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-session-bus-common all 1.14.10-4ubuntu4.2 [81.2 kB]
-Get:5 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-user-session amd64 1.14.10-4ubuntu4.2 [9968 B]
-Get:6 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-daemon amd64 1.14.10-4ubuntu4.2 [118 kB]
-Get:7 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus-bin amd64 1.14.10-4ubuntu4.2 [39.3 kB]
-Get:8 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 dbus amd64 1.14.10-4ubuntu4.2 [24.3 kB]
-Get:9 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 libdbus-1-3 amd64 1.14.10-4ubuntu4.2 [211 kB]
-Get:10 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 fonts-freefont-ttf all 20211204+svn4273-2 [5641 kB]
-Get:11 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-tlwg-loma-otf all 1:0.7.3-1 [107 kB]
-Get:12 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-unifont all 1:15.1.01-1build1 [2993 kB]
-Get:13 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 fonts-wqy-zenhei all 0.9.45-8 [7472 kB]
-Get:14 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 libasound2t64 amd64 1.2.11-1ubuntu0.6 [397 kB]
-Get:15 http://azure.archive.ubuntu.com/ubuntu noble-updates/main amd64 libasound2-data all 1.2.11-1ubuntu0.6 [21.8 kB]
-Get:16 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 libcups2t64 amd64 2.4.7-1.2ubuntu7.17 [275 kB]
-Get:17 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 libpangocairo-1.0-0 amd64 1.52.1+ds-1ubuntu0.24.04.1 [28.8 kB]
-Get:18 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 libpangoft2-1.0-0 amd64 1.52.1+ds-1ubuntu0.24.04.1 [42.6 kB]
-Get:19 http://azure.archive.ubuntu.com/ubuntu noble-security/main amd64 libpango-1.0-0 amd64 1.52.1+ds-1ubuntu0.24.04.1 [232 kB]
-Get:20 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-encodings all 1:1.0.5-0ubuntu2 [578 kB]
-Get:21 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-utils amd64 1:7.7+6build3 [94.4 kB]
-Get:22 http://azure.archive.ubuntu.com/ubuntu noble/universe amd64 xfonts-cyrillic all 1:1.0.5+nmu1 [384 kB]
-Get:23 http://azure.archive.ubuntu.com/ubuntu noble/main amd64 xfonts-scalable all 1:1.0.3-1.3 [304 kB]
-Fetched 22.7 MB in 0s (53.1 MB/s)
-Selecting previously unselected package fonts-ipafont-gothic.
-(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 217194 files and directories currently installed.)
-Preparing to unpack .../00-fonts-ipafont-gothic_00303-21ubuntu1_all.deb ...
-Unpacking fonts-ipafont-gothic (00303-21ubuntu1) ...
-Preparing to unpack .../01-dbus-system-bus-common_1.14.10-4ubuntu4.2_all.deb ...
-Unpacking dbus-system-bus-common (1.14.10-4ubuntu4.2) over (1.14.10-4ubuntu4.1) ...
-Preparing to unpack .../02-dbus-session-bus-common_1.14.10-4ubuntu4.2_all.deb ...
-Unpacking dbus-session-bus-common (1.14.10-4ubuntu4.2) over (1.14.10-4ubuntu4.1) ...
-Preparing to unpack .../03-dbus-user-session_1.14.10-4ubuntu4.2_amd64.deb ...
-Unpacking dbus-user-session (1.14.10-4ubuntu4.2) over (1.14.10-4ubuntu4.1) ...
-Preparing to unpack .../04-dbus-daemon_1.14.10-4ubuntu4.2_amd64.deb ...
-Unpacking dbus-daemon (1.14.10-4ubuntu4.2) over (1.14.10-4ubuntu4.1) ...
-Preparing to unpack .../05-dbus-bin_1.14.10-4ubuntu4.2_amd64.deb ...
-Unpacking dbus-bin (1.14.10-4ubuntu4.2) over (1.14.10-4ubuntu4.1) ...
-Preparing to unpack .../06-dbus_1.14.10-4ubuntu4.2_amd64.deb ...
-Unpacking dbus (1.14.10-4ubuntu4.2) over (1.14.10-4ubuntu4.1) ...
-Preparing to unpack .../07-libdbus-1-3_1.14.10-4ubuntu4.2_amd64.deb ...
-Unpacking libdbus-1-3:amd64 (1.14.10-4ubuntu4.2) over (1.14.10-4ubuntu4.1) ...
-Selecting previously unselected package fonts-freefont-ttf.
-Preparing to unpack .../08-fonts-freefont-ttf_20211204+svn4273-2_all.deb ...
-Unpacking fonts-freefont-ttf (20211204+svn4273-2) ...
-Selecting previously unselected package fonts-tlwg-loma-otf.
-Preparing to unpack .../09-fonts-tlwg-loma-otf_1%3a0.7.3-1_all.deb ...
-Unpacking fonts-tlwg-loma-otf (1:0.7.3-1) ...
-Selecting previously unselected package fonts-unifont.
-Preparing to unpack .../10-fonts-unifont_1%3a15.1.01-1build1_all.deb ...
-Unpacking fonts-unifont (1:15.1.01-1build1) ...
-Selecting previously unselected package fonts-wqy-zenhei.
-Preparing to unpack .../11-fonts-wqy-zenhei_0.9.45-8_all.deb ...
-Unpacking fonts-wqy-zenhei (0.9.45-8) ...
-Preparing to unpack .../12-libasound2t64_1.2.11-1ubuntu0.6_amd64.deb ...
-Unpacking libasound2t64:amd64 (1.2.11-1ubuntu0.6) over (1.2.11-1ubuntu0.5) ...
-Preparing to unpack .../13-libasound2-data_1.2.11-1ubuntu0.6_all.deb ...
-Unpacking libasound2-data (1.2.11-1ubuntu0.6) over (1.2.11-1ubuntu0.5) ...
-Preparing to unpack .../14-libcups2t64_2.4.7-1.2ubuntu7.17_amd64.deb ...
-Unpacking libcups2t64:amd64 (2.4.7-1.2ubuntu7.17) over (2.4.7-1.2ubuntu7.14) ...
-Preparing to unpack .../15-libpangocairo-1.0-0_1.52.1+ds-1ubuntu0.24.04.1_amd64.deb ...
-Unpacking libpangocairo-1.0-0:amd64 (1.52.1+ds-1ubuntu0.24.04.1) over (1.52.1+ds-1build1) ...
-Preparing to unpack .../16-libpangoft2-1.0-0_1.52.1+ds-1ubuntu0.24.04.1_amd64.deb ...
-Unpacking libpangoft2-1.0-0:amd64 (1.52.1+ds-1ubuntu0.24.04.1) over (1.52.1+ds-1build1) ...
-Preparing to unpack .../17-libpango-1.0-0_1.52.1+ds-1ubuntu0.24.04.1_amd64.deb ...
-Unpacking libpango-1.0-0:amd64 (1.52.1+ds-1ubuntu0.24.04.1) over (1.52.1+ds-1build1) ...
-Selecting previously unselected package xfonts-encodings.
-Preparing to unpack .../18-xfonts-encodings_1%3a1.0.5-0ubuntu2_all.deb ...
-Unpacking xfonts-encodings (1:1.0.5-0ubuntu2) ...
-Selecting previously unselected package xfonts-utils.
-Preparing to unpack .../19-xfonts-utils_1%3a7.7+6build3_amd64.deb ...
-Unpacking xfonts-utils (1:7.7+6build3) ...
-Selecting previously unselected package xfonts-cyrillic.
-Preparing to unpack .../20-xfonts-cyrillic_1%3a1.0.5+nmu1_all.deb ...
-Unpacking xfonts-cyrillic (1:1.0.5+nmu1) ...
-Selecting previously unselected package xfonts-scalable.
-Preparing to unpack .../21-xfonts-scalable_1%3a1.0.3-1.3_all.deb ...
-Unpacking xfonts-scalable (1:1.0.3-1.3) ...
-Setting up libpango-1.0-0:amd64 (1.52.1+ds-1ubuntu0.24.04.1) ...
-Setting up fonts-wqy-zenhei (0.9.45-8) ...
-Setting up fonts-freefont-ttf (20211204+svn4273-2) ...
-Setting up libasound2-data (1.2.11-1ubuntu0.6) ...
-Setting up libasound2t64:amd64 (1.2.11-1ubuntu0.6) ...
-Setting up fonts-tlwg-loma-otf (1:0.7.3-1) ...
-Setting up libdbus-1-3:amd64 (1.14.10-4ubuntu4.2) ...
-Setting up xfonts-encodings (1:1.0.5-0ubuntu2) ...
-Setting up fonts-ipafont-gothic (00303-21ubuntu1) ...
-update-alternatives: using /usr/share/fonts/opentype/ipafont-gothic/ipag.ttf to provide /usr/share/fonts/truetype/fonts-japanese-gothic.ttf (fonts-japanese-gothic.ttf) in auto mode
-Setting up dbus-session-bus-common (1.14.10-4ubuntu4.2) ...
-Setting up libpangoft2-1.0-0:amd64 (1.52.1+ds-1ubuntu0.24.04.1) ...
-Setting up dbus-system-bus-common (1.14.10-4ubuntu4.2) ...
-Setting up libcups2t64:amd64 (2.4.7-1.2ubuntu7.17) ...
-Setting up dbus-bin (1.14.10-4ubuntu4.2) ...
-Setting up libpangocairo-1.0-0:amd64 (1.52.1+ds-1ubuntu0.24.04.1) ...
-Setting up fonts-unifont (1:15.1.01-1build1) ...
-Setting up dbus-daemon (1.14.10-4ubuntu4.2) ...
-Setting up xfonts-utils (1:7.7+6build3) ...
-Setting up dbus-user-session (1.14.10-4ubuntu4.2) ...
-Setting up dbus (1.14.10-4ubuntu4.2) ...
-A reboot is required to replace the running dbus-daemon.
-Please reboot the system when convenient.
-Setting up xfonts-cyrillic (1:1.0.5+nmu1) ...
-Setting up xfonts-scalable (1:1.0.3-1.3) ...
-Processing triggers for libc-bin (2.39-0ubuntu8.12) ...
-Processing triggers for man-db (2.12.0-4build2) ...
-Not building database; man-db/auto-update is not 'true'.
-Processing triggers for fontconfig (2.15.0-1.1ubuntu2) ...
-
-Running kernel seems to be up-to-date.
-
-Restarting services...
-
-Service restarts being deferred:
- /etc/needrestart/restart.d/dbus.service
- systemctl restart networkd-dispatcher.service
-
-No containers need to be restarted.
-
-No user sessions are running outdated binaries.
-
-No VM guests are running outdated hypervisor (qemu) binaries on this host.
-Downloading Chromium 141.0.7390.37 (playwright build v1194) from https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1194/chromium-linux.zip
-|                                                                                |   0% of 173.9 MiB
-|■■■■■■■■                                                                        |  10% of 173.9 MiB
-|■■■■■■■■■■■■■■■■                                                                |  20% of 173.9 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 173.9 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 173.9 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  50% of 173.9 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 173.9 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  70% of 173.9 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 173.9 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 173.9 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 173.9 MiB
-Chromium 141.0.7390.37 (playwright build v1194) downloaded to /home/runner/.cache/ms-playwright/chromium-1194
-Downloading FFMPEG playwright build v1011 from https://cdn.playwright.dev/dbazure/download/playwright/builds/ffmpeg/1011/ffmpeg-linux.zip
-|                                                                                |   0% of 2.3 MiB
-|■■■■■■■■                                                                        |  10% of 2.3 MiB
-|■■■■■■■■■■■■■■■■                                                                |  20% of 2.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 2.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 2.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  50% of 2.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 2.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  70% of 2.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 2.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 2.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 2.3 MiB
-FFMPEG playwright build v1011 downloaded to /home/runner/.cache/ms-playwright/ffmpeg-1011
-Downloading Chromium Headless Shell 141.0.7390.37 (playwright build v1194) from https://cdn.playwright.dev/dbazure/download/playwright/builds/chromium/1194/chromium-headless-shell-linux.zip
-|                                                                                |   0% of 104.3 MiB
-|■■■■■■■■                                                                        |  10% of 104.3 MiB
-|■■■■■■■■■■■■■■■■                                                                |  20% of 104.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■                                                        |  30% of 104.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                                |  40% of 104.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                        |  50% of 104.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                                |  60% of 104.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                        |  70% of 104.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■                |  80% of 104.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■        |  90% of 104.3 MiB
-|■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■| 100% of 104.3 MiB
-Chromium Headless Shell 141.0.7390.37 (playwright build v1194) downloaded to /home/runner/.cache/ms-playwright/chromium_headless_shell-1194
 ~~~
 
 ## Playwright test enumeration output
 
 ~~~text
-Listing tests:
-  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Documents and Document Register
-  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Document Governance and Requests
-  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Procurement
-  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Quotation RFQ
-  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Invoice Cash Receipt Payment Voucher
-  portal-switch-matrix.spec.mjs:134:7 › Executive Director › Actual Institutional Records and rapid switching
-  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Documents and Document Register
-  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Document Governance and Requests
-  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Procurement
-  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Quotation RFQ
-  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Invoice Cash Receipt Payment Voucher
-  portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Actual Institutional Records and rapid switching
-  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Documents and Document Register
-  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Document Governance and Requests
-  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Procurement
-  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Quotation RFQ
-  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Invoice Cash Receipt Payment Voucher
-  portal-switch-matrix.spec.mjs:134:7 › Dual-role › Actual Institutional Records and rapid switching
-  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Documents and Document Register
-  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Document Governance and Requests
-  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Procurement
-  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Quotation RFQ
-  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Invoice Cash Receipt Payment Voucher
-  portal-switch-matrix.spec.mjs:134:7 › Multi-role Administrator › Actual Institutional Records and rapid switching
-  portal-switch-matrix.spec.mjs:134:7 › No-role › Documents and Document Register
-  portal-switch-matrix.spec.mjs:134:7 › No-role › Document Governance and Requests
-  portal-switch-matrix.spec.mjs:134:7 › No-role › Procurement
-  portal-switch-matrix.spec.mjs:134:7 › No-role › Quotation RFQ
-  portal-switch-matrix.spec.mjs:134:7 › No-role › Invoice Cash Receipt Payment Voucher
-  portal-switch-matrix.spec.mjs:134:7 › No-role › Actual Institutional Records and rapid switching
-Total: 30 tests in 1 file
 ~~~
 
 ## Authenticated matrix command output
 
 ~~~text
-[31m[1m⬢  emulators:[22m[39m firebase-tools will drop support for Java version < 25 soon in firebase-tools@16. Please install a JDK at version 25 or above to get a compatible runtime.
-[36m[1mi  emulators:[22m[39m Starting emulators: auth, firestore
-[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-irpa-dgbs", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
-[33m[1m⚠ [22m[39m It appears you are running in a CI environment. You can avoid downloading the Firestore Emulator repeatedly by caching the /home/runner/.cache/firebase/emulators directory.
-[36m[1mi  firestore:[22m[39m downloading cloud-firestore-emulator-v1.22.0.jar...
-
-[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
-[32m[1m✔  firestore:[22m[39m Firestore Emulator was started in standard edition.
-[32m[1m✔  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
-[36m[1mi [22m[39m Running script: [1mnode scripts/seed-authenticated-browser-fixture.cjs && npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/portal-switch-matrix.spec.mjs --workers=3[22m
-Seeded isolated Firebase Emulator two-role, multi-role administrator, one-role and no-role browser fixtures plus employee and board administrative-profile fixtures.\n[WebServer] [33m[1m(!) %VITE_BUILD_COMMIT% is not defined in env variables found in /index.html. Is the variable mistyped?[22m[39m
-[WebServer] [33m[1m(!) %VITE_BUILD_TIME% is not defined in env variables found in /index.html. Is the variable mistyped?[22m[39m
-[WebServer] [33m[plugin vite:esbuild] src/components/SystemResetControl.jsx: [33mDuplicate key "staffPaymentRequests" in object literal[33m
-[WebServer] 8  |    ["Donor & Grant Reporting",["donorFunders","grantReportingObligations"]]
-[WebServer] 9  |  ];
-[WebServer] 10 |  ..."Authorization Requests",workflowActions:"Workflow Actions",staffPaymentRequests:"Staff Payment Requests",members:...
-[WebServer]    |                                                                 ^
-[WebServer] 11 |  
-[WebServer] 12 |  export default function SystemResetControl(){
-[WebServer] [39m
-[WebServer] [33m[plugin vite:reporter] 
-[WebServer] (!) /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/firebase/auth.js is dynamically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/App.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/firebase/functions.js but also statically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/App.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/main.jsx?v=20261030-offline-install-1, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/AddAdministratorPortal.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/AuditorsSpecialInvitees.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/BoardMembers.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/Employees.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/InductionOrientation.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/InvitationActivation.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/Invitations.jsx, dynamic import will not move module into another chunk.
-[WebServer] [39m
-[WebServer] [33m[plugin vite:reporter] 
-[WebServer] (!) /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/node_modules/pdf-lib/es/index.js is dynamically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/CommunicationMediaPortal.jsx but also statically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/components/DocumentTranslationWorkspace.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/documents/IrpaDocumentIssueWorkspace.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/firebase/meetingAttendanceSigning.js, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/firebase/signaturePlatform.js, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/SignatureRecoveryOwnerPanel.jsx, dynamic import will not move module into another chunk.
-[WebServer] [39m
-[WebServer] [33m[plugin vite:reporter] 
-[WebServer] (!) /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/components/DocumentReader.jsx is dynamically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/components/PortalDocumentAccessPoint.jsx but also statically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/DocumentLifecycleModule.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/GovernanceWorkspaces.jsx, dynamic import will not move module into another chunk.
-[WebServer] [39m
-[WebServer] [33m[plugin vite:reporter] 
-[WebServer] (!)  /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/node_modules/jszip/dist/jszip.min.js?commonjs-es-import is dynamically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/utils/gisPlotExtractor.mjs but also statically imported by /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/components/DocumentTranslationWorkspace.jsx, /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/src/pages/CommunicationsSocialStudio.jsx, dynamic import will not move module into another chunk.
-[WebServer] [39m
-
-Running 30 tests using 1 worker
-
-IRPA_PORTAL_NETWORK_RESPONSES []
-  ✓   1 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Documents and Document Register (3.8s)
-IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3349&longitude=37.3404&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
-  ✘   2 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Document Governance and Requests (3.3s)
-IRPA_PORTAL_NETWORK_RESPONSES []
-  ✓   3 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Procurement (2.8s)
-IRPA_PORTAL_NETWORK_RESPONSES []
-  ✓   4 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Quotation RFQ (2.8s)
-  ✘   5 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Invoice Cash Receipt Payment Voucher (32.7s)
-  ✘   6 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Executive Director › Actual Institutional Records and rapid switching (3.0s)
-IRPA_PORTAL_NETWORK_RESPONSES []
-  ✓   7 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Documents and Document Register (2.7s)
-IRPA_PORTAL_NETWORK_RESPONSES []
-  ✓   8 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Document Governance and Requests (2.5s)
-IRPA_PORTAL_NETWORK_RESPONSES []
-  ✓   9 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Procurement (2.1s)
-IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-2.7&longitude=36.25&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
-  ✘  10 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Quotation RFQ (2.7s)
-IRPA_PORTAL_NETWORK_RESPONSES []
-  ✓  11 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Invoice Cash Receipt Payment Voucher (2.1s)
-  ✘  12 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Board Secretary › Actual Institutional Records and rapid switching (2.9s)
-IRPA_PORTAL_NETWORK_RESPONSES []
-  ✓  13 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Documents and Document Register (2.7s)
-IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3349&longitude=37.3404&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
-  ✘  14 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Document Governance and Requests (2.7s)
-IRPA_PORTAL_NETWORK_RESPONSES []
-  ✓  15 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Procurement (2.2s)
-IRPA_PORTAL_NETWORK_RESPONSES [{"url":"https://api.open-meteo.com/v1/forecast?latitude=-3.3869&longitude=36.683&current=temperature_2m%2Crelative_humidity_2m%2Capparent_temperature%2Cweather_code%2Cwind_speed_10m&daily=weather_code%2Ctemperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&forecast_days=4&timezone=Africa%2FDar_es_Salaam","status":429,"statusText":"Too Many Requests"}]
-  ✘  16 tests/browser/portal-switch-matrix.spec.mjs:134:7 › Dual-role › Quotation RFQ (2.7s)
 ~~~
