@@ -175,16 +175,26 @@ test("MOCKED UI STATE ONLY: ED stamp upload displays a refusal message", async (
   expect(postCalls).toBe(1);
 });
 
-test("administrative directory loads Employee HR and Board Member categories without a Firestore query error", async ({ page }) => {
+test("administrative directory loads searchable Employee HR and Board-member inboxes without a Firestore query error", async ({ page }) => {
+  // The new inbox UI uses one category selector plus a searchable, paginated profile list.
+  // Keep the ED stamp image request isolated from the directory query under test.
+  await page.route("**/api/admin-profile/stamp-image", route => route.fulfill({
+    status: 404,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "No stored stamp image." })
+  }));
   await signInAsExecutiveDirector(page);
   const directory = page.locator(".panel").filter({ has: page.getByRole("heading", { name: "Administrative record directory" }) });
   await expect(directory.getByText("Invalid query. You cannot use more than one '!=' filter.", { exact: false })).toHaveCount(0);
   const category = directory.locator("select").first();
-  const individual = directory.locator("select").nth(1);
+  const search = directory.getByPlaceholder("Name, number, designation or email");
   await expect(category).toHaveValue("EMPLOYEE");
-  await expect(individual.getByRole("option", { name: /IRPA Startup Staff Fixture/ })).toHaveCount(1);
+  await expect(directory.locator("select")).toHaveCount(1);
+  await search.fill("IRPA Startup Staff Fixture");
+  await expect(directory.getByText(/IRPA Startup Staff Fixture/)).toHaveCount(1);
   await expect(page.locator('[role="alert"]').filter({ hasText: /Invalid query|Missing or insufficient permissions/i })).toHaveCount(0);
   await category.selectOption("BOARD_MEMBER");
-  await expect(individual.getByRole("option", { name: /IRPA Startup Board Member Fixture/ })).toHaveCount(1);
+  await search.fill("IRPA Startup Board Member Fixture");
+  await expect(directory.getByText(/IRPA Startup Board Member Fixture/)).toHaveCount(1);
   await expect(page.locator('[role="alert"]').filter({ hasText: /Invalid query|Missing or insufficient permissions/i })).toHaveCount(0);
 });
