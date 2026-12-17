@@ -1,5 +1,6 @@
 import { test } from "@playwright/test";
 import fs from "node:fs";
+import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
 const accounts = [
   ["Executive Director","irpa-startup-director@example.test"],
@@ -24,6 +25,10 @@ test("capture every visible portal transition and five rapid switches", async ({
     page.on("requestfailed", r => errors.push({kind:"requestfailed",route:new URL(r.url()).pathname,status:"network-error",message:r.failure()?.errorText || "request failed"}));
     page.on("response", r => { if (r.status() >= 400) errors.push({kind:"http",route:new URL(r.url()).pathname,status:r.status(),message:r.statusText()}); });
     try {
+      await mockAccessAuthoritySession(page);
+      await page.addInitScript(() => { sessionStorage.setItem("irpaDataEnvironment", "TRIAL"); });
+      await page.route("**/health", route => route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,documentIssuanceModuleEnabled:true,documentGovernanceEnforced:false})}));
+      await page.route("**/api/document-governance/**", route => route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,tasks:[]})}));
       await page.goto("/");
       await page.locator('.auth-card input[type="email"]').fill(email);
       await page.locator('.auth-card input[type="password"]').fill(password);
@@ -39,6 +44,7 @@ test("capture every visible portal transition and five rapid switches", async ({
       const portals=await page.locator(".sidebar .nav-item").evaluateAll(nodes=>nodes.filter(n=>getComputedStyle(n).display!=="none"&&n.getBoundingClientRect().width>0).map(n=>(n.innerText||"").trim()).filter(Boolean)).catch(()=>[]);
       const labels=[...new Set(portals)];
       coverage.push({account,portals:labels});
+      for(const e of errors.splice(0)) failures.push({account,from:"sign-in",to:"gateway",error:e.message,route:e.route||page.url(),status:e.status||e.kind});
       const select=async label=>{
         const item=page.locator(".sidebar .nav-item").filter({hasText:label}).first();
         if(await item.count()){await item.click({timeout:6000});return true;}
