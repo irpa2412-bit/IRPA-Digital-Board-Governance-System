@@ -191,8 +191,9 @@ export async function canInitiate({ portal, docType, employeeId, deps, env = {},
       row.trialData !== true && row.isTrial !== true)
     .map(row => [String(row.uid),row])).values()];
   const employee = rows.find(row => String(row.uid) === uid);
-  if (!employee || !active(employee) || employee.documentApprovalAvailable === false ||
-      employee.approvalEligible === false || hasOnlyBoardSecretaryAppointment(employee))
+  // Initiation is distinct from approval. Owner-granted INITIATOR authority
+  // must not be suppressed by approval-only eligibility flags.
+  if (!employee || !active(employee) || hasOnlyBoardSecretaryAppointment(employee))
     return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"INITIATOR_NOT_ELIGIBLE"};
   const appointments = currentAppointmentRows(employee);
   if (!appointments.length) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"CURRENT_APPOINTMENT_REQUIRED"};
