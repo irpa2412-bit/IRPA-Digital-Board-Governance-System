@@ -58,7 +58,7 @@ jobs:
       - name: Run focused crash and lifecycle regression tests
         run: node --test tests/irpa-document-workspace-initialization.test.mjs tests/portal-switch-crash-hardening.test.mjs
       - name: Run baseline matrix against main before the repair
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.ref_name != 'main' }}
         shell: bash
         run: |
           set -euo pipefail
