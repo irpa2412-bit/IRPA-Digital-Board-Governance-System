@@ -51,8 +51,10 @@ const table = (items, fields) => {
       const match = String(item.error || "").match(/(WORKSPACE_STARTUP_CRASH|IRPA_PORTAL_OUTLET_CRASH)\s+(\{[\s\S]*\})/);
       if (!match) return md(item.error || "No captured crash stack");
       try {
-        const details = JSON.parse(match[2]);
-        return md([details.stack, details.componentStack].filter(Boolean).join(" | ") || "No stack captured");
+        const details = JSON.parse(match[1]);
+        let nested = {};
+        if (typeof details.details === "string") { try { nested = JSON.parse(details.details); } catch {} }
+        return md([details.stack || nested.stack, details.componentStack || nested.componentStack].filter(Boolean).join(" | ") || "No stack captured");
       } catch { return md(item.error); }
     }
     if (field === "File:line") {
@@ -126,7 +128,9 @@ const out = [
         const match = error.match(/WORKSPACE_STARTUP_CRASH\s+(\{[\s\S]*\})/);
         let details = {};
         if (match) { try { details = JSON.parse(match[1]); } catch {} }
-        return { account: details.account || result.title, from: details.fromPortal, to: details.toPortal, route: details.activePortalId, status: "startup crash", error, stack: details.stack, componentStack: details.componentStack };
+        let nested = {};
+        if (typeof details.details === "string") { try { nested = JSON.parse(details.details); } catch {} }
+        return { account: details.account || result.title, from: details.fromPortal, to: details.toPortal, route: details.activePortalId || nested.activePortalId, status: "startup crash", error, stack: details.stack || nested.stack, componentStack: details.componentStack || nested.componentStack };
       }), ["Account", "From portal", "To portal", "Route", "Status", "Error", "Captured stack / component stack", "File:line", "Evidence"])
     : "_No startup-screen or portal-outlet crash was captured in the current Playwright JSON results._",
   "",
