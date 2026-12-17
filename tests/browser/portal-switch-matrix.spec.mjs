@@ -109,6 +109,8 @@ test("capture every visible portal transition and five rapid switches", async ({
             await page.locator('input[type="checkbox"]').last().check();
             await page.getByRole("button",{name:"Confirm Actual Records"}).click();
             if(!await page.getByText("Environment: Actual Institutional Records").count())throw new Error("Actual Institutional Records view did not open");
+            await page.getByRole("button",{name:"Change Environment"}).click();
+            await page.getByRole("button",{name:"Use Trial / Test Archives"}).click();
           }else throw new Error("Document retrieval entry point unavailable");
         }catch(e){failures.push({account,from:"Documents Retrieval",to:"Actual Institutional Records",error:e.message,route:page.url(),status:"view"});}
       }
