@@ -244,6 +244,7 @@ const documentLifecycleRouter = createDocumentLifecycleRouter({
   },
   fetch: (...args) => fetch(...args),
   getFirestoreAdminAccessToken: env => getFirestoreAdminAccessToken(env),
+  getFirestoreDocumentsByField,
   issueIrpaDocument: (env,input) => issueIrpaDocumentTransaction(env,input),
   getCashReceiptOfficialStamp,
   applyCashReceiptOfficialStamp,
