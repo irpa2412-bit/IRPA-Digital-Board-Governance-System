@@ -10,7 +10,8 @@ const employee=(uid,position,extra={})=>({uid,fullName:uid,status:"Active",curre
 const ed=employee("ed-1","Executive Director",{roles:["Executive Director","Board Secretary"]});
 const director=employee("dir-1","Director Finance & Administration");
 const inactive=employee("inactive","Director Livestock",{status:"Inactive"});
-const bs=employee("bs-only","Board Secretary");\nconst ordinary=employee("ordinary","Programme Officer");
+const bs=employee("bs-only","Board Secretary");
+const ordinary=employee("ordinary","Programme Officer");
 function makeHarness({actor=ed,sessionRole="Executive Director",staff=[ed,director,inactive,bs,ordinary]}={}){
  const records=new Map(),audits=new Map(),writes=[];
  const doc=(collection,id,data)=>({name:"projects/mock/databases/(default)/documents/"+collection+"/"+id,data:{...data,id}});
@@ -105,7 +106,8 @@ test("the Executive Director cannot grant approval authority to themself",async(
  assert.equal(response.status,422);assert.equal((await json(response)).code,"SELF_DELEGATION_FORBIDDEN");
 });
 
-\ntest("ED can grant Initiator authority to an ordinary active employee and the record is audited",async()=>{
+
+test("ED can grant Initiator authority to an ordinary active employee and the record is audited",async()=>{
  const h=makeHarness(),response=await h.route(request("POST",{employeeUid:"ordinary",grantType:"INITIATOR",portal:"FINANCE",docTypes:["CASH_RECEIPT","PAYMENT_VOUCHER"],effectiveFrom:today,effectiveTo:future}),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations");
  const result=await json(response);assert.equal(response.status,201);assert.equal(result.record.grantType,"INITIATOR");assert.equal(result.record.employeeUid,"ordinary");
  const audit=[...h.audits.values()][0];assert.equal(audit.grantType,"INITIATOR");assert.equal(audit.initiatorUid,"ordinary");
