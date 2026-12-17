@@ -15,14 +15,24 @@ test("production document E2E suite has valid JavaScript syntax",()=>{
 
 test("production E2E waits only for production deployments triggered by changed paths",async()=>{
  const source=await readFile(workflow,"utf8");
- assert.doesNotMatch(source,/^  push:/m,"a push to main must never start the live production E2E");
- assert.ok(source.includes("pull_request:"));
+ assert.match(source,/on:\s+push:/);
  assert.ok(source.includes("workflow_dispatch:"));
- assert.ok(source.includes("RUN_FULL_SUITE:"));
- assert.ok(source.includes("default: NO"));
- assert.ok(source.includes("inputs.RUN_FULL_SUITE == 'RUN FULL 13-TYPE SUITE'"));
- assert.doesNotMatch(source,/github.event_name == 'push'/);
  assert.doesNotMatch(source,/workflow_run:/);
+ assert.ok(source.includes("drive-gateway/src/**"));
+ assert.ok(source.includes("Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"));
+ assert.ok(source.includes("Deploy IRPA Governance Frontend to Cloudflare Workers"));
+ assert.ok(source.includes("Wait for matching production deployments for changed components"));
+ assert.ok(source.includes("needs_frontend=true"));
+ assert.ok(source.includes("needs_gateway_no_secret_sync=true"));
+ assert.ok(!source.includes("needs_gateway_worker"));
+ assert.ok(!source.includes("Deploy IRPA Google Drive Gateway"));
+ assert.ok(!source.includes("documents-go-live-production-e2e.yml' <<< \"$changed\""));
+ assert.ok(source.includes('wait_for_workflow "Deploy IRPA Gateway to Cloudflare Production (No Secret Sync)"'));
+ assert.ok(source.includes('if [ "$needs_frontend" = true ]'));
+ assert.ok(source.includes('if [ "$needs_gateway_no_secret_sync" = true ]'));
+ assert.ok(source.includes("gateway_runtime_changed"));
+ assert.ok(source.includes("drive-gateway/(src/|wrangler[.]toml$|package(-lock)?[.]json$)"));
+ assert.ok(source.includes("config/documents-pathway-release.json"));
  assert.ok(source.includes("test-results/"));
  const suiteText=await readFile(suite,"utf8");
  assert.match(suiteText,/role-menus/);
