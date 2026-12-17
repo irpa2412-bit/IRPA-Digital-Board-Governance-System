@@ -7,7 +7,6 @@ on:
       - "tests/browser/helpers/mock-access-authority-session.mjs"
       - "scripts/seed-authenticated-browser-fixture.cjs"
       - "tests/portal-switch-crash-hardening.test.mjs"
-      - "tests/irpa-document-workspace-initialization.test.mjs"
       - "src/**"
       - "scripts/build-portal-switch-matrix-report.mjs"
       - "drive-gateway/src/index.js"
