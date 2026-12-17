@@ -104,3 +104,23 @@ test("the Executive Director cannot grant approval authority to themself",async(
  const h=makeHarness(),response=await h.route(request("POST",{employeeUid:"ed-1",portal:"FINANCE",docTypes:["INVOICE"],effectiveFrom:today,effectiveTo:future}),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations");
  assert.equal(response.status,422);assert.equal((await json(response)).code,"SELF_DELEGATION_FORBIDDEN");
 });
+
+
+test("All Documents is accepted as a dedicated wildcard scope and is recorded in the audit",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const response=await h.route(request("POST",{employeeUid:"dir-1",portal:"BOTH",docTypes:["*"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ const result=await json(response);assert.equal(response.status,201);assert.deepEqual(result.record.docTypes,["*"]);assert.equal(result.record.allowPurchaseOrder,true);
+ const audit=[...h.audits.values()][0];assert.deepEqual(audit.docTypes,["*"]);assert.equal(audit.action,"GRANT");
+});
+test("All Documents cannot overlap another active delegation for the same employee",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const first=await h.route(request("POST",{employeeUid:"dir-1",portal:"DOCUMENTS",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");assert.equal(first.status,201);
+ const second=await h.route(request("POST",{employeeUid:"dir-1",portal:"BOTH",docTypes:["*"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ assert.equal(second.status,422);assert.equal((await json(second)).code,"SOD_PO_PAYMENT_CONFLICT");
+});
+test("Administrative Profiles offers All Documents and derives individual choices from the document registry",async()=>{
+ const source=await readFile(new URL("../../src/pages/AdministrativeProfiles.jsx",import.meta.url),"utf8");
+ assert.ok(source.includes('<option value="*">All Documents</option>'));
+ assert.match(source,/Object\.entries\(IRPA_DOCUMENT_TYPES\)/);
+ assert.match(source,/IRPA_DOCUMENT_TYPES\[type\]\?\.label/);
+});
