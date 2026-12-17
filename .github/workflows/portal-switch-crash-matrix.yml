@@ -13,6 +13,8 @@ on:
       - "src/pages/FinancePortfolio.jsx"
       - "src/components/DocumentRetrievalAccessPoint.jsx"
       - "src/firebase/documentLifecycle.js"
+      - "src/firebase/systemControl.js"
+      - "src/FieldEntryDataGate.jsx"
       - "drive-gateway/src/index.js"
       - "tests/irpa-document-workspace-initialization.test.mjs"
       - "tests/portal-switch-crash-hardening.test.mjs"
@@ -67,6 +69,8 @@ jobs:
           cp src/App.jsx "$RUNNER_TEMP/App.fixed.jsx"
           cp src/firebase/data.js "$RUNNER_TEMP/data.fixed.js"
           cp src/firebase/documentLifecycle.js "$RUNNER_TEMP/document-lifecycle.fixed.js"
+          cp src/firebase/systemControl.js "$RUNNER_TEMP/system-control.fixed.js"
+          cp src/FieldEntryDataGate.jsx "$RUNNER_TEMP/field-entry-gate.fixed.jsx"
           cp src/components/DocumentRetrievalAccessPoint.jsx "$RUNNER_TEMP/document-retrieval.fixed.jsx"
           cp drive-gateway/src/index.js "$RUNNER_TEMP/gateway-index.fixed.js"
           cp src/documents/IrpaDocumentIssueWorkspace.jsx "$RUNNER_TEMP/issue.fixed.jsx"
@@ -76,6 +80,8 @@ jobs:
           git show origin/main:src/App.jsx > src/App.jsx
           git show origin/main:src/firebase/data.js > src/firebase/data.js
           git show origin/main:src/firebase/documentLifecycle.js > src/firebase/documentLifecycle.js
+          git show origin/main:src/firebase/systemControl.js > src/firebase/systemControl.js
+          git show origin/main:src/FieldEntryDataGate.jsx > src/FieldEntryDataGate.jsx
           git show origin/main:src/components/DocumentRetrievalAccessPoint.jsx > src/components/DocumentRetrievalAccessPoint.jsx
           git show origin/main:drive-gateway/src/index.js > drive-gateway/src/index.js
           git show origin/main:src/documents/IrpaDocumentIssueWorkspace.jsx > src/documents/IrpaDocumentIssueWorkspace.jsx
@@ -89,6 +95,8 @@ jobs:
           cp "$RUNNER_TEMP/App.fixed.jsx" src/App.jsx
           cp "$RUNNER_TEMP/data.fixed.js" src/firebase/data.js
           cp "$RUNNER_TEMP/document-lifecycle.fixed.js" src/firebase/documentLifecycle.js
+          cp "$RUNNER_TEMP/system-control.fixed.js" src/firebase/systemControl.js
+          cp "$RUNNER_TEMP/field-entry-gate.fixed.jsx" src/FieldEntryDataGate.jsx
           cp "$RUNNER_TEMP/document-retrieval.fixed.jsx" src/components/DocumentRetrievalAccessPoint.jsx
           cp "$RUNNER_TEMP/gateway-index.fixed.js" drive-gateway/src/index.js
           cp "$RUNNER_TEMP/issue.fixed.jsx" src/documents/IrpaDocumentIssueWorkspace.jsx
