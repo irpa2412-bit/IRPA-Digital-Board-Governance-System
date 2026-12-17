@@ -40,7 +40,7 @@ export default function DocumentRetrievalAccessPoint(){
     requestController.current?.abort();const controller=new AbortController();requestController.current=controller;
     setBusy(true);setError("");setMessage("");
     try{
-      const result=await listLifecycleDocuments({signal:controller.signal});
+      const result=await listLifecycleDocuments({signal:controller.signal,force:true});
       if(controller.signal.aborted)return;
       setDocuments(Array.isArray(result.documents)?result.documents:[]);
       setMessage("Archive register refreshed. Only records authorized for this registered profile are listed.");
