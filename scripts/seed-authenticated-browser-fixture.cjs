@@ -97,8 +97,9 @@ async function main() {
 
   await createMemberFixture({
     email: "irpa-browser-fixture-member@example.test",
-    displayName: "IRPA Ordinary Member Fixture",
-    roles: ["Member"]
+    displayName: "IRPA Member Fixture",
+    roles: ["Board Member"],
+    boardPosition: "Board Member"
   });
   await createMemberFixture({
     email: "irpa-browser-fixture-board-secretary@example.test",
