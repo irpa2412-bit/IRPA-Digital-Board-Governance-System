@@ -79,7 +79,7 @@ jobs:
             throw new Error("RELEASE_ALREADY_ROLLED_BACK; refusing to re-enable V2 in another queued deployment.");
           }
           if (h.commit === process.env.GIT_SHA &&
-              (h.documentPathwayV2Enabled !== true || h.documentPathwayV2Mode !== "all-users" || h.documentPathwayV2CanaryCount !== 0)) {
+              (h.documentPathwayV2Enabled !== false || h.documentPathwayV2Mode !== "disabled" || h.documentPathwayV2CanaryCount !== 0)) {
             throw new Error("CURRENT_RELEASE_COMMIT_HAS_UNEXPECTED_DOCUMENT_PATHWAY_STATE");
           }
           console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},targetCommit:process.env.GIT_SHA,action:"proceed"}));
