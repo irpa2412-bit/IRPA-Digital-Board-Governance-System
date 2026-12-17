@@ -1,3 +1,4 @@
+// CI rerun after manual-only meeting verification regression correction.
 // CI coverage refresh for ED invoice and cash-receipt issue permissions.
 import test from "node:test";
 import assert from "node:assert/strict";
