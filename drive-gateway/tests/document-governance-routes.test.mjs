@@ -221,9 +221,9 @@ test("enforcement switch defaults off; when on Tier 1/2 require matching approve
  assert.equal(await assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"unapproved-request",store:x.store}),null);
  x.env.DOCUMENT_GOVERNANCE_ENFORCED="true";
  await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
- assert.equal(await assertGovernanceIssue({env:x.env,type:"INVOICE",requestId:"",store:x.store}),null);
+ await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"INVOICE",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
  assert.equal(await assertGovernanceIssue({env:x.env,type:"GOODS_SERVICES_RECEIVED_NOTE",requestId:"",store:x.store}),null);
- assert.equal(await assertGovernanceIssue({env:x.env,type:"CASH_RECEIPT",requestId:"",store:x.store}),null);
+ await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"CASH_RECEIPT",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
 });
 
 
