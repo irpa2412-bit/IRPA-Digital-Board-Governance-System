@@ -8,7 +8,7 @@ function harness({actor="approver",employees=[],grants=[],record={},path="financ
  const deps={
   authenticateFirebaseRequest:async()=>({user_id:actor,email:actor+"@irpa.or.tz"}),
   getFirestoreAdminAccessToken:async()=>"mock-token",
-  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?employees.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):[],
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>{const source=collection==="employees"?employees:collection==="approverDelegations"?grants:["financeTransactions","procurementRequests"].includes(collection)?[record]:[];return source.filter(x=>x[field]===value).map(data=>({data}));},
   firestoreDocumentToPlain:x=>x?.data||x,
   getFirestoreDocument:async(_env,p)=>p===path+"/record"?{data:record,updateTime:"record-update"}:p==="procurementRequests/record"?{data:record,updateTime:"record-update"}:null,
   updateFirestoreDocument:async(_env,p,_token,fields)=>{writes.push({path:p,fields});return{}},
@@ -46,9 +46,30 @@ test("Worker-provided Procurement approver list is sourced from shared resolver"
  const grant={...approverGrant,portal:"PROCUREMENT",docTypes:["PURCHASE_ORDER"]};
  const h=harness({employees:[employee("ed","Executive Director"),employee("approver","Director Internal Oversight")],grants:[grant]});
  const response=await h.route(req("/api/procurement/po/approvers",null,"GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approvers");
- const result=await response.json();assert.equal(response.status,200);assert.equal(result.approvers[0].uid,"approver");
+ const result=await response.json();assert.equal(response.status,200);assert.equal(result.approvers[0].uid,"approver");assert.ok(result.approvers.some(item=>item.uid==="ed"),"Executive Director remains available to other requesters");
 });
 
+test("Finance and Procurement task inboxes exclude an otherwise eligible requester",async()=>{
+ const procurementEmployees=[employee("ed","Executive Director"),employee("initiator","Director Internal Oversight")];
+ const procurementGrant={...approverGrant,employeeUid:"initiator",portal:"PROCUREMENT",docTypes:["PURCHASE_ORDER"]};
+ const procurement=harness({actor:"initiator",employees:procurementEmployees,grants:[procurementGrant],record:{status:"Pending Authorization",requestedByUid:"initiator"}});
+ const procurementResponse=await procurement.route(req("/api/procurement/po/tasks",null,"GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/tasks");
+ const procurementResult=await procurementResponse.json();
+ assert.equal(procurementResponse.status,200);assert.deepEqual(procurementResult.tasks,[]);
+ const financeEmployees=[employee("ed","Executive Director"),employee("initiator","Director Finance & Administration")];
+ const financeGrant={...approverGrant,employeeUid:"initiator"};
+ const finance=harness({actor:"initiator",employees:financeEmployees,grants:[financeGrant],record:{status:"Pending Approval",createdByUid:"initiator",documentType:"PAYMENT_VOUCHER"}});
+ const financeResponse=await finance.route(req("/api/finance/approval/tasks",null,"GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval/tasks");
+ const financeResult=await financeResponse.json();
+ assert.equal(financeResponse.status,200);assert.deepEqual(financeResult.tasks,[]);
+});
+
+test("Procurement PO requester cannot self-authorise even with an active approver grant",async()=>{
+ const grant={...approverGrant,employeeUid:"initiator",portal:"PROCUREMENT",docTypes:["PURCHASE_ORDER"]};
+ const h=harness({actor:"initiator",employees:[employee("ed","Executive Director"),employee("initiator","Director Internal Oversight")],grants:[grant],record:{status:"Pending Authorization",requestedByUid:"initiator"}});
+ const response=await h.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
+ assert.equal(response.status,403);
+});
 test("Procurement PO initiator cannot approve the linked Finance payment",async()=>{
  const h=harness({actor:"approver",employees:[employee("ed","Executive Director"),employee("approver","Director Finance & Administration")],grants:[approverGrant],record:{status:"Pending Approval",sourceModule:"Procurement",poInitiatorUid:"approver",createdByUid:"requester"}});
  const response=await h.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"PAYMENT_VOUCHER",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");

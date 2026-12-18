@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import {resolveApprovers,assertApproverEligible,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const NOW=new Date("2026-12-17T10:00:00Z");
 const row=(uid,role,extra={})=>({uid,name:uid,status:"Active",position:role,appointmentStartDate:"2025-01-01",...extra});
-function fixture(rows){
+function fixture(rows,delegations=[]){
  const deps={
   getFirestoreAdminAccessToken:async()=>"mock-token",
-  getFirestoreDocumentsByField:async(_env,_collection,field,value)=>rows.filter(r=>r[field]===value).map(data=>({data})),
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>(collection==="employees"?rows:collection==="approverDelegations"?delegations:[]).filter(r=>r[field]===value).map(data=>({data})),
   firestoreDocumentToPlain:doc=>doc.data
  };
  return deps;
@@ -29,10 +29,18 @@ test("Executive Director who also holds Board Secretary is accepted only on ED a
  const result=await resolve([row("ed-bs","Executive Director",{roles:["Executive Director","Board Secretary"]})]);
  assert.equal(result.length,1);assert.equal(result[0].authorityRole,"Executive Director");
 });
-test("requester cannot self-approve",async()=>{
- const result=await resolve([row("requester","Executive Director")]);
- assert.deepEqual(result,[]);
- await assert.rejects(()=>assertApproverEligible({portal:"DOCUMENTS",docType:"PAYMENT_VOUCHER",requesterId:"requester",approverId:"requester",deps:fixture([row("requester","Executive Director")]),now:NOW}),{code:"APPROVER_NOT_ELIGIBLE"});
+test("requester remains visible but unselectable and cannot self-approve for every approver appointment",async()=>{
+ for(const [requester,rows,delegations] of [
+  ["ed",[row("ed","Executive Director")],[]],
+  ["director",[row("ed","Executive Director"),row("director","Director Internal Oversight")],[{id:"d",employeeUid:"director",edUid:"ed",status:"ACTIVE",portal:"BOTH",docTypes:["*"],appointmentTitle:"Director Internal Oversight",effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"}]]
+ ]){
+  const result=await resolve(rows,{requesterId:requester,delegations});
+  const self=result.find(item=>item.uid===requester);
+  assert.ok(self,"requester's otherwise eligible appointment remains visible");
+  assert.equal(self.selectable,false);
+  assert.equal(self.selectionDisabledReason,"REQUESTER_CANNOT_APPROVE_OWN_REQUEST");
+  await assert.rejects(()=>assertApproverEligible({portal:"DOCUMENTS",docType:"PAYMENT_VOUCHER",requesterId:requester,approverId:requester,deps:fixture(rows,delegations),now:NOW,context:{}}),{code:"APPROVER_NOT_ELIGIBLE"});
+ }
 });
 test("expired delegation is excluded",async()=>{
  const delegation={id:"expired",employeeUid:"delegate",edUid:"ed",status:"APPROVED",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Acting Finance Director",effectiveFrom:"2026-01-01",effectiveTo:"2026-12-01"};
@@ -45,7 +53,7 @@ test("role changes take effect immediately from Employee Register",async()=>{
 });
 test("delegation scope restricts Purchase Order approver eligibility",async()=>{
  const delegation={id:"invoice-only",employeeUid:"delegate",edUid:"ed",status:"APPROVED",portal:"PROCUREMENT",docTypes:["INVOICE"],appointmentTitle:"Delegated Officer",effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:false};
- assert.deepEqual(await resolve([row("ed","Executive Director"),row("delegate","Director Human Resources")],{portal:"PROCUREMENT",docType:"PURCHASE_ORDER",delegations:[delegation]}),[]);
+ assert.deepEqual((await resolve([row("ed","Executive Director"),row("delegate","Director Human Resources")],{portal:"PROCUREMENT",docType:"PURCHASE_ORDER",delegations:[delegation]})).map(item=>item.uid),["ed"]);
  const invoice=await resolve([row("ed","Executive Director"),row("delegate","Director Human Resources")],{portal:"PROCUREMENT",docType:"INVOICE",delegations:[delegation]});
  assert.equal(invoice[0].uid,"delegate");
 });

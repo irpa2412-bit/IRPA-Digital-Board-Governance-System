@@ -47,7 +47,7 @@ export function createFinancialApprovalRouter(deps) {
       const tasks=[];
       for(const raw of docs){const record=firestoreDocumentToPlain(raw)||{},id=String(raw?.name||"").split("/").pop()||String(record.id||"");if(!id)continue;
         const candidates=await resolveApprovers({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",requesterId:clean(record.requestedByUid||record.initiatorUid),deps:resolverDeps,env,context:{initiatorUid:clean(record.requestedByUid||record.initiatorUid),financeApproverUids:[record.financeApproverUid].filter(Boolean)}});
-        if(candidates.some(x=>x.uid===uid))tasks.push({...record,id,workerApprovalTask:true,docType:"PURCHASE_ORDER",collection:"procurementRequests"});
+        if(candidates.some(x=>x.uid===uid&&x.selectable!==false))tasks.push({...record,id,workerApprovalTask:true,docType:"PURCHASE_ORDER",collection:"procurementRequests"});
       }
       return json({ok:true,tasks},200,headers);
     }
@@ -59,7 +59,7 @@ export function createFinancialApprovalRouter(deps) {
           const docType=clean(record.documentType||record.docType||(collection==="financeReports"?"DONOR_FINANCIAL_REPORT":"PAYMENT_VOUCHER")).toUpperCase();
           const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.requestedByUid||record.ownerUid);
           const candidates=await resolveApprovers({portal:"FINANCE",docType,requesterId:initiatorUid,deps:resolverDeps,env,context:{initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[record.authorizedByUid].filter(Boolean)}});
-          if(candidates.some(x=>x.uid===uid)){seen.add(collection+"/"+id);tasks.push({...record,id,collection,docType,workerApprovalTask:true});}
+          if(candidates.some(x=>x.uid===uid&&x.selectable!==false)){seen.add(collection+"/"+id);tasks.push({...record,id,collection,docType,workerApprovalTask:true});}
         }
       }
       return json({ok:true,tasks},200,headers);

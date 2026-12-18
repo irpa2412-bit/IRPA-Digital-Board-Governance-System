@@ -5,7 +5,7 @@
  */
 export const APPROVER_RULE_VERSION = "IRPA-EMPLOYEE-APPROVER-V1";
 export const APPROVER_DOC_TYPE_ROLE_SCOPE = Object.freeze({
-  PURCHASE_ORDER: Object.freeze(["procurementofficer","financeofficer","directorinternaloversight","directorofinternaloversight","internaloversightdirector"])
+  PURCHASE_ORDER: Object.freeze(["executivedirector","procurementofficer","financeofficer","directorinternaloversight","directorofinternaloversight","internaloversightdirector"])
 });
 export const INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS = Object.freeze([
   // Add only formally approved higher-official appointment titles, with dated scope.
@@ -119,7 +119,9 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     // remains independently eligible (subject to document-specific scope).
     if (!baseAppointmentTitle || (!isExecutiveDirector && !delegation)) continue;
     const conflict = separationConflict(row,String(portal).toUpperCase(),docType,requesterId,context);
-    if (conflict) continue;
+    // Keep an otherwise eligible requester visible in the picker, but mark the
+    // option unselectable. Other separation-of-duties conflicts remain hidden.
+    if (conflict && conflict !== "SELF_APPROVAL") continue;
     const authority = scopedOperationalTitle || (delegation ? baseAppointmentTitle : null);
     if (!authority || boardSecretary(authority)) continue;
     if (docType === "PURCHASE_ORDER" && delegation && delegation.allowPurchaseOrder === false) continue;
@@ -128,6 +130,8 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       authorityRole:String(authority), appointmentTitle:appointment.title,
       email:String(row.emailAddress || row.email || ""),
       delegated:!!delegation, delegationId:delegation?.id || null,
+      selectable:!conflict,
+      selectionDisabledReason:conflict==="SELF_APPROVAL"?"REQUESTER_CANNOT_APPROVE_OWN_REQUEST":null,
       seniorityRank:Number.isSafeInteger(Number(row.seniorityRank || row.hierarchyRank || row.rank)) && Number(row.seniorityRank || row.hierarchyRank || row.rank) > 0 ? Number(row.seniorityRank || row.hierarchyRank || row.rank) : 9999,
       ruleVersion:APPROVER_RULE_VERSION, employeeRegisterId:String(row.id || row.uid)
     });
@@ -137,7 +141,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
 export async function assertApproverEligible({ portal, docType, requesterId, approverId, deps, env, context, now }) {
   const candidates = await resolveApprovers({portal,docType,requesterId,deps,env,context,now});
   const match = candidates.find(candidate => candidate.uid === String(approverId || ""));
-  if (!match) throw Object.assign(new Error("Selected approver is not currently eligible in the Employee Register for this portal and document type, or a separation-of-duties conflict applies."), {code:"APPROVER_NOT_ELIGIBLE",status:403});
+  if (!match || match.selectable === false) throw Object.assign(new Error("Selected approver is not currently eligible in the Employee Register for this portal and document type, or a separation-of-duties conflict applies."), {code:"APPROVER_NOT_ELIGIBLE",status:403});
   return match;
 }
 

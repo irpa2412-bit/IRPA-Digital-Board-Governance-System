@@ -196,7 +196,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   listDocumentAuthorisers(type).then(result=>{
    if(!active)return;
    const rows=result.authorisers||[];setAuthorisers(rows);
-   if(rows.length===1)setAuthorisingOfficerUid(rows[0].uid);
+   const selectableRows=rows.filter(row=>row.selectable!==false);if(selectableRows.length===1)setAuthorisingOfficerUid(selectableRows[0].uid);
   }).catch(err=>{if(active)setError(err?.message||"Eligible authorising officers could not be loaded.");})
    .finally(()=>{if(active)setAuthorisersLoading(false);});
   return()=>{active=false;};
@@ -498,7 +498,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     <div className="form-field"><label htmlFor="irpa-authorising-officer">Authorising officer <span aria-hidden="true">*</span></label>
      <select id="irpa-authorising-officer" value={authorisingOfficerUid} onChange={event=>{setAuthorisingOfficerUid(event.target.value);setGovernanceRequest(null);}} disabled={authorisersLoading||governanceBusy||Boolean(governanceRequest&&governanceRequest.status!=="REJECTED")} required>
       <option value="">{authorisersLoading?"Loading eligible officers…":"Select an authorised officer"}</option>
-      {authorisers.map(officer=><option key={officer.uid} value={officer.uid}>{officer.displayName} — {officer.authorityRole}</option>)}
+      {authorisers.map(officer=><option key={officer.uid} value={officer.uid} disabled={officer.selectable===false}>{officer.displayName} — {officer.authorityRole}{officer.selectable===false?" — requester cannot authorise own request":""}</option>)}
      </select>
     </div>
     {governanceRequest&&<div role="status" style={{marginTop:10}}>
@@ -506,7 +506,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
      {governanceRequest.decisionReason&&<p><strong>Decision note:</strong> {governanceRequest.decisionReason}</p>}
      <button type="button" disabled={governanceBusy} onClick={async()=>{setGovernanceBusy(true);setError("");try{const result=await getDocumentAuthorisationRequest(governanceRequest.id);setGovernanceRequest(result.request);setMessage("Authorisation status refreshed: "+result.request.status+".");}catch(err){setError(err?.message||"Unable to refresh authorisation status.");}finally{setGovernanceBusy(false);}}}>{governanceBusy?"Checking…":"Refresh authorisation status"}</button>
     </div>}
-    {!authorisersLoading&&!authorisers.length&&!governanceRequest&&<p role="alert">No eligible authorising officer is currently available. Submission is blocked.</p>}
+    {!authorisersLoading&&!authorisers.some(officer=>officer.selectable!==false)&&!governanceRequest&&<p role="alert">No eligible authorising officer other than the requester is currently available. Submission is blocked.</p>}
    </section>}
    <div className="form-grid" style={{marginTop:12}}>
     {spec?.fields.map(key=><div className={"form-field "+(multiField.has(key)?"form-field-wide":"")} key={key}>
@@ -516,7 +516,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
     </div>)}
    </div>
    {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
-   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)||authorisersLoading||governanceBusy||(requiresAuthorisation&&(!authorisingOfficerUid||!authorisers.length||(!governanceRequest&&false)||Boolean(governanceRequest&&governanceRequest.status!=="APPROVED"&&governanceRequest.status!=="REJECTED")))}>{busy?"Issuing…":governanceBusy?"Submitting request…":requiresAuthorisation&&(!governanceRequest||governanceRequest.status==="REJECTED")?"Submit for authorisation":requiresAuthorisation?"Issue approved document":"Issue document and generate PDF"}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
+   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)||authorisersLoading||governanceBusy||(requiresAuthorisation&&(!authorisers.some(officer=>officer.uid===authorisingOfficerUid&&officer.selectable!==false)||(!governanceRequest&&false)||Boolean(governanceRequest&&governanceRequest.status!=="APPROVED"&&governanceRequest.status!=="REJECTED")))}>{busy?"Issuing…":governanceBusy?"Submitting request…":requiresAuthorisation&&(!governanceRequest||governanceRequest.status==="REJECTED")?"Submit for authorisation":requiresAuthorisation?"Issue approved document":"Issue document and generate PDF"}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
   </form>
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
