@@ -85,9 +85,9 @@ async function mockDocumentGateway(page) {
     requests.set(id, request);
     return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, request }) });
   });
-  await page.route("**/api/document-governance/requests/*", async route => {
+  await page.route("**/api/document-governance/requests/*/timeline", async route => {
     if (route.request().method() !== "GET") return route.fulfill({ status: 405, body: "Method not allowed" });
-    const id = new URL(route.request().url()).pathname.split("/").pop();
+    const id = new URL(route.request().url()).pathname.split("/").at(-2);
     const request = requests.get(id);
     if (!request) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ ok: false, error: "Request not found" }) });
     request.status = "APPROVED";
