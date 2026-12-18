@@ -28,6 +28,11 @@ test("supervisory catalogue spans governance, finance, assurance, funding, IT an
   assert.ok(app.includes('"'+portal+'"'),portal);
 });
 
+test("ED supervisory effect is declared after active portal state to prevent startup TDZ",async()=>{
+ const app=await read("src/App.jsx");
+ assert.ok(app.indexOf("const[active,setActive]=useState(")<app.indexOf("useEffect(()=>{if(supervisionViewTarget&&active!==supervisionViewTarget"));
+});
+
 test("opening a portal from the oversight catalogue is read-only and can return to the oversight register",async()=>{
  const app=await read("src/App.jsx");
  assert.match(app,/const openSupervisedPortal=target=>/);
