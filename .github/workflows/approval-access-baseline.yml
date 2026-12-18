@@ -1,0 +1,36 @@
+name: Approval access baseline integrity
+on:
+  pull_request:
+    paths:
+      - 'security/approval-access-baseline.json'
+      - 'scripts/test-approval-access-baseline.mjs'
+      - 'src/pages/Authorization**'
+      - 'src/pages/Document**'
+      - 'src/pages/Finance**'
+      - 'src/pages/Procurement**'
+      - 'src/pages/Meeting**'
+      - 'src/pages/AdministrativeProfiles.jsx'
+      - 'drive-gateway/src/**'
+      - 'firestore.rules'
+  push:
+    branches: [main]
+    paths:
+      - 'security/approval-access-baseline.json'
+      - 'scripts/test-approval-access-baseline.mjs'
+      - 'src/pages/Authorization**'
+      - 'src/pages/Document**'
+      - 'src/pages/Finance**'
+      - 'src/pages/Procurement**'
+      - 'src/pages/Meeting**'
+      - 'src/pages/AdministrativeProfiles.jsx'
+      - 'drive-gateway/src/**'
+      - 'firestore.rules'
+jobs:
+  baseline-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/test-approval-access-baseline.mjs
