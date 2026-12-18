@@ -8,6 +8,7 @@ const financial=read("drive-gateway/src/financialApprovalRoutes.mjs");
 const documentGovernance=read("drive-gateway/src/documentGovernanceRouter.mjs");
 const documentIssue=read("src/documents/IrpaDocumentIssueWorkspace.jsx");
 const authorisation=read("src/pages/AuthorizationWorkflow.jsx");
+const procurementPortal=read("src/pages/ProcurementPortal.jsx");
 const firebaseWorkflow=read("src/firebase/authorizationWorkflow.js");
 const firestoreRules=read("firestore.rules");
 
@@ -27,6 +28,10 @@ test("Finance and Procurement task inboxes include every currently eligible ED t
  assert.match(financial,/if\(candidates\.some\(x=>x\.uid===uid\)\)tasks\.push/);
  assert.match(financial,/const targetUid=decision==="assign"\?clean\(body\.approverUid\):uid/);
  assert.match(financial,/const isExecutiveDirector=clean\(eligible\.authorityRole\)/);
+});
+
+test("Procurement PO approval opens with the primary ED authoriser selected",()=>{
+ assert.match(procurementPortal,/approverUid:r\.approverUid\|\|directors\.find\(d=>d\.isPrimaryAuthorizer&&d\.uid!==r\.requestedByUid\)\?\.uid/);
 });
 
 test("generic inter-system requests default to the active ED and do not self-assign the ED requester",()=>{
