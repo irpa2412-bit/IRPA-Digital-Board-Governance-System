@@ -96,8 +96,11 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
   delegations = delegations.filter(item => !item.edUid || currentExecutiveDirectorUids.includes(String(item.edUid)));
   const resolved = [];
   for (const row of rows) {
-    if (!active(row) || row.documentApprovalAvailable === false || row.approvalEligible === false) continue;
     const appointment = appointmentOf(row);
+    const isExecutiveDirector = norm(appointment.title) === "executivedirector";
+    // ED management authority is inherent in the current ED appointment. Other
+    // employees retain every existing eligibility flag and restriction.
+    if (!active(row) || (!isExecutiveDirector && (row.documentApprovalAvailable === false || row.approvalEligible === false))) continue;
     if (!appointment.current) continue;
     // A Board Secretary appointment is never an approval basis. If the same
     // person also holds ED, the ED appointment alone is considered.
@@ -111,15 +114,17 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     const operationalTitle = !boardSecretary(appointmentTitle) && director(appointmentTitle) ? appointmentTitle : null;
     const roleScope = APPROVER_DOC_TYPE_ROLE_SCOPE[String(docType || "").toUpperCase()];
     const baseAppointmentTitle = operationalTitle || (higherOfficial ? appointmentTitle : null);
-    const scopedOperationalTitle = baseAppointmentTitle && (!roleScope || roleScope.includes(norm(baseAppointmentTitle))) ? baseAppointmentTitle : null;
+    const scopedOperationalTitle = isExecutiveDirector
+      ? appointmentTitle
+      : baseAppointmentTitle && (!roleScope || roleScope.includes(norm(baseAppointmentTitle))) ? baseAppointmentTitle : null;
     const delegation = delegationFor(row,String(portal).toUpperCase(),docType,now,delegations);
-    const isExecutiveDirector = norm(appointmentTitle) === "executivedirector";
-    // Directors/higher officials are eligible candidates, but an active ED-issued
-    // delegation is required before they can authorise. The ED appointment itself
-    // remains independently eligible (subject to document-specific scope).
+    // ED authority is additive and remains independently eligible across every
+    // management document type. Delegations never replace or narrow ED authority.
     if (!baseAppointmentTitle || (!isExecutiveDirector && !delegation)) continue;
     const conflict = separationConflict(row,String(portal).toUpperCase(),docType,requesterId,context);
-    if (conflict) continue;
+    // Self-approval remains prohibited for the ED. Other stage/role conflicts do
+    // not remove the accounting officer's precedence over management decisions.
+    if (conflict && !(isExecutiveDirector && conflict !== "SELF_APPROVAL")) continue;
     const authority = scopedOperationalTitle || (delegation ? baseAppointmentTitle : null);
     if (!authority || boardSecretary(authority)) continue;
     if (docType === "PURCHASE_ORDER" && delegation && delegation.allowPurchaseOrder === false) continue;

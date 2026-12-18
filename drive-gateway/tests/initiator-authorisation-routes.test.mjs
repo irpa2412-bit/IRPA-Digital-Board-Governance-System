@@ -13,9 +13,9 @@ const inactive=employee("inactive","Director Livestock",{status:"Inactive"});
 const bs=employee("bs-only","Board Secretary");
 const ordinary=employee("ordinary","Programme Officer");
 function makeHarness({actor=ed,sessionRole="Executive Director",staff=[ed,director,inactive,bs,ordinary]}={}){
- const records=new Map(),audits=new Map(),writes=[];
+ const employees=structuredClone(staff),records=new Map(),audits=new Map(),writes=[];
  const doc=(collection,id,data)=>({name:"projects/mock/databases/(default)/documents/"+collection+"/"+id,data:{...data,id}});
- const query=async(_env,collection,field,value)=>[...(collection==="employees"?staff:collection==="approverDelegations"?records.values():audits.values())].filter(x=>x[field]===value).map(x=>doc(collection,x.id||x.uid,x));
+ const query=async(_env,collection,field,value)=>[...(collection==="employees"?employees:collection==="approverDelegations"?records.values():audits.values())].filter(x=>x[field]===value).map(x=>doc(collection,x.id||x.uid,x));
  const deps={
   authenticateFirebaseRequest:async()=>({user_id:actor.uid}),
   getFirestoreAdminAccessToken:async()=>"mock-token",
@@ -31,7 +31,7 @@ function makeHarness({actor=ed,sessionRole="Executive Director",staff=[ed,direct
    return {ok:true};
   }
  };
- return {route:createApproverAuthorisationRouter(deps),records,audits,writes,staff};
+ return {route:createApproverAuthorisationRouter(deps),records,audits,writes,staff:employees};
 }
 function decodeFields(fields){const out={};for(const[k,v]of Object.entries(fields||{})){if(v.stringValue!==undefined)out[k]=v.stringValue;else if(v.booleanValue!==undefined)out[k]=v.booleanValue;else if(v.integerValue!==undefined)out[k]=Number(v.integerValue);else if(v.arrayValue)out[k]=(v.arrayValue.values||[]).map(x=>x.stringValue);else if(v.mapValue)out[k]=decodeFields(v.mapValue.fields);}return out;}
 const request=(method,body=null)=>new Request("https://worker.test/api/admin-profile/approver-authorisations",{method,headers:{"content-type":"application/json","x-irpa-access-session":"session"},...(body?{body:JSON.stringify(body)}:{})});
