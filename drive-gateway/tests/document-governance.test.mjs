@@ -1,12 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,documentGovernanceTier} from "../../src/documents/irpaDocumentTypes.mjs";
-import {assertCashReceiptIssueAllowed,canAccessOfficialDocumentStamp,createDocumentRequest,employeeCanRequest,selectDocumentAuthoriser,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued,WITHDRAWAL_DELAY_MS} from "../src/documentGovernance.mjs";
+import {assertCashReceiptIssueAllowed,canAccessOfficialDocumentStamp,createDocumentRequest,employeeCanRequest,selectDocumentAuthoriser,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued,documentGovernanceRequiredForIssue,WITHDRAWAL_DELAY_MS} from "../src/documentGovernance.mjs";
 const T=Date.parse("2026-12-01T00:00:00Z");const clock=()=>T;
 const requester={uid:"employee-1",role:"Employee"},ed={uid:"ed-1",authorityRole:"Executive Director",active:true,authorised:true,seniorityRank:1},director={uid:"director-2",authorityRole:"Director Livestock",active:true,authorised:true,seniorityRank:2},board={uid:"board-1",authorityRole:"Board Secretary",active:true,authorised:true};
 const profile={active:true,documentRequestRights:{PAYMENT_VOUCHER:true,GOODS_SERVICES_RECEIVED_NOTE:true,INVOICE:true,CASH_RECEIPT:true}};
 function requested(type="PAYMENT_VOUCHER"){return createDocumentRequest({id:"req-1",type,requester,profile,clock});}
 test("single shared tier map classifies every requested type and register",()=>{assert.deepEqual(IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PROCUREMENT_REQUEST"]);assert.equal(documentGovernanceTier("CASH_RECEIPT"),"tier2");assert.deepEqual(IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,[]);assert.equal(documentGovernanceTier("DOCUMENT_REGISTER"),"readOnly");assert.equal(documentGovernanceTier("GOODS_SERVICES_RECEIVED_NOTE"),"tier3");});
+test("delegated initiators require approved Tier 1 and Tier 2 requests while global enforcement stays OFF",()=>{
+ const off={DOCUMENT_GOVERNANCE_ENFORCED:"false"};
+ for(const type of ["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"])assert.equal(documentGovernanceRequiredForIssue(off,type,{allowed:true}),true,type+" initiator must require approval");
+ assert.equal(documentGovernanceRequiredForIssue(off,"GOODS_SERVICES_RECEIVED_NOTE",{allowed:true}),false);
+ assert.equal(documentGovernanceRequiredForIssue(off,"INVOICE",{allowed:false}),false);
+ assert.equal(documentGovernanceRequiredForIssue({DOCUMENT_GOVERNANCE_ENFORCED:"true"},"INVOICE",{allowed:false}),true);
+});
 test("per-employee profile rights control request creation; positions do not grant rights",()=>{assert.equal(employeeCanRequest(profile,"PAYMENT_VOUCHER"),true);assert.equal(employeeCanRequest({active:true},"PAYMENT_VOUCHER"),false);assert.throws(()=>createDocumentRequest({id:"x",type:"PAYMENT_VOUCHER",requester,profile:{active:true},clock}),{code:"DOCUMENT_REQUEST_FORBIDDEN"});});
 test("Board Secretary cannot request, assign, approve or appeal",()=>{assert.throws(()=>createDocumentRequest({id:"x",type:"PAYMENT_VOUCHER",requester:board,profile:{active:true,documentRequestRights:{PAYMENT_VOUCHER:true}},clock}),{status:403});});
 test("ED requester is routed to the most senior available director other than the requester",()=>{const director1={uid:"director-1",authorityRole:"Director Internal Oversight",active:true,authorised:true,seniorityRank:1};const director3={uid:"director-3",authorityRole:"Director Finance",active:true,authorised:true,seniorityRank:3};assert.equal(selectDocumentAuthoriser({requester:{uid:"ed-1",authorityRole:"Executive Director"},candidates:[ed,director3,director1,director]}).uid,"director-1");});
