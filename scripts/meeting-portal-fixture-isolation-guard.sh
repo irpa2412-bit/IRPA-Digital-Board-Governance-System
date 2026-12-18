@@ -579,6 +579,39 @@ const sharedArchiveInboxIntegration = changed.includes("src/components/DocumentR
   changed.includes("tests/document-lifecycle-archive-inbox-ui.test.mjs") &&
   [...sharedArchiveInboxPaths].filter(path => path.startsWith("docs/portal-protection/")).every(path => changed.includes(path)) &&
   changed.every(path => sharedArchiveInboxPaths.has(path));
+const initiatorGrantPortalPaths = new Set([
+  "docs/approvals.md",
+  "docs/portal-protection/records/board-members-portal.json",
+  "docs/portal-protection/records/communication-and-media-portal.json",
+  "docs/portal-protection/records/gis-mapping.json",
+  "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/records/invitation-portal.json",
+  "docs/portal-protection/records/meeting-portal.json",
+  "docs/portal-protection/records/members-and-employees-portal.json",
+  "docs/portal-protection/records/signature-portal.json",
+  "docs/portal-protection/windows/board-members-portal.json",
+  "docs/portal-protection/windows/communication-and-media-portal.json",
+  "docs/portal-protection/windows/gis-mapping.json",
+  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/windows/invitation-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/members-and-employees-portal.json",
+  "docs/portal-protection/windows/signature-portal.json",
+  "docs/approval-portal-migration-notes.md",
+  "drive-gateway/src/approverAuthorisationRoutes.mjs",
+  "drive-gateway/tests/fixtures/dispatcher-route-table-baseline.json",
+  "drive-gateway/tests/initiator-authorisation-routes.test.mjs",
+  "src/pages/DocumentLifecycleModule.jsx",
+  "src/pages/ProcurementPortal.jsx",
+  "tests/browser/document-issue-workspace-tdz.spec.mjs",
+  "tests/browser/startup-crash-authenticated.spec.mjs"
+]);
+const initiatorGrantPortalIntegration =
+  changed.includes("drive-gateway/src/approverAuthorisationRoutes.mjs") &&
+  changed.includes("drive-gateway/tests/initiator-authorisation-routes.test.mjs") &&
+  changed.includes("src/pages/DocumentLifecycleModule.jsx") &&
+  changed.includes("src/pages/ProcurementPortal.jsx") &&
+  changed.every(path => allowed.has(path) || initiatorGrantPortalPaths.has(path));
 const unexpected = changed.filter(path =>
   !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
@@ -588,7 +621,8 @@ const unexpected = changed.filter(path =>
   !(signatureEmailLinkSessionRepair && changed.includes(path)) &&
   !(emailSigningRebuildIntegration && (emailSigningRebuildPaths.has(path) || path.startsWith("drive-gateway/src/emailSigning/"))) &&
   !(contrastStandardRepair && contrastStandardRepairPaths.has(path)) &&
-  !(sharedArchiveInboxIntegration && sharedArchiveInboxPaths.has(path))
+  !(sharedArchiveInboxIntegration && sharedArchiveInboxPaths.has(path)) &&
+  !(initiatorGrantPortalIntegration && initiatorGrantPortalPaths.has(path))
 );
 if (unexpected.length) {
   console.error("Unexpected files changed outside the isolated meeting repair:", unexpected);
@@ -693,7 +727,7 @@ if (!isMainPush && eventName !== "workflow_dispatch" &&
     !changed.includes("src/pages/Meetings.jsx") &&
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     !testOnlySignatureNavigation && !testOnlyRegisterScope && !invitationRemovalIntegration && !invitationMailResendIntegration &&
-    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair && !sharedArchiveInboxIntegration) {
+    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair && !sharedArchiveInboxIntegration && !initiatorGrantPortalIntegration) {
   throw new Error("Meeting/participant source change or an explicitly paired isolated regression/guard test is missing.");
 }
 console.log(JSON.stringify({ result: "PASS", changedFiles: changed, unrelatedPortalSourceChanges: 0 }));

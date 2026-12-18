@@ -458,6 +458,15 @@ guardTest("isolation guard blocks closure without deployment and smoke evidence"
   assert.equal(evaluateSignatureWindowClosure(fixture).pass, false);
 });
 
+guardTest("isolation guard has an exact allowance for merged initiator grant integration", () => {
+  assert.match(guard, /const initiatorGrantPortalIntegration =/);
+  assert.match(guard, /changed\.includes\("drive-gateway\/src\/approverAuthorisationRoutes\.mjs"\)/);
+  assert.match(guard, /changed\.includes\("drive-gateway\/tests\/initiator-authorisation-routes\.test\.mjs"\)/);
+  assert.match(guard, /changed\.includes\("src\/pages\/DocumentLifecycleModule\.jsx"\)/);
+  assert.match(guard, /changed\.includes\("src\/pages\/ProcurementPortal\.jsx"\)/);
+  assert.match(guard, /initiatorGrantPortalIntegration && initiatorGrantPortalPaths\.has\(path\)/);
+});
+
 
 const reopenFixture = () => {
   const baselineSignature = {
