@@ -72,6 +72,24 @@ test("durable request route persists request, assignment, decision, timeline and
  assert.deepEqual(timeline.body.request.audit.map(e=>e.action),["REQUESTED","ASSIGNED","APPROVED"]);
  const audit=await x.store.list("documentGovernanceAudit");assert.equal(audit.length,3);
 });
+
+test("selected Executive Director receives the initiator request and the approved status is reflected to the requester",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
+ const choices=await x.call("/api/document-governance/authorisers?documentType=PAYMENT_VOUCHER","employee-1","Programme Officer");
+ assert.equal(choices.status,200);assert.ok(choices.body.authorisers.some(item=>item.uid==="ed-1"));
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"ed-1",details:{purpose:"Selected ED pathway verification",amount:"125000"}});
+ assert.equal(created.status,201);assert.equal(created.body.request.assigneeUid,"ed-1");assert.equal(created.body.request.status,"ASSIGNED");
+ assert.equal(created.body.notificationSent,true);
+ const tasks=await x.call("/api/document-governance/my-tasks","ed-1","Executive Director");
+ assert.equal(tasks.status,200);assert.equal(tasks.body.tasks.length,1);assert.equal(tasks.body.tasks[0].id,created.body.request.id);
+ const approved=await x.call("/api/document-governance/requests/"+created.body.request.id+"/approve","ed-1","Executive Director","POST",{});
+ assert.equal(approved.status,200);assert.equal(approved.body.request.status,"APPROVED");
+ const reflected=await x.call("/api/document-governance/my-requests","employee-1","Programme Officer");
+ assert.equal(reflected.status,200);assert.equal(reflected.body.requests[0].status,"APPROVED");
+ const timeline=await x.call("/api/document-governance/requests/"+created.body.request.id+"/timeline","employee-1","Programme Officer");
+ assert.deepEqual(timeline.body.request.audit.map(item=>item.action),["REQUESTED","ASSIGNED","APPROVED"]);
+});
+
 test("Executive Director decides assigned Documents management request regardless of another assignee",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
  const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"director-1"});
