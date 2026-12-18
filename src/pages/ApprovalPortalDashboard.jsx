@@ -1,8 +1,6 @@
 import React,{useEffect,useMemo,useState}from"react";
 import{getRecords,COLLECTIONS}from"../firebase/data";
 
-// Read-only aggregation of existing workflow collections. Decisions remain delegated
-// to their existing origin-portal/server workflows until each migration slice lands.
 const SOURCES=[
  {portal:"Documents",collection:COLLECTIONS.authorizationRequests},
  {portal:"Finance",collection:COLLECTIONS.financeApprovals},
@@ -10,17 +8,73 @@ const SOURCES=[
 ];
 const statusOf=row=>String(row?.status||row?.workflowStage||row?.approvalStatus||"Unknown");
 const originOf=(row,fallback)=>String(row?.originPortal||row?.sourceModule||row?.portal||fallback);
+const statusGroup=value=>{
+ const status=String(value||"").toLowerCase();
+ if(status.includes("reject"))return"rejected";
+ if(status.includes("return"))return"returned";
+ if(status.includes("approv")||status==="complete"||status==="completed")return"approved";
+ if(status.includes("pending")||status.includes("submit")||status.includes("review"))return"pending";
+ return"other";
+};
+const dateOf=row=>String(row?.updatedAt||row?.createdAt||row?.timestamp||"");
+
 export default function ApprovalPortalDashboard(){
- const[rows,setRows]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState("");
- useEffect(()=>{let live=true;(async()=>{try{const results=await Promise.all(SOURCES.map(async source=>({source,rows:await getRecords(source.collection).catch(()=>[])})));if(!live)return;setRows(results.flatMap(({source,rows})=>rows.map(row=>({...row,__source:source.portal,__collection:source.collection}))));}catch(e){if(live)setError(e?.message||"Unable to load approval records.");}finally{if(live)setLoading(false)}})();return()=>{live=false}},[]);
- const statuses=useMemo(()=>rows.reduce((a,r)=>{const key=statusOf(r);a[key]=(a[key]||0)+1;return a},{}),[rows]);
- const origins=useMemo(()=>rows.reduce((a,r)=>{const key=originOf(r,r.__source);a[key]=(a[key]||0)+1;return a},{}),[rows]);
- const ordered=useMemo(()=>[...rows].sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||""))),[rows]);
+ const[rows,setRows]=useState([]),[auditRows,setAuditRows]=useState([]),[delegations,setDelegations]=useState([]),[delegationHistory,setDelegationHistory]=useState([]);
+ const[loading,setLoading]=useState(true),[errors,setErrors]=useState([]),[statusFilter,setStatusFilter]=useState("all"),[historyRecord,setHistoryRecord]=useState("all");
+ useEffect(()=>{
+  let live=true;
+  const read=async(label,collection)=>{
+   try{return{label,rows:await getRecords(collection)}}
+   catch(error){return{label,rows:[],error:error?.message||"Read unavailable"}}
+  };
+  (async()=>{
+   const results=await Promise.all([
+    ...SOURCES.map(source=>read(source.portal,source.collection)),
+    read("Audit trail","audit"),
+    read("Current delegations","approverDelegations"),
+    read("Delegation history","approverDelegationAudit"),
+   ]);
+   if(!live)return;
+   const failed=results.filter(item=>item.error).map(item=>item.label+": "+item.error);
+   setErrors(failed);
+   setRows(results.slice(0,SOURCES.length).flatMap(({label,rows})=>rows.map(row=>({...row,__source:label,__collection:SOURCES.find(x=>x.portal===label)?.collection}))));
+   setAuditRows(results[SOURCES.length].rows||[]);
+   setDelegations(results[SOURCES.length+1].rows||[]);
+   setDelegationHistory(results[SOURCES.length+2].rows||[]);
+   setLoading(false);
+  })();
+  return()=>{live=false};
+ },[]);
+ const counts=useMemo(()=>rows.reduce((result,row)=>{const group=statusGroup(statusOf(row));result[group]=(result[group]||0)+1;return result;},{pending:0,approved:0,rejected:0,returned:0,other:0}),[rows]);
+ const origins=useMemo(()=>rows.reduce((result,row)=>{const key=originOf(row,row.__source);result[key]=(result[key]||0)+1;return result},{}),[rows]);
+ const ordered=useMemo(()=>[...rows].sort((a,b)=>dateOf(b).localeCompare(dateOf(a))),[rows]);
+ const visible=useMemo(()=>ordered.filter(row=>statusFilter==="all"||statusGroup(statusOf(row))===statusFilter),[ordered,statusFilter]);
+ const selected=useMemo(()=>rows.find(row=>String(row.id||row.uid||row.reference)===historyRecord),[rows,historyRecord]);
+ const auditForSelected=useMemo(()=>{
+  if(historyRecord==="all")return [...auditRows].sort((a,b)=>dateOf(b).localeCompare(dateOf(a)));
+  const id=String(selected?.id||selected?.uid||"");
+  const reference=String(selected?.reference||selected?.documentReference||selected?.requestReference||"");
+  return auditRows.filter(item=>String(item.recordId||item.documentId||item.requestId||"")===id||String(item.reference||item.documentReference||"")===reference).sort((a,b)=>dateOf(b).localeCompare(dateOf(a)));
+ },[auditRows,historyRecord,selected]);
+ const activeDelegations=useMemo(()=>delegations.filter(item=>String(item.status||"").toUpperCase()==="ACTIVE"&&String(item.grantType||"APPROVER").toUpperCase()==="APPROVER"),[delegations]);
+ const recentAudit=useMemo(()=>[...delegationHistory].sort((a,b)=>dateOf(b).localeCompare(dateOf(a))),[delegationHistory]);
  return <section className="panel approval-portal-dashboard" aria-label="Authorisation and Approval dashboard">
-  <header><h2>Authorisation and Approval</h2><p>Unified, read-only view of existing approval records. Actions continue to use their current origin workflows until each migration slice is released.</p></header>
-  {loading&&<p role="status">Loading existing approval records…</p>}{error&&<p role="alert" className="error-message">{error}</p>}
-  <h3>Records by status</h3><div className="approval-count-grid">{Object.entries(statuses).sort(([a],[b])=>a.localeCompare(b)).map(([name,count])=><article className="card" key={name}><strong>{count}</strong><span>{name}</span></article>)}</div>
+  <header><h2>Authorisation and Approval</h2><p>Unified, read-only dashboard of existing workflow records, audit history and ED-managed delegations. Decisions continue to use the existing origin workflows until each approval slice is mounted.</p></header>
+  {loading&&<p role="status">Loading existing approval records and history…</p>}
+  {!!errors.length&&<div className="auth-message" role="status"><strong>Some existing registers were not readable under the current access rules.</strong><ul>{errors.map(item=><li key={item}>{item}</li>)}</ul></div>}
+  <h3>Approval status</h3>
+  <div className="approval-count-grid">
+   {["pending","approved","rejected","returned","other"].map(group=><button type="button" className="card" key={group} aria-pressed={statusFilter===group} onClick={()=>setStatusFilter(statusFilter===group?"all":group)}><strong>{counts[group]||0}</strong><span>{group[0].toUpperCase()+group.slice(1)}</span></button>)}
+  </div>
+  <div className="form-field" style={{maxWidth:260,marginTop:12}}><label htmlFor="approval-status-filter">Filter records</label><select id="approval-status-filter" value={statusFilter} onChange={event=>setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="returned">Returned</option><option value="other">Other</option></select></div>
   <h3>Records by origin portal</h3><div className="approval-count-grid">{Object.entries(origins).sort(([a],[b])=>a.localeCompare(b)).map(([name,count])=><article className="card" key={name}><strong>{count}</strong><span>{name}</span></article>)}</div>
-  <h3>Existing approval records</h3><div className="table-responsive"><table><thead><tr><th>Reference</th><th>Origin</th><th>Type</th><th>Status</th><th>Updated</th></tr></thead><tbody>{ordered.map((r,i)=><tr key={r.id||r.uid||i}><td>{r.reference||r.documentReference||r.requestReference||r.id||"—"}</td><td>{originOf(r,r.__source)}</td><td>{r.documentType||r.type||r.requestCategory||r.title||r.__collection}</td><td>{statusOf(r)}</td><td>{r.updatedAt||r.createdAt||"—"}</td></tr>)}{!loading&&!ordered.length&&<tr><td colSpan="5">No existing approval records were returned.</td></tr>}</tbody></table></div>
- </section>
+  <h3>Existing approval records</h3><div className="table-responsive"><table><thead><tr><th>Reference</th><th>Origin</th><th>Type</th><th>Status</th><th>Updated</th><th>History</th></tr></thead><tbody>
+   {visible.map((row,index)=>{const id=String(row.id||row.uid||row.reference||index);return <tr key={id}><td>{row.reference||row.documentReference||row.requestReference||row.id||"—"}</td><td>{originOf(row,row.__source)}</td><td>{row.documentType||row.type||row.requestCategory||row.title||row.__collection}</td><td>{statusOf(row)}</td><td>{dateOf(row)||"—"}</td><td><button type="button" className="secondary-button" onClick={()=>setHistoryRecord(id)}>View history</button></td></tr>})}
+   {!loading&&!visible.length&&<tr><td colSpan="6">No existing approval records match this filter.</td></tr>}
+  </tbody></table></div>
+  <h3>Audit trail</h3><div className="form-field" style={{maxWidth:360}}><label htmlFor="approval-history-record">Audit history scope</label><select id="approval-history-record" value={historyRecord} onChange={event=>setHistoryRecord(event.target.value)}><option value="all">All accessible audit events</option>{rows.map((row,index)=><option key={String(row.id||row.uid||index)} value={String(row.id||row.uid||row.reference||index)}>{row.reference||row.documentReference||row.requestReference||row.id||"Approval record "+(index+1)}</option>)}</select></div>
+  <div className="table-responsive"><table><thead><tr><th>Event</th><th>Actor</th><th>Record</th><th>Time</th></tr></thead><tbody>{auditForSelected.slice(0,200).map((item,index)=><tr key={item.id||index}><td>{item.action||item.event||item.type||"Audit event"}</td><td>{item.actorUid||item.userUid||item.createdByUid||"—"}</td><td>{item.recordId||item.reference||item.collection||"—"}</td><td>{dateOf(item)||"—"}</td></tr>)}{!loading&&!auditForSelected.length&&<tr><td colSpan="4">No accessible audit events for this selection.</td></tr>}</tbody></table></div>
+  <h3>Current ED delegations</h3><div className="table-responsive"><table><thead><tr><th>Officer UID</th><th>Grant</th><th>Portal</th><th>Document scope</th><th>Effective period</th><th>Status</th></tr></thead><tbody>{activeDelegations.map((item,index)=><tr key={item.id||index}><td>{item.employeeUid||"—"}</td><td>{item.grantType||"APPROVER"}</td><td>{item.portal||"—"}</td><td>{(item.docTypes||[]).includes("*")?"All Documents":(item.docTypes||[]).join(", ")}</td><td>{String(item.effectiveFrom||"").slice(0,10)} – {String(item.effectiveTo||"").slice(0,10)}</td><td>{item.status}</td></tr>)}{!loading&&!activeDelegations.length&&<tr><td colSpan="6">No active delegations are visible under the current access rules.</td></tr>}</tbody></table></div>
+  <h3>Delegation audit history</h3><div className="table-responsive"><table><thead><tr><th>Action</th><th>Executive Director</th><th>Officer</th><th>Portal</th><th>Time</th></tr></thead><tbody>{recentAudit.slice(0,100).map((item,index)=><tr key={item.id||index}><td>{item.action||"—"}</td><td>{item.edUid||"—"}</td><td>{item.approverUid||item.initiatorUid||"—"}</td><td>{item.portal||"—"}</td><td>{dateOf(item)||"—"}</td></tr>)}{!loading&&!recentAudit.length&&<tr><td colSpan="5">No delegation history is visible under the current access rules.</td></tr>}</tbody></table></div>
+ </section>;
 }
