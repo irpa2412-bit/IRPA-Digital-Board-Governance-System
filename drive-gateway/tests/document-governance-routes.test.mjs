@@ -167,8 +167,8 @@ test("Employee Register INITIATOR delegation authorises requests and denial name
 });
 test("INVOICE and Cash Receipt are requestable and issuable only after approval when governance is enforced",async()=>{
  const x=setup();x.env.DOCUMENT_GOVERNANCE_ENFORCED="true";
+ await x.store.create("documentRequestRights","employee-1",{rights:{INVOICE:true,CASH_RECEIPT:true}});
  for(const type of ["INVOICE","CASH_RECEIPT"]){
-  await x.store.create("documentRequestRights","employee-1",{rights:{[type]:true}});
   const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:type,authorisingOfficerUid:"ed-1",details:{purpose:"Approved fixture",amount:"500"}});
   assert.equal(created.status,201,type+" request should persist");
   await assert.rejects(()=>assertGovernanceIssue({env:x.env,requestId:created.body.request.id,type,store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
