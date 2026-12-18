@@ -177,6 +177,7 @@ export function createDocumentGovernanceRouter(deps){
      return json(201,{ok:true,request:assigned,autoAssigned:true,notificationSent});
     }
     return json(201,{ok:true,request:record,autoAssigned:false});
+    }
     if(pathname==="/api/document-governance/canary-cleanup"&&request.method==="POST"){
     if(!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Executive Director authority is required for canary cleanup.","CANARY_CLEANUP_FORBIDDEN");
     const runId=clean(body.testRunId);if(!/^\d{1,20}$/.test(runId))fail(400,"A valid run identifier is required.","INVALID_CANARY_RUN");
