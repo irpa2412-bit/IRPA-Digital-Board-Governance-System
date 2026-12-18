@@ -16,6 +16,7 @@ const stale = () => new Response(JSON.stringify({
   ok: true,
   storageProvider: "Google Drive",
   documentIssuanceModuleEnabled: true,
+  documentGovernanceEnforced: false,
   documentPathwayV2Enabled: false,
   documentPathwayV2Mode: "disabled",
   documentPathwayV2CanaryCount: 0,
