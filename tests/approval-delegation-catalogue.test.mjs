@@ -12,7 +12,7 @@ test("ED delegation catalogue exposes only existing APPROVER and INITIATOR power
  assert.match(ui,/APPROVER — enabled/);
  assert.match(ui,/INITIATOR — enabled/);
  assert.match(ui,/Operational Signature authorisation/);
- assert.match(ui,/LOCKED — no existing approverDelegations scope or enforcement route/);
+ assert.match(ui,/drive-gateway\/src\/approverAuthorisationRoutes\.mjs/);\n assert.match(ui,/drive-gateway\/src\/index\.js:updateSignerAuthorityRoute/);\n assert.match(ui,/src\/firebase\/authorizationWorkflow\.js:transitionAuthorization/);
  assert.match(ui,/Executive Director accounting-officer status/);
  assert.match(ui,/Board-level acts/);
  assert.match(ui,/Sub-delegation/);
