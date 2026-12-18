@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-14T08:43:07.888Z",
-  "expiresAt": "2026-12-17T08:43:07.888Z",
-  "lastActivityAt": "2026-12-16T17:28:49Z",
+  "openedAt": "2026-12-18T06:18:30.498Z",
+  "expiresAt": "2026-12-21T06:18:30.498Z",
+  "lastActivityAt": "2026-12-18T06:18:30.498Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.",
@@ -83,6 +83,17 @@
       "at": "2026-12-16T17:28:49Z",
       "action": "owner-authorised-shared-archive-inbox-extension",
       "description": "Owner instruction: “Please proceed with the plan for all the archives and profiles.” Shared component scope extension is limited to controlled archive inbox presentation, pagination and secure PDF preview; no role, Firestore rule, document or archive record changes."
+    },
+    {
+      "at": "2026-12-18T06:18:30.498Z",
+      "expiresAt": "2026-12-21T06:18:30.498Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Invitation Portal I am authorizing the extension of 72 more hours for PR #1369",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832151662",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1369",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "emergencyExpiresAt": null,
