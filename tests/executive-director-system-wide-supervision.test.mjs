@@ -29,7 +29,7 @@ test("supervisory catalogue spans governance, finance, assurance, funding, IT an
 test("opening a portal from the oversight catalogue is read-only and can return to the oversight register",async()=>{
  const app=await read("src/App.jsx");
  assert.match(app,/const openSupervisedPortal=target=>/);
- assert.match(app,/inert=\{supervisionViewTarget\?true:undefined\}/);
+ assert.match(app,/inert=\{supervisionViewTarget\?"":undefined\}/);
  assert.match(app,/EXECUTIVE DIRECTOR SUPERVISORY VIEW · READ ONLY/);
  assert.match(app,/Return to Executive Director Oversight/);
  assert.match(app,/!supervisionViewTarget&&<OrganisationalRelationshipSupport/);
