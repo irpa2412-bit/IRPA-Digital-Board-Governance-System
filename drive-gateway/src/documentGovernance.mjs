@@ -74,8 +74,9 @@ export function assignDocumentRequest(record,{actor,assignee,clock=Date.now}){
 }
 export function decideDocumentRequest(record,{actor,decision,reason="",clock=Date.now}){
   assertActor(actor);
-  if(record.status!=="ASSIGNED"||uid(actor.uid)!==uid(record.assigneeUid))throw Object.assign(new Error("Only the current assignee may finalise this request."),{status:403,code:"DOCUMENT_TASK_FORBIDDEN"});
-  if(documentAuthoriserRoleKey(record.type,actor.authorityRole||actor.role)!==documentAuthoriserRoleKey(record.type,record.assigneeRole))throw Object.assign(new Error("The active authority does not match the officer role assigned to this request."),{status:403,code:"DOCUMENT_ASSIGNEE_ROLE_MISMATCH"});
+  const executiveDirector=String(actor.authorityRole||actor.role||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector";
+  if(record.status!=="ASSIGNED"||(!executiveDirector&&uid(actor.uid)!==uid(record.assigneeUid)))throw Object.assign(new Error("Only the current assignee or Executive Director may finalise this management request."),{status:403,code:"DOCUMENT_TASK_FORBIDDEN"});
+  if(!executiveDirector&&documentAuthoriserRoleKey(record.type,actor.authorityRole||actor.role)!==documentAuthoriserRoleKey(record.type,record.assigneeRole))throw Object.assign(new Error("The active authority does not match the officer role assigned to this request."),{status:403,code:"DOCUMENT_ASSIGNEE_ROLE_MISMATCH"});
   if(!documentAuthoriserRoleAllowed(record.type,record.assigneeRole))throw Object.assign(new Error("The assigned role is not authorised to approve this document type."),{status:403,code:"DOCUMENT_ASSIGNEE_ROLE_INELIGIBLE"});
   if(uid(actor.uid)===uid(record.requesterUid))throw Object.assign(new Error("Self-authorisation is prohibited."),{status:403,code:"DOCUMENT_SELF_AUTHORISATION"});
   if(decision==="REJECTED"&&!String(reason).trim())throw new Error("A rejection reason is required.");
