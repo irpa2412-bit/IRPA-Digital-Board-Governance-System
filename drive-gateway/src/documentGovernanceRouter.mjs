@@ -114,12 +114,7 @@ export function createDocumentGovernanceRouter(deps){
     const type=clean(url.searchParams.get("documentType"));
     if(!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1.includes(type)&&!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2.includes(type))return json(200,{ok:true,required:false,authorisers:[]});
     if(IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type))return json(200,{ok:true,required:false,authorisers:[]});
-    const candidates=await documentAuthoriserCandidates(type,env,deps,actor.uid);
-    // Non-ED initiators submit management authorisation requests to the ED.
-    // The ED's own requests are routed to an eligible director instead.
-    const authorisers=edRole(actor.authorityRole)
-     ?candidates
-     :candidates.filter(candidate=>String(candidate.appointmentTitle||"").trim().toLowerCase()==="executive director");
+    const authorisers=await documentAuthoriserCandidates(type,env,deps,actor.uid);
     return json(200,{ok:true,required:true,authorisers});
    }
    if(pathname==="/api/document-governance/rights"&&request.method==="GET"){
@@ -152,26 +147,37 @@ export function createDocumentGovernanceRouter(deps){
     const requestedType=clean(body.documentType);
     if(!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1.includes(requestedType)&&!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2.includes(requestedType))fail(400,"This document type does not require a separate authorisation request.","DOCUMENT_AUTHORIZATION_NOT_REQUIRED");
     const profile={active:true,documentRequestRights:rights?.rights||{}};
+    const selectedOfficerUid=clean(body.authorisingOfficerUid);
+    if(!selectedOfficerUid&&!edRole(actor.authorityRole))fail(400,"Select the authorising officer before submitting this document request.","DOCUMENT_AUTHORISER_REQUIRED");
     let selectedOfficer=null;
-    const candidates=await documentAuthoriserCandidates(requestedType,env,deps,actor.uid);
-    if(edRole(actor.authorityRole)){
-     const requestedOfficerUid=clean(body.authorisingOfficerUid);
-     selectedOfficer=requestedOfficerUid?candidates.find(candidate=>candidate.uid===requestedOfficerUid)||null:candidates[0]||null;
-     if(requestedOfficerUid&&!selectedOfficer)fail(403,"The selected officer is not an eligible authoriser for this document type.","INVALID_DOCUMENT_AUTHORISER");
-     if(!selectedOfficer)fail(409,"No eligible active director other than the requester is available for this document type.","ED_REQUEST_NO_ELIGIBLE_DIRECTOR");
-    }else{
-     selectedOfficer=candidates.find(candidate=>String(candidate.appointmentTitle||"").trim().toLowerCase()==="executive director")||null;
-     if(!selectedOfficer)fail(409,"The Executive Director is not currently available as an authorising officer for this document type.","ED_AUTHORISER_UNAVAILABLE");
+    if(selectedOfficerUid){
+     const allowed=await documentAuthoriserCandidates(requestedType,env,deps,actor.uid);
+     selectedOfficer=allowed.find(candidate=>candidate.uid===selectedOfficerUid)||null;
+     if(!selectedOfficer)fail(403,"The selected officer is not an eligible authoriser for this document type.","INVALID_DOCUMENT_AUTHORISER");
+    }
+    let selectedDirector=null;
+    if(edRole(actor.authorityRole)&&!selectedOfficer){
+     const candidates=await documentAuthoriserCandidates(requestedType,env,deps,actor.uid);
+     selectedDirector=candidates[0]||null;
+     if(!selectedDirector)fail(409,"No eligible active authorising officer other than the requester is available for this document type.","ED_REQUEST_NO_ELIGIBLE_DIRECTOR");
     }
     const record=createDocumentRequest({id:testRunId?"DOC-GOV-CANARY-"+testRunId+"-"+crypto.randomUUID():crypto.randomUUID(),type:clean(body.documentType),requester:{uid:actor.uid,authorityRole:actor.authorityRole},profile,details:body.details||{},clock:routeClock(deps)});
     if(testRunId)record.testRunId=testRunId;
     await createRecord(store,record);
-    const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selectedOfficer,clock:routeClock(deps)});
-    await persist(store,assigned);
-    const notificationSent=await sendNotice(env,deps,assigned,selectedOfficer.profile,"Authorisation required: "+record.type,"A document created by "+(clean(actor.claims.name)||clean(actor.claims.email)||actor.uid)+" is awaiting your authorisation. Document type: "+record.type+"; request ID: "+record.id+"; enquiry details: "+JSON.stringify(record.details).slice(0,1800)+".");
-    return json(201,{ok:true,request:assigned,autoAssigned:!edRole(actor.authorityRole),notificationSent});
-   }
-   if(pathname==="/api/document-governance/canary-cleanup"&&request.method==="POST"){
+    if(selectedOfficer){
+     const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selectedOfficer,clock:routeClock(deps)});
+     await persist(store,assigned);
+     const notificationSent=await sendNotice(env,deps,assigned,selectedOfficer.profile,"Authorisation required: "+record.type,"A document created by "+(clean(actor.claims.name)||clean(actor.claims.email)||actor.uid)+" is awaiting your authorisation. Document type: "+record.type+"; request ID: "+record.id+"; enquiry details: "+JSON.stringify(record.details).slice(0,1800)+".");
+     return json(201,{ok:true,request:assigned,autoAssigned:false,notificationSent});
+    }
+    if(selectedDirector){
+     const assigned=assignDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole,canAssign:true},assignee:selectedDirector,clock:routeClock(deps)});
+     await persist(store,assigned);
+     const notificationSent=await sendNotice(env,deps,assigned,selectedDirector.profile,"IRPA Document Governance task assigned","A document request has been assigned to you. Request ID: "+record.id+"; type: "+record.type+".");
+     return json(201,{ok:true,request:assigned,autoAssigned:true,notificationSent});
+    }
+    return json(201,{ok:true,request:record,autoAssigned:false});
+    if(pathname==="/api/document-governance/canary-cleanup"&&request.method==="POST"){
     if(!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Executive Director authority is required for canary cleanup.","CANARY_CLEANUP_FORBIDDEN");
     const runId=clean(body.testRunId);if(!/^\d{1,20}$/.test(runId))fail(400,"A valid run identifier is required.","INVALID_CANARY_RUN");
     const fixture=await profileForUid(actor.uid,env,deps);if(fixture?.profile?.fixtureRunId!==runId||fixture?.profile?.fixture!==true)fail(403,"Canary cleanup is restricted to the creating test run.","CANARY_CLEANUP_FORBIDDEN");
