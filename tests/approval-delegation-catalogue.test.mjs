@@ -11,10 +11,9 @@ test("ED delegation catalogue exposes only existing APPROVER and INITIATOR power
  assert.match(ui,/Delegation powers catalogue/);
  assert.match(ui,/APPROVER — enabled/);
  assert.match(ui,/INITIATOR — enabled/);
- assert.match(ui,/Operational Signature authorisation/);
- assert.match(ui,/drive-gateway\/src\/approverAuthorisationRoutes\.mjs/);
- assert.match(ui,/drive-gateway\/src\/index\.js:updateSignerAuthorityRoute/);
- assert.match(ui,/src\/firebase\/authorizationWorkflow\.js:transitionAuthorization/);
+ assert.match(ui,/signing authority is set per document/);
+ assert.match(ui,/Per-item assignment \\(existing\\)/);
+ assert.doesNotMatch(ui,/General governance workflow approval[^\\n]*LOCKED/);
  assert.match(ui,/Executive Director accounting-officer status/);
  assert.match(ui,/Board-level acts/);
  assert.match(ui,/Sub-delegation/);
