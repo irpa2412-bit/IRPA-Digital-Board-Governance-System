@@ -34,7 +34,7 @@ function setup(){
  const delegations=[
   {id:"delegate-director-1",employeeUid:"director-1",edUid:"ed-1",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:true},
   {id:"delegate-director-2",employeeUid:"director-2",edUid:"ed-1",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:false},
-  {id:"initiator-employee-1",employeeUid:"employee-1",edUid:"ed-1",grantType:"INITIATOR",status:"ACTIVE",portal:"DOCUMENTS",docTypes:["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"}
+  {id:"initiator-employee-1",employeeUid:"employee-1",edUid:"ed-1",grantType:"INITIATOR",status:"ACTIVE",portal:"FINANCE",docTypes:["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"}
  ];
  const adminProfiles={
   "director-1":{recordType:"EMPLOYEE",subjectUid:"director-1",institutionalDesignation:"Director Internal Oversight",status:"Active",seniorityRank:"1",documentApprovalAvailable:true},
