@@ -29,7 +29,7 @@ test("Finance and Procurement task inboxes include every currently eligible ED t
 
 test("generic inter-system requests default to the active ED and do not self-assign the ED requester",()=>{
  assert.match(firebaseWorkflow,/approver:\["Executive Director"\]/);
- assert.match(authorisation,/const executiveDirector=people\.find\(person=>String\(person\.role\|\|""\)\.trim\(\)\.toLowerCase\(\)==="executive director"&&person\.uid!==profile\?\.uid\)/);
+ assert.match(authorisation,/if\(form\.approverUid\|\|!profile\?\.uid\)return/);\n assert.match(authorisation,/x\.currentAppointment\?\.title\|\|x\.currentAppointment\?\.position/);\n assert.match(authorisation,/person\.uid!==profile\.uid/);
  assert.match(authorisation,/approverUid:executiveDirector\.uid,approverName:executiveDirector\.name/);
  assert.match(authorisation,/Executive Director Authoriser/);
 });
