@@ -181,7 +181,8 @@ export default function FieldEntryDataGate({portal}){
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[currentPortal]);
 
-  /* The gate opens only when the user attempts to enter data in a portal that has not been verified yet. */
+  /* Selecting Documents only opens the issuance workspace; it does not start a record read or write. Defer the environment prompt until the first field, upload, submit or issue attempt so the available forms remain discoverable before environment confirmation. */
+/* The gate opens only when the user attempts to enter data in a portal that has not been verified yet. */
   useEffect(()=>{
     const attempt=(event,el,kind)=>{
       if(replaying.current||openRef.current)return false;
