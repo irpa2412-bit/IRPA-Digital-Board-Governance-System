@@ -18,6 +18,7 @@ test("Approval portal mounts the same Finance and Procurement origin components 
  assert.match(portal,/ProcurementPortal[^>]+view="approvals"/);
  assert.match(finance,/view==="approvals"/);
  assert.match(finance,/decideFinanceTask/);
+ assert.ok(finance.indexOf('if(view==="approvals"){const tasks=trialMode?[]:await getFinanceApprovalTasks()') < finance.indexOf("for(const r of REGISTERS)"), "approvals-only view must load assigned tasks before any Finance register reads");
  assert.match(procurement,/view==="approvals"/);
  assert.match(procurement,/procurementApproverRole\(role\)/);
  assert.match(procurement,/authorizeProcurementRequest/);
