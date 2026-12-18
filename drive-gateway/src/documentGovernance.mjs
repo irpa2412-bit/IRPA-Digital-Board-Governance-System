@@ -112,7 +112,7 @@ export function withdrawAndReassignDocumentRequest(record,{actor,nextAssignee,cl
   const withdrawn=append(next,actor,"WITHDRAWN_NO_RESPONSE",{assignmentId:assignments[last].id,previousAssigneeUid:assignments[last].assigneeUid},clock);
   return assignDocumentRequest(withdrawn,{actor,assignee:nextAssignee,clock});
 }
-export function assertDocumentIssueAllowed(type,request,context={}){
+export function assertDocumentIssueAllowed(type,request){
   const tier=documentGovernanceTier(type);
   if(!tier||tier==="readOnly")throw Object.assign(new Error("Document Register is read-only and cannot be issued."),{status:400,code:"DOCUMENT_REGISTER_NOT_ISSUABLE"});
   if(tier==="tier3")return true;
