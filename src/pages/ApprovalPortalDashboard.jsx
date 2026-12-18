@@ -7,9 +7,6 @@ const SOURCES=[
  {portal:"Documents",collection:COLLECTIONS.authorizationRequests},
  {portal:"Finance",collection:COLLECTIONS.financeApprovals},
  {portal:"Procurement",collection:COLLECTIONS.procurementRequests},
- {portal:"Meetings",collection:COLLECTIONS.decisions},
- {portal:"Signature",collection:COLLECTIONS.signatures},
- {portal:"Grants",collection:COLLECTIONS.researchInformationGrants}
 ];
 const statusOf=row=>String(row?.status||row?.workflowStage||row?.approvalStatus||"Unknown");
 const originOf=(row,fallback)=>String(row?.originPortal||row?.sourceModule||row?.portal||fallback);
