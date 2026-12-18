@@ -1,0 +1,7814 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-18",
+  "repository": "irpa2412-bit/IRPA-Digital-Board-Governance-System",
+  "branch": "main",
+  "description": "Conservative approval-access baseline. A cell remains protected unless source evidence establishes ALLOW or DENY. No UNKNOWN may be changed by migration.",
+  "dimensions": {
+    "roles": [
+      "Executive Director",
+      "Board Secretary",
+      "Chairperson",
+      "Department Heads",
+      "Director of Internal Oversight",
+      "Director of Research",
+      "Employees",
+      "Members",
+      "Initiators",
+      "Volunteers",
+      "Unassigned"
+    ],
+    "portals": [
+      "Documents",
+      "Finance",
+      "Procurement",
+      "Signature",
+      "Meeting",
+      "Grants",
+      "Administrative Profiles",
+      "Authorisation & Approval"
+    ],
+    "actions": [
+      "view",
+      "create",
+      "submit",
+      "approve",
+      "reject",
+      "return",
+      "delegate",
+      "sign",
+      "stamp",
+      "upload",
+      "delete"
+    ]
+  },
+  "sourceInventory": [
+    "config/org-structure-authority.json",
+    "firestore.rules",
+    "src/App.jsx",
+    "src/pages/AdministrativeProfiles.jsx",
+    "src/pages/AuthorizationWorkflow.jsx",
+    "src/pages/AuthorizationApprovals.jsx",
+    "drive-gateway/src/router.mjs",
+    "drive-gateway/src/index.js",
+    "drive-gateway/src/employeeRegisterApproverResolver.mjs",
+    "drive-gateway/src/approverAuthorisationRoutes.mjs",
+    "drive-gateway/src/financialApprovalRoutes.mjs",
+    "drive-gateway/src/documentGovernanceRouter.mjs",
+    "delegation records referenced by resolver"
+  ],
+  "cells": [
+    {
+      "role": "Executive Director",
+      "portal": "Documents",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Documents",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Documents",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Documents",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Documents",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Documents",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Documents",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Documents",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Documents",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Documents",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Documents",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Finance",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Finance",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Finance",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Finance",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Finance",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Finance",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Finance",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Finance",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Finance",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Finance",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Finance",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Procurement",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Procurement",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Procurement",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Procurement",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Procurement",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Procurement",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Procurement",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Procurement",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Procurement",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Procurement",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Procurement",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Signature",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Signature",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Signature",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Signature",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Signature",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Signature",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Signature",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Signature",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Signature",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Signature",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Signature",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Meeting",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Meeting",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Meeting",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Meeting",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Meeting",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Meeting",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Meeting",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Meeting",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Meeting",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Meeting",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Meeting",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Grants",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Grants",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Grants",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Grants",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Grants",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Grants",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Grants",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Grants",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Grants",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Grants",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Grants",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Administrative Profiles",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Administrative Profiles",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Administrative Profiles",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Administrative Profiles",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Administrative Profiles",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Administrative Profiles",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Administrative Profiles",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Administrative Profiles",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Administrative Profiles",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Administrative Profiles",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Administrative Profiles",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Authorisation & Approval",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Authorisation & Approval",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Authorisation & Approval",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Authorisation & Approval",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Authorisation & Approval",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Authorisation & Approval",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Authorisation & Approval",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Authorisation & Approval",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Authorisation & Approval",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Authorisation & Approval",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Executive Director",
+      "portal": "Authorisation & Approval",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Documents",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Documents",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Documents",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Documents",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Documents",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Documents",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Documents",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Documents",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Documents",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Documents",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Documents",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Finance",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Finance",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Finance",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Finance",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Finance",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Finance",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Finance",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Finance",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Finance",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Finance",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Finance",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Procurement",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Procurement",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Procurement",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Procurement",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Procurement",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Procurement",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Procurement",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Procurement",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Procurement",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Procurement",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Procurement",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Signature",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Signature",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Signature",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Signature",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Signature",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Signature",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Signature",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Signature",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Signature",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Signature",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Signature",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Meeting",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Meeting",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Meeting",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Meeting",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Meeting",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Meeting",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Meeting",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Meeting",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Meeting",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Meeting",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Meeting",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Grants",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Grants",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Grants",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Grants",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Grants",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Grants",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Grants",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Grants",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Grants",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Grants",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Grants",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Administrative Profiles",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Administrative Profiles",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Administrative Profiles",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Administrative Profiles",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Administrative Profiles",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Administrative Profiles",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Administrative Profiles",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Administrative Profiles",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Administrative Profiles",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Administrative Profiles",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Administrative Profiles",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Authorisation & Approval",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Authorisation & Approval",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Authorisation & Approval",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Authorisation & Approval",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Authorisation & Approval",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Authorisation & Approval",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Authorisation & Approval",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Authorisation & Approval",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Authorisation & Approval",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Authorisation & Approval",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Board Secretary",
+      "portal": "Authorisation & Approval",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Documents",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Documents",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Documents",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Documents",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Documents",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Documents",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Documents",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Documents",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Documents",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Documents",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Documents",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Finance",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Finance",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Finance",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Finance",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Finance",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Finance",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Finance",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Finance",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Finance",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Finance",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Finance",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Procurement",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Procurement",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Procurement",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Procurement",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Procurement",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Procurement",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Procurement",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Procurement",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Procurement",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Procurement",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Procurement",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Signature",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Signature",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Signature",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Signature",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Signature",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Signature",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Signature",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Signature",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Signature",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Signature",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Signature",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Meeting",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Meeting",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Meeting",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Meeting",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Meeting",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Meeting",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Meeting",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Meeting",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Meeting",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Meeting",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Meeting",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Grants",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Grants",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Grants",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Grants",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Grants",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Grants",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Grants",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Grants",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Grants",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Grants",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Grants",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Administrative Profiles",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Administrative Profiles",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Administrative Profiles",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Administrative Profiles",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Administrative Profiles",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Administrative Profiles",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Administrative Profiles",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Administrative Profiles",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Administrative Profiles",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Administrative Profiles",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Administrative Profiles",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Authorisation & Approval",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Authorisation & Approval",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Authorisation & Approval",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Authorisation & Approval",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Authorisation & Approval",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Authorisation & Approval",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Authorisation & Approval",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Authorisation & Approval",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Authorisation & Approval",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Authorisation & Approval",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Chairperson",
+      "portal": "Authorisation & Approval",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Documents",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Documents",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Documents",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Documents",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Documents",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Documents",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Documents",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Documents",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Documents",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Documents",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Documents",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Finance",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Finance",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Finance",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Finance",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Finance",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Finance",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Finance",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Finance",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Finance",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Finance",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Finance",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Procurement",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Procurement",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Procurement",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Procurement",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Procurement",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Procurement",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Procurement",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Procurement",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Procurement",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Procurement",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Procurement",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Signature",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Signature",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Signature",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Signature",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Signature",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Signature",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Signature",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Signature",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Signature",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Signature",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Signature",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Meeting",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Meeting",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Meeting",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Meeting",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Meeting",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Meeting",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Meeting",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Meeting",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Meeting",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Meeting",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Meeting",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Grants",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Grants",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Grants",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Grants",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Grants",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Grants",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Grants",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Grants",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Grants",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Grants",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Grants",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Administrative Profiles",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Administrative Profiles",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Administrative Profiles",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Administrative Profiles",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Administrative Profiles",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Administrative Profiles",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Administrative Profiles",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Administrative Profiles",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Administrative Profiles",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Administrative Profiles",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Administrative Profiles",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Authorisation & Approval",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Authorisation & Approval",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Authorisation & Approval",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Authorisation & Approval",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Authorisation & Approval",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Authorisation & Approval",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Authorisation & Approval",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Authorisation & Approval",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Authorisation & Approval",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Authorisation & Approval",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Department Heads",
+      "portal": "Authorisation & Approval",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Documents",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Documents",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Documents",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Documents",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Documents",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Documents",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Documents",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Documents",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Documents",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Documents",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Documents",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Finance",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Finance",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Finance",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Finance",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Finance",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Finance",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Finance",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Finance",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Finance",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Finance",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Finance",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Procurement",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Procurement",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Procurement",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Procurement",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Procurement",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Procurement",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Procurement",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Procurement",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Procurement",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Procurement",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Procurement",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Signature",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Signature",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Signature",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Signature",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Signature",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Signature",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Signature",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Signature",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Signature",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Signature",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Signature",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Meeting",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Meeting",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Meeting",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Meeting",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Meeting",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Meeting",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Meeting",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Meeting",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Meeting",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Meeting",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Meeting",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Grants",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Grants",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Grants",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Grants",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Grants",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Grants",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Grants",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Grants",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Grants",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Grants",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Grants",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Administrative Profiles",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Administrative Profiles",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Administrative Profiles",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Administrative Profiles",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Administrative Profiles",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Administrative Profiles",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Administrative Profiles",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Administrative Profiles",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Administrative Profiles",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Administrative Profiles",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Administrative Profiles",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Authorisation & Approval",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Authorisation & Approval",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Authorisation & Approval",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Authorisation & Approval",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Authorisation & Approval",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Authorisation & Approval",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Authorisation & Approval",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Authorisation & Approval",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Authorisation & Approval",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Authorisation & Approval",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Internal Oversight",
+      "portal": "Authorisation & Approval",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Documents",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Documents",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Documents",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Documents",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Documents",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Documents",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Documents",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Documents",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Documents",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Documents",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Documents",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Finance",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Finance",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Finance",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Finance",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Finance",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Finance",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Finance",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Finance",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Finance",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Finance",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Finance",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Procurement",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Procurement",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Procurement",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Procurement",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Procurement",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Procurement",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Procurement",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Procurement",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Procurement",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Procurement",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Procurement",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Signature",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Signature",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Signature",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Signature",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Signature",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Signature",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Signature",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Signature",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Signature",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Signature",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Signature",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Meeting",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Meeting",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Meeting",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Meeting",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Meeting",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Meeting",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Meeting",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Meeting",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Meeting",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Meeting",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Meeting",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Grants",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Grants",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Grants",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Grants",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Grants",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Grants",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Grants",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Grants",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Grants",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Grants",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Grants",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Administrative Profiles",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Administrative Profiles",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Administrative Profiles",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Administrative Profiles",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Administrative Profiles",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Administrative Profiles",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Administrative Profiles",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Administrative Profiles",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Administrative Profiles",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Administrative Profiles",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Administrative Profiles",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Authorisation & Approval",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Authorisation & Approval",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Authorisation & Approval",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Authorisation & Approval",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Authorisation & Approval",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Authorisation & Approval",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Authorisation & Approval",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Authorisation & Approval",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Authorisation & Approval",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Authorisation & Approval",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Director of Research",
+      "portal": "Authorisation & Approval",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Documents",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Documents",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Documents",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Documents",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Documents",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Documents",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Documents",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Documents",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Documents",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Documents",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Documents",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Finance",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Finance",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Finance",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Finance",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Finance",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Finance",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Finance",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Finance",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Finance",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Finance",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Finance",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Procurement",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Procurement",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Procurement",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Procurement",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Procurement",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Procurement",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Procurement",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Procurement",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Procurement",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Procurement",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Procurement",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Signature",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Signature",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Signature",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Signature",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Signature",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Signature",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Signature",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Signature",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Signature",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Signature",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Signature",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Meeting",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Meeting",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Meeting",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Meeting",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Meeting",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Meeting",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Meeting",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Meeting",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Meeting",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Meeting",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Meeting",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Grants",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Grants",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Grants",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Grants",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Grants",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Grants",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Grants",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Grants",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Grants",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Grants",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Grants",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Administrative Profiles",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Administrative Profiles",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Administrative Profiles",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Administrative Profiles",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Administrative Profiles",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Administrative Profiles",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Administrative Profiles",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Administrative Profiles",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Administrative Profiles",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Administrative Profiles",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Administrative Profiles",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Authorisation & Approval",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Authorisation & Approval",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Authorisation & Approval",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Authorisation & Approval",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Authorisation & Approval",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Authorisation & Approval",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Authorisation & Approval",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Authorisation & Approval",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Authorisation & Approval",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Authorisation & Approval",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Employees",
+      "portal": "Authorisation & Approval",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Documents",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Documents",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Documents",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Documents",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Documents",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Documents",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Documents",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Documents",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Documents",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Documents",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Documents",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Finance",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Finance",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Finance",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Finance",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Finance",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Finance",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Finance",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Finance",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Finance",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Finance",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Finance",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Procurement",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Procurement",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Procurement",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Procurement",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Procurement",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Procurement",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Procurement",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Procurement",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Procurement",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Procurement",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Procurement",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Signature",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Signature",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Signature",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Signature",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Signature",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Signature",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Signature",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Signature",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Signature",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Signature",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Signature",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Meeting",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Meeting",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Meeting",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Meeting",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Meeting",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Meeting",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Meeting",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Meeting",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Meeting",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Meeting",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Meeting",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Grants",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Grants",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Grants",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Grants",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Grants",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Grants",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Grants",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Grants",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Grants",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Grants",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Grants",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Administrative Profiles",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Administrative Profiles",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Administrative Profiles",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Administrative Profiles",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Administrative Profiles",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Administrative Profiles",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Administrative Profiles",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Administrative Profiles",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Administrative Profiles",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Administrative Profiles",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Administrative Profiles",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Authorisation & Approval",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Authorisation & Approval",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Authorisation & Approval",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Authorisation & Approval",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Authorisation & Approval",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Authorisation & Approval",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Authorisation & Approval",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Authorisation & Approval",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Authorisation & Approval",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Authorisation & Approval",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Members",
+      "portal": "Authorisation & Approval",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Documents",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Documents",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Documents",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Documents",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Documents",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Documents",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Documents",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Documents",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Documents",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Documents",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Documents",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Finance",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Finance",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Finance",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Finance",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Finance",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Finance",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Finance",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Finance",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Finance",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Finance",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Finance",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Procurement",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Procurement",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Procurement",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Procurement",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Procurement",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Procurement",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Procurement",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Procurement",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Procurement",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Procurement",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Procurement",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Signature",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Signature",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Signature",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Signature",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Signature",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Signature",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Signature",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Signature",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Signature",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Signature",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Signature",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Meeting",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Meeting",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Meeting",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Meeting",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Meeting",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Meeting",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Meeting",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Meeting",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Meeting",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Meeting",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Meeting",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Grants",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Grants",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Grants",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Grants",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Grants",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Grants",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Grants",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Grants",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Grants",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Grants",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Grants",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Administrative Profiles",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Administrative Profiles",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Administrative Profiles",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Administrative Profiles",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Administrative Profiles",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Administrative Profiles",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Administrative Profiles",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Administrative Profiles",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Administrative Profiles",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Administrative Profiles",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Administrative Profiles",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Authorisation & Approval",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Authorisation & Approval",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Authorisation & Approval",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Authorisation & Approval",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Authorisation & Approval",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Authorisation & Approval",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Authorisation & Approval",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Authorisation & Approval",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Authorisation & Approval",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Authorisation & Approval",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Initiators",
+      "portal": "Authorisation & Approval",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Documents",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Documents",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Documents",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Documents",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Documents",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Documents",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Documents",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Documents",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Documents",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Documents",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Documents",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Finance",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Finance",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Finance",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Finance",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Finance",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Finance",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Finance",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Finance",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Finance",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Finance",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Finance",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Procurement",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Procurement",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Procurement",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Procurement",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Procurement",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Procurement",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Procurement",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Procurement",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Procurement",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Procurement",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Procurement",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Signature",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Signature",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Signature",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Signature",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Signature",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Signature",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Signature",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Signature",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Signature",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Signature",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Signature",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Meeting",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Meeting",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Meeting",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Meeting",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Meeting",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Meeting",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Meeting",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Meeting",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Meeting",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Meeting",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Meeting",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Grants",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Grants",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Grants",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Grants",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Grants",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Grants",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Grants",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Grants",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Grants",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Grants",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Grants",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Administrative Profiles",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Administrative Profiles",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Administrative Profiles",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Administrative Profiles",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Administrative Profiles",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Administrative Profiles",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Administrative Profiles",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Administrative Profiles",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Administrative Profiles",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Administrative Profiles",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Administrative Profiles",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Authorisation & Approval",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Authorisation & Approval",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Authorisation & Approval",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Authorisation & Approval",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Authorisation & Approval",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Authorisation & Approval",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Authorisation & Approval",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Authorisation & Approval",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Authorisation & Approval",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Authorisation & Approval",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Volunteers",
+      "portal": "Authorisation & Approval",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Documents",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Documents",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Documents",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Documents",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Documents",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Documents",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Documents",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Documents",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Documents",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Documents",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Documents",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Finance",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Finance",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Finance",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Finance",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Finance",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Finance",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Finance",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Finance",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Finance",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Finance",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Finance",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Procurement",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Procurement",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Procurement",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Procurement",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Procurement",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Procurement",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Procurement",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Procurement",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Procurement",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Procurement",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Procurement",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Signature",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Signature",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Signature",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Signature",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Signature",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Signature",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Signature",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Signature",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Signature",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Signature",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Signature",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Meeting",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Meeting",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Meeting",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Meeting",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Meeting",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Meeting",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Meeting",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Meeting",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Meeting",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Meeting",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Meeting",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Grants",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Grants",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Grants",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Grants",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Grants",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Grants",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Grants",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Grants",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Grants",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Grants",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Grants",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Administrative Profiles",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Administrative Profiles",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Administrative Profiles",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Administrative Profiles",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Administrative Profiles",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Administrative Profiles",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Administrative Profiles",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Administrative Profiles",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Administrative Profiles",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Administrative Profiles",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Administrative Profiles",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Authorisation & Approval",
+      "action": "view",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Authorisation & Approval",
+      "action": "create",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Authorisation & Approval",
+      "action": "submit",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Authorisation & Approval",
+      "action": "approve",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Authorisation & Approval",
+      "action": "reject",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Authorisation & Approval",
+      "action": "return",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Authorisation & Approval",
+      "action": "delegate",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Authorisation & Approval",
+      "action": "sign",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Authorisation & Approval",
+      "action": "stamp",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Authorisation & Approval",
+      "action": "upload",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    },
+    {
+      "role": "Unassigned",
+      "portal": "Authorisation & Approval",
+      "action": "delete",
+      "decision": "UNKNOWN",
+      "protected": true,
+      "evidence": []
+    }
+  ],
+  "summary": {
+    "roleCount": 11,
+    "portalCount": 8,
+    "actionCount": 11,
+    "cellCount": 968,
+    "unknownCount": 968,
+    "protectedUnknownCount": 968
+  }
+}
