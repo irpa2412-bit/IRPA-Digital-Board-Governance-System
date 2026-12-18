@@ -68,3 +68,19 @@ test("All Documents wildcard delegation covers every document type across author
  const separated=await resolve(rows,{portal:"FINANCE",docType:"PAYMENT_VOUCHER",context:{poStageApproverUids:["delegate"]},delegations:[delegation]});
  assert.equal(separated.some(item=>item.uid==="delegate"),false,"All Documents must not bypass purchase-order/payment separation of duties");
 });
+
+
+test("Executive Director retains additive precedence across management portals and document types",async()=>{
+ const ed=row("ed","Executive Director",{documentApprovalAvailable:false,approvalEligible:false});
+ for(const [portal,docType] of [["DOCUMENTS","GENERAL"],["DOCUMENTS","PURCHASE_ORDER"],["FINANCE","PAYMENT_VOUCHER"],["FINANCE","INVOICE"],["FINANCE","CASH_RECEIPT"],["PROCUREMENT","PURCHASE_ORDER"]]){
+  const result=await resolve([ed],{portal,docType,context:{poStageApproverUids:["ed"],financeApproverUids:["ed"],procurementInitiatorUid:"ed"}});
+  assert.ok(result.some(item=>item.uid==="ed"),portal+" / "+docType+" must preserve ED authority despite delegated-stage conflicts and legacy eligibility flags");
+ }
+});
+
+test("Executive Director self-approval remains prohibited across management portals",async()=>{
+ for(const [portal,docType] of [["DOCUMENTS","PURCHASE_ORDER"],["FINANCE","INVOICE"],["PROCUREMENT","PURCHASE_ORDER"]]){
+  const result=await resolve([row("ed","Executive Director",{documentApprovalAvailable:false,approvalEligible:false})],{portal,docType,requesterId:"ed"});
+  assert.equal(result.some(item=>item.uid==="ed"),false,portal+" / "+docType+" must reject ED self-approval");
+ }
+});
