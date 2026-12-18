@@ -82,3 +82,16 @@ test("legacy Finance and Procurement client approval attempts fail closed at Wor
  const procurementResponse=await procurement.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
  assert.equal(financeResponse.status,403);assert.equal(procurementResponse.status,403);
 });
+
+
+test("Executive Director can decide Finance management items without a delegation",async()=>{
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Approval",createdByUid:"requester"}});
+ const response=await h.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"INVOICE",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ const result=await response.json();assert.equal(response.status,200);assert.equal(result.approverUid,"ed");
+});
+
+test("Executive Director can decide Procurement management items despite delegated-stage conflicts",async()=>{
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Authorization",requestedByUid:"requester",financeApproverUid:"ed"}});
+ const response=await h.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
+ const result=await response.json();assert.equal(response.status,200);assert.equal(result.approverUid,"ed");
+});
