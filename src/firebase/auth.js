@@ -197,6 +197,14 @@ export async function loginWithGoogle(expectedEmail = "", options = {}) {
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (!credential) throw new Error("Google authentication did not return a usable credential.");
       const primaryResult = await signInWithCredential(auth, credential);
+      if (String(primaryResult.user?.email || "").trim().toLowerCase() === "irpa2412@gmail.com") {
+        try {
+          await bootstrapPrimaryAdministrator();
+          await primaryResult.user.getIdToken(true);
+        } catch (bootstrapError) {
+          console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
+        }
+      }
 
       await signOut(adminOAuthAuth);
       window.sessionStorage.removeItem("irpaExpectedGoogleAdminEmail");
@@ -221,6 +229,14 @@ export async function loginWithGoogle(expectedEmail = "", options = {}) {
   if (expected && actual !== expected) {
     await signOut(auth);
     throw new Error(`Use the designated IRPA administrator Google account: ${expected}.`);
+  }
+  if (actual === "irpa2412@gmail.com") {
+    try {
+      await bootstrapPrimaryAdministrator();
+      await result.user.getIdToken(true);
+    } catch (bootstrapError) {
+      console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
+    }
   }
   return result.user;
 }
