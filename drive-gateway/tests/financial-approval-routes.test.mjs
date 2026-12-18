@@ -25,6 +25,11 @@ test("Finance approval is performed by the Worker resolver and records grant and
  const response=await h.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"PAYMENT_VOUCHER",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.grantId,"grant-a");assert.equal(result.approverUid,"approver");assert.ok(h.writes.some(x=>x.fields.lastApproverRuleVersion?.stringValue));
 });
+test("Executive Director decides Finance management item despite another assigned approver",async()=>{
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director"),employee("approver","Director Finance & Administration")],grants:[approverGrant],record:{status:"Pending Approval",createdByUid:"requester",assignedApproverUid:"approver"}});
+ const response=await h.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"PAYMENT_VOUCHER",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ const result=await response.json();assert.equal(response.status,200);assert.equal(result.approverUid,"ed");
+});
 test("Finance initiator cannot approve their own record",async()=>{
  const h=harness({actor:"initiator",employees:[employee("ed","Executive Director"),employee("initiator","Director Finance & Administration")],grants:[{...approverGrant,employeeUid:"initiator"}],record:{status:"Pending Approval",createdByUid:"initiator"}});
  const response=await h.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"PAYMENT_VOUCHER",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
