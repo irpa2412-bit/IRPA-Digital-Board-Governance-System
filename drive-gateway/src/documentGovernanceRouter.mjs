@@ -241,7 +241,7 @@ export function createDocumentGovernanceRouter(deps){
     if(request.method!=="POST")return json(405,{ok:false,error:"Method not allowed."});
     if(action==="reject"&&!clean(body.reason))return json(400,{ok:false,error:"A rejection reason is required.",code:"REJECTION_REASON_REQUIRED"});
     const approvalRule=await assertApproverEligible({portal:"DOCUMENTS",docType:record.type,requesterId:record.requesterUid,approverId:actor.uid,deps,env});
-    if(record.assigneeUid!==actor.uid)fail(403,"Only the currently assigned eligible authorising officer may decide this request.","APPROVER_ASSIGNMENT_MISMATCH");
+    if(!edRole(actor.authorityRole)&&record.assigneeUid!==actor.uid)fail(403,"Only the currently assigned eligible authorising officer may decide this request.","APPROVER_ASSIGNMENT_MISMATCH");
     const next=decideDocumentRequest(record,{actor:{uid:actor.uid,authorityRole:actor.authorityRole},decision:action==="approve"?"APPROVED":"REJECTED",reason:body.reason||"",clock:routeClock(deps)});
     if(Array.isArray(next.audit)&&next.audit.length){const last=next.audit.length-1;next.audit[last]={...next.audit[last],approverId:actor.uid,approverRuleVersion:APPROVER_RULE_VERSION,approverAppointment:approvalRule.authorityRole};}
     await persist(store,next);return json(200,{ok:true,request:next});
