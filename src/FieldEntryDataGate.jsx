@@ -19,10 +19,7 @@ const ACTUAL_ONLY_PORTAL_HINT=/auditor|security|system settings/i;
 const portalRequiresActual=portal=>ACTUAL_ONLY_PORTAL_HINT.test(String(portal||""));
 const verificationMapKey="irpaPortalDataEntryVerifications";
 
-/* Portals that must read environment-specific storage as soon as they open (their gateway needs the
-   environment even before any data is typed). The gate still opens only once per portal. Empty this list
-   to make every portal wait for a real data-entry attempt. */
-const OPEN_ON_SELECTION=new Set(["Documents"]);
+/* Portals remain navigable before declaration. Non-meeting portals gate only real data-entry attempts. */
 const MEETING_PORTALS=new Set(["meetings","meeting centre","meeting portal","meeting room","participants","resolutions","voting","actions","decisions"]);
 
 /* Controls that never count as data entry. Add data-irpa-no-gate to any element or container to opt it out. */
@@ -180,12 +177,12 @@ export default function FieldEntryDataGate({portal}){
     }
     const record=map[currentPortal];
     if(record)applyRecord(record);
-    else if(OPEN_ON_SELECTION.has(currentPortal)){openGate(currentPortal,null);return}
     setField(null);openRef.current=false;pending.current=null;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[currentPortal]);
 
-  /* The gate opens only when the user attempts to enter data in a portal that has not been verified yet. */
+  /* Selecting Documents only opens the issuance workspace; it does not start a record read or write. Defer the environment prompt until the first field, upload, submit or issue attempt so the available forms remain discoverable before environment confirmation. */
+/* The gate opens only when the user attempts to enter data in a portal that has not been verified yet. */
   useEffect(()=>{
     const attempt=(event,el,kind)=>{
       if(replaying.current||openRef.current)return false;

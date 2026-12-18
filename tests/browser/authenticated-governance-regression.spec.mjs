@@ -563,6 +563,14 @@ async function exerciseDocumentsV2Fallback(page, scenario) {
   await signInDocumentsFixture(page);
   const moduleHeader=page.locator(".document-lifecycle-module > .panel");
   await moduleHeader.getByRole("button",{name:"Upload Document",exact:true}).click();
+  const fieldGate=page.locator("[data-irpa-field-gate]");
+  if(await fieldGate.count()){
+    await expect(fieldGate).toBeVisible();
+    await fieldGate.getByRole("radio",{name:/Documents, correspondence and files/}).check();
+    await fieldGate.getByRole("radio",{name:/Trial data/}).check();
+    await fieldGate.getByRole("button",{name:"Confirm environment and continue"}).click();
+    await expect(fieldGate).toHaveCount(0);
+  }
   await expect(page.locator(".shared-document-pathway")).toBeVisible({timeout:15000});
   const form=page.locator(".shared-document-pathway form");
   await form.locator("input").nth(0).fill("Documents pathway browser fixture");

@@ -188,10 +188,12 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
  const [moduleEnabled,setModuleEnabled]=useState(false);
+ const [environmentDeclared,setEnvironmentDeclared]=useState(()=>{try{return ["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment"))}catch{return false}});
+ useEffect(()=>{const sync=()=>{try{setEnvironmentDeclared(["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment")))}catch{setEnvironmentDeclared(false)}};window.addEventListener("irpa:data-environment-changed",sync);window.addEventListener("irpa:data-environment-left",sync);return()=>{window.removeEventListener("irpa:data-environment-changed",sync);window.removeEventListener("irpa:data-environment-left",sync)}},[]);
  useEffect(()=>{
   let active=true;
   setAuthorisers([]);setAuthorisingOfficerUid("");setGovernanceRequest(null);setAuthorisersLoading(false);
-  if(!moduleEnabled||!requiresAuthorisation)return;
+  if(!moduleEnabled||!environmentDeclared||!requiresAuthorisation)return;
   setAuthorisersLoading(true);
   listDocumentAuthorisers(type).then(result=>{
    if(!active)return;
@@ -200,14 +202,11 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   }).catch(err=>{if(active)setError(err?.message||"Eligible authorising officers could not be loaded.");})
    .finally(()=>{if(active)setAuthorisersLoading(false);});
   return()=>{active=false;};
- },[type,moduleEnabled,requiresAuthorisation]);
+ },[type,moduleEnabled,environmentDeclared,requiresAuthorisation]);
  useEffect(()=>{
   if(moduleEnabled)return;
   let active=true,attempts=0,retryTimer=null;
   const refreshModuleStatus=()=>{
-   let environment="";
-   try{environment=window.sessionStorage.getItem("irpaDataEnvironment")||""}catch{}
-   if(!environment)return;
    getDocumentIssuanceModuleStatus().then(enabled=>{if(active&&enabled)setModuleEnabled(true)}).catch(()=>{});
   };
   // Initial route loads can mount this lazy workspace just before the data
@@ -274,14 +273,14 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   finally{setGovernanceTasksLoaded(true);}
  };
  useEffect(()=>{
-  if(!moduleEnabled)return;
+  if(!moduleEnabled||!environmentDeclared)return;
   let active=true;
   listDocumentAuthorisationTasks().then(result=>{
    if(active){const tasks=result.tasks||[];setGovernanceTasks(tasks);const requested=new URLSearchParams(window.location.search).get("documentGovernanceRequest");if(requested&&tasks.some(task=>task.id===requested))setSelectedGovernanceTaskId(requested);}
   }).catch(err=>{if(active)setGovernanceTaskError(err?.message||"Authorisation tasks could not be loaded.");})
    .finally(()=>{if(active)setGovernanceTasksLoaded(true);});
   return()=>{active=false;};
- },[moduleEnabled]);
+ },[moduleEnabled,environmentDeclared]);
  const portalGovernanceTasks=governanceTasks;
  const selectedGovernanceTask=portalGovernanceTasks.find(task=>task.id===selectedGovernanceTaskId)||portalGovernanceTasks[0]||null;
  const decideGovernanceTask=async decision=>{
@@ -298,11 +297,11 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
  };
 
  useEffect(()=>{
-  if(!canViewRegister)return;
+  if(!canViewRegister||!environmentDeclared)return;
   let active=true;
   listIssuedIrpaDocumentRegister().then(result=>{if(active){setRegisterRows(result.documents||[]);setRegisterSummary(result.summary||null);setRegisterError("");}}).catch(err=>{if(active)setRegisterError(err?.message||"The Board Secretary register could not be loaded.");});
   return()=>{active=false;};
- },[canViewRegister]);
+ },[canViewRegister,environmentDeclared]);
 
  useEffect(()=>{if(availableEntries.length&&!availableEntries.some(([key])=>key===type)){const next=availableEntries[0][0];setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setPendingIssue(null);}},[activeAuthority,portal]);
  const updateType=next=>{setType(next);setValues(initialFields(IRPA_DOCUMENT_TYPES[next]));setIssued(null);setGovernanceRequest(null);setAuthorisingOfficerUid("");setMessage("");setError("");try{window.history.replaceState({},document.title,window.location.pathname+window.location.search+"#/documents/"+next.toLowerCase().replaceAll("_","-"));}catch{}};
@@ -330,11 +329,11 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee}){
   finally{setCashReceiptQueueBusy(false);}
  };
  useEffect(()=>{
-  if(!canReconcileCashReceipt)return;
+  if(!canReconcileCashReceipt||!environmentDeclared)return;
   let active=true;
   listCashReceiptReconciliationQueue().then(result=>{if(active){setCashReceiptQueue(result.documents||[]);setCashReceiptQueueError("");}}).catch(err=>{if(active)setCashReceiptQueueError(err?.message||"The Cash Receipt reconciliation queue could not be loaded.");});
   return()=>{active=false;};
- },[canReconcileCashReceipt]);
+ },[canReconcileCashReceipt,environmentDeclared]);
  const downloadCashReceiptFile=async(documentId,fileId,fallbackName,errorLabel)=>{
   try{
    if(!documentId||!fileId)throw new Error("The controlled file reference is unavailable.");
