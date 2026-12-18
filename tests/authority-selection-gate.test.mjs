@@ -88,3 +88,15 @@ test("ED authority gate uses the Gateway login-context resolver for linked Admin
   assert.ok(app.includes("resolveAuthenticatedLoginContext()"),"the authority gate must use the server-resolved Member and Employee register context");
   assert.ok(app.includes('authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[]'),"the server-returned authority records must reach the gate");
 });
+
+test("primary Administrator login uses the UID-bound Gateway profile when the direct profile lookup times out",()=>{
+  assert.ok(app.includes("const resolvedAdministrator=adminDirect?.active===true?adminDirect:"));
+  assert.ok(app.includes("(loginContext?.uid===u.uid&&loginContext?.administrator?.active===true?loginContext.administrator:null)"),"the Gateway profile must be active and bound to the current Firebase UID");
+  assert.ok(app.includes("if(resolvedAdministrator?.active===true){"),"an active server-verified primary Administrator must enter the Administrator profile branch");
+  const start=app.indexOf("if(resolvedAdministrator?.active===true){");
+  const end=app.indexOf("// The concurrent register lookup above",start);
+  const branch=app.slice(start,end);
+  assert.ok(branch.includes("resolvedAdministrator||{}"));
+  assert.ok(branch.includes("||resolvedAdministrator?.email"));
+  assert.ok(!branch.includes("adminDirect?.email"),"the branch must not discard the Gateway-resolved Administrator email");
+});
