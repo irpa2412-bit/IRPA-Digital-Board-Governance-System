@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useState}from"react";
-import{getRecords,COLLECTIONS,getGoogleDriveGatewayUrl}from"../firebase/data";
+import{getRecords,COLLECTIONS}from"../firebase/data";
+import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{auth}from"../firebase/config";
 
 const SOURCES=[
