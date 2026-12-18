@@ -7,8 +7,9 @@ const root=process.cwd();
 const app=fs.readFileSync(path.join(root,"src","App.jsx"),"utf8");
 const rules=fs.readFileSync(path.join(root,"firestore.rules"),"utf8");
 
-test("administrator portal access is not blocked where Firestore admin authority permits access",()=>{
-  assert.match(app,/const sessionAdministrator=Boolean\(admin\|\|profile\?\.authorizationType==="administrator"\)/);
+test("administrator identity is resolved from verified profile and selected administrator authority",()=>{
+  assert.match(app,/const administratorIdentityAvailable=Boolean\(admin\|\|profile\?\.authorizationType==="administrator"\)/);
+  assert.match(app,/const sessionAdministrator=administratorIdentityAvailable&&\(authorityCategories\.length<2\|\|storedAuthority==="Administrator"\)/);
   assert.match(app,/const itPortalAccess=sessionAdministrator\|\|IT_ROLES\.includes\(selectedAuthority\)\|\|supervisionViewTarget==="IT Operations";/);
   assert.match(app,/supervisoryView=\{supervisionViewTarget==="IT Operations"\}/);
   assert.match(app,/inert=\{supervisionViewTarget\?"":undefined\}/);
@@ -17,9 +18,9 @@ test("administrator portal access is not blocked where Firestore admin authority
   assert.match(app,/active==="Procurement"&&\(procurementPortalAccess\?<ProcurementPortal/);
 });
 
-test("prescribed Firestore administrator boundary remains the server-side authority",()=>{
-  assert.match(rules,/function admin\(\)\{return primaryAdmin\(\)\|\|/);
-  assert.match(rules,/function researchAuthority\(\)\{return admin\(\)\|\|/);
-  assert.match(rules,/function researchToolAllowed\(tool,studyId,uid\)\{return admin\(\)\|\|/);
-  assert.match(rules,/function researchPortalReviewer\(portal\)\{\s*return admin\(\)\|\|/);
+test("Firestore administrator and research-authority boundaries remain distinct and server enforced",()=>{
+  assert.match(rules,/function admin\(\)\{return primaryAdmin\(\)\|\|\(adminProfileExists\(\)&&/);
+  assert.match(rules,/function researchAuthority\(\)\{return signedIn\(\)&&researchAuthorityRecordActive\(request\.auth\.uid\);\}/);
+  assert.match(rules,/function researchToolAllowed\(tool,studyId,uid\)\{return researchAuthority\(\)&&/);
+  assert.match(rules,/function researchPortalReviewer\(portal\)\{[\s\S]*portal=="Finance Portfolio" && anyInstitutionalRole\(\["Executive Director"/);
 });

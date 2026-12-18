@@ -66,7 +66,7 @@ test("Worker-provided Procurement approver list is sourced from shared resolver"
  const grant={...approverGrant,portal:"PROCUREMENT",docTypes:["PURCHASE_ORDER"]};
  const h=harness({employees:[employee("ed","Executive Director"),employee("approver","Director Internal Oversight")],grants:[grant]});
  const response=await h.route(req("/api/procurement/po/approvers",null,"GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approvers");
- const result=await response.json();assert.equal(response.status,200);assert.equal(result.approvers[0].uid,"approver");
+ const result=await response.json();assert.equal(response.status,200);assert.equal(result.approvers[0].uid,"ed");assert.equal(result.approvers[0].isPrimaryAuthorizer,true);assert.ok(result.approvers.some(item=>item.uid==="approver"));
 });
 
 test("Procurement PO initiator cannot approve the linked Finance payment",async()=>{
