@@ -9,6 +9,7 @@ const documentWorkspace = await readFile(new URL("../src/pages/DocumentLifecycle
 
 test("Documents portal navigation does not open the environment gate before data entry", () => {
   assert.doesNotMatch(gate, /OPEN_ON_SELECTION/);
+  assert.match(gate, /Selecting Documents only opens the issuance workspace/);
   assert.match(gate, /The gate opens only when the user attempts to enter data/);
   assert.match(gate, /if\(isVerified\(name\)\)return false/);
 });
