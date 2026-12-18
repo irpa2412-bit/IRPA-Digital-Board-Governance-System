@@ -50,7 +50,7 @@ test("assigned officer retains existing role guard while ED may decide any assig
  assert.equal(decideDocumentRequest(r,{actor:ed,decision:"APPROVED",clock}).status,"APPROVED");
  const assignedToDirector=assignDocumentRequest(requested(),{actor:requester,assignee:director,clock});
  assert.equal(decideDocumentRequest(assignedToDirector,{actor:ed,decision:"APPROVED",clock}).status,"APPROVED");
- assert.throws(()=>decideDocumentRequest(assignedToDirector,{actor:director,decision:"APPROVED",clock}),{code:"DOCUMENT_TASK_FORBIDDEN"});
+ assert.throws(()=>decideDocumentRequest(assignedToDirector,{actor:{uid:"director-3",authorityRole:"Director Livestock"},decision:"APPROVED",clock}),{code:"DOCUMENT_TASK_FORBIDDEN"});
 });
 
 test("approval by a user other than the persisted assignee cannot authorise issue",()=>{
