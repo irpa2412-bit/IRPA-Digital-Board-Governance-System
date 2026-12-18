@@ -94,6 +94,19 @@ test("selected Executive Director receives the initiator request and the approve
 });
 
 
+test("Executive Director rejection is reflected in the initiator request history after reload",async()=>{
+ const x=setup();
+ await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"ed-1"});
+ assert.equal(created.status,201);
+ const rejected=await x.call("/api/document-governance/requests/"+created.body.request.id+"/reject","ed-1","Executive Director","POST",{reason:"Supporting evidence is incomplete."});
+ assert.equal(rejected.status,200);
+ assert.equal(rejected.body.request.status,"REJECTED");
+ const refreshed=await x.call("/api/document-governance/my-requests","employee-1","Programme Officer");
+ assert.equal(refreshed.status,200);
+ assert.equal(refreshed.body.requests[0].status,"REJECTED");
+ assert.equal(refreshed.body.requests[0].decisionReason,"Supporting evidence is incomplete.");
+});
 test("initiator-selected Executive Director receives the request in the ED task inbox",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
  const authorisers=await x.call("/api/document-governance/authorisers?documentType=PAYMENT_VOUCHER","employee-1","Programme Officer");
