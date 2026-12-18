@@ -19,12 +19,12 @@ on:
   workflow_dispatch:
     inputs:
       RUN_FULL_SUITE:
-        description: 'Explicitly acknowledge the legacy 13-type production suite (disabled by default)'
+        description: 'Explicitly authorize the full 14-document production E2E suite (disabled by default)'
         required: true
         type: choice
         options:
           - NO
-          - RUN FULL 13-TYPE SUITE
+          - RUN FULL 14-TYPE SUITE
         default: NO
 
 permissions:
@@ -59,7 +59,7 @@ jobs:
           echo "Documents production E2E source syntax and stray-identifier guard verified; no live production fixture or data was touched."
 
   production-e2e:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.RUN_FULL_SUITE == 'RUN FULL 13-TYPE SUITE' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.RUN_FULL_SUITE == 'RUN FULL 14-TYPE SUITE' }}
     name: Verify 14 document types and ED stamp lifecycle in production
     runs-on: ubuntu-24.04
     environment: production
