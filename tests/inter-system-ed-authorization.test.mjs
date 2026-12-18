@@ -13,7 +13,7 @@ const firestoreRules=read("firestore.rules");
 test("Employee Register resolver marks the sitting ED as primary and returns ED first",()=>{
  assert.match(resolver,/isPrimaryAuthorizer:isExecutiveDirector/);
  assert.match(resolver,/Number\(b\.isPrimaryAuthorizer\)-Number\(a\.isPrimaryAuthorizer\)/);
- assert.match(resolver,/ED management authority is additive/);
+ assert.match(resolver,/ED authority is additive/);
 });
 
 test("Documents authoriser discovery uses the shared resolver for ED-first routing",()=>{
@@ -23,7 +23,7 @@ test("Documents authoriser discovery uses the shared resolver for ED-first routi
 
 test("Finance and Procurement task inboxes include every currently eligible ED task",()=>{
  assert.match(financial,/if\(candidates\.some\(x=>x\.uid===uid\)\)tasks\.push/);
- assert.match(financial,/if\(decision==="assign"\?clean\(body\.approverUid\):uid/);
+ assert.match(financial,/const targetUid=decision==="assign"\?clean\(body\.approverUid\):uid/);
  assert.match(financial,/const isExecutiveDirector=clean\(eligible\.authorityRole\)/);
 });
 
