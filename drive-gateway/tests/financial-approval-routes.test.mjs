@@ -35,6 +35,21 @@ test("Finance initiator cannot approve their own record",async()=>{
  const response=await h.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"PAYMENT_VOUCHER",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
  assert.equal(response.status,403);
 });
+test("Executive Director decides Procurement PO management item despite recorded Finance approver conflict",async()=>{
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director"),employee("approver","Director Internal Oversight")],record:{status:"Pending Authorization",requestedByUid:"requester",financeApproverUid:"ed"}});
+ const response=await h.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
+ const result=await response.json();assert.equal(response.status,200);assert.equal(result.approverUid,"ed");assert.equal(result.status,"PO Generation");
+});
+test("Board Secretary is rejected by Finance management approval resolver",async()=>{
+ const h=harness({actor:"board",employees:[employee("board","Board Secretary"),employee("ed","Executive Director")],record:{status:"Pending Approval",createdByUid:"requester"}});
+ const response=await h.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"PAYMENT_VOUCHER",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ assert.equal(response.status,403);
+});
+test("non-ED Finance approver remains restricted to the assigned officer",async()=>{
+ const h=harness({actor:"approver",employees:[employee("ed","Executive Director"),employee("approver","Director Finance & Administration")],grants:[approverGrant],record:{status:"Pending Approval",createdByUid:"requester",assignedApproverUid:"another-officer"}});
+ const response=await h.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"PAYMENT_VOUCHER",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ const result=await response.json();assert.equal(response.status,403);assert.equal(result.code,"ASSIGNED_APPROVER_REQUIRED");
+});
 test("Procurement PO approver cannot be a recorded Finance approver for the same PO",async()=>{
  const grant={...approverGrant,employeeUid:"approver",portal:"PROCUREMENT",docTypes:["PURCHASE_ORDER"]};
  const h=harness({employees:[employee("ed","Executive Director"),employee("approver","Director Internal Oversight")],grants:[grant],record:{status:"Pending Authorization",requestedByUid:"requester",financeApproverUid:"approver"}});
