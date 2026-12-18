@@ -41,6 +41,12 @@ function append(record,actor,action,details,clock){
   const item=event(record,actor.uid,action,details,clock);
   return {...record,audit:[...(record.audit||[]),item],updatedAt:item.createdAt};
 }
+export function documentGovernanceRequiredForIssue(env,type,initiatorAuthority={}){
+  const tier=documentGovernanceTier(type);
+  return (String(env?.DOCUMENT_GOVERNANCE_ENFORCED||"").toLowerCase()==="true"||initiatorAuthority?.allowed===true)
+    &&(tier==="tier1"||tier==="tier2")
+    &&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type);
+}
 export function employeeCanRequest(profile,type){
   return Boolean(profile?.active!==false&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)&&profile?.documentRequestRights?.[type]===true&&documentGovernanceTier(type)&&documentGovernanceTier(type)!=="readOnly");
 }
