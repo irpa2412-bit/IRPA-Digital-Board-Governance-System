@@ -1039,10 +1039,13 @@ useEffect(()=>{
           if(!disposed)setInvitationSessionState(null);
         }
       }
-      const configuredGatewayAuthority=IRPA_GATEWAY_CONNECTED?Boolean(tokenResult?.claims?.admin===true)||
+      // A connected Gateway is authoritative when it returns roles, but a transient or incomplete
+      // login-context response must not erase independently verified active register records.
+      // Keep the direct Member/Employee/Auditor/Admin checks in both modes; they grant no new role.
+      const configuredGatewayAuthority=Boolean(tokenResult?.claims?.admin===true)||
         (Array.isArray(tokenRoles)&&tokenRoles.length>0)||
-        (Array.isArray(loginContext?.roles)&&loginContext.roles.length>0):Boolean(tokenResult?.claims?.admin===true)||
-        (Array.isArray(tokenRoles)&&tokenRoles.length>0)||memberAuthorized||employeeAuthorized||auditorAuthorized||administratorAuthorized;
+        (Array.isArray(loginContext?.roles)&&loginContext.roles.length>0)||
+        memberAuthorized||employeeAuthorized||auditorAuthorized||administratorAuthorized;
       if(!configuredGatewayAuthority){
         // Authentication is complete. Gateway authority is an access-capacity concern,
         // not a login blocker. Keep the authenticated session in the non-sensitive
