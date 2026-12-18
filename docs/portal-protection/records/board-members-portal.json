@@ -115,14 +115,6 @@
       "prNumber": null
     },
     {
-      "at": "2026-12-18T05:40:52.518Z",
-      "expiresAt": "2026-12-21T05:40:52.518Z",
-      "actor": "irpa2412-bit",
-      "quotedApproval": "RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1363",
-      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1363#issuecomment-7831483195",
-      "command": "renew",
-      "reason": "I am authorizing the extension of 72 more hours for PR #1363",
-
       "at": "2026-12-17T20:26:41.745Z",
       "expiresAt": "2026-12-20T20:26:41.745Z",
       "actor": "irpa2412-bit",
@@ -159,7 +151,7 @@
     "affectedPortals": [
       "Board Members Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Owner-authorised archive inbox extension: src/components/DocumentRetrievalAccessPoint.jsx; no portal authority or record policy changes. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.",
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Owner-authorised archive inbox extension: src/components/DocumentRetrievalAccessPoint.jsx; no portal authority or record policy changes. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes. This PR uses a Board Members Portal page-level integration and a dedicated read-only ED profile component; no other portal source is modified.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -172,7 +164,8 @@
       "src/firebase/authorizationWorkflow.js",
       "src/firebase/workflowLinks.js",
       "src/components/SharedDocumentUpload.jsx",
-      "src/components/DocumentRetrievalAccessPoint.jsx"
+      "src/components/DocumentRetrievalAccessPoint.jsx",
+      "src/components/ExecutiveDirectorSupervisionLink.jsx"
     ],
     "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.",
     "prohibitedChanges": [
