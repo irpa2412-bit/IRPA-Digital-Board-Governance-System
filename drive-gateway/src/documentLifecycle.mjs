@@ -1,7 +1,7 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
 import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType, purchaseOrderReleaseAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
-import { assertDocumentIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
+import { assertDocumentIssueAllowed, markDocumentRequestIssued, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
 import { canInitiate } from "./employeeRegisterApproverResolver.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -269,13 +269,13 @@ export function createDocumentLifecycleRouter(deps) {
       }
       if(type==="DOCUMENT_REGISTER"||spec.registration===false)return deps.json({ok:false,error:"The Document Register is a read-only register, not an issuable document type.",code:"DOCUMENT_REGISTER_NOT_ISSUABLE"},400,deps.corsHeaders(request));
       let governanceRequest=null;
-      if(env.DOCUMENT_GOVERNANCE_ENFORCED==="true"&&["tier1","tier2"].includes(IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type])&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)){
+      if(documentGovernanceRequiredForIssue(env,type,initiatorAuthority)){
         const requestId=clean(data.requestId);
-        if(!requestId)return deps.json({ok:false,error:"A separately approved document request is required before Tier 1 or Tier 2 issue.",code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},409,deps.corsHeaders(request));
+        if(!requestId)return deps.json({ok:false,error:"DOCUMENT_REQUEST_APPROVAL_REQUIRED: "+identity.authorityRole+" profile "+identity.uid+" must have an approved Tier 1 or Tier 2 request before issue.",code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},409,deps.corsHeaders(request));
         const governanceStore=createCloudflareGovernanceStore(env);
         governanceRequest=await governanceStore.get("documentGovernanceRequests",requestId);
-        if(!governanceRequest||governanceRequest.requesterUid!==identity.uid)return deps.json({ok:false,error:"The approved request does not belong to the issuing requester.",code:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED"},403,deps.corsHeaders(request));
-        try{assertDocumentIssueAllowed(type,governanceRequest);}catch(error){return deps.json({ok:false,error:error.message,code:error.code||"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},Number(error.status)||409,deps.corsHeaders(request));}
+        if(!governanceRequest||governanceRequest.requesterUid!==identity.uid)return deps.json({ok:false,error:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED: "+identity.authorityRole+" profile "+identity.uid+" may issue only its own approved request.",code:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED"},403,deps.corsHeaders(request));
+        try{assertDocumentIssueAllowed(type,governanceRequest);}catch(error){const code=error.code||"DOCUMENT_REQUEST_APPROVAL_REQUIRED";return deps.json({ok:false,error:code+": "+identity.authorityRole+" profile "+identity.uid+": "+error.message,code},Number(error.status)||409,deps.corsHeaders(request));}
       }
 
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
@@ -297,7 +297,7 @@ export function createDocumentLifecycleRouter(deps) {
           const approvedValue=governanceRequest.details?.[key];
           const submittedValue=fields[key];
           const normalise=value=>Array.isArray(value)?value.map(item=>String(item).trim()).join("\\n"):String(value??"").trim();
-          if(normalise(approvedValue)!==normalise(submittedValue))return deps.json({ok:false,error:"The submitted document fields differ from the authorisation request. Create a new request for changed details.",code:"DOCUMENT_REQUEST_DETAILS_MISMATCH"},409,deps.corsHeaders(request));
+          if(normalise(approvedValue)!==normalise(submittedValue))return deps.json({ok:false,error:"DOCUMENT_REQUEST_DETAILS_MISMATCH: "+identity.authorityRole+" profile "+identity.uid+" submitted fields differ from the approved request. Create a new request for changed details.",code:"DOCUMENT_REQUEST_DETAILS_MISMATCH"},409,deps.corsHeaders(request));
         }
       }
       if(initiatorAuthority.allowed){fields.initiatorUid=identity.uid;fields.initiatorGrantId=initiatorAuthority.grantId||null;fields.initiatorRuleVersion=initiatorAuthority.ruleVersion;fields.initiatorDocType=type;fields.initiatorPortal=portal;fields.initiatorAuthorizedAt=nowIso();}
