@@ -100,3 +100,15 @@ test("primary Administrator login uses the UID-bound Gateway profile when the di
   assert.ok(branch.includes("||resolvedAdministrator?.email"));
   assert.ok(!branch.includes("adminDirect?.email"),"the branch must not discard the Gateway-resolved Administrator email");
 });
+
+test("verified active Member and Employee register records remain an authority fallback when Gateway roles are empty", () => {
+  const start = app.indexOf("const configuredGatewayAuthority=");
+  const end = app.indexOf("if(!configuredGatewayAuthority)", start);
+  assert.ok(start >= 0 && end > start, "the login authority decision must be present");
+  const decision = app.slice(start, end);
+  assert.ok(decision.includes("memberAuthorized"), "active Member register records must remain eligible when Gateway role data is incomplete");
+  assert.ok(decision.includes("employeeAuthorized"), "active Employee register records must remain eligible when Gateway role data is incomplete");
+  assert.ok(decision.includes("auditorAuthorized"), "active Auditor register records must remain eligible when Gateway role data is incomplete");
+  assert.ok(decision.includes("administratorAuthorized"), "active Administrator profiles must remain eligible when Gateway role data is incomplete");
+  assert.ok(!decision.includes("IRPA_GATEWAY_CONNECTED?"), "the connected-Gateway branch must not discard verified register fallback");
+});
