@@ -35,6 +35,8 @@ guardTest("staging keeps its dedicated KV namespace and rejects the production n
 guardTest("workflow-only guard maintenance requires its paired regression test", () => {
   assert.match(guard, /const guardOnlyWorkflowRepair = changed\.includes\("\.github\/workflows\/meeting-portal-fixture-browser\.yml"\)/);
   assert.match(guard, /changed\.includes\("tests\/meeting-isolation-guard\.test\.mjs"\)/);
+  assert.match(guard, /const guardScriptMaintenance = changed\.includes\("scripts\/meeting-portal-fixture-isolation-guard\.sh"\)/);
+  assert.match(guard, /!guardScriptMaintenance/);
   assert.match(guard, /!guardOnlyWorkflowRepair/);
 });
 
