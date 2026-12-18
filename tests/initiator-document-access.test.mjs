@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {filterInitiatorDocumentEntries} from "../src/documents/initiatorDocumentAccess.mjs";
+import {filterInitiatorDocumentEntries,mergeInitiatorDocumentEntries} from "../src/documents/initiatorDocumentAccess.mjs";
 
 const entries = [
   ["INVOICE", {portal:"Finance Portfolio", registration:true}],
@@ -25,5 +25,14 @@ test("All Documents scope excludes the read-only Document Register", () => {
   assert.deepEqual(
     filterInitiatorDocumentEntries(entries, ["*"]),
     [entries[0], entries[1], entries[2]]
+  );
+});
+
+test("assigned INITIATOR forms are added without removing existing role-based forms", () => {
+  const existingRoleEntries = [entries[0]];
+  const assignedEntries = [entries[0], entries[2]];
+  assert.deepEqual(
+    mergeInitiatorDocumentEntries(existingRoleEntries, assignedEntries),
+    [entries[0], entries[2]]
   );
 });
