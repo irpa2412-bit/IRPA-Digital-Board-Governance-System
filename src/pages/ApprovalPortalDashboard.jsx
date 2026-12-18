@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState}from"react";
 import{getRecords,COLLECTIONS,getGoogleDriveGatewayUrl}from"../firebase/data";
-import{auth,getIdToken}from"../firebase/auth";
+import{auth}from"../firebase/config";
 
 const SOURCES=[
  {portal:"Documents",collection:COLLECTIONS.authorizationRequests},
@@ -32,7 +32,7 @@ export default function ApprovalPortalDashboard(){
    try{
     const currentUser=auth.currentUser;
     if(!currentUser)throw new Error("Sign in with the active Executive Director authority to view delegation records.");
-    const token=await getIdToken(currentUser);
+    const token=await currentUser.getIdToken();
     let sessionId="";try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
     const response=await fetch(getGoogleDriveGatewayUrl()+"/api/admin-profile/approver-authorisations",{method:"GET",headers:{Authorization:"Bearer "+token,...(sessionId?{"x-irpa-access-session":sessionId}:{})}});
     const result=await response.json().catch(()=>({}));
