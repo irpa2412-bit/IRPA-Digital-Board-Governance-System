@@ -28,6 +28,11 @@ test("All Documents scope excludes the read-only Document Register", () => {
   );
 });
 
+test("assigned Administrative Profile duties remain available when the INITIATOR grant response is empty", () => {
+  const assignedDutyEntries = [entries[0], entries[1]];
+  assert.deepEqual(mergeInitiatorDocumentEntries(assignedDutyEntries, filterInitiatorDocumentEntries(entries, [])), assignedDutyEntries);
+});
+
 test("assigned INITIATOR forms are added without removing existing role-based forms", () => {
   const existingRoleEntries = [entries[0]];
   const assignedEntries = [entries[0], entries[2]];
