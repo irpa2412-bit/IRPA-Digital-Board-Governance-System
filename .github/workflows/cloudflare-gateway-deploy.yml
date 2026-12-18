@@ -331,7 +331,7 @@ jobs:
           workingDirectory: drive-gateway
           command: >-
             deploy --keep-vars --var GIT_SHA:${{ github.sha }} --var ESIGN_MODULE_ENABLED:true
-            --var ELECTRONIC_STAMP_MODULE_ENABLED:false --var CLOUDFLARE_AUTH_FUNCTIONS_ENABLED:true --var IRPA_PRODUCTION_CUTOVER:true
+            --var ELECTRONIC_STAMP_MODULE_ENABLED:false --var DOCUMENT_GOVERNANCE_ENFORCED:false --var CLOUDFLARE_AUTH_FUNCTIONS_ENABLED:true --var IRPA_PRODUCTION_CUTOVER:true
             --var IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:${{ steps.pathway.outputs.documents_v2 }} --var IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:${{ steps.pathway.outputs.all_users }} --var IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:${{ steps.pathway.outputs.canary_uids }}
 
       - name: Record production Worker deployment ID and version
