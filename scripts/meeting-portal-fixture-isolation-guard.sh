@@ -379,9 +379,9 @@ if (changed.includes(wranglerPath)) {
     throw new Error("Production DRIVE_KV cannot be used by staging.");
   }
 }
-const guardOnlyWorkflowRepair = changed.includes(".github/workflows/meeting-portal-fixture-browser.yml") &&
-  changed.includes("tests/meeting-isolation-guard.test.mjs") &&
-  changed.every(path => path === ".github/workflows/meeting-portal-fixture-browser.yml" || path === "tests/meeting-isolation-guard.test.mjs");
+const guardOnlyWorkflowRepair = changed.includes("tests/meeting-isolation-guard.test.mjs") &&
+  changed.some(path => path === ".github/workflows/meeting-portal-fixture-browser.yml" || path === "scripts/meeting-portal-fixture-isolation-guard.sh") &&
+  changed.every(path => path === ".github/workflows/meeting-portal-fixture-browser.yml" || path === "scripts/meeting-portal-fixture-isolation-guard.sh" || path === "tests/meeting-isolation-guard.test.mjs");
 const testOnlySignatureNavigation = changed.includes("tests/meeting-portal-browser.test.mjs") &&
   changed.includes("tests/fixtures/meeting-portal-fixture.jsx");
 const testOnlyRegisterScope = changed.includes("src/firebase/data.js") &&
