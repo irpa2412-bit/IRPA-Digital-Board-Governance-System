@@ -16,3 +16,15 @@ export function filterInitiatorDocumentEntries(entries, allowedDocumentTypes) {
     (scope.has("*") || scope.has(type))
   );
 }
+
+/**
+ * Preserve an employee's existing role-based document entries while adding
+ * only the additional types covered by their active INITIATOR grant.
+ */
+export function mergeInitiatorDocumentEntries(roleEntries, initiatorEntries) {
+  const merged = new Map();
+  for (const entry of [...roleEntries, ...initiatorEntries]) {
+    if (Array.isArray(entry) && entry.length >= 2) merged.set(entry[0], entry);
+  }
+  return [...merged.values()];
+}
