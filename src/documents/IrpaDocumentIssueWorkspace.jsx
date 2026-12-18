@@ -190,6 +190,10 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const governanceFieldsLocked=requiresAuthorisation&&Boolean(governanceRequest&&governanceRequest.status!=="REJECTED");
 
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
+ const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
+ const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
+ const [moduleEnabled,setModuleEnabled]=useState(false);
+ const [environmentDeclared,setEnvironmentDeclared]=useState(()=>{try{return ["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment"))}catch{return false}});
  useEffect(()=>{
   if(!moduleEnabled||!environmentDeclared||!requiresAuthorisation||!type)return;
   let active=true;
@@ -205,10 +209,6 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   }).catch(err=>{if(active)setError(err?.message||"Your document authorisation status could not be restored.");});
   return()=>{active=false;};
  },[moduleEnabled,environmentDeclared,type,requiresAuthorisation]);
- const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
- const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
- const [moduleEnabled,setModuleEnabled]=useState(false);
- const [environmentDeclared,setEnvironmentDeclared]=useState(()=>{try{return ["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment"))}catch{return false}});
  useEffect(()=>{const sync=()=>{try{setEnvironmentDeclared(["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment")))}catch{setEnvironmentDeclared(false)}};window.addEventListener("irpa:data-environment-changed",sync);window.addEventListener("irpa:data-environment-left",sync);return()=>{window.removeEventListener("irpa:data-environment-changed",sync);window.removeEventListener("irpa:data-environment-left",sync)}},[]);
  useEffect(()=>{
   let active=true;
