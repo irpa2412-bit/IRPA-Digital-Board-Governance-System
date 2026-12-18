@@ -161,7 +161,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await form.getByRole("button", { name: "Submit for authorisation" }).click();
   await expect(page.getByText(/ASSIGNED/)).toBeVisible();
   await form.getByRole("button", { name: "Refresh authorisation status" }).click();
-  await expect(page.getByText(/APPROVED/)).toBeVisible();
+  await expect(page.getByText("Authorisation status refreshed: APPROVED.", { exact: true })).toBeVisible();
   const invoiceDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue approved document" }).click();
   await invoiceDownload;
