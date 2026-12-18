@@ -7,11 +7,8 @@ import{COLLECTIONS,getRecords}from"../firebase/data";
 import{createProcurementVendor,createProcurementRequest,uploadProcurementQuotation,getMyProcurementRequests,registerProcurementPR,reviewProcurementRequest,authorizeProcurementRequest,generateProcurementPO,uploadProcurementEvidence,verifyProcurementEvidence,sendProcurementToFinance,PROCUREMENT_STAGES,PROCUREMENT_METHODS,procurementMethodConfig,procurementTeamRole,procurementApproverRole,PROCUREMENT_DEPARTMENTS,PROCUREMENT_UNITS_BY_DEPARTMENT,PROCUREMENT_GOODS_SERVICES,PROCUREMENT_PERFORMANCE_CRITERIA,PROCUREMENT_BLACKLIST_THRESHOLD,submitVendorPerformanceScore,refreshVendorRestriction}from"../firebase/procurement";
 
 function Field({label,name,value,onChange,type="text",wide=false,required=false,children}){return <label className={wide?"form-field form-field-wide":"form-field"}>{label}{children||<input name={name} value={value??""} type={type} onChange={onChange} required={required}/>}</label>}
-feature/approval-portal-finance-remount
-export default function ProcurementPortal({profile,view="full"}){
 
-export default function ProcurementPortal({profile,initiatorOnly=false}){
-main
+export default function ProcurementPortal({profile,initiatorOnly=false,view="full"}){
  const role=profile?.role||"",uid=auth.currentUser?.uid||"",team=procurementTeamRole(role)||(profile?.department==="Finance & Administration"&&profile?.unit==="Procurement Unit")||profile?.authorizationType==="administrator"||role==="Administrator",approver=procurementApproverRole(role);const restrictedUploadPermission=Array.isArray(profile?.specialPermissions)&&profile.specialPermissions.includes("RESTRICTED_DOCUMENT_UPLOAD")||Array.isArray(profile?.permissions)&&profile.permissions.includes("RESTRICTED_DOCUMENT_UPLOAD");
  const[vendors,setVendors]=useState([]),[requests,setRequests]=useState([]),[directors,setDirectors]=useState([]),[blacklist,setBlacklist]=useState([]),[historicalScores,setHistoricalScores]=useState([]),[selected,setSelected]=useState(null),[activeChainStage,setActiveChainStage]=useState(null),[registeredVendor,setRegisteredVendor]=useState(null),[files,setFiles]=useState([null,null,null]),[scoreVendorId,setScoreVendorId]=useState(""),[controlView,setControlView]=useState(""),[scoreYear,setScoreYear]=useState(new Date().getFullYear()),[scores,setScores]=useState({}),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState("");
  const[vf,setVf]=useState({name:"",serviceType:"",serviceTypeOther:"",contactName:"",phone:"",email:"",address:"",businessLocation:"",registrationNumber:"",taxNumber:"",bankName:"",bankBranch:"",bankAccountName:"",bankAccountNumber:"",bankAddress:"",swiftCode:""});
@@ -48,7 +45,6 @@ main
   if(record){setFiles(Array(Number(record.quotationRequiredCount||procurementMethodConfig(record.procurementMethod).defaultEntries)).fill(null));setSelected(record);setTimeout(()=>document.getElementById("procurement-current-stage")?.scrollIntoView({behavior:"smooth",block:"start"}),0)}
   else {setSelected(null);setTimeout(()=>document.getElementById("procurement-stage-workspace")?.scrollIntoView({behavior:"smooth",block:"start"}),0)}
  }
- feature/approval-portal-finance-remount
  if(view==="approvals")return <div className="page procurement-approvals-view">
  <section className="welcome-panel"><div><span className="eyebrow">PROCUREMENT · EXISTING APPROVAL ACTIONS</span><h1>Procurement Approvals</h1><p>Existing Procurement Team review and Purchase Order authorisation handlers, retaining the origin portal role checks and Worker-side approval resolver.</p></div><div className="identity-card"><span>Access</span><strong>{team?"PROCUREMENT TEAM":approver?"AUTHORIZING OFFICER":directors.some(d=>d.uid===uid)?"EXECUTIVE / AUTHORISED DIRECTOR":"READ ONLY"}</strong></div></section>
  {message&&<div className="success-message action-feedback" role="status">{message}</div>}{error&&<div className="error-message action-feedback" role="alert">{error}</div>}
@@ -64,7 +60,6 @@ main
  </div>;
 
  if(initiatorOnly)return <div className="page procurement-portal initiator-only"><IrpaDocumentIssueWorkspace portal="Procurement Portal" profile={profile}/></div>;
- main
  return <div className="page"><IrpaDocumentIssueWorkspace portal="Procurement Portal" profile={profile}/><ControlledDocumentUpload purpose="Procurement — Controlled Document Upload" allowRestrictedUpload={restrictedUploadPermission} onUploaded={doc=>setMessage(`Document ${doc.reference||doc.title||""} uploaded and routed successfully.`)}/>
  <section className="welcome-panel"><div><span className="eyebrow">PROCUREMENT CONTROL CENTRE</span><h1>Procurement Portal</h1><p>Locked workflow: initiation → three quotations → PR → Procurement Team review → Accounting Officer authorization → PO → delivery note → invoice → Finance.</p></div><div className="identity-card"><span>Access</span><strong>{team?"PROCUREMENT TEAM":approver?"AUTHORIZING OFFICER":"REQUESTER"}</strong></div></section>
 
