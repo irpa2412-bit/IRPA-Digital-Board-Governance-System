@@ -30,6 +30,7 @@ export async function verifyHealth({
       attemptReported = true;
       if (health?.ok !== true) throw new Error("Health response did not report ok:true.");
       if (health?.storageProvider !== "Google Drive") throw new Error("Health response storage provider mismatch.");
+      if (health?.documentIssuanceModuleEnabled !== true) throw new Error("Document issuance module must remain enabled for this production release.");
       if (health?.documentPathwayV2Enabled !== false) throw new Error("Document V2 must remain disabled for this production release.");
       if (health?.documentPathwayV2Mode !== "disabled") throw new Error("Document V2 mode must be exactly disabled.");
       if (health?.documentPathwayV2CanaryCount !== 0) throw new Error("Document V2 canary UID count must be zero in disabled mode.");
