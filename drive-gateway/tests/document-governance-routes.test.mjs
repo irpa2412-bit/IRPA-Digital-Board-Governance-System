@@ -27,11 +27,14 @@ function setup(){
   "director-1":{uid:"director-1",role:"Director Internal Oversight",position:"Director Internal Oversight",appointmentStartDate:"2025-01-01",seniorityRank:1,status:"Active",emailAddress:"director1@irpa.or.tz"},
   "director-2":{uid:"director-2",role:"Director Finance & Administration",position:"Director Finance & Administration",appointmentStartDate:"2025-01-01",seniorityRank:3,status:"Active",emailAddress:"director2@irpa.or.tz"},
   "appeal-1":{role:"Programme Officer",status:"Active",emailAddress:"appeal@irpa.or.tz",documentGovernanceAuthoriser:true},
-  "ed-1":{uid:"ed-1",role:"Executive Director",position:"Executive Director",appointmentStartDate:"2025-01-01",seniorityRank:2,status:"Active",emailAddress:"ed@irpa.or.tz"}
+  "ed-1":{uid:"ed-1",role:"Executive Director",position:"Executive Director",appointmentStartDate:"2025-01-01",seniorityRank:2,status:"Active",emailAddress:"ed@irpa.or.tz"},
+  "employee-1":{uid:"employee-1",role:"Programme Officer",position:"Programme Officer",appointmentStartDate:"2025-01-01",status:"Active",emailAddress:"employee1@irpa.or.tz"},
+  "unauthorised-1":{uid:"unauthorised-1",role:"Programme Officer",position:"Programme Officer",appointmentStartDate:"2025-01-01",status:"Active",emailAddress:"unauthorised@irpa.or.tz"}
  };
  const delegations=[
   {id:"delegate-director-1",employeeUid:"director-1",edUid:"ed-1",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:true},
-  {id:"delegate-director-2",employeeUid:"director-2",edUid:"ed-1",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:false}
+  {id:"delegate-director-2",employeeUid:"director-2",edUid:"ed-1",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:false},
+  {id:"initiator-employee-1",employeeUid:"employee-1",edUid:"ed-1",grantType:"INITIATOR",status:"ACTIVE",portal:"DOCUMENTS",docTypes:["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"}
  ];
  const adminProfiles={
   "director-1":{recordType:"EMPLOYEE",subjectUid:"director-1",institutionalDesignation:"Director Internal Oversight",status:"Active",seniorityRank:"1",documentApprovalAvailable:true},
@@ -137,8 +140,33 @@ test("rejection requires reason; reminders and emergency appeals are persisted a
  const timeline=await x.call("/api/document-governance/requests/"+id+"/timeline","employee-2","Programme Officer");
  assert.deepEqual(timeline.body.request.audit.slice(-2).map(e=>e.action),["REMINDER_SENT","EMERGENCY_APPEAL"]);
 });
+test("Employee Register INITIATOR delegation authorises requests and denial names the rule and profile",async()=>{
+ const x=setup();
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"ed-1"});
+ assert.equal(created.status,201);
+ assert.equal(created.body.request.assigneeUid,"ed-1");
+ assert.equal(created.body.request.status,"ASSIGNED");
+ const denied=await x.call("/api/document-governance/requests","unauthorised-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"ed-1"});
+ assert.equal(denied.status,403);
+ assert.equal(denied.body.code,"ACTIVE_INITIATOR_GRANT_REQUIRED");
+ assert.match(denied.body.error,/Programme Officer profile unauthorised-1/);
+ assert.match(denied.body.error,/ACTIVE_INITIATOR_GRANT_REQUIRED/);
+});
+test("INVOICE and Cash Receipt are requestable and issuable only after approval when governance is enforced",async()=>{
+ const x=setup();x.env.DOCUMENT_GOVERNANCE_ENFORCED="true";
+ for(const type of ["INVOICE","CASH_RECEIPT"]){
+  await x.store.create("documentRequestRights","employee-1",{rights:{[type]:true}});
+  const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:type,authorisingOfficerUid:"ed-1",details:{purpose:"Approved fixture",amount:"500"}});
+  assert.equal(created.status,201,type+" request should persist");
+  await assert.rejects(()=>assertGovernanceIssue({env:x.env,requestId:created.body.request.id,type,store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
+  const approved=await x.call("/api/document-governance/requests/"+created.body.request.id+"/approve","ed-1","Executive Director","POST",{});
+  assert.equal(approved.status,200,type+" should be authorisable");
+  const allowed=await assertGovernanceIssue({env:x.env,requestId:created.body.request.id,type,store:x.store});
+  assert.equal(allowed.status,"APPROVED",type+" should become issuable only after approval");
+ }
+});
 test("ED requester auto-routes to the most senior available director other than the requester",async()=>{
- const x=setup();await x.store.create("documentRequestRights","ed-1",{rights:{PURCHASE_ORDER:true}});
+ const x=setup();
  const result=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER",candidateUids:["director-2"]});
  assert.equal(result.status,201);assert.equal(result.body.autoAssigned,true);assert.equal(result.body.request.assigneeUid,"director-1");
  assert.equal(result.body.request.assigneeRole,"Director Internal Oversight");
