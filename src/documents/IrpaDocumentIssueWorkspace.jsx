@@ -201,7 +201,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   listDocumentAuthorisers(type).then(result=>{
    if(!active)return;
    const rows=result.authorisers||[];setAuthorisers(rows);
-   if(rows.length===1)setAuthorisingOfficerUid(rows[0].uid);
+   const primaryAuthoriser=rows.find(officer=>officer.isPrimaryAuthorizer===true)||rows[0];
+   if(primaryAuthoriser)setAuthorisingOfficerUid(primaryAuthoriser.uid);
   }).catch(err=>{if(active)setError(err?.message||"Eligible authorising officers could not be loaded.");})
    .finally(()=>{if(active)setAuthorisersLoading(false);});
   return()=>{active=false;};
