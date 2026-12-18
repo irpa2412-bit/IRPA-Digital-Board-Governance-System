@@ -5,6 +5,7 @@ import { verifyHealth } from "../scripts/verify-production-health.mjs";
 const good = () => new Response(JSON.stringify({
   ok: true,
   storageProvider: "Google Drive",
+  documentIssuanceModuleEnabled: true,
   documentPathwayV2Enabled: false,
   documentPathwayV2Mode: "disabled",
   documentPathwayV2CanaryCount: 0,
@@ -55,7 +56,7 @@ test("fails only after the retry window is exhausted", async () => {
 
 test("rejects production health when document governance enforcement is ON",async()=>{
  const enabled=()=>new Response(JSON.stringify({
-  ok:true,storageProvider:"Google Drive",documentPathwayV2Enabled:false,documentPathwayV2Mode:"disabled",
+  ok:true,storageProvider:"Google Drive",documentIssuanceModuleEnabled:true,documentPathwayV2Enabled:false,documentPathwayV2Mode:"disabled",
   documentPathwayV2CanaryCount:0,documentGovernanceEnforced:true,commit:"new-commit"
  }),{status:200,headers:{"content-type":"application/json"}});
  await assert.rejects(()=>verifyHealth({
