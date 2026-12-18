@@ -60,6 +60,8 @@ async function signInAsExecutiveDirector(page) {
 }
 
 async function mockDocumentGateway(page) {
+  const requests = new Map();
+  let requestSequence = 0;
   await page.route("**/health", route => { healthRequests++; return route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -68,8 +70,34 @@ async function mockDocumentGateway(page) {
   await page.route("**/api/document-governance/my-tasks", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, tasks: [] })
   }));
+  await page.route(/\\/api\\/document-governance\\/authorisers(?:\\?.*)?$/, route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ ok: true, authorisers: [{ uid: "director-1", name: "Director Internal Oversight", authorityRole: "Director of Internal Oversight" }] })
+  }));
+  await page.route("**/api/document-governance/my-requests", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, requests: [...requests.values()] })
+  }));
+  await page.route("**/api/document-governance/requests", async route => {
+    if (route.request().method() !== "POST") return route.fulfill({ status: 405, body: "Method not allowed" });
+    const body = route.request().postDataJSON();
+    const id = "fixture-request-" + (++requestSequence);
+    const request = { id, type: body.documentType, status: "ASSIGNED", requesterUid: "ed-fixture", assigneeUid: "director-1", assigneeRole: "Director of Internal Oversight", details: body.details, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    requests.set(id, request);
+    return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, request }) });
+  });
+  await page.route("**/api/document-governance/requests/*", async route => {
+    if (route.request().method() !== "GET") return route.fulfill({ status: 405, body: "Method not allowed" });
+    const id = new URL(route.request().url()).pathname.split("/").pop();
+    const request = requests.get(id);
+    if (!request) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ ok: false, error: "Request not found" }) });
+    request.status = "APPROVED";
+    request.decisionByUid = "director-1";
+    request.updatedAt = new Date().toISOString();
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, request }) });
+  });
   await page.route("**/api/document-lifecycle/issue", async route => {
     const body = route.request().postDataJSON();
+    expect(requests.get(body.requestId)?.status).toBe("APPROVED");
     const record = {
       documentId: "fixture-" + body.documentType.toLowerCase(),
       reference: "IRPA-" + (body.documentType === "INVOICE" ? "INV" : "CR") + "-2026-000001",
@@ -77,7 +105,7 @@ async function mockDocumentGateway(page) {
       issuedAt: "2026-12-17T08:00:00.000Z",
       status: "PENDING"
     };
-    issued.push({ type: body.documentType, fields: body.fields, record });
+    issued.push({ type: body.documentType, fields: body.fields, requestId: body.requestId, record });
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, ...record }) });
   });
   await page.route("**/api/document-lifecycle/attach-issued-pdf", async route => {
@@ -130,8 +158,12 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Currency").selectOption("USD");
   await field("Agreed Funding Tranche / Milestone").fill("Fixture milestone");
   await field("Payment Due Date").fill("2027-01-15");
+  await form.getByRole("button", { name: "Submit for authorisation" }).click();
+  await expect(page.getByText(/Status:\\s*ASSIGNED/)).toBeVisible();
+  await form.getByRole("button", { name: "Refresh authorisation status" }).click();
+  await expect(page.getByText(/Status:\\s*APPROVED/)).toBeVisible();
   const invoiceDownload = page.waitForEvent("download");
-  await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
+  await form.getByRole("button", { name: "Issue approved document" }).click();
   await invoiceDownload;
   await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
 
@@ -141,12 +173,17 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Amount").fill("500");
   await field("Payment Method").fill("Bank transfer");
   await field("Source Reference").fill("FIXTURE-RECEIPT-001");
+  await form.getByRole("button", { name: "Submit for authorisation" }).click();
+  await expect(page.getByText(/Status:\\s*ASSIGNED/)).toBeVisible();
+  await form.getByRole("button", { name: "Refresh authorisation status" }).click();
+  await expect(page.getByText(/Status:\\s*APPROVED/)).toBeVisible();
   const receiptDownload = page.waitForEvent("download");
-  await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
+  await form.getByRole("button", { name: "Issue approved document" }).click();
   await receiptDownload;
   await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
 
   expect(issued.map(item => item.type)).toEqual(["INVOICE", "CASH_RECEIPT"]);
+  expect(issued.every(item => Boolean(item.requestId))).toBe(true);
   expect(issued[0].fields.currency).toBe("USD");
   expect(issued[1].fields.payer).toBe("Fixture Payer");
 });
