@@ -5,15 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-fix/initiator-granted-portal-navigation
-  "openedAt": "2026-12-17T20:38:49.682Z",
-  "expiresAt": "2026-12-20T20:38:49.682Z",
-  "lastActivityAt": "2026-12-17T20:38:49.682Z",
-
   "openedAt": "2026-12-18T06:17:20.640Z",
   "expiresAt": "2026-12-21T06:17:20.640Z",
   "lastActivityAt": "2026-12-18T06:17:20.640Z",
-   main
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised platform-wide contrast remediation covering the shared application shell, authentication controls and shared design tokens; GIS Mapping is an eighth independent owner and its existing lock tests remain mandatory.",
@@ -54,7 +48,6 @@ fix/initiator-granted-portal-navigation
       "action": "owner-approved 72-hour renewal"
     },
     {
-       fix/initiator-granted-portal-navigation
       "at": "2026-12-17T20:38:49.682Z",
       "expiresAt": "2026-12-20T20:38:49.682Z",
       "actor": "irpa2412-bit",
@@ -62,7 +55,10 @@ fix/initiator-granted-portal-navigation
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820216512",
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1356",
-
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
       "at": "2026-12-18T06:17:20.640Z",
       "expiresAt": "2026-12-21T06:17:20.640Z",
       "actor": "irpa2412-bit",
@@ -70,7 +66,6 @@ fix/initiator-granted-portal-navigation
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832130347",
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
-main
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
     }

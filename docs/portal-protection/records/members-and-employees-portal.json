@@ -104,7 +104,6 @@
       "prNumber": null
     },
     {
-       fix/initiator-granted-portal-navigation
       "at": "2026-12-17T20:41:06.105Z",
       "expiresAt": "2026-12-20T20:41:06.105Z",
       "actor": "irpa2412-bit",
@@ -112,7 +111,9 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820293874",
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1356",
-
+      "prNumber": null
+    },
+    {
       "at": "2026-12-18T06:19:25.854Z",
       "expiresAt": "2026-12-21T06:19:25.854Z",
       "actor": "irpa2412-bit",
@@ -120,7 +121,6 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832166721",
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
-       main
       "prNumber": null
     }
   ],

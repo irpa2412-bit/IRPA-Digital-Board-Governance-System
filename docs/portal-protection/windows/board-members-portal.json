@@ -5,15 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-   fix/initiator-granted-portal-navigation
-  "openedAt": "2026-12-17T20:34:04.993Z",
-  "expiresAt": "2026-12-20T20:34:04.993Z",
-  "lastActivityAt": "2026-12-17T20:34:04.993Z",
-
   "openedAt": "2026-12-18T06:15:28.749Z",
   "expiresAt": "2026-12-21T06:15:28.749Z",
   "lastActivityAt": "2026-12-18T06:15:28.749Z",
-  main
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; this shared component is separately validated by every owning portal's existing lock tests. No portal authority or archive data policy changes.",
@@ -109,7 +103,6 @@
       "description": "Owner instruction: “Please proceed with the plan for all the archives and profiles.” Shared component scope extension is limited to controlled archive inbox presentation, pagination and secure PDF preview; no role, Firestore rule, document or archive record changes."
     },
     {
-       fix/initiator-granted-portal-navigation
       "at": "2026-12-17T20:26:41.745Z",
       "expiresAt": "2026-12-20T20:26:41.745Z",
       "actor": "irpa2412-bit",
@@ -128,7 +121,9 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820073816",
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours",
-
+      "prNumber": null
+    },
+    {
       "at": "2026-12-18T06:15:28.749Z",
       "expiresAt": "2026-12-21T06:15:28.749Z",
       "actor": "irpa2412-bit",
@@ -136,7 +131,6 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832097883",
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
-       main
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
     }
