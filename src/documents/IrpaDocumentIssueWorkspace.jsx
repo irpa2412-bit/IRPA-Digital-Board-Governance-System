@@ -176,9 +176,11 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const isProcurementApprover=procurementApproverRoles.includes(activeAuthority);
  const roleEntries=entries.filter(([,spec])=>spec.issueScope==="ALL_IRPA_USERS"||isExecutiveDirector||(spec.issueScope==="DONOR_INVOICE_SIGNATORY"&&IRPA_INVOICE_SIGNATORY_ROLES.includes(activeAuthority))||(spec.issueScope==="FINANCE"&&isFinanceAuthority)||(spec.issueScope==="FINANCE_DIRECTORS"&&IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES.includes(activeAuthority))||(spec.issueScope==="CASH_RECEIPT_DIRECTORATE"&&isCashReceiptIssuer)||(spec.issueScope==="PROCUREMENT"&&isProcurementAuthority)||(spec.issueScope==="PROCUREMENT_APPROVER"&&(isProcurementApprover||activeAuthority==="Finance Officer")));
  const grantedInitiatorEntries=filterInitiatorDocumentEntries(entries,allowedDocumentTypes);
- const availableEntries=initiatorOnly?grantedInitiatorEntries:mergeInitiatorDocumentEntries(roleEntries,grantedInitiatorEntries);
+ // An INITIATOR portal is an additional access route, not a replacement for duties already granted by the selected Administrative Profile authority.
+ const availableEntries=mergeInitiatorDocumentEntries(roleEntries,grantedInitiatorEntries);
  const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/documents\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
  const [type,setType]=useState(()=>requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||""));
+ useEffect(()=>{if(availableEntries.some(([key])=>key===type))return;const next=requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||"");if(next)setType(next);},[availableEntries,type,requestedHashType]);
  const requiresAuthorisation=([...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2].includes(type)&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type));
  const [authorisers,setAuthorisers]=useState([]);
  const [authorisersLoading,setAuthorisersLoading]=useState(false);
