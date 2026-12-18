@@ -84,7 +84,8 @@ test("production E2E form locators match rendered controls and fail fast",async(
  assert.match(suiteText,/descriptionControl\.fill\([^;]+\{timeout:15000\}\)/);
  assert.match(configText,/actionTimeout:15\*1000/);
  assert.match(configText,/navigationTimeout:30\*1000/);
- assert.ok(suiteText.includes("const stampTargets=[cashId]"));
+ assert.ok(suiteText.includes("const stampTargets=[invoiceTzsId]"));
+ assert.ok(suiteText.includes("documentId:invoiceTzsId,reason:\"Automated production canary cleanup validation.\""));
 });
 
 test("letterhead SVG decoding uses browser Image.decode and API cleanup has a separate request timeout",async()=>{
@@ -101,22 +102,33 @@ test("production E2E limits cleanup to explicit canary document IDs",async()=>{
  const source=await readFile(suite,"utf8");
  assert.match(source,/DOC-GOLIVE-CANARY-/);
  assert.match(source,/cleanup-fixture/);
- assert.match(source,/only DOC-\*-CANARY-\* production fixtures/);
+ assert.match(source,/fixture!==true/);
+ assert.match(source,/void-issued/);
+ assert.match(source,/Automated production document E2E canary cleanup/);
  assert.match(source,/encodeQrMatrix/);
  assert.match(source,/amountInWords/);
 });
 
-test("13-check accounting is 12 API issue types plus DOCUMENT_REGISTER through the UI and Worker governance scope",async()=>{
+test("14-document accounting covers 13 API issue types, 13 authenticated live canaries including QR-verified unstamped Cash Receipt, and DOCUMENT_REGISTER",async()=>{
  const suiteText=await readFile(suite,"utf8");
  assert.match(suiteText,/apiIssuedTypes/);
- assert.match(suiteText,/registered:13,apiIssued:12,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:13/);
+  assert.match(suiteText,/const types=apiIssuedTypes;/);
+  assert.match(suiteText,/officialStampApplied\)\.toBeUndefined\(\)/);
+  assert.match(suiteText,/workbookBase64/);
+  assert.match(suiteText,/IRPA_BANK_PARTICULARS/);
+  assert.match(suiteText,/CASH_RECEIPT\"\)\)sheet\.drawText\(\"TIN:/);
+ assert.match(suiteText,/registered:14,apiIssued:13,liveIssueCanaries:13,uiRegisterType:"DOCUMENT_REGISTER",totalChecks:14/);
  assert.match(suiteText,/Issue an IRPA Document/);
  assert.match(suiteText,/DOCUMENT_REGISTER/);
  const types=await readFile(fileURLToPath(new URL("../../src/documents/irpaDocumentTypes.mjs",import.meta.url)),"utf8");
+ assert.match(types,/CASH_RECEIPT:[^\n]*fields:\["date","payer","amount","currency","paymentMethod","sourceReference"\]/);
  assert.match(types,/DOCUMENT_REGISTER:[^\n]*issueScope:"GOVERNANCE"/);
  const worker=await readFile(fileURLToPath(new URL("../src/documentLifecycle.mjs",import.meta.url)),"utf8");
+ assert.doesNotMatch(worker,/CASH_RECEIPT_EVIDENCE_REQUIRED/);
  assert.match(worker,/IRPA_DOCUMENT_TYPES\[type\]/);
  assert.match(worker,/documentIssueAllowed\(identity,authoritySession,type\)/);
+ assert.match(worker,/type==="PURCHASE_ORDER"\s*\?purchaseOrderReleaseAllowed\(identity,authoritySession\):documentIssueAllowed\(identity,authoritySession,type\)/);
+ assert.match(worker,/Only an authority permitted to issue this document type may issue DOC-\*-CANARY-\* records/);
  assert.match(worker,/type==="DOCUMENT_REGISTER"\|\|spec\.registration===false/);
  assert.match(worker,/requireDocumentAuthority\(expectedRole,"GOVERNANCE_REGISTER","DOCUMENT_REGISTER"\)/);
  assert.match(worker,/DOCUMENT_REGISTER/);
