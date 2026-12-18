@@ -99,32 +99,43 @@ export async function loginWithEmail(email, password) {
   const cleanEmail = email.trim().toLowerCase();
   if (!cleanEmail || !password) throw new Error("Email address and password are required.");
 
-  // Password-attempt controls are an additive security layer. Firebase
-  // Authentication remains the authoritative credential check and must not be
-  // made unavailable to registered members merely because the optional
-  // password-security Functions endpoint is temporarily unavailable (for
-  // example, while Cloud Functions deployment is blocked by billing).
-  let passwordSecurityAvailable = true;
-  try {
-    const state = await passwordSecurityRequest("/api/auth/password-attempt-state", cleanEmail);
-    if (state?.allowed === false) {
-      const error = new Error(
-        state?.status === "SUSPENDED"
-          ? "Password access is suspended after six unsuccessful password entries. Use Forgot password? to complete mobile verification and request the registered email reset link."
-          : "Password entry is temporarily locked for 5 minutes after three unsuccessful trials. Please wait before trying again."
-      );
-      error.code = state?.status === "SUSPENDED" ? "auth/password-suspended" : "auth/password-locked";
-      error.retryAfterSeconds = state?.retryAfterSeconds || 300;
-      throw error;
+  // The designated Primary Administrator is exempt from application-level
+  // password-attempt lockout. Firebase Authentication remains mandatory and
+  // authoritative; this does not bypass credential verification.
+  const isPrimaryAdministrator = cleanEmail === "irpa2412@gmail.com";
+  let passwordSecurityAvailable = !isPrimaryAdministrator;
+  if (!isPrimaryAdministrator) {
+    try {
+      const state = await passwordSecurityRequest("/api/auth/password-attempt-state", cleanEmail);
+      if (state?.allowed === false) {
+        const error = new Error(
+          state?.status === "SUSPENDED"
+            ? "Password access is suspended after six unsuccessful password entries. Use Forgot password? to complete mobile verification and request the registered email reset link."
+            : "Password entry is temporarily locked for 5 minutes after three unsuccessful trials. Please wait before trying again."
+        );
+        error.code = state?.status === "SUSPENDED" ? "auth/password-suspended" : "auth/password-locked";
+        error.retryAfterSeconds = state?.retryAfterSeconds || 300;
+        throw error;
+      }
+    } catch (error) {
+      if (error?.code === "auth/password-locked" || error?.code === "auth/password-suspended") throw error;
+      passwordSecurityAvailable = false;
+      console.warn("IRPA password-attempt security endpoint unavailable; continuing with Firebase Authentication.", error);
     }
-  } catch (error) {
-    if (error?.code === "auth/password-locked" || error?.code === "auth/password-suspended") throw error;
-    passwordSecurityAvailable = false;
-    console.warn("IRPA password-attempt security endpoint unavailable; continuing with Firebase Authentication.", error);
   }
 
   try {
     const result = await signInWithEmailAndPassword(auth, cleanEmail, password);
+    if (isPrimaryAdministrator) {
+      // Bootstrap the pre-designated owner account through the authenticated
+      // Gateway after Firebase verifies the submitted credentials.
+      try {
+        await bootstrapPrimaryAdministrator();
+        await result.user.getIdToken(true);
+      } catch (bootstrapError) {
+        console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
+      }
+    }
     if (passwordSecurityAvailable) {
       try {
         await passwordSecurityRequest("/api/auth/password-attempt-clear", cleanEmail);
