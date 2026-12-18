@@ -28,6 +28,13 @@ test("supervisory catalogue spans governance, finance, assurance, funding, IT an
   assert.ok(app.includes('"'+portal+'"'),portal);
 });
 
+test("Executive Director keeps direct navigation to Finance and other authorised portals alongside the oversight catalogue",async()=>{
+ const app=await read("src/App.jsx");
+ assert.match(app,/const navigationModules=modules;/);
+ assert.match(app,/const FINANCE_ROLES=\[[^\]]*"Executive Director"[^\]]*\]/);
+ assert.match(app,/const financePortalAccess=sessionAdministrator\|\|isFinancePortalMember\(authorityProfile,authorityEmployee\)\|\|financeInitiatorPortalAccess/);
+});
+
 test("opening a portal from the oversight catalogue is read-only and can return to the oversight register",async()=>{
  const app=await read("src/App.jsx");
  assert.match(app,/const openSupervisedPortal=target=>/);

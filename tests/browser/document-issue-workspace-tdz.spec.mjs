@@ -11,6 +11,23 @@ const pdfBytes = Buffer.from("%PDF-1.4\nIRPA isolated fixture PDF\n%%EOF", "utf8
 
 async function signInAsExecutiveDirector(page) {
   await mockAccessAuthoritySession(page);
+  await page.route("**/api/auth/login-context", async route => {
+    const authorization=route.request().headers()["authorization"]||"";
+    const token=authorization.replace(/^Bearer\\s+/i,"");
+    let uid="";
+    try{uid=JSON.parse(Buffer.from(token.split(".")[1]||"","base64url").toString("utf8")).user_id||"";}catch{}
+    const authorityId="IRPA-AUTH-EXECUTIVE-DIRECTOR";
+    return route.fulfill({
+      status:200,contentType:"application/json",
+      body:JSON.stringify({
+        ok:true,uid,email:fixture.email,roles:["Executive Director"],
+        authorities:[{id:authorityId,authorityId,role:"Executive Director",pathway:"Executive Office Department",source:"Isolated Employee Register fixture",active:true}],
+        member:{id:uid,uid,email:fixture.email,role:"Executive Director",roles:["Executive Director"],status:"Active",registrationStatus:"Activated"},
+        employee:{id:uid,uid,email:fixture.email,role:"Executive Director",roles:["Executive Director"],status:"Active",employmentStatus:"Active",registrationStatus:"Activated",department:"Executive Office"},
+        administrator:null,auditor:null,identityResolution:"ISOLATED_AUTH_FIXTURE"
+      })
+    });
+  });
   await page.route("**/api/my/initiator-portals", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, portals: [], documentTypes: [] }) }));
   await page.addInitScript(() => {
     sessionStorage.setItem("irpaDataEnvironment", "TRIAL");
