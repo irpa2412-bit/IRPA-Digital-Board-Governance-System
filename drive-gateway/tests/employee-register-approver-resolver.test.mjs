@@ -29,6 +29,19 @@ test("Executive Director who also holds Board Secretary is accepted only on ED a
  const result=await resolve([row("ed-bs","Executive Director",{roles:["Executive Director","Board Secretary"]})]);
  assert.equal(result.length,1);assert.equal(result[0].authorityRole,"Executive Director");
 });
+test("Executive Director remains eligible for every management portal despite approval flags and delegation conflicts",async()=>{
+ const ed=row("ed","Executive Director",{documentApprovalAvailable:false,approvalEligible:false});
+ const delegate=row("delegate","Director Finance & Administration");
+ const delegation={id:"active-delegation",employeeUid:"delegate",edUid:"ed",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:false};
+ for(const [portal,docType,context] of [["DOCUMENTS","PURCHASE_ORDER",{}],["FINANCE","PAYMENT_VOUCHER",{poStageApproverUids:["ed"]}],["PROCUREMENT","PURCHASE_ORDER",{financeApproverUids:["ed"]}]]){
+  const result=await resolve([ed,delegate],{portal,docType,context,delegations:[delegation]});
+  assert.ok(result.some(item=>item.uid==="ed"),portal+" / "+docType+" must retain ED authority");
+ }
+});
+test("ED self-approval remains prohibited even when ED precedence applies",async()=>{
+ const result=await resolve([row("ed","Executive Director",{documentApprovalAvailable:false,approvalEligible:false})],{requesterId:"ed",portal:"FINANCE",docType:"INVOICE"});
+ assert.equal(result.some(item=>item.uid==="ed"),false);
+});
 test("requester cannot self-approve",async()=>{
  const result=await resolve([row("requester","Executive Director")]);
  assert.deepEqual(result,[]);
