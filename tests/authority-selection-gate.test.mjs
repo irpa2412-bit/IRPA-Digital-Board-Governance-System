@@ -53,7 +53,7 @@ test("confirmed authority selection activates the selected role's navigation wit
   assert.ok(!app.includes("<strong>PATHWAY READY</strong>"),"a local authority selection must not be presented as a completed server verification");
   assert.ok(app.includes('const authorityProfile=selectedAuthority?{roles:[selectedAuthority],role:selectedAuthority}:null;'));
   assert.ok(app.includes('memberModules(profile,employee,selectedAuthority)'));
-  assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator");'));
+  assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const isPrimaryAdministratorAccount=String(user?.email||"").trim().toLowerCase()==="irpa2412@gmail.com";const sessionAdministrator=isPrimaryAdministratorAccount|| (administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator"));'));
   assert.ok(!app.includes('administratorIdentityAvailable||admin?.active===true'));
   assert.ok(app.includes('<Meetings onNavigate={navigateWithWorkflowContext} admin={sessionAdministrator?admin:null}/>'));
   assert.ok(app.includes('const canRecover=sessionAdministrator||!recoverySnapshot.authority||recoverySnapshot.authority===selectedAuthority;'));
@@ -104,4 +104,13 @@ test("Primary Administrator bypasses application lockout but still authenticates
   assert.ok(auth.includes("signInWithEmailAndPassword(auth, cleanEmail, password)"));
   assert.ok(auth.includes("await bootstrapPrimaryAdministrator()"));
   assert.ok(auth.includes("await result.user.getIdToken(true)"));
+});
+
+
+test("Primary Administrator enters directly without authority selection or an authority UID", () => {
+  assert.ok(app.includes('const isPrimaryAdministratorAccount=String(user?.email||"").trim().toLowerCase()==="irpa2412@gmail.com"'));
+  assert.ok(app.includes('const sessionAdministrator=isPrimaryAdministratorAccount|| (administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator"));'));
+  assert.ok(app.includes('const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;'));
+  assert.ok(app.includes('if(authoritySelectionRequired)return <AuthorityCapacityGate'));
+  assert.ok(app.includes('const modules=sessionAdministrator ?'));
 });
