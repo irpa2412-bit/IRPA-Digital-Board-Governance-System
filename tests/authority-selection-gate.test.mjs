@@ -112,3 +112,18 @@ test("verified active Member and Employee register records remain an authority f
   assert.ok(decision.includes("administratorAuthorized"), "active Administrator profiles must remain eligible when Gateway role data is incomplete");
   assert.ok(!decision.includes("IRPA_GATEWAY_CONNECTED?"), "the connected-Gateway branch must not discard verified register fallback");
 });
+
+
+test("Primary Administrator login is not subject to application password lockout", async () => {
+  const auth = await readFile(new URL("../src/firebase/auth.js", import.meta.url), "utf8");
+  assert.ok(auth.includes('const isPrimaryAdministrator = cleanEmail === "irpa2412@gmail.com"'));
+  assert.ok(auth.includes("if (!isPrimaryAdministrator) {"));
+  assert.ok(auth.includes("await bootstrapPrimaryAdministrator()"));
+  assert.ok(auth.includes("await result.user.getIdToken(true)"));
+});
+
+test("Primary Administrator can enter when profile and Gateway role lookups are unavailable", () => {
+  assert.ok(app.includes('const isPrimaryAdministrator=String(u.email||"").trim().toLowerCase()==="irpa2412@gmail.com"'));
+  assert.ok(app.includes('(isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null)'));
+  assert.ok(app.includes("if(resolvedAdministrator?.active===true){"));
+});
