@@ -51,6 +51,9 @@ export async function getDocumentAuthorisationRequest(requestId){
 export async function listDocumentAuthorisationTasks(){
  return getGovernance("/api/document-governance/my-tasks");
 }
+export async function listMyDocumentAuthorisationRequests(){
+ return getGovernance("/api/document-governance/my-requests");
+}
 export async function decideDocumentAuthorisationRequest(requestId,decision,reason=""){
  const action=decision==="REJECTED"?"reject":"approve";
  return post("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/"+action,{reason});
