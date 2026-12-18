@@ -304,9 +304,9 @@ for (const viewport of [
     if (viewport.name !== "mobile") {
       await navigateModule(page, viewport.name, "Documents");
       await page.locator(".module-interlink-bar").getByRole("button", { name: "Signing Workspace" }).click();
-      await expect(page.locator(".module-interlink-bar .workflow-action-portal.active")).toContainText("Signing Workspace");
+      await expect(page.locator(".module-interlink-bar").getByRole("button", { name: "Signing Workspace", exact: true })).toHaveClass(/(?:^|\\s)active(?:\\s|$)/);
       await page.locator(".module-interlink-bar").getByRole("button", { name: "Post-Signature Work" }).click();
-      await expect(page.locator(".module-interlink-bar .workflow-action-portal.active")).toContainText("Post-Signature Work");
+      await expect(page.locator(".module-interlink-bar").getByRole("button", { name: "Post-Signature Work", exact: true })).toHaveClass(/(?:^|\\s)active(?:\\s|$)/);
     }
 
     expect(uncaughtErrors, "uncaught JavaScript errors during portal navigation").toEqual([]);
