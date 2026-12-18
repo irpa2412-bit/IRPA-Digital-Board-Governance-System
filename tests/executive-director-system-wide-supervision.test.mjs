@@ -57,3 +57,13 @@ test("IT operational duties remain separate during ED supervisory inspection",as
  assert.match(page,/IT operational duties remain with the designated IT capacity/);
  assert.match(page,/Read-only supervisory inspection/);
 });
+
+test("authenticated workspace startup effects are declared after active portal state to prevent temporal-dead-zone crashes",async()=>{
+ const app=await read("src/App.jsx");
+ const activeState=app.indexOf("const[active,setActive]=useState(");
+ const authorityPersistence=app.indexOf("useEffect(()=>{if(sessionAdministrator||!selectedAuthority)return;");
+ const supervisoryCleanup=app.indexOf("useEffect(()=>{if(supervisionViewTarget&&active!==supervisionViewTarget");
+ assert.ok(activeState>=0,"active portal state must be declared");
+ assert.ok(authorityPersistence>activeState,"authority persistence effect must follow active portal state");
+ assert.ok(supervisoryCleanup>activeState,"supervisory cleanup effect must follow active portal state");
+});
