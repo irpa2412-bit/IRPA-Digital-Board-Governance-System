@@ -8,7 +8,9 @@ test("Executive Director receives a dedicated system-wide supervisory portal",as
  const app=await read("src/App.jsx");
  assert.match(app,/OVERSIGHT:\["Executive Director Oversight"\]/);
  assert.match(app,/roles\.includes\("Executive Director"\)\)m\.push\(\.\.\.EXECUTIVE_DIRECTOR_MODULES,"Reports","Executive Director Oversight"\)/);
- assert.match(app,/function ExecutiveDirectorOversightPortal\(\{onOpen,registeredPortals=\[\]\}\)/);\n assert.match(app,/function activeDepartmentPortalNames\(portals=\[\]\)/);\n assert.match(app,/activeDepartmentPortalNames\(registeredPortals\)\.map\(module=>/);
+ assert.match(app,/function ExecutiveDirectorOversightPortal\(\{onOpen,registeredPortals=\[\]\}\)/);
+ assert.match(app,/function activeDepartmentPortalNames\(portals=\[\]\)/);
+ assert.match(app,/activeDepartmentPortalNames\(registeredPortals\)\.map\(module=>/);
  assert.match(app,/const ED_SUPERVISORY_MODULES=new Set\(ED_SUPERVISORY_GROUPS\.flatMap/);
 });
 
