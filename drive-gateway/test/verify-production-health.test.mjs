@@ -8,6 +8,7 @@ const good = () => new Response(JSON.stringify({
   documentPathwayV2Enabled: false,
   documentPathwayV2Mode: "disabled",
   documentPathwayV2CanaryCount: 0,
+  documentGovernanceEnforced: false,
   commit: "new-commit",
 }), { status: 200, headers: { "content-type": "application/json" } });
 const stale = () => new Response(JSON.stringify({
@@ -52,6 +53,16 @@ test("fails only after the retry window is exhausted", async () => {
   assert.equal(calls, 4);
 });
 
+test("rejects production health when document governance enforcement is ON",async()=>{
+ const enabled=()=>new Response(JSON.stringify({
+  ok:true,storageProvider:"Google Drive",documentPathwayV2Enabled:false,documentPathwayV2Mode:"disabled",
+  documentPathwayV2CanaryCount:0,documentGovernanceEnforced:true,commit:"new-commit"
+ }),{status:200,headers:{"content-type":"application/json"}});
+ await assert.rejects(()=>verifyHealth({
+  expectedCommit:"new-commit",timeoutMs:0,intervalMs:1,fetchImpl:async()=>enabled(),
+  sleepImpl:async()=>{},now:()=>0,onAttempt:()=>{}
+ }),/Document governance enforcement must remain OFF/);
+});
 test("rejects canary mode or non-empty allowlist while the production pathway is disabled", async () => {
   let calls = 0;
   const enabledCanary = () => new Response(JSON.stringify({
@@ -60,6 +71,7 @@ test("rejects canary mode or non-empty allowlist while the production pathway is
     documentPathwayV2Enabled: false,
     documentPathwayV2Mode: "canary",
     documentPathwayV2CanaryCount: 1,
+    documentGovernanceEnforced: false,
     commit: "new-commit",
   }), { status: 200, headers: { "content-type": "application/json" } });
   await assert.rejects(() => verifyHealth({
@@ -87,6 +99,6 @@ test("prints observed and expected health values on every successful HTTP respon
   });
   assert.equal(result.commit, "new-commit");
   assert.equal(details.length, 1);
-  assert.match(details[0], /observed HTTP=200, commit=new-commit, V2=false, mode=disabled, canaryCount=0/);
-  assert.match(details[0], /expected commit=new-commit, V2=false, mode=disabled, canaryCount=0/);
+  assert.match(details[0], /observed HTTP=200, commit=new-commit, V2=false, mode=disabled, canaryCount=0, governanceEnforced=false/);
+  assert.match(details[0], /expected commit=new-commit, V2=false, mode=disabled, canaryCount=0, governanceEnforced=false/);
 });
