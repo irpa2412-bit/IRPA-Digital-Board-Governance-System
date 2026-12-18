@@ -113,14 +113,6 @@ export function withdrawAndReassignDocumentRequest(record,{actor,nextAssignee,cl
   return assignDocumentRequest(withdrawn,{actor,assignee:nextAssignee,clock});
 }
 export function assertDocumentIssueAllowed(type,request,context={}){
-  if(type==="CASH_RECEIPT")return assertCashReceiptIssueAllowed(context);
-  if(type==="INVOICE"){
-    const actor=context?.actor||{};
-    const role=normalRole(actor.authorityRole||actor.role);
-    if(!uid(actor.uid)||actor.active===false||!IRPA_INVOICE_SIGNATORY_ROLES.some(value=>normalRole(value)===role))
-      throw Object.assign(new Error("INVOICE may be issued directly only by an authorised IRPA director."),{status:403,code:"INVOICE_DIRECTORATE_REQUIRED"});
-    return true;
-  }
   const tier=documentGovernanceTier(type);
   if(!tier||tier==="readOnly")throw Object.assign(new Error("Document Register is read-only and cannot be issued."),{status:400,code:"DOCUMENT_REGISTER_NOT_ISSUABLE"});
   if(tier==="tier3")return true;
