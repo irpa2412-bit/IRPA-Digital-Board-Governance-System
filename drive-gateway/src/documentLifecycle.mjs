@@ -306,7 +306,7 @@ export function createDocumentLifecycleRouter(deps) {
         const authorityRole=clean(authoritySession?.authorityRole);
         const authorityDenied=await requireDocumentAuthority(authorityRole,"ISSUE",type);
         if(authorityDenied)return authorityDenied;
-        if(!lastVerifiedAuthority?.verified)return deps.json({ok:false,error:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED: "+authorityRole+" profile "+identity.uid+" must provide a verified director authority signature.",code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"},403,deps.corsHeaders(request));
+        if(!lastVerifiedAuthority?.verified)return deps.json({ok:false,error:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED: "+profileLabel+" profile "+identity.uid+" must provide a verified director authority signature.",code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"},403,deps.corsHeaders(request));
         fields.issuerUid=identity.uid;
         fields.issuerAuthorityRole=authorityRole;
         fields.issuerSignatureVerified=true;
@@ -374,7 +374,7 @@ export function createDocumentLifecycleRouter(deps) {
       // verified access-authority session. Apply upload-format/classification
       // controls without manufacturing Finance/Procurement roles for the caller.
       const policy=canUpload(identity,{classification,documentType:"Administrative",archiveCategory:"Administrative Documents",contentType:"application/pdf"});
-      if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
+      if(!policy.allowed){const code=policy.code||"DOCUMENT_ISSUE_FORBIDDEN";return deps.json({ok:false,error:code+": "+profileLabel+" profile "+identity.uid+": "+policy.reason,code},403,deps.corsHeaders(request));}
       if(typeof deps.issueIrpaDocument!=="function")return deps.json({ok:false,error:"Atomic IRPA document issuance is not configured."},503,deps.corsHeaders(request));
       fields.currency=currency;
       fields.classification=classification;
