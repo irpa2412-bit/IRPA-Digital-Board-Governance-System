@@ -9,7 +9,7 @@ function isCurrentBoardSecretary(record,now=Date.now()){
  if(!["active","activated"].includes(status))return false;
  const start=record?.termStart||record?.appointmentDate||record?.startDate;
  const end=record?.termEnd||record?.appointmentEndDate||record?.endDate;
- const from=start?new Date(start).getTime():null,to=end?new Date(/^\\d{4}-\\d{2}-\\d{2}$/.test(String(end))?String(end)+"T23:59:59.999":end).getTime():null;
+ const from=start?new Date(start).getTime():null,to=end?new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(end))?String(end)+"T23:59:59.999":end).getTime():null;
  return (!start||Number.isFinite(from)&&from<=now)&&(!end||Number.isFinite(to)&&to>=now);
 }
 function BoardSecretarySupervisionLink({records=[]}){
