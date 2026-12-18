@@ -97,6 +97,11 @@ test("designated Primary Administrator is not blocked by an absent or delayed re
   assert.ok(app.includes("resolveLoginCategories(resolvedAdministrator,null,false)"));
 });
 
+test("non-primary active Administrator context does not bypass the selected-authority gate",()=>{
+  assert.ok(app.includes('const resolvedAdministrator=adminDirect?.active===true?adminDirect:'));
+  assert.ok(app.includes('(isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null)'));
+  assert.ok(!app.includes('loginContext?.administrator?.active===true'));
+});
 test("Primary Administrator bypasses application lockout but still authenticates with Firebase", async () => {
   const auth = await readFile(new URL("../src/firebase/auth.js", import.meta.url), "utf8");
   assert.ok(auth.includes('const isPrimaryAdministrator = cleanEmail === "irpa2412@gmail.com"'));
