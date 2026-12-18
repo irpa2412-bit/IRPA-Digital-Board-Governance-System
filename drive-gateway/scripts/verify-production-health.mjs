@@ -26,13 +26,14 @@ export async function verifyHealth({
         throw new Error(`HTTP ${response.status}`);
       }
       const health = await response.json();
-      onAttempt(attempt, `observed HTTP=${response.status}, commit=${String(health?.commit)}, V2=${String(health?.documentPathwayV2Enabled)}, mode=${String(health?.documentPathwayV2Mode)}, canaryCount=${String(health?.documentPathwayV2CanaryCount)}; expected commit=${expectedCommit}, V2=false, mode=disabled, canaryCount=0`);
+      onAttempt(attempt, `observed HTTP=${response.status}, commit=${String(health?.commit)}, V2=${String(health?.documentPathwayV2Enabled)}, mode=${String(health?.documentPathwayV2Mode)}, canaryCount=${String(health?.documentPathwayV2CanaryCount)}, governanceEnforced=${String(health?.documentGovernanceEnforced)}; expected commit=${expectedCommit}, V2=false, mode=disabled, canaryCount=0, governanceEnforced=false`);
       attemptReported = true;
       if (health?.ok !== true) throw new Error("Health response did not report ok:true.");
       if (health?.storageProvider !== "Google Drive") throw new Error("Health response storage provider mismatch.");
       if (health?.documentPathwayV2Enabled !== false) throw new Error("Document V2 must remain disabled for this production release.");
       if (health?.documentPathwayV2Mode !== "disabled") throw new Error("Document V2 mode must be exactly disabled.");
       if (health?.documentPathwayV2CanaryCount !== 0) throw new Error("Document V2 canary UID count must be zero in disabled mode.");
+      if (health?.documentGovernanceEnforced !== false) throw new Error("Document governance enforcement must remain OFF for this production release.");
       if (health?.commit !== expectedCommit) {
         throw new Error(`Commit mismatch: expected ${expectedCommit}; received ${String(health?.commit)}.`);
       }
