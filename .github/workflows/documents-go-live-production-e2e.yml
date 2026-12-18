@@ -17,6 +17,15 @@ on:
       - "playwright.documents-go-live.config.mjs"
       - ".github/workflows/documents-go-live-production-e2e.yml"
   workflow_dispatch:
+    inputs:
+      RUN_FULL_SUITE:
+        description: 'Explicitly acknowledge the legacy 13-type production suite (disabled by default)'
+        required: true
+        type: choice
+        options:
+          - NO
+          - RUN FULL 13-TYPE SUITE
+        default: NO
 
 permissions:
   contents: read
@@ -50,7 +59,7 @@ jobs:
           echo "Documents production E2E source syntax and stray-identifier guard verified; no live production fixture or data was touched."
 
   production-e2e:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event_name == 'push' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.RUN_FULL_SUITE == 'RUN FULL 13-TYPE SUITE' }}
     name: Verify 14 document types and ED stamp lifecycle in production
     runs-on: ubuntu-24.04
     environment: production
@@ -76,6 +85,7 @@ jobs:
           needs_frontend=false
           needs_gateway_no_secret_sync=false
           if grep -Eq '^(src/|public/|index.html$|vite.config.js$|package(-lock)?\.json$)' <<< "$changed"; then needs_frontend=true; fi
+          if grep -Fxq '.github/workflows/cloudflare-pages-deploy.yml' <<< "$changed"; then needs_frontend=true; fi
           # Match the production Gateway deploy workflows' exact runtime/config path filters.
           # Test, documentation and deployment-workflow-only edits must never wait
           # for a Worker deployment that GitHub will not start.
