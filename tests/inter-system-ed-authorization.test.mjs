@@ -21,7 +21,8 @@ test("Employee Register resolver marks the sitting ED as primary and returns ED 
 test("Documents authoriser discovery uses the shared resolver for ED-first routing",()=>{
  assert.match(documentGovernance,/resolveApprovers\(\{portal:"DOCUMENTS",docType:type,requesterId:requesterUid/);
  assert.match(documentGovernance,/const authorisers=await documentAuthoriserCandidates\(type,env,deps,actor\.uid\)/);
- assert.match(documentIssue,/const primaryAuthoriser=rows\.find\(officer=>officer\.isPrimaryAuthorizer===true\)\|\|rows\[0\]/);\n assert.match(documentIssue,/if\(primaryAuthoriser\)setAuthorisingOfficerUid\(primaryAuthoriser\.uid\)/);
+ assert.match(documentIssue,/const primaryAuthoriser=rows\.find\(officer=>officer\.isPrimaryAuthorizer===true\)\|\|rows\[0\]/);
+ assert.match(documentIssue,/if\(primaryAuthoriser\)setAuthorisingOfficerUid\(primaryAuthoriser\.uid\)/);
 });
 
 test("Finance and Procurement task inboxes include every currently eligible ED task",()=>{
@@ -36,7 +37,9 @@ test("Procurement PO approval opens with the primary ED authoriser selected",()=
 
 test("generic inter-system requests default to the active ED and do not self-assign the ED requester",()=>{
  assert.match(firebaseWorkflow,/approver:\["Executive Director"\]/);
- assert.match(authorisation,/if\(form\.approverUid\|\|!profile\?\.uid\)return/);\n assert.match(authorisation,/x\.currentAppointment\?\.title\|\|x\.currentAppointment\?\.position/);\n assert.match(authorisation,/person\.uid!==profile\.uid/);
+ assert.match(authorisation,/if\(form\.approverUid\|\|!profile\?\.uid\)return/);
+ assert.match(authorisation,/x\.currentAppointment\?\.title\|\|x\.currentAppointment\?\.position/);
+ assert.match(authorisation,/person\.uid!==profile\.uid/);
  assert.match(authorisation,/approverUid:executiveDirector\.uid,approverName:executiveDirector\.name/);
  assert.match(authorisation,/Executive Director Authoriser/);
 });
