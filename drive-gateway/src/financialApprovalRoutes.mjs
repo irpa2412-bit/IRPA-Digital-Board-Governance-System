@@ -86,7 +86,9 @@ export function createFinancialApprovalRouter(deps) {
           const auditId=await audit(env,token,{actorUid:uid,action:"FINANCE_APPROVER_ASSIGNED",collection,recordId,initiatorUid,docType,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,details:{approverUid:targetUid}});
           return json({ok:true,assignedApproverUid:targetUid,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,auditId},200,headers);
         }
-        if(record.assignedApproverUid&&record.assignedApproverUid!==uid)return json({ok:false,error:"Only the currently assigned approver may decide this record.",code:"ASSIGNED_APPROVER_REQUIRED"},403,headers);
+        const activeAuthority=clean(request.headers.get("x-irpa-authority-role")||claims.authorityRole||claims.role||"");
+        const isExecutiveDirector=activeAuthority.toLowerCase().replace(/[^a-z]/g,"")==="executivedirector";
+        if(!isExecutiveDirector&&record.assignedApproverUid&&record.assignedApproverUid!==uid)return json({ok:false,error:"Only the currently assigned approver may decide this record.",code:"ASSIGNED_APPROVER_REQUIRED"},403,headers);
         const expected=["Pending Approval","Pending","Under Review","Submitted for Approval"];
         if(!expected.includes(String(record.status||record.workflowStage||"")))return json({ok:false,error:"This Finance record is not awaiting approval.",code:"FINANCE_APPROVAL_STAGE_CLOSED"},409,headers);
         const now=new Date().toISOString(),next=decision==="approve"?"Approved":"Rejected";
