@@ -38,7 +38,15 @@ export function classifyProtectionOnlyChange(changedFiles, approval = null) {
   const hasWorkerRoute = files.some(path => /^drive-gateway\/src\//.test(path));
   const hasFirestoreRule = files.some(path => /(?:^|\/)firestore\.rules$/.test(path));
   const hasDeployWorkflow = files.some(path => /^\.github\/workflows\/.*(?:deploy|publish|production)/i.test(path));
-  const allProtectionFiles = files.length > 0 && files.every(isProtectionFile);
+  const meetingGuardMaintenanceFiles = new Set([
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "tests/meeting-isolation-guard.test.mjs"
+  ]);
+  const pairedMeetingGuardMaintenance =
+    files.includes("scripts/meeting-portal-fixture-isolation-guard.sh") &&
+    files.includes("tests/meeting-isolation-guard.test.mjs") &&
+    files.every(path => isProtectionFile(path) || meetingGuardMaintenanceFiles.has(path));
+  const allProtectionFiles = files.length > 0 && (files.every(isProtectionFile) || pairedMeetingGuardMaintenance);
   const eligible = allProtectionFiles && !hasPortalSource && !hasWorkerRoute && !hasFirestoreRule && !hasDeployWorkflow;
   const ownerApproved = approval?.authorLogin && approval.authorLogin === approval.ownerLogin &&
     String(approval.body ?? "").includes(MAINTENANCE_APPROVAL_QUOTE);

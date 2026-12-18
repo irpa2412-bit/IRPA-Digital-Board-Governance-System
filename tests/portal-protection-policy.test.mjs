@@ -317,6 +317,30 @@ test("the same seven-portal protection-only maintenance fails without owner appr
   assert.match(result.reason, /repository owner account/);
 });
 
+test("shared Meeting guard maintenance requires the exact paired test and owner approval", () => {
+  const changed = [
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "tests/meeting-isolation-guard.test.mjs"
+  ];
+  assert.equal(classifyProtectionOnlyChange(changed, ownerApproval).ok, true);
+
+  const withoutApproval = classifyProtectionOnlyChange(changed, null);
+  assert.equal(withoutApproval.eligible, true);
+  assert.equal(withoutApproval.ok, false);
+  assert.match(withoutApproval.reason, /repository owner account/);
+});
+
+test("shared Meeting guard maintenance rejects extra portal source changes", () => {
+  const changed = [
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "tests/meeting-isolation-guard.test.mjs",
+    "src/pages/Meetings.jsx"
+  ];
+  const result = classifyProtectionOnlyChange(changed, ownerApproval);
+  assert.equal(result.eligible, false);
+  assert.equal(result.ok, false);
+});
+
 test("two portals' source files fail even when the owner approval is present", () => {
   const changed = ["src/pages/Invitations.jsx", "src/pages/GrantIntelligencePortal.jsx"];
   const classification = classifyProtectionOnlyChange(changed, ownerApproval);
