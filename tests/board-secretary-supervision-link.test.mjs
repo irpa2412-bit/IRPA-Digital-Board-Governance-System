@@ -6,7 +6,7 @@ test("Board Members Portal assigns supervision to the current Board Secretary",a
  const page=await read("src/pages/BoardMembers.jsx");
  assert.match(page,/BoardSecretarySupervisionLink records=\{records\}/);
  assert.match(page,/norm\(row\?\.boardPosition\|\|row\?\.position\)==="boardsecretary"/);
- assert.match(page,/isCurrentBoardSecretary\(row\)/);
+ assert.match(page,/isCurrentBoardSecretary\(row\)/);\n assert.match(page,/T23:59:59\\.999/);
  assert.match(page,/Supervised by:/);
  assert.match(page,/Board Secretary — Board Member Register profile/);
  assert.match(page,/More than one active Board Secretary appointment/);
