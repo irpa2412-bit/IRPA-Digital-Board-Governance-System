@@ -1,4 +1,4 @@
-import { IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_INVOICE_SIGNATORY_ROLES, documentGovernanceTier } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, documentGovernanceTier } from "../../src/documents/irpaDocumentTypes.mjs";
 
 export const WITHDRAWAL_DELAY_MS=14*24*60*60*1000;
 export const CASH_RECEIPT_DIRECTORATE_ROLES=Object.freeze(["Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]);
