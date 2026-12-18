@@ -50,7 +50,13 @@ export default function DocumentLifecycleModule({profile,employee,admin=false,in
   return String(record.department||"").toLowerCase().includes("research")||roles.some(role=>String(role).toLowerCase().includes("research"));
  });
  const load=async()=>{setBusy(true);setError("");try{const r=await listLifecycleDocuments();setDocuments(r.documents||[]);if(selected){const fresh=(r.documents||[]).find(x=>x.documentId===selected.documentId);if(fresh)setSelected(fresh)}}catch(e){setError(e.message||"Unable to load the document workspace.")}finally{setBusy(false)}};
- useEffect(()=>{load()},[]);
+ useEffect(()=>{
+  const hasEnvironment=()=>{try{return ["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment"))}catch{return false}};
+  const refresh=()=>{if(hasEnvironment())load()};
+  refresh();
+  window.addEventListener("irpa:data-environment-changed",refresh);
+  return()=>window.removeEventListener("irpa:data-environment-changed",refresh);
+ },[]);
  useEffect(()=>{let cancelled=false;(async()=>{if(!currentUid||!selected?.documentId){setTranslationRequests([]);return;}try{const snap=await getDocs(query(collection(db,COLLECTIONS.documentTranslationRequests),where("documentOwnerUid","==",currentUid)));if(!cancelled)setTranslationRequests(snap.docs.map(item=>({id:item.id,...item.data()})).filter(item=>item.documentId===selected.documentId).sort((a,b)=>String(b.createdAt?.toDate?.()||b.createdAt||"").localeCompare(String(a.createdAt?.toDate?.()||a.createdAt||""))));}catch(e){if(!cancelled)setError(e.message||"Unable to load translation requests.");}})();return()=>{cancelled=true}},[selected?.documentId,currentUid]);
  const filtered=useMemo(()=>documents.filter(d=>{const s=readStatus(d);if(tab==="MY_WORK")return d.ownerUid===profile?.uid||d.ownerUid===employee?.uid; if(tab==="DEPARTMENT")return d.department&&(d.department===profile?.department||d.department===employee?.department);if(tab==="SHARED")return Array.isArray(d.authorizedUids)&&d.authorizedUids.includes(profile?.uid||employee?.uid);if(tab==="SIGNATURE")return s==="PENDING_SIGNATURE"||s==="SIGNED";if(tab==="POST")return s==="POST_SIGNATURE";if(tab==="FINAL")return s==="FINAL_ARCHIVE";return true}),[documents,tab,profile,employee]);
  const select=doc=>{setSelected(doc);setMessage("");setError("")};
