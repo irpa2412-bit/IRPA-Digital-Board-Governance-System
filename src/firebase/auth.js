@@ -99,12 +99,12 @@ export async function loginWithEmail(email, password) {
   const cleanEmail = email.trim().toLowerCase();
   if (!cleanEmail || !password) throw new Error("Email address and password are required.");
 
-  // Password-attempt controls are an additive security layer. Firebase
-  // Authentication remains the authoritative credential check and must not be
-  // made unavailable to registered members merely because the optional
-  // password-security Functions endpoint is temporarily unavailable (for
-  // example, while Cloud Functions deployment is blocked by billing).
-  let passwordSecurityAvailable = true;
+  // The designated Primary Administrator is exempt from the application-level
+  // password-attempt lockout. Firebase Authentication remains mandatory and
+  // authoritative; this exception does not bypass credential verification.
+  // All other accounts retain the normal password-attempt controls.
+  const isPrimaryAdministrator = cleanEmail === "irpa2412@gmail.com";
+  let passwordSecurityAvailable = !isPrimaryAdministrator;
   try {
     const state = await passwordSecurityRequest("/api/auth/password-attempt-state", cleanEmail);
     if (state?.allowed === false) {
@@ -120,11 +120,22 @@ export async function loginWithEmail(email, password) {
   } catch (error) {
     if (error?.code === "auth/password-locked" || error?.code === "auth/password-suspended") throw error;
     passwordSecurityAvailable = false;
-    console.warn("IRPA password-attempt security endpoint unavailable; continuing with Firebase Authentication.", error);
+    if (!isPrimaryAdministrator) console.warn("IRPA password-attempt security endpoint unavailable; continuing with Firebase Authentication.", error);
   }
 
   try {
     const result = await signInWithEmailAndPassword(auth, cleanEmail, password);
+    if (isPrimaryAdministrator) {
+      // Restore the pre-designated owner account's Gateway claim/profile after
+      // Firebase has verified the submitted credentials. Gateway failure does
+      // not reverse a successful Firebase sign-in.
+      try {
+        await bootstrapPrimaryAdministrator();
+        await result.user.getIdToken(true);
+      } catch (bootstrapError) {
+        console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
+      }
+    }
     if (passwordSecurityAvailable) {
       try {
         await passwordSecurityRequest("/api/auth/password-attempt-clear", cleanEmail);
