@@ -82,3 +82,9 @@ test("authority session retries one rejected Firebase token and keeps activation
   assert.ok(data.includes('reasonCode==="PORTAL_ACTIVATION_REQUIRED"')===false,"activation status is returned by the Gateway and is not client-relabelled as authentication");
   assert.ok(app.includes('window.sessionStorage.removeItem("irpaAccessAuthoritySessionId");'),"a new Firebase identity must not inherit the prior authority-session handle");
 });
+
+test("ED authority gate uses the Gateway login-context resolver for linked Administrator and Employee identities",()=>{
+  assert.ok(app.includes("const IRPA_GATEWAY_CONNECTED=true;"),"server login-context must not be left disabled for registered ED identities");
+  assert.ok(app.includes("resolveAuthenticatedLoginContext()"),"the authority gate must use the server-resolved Member and Employee register context");
+  assert.ok(app.includes('authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[]'),"the server-returned authority records must reach the gate");
+});
