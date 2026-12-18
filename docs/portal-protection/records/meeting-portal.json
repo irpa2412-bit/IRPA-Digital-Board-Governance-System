@@ -208,6 +208,16 @@
       "command": "renew",
       "reason": "72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-18T06:18:55.242Z",
+      "expiresAt": "2026-12-21T06:18:55.242Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal I am authorizing the extension of 72 more hours for PR #1369",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832158903",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1369",
+      "prNumber": null
     }
   ],
   "attendanceCallableAudit": {
