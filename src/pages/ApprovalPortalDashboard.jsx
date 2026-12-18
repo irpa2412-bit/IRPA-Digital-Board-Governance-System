@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useState}from"react";
-import{getRecords,COLLECTIONS}from"../firebase/data";
+import{getRecords,COLLECTIONS,getGoogleDriveGatewayUrl}from"../firebase/data";
+import{auth,getIdToken}from"../firebase/auth";
 
 const SOURCES=[
  {portal:"Documents",collection:COLLECTIONS.authorizationRequests},
@@ -20,27 +21,38 @@ const dateOf=row=>String(row?.updatedAt||row?.createdAt||row?.timestamp||"");
 
 export default function ApprovalPortalDashboard(){
  const[rows,setRows]=useState([]),[auditRows,setAuditRows]=useState([]),[delegations,setDelegations]=useState([]),[delegationHistory,setDelegationHistory]=useState([]);
- const[loading,setLoading]=useState(true),[errors,setErrors]=useState([]),[statusFilter,setStatusFilter]=useState("all"),[historyRecord,setHistoryRecord]=useState("all");
+ const[loading,setLoading]=useState(true),[errors,setErrors]=useState([]),[delegationError,setDelegationError]=useState(""),[statusFilter,setStatusFilter]=useState("all"),[historyRecord,setHistoryRecord]=useState("all");
  useEffect(()=>{
   let live=true;
   const read=async(label,collection)=>{
    try{return{label,rows:await getRecords(collection)}}
    catch(error){return{label,rows:[],error:error?.message||"Read unavailable"}}
   };
+  const readDelegationsThroughWorker=async()=>{
+   try{
+    const currentUser=auth.currentUser;
+    if(!currentUser)throw new Error("Sign in with the active Executive Director authority to view delegation records.");
+    const token=await getIdToken(currentUser);
+    let sessionId="";try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+    const response=await fetch(getGoogleDriveGatewayUrl()+"/api/admin-profile/approver-authorisations",{method:"GET",headers:{Authorization:"Bearer "+token,...(sessionId?{"x-irpa-access-session":sessionId}:{})}});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Delegation register is restricted to the active Executive Director authority.");
+    return{delegations:result.delegations||[],history:result.history||[]};
+   }catch(error){return{delegations:[],history:[],error:error?.message||"Delegation register is unavailable under the current authority."}}
+  };
   (async()=>{
-   const results=await Promise.all([
-    ...SOURCES.map(source=>read(source.portal,source.collection)),
-    read("Audit trail","audit"),
-    read("Current delegations","approverDelegations"),
-    read("Delegation history","approverDelegationAudit"),
+   const [results,delegationResult]=await Promise.all([
+    Promise.all([...SOURCES.map(source=>read(source.portal,source.collection)),read("Audit trail","audit")]),
+    readDelegationsThroughWorker(),
    ]);
    if(!live)return;
    const failed=results.filter(item=>item.error).map(item=>item.label+": "+item.error);
    setErrors(failed);
    setRows(results.slice(0,SOURCES.length).flatMap(({label,rows})=>rows.map(row=>({...row,__source:label,__collection:SOURCES.find(x=>x.portal===label)?.collection}))));
    setAuditRows(results[SOURCES.length].rows||[]);
-   setDelegations(results[SOURCES.length+1].rows||[]);
-   setDelegationHistory(results[SOURCES.length+2].rows||[]);
+   setDelegations(delegationResult.delegations||[]);
+   setDelegationHistory(delegationResult.history||[]);
+   setDelegationError(delegationResult.error||"");
    setLoading(false);
   })();
   return()=>{live=false};
@@ -74,7 +86,7 @@ export default function ApprovalPortalDashboard(){
   </tbody></table></div>
   <h3>Audit trail</h3><div className="form-field" style={{maxWidth:360}}><label htmlFor="approval-history-record">Audit history scope</label><select id="approval-history-record" value={historyRecord} onChange={event=>setHistoryRecord(event.target.value)}><option value="all">All accessible audit events</option>{rows.map((row,index)=><option key={String(row.id||row.uid||index)} value={String(row.id||row.uid||row.reference||index)}>{row.reference||row.documentReference||row.requestReference||row.id||"Approval record "+(index+1)}</option>)}</select></div>
   <div className="table-responsive"><table><thead><tr><th>Event</th><th>Actor</th><th>Record</th><th>Time</th></tr></thead><tbody>{auditForSelected.slice(0,200).map((item,index)=><tr key={item.id||index}><td>{item.action||item.event||item.type||"Audit event"}</td><td>{item.actorUid||item.userUid||item.createdByUid||"—"}</td><td>{item.recordId||item.reference||item.collection||"—"}</td><td>{dateOf(item)||"—"}</td></tr>)}{!loading&&!auditForSelected.length&&<tr><td colSpan="4">No accessible audit events for this selection.</td></tr>}</tbody></table></div>
-  <h3>Current ED delegations</h3><div className="table-responsive"><table><thead><tr><th>Officer UID</th><th>Grant</th><th>Portal</th><th>Document scope</th><th>Effective period</th><th>Status</th></tr></thead><tbody>{activeDelegations.map((item,index)=><tr key={item.id||index}><td>{item.employeeUid||"—"}</td><td>{item.grantType||"APPROVER"}</td><td>{item.portal||"—"}</td><td>{(item.docTypes||[]).includes("*")?"All Documents":(item.docTypes||[]).join(", ")}</td><td>{String(item.effectiveFrom||"").slice(0,10)} – {String(item.effectiveTo||"").slice(0,10)}</td><td>{item.status}</td></tr>)}{!loading&&!activeDelegations.length&&<tr><td colSpan="6">No active delegations are visible under the current access rules.</td></tr>}</tbody></table></div>
+  <h3>Current ED delegations</h3>{delegationError&&<p className="muted" role="status">{delegationError}</p>}<div className="table-responsive"><table><thead><tr><th>Officer UID</th><th>Grant</th><th>Portal</th><th>Document scope</th><th>Effective period</th><th>Status</th></tr></thead><tbody>{activeDelegations.map((item,index)=><tr key={item.id||index}><td>{item.employeeUid||"—"}</td><td>{item.grantType||"APPROVER"}</td><td>{item.portal||"—"}</td><td>{(item.docTypes||[]).includes("*")?"All Documents":(item.docTypes||[]).join(", ")}</td><td>{String(item.effectiveFrom||"").slice(0,10)} – {String(item.effectiveTo||"").slice(0,10)}</td><td>{item.status}</td></tr>)}{!loading&&!activeDelegations.length&&<tr><td colSpan="6">No active delegations are visible under the current access rules.</td></tr>}</tbody></table></div>
   <h3>Delegation audit history</h3><div className="table-responsive"><table><thead><tr><th>Action</th><th>Executive Director</th><th>Officer</th><th>Portal</th><th>Time</th></tr></thead><tbody>{recentAudit.slice(0,100).map((item,index)=><tr key={item.id||index}><td>{item.action||"—"}</td><td>{item.edUid||"—"}</td><td>{item.approverUid||item.initiatorUid||"—"}</td><td>{item.portal||"—"}</td><td>{dateOf(item)||"—"}</td></tr>)}{!loading&&!recentAudit.length&&<tr><td colSpan="5">No delegation history is visible under the current access rules.</td></tr>}</tbody></table></div>
  </section>;
 }
