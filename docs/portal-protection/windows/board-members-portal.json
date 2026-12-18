@@ -27,8 +27,7 @@
     "src/styles/portal-readability-standard.css",
     "src/firebase/auth.js",
     "src/styles/tokens.css",
-    "src/components/DocumentRetrievalAccessPoint.jsx",
-    "src/components/ExecutiveDirectorSupervisionLink.jsx"
+    "src/components/DocumentRetrievalAccessPoint.jsx"
   ],
   "activityLog": [
     {
