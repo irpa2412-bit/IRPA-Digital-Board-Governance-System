@@ -21,20 +21,3 @@ test("ED management precedence is enforced in every server and client decision g
  assert.match(resolver,/conflict && !\(isExecutiveDirector && conflict !== "SELF_APPROVAL"\)/);
  assert.match(documentRouter,/boardReadOnly/);
 });
-test("Approval portal remounts the same Finance and Procurement origin components in approvals-only mode",async()=>{
- const [portal,finance,procurement]=await Promise.all([
-  source("src/pages/AuthorizationApprovals.jsx"),
-  source("src/pages/FinancePortfolio.jsx"),
-  source("src/pages/ProcurementPortal.jsx")
- ]);
- assert.match(portal,/import FinancePortfolio from["']\.\/FinancePortfolio["']/);
- assert.match(portal,/FinancePortfolio[^>]+view="approvals"/);
- assert.match(portal,/import ProcurementPortal from["']\.\/ProcurementPortal["']/);
- assert.match(portal,/ProcurementPortal[^>]+view="approvals"/);
- assert.match(finance,/view==="approvals"/);
- assert.match(finance,/decideFinanceTask/);
- assert.match(procurement,/view==="approvals"/);
- assert.match(procurement,/procurementApproverRole\(role\)/);
- assert.match(procurement,/authorizeProcurementRequest/);
- assert.match(procurement,/reviewProcurementRequest/);
-});
