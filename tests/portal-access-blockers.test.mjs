@@ -11,7 +11,7 @@ test("administrator portal access is not blocked where Firestore admin authority
   assert.match(app,/const sessionAdministrator=Boolean\(admin\|\|profile\?\.authorizationType==="administrator"\)/);
   assert.match(app,/const itPortalAccess=sessionAdministrator\|\|IT_ROLES\.includes\(selectedAuthority\)\|\|supervisionViewTarget==="IT Operations";/);
   assert.match(app,/supervisoryView=\{supervisionViewTarget==="IT Operations"\}/);
-  assert.match(app,/inert=\{supervisionViewTarget\?true:undefined\}/);
+  assert.match(app,/inert=\{supervisionViewTarget\?"":undefined\}/);
   assert.match(app,/active==="IT Operations"&&itPortalAccess&&<ITOperationsPortal/);
   assert.match(app,/active==="Finance Portfolio"&&\(financePortalAccess\?<FinancePortfolio/);
   assert.match(app,/active==="Procurement"&&\(procurementPortalAccess\?<ProcurementPortal/);
