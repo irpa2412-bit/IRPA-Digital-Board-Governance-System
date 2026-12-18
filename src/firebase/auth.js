@@ -105,22 +105,24 @@ export async function loginWithEmail(email, password) {
   // All other accounts retain the normal password-attempt controls.
   const isPrimaryAdministrator = cleanEmail === "irpa2412@gmail.com";
   let passwordSecurityAvailable = !isPrimaryAdministrator;
-  try {
-    const state = await passwordSecurityRequest("/api/auth/password-attempt-state", cleanEmail);
-    if (state?.allowed === false) {
-      const error = new Error(
-        state?.status === "SUSPENDED"
-          ? "Password access is suspended after six unsuccessful password entries. Use Forgot password? to complete mobile verification and request the registered email reset link."
-          : "Password entry is temporarily locked for 5 minutes after three unsuccessful trials. Please wait before trying again."
-      );
-      error.code = state?.status === "SUSPENDED" ? "auth/password-suspended" : "auth/password-locked";
-      error.retryAfterSeconds = state?.retryAfterSeconds || 300;
-      throw error;
+  if (!isPrimaryAdministrator) {
+    try {
+      const state = await passwordSecurityRequest("/api/auth/password-attempt-state", cleanEmail);
+      if (state?.allowed === false) {
+        const error = new Error(
+          state?.status === "SUSPENDED"
+            ? "Password access is suspended after six unsuccessful password entries. Use Forgot password? to complete mobile verification and request the registered email reset link."
+            : "Password entry is temporarily locked for 5 minutes after three unsuccessful trials. Please wait before trying again."
+        );
+        error.code = state?.status === "SUSPENDED" ? "auth/password-suspended" : "auth/password-locked";
+        error.retryAfterSeconds = state?.retryAfterSeconds || 300;
+        throw error;
+      }
+    } catch (error) {
+      if (error?.code === "auth/password-locked" || error?.code === "auth/password-suspended") throw error;
+      passwordSecurityAvailable = false;
+      console.warn("IRPA password-attempt security endpoint unavailable; continuing with Firebase Authentication.", error);
     }
-  } catch (error) {
-    if (error?.code === "auth/password-locked" || error?.code === "auth/password-suspended") throw error;
-    passwordSecurityAvailable = false;
-    if (!isPrimaryAdministrator) console.warn("IRPA password-attempt security endpoint unavailable; continuing with Firebase Authentication.", error);
   }
 
   try {
