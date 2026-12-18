@@ -88,3 +88,20 @@ test("ED authority gate uses the Gateway login-context resolver for linked Admin
   assert.ok(app.includes("resolveAuthenticatedLoginContext()"),"the authority gate must use the server-resolved Member and Employee register context");
   assert.ok(app.includes('authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[]'),"the server-returned authority records must reach the gate");
 });
+
+
+test("designated Primary Administrator is not blocked by an absent or delayed registry profile", () => {
+  assert.ok(app.includes('const isPrimaryAdministrator=String(u.email||"").trim().toLowerCase()==="irpa2412@gmail.com"'));
+  assert.ok(app.includes('(isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null)'));
+  assert.ok(app.includes("if(resolvedAdministrator?.active===true){"));
+  assert.ok(app.includes("resolveLoginCategories(resolvedAdministrator,null,false)"));
+});
+
+test("Primary Administrator bypasses application lockout but still authenticates with Firebase", async () => {
+  const auth = await readFile(new URL("../src/firebase/auth.js", import.meta.url), "utf8");
+  assert.ok(auth.includes('const isPrimaryAdministrator = cleanEmail === "irpa2412@gmail.com"'));
+  assert.ok(auth.includes("if (!isPrimaryAdministrator) {"));
+  assert.ok(auth.includes("signInWithEmailAndPassword(auth, cleanEmail, password)"));
+  assert.ok(auth.includes("await bootstrapPrimaryAdministrator()"));
+  assert.ok(auth.includes("await result.user.getIdToken(true)"));
+});
