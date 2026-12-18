@@ -33,6 +33,12 @@ test("ED supervisory effect is declared after active portal state to prevent sta
  assert.ok(app.indexOf("const[active,setActive]=useState(")<app.indexOf("useEffect(()=>{if(supervisionViewTarget&&active!==supervisionViewTarget"));
 });
 
+test("Executive Director keeps direct access to all portal destinations alongside the oversight catalogue",async()=>{
+ const app=await read("src/App.jsx");
+ assert.match(app,/const navigationModules=modules;/);
+ assert.match(app,/selectedAuthority==="Executive Director"\?\[\.\.\.ED_SUPERVISORY_MODULES\]:\[\]/);
+});
+
 test("opening a portal from the oversight catalogue is read-only and can return to the oversight register",async()=>{
  const app=await read("src/App.jsx");
  assert.match(app,/const openSupervisedPortal=target=>/);
