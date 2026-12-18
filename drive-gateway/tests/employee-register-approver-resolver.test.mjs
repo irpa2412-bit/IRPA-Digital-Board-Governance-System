@@ -58,11 +58,9 @@ test("role changes take effect immediately from Employee Register",async()=>{
 });
 test("delegation scope restricts Purchase Order approver eligibility",async()=>{
  const delegation={id:"invoice-only",employeeUid:"delegate",edUid:"ed",status:"APPROVED",portal:"PROCUREMENT",docTypes:["INVOICE"],appointmentTitle:"Delegated Officer",effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:false};
-feature/ed-management-action-guards
  assert.deepEqual((await resolve([row("ed","Executive Director"),row("delegate","Director Human Resources")],{portal:"PROCUREMENT",docType:"PURCHASE_ORDER",delegations:[delegation]})).map(item=>item.uid),["ed"]);
 
  const purchaseOrder=await resolve([row("ed","Executive Director"),row("delegate","Director Human Resources")],{portal:"PROCUREMENT",docType:"PURCHASE_ORDER",delegations:[delegation]});assert.deepEqual(purchaseOrder.map(item=>item.uid),["ed"]);
-main
  const invoice=await resolve([row("ed","Executive Director"),row("delegate","Director Human Resources")],{portal:"PROCUREMENT",docType:"INVOICE",delegations:[delegation]});
  assert.equal(invoice[0].uid,"delegate");
 });

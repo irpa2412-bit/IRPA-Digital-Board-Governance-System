@@ -51,8 +51,6 @@ main
 main
 main
 main
-main
-main
 
 - 2026-12-08T12:32:21.129Z — GIS Mapping — RENEW GIS Mapping platform-wide contrast remediation: include GIS Mapping as an eighth independent owner of the shared application shell, authentication controls, and shared design tokens; require its dedicated lock tests and exact baseline evidence. No GIS-specific runtime source, Worker route, Firestore rule, data, or unrelated workflow changes are authorized. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1097#issuecomment-7517020553 — expires 2026-12-11T12:32:21.129Z
 
@@ -75,9 +73,6 @@ main
 - 2026-12-14T08:43:52.267Z — Members and Employees Portal — RENEW Members and Employees Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692684060 — expires 2026-12-17T08:43:52.267Z
 
 - 2026-12-14T08:44:12.972Z — Signature Portal — RENEW Signature Portal 72-hour renewal of the existing repair window; preserve all existing scope, gates, lock tests and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1179#issuecomment-7692692048 — expires 2026-12-17T08:44:12.972Z
-
-feature/ed-management-action-guards
-- 2026-12-18T05:40:52.541Z — Board Members Portal — RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1365 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1365#issuecomment-7831483616 — expires 2026-12-21T05:40:52.541Z
 
 - 2026-12-18T06:15:28.749Z — Board Members Portal — RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832097883 — expires 2026-12-21T06:15:28.749Z
 
