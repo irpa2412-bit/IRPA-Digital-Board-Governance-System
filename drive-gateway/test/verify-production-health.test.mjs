@@ -15,6 +15,7 @@ const good = () => new Response(JSON.stringify({
 const stale = () => new Response(JSON.stringify({
   ok: true,
   storageProvider: "Google Drive",
+  documentIssuanceModuleEnabled: true,
   documentPathwayV2Enabled: false,
   documentPathwayV2Mode: "disabled",
   documentPathwayV2CanaryCount: 0,
@@ -69,6 +70,7 @@ test("rejects canary mode or non-empty allowlist while the production pathway is
   const enabledCanary = () => new Response(JSON.stringify({
     ok: true,
     storageProvider: "Google Drive",
+    documentIssuanceModuleEnabled: true,
     documentPathwayV2Enabled: false,
     documentPathwayV2Mode: "canary",
     documentPathwayV2CanaryCount: 1,
