@@ -7,7 +7,7 @@ export default function ITOperationsPortal({user,profile,employee,selectedAuthor
     department:employee?.department||profile?.department||"",
     unit:employee?.unit||employee?.unitName||profile?.unit||"",
     role:supervisoryView?"Executive Director — Supervisory View":(selectedAuthority||"IT Specialist")
-  }),[employee,profile,user,selectedAuthority]);
+  }),[employee,profile,user,selectedAuthority,supervisoryView]);
 
   const cards=[
     ["Document Operations","Documents","Access controlled document workflows available to an authorised employee session.","document"],
