@@ -28,7 +28,8 @@
     "src/firebase/auth.js",
     "src/styles/tokens.css",
     "src/components/DocumentRetrievalAccessPoint.jsx",
-    "docs/portal-protection/records/board-members-portal.json"
+    "docs/portal-protection/records/board-members-portal.json",
+    "docs/portal-protection/windows/board-members-portal.json"
   ],
   "activityLog": [
     {
