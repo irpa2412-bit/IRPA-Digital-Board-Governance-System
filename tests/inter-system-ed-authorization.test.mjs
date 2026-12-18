@@ -6,6 +6,7 @@ const read=path=>fs.readFileSync(path,"utf8");
 const resolver=read("drive-gateway/src/employeeRegisterApproverResolver.mjs");
 const financial=read("drive-gateway/src/financialApprovalRoutes.mjs");
 const documentGovernance=read("drive-gateway/src/documentGovernanceRouter.mjs");
+const documentIssue=read("src/documents/IrpaDocumentIssueWorkspace.jsx");
 const authorisation=read("src/pages/AuthorizationWorkflow.jsx");
 const firebaseWorkflow=read("src/firebase/authorizationWorkflow.js");
 const firestoreRules=read("firestore.rules");
@@ -19,6 +20,7 @@ test("Employee Register resolver marks the sitting ED as primary and returns ED 
 test("Documents authoriser discovery uses the shared resolver for ED-first routing",()=>{
  assert.match(documentGovernance,/resolveApprovers\(\{portal:"DOCUMENTS",docType:type,requesterId:requesterUid/);
  assert.match(documentGovernance,/const authorisers=await documentAuthoriserCandidates\(type,env,deps,actor\.uid\)/);
+ assert.match(documentIssue,/const primaryAuthoriser=rows\.find\(officer=>officer\.isPrimaryAuthorizer===true\)\|\|rows\[0\]/);\n assert.match(documentIssue,/if\(primaryAuthoriser\)setAuthorisingOfficerUid\(primaryAuthoriser\.uid\)/);
 });
 
 test("Finance and Procurement task inboxes include every currently eligible ED task",()=>{
