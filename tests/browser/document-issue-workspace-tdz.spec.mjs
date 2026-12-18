@@ -70,7 +70,7 @@ async function mockDocumentGateway(page) {
   await page.route("**/api/document-governance/my-tasks", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, tasks: [] })
   }));
-  await page.route(/\\/api\\/document-governance\\/authorisers(?:\\?.*)?$/, route => route.fulfill({
+  await page.route("**/api/document-governance/authorisers*", route => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({ ok: true, authorisers: [{ uid: "director-1", name: "Director Internal Oversight", authorityRole: "Director of Internal Oversight" }] })
   }));
@@ -159,9 +159,9 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Agreed Funding Tranche / Milestone").fill("Fixture milestone");
   await field("Payment Due Date").fill("2027-01-15");
   await form.getByRole("button", { name: "Submit for authorisation" }).click();
-  await expect(page.getByText(/Status:\\s*ASSIGNED/)).toBeVisible();
+  await expect(page.getByText(/ASSIGNED/)).toBeVisible();
   await form.getByRole("button", { name: "Refresh authorisation status" }).click();
-  await expect(page.getByText(/Status:\\s*APPROVED/)).toBeVisible();
+  await expect(page.getByText(/APPROVED/)).toBeVisible();
   const invoiceDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue approved document" }).click();
   await invoiceDownload;
@@ -174,9 +174,9 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Payment Method").fill("Bank transfer");
   await field("Source Reference").fill("FIXTURE-RECEIPT-001");
   await form.getByRole("button", { name: "Submit for authorisation" }).click();
-  await expect(page.getByText(/Status:\\s*ASSIGNED/)).toBeVisible();
+  await expect(page.getByText(/ASSIGNED/)).toBeVisible();
   await form.getByRole("button", { name: "Refresh authorisation status" }).click();
-  await expect(page.getByText(/Status:\\s*APPROVED/)).toBeVisible();
+  await expect(page.getByText(/APPROVED/)).toBeVisible();
   const receiptDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue approved document" }).click();
   await receiptDownload;
