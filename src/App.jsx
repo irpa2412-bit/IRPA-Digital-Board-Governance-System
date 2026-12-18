@@ -980,7 +980,12 @@ useEffect(()=>{
         Promise.all([loginContextPromise,registerContextPromise])
       ]);
       const serverRoles=[...new Set([...(Array.isArray(loginContext?.roles)?loginContext.roles:[]),...tokenRoles])];
-      if(adminDirect?.active===true){
+      // The server login-context is resolved concurrently and is UID-bound. Use its active
+      // Administrator record when the shorter client-profile lookup times out or is denied.
+      // This avoids dropping the primary Administrator into the ordinary authenticated path.
+      const resolvedAdministrator=adminDirect?.active===true?adminDirect:
+        (loginContext?.uid===u.uid&&loginContext?.administrator?.active===true?loginContext.administrator:null);
+      if(resolvedAdministrator?.active===true){
         // Reuse the already completed resolver/register results. Do not issue a
         // second round of member/employee reads inside the Administrator branch.
         // This is critical for dual-capacity accounts such as Administrator + IT.
@@ -995,7 +1000,7 @@ useEffect(()=>{
         const assignedRoles=[...new Set([...resolveLoginCategories(verifiedProfile,verifiedEmployee,false),...resolveLoginCategories(claimsProfile,null,false),...resolveLoginCategories(adminDirect,null,false),"Administrator"].filter(role=>String(role||"").trim()))];
         setEmployee(verifiedEmployee);
         if(verifiedAuditor)setProfile(prev=>({...prev,...verifiedAuditor}));
-        setProfile({... (verifiedProfile||verifiedEmployee||verifiedAuditor||adminDirect||{}),uid:u.uid,email:u.email||resolvedMember?.email||adminEmployee?.email||adminDirect?.email||"",role:assignedRoles[0]||"Administrator",roles:assignedRoles,serverAuthorizedRoles:serverRoles,authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],administratorAvailable:true,authorizationType:"administrator",enrollmentType:verifiedAuditor&&!verifiedProfile&&!verifiedEmployee?"auditor":verifiedEmployee&&!verifiedProfile?"employee":"member",identityResolution:loginContext?.identityResolution||null});
+        setProfile({... (verifiedProfile||verifiedEmployee||verifiedAuditor||resolvedAdministrator||{}),uid:u.uid,email:u.email||resolvedMember?.email||adminEmployee?.email||resolvedAdministrator?.email||"",role:assignedRoles[0]||"Administrator",roles:assignedRoles,serverAuthorizedRoles:serverRoles,authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],administratorAvailable:true,authorizationType:"administrator",enrollmentType:verifiedAuditor&&!verifiedProfile&&!verifiedEmployee?"auditor":verifiedEmployee&&!verifiedProfile?"employee":"member",identityResolution:loginContext?.identityResolution||null});
         return;
       }
 
