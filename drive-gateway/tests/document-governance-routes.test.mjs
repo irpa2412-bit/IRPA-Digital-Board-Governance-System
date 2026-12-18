@@ -72,7 +72,6 @@ test("durable request route persists request, assignment, decision, timeline and
  assert.deepEqual(timeline.body.request.audit.map(e=>e.action),["REQUESTED","ASSIGNED","APPROVED"]);
  const audit=await x.store.list("documentGovernanceAudit");assert.equal(audit.length,3);
 });
-fix/document-authorisation-two-sided-reflection
 
 test("selected Executive Director receives the initiator request and the approved status is reflected to the requester",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
@@ -105,7 +104,6 @@ test("initiator-selected Executive Director receives the request in the ED task 
  assert.equal(tasks.status,200);
  assert.ok(tasks.body.tasks.some(task=>task.id===created.body.request.id&&task.requesterUid==="employee-1"));
 });
-main
 test("Executive Director decides assigned Documents management request regardless of another assignee",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
  const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"director-1"});
