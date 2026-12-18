@@ -87,6 +87,8 @@ draft/renew-communication-and-media-portal-20261208
 - 2026-12-17T20:40:39.517Z — Meeting Portal — RENEW Meeting Portal I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820283997 — expires 2026-12-20T20:40:39.517Z
 
 - 2026-12-17T20:41:06.105Z — Members and Employees Portal — RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1356 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1356#issuecomment-7820293874 — expires 2026-12-20T20:41:06.105Z
+- 2026-12-18T05:40:53.284Z — Board Members Portal — RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1368 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1368#issuecomment-7831484019 — expires 2026-12-21T05:40:53.284Z
+
 - 2026-12-18T06:15:28.749Z — Board Members Portal — RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832097883 — expires 2026-12-21T06:15:28.749Z
 
 - 2026-12-18T06:16:57.158Z — Communication and Media Portal — RENEW Communication and Media Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832124520 — expires 2026-12-21T06:16:57.158Z
