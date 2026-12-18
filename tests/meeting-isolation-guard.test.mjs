@@ -213,6 +213,22 @@ guardTest("cross-portal relationship support is allowed only as a complete prote
   assert.match(guard, /!crossPortalRelationshipSupportIntegration/);
 });
 
+guardTest("initiator grant portal integration is allowed only as an exact paired scope", () => {
+  assert.match(guard, /const initiatorGrantedPortalPaths = new Set\(\[/);
+  assert.match(guard, /const initiatorGrantedPortalIntegration =/);
+  assert.match(guard, /!initiatorGrantedPortalIntegration/);
+  for (const path of [
+    "drive-gateway/src/approverAuthorisationRoutes.mjs",
+    "drive-gateway/src/index.js",
+    "drive-gateway/tests/initiator-authorisation-routes.test.mjs",
+    "src/App.jsx",
+    "src/pages/DocumentLifecycleModule.jsx",
+    "src/pages/FinancePortfolio.jsx",
+    "src/pages/ProcurementPortal.jsx",
+    "tests/meeting-isolation-guard.test.mjs"
+  ]) assert.ok(guard.includes(`"${path}"`), `missing initiator grant allowlist path: ${path}`);
+});
+
 guardTest("workflow delegates its source-isolation gate to the extracted guard script", () => {
   assert.ok(workflow.includes("bash scripts/meeting-portal-fixture-isolation-guard.sh"));
   assert.ok(workflow.includes("if grep -Fq 'BASE_REF=\"${GITHUB_BASE_REF:-main}\"'"));
