@@ -151,7 +151,11 @@
     "affectedPortals": [
       "Board Members Portal"
     ],
+ feature/executive-director-supervision-link
     "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Owner-authorised archive inbox extension: src/components/DocumentRetrievalAccessPoint.jsx; no portal authority or record policy changes. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes. This PR uses a Board Members Portal page-level integration and a dedicated read-only ED profile component; no other portal source is modified.",
+
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Owner-authorised archive inbox extension: src/components/DocumentRetrievalAccessPoint.jsx; no portal authority or record policy changes. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes. Board Secretary is the designated supervisor of the Board Members Portal; the Executive Director is not assigned supervision of this portal. The displayed Board Secretary profile is read-only and grants no additional permissions.",
+ main
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -164,9 +168,13 @@
       "src/firebase/authorizationWorkflow.js",
       "src/firebase/workflowLinks.js",
       "src/components/SharedDocumentUpload.jsx",
-      "src/components/DocumentRetrievalAccessPoint.jsx"
+      "src/components/DocumentRetrievalAccessPoint.jsx",
+      "src/pages/BoardMembers.jsx",
+      "docs/portal-protection/records/board-members-portal.json",
+      "docs/portal-protection/windows/board-members-portal.json",
+      "tests/board-secretary-supervision-link.test.mjs"
     ],
-    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.",
+    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback. Within the Board Members Portal, the Board Secretary is the designated supervisor; the Executive Director is not assigned supervision of this portal. The disclosed Board Secretary profile is read-only and does not grant additional permissions.",
     "prohibitedChanges": [
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
