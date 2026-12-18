@@ -151,10 +151,9 @@ export function createDocumentGovernanceRouter(deps){
     if(!selectedOfficerUid&&!edRole(actor.authorityRole))fail(400,"Select the authorising officer before submitting this document request.","DOCUMENT_AUTHORISER_REQUIRED");
     let selectedOfficer=null;
     if(selectedOfficerUid){
-     const allowed=await documentAuthoriserCandidates(clean(body.documentType),env,deps,actor.uid);
-     const match=allowed.find(candidate=>candidate.uid===selectedOfficerUid);
-     if(!match)fail(403,"The selected officer is not an eligible authoriser for this document type.","INVALID_DOCUMENT_AUTHORISER");
-     selectedOfficer=match;
+     const allowed=await documentAuthoriserCandidates(requestedType,env,deps,actor.uid);
+     selectedOfficer=allowed.find(candidate=>candidate.uid===selectedOfficerUid)||null;
+     if(!selectedOfficer)fail(403,"The selected officer is not an eligible authoriser for this document type.","INVALID_DOCUMENT_AUTHORISER");
     }
     let selectedDirector=null;
     if(edRole(actor.authorityRole)&&!selectedOfficer){
@@ -178,8 +177,8 @@ export function createDocumentGovernanceRouter(deps){
      return json(201,{ok:true,request:assigned,autoAssigned:true,notificationSent});
     }
     return json(201,{ok:true,request:record,autoAssigned:false});
-   }
-   if(pathname==="/api/document-governance/canary-cleanup"&&request.method==="POST"){
+    }
+    if(pathname==="/api/document-governance/canary-cleanup"&&request.method==="POST"){
     if(!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Executive Director authority is required for canary cleanup.","CANARY_CLEANUP_FORBIDDEN");
     const runId=clean(body.testRunId);if(!/^\d{1,20}$/.test(runId))fail(400,"A valid run identifier is required.","INVALID_CANARY_RUN");
     const fixture=await profileForUid(actor.uid,env,deps);if(fixture?.profile?.fixtureRunId!==runId||fixture?.profile?.fixture!==true)fail(403,"Canary cleanup is restricted to the creating test run.","CANARY_CLEANUP_FORBIDDEN");
