@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+const source=async path=>readFile(new URL("../../"+path,import.meta.url),"utf8");
+test("Approval portal mounts the same Finance and Procurement origin components in approvals-only mode",async()=>{
+ const [portal,finance,procurement]=await Promise.all([
+  source("src/pages/AuthorizationApprovals.jsx"),
+  source("src/pages/FinancePortfolio.jsx"),
+  source("src/pages/ProcurementPortal.jsx")
+ ]);
+ assert.match(portal,/import FinancePortfolio from["']\.\/FinancePortfolio["']/);
+ assert.match(portal,/FinancePortfolio[^>]+view="approvals"/);
+ assert.match(portal,/import ProcurementPortal from["']\.\/ProcurementPortal["']/);
+ assert.match(portal,/ProcurementPortal[^>]+view="approvals"/);
+ assert.match(finance,/view==="approvals"/);
+ assert.match(finance,/decideFinanceTask/);
+ assert.match(procurement,/view==="approvals"/);
+ assert.match(procurement,/procurementApproverRole\(role\)/);
+ assert.match(procurement,/authorizeProcurementRequest/);
+ assert.match(procurement,/reviewProcurementRequest/);
+});
