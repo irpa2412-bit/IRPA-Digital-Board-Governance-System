@@ -72,6 +72,13 @@ test("durable request route persists request, assignment, decision, timeline and
  assert.deepEqual(timeline.body.request.audit.map(e=>e.action),["REQUESTED","ASSIGNED","APPROVED"]);
  const audit=await x.store.list("documentGovernanceAudit");assert.equal(audit.length,3);
 });
+test("Executive Director decides assigned Documents management request regardless of another assignee",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"director-1"});
+ assert.equal(created.status,201);const id=created.body.request.id;
+ const approved=await x.call("/api/document-governance/requests/"+id+"/approve","ed-1","Executive Director","POST",{});
+ assert.equal(approved.status,200);assert.equal(approved.body.request.status,"APPROVED");assert.equal(approved.body.request.audit.at(-1).approverId,"ed-1");
+});
 test("Board Secretary is denied requests and receives only read-only board reports",async()=>{
  const x=setup();await x.store.create("documentRequestRights","board-1",{rights:{PAYMENT_VOUCHER:true}});
  const denied=await x.call("/api/document-governance/requests","board-1","Board Secretary","POST",{documentType:"PAYMENT_VOUCHER"});
@@ -172,7 +179,7 @@ test("authoriser choices are document-specific and request creation assigns and 
  assert.deepEqual(donorReportChoices.body.authorisers.map(item=>item.uid),["director-1","ed-1","director-2"]);
  const poChoices=await x.call("/api/document-governance/authorisers?documentType=PURCHASE_ORDER","employee-1","Programme Officer");
  assert.equal(poChoices.status,200);
- assert.deepEqual(poChoices.body.authorisers.map(item=>item.uid),["director-1"]);
+ assert.deepEqual(poChoices.body.authorisers.map(item=>item.uid),["director-1","ed-1"]);
  await x.store.create("documentRequestRights","employee-1",{rights:{DONOR_FINANCIAL_REPORT:true,PURCHASE_ORDER:true}});
  const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{
   documentType:"DONOR_FINANCIAL_REPORT",authorisingOfficerUid:"director-2",details:{amount:"1250",currency:"TZS"}
