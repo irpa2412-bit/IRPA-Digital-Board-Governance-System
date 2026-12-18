@@ -49,6 +49,25 @@ for (const fixture of fixtures) {
     });
     await page.route("**/*", route => {
       const url = new URL(route.request().url());
+      if (url.pathname.endsWith("/api/my/initiator-portals")) return route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,portals:[],documentTypes:[]})});
+      if (url.pathname === "/__irpa_gateway/api/auth/login-context") {
+        const authorization = route.request().headers()["authorization"] || "";
+        const token = authorization.replace(/^Bearer\\s+/i, "");
+        let uid = "";
+        try { uid = JSON.parse(Buffer.from(token.split(".")[1] || "", "base64url").toString("utf8")).sub || ""; } catch {}
+        const role = fixture.label === "board member" ? "Board Member" :
+          fixture.label === "director" ? "Executive Director" :
+          fixture.label === "staff" ? "Programme Officer" : "";
+        const authorities = role ? [{
+          id: "IRPA-AUTH-" + role.toUpperCase().replace(/[^A-Z0-9]+/g, "-"),
+          authorityId: "IRPA-AUTH-" + role.toUpperCase().replace(/[^A-Z0-9]+/g, "-"),
+          role, pathway: "Institutional Governance Workspace", source: "Isolated startup fixture", active: true
+        }] : [];
+        return route.fulfill({
+          status: 200, contentType: "application/json",
+          body: JSON.stringify({ok:true,uid,email:fixture.email,roles:role?[role]:[],authorities,administrator:null,member:null,employee:null,auditor:null,identityResolution:"ISOLATED_AUTH_FIXTURE"})
+        });
+      }
       if (["localhost","127.0.0.1"].includes(url.hostname)) return route.continue();
       if (url.hostname==="cdnjs.cloudflare.com" && url.pathname.includes("font-awesome")) {
         return route.fulfill({status:200,contentType:"text/css",body:""});

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {createApproverAuthorisationRouter} from "../src/approverAuthorisationRoutes.mjs";
-import {resolveApprovers,canInitiate,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
+import {resolveApprovers,canInitiate,assertInitiatorEligible,assertApproverEligible,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const today=new Date().toISOString().slice(0,10);
 const future=new Date(Date.now()+86400000*30).toISOString().slice(0,10);
 const past="2025-01-01";
@@ -13,9 +13,9 @@ const inactive=employee("inactive","Director Livestock",{status:"Inactive"});
 const bs=employee("bs-only","Board Secretary");
 const ordinary=employee("ordinary","Programme Officer");
 function makeHarness({actor=ed,sessionRole="Executive Director",staff=[ed,director,inactive,bs,ordinary]}={}){
- const records=new Map(),audits=new Map(),writes=[];
+ const employees=structuredClone(staff),records=new Map(),audits=new Map(),writes=[];
  const doc=(collection,id,data)=>({name:"projects/mock/databases/(default)/documents/"+collection+"/"+id,data:{...data,id}});
- const query=async(_env,collection,field,value)=>[...(collection==="employees"?staff:collection==="approverDelegations"?records.values():audits.values())].filter(x=>x[field]===value).map(x=>doc(collection,x.id||x.uid,x));
+ const query=async(_env,collection,field,value)=>[...(collection==="employees"?employees:collection==="approverDelegations"?records.values():audits.values())].filter(x=>x[field]===value).map(x=>doc(collection,x.id||x.uid,x));
  const deps={
   authenticateFirebaseRequest:async()=>({user_id:actor.uid}),
   getFirestoreAdminAccessToken:async()=>"mock-token",
@@ -31,7 +31,7 @@ function makeHarness({actor=ed,sessionRole="Executive Director",staff=[ed,direct
    return {ok:true};
   }
  };
- return {route:createApproverAuthorisationRouter(deps),records,audits,writes,staff};
+ return {route:createApproverAuthorisationRouter(deps),records,audits,writes,staff:employees};
 }
 function decodeFields(fields){const out={};for(const[k,v]of Object.entries(fields||{})){if(v.stringValue!==undefined)out[k]=v.stringValue;else if(v.booleanValue!==undefined)out[k]=v.booleanValue;else if(v.integerValue!==undefined)out[k]=Number(v.integerValue);else if(v.arrayValue)out[k]=(v.arrayValue.values||[]).map(x=>x.stringValue);else if(v.mapValue)out[k]=decodeFields(v.mapValue.fields);}return out;}
 const request=(method,body=null)=>new Request("https://worker.test/api/admin-profile/approver-authorisations",{method,headers:{"content-type":"application/json","x-irpa-access-session":"session"},...(body?{body:JSON.stringify(body)}:{})});
@@ -155,4 +155,79 @@ test("ED may grant initiation to an active employee whose approval eligibility i
  assert.ok(data.initiatorEmployees.some(x=>x.uid==="init-only"));
  const response=await h.route(request("POST",{employeeUid:"init-only",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],effectiveFrom:today,effectiveTo:future}),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations");
  assert.equal(response.status,201);
+});
+
+test("active employee INITIATOR delegation is not marked ineligible by approval-only rules",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const response=await h.route(request("POST",{employeeUid:"ordinary",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ assert.equal(response.status,201);
+ const data=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
+ const delegation=data.delegations.find(item=>item.employeeUid==="ordinary");
+ assert.ok(delegation,"the active initiator delegation must remain visible");
+ assert.equal(delegation.grantType,"INITIATOR");
+ assert.equal(delegation.eligible,true,"initiator eligibility must not depend on director/approver eligibility");
+});
+test("inactive employee INITIATOR delegation is still flagged for reassignment",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const response=await h.route(request("POST",{employeeUid:"ordinary",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ assert.equal(response.status,201);
+ h.staff.find(row=>row.uid==="ordinary").status="Inactive";
+ const data=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
+ const delegation=data.delegations.find(item=>item.employeeUid==="ordinary");
+ assert.equal(delegation.eligible,false,"inactive initiators must still require reassignment");
+});
+
+test("active All Documents INITIATOR grant exposes every document portal, not just Procurement Request",async()=>{
+ const h=makeHarness({actor:ordinary,sessionRole:"Programme Officer",staff:[ed,director,ordinary]});
+ h.records.set("all-portals",{id:"all-portals",employeeUid:"ordinary",edUid:"ed-1",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],status:"ACTIVE",effectiveFrom:today,effectiveTo:future});
+ const response=await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/my/initiator-portals");
+ const data=await json(response);
+ assert.equal(response.status,200);
+ assert.deepEqual(new Set(data.portals),new Set(["DOCUMENTS","PROCUREMENT","FINANCE"]));
+ assert.ok(data.documentTypes.includes("PROCUREMENT_REQUEST"));
+ assert.ok(data.documentTypes.includes("PURCHASE_ORDER"));
+ assert.ok(data.documentTypes.includes("CASH_RECEIPT"));
+ assert.ok(!data.documentTypes.includes("DOCUMENT_REGISTER"));
+});
+test("portal-specific INITIATOR grant exposes only its granted portal",async()=>{
+ const h=makeHarness({actor:ordinary,sessionRole:"Programme Officer",staff:[ed,director,ordinary]});
+ h.records.set("documents-only",{id:"documents-only",employeeUid:"ordinary",edUid:"ed-1",grantType:"INITIATOR",portal:"DOCUMENTS",docTypes:["*"],status:"ACTIVE",effectiveFrom:today,effectiveTo:future});
+ const data=await json(await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/my/initiator-portals"));
+ assert.deepEqual(data.portals,["DOCUMENTS"]);
+});
+test("expired and revoked INITIATOR grants do not open any portal",async()=>{
+ const h=makeHarness({actor:ordinary,sessionRole:"Programme Officer",staff:[ed,director,ordinary]});
+ h.records.set("expired",{id:"expired",employeeUid:"ordinary",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],status:"ACTIVE",effectiveFrom:past,effectiveTo:past});
+ h.records.set("revoked",{id:"revoked",employeeUid:"ordinary",grantType:"INITIATOR",portal:"BOTH",docTypes:["*"],status:"REVOKED",effectiveFrom:today,effectiveTo:future});
+ const data=await json(await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/my/initiator-portals"));
+ assert.deepEqual(data.portals,[]);
+ assert.deepEqual(data.documentTypes,[]);
+});
+
+function resolverDeps(staff){
+ return {
+  getFirestoreAdminAccessToken:async()=>"mock-token",
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?staff.filter(row=>row[field]===value).map(data=>({data})):[],
+  firestoreDocumentToPlain:raw=>raw.data
+ };
+}
+test("server refuses initiation when the employee appointment is inactive",async()=>{
+ const inactiveAppointment=employee("inactive-appointment","Programme Officer",{currentAppointment:{title:"Programme Officer",effectiveFrom:today,effectiveTo:future,current:false}});
+ const grant={id:"active-grant",employeeUid:"inactive-appointment",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],status:"ACTIVE",effectiveFrom:today,effectiveTo:future};
+ await assert.rejects(()=>assertInitiatorEligible({portal:"FINANCE",docType:"INVOICE",employeeId:"inactive-appointment",deps:resolverDeps([inactiveAppointment]),delegations:[grant]}),error=>error.status===403&&error.code==="CURRENT_APPOINTMENT_REQUIRED");
+});
+test("server refuses expired and revoked INITIATOR grants",async()=>{
+ const expired={id:"expired",employeeUid:"ordinary",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],status:"ACTIVE",effectiveFrom:past,effectiveTo:past};
+ const revoked={id:"revoked",employeeUid:"ordinary",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],status:"REVOKED",effectiveFrom:today,effectiveTo:future};
+ for(const grant of [expired,revoked]){
+  await assert.rejects(()=>assertInitiatorEligible({portal:"FINANCE",docType:"INVOICE",employeeId:"ordinary",deps:resolverDeps([ordinary]),delegations:[grant]}),error=>error.status===403&&error.code==="ACTIVE_INITIATOR_GRANT_REQUIRED");
+ }
+});
+test("server refuses an ungranted document type",async()=>{
+ const grant={id:"invoice-only",employeeUid:"ordinary",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],status:"ACTIVE",effectiveFrom:today,effectiveTo:future};
+ await assert.rejects(()=>assertInitiatorEligible({portal:"FINANCE",docType:"CASH_RECEIPT",employeeId:"ordinary",deps:resolverDeps([ordinary]),delegations:[grant]}),error=>error.status===403&&error.code==="ACTIVE_INITIATOR_GRANT_REQUIRED");
+});
+test("server refuses self-approval",async()=>{
+ const deps=resolverDeps([ed]);
+ await assert.rejects(()=>assertApproverEligible({portal:"FINANCE",docType:"INVOICE",requesterId:"ed-1",approverId:"ed-1",deps}),error=>error.status===403&&error.code==="APPROVER_NOT_ELIGIBLE");
 });
