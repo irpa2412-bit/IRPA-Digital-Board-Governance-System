@@ -330,6 +330,20 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
   </div>}
   {isExecutive&&stampSessionVerified&&approverAuthorisationVerified&&<section className="panel" aria-labelledby="approver-authorisation-heading" style={{minWidth:0,overflowWrap:"anywhere"}}>
    <div className="panel-header"><div><h2 id="approver-authorisation-heading">Approver Authorisation</h2><span>Executive Director-controlled delegations sourced from the Employee Register. Eligibility is rechecked by the Gateway on every request.</span></div></div>
+   <h3>Delegation powers catalogue</h3>
+   <p>Catalogue entries below are derived from the Worker-provided document types and the existing APPROVER / INITIATOR delegation model. Creating, editing, ending and revoking remains restricted to the active Executive Director authority.</p>
+   <div className="table-responsive"><table><thead><tr><th>Power</th><th>Portal</th><th>Scope</th><th>Delegation</th></tr></thead><tbody>
+    {approverDocumentTypes.filter(item=>["PROCUREMENT_REQUEST","REQUEST_FOR_QUOTATION","PURCHASE_ORDER","PAYMENT_VOUCHER","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","INVOICE","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","DONOR_FINANCIAL_REPORT"].includes(item.value)).map(item=><React.Fragment key={item.value}>
+     {item.value!=="INVOICE"&&<tr><td>{item.portal==="DOCUMENTS"?"Document issuance approval":item.portal==="FINANCE"?"Finance approval / payment":item.portal==="PROCUREMENT"?"Procurement review / PO approval":"Management approval"} — {item.label}</td><td>{item.portal}</td><td>{item.value}</td><td>APPROVER — enabled</td></tr>}
+     {(item.portal==="FINANCE"||item.value==="DONOR_INVOICE"||item.value==="INVOICE")&&<tr><td>Initiate financial issuance — {item.label}</td><td>{item.portal}</td><td>{item.value}</td><td>INITIATOR — enabled</td></tr>}
+    </React.Fragment>)}
+    
+    <tr><td>General governance workflow approval</td><td>Authorisation</td><td>Per-item reviewer / approver assignment</td><td>Per-item assignment (existing) — ED assigns the reviewer / approver in each workflow</td></tr>
+    <tr><td>Operational Signature authorisation</td><td>Signature</td><td colSpan="2">Not in the delegation catalogue — signing authority is set per document (protected signing code).</td></tr>\n    <tr><td>Executive Director accounting-officer status</td><td>All portals</td><td>Accounting-officer office</td><td>LOCKED — non-delegable statutory / institutional office</td></tr>
+    <tr><td>Board-level acts</td><td>Board</td><td>Resolutions, minutes, policies and strategic plans</td><td>LOCKED — Board authority remains separate</td></tr>
+    <tr><td>Sub-delegation</td><td>All portals</td><td>Delegated powers</td><td>LOCKED — no sub-delegation</td></tr>
+    <tr><td>Board Secretary operational approval</td><td>All operational portals</td><td>Operational approvals</td><td>LOCKED — Board Secretary has no operational approval</td></tr>
+   </tbody></table></div>
    <form onSubmit={saveApproverAuthorisation} style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(min(100%,220px),1fr))",gap:12,minWidth:0}}>
     <div className="form-field"><label htmlFor="approver-grant-type">Grant type</label><select id="approver-grant-type" value={approverForm.grantType||"APPROVER"} onChange={e=>setApproverForm(old=>({...old,grantType:e.target.value,employeeUid:""}))}><option value="APPROVER">Approver</option><option value="INITIATOR">Initiator</option></select></div>
     <div className="form-field"><label htmlFor="approver-employee">Eligible employee</label><select id="approver-employee" required value={approverForm.employeeUid} onChange={e=>setApproverForm(old=>({...old,employeeUid:e.target.value}))}><option value="">Select from Employee Register</option>{(approverForm.grantType==="INITIATOR"?initiatorEmployees:approverEmployees).map(person=><option key={person.uid} value={person.uid}>{person.name} · {person.position}</option>)}</select></div>
