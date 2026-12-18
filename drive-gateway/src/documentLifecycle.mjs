@@ -1,5 +1,5 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType, purchaseOrderReleaseAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType, purchaseOrderReleaseAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { assertDocumentIssueAllowed, markDocumentRequestIssued, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
 import { canInitiate } from "./employeeRegisterApproverResolver.mjs";
