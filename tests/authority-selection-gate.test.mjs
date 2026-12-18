@@ -98,7 +98,8 @@ test("designated Primary Administrator is not blocked by an absent or delayed re
 });
 
 test("non-primary active Administrator context does not bypass the selected-authority gate",()=>{
-  assert.ok(app.includes('const resolvedAdministrator=adminDirect?.active===true?adminDirect:'));
+  assert.ok(app.includes('const resolvedAdministrator=isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null;'));
+  assert.ok(!app.includes('const resolvedAdministrator=adminDirect?.active===true?adminDirect:'));
   assert.ok(app.includes('(isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null)'));
   assert.ok(!app.includes('loginContext?.administrator?.active===true'));
 });
