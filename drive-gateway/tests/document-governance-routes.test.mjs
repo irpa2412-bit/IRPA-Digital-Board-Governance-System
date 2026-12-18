@@ -72,6 +72,18 @@ test("durable request route persists request, assignment, decision, timeline and
  assert.deepEqual(timeline.body.request.audit.map(e=>e.action),["REQUESTED","ASSIGNED","APPROVED"]);
  const audit=await x.store.list("documentGovernanceAudit");assert.equal(audit.length,3);
 });
+test("initiator requests are automatically assigned to the Executive Director inbox, not a selected director",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
+ const authorisers=await x.call("/api/document-governance/authorisers?documentType=PAYMENT_VOUCHER","employee-1","Programme Officer");
+ assert.equal(authorisers.status,200);
+ assert.deepEqual(authorisers.body.authorisers.map(item=>item.uid),["ed-1"]);
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"director-1"});
+ assert.equal(created.status,201);
+ assert.equal(created.body.request.assigneeUid,"ed-1");
+ const tasks=await x.call("/api/document-governance/my-tasks","ed-1","Executive Director");
+ assert.equal(tasks.body.tasks.length,1);
+ assert.equal(tasks.body.tasks[0].requesterUid,"employee-1");
+});
 test("Executive Director decides assigned Documents management request regardless of another assignee",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
  const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"director-1"});
