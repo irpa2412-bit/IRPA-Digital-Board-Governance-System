@@ -66,7 +66,7 @@ export function createApproverAuthorisationRouter(deps){
    if(initiatorUid!==uid||!["DOCUMENTS","FINANCE","PROCUREMENT"].includes(portal)||!docType)return json({ok:false,error:"Approver options must be resolved for the authenticated initiator and a valid request scope.",code:"INVALID_AUTHORIZATION_SCOPE"},400,headers);
    const resolved=await resolveApprovers({portal,docType,requesterId:uid,deps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},env});
    const approvers=resolved.filter(x=>x.delegated||x.authorityRole==="Executive Director"||(portal==="FINANCE"&&x.authorityRole==="Director Internal Oversight"));
-   return json({ok:true,initiatorUid:uid,portal,docType,ruleVersion:APPROVER_RULE_VERSION,approvers:approvers.map(x=>({uid:x.uid,displayName:x.displayName,authorityRole:x.authorityRole,appointmentTitle:x.appointmentTitle,delegated:x.delegated,delegationId:x.delegationId,edUid:x.edUid,ruleVersion:x.ruleVersion,portal,docType}))},200,headers);
+   return json({ok:true,initiatorUid:uid,portal,docType,ruleVersion:APPROVER_RULE_VERSION,approvers:approvers.map(x=>({uid:x.uid,displayName:x.displayName,authorityRole:x.authorityRole,appointmentTitle:x.appointmentTitle,delegated:x.delegated,delegationId:x.delegationId,edUid:x.edUid||(x.authorityRole==="Executive Director"?x.uid:null),ruleVersion:x.ruleVersion,portal,docType}))},200,headers);
   }
   if(pathname!=="/api/admin-profile/approver-authorisations")return null;
   const headers=corsHeaders(request);
