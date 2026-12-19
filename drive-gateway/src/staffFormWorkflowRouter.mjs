@@ -33,7 +33,7 @@ export function createStaffFormWorkflowRouter(deps){
   const response=await fetchFn(url,{headers:{Authorization:"Bearer "+token}});
   if(response.status===404)return null;
   if(!response.ok)fail(503,"WORKFLOW_STORE_UNAVAILABLE","Unable to read the staff-form workflow record.");
-  return decode(await response.json());
+  const document=await response.json();return {...decode(document),_updateTime:document.updateTime||null};
  }
  async function list(env,token,collection){
   const rows=await getFirestoreDocumentsByField(env,collection,"status","ACTIVE",token,1000).catch(()=>[]);
@@ -41,7 +41,7 @@ export function createStaffFormWorkflowRouter(deps){
  }
  async function put(env,token,collection,id,data,createOnly=false){
   const base="https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents/"+collection;
-  const url=base+(createOnly?"?documentId="+encodeURIComponent(id):"/"+encodeURIComponent(id));
+  const url=new URL(base+(createOnly?"?documentId="+encodeURIComponent(id):"/"+encodeURIComponent(id)));if(!createOnly&&data?._updateTime)url.searchParams.set("currentDocument.updateTime",data._updateTime);
   const response=await fetchFn(url,{method:createOnly?"POST":"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,encode(v)]))})});
   if(!response.ok)fail(response.status===409?409:503,"WORKFLOW_STORE_WRITE_FAILED","Unable to persist the staff-form workflow transition.");
  }
@@ -89,7 +89,9 @@ export function createStaffFormWorkflowRouter(deps){
     if(config.stages.some(s=>String(s.assigneeUid)===who.uid)||String(config.financeAssigneeUid)===who.uid)fail(403,"SELF_APPROVAL_FORBIDDEN","A requester cannot be assigned to any approval or Finance stage in their own request.");
     const id=crypto.randomUUID(),now=new Date().toISOString(),stage=config.stages[0];
     const payload=body.payload&&typeof body.payload==="object"&&!Array.isArray(body.payload)?body.payload:{};
-    if(!clean(payload.justification)||!(Number(payload.amount)>0))fail(422,"REQUIRED_FORM_FIELDS","A positive amount and justification are required.");
+    if(!clean(payload.justification)||!(Number(payload.amount)>0)||!["TZS","USD"].includes(clean(payload.currency).toUpperCase())||!clean(payload.period))fail(422,"REQUIRED_FORM_FIELDS","A positive amount, supported currency, period and justification are required.");
+    if(formType==="FUNDS_AVAILABILITY_CONFIRMATION"&&(!clean(payload.programme)||!clean(payload.budgetLine)||!clean(payload.fundingSource)))fail(422,"FUNDS_CONFIRMATION_FIELDS_REQUIRED","Programme/activity, budget line and funding source are required.");
+    if(formType==="EMERGENCY_LOAN_REQUEST"&&!clean(payload.urgencyJustification))fail(422,"EMERGENCY_JUSTIFICATION_REQUIRED","Emergency justification is required.");
     if(formType==="SALARY_ADVANCE_REQUEST"&&(!(Number(payload.recoveryMonths)>0)||!(Number(payload.monthlyRecovery)>0)||Number(payload.monthlyRecovery)*Number(payload.recoveryMonths)>Number(payload.amount)))fail(422,"INVALID_RECOVERY_SCHEDULE","Salary advance requires a valid repayment schedule not exceeding the requested amount.");
     const record={id,formType,requesterUid:who.uid,requesterName:String(who.profile.fullName||who.profile.name||who.uid),requesterAppointment:currentTitle(who.profile),payload,status:"PENDING_APPROVAL",currentStage:1,assignedUid:stage.assigneeUid,routeSnapshot:{version:config.version,stages:config.stages,financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},createdAt:now,updatedAt:now,audit:[{event:"SUBMITTED",actorUid:who.uid,authorityRole:who.session.authorityRole,at:now,stage:0}],financeStatus:"NOT_READY"};
     await put(env,who.token,"staffFormWorkflowRequests",id,record,true);
