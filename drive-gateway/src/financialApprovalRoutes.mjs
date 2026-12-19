@@ -76,6 +76,7 @@ export function createFinancialApprovalRouter(deps) {
         const raw=await getFirestoreDocument(env,collection+"/"+recordId,token);
         if(!raw)return json({ok:false,error:"Finance record not found."},404,headers);
         const record=firestoreDocumentToPlain(raw)||{};
+        if(collection==="documents"&&clean(record.documentType||record.docType).toUpperCase()!=="CASH_RECEIPT")return json({ok:false,error:"Only a verified Cash Receipt document can use the Finance approval route.",code:"CASH_RECEIPT_TYPE_REQUIRED"},400,headers);
         if(String(record.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"||record.trialData===true||record.isTrial===true)
           return json({ok:false,error:"Trial records must use the isolated trial workflow."},409,headers);
         const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.requestedByUid||record.ownerUid);
