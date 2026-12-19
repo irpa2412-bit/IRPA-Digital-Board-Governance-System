@@ -60,7 +60,8 @@ function downloadIssuedWorkbook(bytes,reference){
 async function renderFinancePdf({spec,fields,issued}){
  const rows=financeWorksheetRows({spec,fields,issued}),pdf=await PDFDocument.create();let page=pdf.addPage([mm(210),mm(297)]);
  const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold),ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),line=rgb(.72,.76,.78);
- const letterheadImage=await pdf.embedPng(await loadLetterheadPng());
+ const letterheadBytes=await loadLetterheadPng();
+ const letterheadImage=await pdf.embedPng(letterheadBytes);
  const qr=encodeQrMatrix(issued.verificationUrl),qrSize=mm(22),qrModule=qrSize/45,qrX=mm(162),qrY=mm(237);
  const drawPageStationery=target=>{
   target.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
