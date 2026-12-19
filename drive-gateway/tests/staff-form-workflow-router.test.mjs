@@ -32,6 +32,6 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
 test("all three requested staff forms are registered and route stages are not role-count hardcoded",async()=>{
  const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
  for(const type of ["SALARY_ADVANCE_REQUEST","FUNDS_AVAILABILITY_CONFIRMATION","EMERGENCY_LOAN_REQUEST"])assert.ok(source.includes(type));
- assert.match(source,/stages\.length>100/);
+ assert.doesNotMatch(source,/stages\.length>\d+/);
  assert.match(source,/for\(let i=0;i<stages\.length;i\+\+\)/);
 });
