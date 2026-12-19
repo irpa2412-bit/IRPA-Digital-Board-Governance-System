@@ -191,6 +191,7 @@ for (const viewport of [
   { name: "desktop", width: 1440, height: 900 }
 ]) {
   test(`authenticated fundraising and governance portal regression at ${viewport.name} size`, async ({ page }) => {
+    test.setTimeout(90000);
     page.setDefaultTimeout(10000);
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
 

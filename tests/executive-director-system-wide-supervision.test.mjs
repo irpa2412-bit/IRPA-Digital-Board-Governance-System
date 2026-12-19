@@ -67,3 +67,13 @@ test("authenticated workspace startup effects are declared after active portal s
  assert.ok(authorityPersistence>activeState,"authority persistence effect must follow active portal state");
  assert.ok(supervisoryCleanup>activeState,"supervisory cleanup effect must follow active portal state");
 });
+
+test("supervisory portal buttons use clear open actions while retaining read-only boundaries",async()=>{
+ const app=await read("src/App.jsx");
+ assert.ok(app.includes("<span>OPEN PORTAL</span>"));
+ assert.ok(app.includes("<span>OPEN DEPARTMENT PORTAL</span>"));
+ assert.ok(app.includes("Read-only supervisory view. Operational actions remain with the responsible office."));
+ assert.ok(app.includes("Read-only supervisory view. Operational actions remain with the responsible department."));
+ assert.ok(!app.includes("<span>READ-ONLY SUPERVISION</span>"));
+ assert.ok(!app.includes("Open this portal for supervisory inspection."));
+});
