@@ -19,7 +19,7 @@ The central registry at `src/authorization/organizationalApplicationRegistry.mjs
 - Communication & Media: media activities, publications, public information and outreach events.
 - Governance & Administration: policy, institutional decisions, risk/compliance exceptions, reports and controlled records.
 
-The registry is a scope catalogue, not a grant of access. Existing role, appointment, delegation, approval-scope, identity and separation-of-duties checks continue to control each action.
+The registry is a scope catalogue, not a grant of access. Existing role, appointment, delegation, approval-scope, identity and separation-of-duties checks continue to control each action. The current generic Authorization workflow still has an Executive Director-only approver rule in its Firestore policy; it is not yet a general delegated-approver engine. No additional approving roles are enabled by this registry.
 
 ## Workflow contract
 
@@ -29,6 +29,10 @@ The registry is a scope catalogue, not a grant of access. Existing role, appoint
 4. Approval is not implementation. Source applications may execute only after the central authorisation state and any domain-specific controls permit it.
 5. Every decision and hand-off remains attributable and auditable. Existing source records are retained; migration must not delete or silently rewrite them.
 6. Existing domain-specific approval APIs are retired only after equivalent central workflow, data linkage, permission enforcement and regression coverage are verified.
+
+## Authority-engine prerequisite
+
+Before migrating each application's live decision path, the central workflow must resolve the authoriser from the current Employee Register appointment and active, approved, in-date, portal/document-scoped delegation. It must enforce requester/authoriser/implementer separation, prevent self-approval, apply the DIO-first rule for ED-originated claims and requests where applicable, deny Board Secretary approval powers, and fail closed when no eligible authority exists. The existing generic Firestore policy is currently ED-only; therefore this PR does not grant new approver roles or disable legacy source approvals. The authority-engine and Firestore-rules migration is a separate security-critical slice and must pass shared-file ownership checks and the required rules approval/deployment gates.
 
 ## Staff-portal exclusion
 
