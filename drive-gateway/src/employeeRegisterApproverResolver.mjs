@@ -49,8 +49,9 @@ function delegationFor(row, portal, docType, now, delegations = INSTITUTIONAL_AP
   return delegations.find(item =>
     item.employeeUid === (row.uid || row.id) &&
     String(item.grantType || "APPROVER").toUpperCase() === "APPROVER" &&
-    ["APPROVED","ACTIVE"].includes(item.status) &&
-    (!item.portal || item.portal === portal || item.portal === "BOTH" || (portal === "PROCUREMENT" && item.portal === "DOCUMENTS")) &&
+    ["APPROVED","ACTIVE"].includes(String(item.status || "").toUpperCase()) &&
+    item.revoked !== true && !item.revokedAt && !item.endedAt && !item.revokedByUid &&
+    (!item.portal || String(item.portal).toUpperCase() === portal || String(item.portal).toUpperCase() === "BOTH" || (portal === "PROCUREMENT" && String(item.portal).toUpperCase() === "DOCUMENTS")) &&
     (!Array.isArray(item.docTypes) || item.docTypes.includes(docType) || item.docTypes.includes("*")) &&
     date(item.effectiveFrom) && date(item.effectiveFrom) <= now &&
     (!item.effectiveTo || (endDate(item.effectiveTo) && endDate(item.effectiveTo) >= now))
@@ -83,8 +84,11 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     deps.getFirestoreDocumentsByField(env,"employees","registrationStatus","Activated",token,500)
   ]);
   if (!Array.isArray(delegations)) {
-    const configured = await deps.getFirestoreDocumentsByField(env,"approverDelegations","status","ACTIVE",token,500).catch(() => []);
-    delegations = [...configured.map(deps.firestoreDocumentToPlain).filter(Boolean), ...INSTITUTIONAL_APPROVER_DELEGATIONS];
+    const [activeDelegations,approvedDelegations] = await Promise.all([
+      deps.getFirestoreDocumentsByField(env,"approverDelegations","status","ACTIVE",token,500).catch(() => []),
+      deps.getFirestoreDocumentsByField(env,"approverDelegations","status","APPROVED",token,500).catch(() => [])
+    ]);
+    delegations = [...activeDelegations,...approvedDelegations].map(deps.firestoreDocumentToPlain).filter(Boolean).concat(INSTITUTIONAL_APPROVER_DELEGATIONS);
   }
   const rows = [...new Map([...activeRows,...employmentRows,...registrationRows]
     .map(deps.firestoreDocumentToPlain)
@@ -120,19 +124,19 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     const delegation = delegationFor(row,String(portal).toUpperCase(),docType,now,delegations);
     // ED authority is additive and remains independently eligible across every
     // management document type. Delegations never replace or narrow ED authority.
-    if (!baseAppointmentTitle || (!isExecutiveDirector && !delegation)) continue;
+    if (!isExecutiveDirector && !delegation) continue;
     const conflict = separationConflict(row,String(portal).toUpperCase(),docType,requesterId,context);
     // Self-approval remains prohibited for the ED. Other stage/role conflicts do
     // not remove the accounting officer's precedence over management decisions.
     if (conflict && !(isExecutiveDirector && conflict !== "SELF_APPROVAL")) continue;
-    const authority = scopedOperationalTitle || (delegation ? baseAppointmentTitle : null);
+    const authority = isExecutiveDirector ? appointmentTitle : delegation ? "ED Delegate" : scopedOperationalTitle;
     if (!authority || boardSecretary(authority)) continue;
     if (docType === "PURCHASE_ORDER" && delegation && delegation.allowPurchaseOrder === false) continue;
     resolved.push({
       uid:String(row.uid), displayName:String(row.fullName || row.name || row.displayName || row.email || row.uid),
       authorityRole:String(authority), appointmentTitle:appointment.title,
       email:String(row.emailAddress || row.email || ""),
-      delegated:!!delegation, delegationId:delegation?.id || null,
+      delegated:!!delegation, delegationId:delegation?.id || null, edUid:delegation?.edUid || null, delegationScope:delegation ? {portal:delegation.portal||"BOTH",docTypes:delegation.docTypes||["*"],effectiveFrom:delegation.effectiveFrom,effectiveTo:delegation.effectiveTo||null} : null,
       seniorityRank:Number.isSafeInteger(Number(row.seniorityRank || row.hierarchyRank || row.rank)) && Number(row.seniorityRank || row.hierarchyRank || row.rank) > 0 ? Number(row.seniorityRank || row.hierarchyRank || row.rank) : 9999,
       ruleVersion:APPROVER_RULE_VERSION, employeeRegisterId:String(row.id || row.uid)
     });
