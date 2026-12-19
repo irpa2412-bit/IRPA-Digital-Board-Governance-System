@@ -4,20 +4,23 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("../src/pages/AuthorizationApprovals.jsx", import.meta.url), "utf8");
 
-test("Authorization & Approvals pane exposes bounded shrink, expand and reset controls", () => {
+test("large Authorization & Approvals workspaces expose independent collapse and expand controls", () => {
   assert.match(source, /data-testid="authorization-approvals-pane"/);
-  assert.match(source, /useState\(100\)/);
-  assert.match(source, /Math\.max\(76,width-12\)/);
-  assert.match(source, /Math\.min\(100,width\+12\)/);
-  assert.match(source, /aria-label="Shrink portal pane"/);
-  assert.match(source, /aria-label="Expand portal pane"/);
-  assert.match(source, /aria-label="Reset portal pane width"/);
-  assert.match(source, /Pane width: \{paneWidth\}%/);
+  assert.match(source, /const\[collapsed,setCollapsed\]=useState\(\{\}\)/);
+  assert.match(source, /const togglePane=id=>setCollapsed\(current=>\(\{\.\.\.current,\[id\]:!current\[id\]\}\)\)/);
+  assert.match(source, /collapsed\[id\]\?"EXPAND":"COLLAPSE"/);
+  assert.match(source, /aria-expanded=\{!collapsed\[id\]\}/);
+  assert.match(source, /!collapsed\[id\]&&<div className="authorization-workspace-pane-content"/);
+  for (const id of ["application-directory","authorization-inbox","finance-approvals","procurement-approvals","supporting-documents","new-request"]) {
+    assert.match(source, new RegExp(`pane\\("${id}"`));
+  }
 });
 
-test("pane sizing stays isolated to Authorization & Approvals and remains full width on mobile", () => {
-  assert.match(source, /\.authorization-approvals-portal \{/);
-  assert.match(source, /\.authorization-approvals-portal \.authorization-approvals-sizing-controls/);
-  assert.match(source, /@media \(max-width: 700px\)\s*\{\s*\.authorization-approvals-portal\s*\{\s*width: 100% !important;/);
+test("shrink and width-resize controls are removed; panes remain full-width and responsive", () => {
+  assert.doesNotMatch(source, /Shrink portal pane|− Shrink|shrinkPane|paneWidth|Pane width:/i);
+  assert.doesNotMatch(source, /aria-label="Reset portal pane width"/);
+  assert.match(source, /\.authorization-approvals-portal \.authorization-workspace-pane/);
+  assert.match(source, /\.authorization-approvals-portal \.authorization-workspace-pane-header button/);
+  assert.match(source, /max-width:min\(100%,1440px\)/);
   assert.doesNotMatch(source, /(^|\n)\s*(body|#root|\.app-shell)\s*\{/);
 });
