@@ -987,7 +987,7 @@ test("Grant AI document deletion is denied even to the record owner", async () =
 
 
 
-test("DFA Employee Register appointment can operate Finance and draft journals while only the ED approves", async () => {
+test("DFA may create draft journals but all approval transitions require the audited ED Worker route", async () => {
   await testEnv.withSecurityRulesDisabled(async context => {
     const db=context.firestore();
     await db.doc("employees/dfa-user").set({
@@ -1026,7 +1026,7 @@ test("DFA Employee Register appointment can operate Finance and draft journals w
     status:"Approved",workflowStage:"Approved",approvedByUid:"dfa-user"
   }));
   await assertSucceeds(ed.doc("financeJournalBatches/dfa-journal").get());
-  await assertSucceeds(ed.doc("financeJournalBatches/dfa-journal").update({
+  await assertFails(ed.doc("financeJournalBatches/dfa-journal").update({
     status:"Approved",workflowStage:"Approved",approvedByUid:"ed-user",approvedBy:"ed-user"
   }));
   await assertFails(board.doc("financeGrants/grant-1").get());
