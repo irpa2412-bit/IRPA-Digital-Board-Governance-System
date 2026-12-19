@@ -116,11 +116,16 @@ const PORTAL_LAYOUT_CSS = `/* Authorization & Approvals: contain every panel and
   padding: 0.35rem 0.75rem;
 }
 @media (max-width: 700px) {
-  .authorization-approvals-portal {
-    width: 100% !important;
-  }
   .authorization-approvals-portal .authorization-approvals-sizing-controls {
-    display: none;
+    justify-content: flex-start;
+    gap: 0.375rem;
+  }
+  .authorization-approvals-portal .authorization-approvals-sizing-controls span {
+    flex-basis: 100%;
+  }
+  .authorization-approvals-portal .authorization-approvals-sizing-controls button {
+    min-height: 44px;
+    flex: 1 1 auto;
   }
 }
 
