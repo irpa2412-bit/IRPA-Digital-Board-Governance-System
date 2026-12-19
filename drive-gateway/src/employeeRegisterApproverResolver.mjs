@@ -143,6 +143,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     // not remove the accounting officer's precedence over management decisions.
     if (conflict && !(isExecutiveDirector && conflict !== "SELF_APPROVAL")) continue;
     const authority = isExecutiveDirector ? appointmentTitle
+      : financePortal && requesterIsExecutiveDirector && isInternalOversightDirector(row) ? appointmentTitle
       : financePortal ? (delegation ? "ED Delegate" : null)
       : (scopedOperationalTitle || (delegation ? "ED Delegate" : null));
     if (!authority || boardSecretary(authority)) continue;
