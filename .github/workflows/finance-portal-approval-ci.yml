@@ -1,0 +1,90 @@
+name: Finance portal approval and access CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "firestore.rules"
+      - "src/pages/FinancePortfolio.jsx"
+      - "src/components/FinanceAccountingEngine.jsx"
+      - "src/components/FinanceDonorControlCockpit.jsx"
+      - "src/components/DonorFunderRelations.jsx"
+      - "drive-gateway/src/employeeRegisterApproverResolver.mjs"
+      - "drive-gateway/src/financialApprovalRoutes.mjs"
+      - "drive-gateway/src/approverAuthorisationRoutes.mjs"
+      - "drive-gateway/tests/**"
+      - "tests/finance-portal-policy.test.cjs"
+      - "tests/firestore.rules.test.cjs"
+      - "tests/finance-dfa-acceptance.test.cjs"
+      - "package.json"
+      - ".github/workflows/finance-portal-approval-ci.yml"
+  push:
+    branches:
+      - fix/finance-dfa-portal-access-20261219
+    paths:
+      - "firestore.rules"
+      - "src/pages/FinancePortfolio.jsx"
+      - "src/components/FinanceAccountingEngine.jsx"
+      - "src/components/FinanceDonorControlCockpit.jsx"
+      - "src/components/DonorFunderRelations.jsx"
+      - "drive-gateway/src/employeeRegisterApproverResolver.mjs"
+      - "drive-gateway/src/financialApprovalRoutes.mjs"
+      - "drive-gateway/tests/**"
+      - "tests/finance-portal-policy.test.cjs"
+      - "tests/firestore.rules.test.cjs"
+      - "tests/finance-dfa-acceptance.test.cjs"
+      - "package.json"
+      - ".github/workflows/finance-portal-approval-ci.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: finance-portal-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  finance-approval-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install root dependencies
+        run: npm ci
+      - name: Install Firebase CLI
+        run: npm install --global firebase-tools
+      - name: Install Gateway dependencies
+        run: npm ci --prefix drive-gateway
+      - name: Run Firestore emulator rules suite, Worker suite, and production build
+        shell: bash
+        run: |
+          set +e
+          : > "$RUNNER_TEMP/finance-failures.txt"
+          npx firebase-tools emulators:exec --only firestore --project demo-irpa-finance "npm run test:security-rules && npm run test:finance-policy && npm run test:finance-dfa-acceptance" > "$RUNNER_TEMP/finance-rules.log" 2>&1
+          rules_status=$?
+          (cd drive-gateway && npm test) > "$RUNNER_TEMP/finance-worker.log" 2>&1
+          worker_status=$?
+          npm run build > "$RUNNER_TEMP/finance-build.log" 2>&1
+          build_status=$?
+          if [ "$rules_status" -ne 0 ]; then echo "Firestore emulator rules suite: FAILED" | tee -a "$RUNNER_TEMP/finance-failures.txt"; fi
+          if [ "$worker_status" -ne 0 ]; then echo "Gateway Worker test suite: FAILED" | tee -a "$RUNNER_TEMP/finance-failures.txt"; fi
+          if [ "$build_status" -ne 0 ]; then echo "Frontend production build: FAILED" | tee -a "$RUNNER_TEMP/finance-failures.txt"; fi
+          echo "FINANCE CI FAILURE SUMMARY"
+          if [ -s "$RUNNER_TEMP/finance-failures.txt" ]; then cat "$RUNNER_TEMP/finance-failures.txt"; else echo "No failures."; fi
+          echo "DETAILED FAILURE OUTPUT"
+          for item in "Firestore emulator:$RUNNER_TEMP/finance-rules.log" "Gateway Worker:$RUNNER_TEMP/finance-worker.log" "Frontend build:$RUNNER_TEMP/finance-build.log"; do
+            label="${item%%:*}"; file="${item#*:}"
+            if grep -Eqi "not ok|error|failed|failure|ERR_" "$file"; then
+              echo "---- $label ----"
+              grep -Ein "not ok|error|failed|failure|ERR_" "$file" | tail -100
+            fi
+          done
+          test "$rules_status" -eq 0 && test "$worker_status" -eq 0 && test "$build_status" -eq 0

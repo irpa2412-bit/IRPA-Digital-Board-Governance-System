@@ -17,7 +17,7 @@
     "check:production-readability": "node scripts/check-production-readability.mjs",
     "verify:production-readability": "node scripts/verify-production-readability.mjs",
     "test:finance-policy": "node --test tests/finance-portal-policy.test.cjs",
-    "test:security-rules": "node --test --test-concurrency=1 tests/meeting-category-firestore-rules.test.cjs tests/signature-gateway-firestore-rules.test.cjs tests/finance-portal-policy.test.cjs tests/org-structure-access-preservation.test.cjs tests/gis-field-entry-firestore-rules.test.cjs",
+    "test:security-rules": "node --test --test-concurrency=1 tests/firestore.rules.test.cjs tests/meeting-category-firestore-rules.test.cjs tests/signature-gateway-firestore-rules.test.cjs tests/finance-portal-policy.test.cjs tests/org-structure-access-preservation.test.cjs tests/gis-field-entry-firestore-rules.test.cjs",
     "test:fundraising-registry": "node --test tests/fundraising-source-registry.test.mjs",
     "test:portal-navigation": "node --test tests/portal-workspace-navigation.test.mjs",
     "test:ed-system-wide-supervision": "node --test tests/executive-director-system-wide-supervision.test.mjs tests/portal-access-blockers.test.mjs",
@@ -56,7 +56,8 @@
     "test:irpa-documents": "node --test tests/irpa-document-types.test.mjs tests/irpa-qr-code.test.mjs tests/initiator-document-access.test.mjs",
     "test:inboxes": "node --test tests/administrative-profile-inbox-ui.test.mjs tests/irpa-document-inbox-ui.test.mjs",
     "test:irpa-document-release": "npm run test:irpa-documents && node --check src/documents/qrCode.mjs",
-    "test:irpa-letterhead-assets": "node --test tests/irpa-letterhead-asset-integrity.test.mjs"
+    "test:irpa-letterhead-assets": "node --test tests/irpa-letterhead-asset-integrity.test.mjs",
+    "test:finance-dfa-acceptance": "node --test tests/finance-dfa-acceptance.test.cjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
