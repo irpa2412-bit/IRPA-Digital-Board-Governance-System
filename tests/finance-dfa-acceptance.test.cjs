@@ -41,7 +41,7 @@ test("Control Centre, Chart of Accounts and Journal Workspace are available", ()
 });
 
 test("Journal drafts persist the real journal schema and authenticated initiator attribution", () => {
-  for (const field of ["reference:", "date:", "description:", "lines:", "totalDebit:", "totalCredit:", "status:"Draft"", "workflowStage:"Draft"", "postingStatus:"Unposted"", "createdByUid:actorUid", "initiatorUid:actorUid", "submittedByUid:null"]) {
+  for (const field of ["reference:", "date:", "description:", "lines:", "totalDebit:", "totalCredit:", 'status:"Draft"', 'workflowStage:"Draft"', 'postingStatus:"Unposted"', "createdByUid:actorUid", "initiatorUid:actorUid", "submittedByUid:null"]) {
     assert.ok(engine.includes(field), "journal creation must write " + field);
   }
   assert.match(engine, /submitFinanceApproval\(\{collection:COLLECTIONS\.financeJournalBatches,recordId:savedJournalId,docType:"FINANCE_JOURNAL",decision:"submit"\}\)/);
