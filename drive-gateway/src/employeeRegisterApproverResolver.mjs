@@ -164,6 +164,14 @@ const hasOnlyBoardSecretaryAppointment = row => {
   const current = currentAppointmentRows(row);
   return current.length > 0 && current.every(a => boardSecretary(a.title || a.position || a.designation || a.institutionalDesignation || row?.role || row?.position));
 };
+const departmentInitiationScope = row => {
+  const appointment = row?.currentAppointment && typeof row.currentAppointment === "object" ? row.currentAppointment : {};
+  const values = [appointment.department, appointment.departmentName, appointment.directorate, row?.department, row?.departmentName, row?.directorate];
+  const departments = new Set(values.map(norm).filter(Boolean));
+  if (["financeadministration","financeandadministration","directorateoffinanceadministration"].some(value => departments.has(value))) return "FINANCE_ADMINISTRATION";
+  if (["internaloversight","internaloversightdepartment","directorateofinternaloversight"].some(value => departments.has(value))) return "INTERNAL_OVERSIGHT";
+  return null;
+};
 const initiatorGrantFor = (row, portal, docType, now, delegations) => delegations.find(item =>
   item.employeeUid === String(row.uid || row.id || "") &&
   String(item.grantType || "").toUpperCase() === "INITIATOR" &&
@@ -202,6 +210,11 @@ export async function canInitiate({ portal, docType, employeeId, deps, env = {},
     return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"INITIATOR_NOT_ELIGIBLE"};
   const appointments = currentAppointmentRows(employee);
   if (!appointments.length) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"CURRENT_APPOINTMENT_REQUIRED"};
+  // The current Finance & Administration and Internal Oversight department assignments
+  // confer ALL_DOCUMENTS initiation across the IRPA issuance portals. This is
+  // initiation-only: approval, issuance and Finance processing remain separately gated.
+  const departmentScope = departmentInitiationScope(employee);
+  if (departmentScope) return {allowed:true,employeeUid:uid,grantId:null,departmentScope,documentScope:"ALL_DOCUMENTS",appointmentTitle:appointments[0].title || appointments[0].position || "",ruleVersion:INITIATOR_RULE_VERSION};
   // The Executive Director may initiate on the strength of the current ED appointment.
   const hasEdAppointment = appointments.some(a => norm(a.title || a.position || a.designation || a.institutionalDesignation || employee.role || employee.position) === "executivedirector");
   if (hasEdAppointment) return {allowed:true,employeeUid:uid,grantId:null,appointmentTitle:"Executive Director",ruleVersion:INITIATOR_RULE_VERSION};
