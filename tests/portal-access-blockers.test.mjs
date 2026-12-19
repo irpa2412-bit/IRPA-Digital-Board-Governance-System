@@ -8,7 +8,7 @@ const app=fs.readFileSync(path.join(root,"src","App.jsx"),"utf8");
 const rules=fs.readFileSync(path.join(root,"firestore.rules"),"utf8");
 
 test("administrator and authority-specific portal access remain distinct and server enforced",()=>{
-  assert.match(app,/const administratorIdentityAvailable=Boolean\(admin\|\|profile\?\.authorizationType==="administrator"\);const sessionAdministrator=administratorIdentityAvailable&&\(authorityCategories\.length<2\|\|storedAuthority==="Administrator"\);/);
+  assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const isPrimaryAdministratorAccount=String(user?.email||"").trim().toLowerCase()==="irpa2412@gmail.com";const sessionAdministrator=isPrimaryAdministratorAccount|| (administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator"));'));
   assert.match(app,/const itPortalAccess=sessionAdministrator\|\|IT_ROLES\.includes\(selectedAuthority\)\|\|supervisionViewTarget==="IT Operations";/);
   assert.match(app,/supervisoryView=\{supervisionViewTarget==="IT Operations"\}/);
   assert.match(app,/inert=\{supervisionViewTarget\?"":undefined\}/);
