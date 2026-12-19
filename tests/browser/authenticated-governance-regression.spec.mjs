@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockAuthenticatedGateway } from "./helpers/authenticated-gateway-fixture.mjs";
 
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
@@ -217,6 +218,7 @@ for (const viewport of [
         {id:"fixture-pending",title:"Unverified news lead",description:"Pending verification",url:"https://news.example/lead",source_url:"https://news.example",deadline_at:null,call_status:"open",verification_status:"Pending official-call verification"}
       ],hasMore:false,engineRuns:[],engineProvision:[]})});
     });
+    await mockAuthenticatedGateway(page, { email: fixtureEmail });
     await page.goto("/?adminModule=Grant%20Intelligence%20%26%20Funding%20Opportunities");
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
@@ -458,6 +460,7 @@ for (const viewport of [
       return route.abort();
     });
 
+    await mockAuthenticatedGateway(page, { email: fixtureEmail });
     await page.goto("/?adminModule=" + encodeURIComponent("Grant Intelligence & Funding Opportunities"));
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
@@ -486,7 +489,7 @@ for (const viewport of [
 const primaryAdminFixtureEmail = "irpa-primary-admin-fixture@example.test";
 const primaryAdminFixturePassword = "FixtureOnly-Primary-Admin-2026!";
 
-test("primary administrator custom claim signs in and reaches every registered portal without an adminProfiles record", async ({ page }) => {
+test("designated Primary Administrator signs in directly by exact email and reaches every registered portal without an adminProfiles record", async ({ page }) => {
   test.setTimeout(240000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const completedExternalRequests = [];
@@ -502,12 +505,14 @@ test("primary administrator custom claim signs in and reaches every registered p
     return route.abort();
   });
 
+  await mockAuthenticatedGateway(page, { email: primaryAdminFixtureEmail, administrator: false, roles: [] });
   await page.goto("/?adminModule=Dashboard");
   await page.locator('.auth-card input[type="email"]').fill(primaryAdminFixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(primaryAdminFixturePassword);
   await page.getByRole("button", { name: "Sign In Securely" }).click();
   await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 45000 });
   await expect(page.locator(".auth-card")).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Select Your Access Authority" })).toHaveCount(0);
 
   for (const module of APP_PORTALS) {
     await page.goto("/?adminModule=" + encodeURIComponent(module));
@@ -531,6 +536,7 @@ async function signInDocumentsFixture(page) {
     globalThis.sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
     globalThis.sessionStorage.setItem("irpaActualDataAccessVerified","false");
   });
+  await mockAuthenticatedGateway(page, { email: fixtureEmail });
   await page.goto("/?adminModule=Documents");
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
