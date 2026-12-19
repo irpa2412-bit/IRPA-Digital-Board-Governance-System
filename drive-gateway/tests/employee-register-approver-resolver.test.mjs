@@ -99,3 +99,24 @@ test("Executive Director self-approval remains prohibited across management port
   assert.equal(result.some(item=>item.uid==="ed"),false,portal+" / "+docType+" must reject ED self-approval");
  }
 });
+
+test("revoked, ended and expired ED delegations are excluded while ED remains eligible",async()=>{
+ const rows=[row("ed","Executive Director"),row("delegate","Finance Officer")];
+ const base={employeeUid:"delegate",edUid:"ed",grantType:"APPROVER",portal:"FINANCE",docTypes:["*"],effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01"};
+ const revoked={...base,id:"revoked",status:"ACTIVE",revoked:true};
+ const ended={...base,id:"ended",status:"ACTIVE",endedAt:"2026-12-01T00:00:00Z"};
+ const expired={...base,id:"expired",status:"ACTIVE",effectiveTo:"2026-12-01"};
+ const result=await resolve(rows,{portal:"FINANCE",docType:"EXPENSE_CLAIM",delegations:[revoked,ended,expired]});
+ assert.equal(result.some(x=>x.uid==="delegate"),false);
+ assert.equal(result.some(x=>x.uid==="ed"),true);
+});
+test("active ED delegate can act for every Finance operation in the wildcard scope but never for self",async()=>{
+ const rows=[row("ed","Executive Director"),row("delegate","Finance Officer")];
+ const delegation={id:"ed-finance-all",employeeUid:"delegate",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01"};
+ for(const docType of ["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT"]){
+  const result=await resolve(rows,{portal:"FINANCE",docType,delegations:[delegation]});
+  assert.ok(result.some(x=>x.uid==="delegate"),docType+" must resolve the active delegate");
+  const self=await resolve(rows,{portal:"FINANCE",docType,requesterId:"delegate",delegations:[delegation]});
+  assert.equal(self.some(x=>x.uid==="delegate"),false,docType+" must reject self-approval");
+ }
+});
