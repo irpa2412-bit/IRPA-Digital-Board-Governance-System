@@ -10,7 +10,15 @@ const appointment=r=>r?.currentAppointment&&typeof r.currentAppointment==="objec
 const title=r=>String(appointment(r).title||appointment(r).position||appointment(r).designation||r?.role||r?.position||"");
 const current=r=>{const rows=Array.isArray(r?.appointments)?r.appointments:[],currentRow=r?.currentAppointment&&typeof r.currentAppointment==="object"?[r.currentAppointment]:[],candidates=currentRow.length?currentRow:rows.length?rows:[r];return candidates.some(a=>{const start=date(a.effectiveFrom||a.startDate||r?.appointmentStartDate||r?.startDate),end=endDate(a.effectiveTo||a.endDate||r?.appointmentEndDate||r?.endDate);return !!start&&start<=new Date()&&(!end||end>=new Date())&&a.current!==false&&r?.appointmentCurrent!==false;});};
 const ed=r=>active(r)&&current(r)&&norm(title(r))==="executivedirector";
-const eligible=(r,scopeDocTypes=null)=>active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&norm(title(r))!=="boardsecretary";
+const FINANCE_DELEGATE_TITLES=new Set(["financeofficer","financeassistant","financeaccountant","accountant","accountsofficer","financemanager","directorfinanceadministration","directoroffinanceadministration","directorinternaloversight","directorofinternaloversight","internaloversightdirector"]);
+const isFinanceScope=types=>Array.isArray(types)&&types.length>0&&types.every(type=>FINANCE_APPROVAL_DOC_TYPES.includes(String(type).toUpperCase()));
+const eligible=(r,scopeDocTypes=null,scopePortal=null)=>{
+ const role=norm(title(r));
+ const isDirector=role!=="boardsecretary"&&role.includes("director");
+ const financeRole=FINANCE_DELEGATE_TITLES.has(role);
+ const financeGrant=financeRole&&(!scopePortal||["FINANCE","BOTH"].includes(String(scopePortal).toUpperCase()))&&(!scopeDocTypes||isFinanceScope(scopeDocTypes));
+ return active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&role!=="boardsecretary"&&(isDirector||financeGrant);
+};
 // Initiation grants are independent of approval eligibility and approval-only flags.
 const eligibleInitiator=r=>active(r)&&current(r)&&norm(title(r))!=="boardsecretary";
 const safeId=v=>String(v||"").replace(/[^A-Za-z0-9_-]/g,"");
@@ -63,7 +71,7 @@ export function createApproverAuthorisationRouter(deps){
   const history=await queryRows(env,token,"approverDelegationAudit","edUid",uid);
   if(request.method==="GET"){
    const eligibleEmployees=staff.filter(x=>eligible(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
-   const records=activeRows.filter(x=>x.edUid===uid).map(x=>{const employee=staff.find(s=>String(s.uid)===String(x.employeeUid));const grantType=String(x.grantType||"APPROVER").toUpperCase();const isEligible=employee&&(grantType==="INITIATOR"?eligibleInitiator(employee):eligible(employee));return {...x,eligible:!!isEligible};});
+   const records=activeRows.filter(x=>x.edUid===uid).map(x=>{const employee=staff.find(s=>String(s.uid)===String(x.employeeUid));const grantType=String(x.grantType||"APPROVER").toUpperCase();const isEligible=employee&&(grantType==="INITIATOR"?eligibleInitiator(employee):eligible(employee,x.docTypes,x.portal));return {...x,eligible:!!isEligible};});
    const initiatorEmployees=staff.filter(x=>eligibleInitiator(x)&&String(x.uid)!==uid).map(x=>({uid:String(x.uid),name:String(x.fullName||x.name||x.displayName||x.uid),position:title(x)})).sort((a,b)=>a.name.localeCompare(b.name));
    const documentTypes=[{value:"*",label:"All Documents",portal:"BOTH"},...Object.entries(IRPA_DOCUMENT_TYPES).filter(([,spec])=>spec.registration!==false).map(([value,spec])=>({value,label:spec.label,portal:spec.portal==="Documents Portal"?"DOCUMENTS":spec.portal==="Procurement Portal"?"PROCUREMENT":"FINANCE"})),...FINANCE_APPROVAL_DOC_TYPES.map(value=>({value,label:value.replace(/_/g," "),portal:"FINANCE"}))];
    return json({ok:true,ruleVersion:APPROVER_RULE_VERSION,employees:eligibleEmployees,initiatorEmployees,documentTypes,delegations:records,history:history.sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")))},200,headers);
@@ -90,7 +98,7 @@ export function createApproverAuthorisationRouter(deps){
   const conflicts=activeRows.filter(x=>x.id!==recordId&&x.edUid===uid&&x.employeeUid===employeeUid&&x.status==="ACTIVE"&&date(x.effectiveFrom)&&date(x.effectiveFrom)<=to&&endDate(x.effectiveTo||"9999-12-31")>=from);
   const grantConflict=conflicts.find(x=>String(x.grantType||"APPROVER").toUpperCase()!==grantType&&(x.docTypes||[]).some(t=>docTypes.includes(t)||t==="*"||docTypes.includes("*")));
   if(grantConflict)return json({ok:false,error:"This employee already holds an overlapping "+String(grantConflict.grantType||"APPROVER").toLowerCase()+" grant for one or more of these document types. Separate initiator and approver duties.",code:"SOD_INITIATOR_APPROVER_OVERLAP"},422,headers);
-  if(grantType==="APPROVER"&&!eligible(candidate,docTypes))return json({ok:false,error:"The selected employee appointment is not eligible for every selected document type.",code:"DELEGATE_NOT_ELIGIBLE"},422,headers);
+  if(grantType==="APPROVER"&&!eligible(candidate,docTypes,portal))return json({ok:false,error:"The selected employee appointment is not eligible for every selected document type.",code:"DELEGATE_NOT_ELIGIBLE"},422,headers);
   if(grantType==="INITIATOR"&&!eligibleInitiator(candidate))return json({ok:false,error:"Initiator grants require an active employee with a current appointment. Board Secretary-only and inactive employees are excluded.",code:"INITIATOR_NOT_ELIGIBLE"},422,headers);
   if(!allDocuments&&docTypes.includes("PURCHASE_ORDER")&&docTypes.some(x=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(x)))return json({ok:false,error:"A single delegation cannot authorise both Purchase Order and payment-stage documents. This would violate separation of duties.",code:"SOD_PO_PAYMENT_CONFLICT"},422,headers);
   const scopeHas=(scope,type)=>Array.isArray(scope)&&(scope.includes("*")||scope.includes(type));
