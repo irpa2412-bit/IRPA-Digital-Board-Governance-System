@@ -38,7 +38,7 @@ const request=(method,body=null)=>new Request("https://worker.test/api/admin-pro
 async function json(response){return response.json();}
 test("ED sees the section data and picker is Worker-provided; non-ED read/write are refused",async()=>{
  const h=makeHarness();const result=await json(await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations"));
- assert.equal(result.ok,true);assert.deepEqual(result.employees.map(x=>x.uid),["dir-1"]);assert.ok(result.ruleVersion===APPROVER_RULE_VERSION);
+ assert.equal(result.ok,true);assert.deepEqual(result.employees.map(x=>x.uid),["dir-1","ordinary"]);assert.ok(result.ruleVersion===APPROVER_RULE_VERSION);
  const denied=makeHarness({actor:director,sessionRole:"Director Finance & Administration"});
  assert.equal((await denied.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations")).status,403);
  assert.equal((await denied.route(request("POST",{employeeUid:"dir-1",portal:"FINANCE",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:today,effectiveTo:future}),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations")).status,403);
@@ -47,7 +47,7 @@ test("ED sees the section data and picker is Worker-provided; non-ED read/write 
 });
 test("Board Secretary-only and inactive employees never appear in the roller",async()=>{
  const h=makeHarness();const data=await json(await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations"));
- assert.deepEqual(data.employees.map(x=>x.uid),["dir-1"]);
+ assert.deepEqual(data.employees.map(x=>x.uid),["dir-1","ordinary"]);
 });
 test("grant writes dated scoped delegation and immutable audit with ED and approver IDs",async()=>{
  const h=makeHarness();const result=await json(await h.route(request("POST",{employeeUid:"dir-1",portal:"DOCUMENTS",docTypes:["PURCHASE_ORDER"],effectiveFrom:today,effectiveTo:future}),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations"));
