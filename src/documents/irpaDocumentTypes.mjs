@@ -1,6 +1,6 @@
 export const IRPA_DOCUMENT_TYPES = Object.freeze({
-  PROCUREMENT_REQUEST:{label:"Procurement Request",code:"PRQ",portal:"Documents Portal",department:"Procurement",issueScope:"ALL_IRPA_USERS",fields:["date","requester","department","unit","title","description","estimatedAmount","currency","procurementMethod","requiredByDate"],registration:true},
-  REQUEST_FOR_QUOTATION:{label:"Request for Quotation",code:"RFQ",portal:"Documents Portal",department:"Procurement",issueScope:"ALL_IRPA_USERS",fields:["date","procurementRequestReference","supplier","items","closingDate","deliveryTerms","issuedBy"],registration:true},
+  PROCUREMENT_REQUEST:{label:"Procurement Request",code:"PRQ",portal:"Authorization & Approvals",department:"Procurement",issueScope:"CENTRAL_AUTHORIZATION_ONLY",fields:["date","requester","department","unit","title","description","estimatedAmount","currency","procurementMethod","requiredByDate"],registration:true},
+  REQUEST_FOR_QUOTATION:{label:"Request for Quotation",code:"RFQ",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT",fields:["date","procurementRequestReference","supplier","items","closingDate","deliveryTerms","issuedBy"],registration:true},
   PURCHASE_ORDER:{label:"Purchase Order",code:"PO",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT_APPROVER",fields:["date","supplier","items","amount","currency","deliveryTerms","approvedBy","requestForQuotationReference"],registration:true},
   GOODS_SERVICES_RECEIVED_NOTE:{label:"Goods/Services Received Note",code:"GRN",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT",fields:["date","purchaseOrderReference","supplier","items","receivedBy","inspection"],registration:true},
   DELIVERY_NOTE:{label:"Delivery Note",code:"DN",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT",fields:["date","deliveryNoteNumber","purchaseOrderReference","supplier","items","deliveredBy","receivedBy","condition","inspection"],registration:true},
@@ -16,7 +16,7 @@ export const IRPA_DOCUMENT_TYPES = Object.freeze({
 });
 
 export const IRPA_DOCUMENT_GOVERNANCE_TIERS=Object.freeze({
-  tier1:Object.freeze(["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PROCUREMENT_REQUEST"]),
+  tier1:Object.freeze(["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER"]),
   tier2:Object.freeze(["DONOR_FINANCIAL_REPORT","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","REQUEST_FOR_QUOTATION","INVOICE","CASH_RECEIPT"]),
   tier3:Object.freeze(["GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE"]),
   readOnly:Object.freeze(["DOCUMENT_REGISTER"])
@@ -79,7 +79,7 @@ export const PURCHASE_ORDER_RELEASE_ROLES=Object.freeze(["Procurement Officer","
 const GOVERNANCE_AUTHORITY_ROLES=Object.freeze(["Executive Director","Board Secretary"]);
 export function documentAuthorizedRolesForType(type){
  const scope=IRPA_DOCUMENT_TYPES[type]?.issueScope;
- if(scope==="ALL_IRPA_USERS")return [];
+ if(scope==="ALL_IRPA_USERS"||scope==="CENTRAL_AUTHORIZATION_ONLY")return [];
  if(scope==="FINANCE")return [...FINANCE_AUTHORITY_ROLES];
  if(scope==="FINANCE_DIRECTORS")return [...IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES];
  if(scope==="DONOR_INVOICE_SIGNATORY")return [...IRPA_INVOICE_SIGNATORY_ROLES];
@@ -103,6 +103,7 @@ export function purchaseOrderReleaseAllowed(identity,authoritySession){
 }
 export function documentIssueAllowed(identity,authoritySession,type){
  const spec=IRPA_DOCUMENT_TYPES[type];if(!spec||!identity?.uid)return false;
+ if(spec.issueScope==="CENTRAL_AUTHORIZATION_ONLY")return false;
  if(spec.issueScope==="ALL_IRPA_USERS")return ["EMPLOYEE","MEMBER","ADMINISTRATOR"].includes(identity.actorType);
  const authority=String(authoritySession?.authorityRole||"").trim();
  return Boolean(authority)&&documentAuthorizedRolesForType(type).includes(authority);

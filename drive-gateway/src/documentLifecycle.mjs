@@ -260,6 +260,7 @@ export function createDocumentLifecycleRouter(deps) {
       const data=await request.json();
       const type=clean(data.documentType),spec=IRPA_DOCUMENT_TYPES[type];
       if(!spec)return deps.json({ok:false,error:"Unsupported IRPA document type."},400,deps.corsHeaders(request));
+      if(spec.issueScope==="CENTRAL_AUTHORIZATION_ONLY")return deps.json({ok:false,error:"This organisational transaction must be initiated through the central Authorization & Approvals Portal; direct document issuance is disabled.",code:"CENTRAL_AUTHORIZATION_REQUIRED"},403,deps.corsHeaders(request));
       const authoritySession=typeof deps.getDocumentAuthoritySession==="function"
         ?await deps.getDocumentAuthoritySession({request,env,identity}):null;
       const portal=spec.portal==="Documents Portal"?"DOCUMENTS":spec.portal==="Procurement Portal"?"PROCUREMENT":"FINANCE";

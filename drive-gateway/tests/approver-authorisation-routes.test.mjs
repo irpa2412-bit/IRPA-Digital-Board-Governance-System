@@ -139,3 +139,20 @@ test("Board Secretary cannot receive Finance approval eligibility from office al
  const response=await h.route(request("POST",{employeeUid:"bs-only",portal:"FINANCE",docTypes:["CASH_RECEIPT"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
  assert.equal(response.status,422);assert.equal((await json(response)).code,"DELEGATE_NOT_ELIGIBLE");
 });
+
+test("central Authorization authoriser options resolve from active ED delegation for the authenticated initiator",async()=>{
+ const initiator=employee("initiator","Programme Officer");
+ const h=makeHarness({actor:initiator,staff:[ed,director,financeOfficer,initiator]});
+ h.records.set("finance-grant",{id:"finance-grant",edUid:"ed-1",employeeUid:"dir-1",grantType:"APPROVER",portal:"FINANCE",docTypes:["INVOICE"],status:"ACTIVE",effectiveFrom:today,effectiveTo:future});
+ const url="https://worker.test/api/authorization/approver-options?portal=FINANCE&docType=INVOICE&initiatorUid=initiator";
+ const response=await h.route(new Request(url,{method:"GET"}),{FIREBASE_PROJECT_ID:"mock"},"/api/authorization/approver-options");
+ const result=await response.json();assert.equal(response.status,200);assert.equal(result.initiatorUid,"initiator");
+ assert.ok(result.approvers.some(x=>x.uid==="ed-1"&&!x.delegated&&x.edUid==="ed-1"),"direct ED decisions must retain the ED UID in provenance");
+ assert.ok(result.approvers.some(x=>x.uid==="dir-1"&&x.delegated&&x.delegationId==="finance-grant"));
+ assert.equal(result.approvers.some(x=>x.uid==="initiator"),false);
+});
+test("central Authorization authoriser selector rejects a caller-selected different initiator",async()=>{
+ const h=makeHarness({actor:director});
+ const response=await h.route(new Request("https://worker.test/api/authorization/approver-options?portal=PROCUREMENT&docType=PROCUREMENT_REQUEST&initiatorUid=another-user",{method:"GET"}),{FIREBASE_PROJECT_ID:"mock"},"/api/authorization/approver-options");
+ assert.equal(response.status,400);assert.equal((await response.json()).code,"INVALID_AUTHORIZATION_SCOPE");
+});
