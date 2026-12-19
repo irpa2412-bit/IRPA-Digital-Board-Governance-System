@@ -375,7 +375,7 @@ jobs:
           fi
 
       - name: Deploy Firestore Rules and Indexes (retry transient Google 5xx)
-        if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_firestore_rules_deployment == 'yes' && steps.firestore_changes.outputs.changed == 'true'
+        if: steps.firestore_changes.outputs.changed == 'true' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.confirm_production_firestore_rules_deployment == 'yes'))
         shell: bash
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
