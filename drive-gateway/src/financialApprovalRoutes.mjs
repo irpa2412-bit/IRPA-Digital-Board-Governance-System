@@ -1,7 +1,7 @@
 import { assertApproverEligible, assertInitiatorEligible, canInitiate, resolveApprovers, APPROVER_RULE_VERSION } from "./employeeRegisterApproverResolver.mjs";
 
 // Expense and payment requests are typed records in financeTransactions; do not invent a parallel collection.
-const FINANCE_COLLECTIONS = new Set(["financeTransactions","financeApprovals","financeReports","financeJournalBatches","financeBudgets","financeFunding","financeGrants","financeChartOfAccounts","financePeriods","financeLedgerJournals","financeLedgerEntries","financePaymentMatches","financePaymentTrace","donorFunders","grantReportingObligations"]);
+const FINANCE_COLLECTIONS = new Set(["financeTransactions","financeApprovals","financeReports","financeJournalBatches","financeBudgets","financeFunding","financeGrants","financeChartOfAccounts","financePeriods","financeLedgerJournals","financeLedgerEntries","financePaymentMatches","financePaymentTrace","donorFunders","grantReportingObligations","documents"]);
 const clean = value => String(value ?? "").trim();
 const safeId = value => /^[A-Za-z0-9_-]{1,160}$/.test(String(value || "")) ? String(value) : "";
 const encode = value => value === null || value === undefined ? {nullValue:null}
@@ -58,6 +58,7 @@ export function createFinancialApprovalRouter(deps) {
         const docs=await getFirestoreDocumentsByField(env,collection,"status",status,token,500);
         for(const raw of docs){const record=firestoreDocumentToPlain(raw)||{},id=String(raw?.name||"").split("/").pop()||String(record.id||"");if(!id||seen.has(collection+"/"+id)||String(record.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL")continue;
           const docType=clean(record.documentType||record.docType||(collection==="financeReports"?"DONOR_FINANCIAL_REPORT":collection==="financeJournalBatches"?"FINANCE_JOURNAL":collection==="financeBudgets"?"FINANCE_BUDGET":collection==="financeFunding"?"FUND_RELEASE":collection==="financeGrants"||collection==="donorFunders"?"DONOR_FUNDER_CHANGE":collection==="grantReportingObligations"?"REPORTING_DEADLINE_EXCEPTION":collection==="financeChartOfAccounts"||collection==="financePeriods"||collection==="financeLedgerJournals"||collection==="financeLedgerEntries"?"ACCOUNTING_CONTROL_CHANGE":"PAYMENT_VOUCHER")).toUpperCase();
+          if(collection==="documents"&&docType!=="CASH_RECEIPT")continue;
           const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.submittedByUid||record.requestedByUid||record.ownerUid);
           const candidates=await resolveApprovers({portal:"FINANCE",docType,requesterId:initiatorUid,deps:resolverDeps,env,context:{initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[record.authorizedByUid].filter(Boolean)}});
           if(candidates.some(x=>x.uid===uid)){seen.add(collection+"/"+id);tasks.push({...record,id,collection,docType,workerApprovalTask:true});}
@@ -70,7 +71,7 @@ export function createFinancialApprovalRouter(deps) {
     try {
       if(isFinance) {
         const collection=clean(body.collection),docType=clean(body.docType).toUpperCase(),decision=clean(body.decision).toLowerCase();
-        if(!FINANCE_COLLECTIONS.has(collection)||!docType||!["submit","approve","reject","assign"].includes(decision))
+        if(!FINANCE_COLLECTIONS.has(collection)||!docType||(collection==="documents"&&docType!=="CASH_RECEIPT")||!["submit","approve","reject","assign"].includes(decision))
           return json({ok:false,error:"Unsupported Finance approval operation."},400,headers);
         const raw=await getFirestoreDocument(env,collection+"/"+recordId,token);
         if(!raw)return json({ok:false,error:"Finance record not found."},404,headers);
