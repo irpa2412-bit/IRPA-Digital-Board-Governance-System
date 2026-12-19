@@ -1,0 +1,65 @@
+name: Read Cloudflare mTLS certificate metadata
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/cloudflare-mtls-certificate-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  list-certificate-metadata:
+    if: github.repository == 'irpa2412-bit/IRPA-Digital-Board-Governance-System' && github.actor == 'irpa2412-bit' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Query Cloudflare certificate inventory (read only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EXPECTED_SHA256: '96:82:F7:B2:56:0F:D3:C7:BB:5C:D6:7F:7C:9F:24:5D:12:20:0C:D5:B1:AC:D0:AE:02:54:1D:94:08:94:D7:3B'
+        run: |
+          node --input-type=module <<'NODE'
+          import { X509Certificate } from 'node:crypto';
+          const token = process.env.CLOUDFLARE_API_TOKEN;
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          if (!token || !account) throw new Error('Cloudflare read credentials are not configured.');
+          const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/mtls_certificates`, {
+            headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || payload.success !== true) {
+            const codes = (payload.errors || []).map(item => Number(item.code)).filter(Number.isFinite);
+            console.log(JSON.stringify({ outcome: 'API_READ_FAILED', httpStatus: response.status, errorCodes: codes }));
+            process.exit(1);
+          }
+          const expected = process.env.EXPECTED_SHA256.replaceAll(':', '').toUpperCase();
+          const certificates = (payload.result || []).map(item => {
+            let fingerprint256 = null, subject = null, issuerFromX509 = null, san = null;
+            try {
+              const x509 = new X509Certificate(item.certificates || '');
+              fingerprint256 = x509.fingerprint256;
+              subject = x509.subject;
+              issuerFromX509 = x509.issuer;
+              san = x509.subjectAltName || null;
+            } catch {}
+            return {
+              id: item.id || null,
+              name: item.name || null,
+              type: item.type || null,
+              ca: item.ca ?? null,
+              issuer: item.issuer || issuerFromX509,
+              subject,
+              serialNumber: item.serial_number || null,
+              expiresOn: item.expires_on || null,
+              fingerprint256,
+              matchesExpectedFingerprint: Boolean(fingerprint256 && fingerprint256.replaceAll(':', '').toUpperCase() === expected),
+              sanContainsIRPASpiffe: Boolean(san && san.includes('spiffe://irpa.or.tz/workload/irpa-google-drive-gateway/production'))
+            };
+          });
+          console.log(JSON.stringify({ outcome: 'READ_ONLY_SUCCESS', total: certificates.length, certificates }, null, 2));
+          NODE
