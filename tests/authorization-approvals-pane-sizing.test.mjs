@@ -15,9 +15,11 @@ test("Authorization & Approvals pane exposes collapse, expand and reset controls
   assert.match(source, /Pane width: \{paneWidth\}%/);
 });
 
-test("pane sizing stays isolated to Authorization & Approvals and remains full width on mobile", () => {
+test("pane sizing stays isolated and collapse controls remain usable on mobile", () => {
   assert.match(source, /\.authorization-approvals-portal \{/);
   assert.match(source, /\.authorization-approvals-portal \.authorization-approvals-sizing-controls/);
-  assert.match(source, /@media \(max-width: 700px\)\s*\{\s*\.authorization-approvals-portal\s*\{\s*width: 100% !important;/);
+  assert.match(source, /@media \(max-width: 700px\)[\s\S]*\.authorization-approvals-sizing-controls[\s\S]*min-height: 44px/);
+  assert.doesNotMatch(source, /\.authorization-approvals-sizing-controls\s*\{\s*display:\s*none/);
+  assert.doesNotMatch(source, /width:\s*100%\s*!important/);
   assert.doesNotMatch(source, /(^|\n)\s*(body|#root|\.app-shell)\s*\{/);
 });
