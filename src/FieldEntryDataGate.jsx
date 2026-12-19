@@ -139,14 +139,15 @@ export default function FieldEntryDataGate({portal}){
   useEffect(()=>{
     if(!field){setActualDataAccessLoading(false);return;}
     let current=true;
+    const controller=new AbortController();
     setActualDataAccessLoading(true);
-    getActualDataAccessStatus().then(status=>{
+    getActualDataAccessStatus({signal:controller.signal}).then(status=>{
       if(current){setActualDataAccessOpen(status?.enabled===true);try{window.sessionStorage.setItem("irpaActualDataAccessOpen",status?.enabled===true?"true":"false")}catch{}}
-    }).catch(()=>{
+    }).catch(error=>{
       // Fail closed: a missing/unavailable gate status never enables actual-data entry.
-      if(current){setActualDataAccessOpen(false);try{window.sessionStorage.setItem("irpaActualDataAccessOpen","false");window.sessionStorage.setItem("irpaActualDataAccessVerified","false")}catch{}}
+      if(current&&error?.name!=="AbortError"){setActualDataAccessOpen(false);try{window.sessionStorage.setItem("irpaActualDataAccessOpen","false");window.sessionStorage.setItem("irpaActualDataAccessVerified","false")}catch{}}
     }).finally(()=>{if(current)setActualDataAccessLoading(false)});
-    return()=>{current=false};
+    return()=>{current=false;controller.abort()};
   },[field?.portal]);
 
   const previousPortalRef=useRef(currentPortal);
@@ -178,7 +179,6 @@ export default function FieldEntryDataGate({portal}){
     const record=map[currentPortal];
     if(record)applyRecord(record);
     setField(null);openRef.current=false;pending.current=null;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   },[currentPortal]);
 
   /* Selecting Documents only opens the issuance workspace; it does not start a record read or write. Defer the environment prompt until the first field, upload, submit or issue attempt so the available forms remain discoverable before environment confirmation. */
