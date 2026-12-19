@@ -1456,6 +1456,9 @@ export default {
       console.error("Drive gateway error", error);
 
       const message = error?.message || "Drive gateway request failed.";
+      if (error?.code === "PROFILE_LOOKUP_CAPACITY") {
+        return json({ok:false,code:"PROFILE_LOOKUP_CAPACITY",error:"Service temporarily at capacity, retry after the daily reset",requestId:error.requestId||crypto.randomUUID()},503,corsHeaders(request));
+      }
       if (["TOKEN_INVALID","PROFILE_LOOKUP_FAILED","NOT_ACTIVATED"].includes(error?.code)) {
         const status = Number(error.status) || (error.code === "NOT_ACTIVATED" ? 403 : error.code === "PROFILE_LOOKUP_FAILED" ? 503 : 401);
         return json({ok:false,code:error.code,requestId:error.requestId||crypto.randomUUID()},status,corsHeaders(request));
