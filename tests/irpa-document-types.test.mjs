@@ -24,7 +24,7 @@ test("new procurement request, delivery note and invoice types have their assign
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.fields.includes("purchaseOrderReference"),false);
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.fields.includes("deliveryNoteReference"),false);
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.issueScope,"FINANCE_DIRECTORS");
- assert.equal(documentPortalFor("DONOR_INVOICE"),"Documents Portal");
+ assert.equal(documentPortalFor("DONOR_INVOICE"),"Finance Portfolio");
  assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE.issueScope,"DONOR_INVOICE_SIGNATORY");
 });
 test("all-profile forms require an active IRPA identity but no selected departmental authority",()=>{
