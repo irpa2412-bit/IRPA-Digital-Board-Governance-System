@@ -147,7 +147,7 @@ test("central Authorization authoriser options resolve from active ED delegation
  const url="https://worker.test/api/authorization/approver-options?portal=FINANCE&docType=INVOICE&initiatorUid=initiator";
  const response=await h.route(new Request(url,{method:"GET"}),{FIREBASE_PROJECT_ID:"mock"},"/api/authorization/approver-options");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.initiatorUid,"initiator");
- assert.ok(result.approvers.some(x=>x.uid==="ed-1"&&!x.delegated));
+ assert.ok(result.approvers.some(x=>x.uid==="ed-1"&&!x.delegated&&x.edUid==="ed-1"),"direct ED decisions must retain the ED UID in provenance");
  assert.ok(result.approvers.some(x=>x.uid==="dir-1"&&x.delegated&&x.delegationId==="finance-grant"));
  assert.equal(result.approvers.some(x=>x.uid==="initiator"),false);
 });
