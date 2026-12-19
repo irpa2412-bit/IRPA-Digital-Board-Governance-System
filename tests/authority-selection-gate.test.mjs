@@ -92,7 +92,7 @@ test("ED authority gate uses the Gateway login-context resolver for linked Admin
 
 test("designated Primary Administrator is not blocked by an absent or delayed registry profile", () => {
   assert.ok(app.includes('const isPrimaryAdministrator=String(u.email||"").trim().toLowerCase()==="irpa2412@gmail.com"'));
-  assert.ok(app.includes('(isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null)'));
+  assert.ok(app.includes('const resolvedAdministrator=isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null;'));
   assert.ok(app.includes("if(resolvedAdministrator?.active===true){"));
   assert.ok(app.includes("resolveLoginCategories(resolvedAdministrator,null,false)"));
 });
@@ -100,7 +100,6 @@ test("designated Primary Administrator is not blocked by an absent or delayed re
 test("non-primary active Administrator context does not bypass the selected-authority gate",()=>{
   assert.ok(app.includes('const resolvedAdministrator=isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null;'));
   assert.ok(!app.includes('const resolvedAdministrator=adminDirect?.active===true?adminDirect:'));
-  assert.ok(app.includes('(isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null)'));
   assert.ok(!app.includes('loginContext?.administrator?.active===true'));
 });
 test("Primary Administrator bypasses application lockout but still authenticates with Firebase", async () => {
