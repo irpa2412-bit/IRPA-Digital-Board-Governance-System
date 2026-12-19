@@ -27,11 +27,14 @@ function setup(){
   "director-1":{uid:"director-1",role:"Director Internal Oversight",position:"Director Internal Oversight",appointmentStartDate:"2025-01-01",seniorityRank:1,status:"Active",emailAddress:"director1@irpa.or.tz"},
   "director-2":{uid:"director-2",role:"Director Finance & Administration",position:"Director Finance & Administration",appointmentStartDate:"2025-01-01",seniorityRank:3,status:"Active",emailAddress:"director2@irpa.or.tz"},
   "appeal-1":{role:"Programme Officer",status:"Active",emailAddress:"appeal@irpa.or.tz",documentGovernanceAuthoriser:true},
-  "ed-1":{uid:"ed-1",role:"Executive Director",position:"Executive Director",appointmentStartDate:"2025-01-01",seniorityRank:2,status:"Active",emailAddress:"ed@irpa.or.tz"}
+  "ed-1":{uid:"ed-1",role:"Executive Director",position:"Executive Director",appointmentStartDate:"2025-01-01",seniorityRank:2,status:"Active",emailAddress:"ed@irpa.or.tz"},
+  "employee-1":{uid:"employee-1",role:"Programme Officer",position:"Programme Officer",appointmentStartDate:"2025-01-01",status:"Active",emailAddress:"employee1@irpa.or.tz"},
+  "unauthorised-1":{uid:"unauthorised-1",role:"Programme Officer",position:"Programme Officer",appointmentStartDate:"2025-01-01",status:"Active",emailAddress:"unauthorised@irpa.or.tz"}
  };
  const delegations=[
   {id:"delegate-director-1",employeeUid:"director-1",edUid:"ed-1",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:true},
-  {id:"delegate-director-2",employeeUid:"director-2",edUid:"ed-1",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:false}
+  {id:"delegate-director-2",employeeUid:"director-2",edUid:"ed-1",status:"ACTIVE",portal:"BOTH",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:false},
+  {id:"initiator-employee-1",employeeUid:"employee-1",edUid:"ed-1",grantType:"INITIATOR",status:"ACTIVE",portal:"FINANCE",docTypes:["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"}
  ];
  const adminProfiles={
   "director-1":{recordType:"EMPLOYEE",subjectUid:"director-1",institutionalDesignation:"Director Internal Oversight",status:"Active",seniorityRank:"1",documentApprovalAvailable:true},
@@ -44,9 +47,9 @@ function setup(){
   readAccessAuthoritySession:async(_env,_uid,sessionId)=>({authorityRole:sessionId}),
   verifyAuthority:async(_env,_claims,authorityRole)=>({verified:true,authorityRole}),
   getFirestoreAdminAccessToken:async()=>"admin-token",
-  getFirestoreDocument:async(_env,path)=>{const [collection,uid]=path.split("/");const p=collection==="employees"?profiles[uid]:collection==="administrativeProfiles"?adminProfiles[uid]:null;return p?{fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))}:null;},
-  getFirestoreDocumentsByField:async(_env,collection,field,value)=>{const source=collection==="employees"?Object.values(profiles):collection==="administrativeProfiles"?Object.values(adminProfiles):collection==="approverDelegations"?delegations:[];return source.filter(p=>p[field]===value).map(p=>({fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))}));},
-  firestoreDocumentToPlain:doc=>doc?.fields?Object.fromEntries(Object.entries(doc.fields).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue])):null,
+  getFirestoreDocument:async(_env,path)=>{const [collection,uid]=path.split("/");const p=collection==="employees"?profiles[uid]:collection==="administrativeProfiles"?adminProfiles[uid]:null;return p?{fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,Array.isArray(v)?{arrayValue:{values:v.map(item=>({stringValue:String(item)}))}}:typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))}:null;},
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>{const source=collection==="employees"?Object.values(profiles):collection==="administrativeProfiles"?Object.values(adminProfiles):collection==="approverDelegations"?delegations:[];return source.filter(p=>p[field]===value).map(p=>({fields:Object.fromEntries(Object.entries(p).map(([k,v])=>[k,Array.isArray(v)?{arrayValue:{values:v.map(item=>({stringValue:String(item)}))}}:typeof v==="boolean"?{booleanValue:v}:{stringValue:String(v)}]))}));},
+  firestoreDocumentToPlain:doc=>doc?.fields?Object.fromEntries(Object.entries(doc.fields).map(([k,v])=>[k,v.arrayValue?.values?.map(item=>item.stringValue??item.booleanValue??item.integerValue)??v.stringValue??v.booleanValue??v.integerValue])):null,
   clock:()=>now,
   sendNotification:async(_env,message)=>{notifications.push(message)}
  };
@@ -71,6 +74,38 @@ test("durable request route persists request, assignment, decision, timeline and
  const timeline=await x.call("/api/document-governance/requests/"+id+"/timeline","employee-1","Programme Officer");
  assert.deepEqual(timeline.body.request.audit.map(e=>e.action),["REQUESTED","ASSIGNED","APPROVED"]);
  const audit=await x.store.list("documentGovernanceAudit");assert.equal(audit.length,3);
+});
+
+test("selected Executive Director receives the initiator request and the approved status is reflected to the requester",async()=>{
+ const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
+ const choices=await x.call("/api/document-governance/authorisers?documentType=PAYMENT_VOUCHER","employee-1","Programme Officer");
+ assert.equal(choices.status,200);assert.ok(choices.body.authorisers.some(item=>item.uid==="ed-1"));
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"ed-1",details:{purpose:"Selected ED pathway verification",amount:"125000"}});
+ assert.equal(created.status,201);assert.equal(created.body.request.assigneeUid,"ed-1");assert.equal(created.body.request.status,"ASSIGNED");
+ assert.equal(created.body.notificationSent,true);
+ const tasks=await x.call("/api/document-governance/my-tasks","ed-1","Executive Director");
+ assert.equal(tasks.status,200);assert.equal(tasks.body.tasks.length,1);assert.equal(tasks.body.tasks[0].id,created.body.request.id);
+ const approved=await x.call("/api/document-governance/requests/"+created.body.request.id+"/approve","ed-1","Executive Director","POST",{});
+ assert.equal(approved.status,200);assert.equal(approved.body.request.status,"APPROVED");
+ const reflected=await x.call("/api/document-governance/my-requests","employee-1","Programme Officer");
+ assert.equal(reflected.status,200);assert.equal(reflected.body.requests[0].status,"APPROVED");
+ const timeline=await x.call("/api/document-governance/requests/"+created.body.request.id+"/timeline","employee-1","Programme Officer");
+ assert.deepEqual(timeline.body.request.audit.map(item=>item.action),["REQUESTED","ASSIGNED","APPROVED"]);
+});
+
+
+test("Executive Director rejection is reflected in the initiator request history after reload",async()=>{
+ const x=setup();
+ await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"ed-1"});
+ assert.equal(created.status,201);
+ const rejected=await x.call("/api/document-governance/requests/"+created.body.request.id+"/reject","ed-1","Executive Director","POST",{reason:"Supporting evidence is incomplete."});
+ assert.equal(rejected.status,200);
+ assert.equal(rejected.body.request.status,"REJECTED");
+ const refreshed=await x.call("/api/document-governance/my-requests","employee-1","Programme Officer");
+ assert.equal(refreshed.status,200);
+ assert.equal(refreshed.body.requests[0].status,"REJECTED");
+ assert.equal(refreshed.body.requests[0].decisionReason,"Supporting evidence is incomplete.");
 });
 test("initiator-selected Executive Director receives the request in the ED task inbox",async()=>{
  const x=setup();await x.store.create("documentRequestRights","employee-1",{rights:{PAYMENT_VOUCHER:true}});
@@ -118,8 +153,32 @@ test("rejection requires reason; reminders and emergency appeals are persisted a
  const timeline=await x.call("/api/document-governance/requests/"+id+"/timeline","employee-2","Programme Officer");
  assert.deepEqual(timeline.body.request.audit.slice(-2).map(e=>e.action),["REMINDER_SENT","EMERGENCY_APPEAL"]);
 });
+test("Employee Register INITIATOR delegation authorises requests and denial names the rule and profile",async()=>{
+ const x=setup();
+ const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"ed-1"});
+ assert.equal(created.status,201);
+ assert.equal(created.body.request.assigneeUid,"ed-1");
+ assert.equal(created.body.request.status,"ASSIGNED");
+ const denied=await x.call("/api/document-governance/requests","unauthorised-1","Programme Officer","POST",{documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"ed-1"});
+ assert.equal(denied.status,403);
+ assert.equal(denied.body.code,"ACTIVE_INITIATOR_GRANT_REQUIRED");
+ assert.match(denied.body.error,/Programme Officer profile unauthorised-1/);
+ assert.match(denied.body.error,/ACTIVE_INITIATOR_GRANT_REQUIRED/);
+});
+test("INVOICE and Cash Receipt are requestable and issuable only after approval when governance is enforced",async()=>{
+ const x=setup();x.env.DOCUMENT_GOVERNANCE_ENFORCED="true";
+ for(const type of ["INVOICE","CASH_RECEIPT"]){
+  const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:type,authorisingOfficerUid:"ed-1",details:{purpose:"Approved fixture",amount:"500"}});
+  assert.equal(created.status,201,type+" request should persist");
+  await assert.rejects(()=>assertGovernanceIssue({env:x.env,requestId:created.body.request.id,type,store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
+  const approved=await x.call("/api/document-governance/requests/"+created.body.request.id+"/approve","ed-1","Executive Director","POST",{});
+  assert.equal(approved.status,200,type+" should be authorisable");
+  const allowed=await assertGovernanceIssue({env:x.env,requestId:created.body.request.id,type,store:x.store});
+  assert.equal(allowed.status,"APPROVED",type+" should become issuable only after approval");
+ }
+});
 test("ED requester auto-routes to the most senior available director other than the requester",async()=>{
- const x=setup();await x.store.create("documentRequestRights","ed-1",{rights:{PURCHASE_ORDER:true}});
+ const x=setup();
  const result=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER",candidateUids:["director-2"]});
  assert.equal(result.status,201);assert.equal(result.body.autoAssigned,true);assert.equal(result.body.request.assigneeUid,"director-1");
  assert.equal(result.body.request.assigneeRole,"Director Internal Oversight");
@@ -161,9 +220,9 @@ test("enforcement switch defaults off; when on Tier 1/2 require matching approve
  assert.equal(await assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"unapproved-request",store:x.store}),null);
  x.env.DOCUMENT_GOVERNANCE_ENFORCED="true";
  await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"PAYMENT_VOUCHER",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
- assert.equal(await assertGovernanceIssue({env:x.env,type:"INVOICE",requestId:"",store:x.store}),null);
+ await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"INVOICE",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
  assert.equal(await assertGovernanceIssue({env:x.env,type:"GOODS_SERVICES_RECEIVED_NOTE",requestId:"",store:x.store}),null);
- assert.equal(await assertGovernanceIssue({env:x.env,type:"CASH_RECEIPT",requestId:"",store:x.store}),null);
+ await assert.rejects(()=>assertGovernanceIssue({env:x.env,type:"CASH_RECEIPT",requestId:"",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
 });
 
 

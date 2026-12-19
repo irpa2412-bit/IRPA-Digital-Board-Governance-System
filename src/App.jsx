@@ -983,9 +983,7 @@ useEffect(()=>{
       // The designated Primary Administrator is identified by the authenticated
       // Firebase account; missing or delayed registry/Gateway lookups cannot block login.
       const isPrimaryAdministrator=String(u.email||"").trim().toLowerCase()==="irpa2412@gmail.com";
-      const resolvedAdministrator=adminDirect?.active===true?adminDirect:
-        (loginContext?.uid===u.uid&&loginContext?.administrator?.active===true?loginContext.administrator:
-          (isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null));
+      const resolvedAdministrator=isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null;
       if(resolvedAdministrator?.active===true){
         // Reuse the already completed resolver/register results. Do not issue a
         // second round of member/employee reads inside the Administrator branch.
