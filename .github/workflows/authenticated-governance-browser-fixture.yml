@@ -103,6 +103,8 @@ jobs:
           --global crypto:readonly --global URL:readonly
           --rule 'no-shadow: error' --rule 'no-undef: error'
           "src/**/*.{js,jsx,mjs,cjs}"
+      - name: Run Primary Administrator authority-selection regression
+        run: node --test tests/authority-selection-gate.test.mjs
       - name: Install isolated Playwright test runner without resolving application dependencies
         run: |
           set -euo pipefail

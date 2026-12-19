@@ -107,6 +107,53 @@ test("no-role member receives Meeting Portal navigation without a fabricated aut
 });
 
 
+test("designated Primary Administrator bypasses stale authority declarations and enters as Administrator only", async ({ page }) => {
+  await mockAccessAuthoritySession(page);
+  await page.route("**/api/auth/bootstrap-primary-administrator", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ ok: true, fixtureOnly: true })
+  }));
+  await page.route("**/api/auth/login-context", async route => {
+    const headers = route.request().headers();
+    const token = String(headers.authorization || "").replace(/^Bearer\s+/i, "");
+    const claims = JSON.parse(Buffer.from(token.split(".")[1] || "", "base64url").toString("utf8"));
+    const uid = String(claims.user_id || claims.sub || "").trim();
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ok: true,
+        uid,
+        email: "irpa2412@gmail.com",
+        roles: ["Authenticated User", "IT Specialist"],
+        authorities: [{
+          id: "STALE-IRPA-AUTH-IT",
+          authorityId: "STALE-IRPA-AUTH-IT",
+          role: "IT Specialist",
+          pathway: "Stale fixture metadata only",
+          active: true
+        }],
+        administrator: null,
+        member: null,
+        employee: null,
+        auditor: null,
+        identityResolution: "STALE_AUTHORITY_FIXTURE"
+      })
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator('.auth-card input[type="email"]').fill("irpa2412@gmail.com");
+  await page.locator('.auth-card input[type="password"]').fill("FixtureOnly-Designated-Primary-Admin-2026!");
+  await page.getByRole("button", { name: "Sign In Securely" }).click();
+
+  await expect(page.locator(".app-shell")).toBeVisible({ timeout: 45000 });
+  await expect(page.locator(".authority-capacity-gate")).toHaveCount(0);
+  await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 30000 });
+  await expect(page.locator(".topbar-access-category .login-category-pill")).toHaveText("ADMINISTRATOR");
+});
+
 test("authority selection refreshes a rejected Firebase ID token once before opening the selected pathway", async ({ page }) => {
   let postAttempts = 0;
   let session = null;

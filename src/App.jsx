@@ -995,11 +995,16 @@ useEffect(()=>{
         const adminEmployeeAuthorized=Boolean(adminEmployee)&&(["active","activated"].includes(String(adminEmployee?.status||"").trim().toLowerCase())||String(adminEmployee?.employmentStatus||"").trim().toLowerCase()==="active"||String(adminEmployee?.registrationStatus||"").trim().toLowerCase()==="activated");
         const adminAuditorAuthorized=Boolean(adminAuditor)&&adminAuditor.active!==false&&(["active","activated"].includes(String(adminAuditor?.status||"").trim().toLowerCase())||String(adminAuditor?.registrationStatus||"").trim().toLowerCase()==="activated"||adminAuditor.accountActivated===true);
         const verifiedProfile=adminMemberAuthorized?resolvedMember:null,verifiedEmployee=adminEmployeeAuthorized?adminEmployee:null,verifiedAuditor=adminAuditorAuthorized?adminAuditor:null;
+        // The designated Primary Administrator has one capacity only. Do not mix
+        // stale ID-token claims or unrelated registry records into this profile:
+        // a timed-out token refresh can otherwise add "Authenticated User" as a
+        // second category and incorrectly display the authority-declaration gate.
+        const accountProfile=isPrimaryAdministrator?resolvedAdministrator:(verifiedProfile||verifiedEmployee||verifiedAuditor||resolvedAdministrator||{});
         const claimsProfile={roles:serverRoles};
-        const assignedRoles=[...new Set([...resolveLoginCategories(verifiedProfile,verifiedEmployee,false),...resolveLoginCategories(claimsProfile,null,false),...resolveLoginCategories(resolvedAdministrator,null,false),"Administrator"].filter(role=>String(role||"").trim()))];
-        setEmployee(verifiedEmployee);
-        if(verifiedAuditor)setProfile(prev=>({...prev,...verifiedAuditor}));
-        setProfile({... (verifiedProfile||verifiedEmployee||verifiedAuditor||resolvedAdministrator||{}),uid:u.uid,email:u.email||resolvedMember?.email||adminEmployee?.email||resolvedAdministrator?.email||"",role:assignedRoles[0]||"Administrator",roles:assignedRoles,serverAuthorizedRoles:serverRoles,authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],administratorAvailable:true,authorizationType:"administrator",enrollmentType:verifiedAuditor&&!verifiedProfile&&!verifiedEmployee?"auditor":verifiedEmployee&&!verifiedProfile?"employee":"member",identityResolution:loginContext?.identityResolution||null});
+        const assignedRoles=isPrimaryAdministrator?["Administrator"]:[...new Set([...resolveLoginCategories(verifiedProfile,verifiedEmployee,false),...resolveLoginCategories(claimsProfile,null,false),...resolveLoginCategories(resolvedAdministrator,null,false),"Administrator"].filter(role=>String(role||"").trim()))];
+        setEmployee(isPrimaryAdministrator?null:verifiedEmployee);
+        if(!isPrimaryAdministrator&&verifiedAuditor)setProfile(prev=>({...prev,...verifiedAuditor}));
+        setProfile({...accountProfile,uid:u.uid,email:u.email||accountProfile?.email||"",role:assignedRoles[0]||"Administrator",roles:assignedRoles,serverAuthorizedRoles:serverRoles,authorities:isPrimaryAdministrator?[]:(Array.isArray(loginContext?.authorities)?loginContext.authorities:[]),administratorAvailable:true,authorizationType:"administrator",enrollmentType:isPrimaryAdministrator?"administrator":verifiedAuditor&&!verifiedProfile&&!verifiedEmployee?"auditor":verifiedEmployee&&!verifiedProfile?"employee":"member",identityResolution:loginContext?.identityResolution||null});
         return;
       }
 
