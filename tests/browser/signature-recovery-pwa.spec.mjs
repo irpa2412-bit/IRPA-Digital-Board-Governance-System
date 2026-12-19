@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockAuthenticatedGateway } from "./helpers/authenticated-gateway-fixture.mjs";
 
 
 test.use({ serviceWorkers: "allow" });
@@ -36,6 +37,7 @@ test("Signature Recovery refresh makes two fresh authenticated requests on a mob
     return route.abort();
   });
 
+  await mockAuthenticatedGateway(page, { email: fixtureEmail });
   await page.goto("/?adminModule=Signature%20Platform");
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);

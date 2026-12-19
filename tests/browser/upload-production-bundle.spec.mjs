@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockAuthenticatedGateway } from "./helpers/authenticated-gateway-fixture.mjs";
 
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 
@@ -97,6 +98,8 @@ test("production minified bundle completes authenticated Create Drive file with 
     }
     return route.abort();
   });
+
+  await mockAuthenticatedGateway(page, { email: fixtureEmail });
 
   // This test exercises the current controlled-upload UI. Keep the fixture in
   // TRIAL so the browser test can never write to live institutional records.

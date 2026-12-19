@@ -53,7 +53,7 @@ test("confirmed authority selection activates the selected role's navigation wit
   assert.ok(!app.includes("<strong>PATHWAY READY</strong>"),"a local authority selection must not be presented as a completed server verification");
   assert.ok(app.includes('const authorityProfile=selectedAuthority?{roles:[selectedAuthority],role:selectedAuthority}:null;'));
   assert.ok(app.includes('memberModules(profile,employee,selectedAuthority)'));
-  assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const sessionAdministrator=administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator");'));
+  assert.ok(app.includes('const administratorIdentityAvailable=Boolean(admin||profile?.authorizationType==="administrator");const isPrimaryAdministratorAccount=String(user?.email||"").trim().toLowerCase()==="irpa2412@gmail.com";const sessionAdministrator=isPrimaryAdministratorAccount|| (administratorIdentityAvailable&&(authorityCategories.length<2||storedAuthority==="Administrator"));'));
   assert.ok(!app.includes('administratorIdentityAvailable||admin?.active===true'));
   assert.ok(app.includes('<Meetings onNavigate={navigateWithWorkflowContext} admin={sessionAdministrator?admin:null}/>'));
   assert.ok(app.includes('const canRecover=sessionAdministrator||!recoverySnapshot.authority||recoverySnapshot.authority===selectedAuthority;'));
@@ -92,7 +92,7 @@ test("ED authority gate uses the Gateway login-context resolver for linked Admin
 
 test("designated Primary Administrator is not blocked by an absent or delayed registry profile", () => {
   assert.ok(app.includes('const isPrimaryAdministrator=String(u.email||"").trim().toLowerCase()==="irpa2412@gmail.com"'));
-  assert.ok(app.includes('(isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null)'));
+  assert.ok(app.includes('const resolvedAdministrator=isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null;'));
   assert.ok(app.includes("if(resolvedAdministrator?.active===true){"));
   assert.ok(app.includes("resolveLoginCategories(resolvedAdministrator,null,false)"));
 });
@@ -100,7 +100,6 @@ test("designated Primary Administrator is not blocked by an absent or delayed re
 test("non-primary active Administrator context does not bypass the selected-authority gate",()=>{
   assert.ok(app.includes('const resolvedAdministrator=isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null;'));
   assert.ok(!app.includes('const resolvedAdministrator=adminDirect?.active===true?adminDirect:'));
-  assert.ok(app.includes('(isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null)'));
   assert.ok(!app.includes('loginContext?.administrator?.active===true'));
 });
 test("Primary Administrator bypasses application lockout but still authenticates with Firebase", async () => {

@@ -3,7 +3,7 @@ const admin = require("../functions/node_modules/firebase-admin");
 const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || "demo-irpa-dgbs";
 const email = "irpa-browser-fixture-admin@example.test";
 const password = "FixtureOnly-Password-2026!";
-const primaryAdminEmail = "irpa-primary-admin-fixture@example.test";
+const primaryAdminEmail = "irpa2412@gmail.com";
 const primaryAdminPassword = "FixtureOnly-Primary-Admin-2026!";
 
 async function main() {
@@ -24,11 +24,13 @@ async function main() {
     createdAt: new Date().toISOString(),
     fixtureOnly: true
   });
-  const primaryAdmin = await auth.createUser({ email: primaryAdminEmail, password: primaryAdminPassword, emailVerified: true, displayName: "IRPA Primary Administrator Claim Fixture" });
-  await auth.setCustomUserClaims(primaryAdmin.uid, { admin: true });
-  const createMemberFixture = async ({ email: fixtureEmail, displayName, roles, employeeRoles = [], boardPosition, administrator = false }) => {
+  const primaryAdmin = await auth.createUser({ email: primaryAdminEmail, password: primaryAdminPassword, emailVerified: true, displayName: "IRPA Primary Administrator Exact-Email Fixture" });
+  const createMemberFixture = async ({ email: fixtureEmail, displayName, roles, employeeRoles = [], boardPosition, administrator = false, authorityClaims = [] }) => {
     const fixturePassword = "FixtureOnly-Authority-2026!";
     const fixtureUser = await auth.createUser({ email: fixtureEmail, password: fixturePassword, emailVerified: true, displayName });
+    if (Array.isArray(authorityClaims) && authorityClaims.length) {
+      await auth.setCustomUserClaims(fixtureUser.uid, { irpaRoles: authorityClaims });
+    }
     const member = {
       uid: fixtureUser.uid,
       email: fixtureEmail,
@@ -100,7 +102,8 @@ async function main() {
     displayName: "IRPA Two-Role Authority Fixture",
     roles: ["Board Secretary"],
     employeeRoles: ["Executive Director"],
-    boardPosition: "Board Secretary"
+    boardPosition: "Board Secretary",
+    authorityClaims: ["Board Secretary", "Executive Director"]
   });
   await createMemberFixture({
     email: "irpa-browser-fixture-multi-role@example.test",
@@ -108,12 +111,14 @@ async function main() {
     roles: ["Board Secretary"],
     employeeRoles: ["Executive Director"],
     boardPosition: "Board Secretary",
-    administrator: true
+    administrator: true,
+    authorityClaims: ["Board Secretary", "Executive Director", "Administrator"]
   });
   await createMemberFixture({
     email: "irpa-browser-fixture-one-role@example.test",
     displayName: "IRPA One-Role Authority Fixture",
-    roles: ["Executive Director"]
+    roles: ["Executive Director"],
+    authorityClaims: ["Executive Director"]
   });
   await createMemberFixture({
     email: "irpa-browser-fixture-no-role@example.test",
