@@ -10,7 +10,7 @@ const appointment=r=>r?.currentAppointment&&typeof r.currentAppointment==="objec
 const title=r=>String(appointment(r).title||appointment(r).position||appointment(r).designation||r?.role||r?.position||"");
 const current=r=>{const rows=Array.isArray(r?.appointments)?r.appointments:[],currentRow=r?.currentAppointment&&typeof r.currentAppointment==="object"?[r.currentAppointment]:[],candidates=currentRow.length?currentRow:rows.length?rows:[r];return candidates.some(a=>{const start=date(a.effectiveFrom||a.startDate||r?.appointmentStartDate||r?.startDate),end=endDate(a.effectiveTo||a.endDate||r?.appointmentEndDate||r?.endDate);return !!start&&start<=new Date()&&(!end||end>=new Date())&&a.current!==false&&r?.appointmentCurrent!==false;});};
 const ed=r=>active(r)&&current(r)&&norm(title(r))==="executivedirector";
-const eligible=(r,scopeDocTypes=null)=>active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false;
+const eligible=(r,scopeDocTypes=null)=>active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&norm(title(r))!=="boardsecretary";
 // Initiation grants are independent of approval eligibility and approval-only flags.
 const eligibleInitiator=r=>active(r)&&current(r)&&norm(title(r))!=="boardsecretary";
 const safeId=v=>String(v||"").replace(/[^A-Za-z0-9_-]/g,"");
