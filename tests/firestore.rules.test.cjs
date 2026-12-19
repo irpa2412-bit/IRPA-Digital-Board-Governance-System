@@ -1019,7 +1019,7 @@ test("DFA may create draft journals but all approval transitions require the aud
     lines:[{accountCode:"5199",debit:100,credit:0},{accountCode:"4100",debit:0,credit:100}],
     totalDebit:100,totalCredit:100,status:"Draft",workflowStage:"Draft",postingStatus:"Unposted"
   }));
-  await assertSucceeds(dfa.doc("financeJournalBatches/dfa-journal").update({
+  await assertFails(dfa.doc("financeJournalBatches/dfa-journal").update({
     status:"Submitted for Approval",workflowStage:"Submitted for Approval",submittedByUid:"dfa-user"
   }));
   await assertFails(dfa.doc("financeJournalBatches/dfa-journal").update({
@@ -1033,4 +1033,20 @@ test("DFA may create draft journals but all approval transitions require the aud
   await assertFails(board.doc("donorFunders/dfa-donor").get());
   await assertFails(unauthorised.doc("financeGrants/grant-1").get());
   await assertFails(unauthorised.doc("financeChartOfAccounts/dfa-account").get());
+});
+
+test("Finance approvals across all registers are blocked for direct Firestore clients", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db=context.firestore();
+    const draft={recordOrigin:"PRODUCTION",status:"Draft",workflowStage:"Draft",approvalStatus:"Draft",createdByUid:"dfa-user",initiatorUid:"dfa-user"};
+    for (const collection of ["financeTransactions","financeBudgets","financeFunding","financeGrants","financeCommitments","financePeriods","financeApprovals","financeReports","financeReconciliations","financeChartOfAccounts","donorFunders","grantReportingObligations"]) {
+      await db.doc(collection+"/worker-only").set({...draft,reference:"TEST-"+collection});
+    }
+    await db.doc("documents/cash-receipt-worker-only").set({documentType:"CASH_RECEIPT",docType:"CASH_RECEIPT",status:"Draft",workflowStage:"Draft",createdByUid:"dfa-user",initiatorUid:"dfa-user"});
+  });
+  const dfa=testEnv.authenticatedContext("dfa-user",{email:"dfa@example.test"}).firestore();
+  for (const collection of ["financeTransactions","financeBudgets","financeFunding","financeGrants","financeCommitments","financePeriods","financeApprovals","financeReports","financeReconciliations","financeChartOfAccounts","donorFunders","grantReportingObligations"]) {
+    await assertFails(dfa.doc(collection+"/worker-only").update({status:"Approved",workflowStage:"Approved",approvalStatus:"Approved"}));
+  }
+  await assertFails(dfa.doc("documents/cash-receipt-worker-only").update({status:"Authorized",workflowStage:"Authorized"}));
 });
