@@ -609,25 +609,3 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
   assert.match(guard, /path\.startsWith\("src\/pages\/Meetings"\)/);
   assert.match(guard, /path\.startsWith\("drive-gateway\/src\/meeting"\)/);
 });
-
-guardTest("Finance DFA/ED approval PR is admitted only as its complete paired implementation, policy and test bundle", () => {
-  assert.match(guard, /const financeApprovalPathwayRequired = \[/);
-  assert.match(guard, /const financeApprovalPathwayIntegrationPaths = new Set\(\[/);
-  assert.match(guard, /financeApprovalPathwayRequired\.every\(path => changed\.includes\(path\)\)/);
-  assert.match(guard, /changed\.length === financeApprovalPathwayIntegrationPaths\.size/);
-  assert.match(guard, /changed\.every\(path => financeApprovalPathwayIntegrationPaths\.has\(path\)\)/);
-  assert.match(guard, /financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths\.has\(path\)/);
-  assert.match(guard, /!financeApprovalPathwayIntegration/);
-  for (const path of [
-    ".github/workflows/finance-portal-approval-ci.yml",
-    ".github/workflows/firebase-deploy.yml",
-    "firestore.rules",
-    "drive-gateway/src/employeeRegisterApproverResolver.mjs",
-    "drive-gateway/src/financialApprovalRoutes.mjs",
-    "src/pages/FinancePortfolio.jsx",
-    "tests/finance-dfa-acceptance.test.cjs",
-    "tests/firestore.rules.test.cjs",
-    "docs/portal-protection/windows/meeting-portal.json",
-    "docs/portal-protection/records/meeting-portal.json"
-  ]) assert.ok(guard.includes(JSON.stringify(path)), `missing required Finance integration path: ${path}`);
-});

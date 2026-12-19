@@ -655,7 +655,6 @@ const financeApprovalPathwayRequired = [
 const financeApprovalPathwayIntegrationPaths = new Set([
   ...financeApprovalPathwayRequired,
   "scripts/meeting-portal-fixture-isolation-guard.sh",
-  "tests/meeting-isolation-guard.test.mjs"
 ]);
 const financeApprovalPathwayIntegration =
   financeApprovalPathwayRequired.every(path => changed.includes(path)) &&

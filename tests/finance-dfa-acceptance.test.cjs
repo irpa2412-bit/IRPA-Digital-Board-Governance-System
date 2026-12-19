@@ -10,6 +10,7 @@ const cockpit = read("src/components/FinanceDonorControlCockpit.jsx");
 const worker = read("drive-gateway/src/financialApprovalRoutes.mjs");
 const rules = read("firestore.rules");
 const html = read("index.html");
+const meetingFixtureIsolationGuard = read("scripts/meeting-portal-fixture-isolation-guard.sh");
 
 test("DFA Finance portal renders the donor, control cockpit and accounting workspaces", () => {
   assert.match(finance, /<FinanceDonorControlCockpit\s*\/>/);
@@ -61,4 +62,52 @@ test("Production web build identity remains visible outside the React app", () =
   assert.match(html, /name="irpa-build-version"/);
   assert.match(html, /id="irpa-build-stamp"/);
   assert.match(html, /Web build/);
+});
+
+test("Finance CI requires an exact Finance-only exception in the shared Meeting isolation guard", () => {
+  assert.match(meetingFixtureIsolationGuard, /const financeApprovalPathwayRequired = \[/);
+  assert.match(meetingFixtureIsolationGuard, /const financeApprovalPathwayIntegrationPaths = new Set\(\[/);
+  assert.match(meetingFixtureIsolationGuard, /const financeApprovalPathwayIntegration =/);
+  assert.match(meetingFixtureIsolationGuard, /changed\.length === financeApprovalPathwayIntegrationPaths\.size/);
+  assert.match(meetingFixtureIsolationGuard, /changed\.every\(path => financeApprovalPathwayIntegrationPaths\.has\(path\)\)/);
+  assert.match(meetingFixtureIsolationGuard, /financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths\.has\(path\)/);
+  assert.match(meetingFixtureIsolationGuard, /!financeApprovalPathwayIntegration/);
+  const financePathSet = meetingFixtureIsolationGuard.match(/const financeApprovalPathwayIntegrationPaths = new Set\(\[([\\s\\S]*?)\]\);/)?.[1] || "";
+  assert.ok(financePathSet, "Finance exception path set must be present");
+  assert.doesNotMatch(financePathSet, /tests\\/meeting-isolation-guard\\.test\\.mjs/, "Meeting policy test must not be bundled into the Finance-only exception");
+  for (const path of [
+    ".github/workflows/cloudflare-pages-deploy.yml",
+    ".github/workflows/cloudflare-production-gateway.yml",
+    ".github/workflows/finance-portal-approval-ci.yml",
+    ".github/workflows/firebase-deploy.yml",
+    "docs/portal-protection/records/board-members-portal.json",
+    "docs/portal-protection/records/communication-and-media-portal.json",
+    "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+    "docs/portal-protection/records/invitation-portal.json",
+    "docs/portal-protection/records/meeting-portal.json",
+    "docs/portal-protection/records/members-and-employees-portal.json",
+    "docs/portal-protection/records/signature-portal.json",
+    "docs/portal-protection/windows/board-members-portal.json",
+    "docs/portal-protection/windows/communication-and-media-portal.json",
+    "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+    "docs/portal-protection/windows/invitation-portal.json",
+    "docs/portal-protection/windows/meeting-portal.json",
+    "docs/portal-protection/windows/members-and-employees-portal.json",
+    "docs/portal-protection/windows/signature-portal.json",
+    "drive-gateway/src/approverAuthorisationRoutes.mjs",
+    "drive-gateway/src/employeeRegisterApproverResolver.mjs",
+    "drive-gateway/src/financialApprovalRoutes.mjs",
+    "drive-gateway/tests/approver-authorisation-routes.test.mjs",
+    "drive-gateway/tests/employee-register-approver-resolver.test.mjs",
+    "drive-gateway/tests/financial-approval-routes.test.mjs",
+    "drive-gateway/tests/initiator-authorisation-routes.test.mjs",
+    "firestore.rules",
+    "package.json",
+    "src/components/DonorFunderRelations.jsx",
+    "src/components/FinanceAccountingEngine.jsx",
+    "src/components/FinanceDonorControlCockpit.jsx",
+    "src/pages/FinancePortfolio.jsx",
+    "tests/finance-dfa-acceptance.test.cjs",
+    "tests/firestore.rules.test.cjs",
+  ]) assert.ok(meetingFixtureIsolationGuard.includes(JSON.stringify(path)), "Finance exception must retain exact path: " + path);
 });
