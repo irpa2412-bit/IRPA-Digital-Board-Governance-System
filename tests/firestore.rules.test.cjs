@@ -1050,3 +1050,15 @@ test("Finance approvals across all registers are blocked for direct Firestore cl
   }
   await assertFails(dfa.doc("documents/cash-receipt-worker-only").update({status:"Authorized",workflowStage:"Authorized"}));
 });
+
+test("legacy journal with only submittedByUid can be safely attributed to that same initiator",async()=>{
+ await testEnv.withSecurityRulesDisabled(async context=>{
+  await context.firestore().doc("financeJournalBatches/legacy-attribution").set({
+   reference:"IRPA-JRN-LEGACY-001",submittedByUid:"dfa-user",date:"2025-10-01",description:"Legacy journal",
+   lines:[{accountCode:"5199",debit:100,credit:0},{accountCode:"4100",debit:0,credit:100}],
+   totalDebit:100,totalCredit:100,status:"Draft",workflowStage:"Draft",postingStatus:"Unposted"
+  });
+ });
+ const dfa=testEnv.authenticatedContext("dfa-user",{email:"dfa@example.test"}).firestore();
+ await assertSucceeds(dfa.doc("financeJournalBatches/legacy-attribution").update({createdByUid:"dfa-user",initiatorUid:"dfa-user"}));
+});
