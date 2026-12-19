@@ -129,7 +129,7 @@
     "affectedPortals": [
       "Grants Intelligence and Funding Opportunities Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.",
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes. Executive Director-directed grant opportunity read-pressure repair: replace the unbounded live grant register subscription with bounded cursor-paged one-time reads and manual refresh; no grant record or authorization policy changes.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -142,9 +142,12 @@
       "src/firebase/authorizationWorkflow.js",
       "src/firebase/workflowLinks.js",
       "src/components/SharedDocumentUpload.jsx",
-      "src/components/DocumentRetrievalAccessPoint.jsx"
+      "src/components/DocumentRetrievalAccessPoint.jsx",
+      "src/pages/GrantIntelligencePortal.jsx",
+      "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+      "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json"
     ],
-    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.",
+    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback. The Grant Intelligence opportunity register reads newest records in pages of 50 using explicit Refresh and Load next 50 controls; grant notification state is independently scoped and not changed in this portal-specific record.",
     "prohibitedChanges": [
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",

@@ -10,7 +10,7 @@
   "lastActivityAt": "2026-12-18T06:18:02.571Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes. Executive Director-directed bounded grant opportunity register read-pressure repair; no grant records, role checks or business rules change.",
   "scope": [
     "src/pages/GrantIntelligencePortal.jsx",
     "src/pages/grant-fundraising/",
@@ -29,7 +29,9 @@
     "src/styles/portal-readability-standard.css",
     "src/firebase/auth.js",
     "src/styles/tokens.css",
-    "src/components/DocumentRetrievalAccessPoint.jsx"
+    "src/components/DocumentRetrievalAccessPoint.jsx",
+    "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+    "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json"
   ],
   "activityLog": [
     {
