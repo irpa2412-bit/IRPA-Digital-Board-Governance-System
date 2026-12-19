@@ -52,6 +52,11 @@ export function createStaffFormWorkflowRouter(deps){
   const groups=await Promise.all(["status","employmentStatus","registrationStatus"].map((field,i)=>getFirestoreDocumentsByField(env,"employees",field,i===2?"Activated":"Active",token,1000)));
   return [...new Map(groups.flat().map(firestoreDocumentToPlain).filter(p=>p?.uid&&isActive(p)&&appointmentCurrent(p)&&norm(currentTitle(p))!==BOARD).map(p=>[String(p.uid),p])).values()];
  }
+ async function mostSeniorDirector(env,token,requesterUid){
+  const candidates=(await staff(env,token)).filter(p=>String(p.uid)!==String(requesterUid)&&/director/i.test(currentTitle(p))&&norm(currentTitle(p))!=="executivedirector"&&p.documentApprovalAvailable!==false&&p.approvalEligible!==false);
+  const ranked=await Promise.all(candidates.map(async p=>{const rows=await getFirestoreDocumentsByField(env,"administrativeProfiles","subjectUid",String(p.uid),token,5).catch(()=>[]);const admin=rows.map(firestoreDocumentToPlain).find(x=>String(x?.subjectUid)===String(p.uid))||{};const rank=Number(admin.seniorityRank??admin.directorSeniorityRank??admin.hierarchyRank??p.seniorityRank??p.directorSeniorityRank??p.hierarchyRank??p.rank);return {...p,seniorityRank:Number.isSafeInteger(rank)&&rank>0?rank:null,documentApprovalAvailable:admin.documentApprovalAvailable??p.documentApprovalAvailable,approvalEligible:admin.approvalEligible??p.approvalEligible};}));
+  return ranked.filter(p=>p.seniorityRank!==null&&p.documentApprovalAvailable!==false&&p.approvalEligible!==false).sort((a,b)=>a.seniorityRank-b.seniorityRank||String(a.fullName||a.name||a.uid).localeCompare(String(b.fullName||b.name||b.uid)))[0]||null;
+ }
  const route=async(request,env,pathname=new URL(request.url).pathname)=>{
   if(!pathname.startsWith("/api/staff-form-workflow"))return null;
   const headers=corsHeaders(request);
@@ -92,8 +97,7 @@ export function createStaffFormWorkflowRouter(deps){
     if(!config?.stages?.length||!config.financeAssigneeUid)fail(409,"WORKFLOW_NOT_CONFIGURED","This staff form has no approved authorisation route and cannot be submitted.");
     let routeStages=[...config.stages];
     if(norm(currentTitle(who.profile))==="executivedirector"){
-     const directors=(await staff(env,who.token)).filter(p=>String(p.uid)!==who.uid&&/director/i.test(currentTitle(p))&&norm(currentTitle(p))!=="boardsecretary"&&p.documentApprovalAvailable!==false&&p.approvalEligible!==false).sort((a,b)=>Number(a.seniorityRank||a.hierarchyRank||a.rank||9999)-Number(b.seniorityRank||b.hierarchyRank||b.rank||9999));
-     const independent=directors[0];if(!independent)fail(409,"INDEPENDENT_ED_APPROVER_UNAVAILABLE","An ED-originated request requires an active independent director; no eligible director is available.");
+     const independent=await mostSeniorDirector(env,who.token,who.uid);if(!independent)fail(409,"INDEPENDENT_ED_APPROVER_UNAVAILABLE","An ED-originated request requires an active independent director; no eligible director is available.");
      routeStages=[{sequence:1,stageName:"Independent authorisation for ED-originated request",assigneeUid:String(independent.uid),assigneeName:String(independent.fullName||independent.name||independent.uid),appointmentTitle:currentTitle(independent),decisionType:"AUTHORISE",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[formType]},...routeStages.filter(s=>String(s.assigneeUid)!==String(independent.uid))].map((s,i)=>({...s,sequence:i+1}));
     }
     if(routeStages.some(s=>String(s.assigneeUid)===who.uid)||String(config.financeAssigneeUid)===who.uid)fail(403,"SELF_APPROVAL_FORBIDDEN","A requester cannot be assigned to any approval or Finance stage in their own request.");
@@ -124,8 +128,7 @@ export function createStaffFormWorkflowRouter(deps){
     if(!config?.stages?.length)fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route is required before resubmission.");
     let routeStages=[...config.stages];
     if(norm(currentTitle(who.profile))==="executivedirector"){
-     const directors=(await staff(env,who.token)).filter(p=>String(p.uid)!==who.uid&&/director/i.test(currentTitle(p))&&norm(currentTitle(p))!=="boardsecretary"&&p.documentApprovalAvailable!==false&&p.approvalEligible!==false).sort((a,b)=>Number(a.seniorityRank||a.hierarchyRank||a.rank||9999)-Number(b.seniorityRank||b.hierarchyRank||b.rank||9999));
-     const independent=directors[0];if(!independent)fail(409,"INDEPENDENT_ED_APPROVER_UNAVAILABLE","An ED-originated request requires an active independent director; no eligible director is available.");
+     const independent=await mostSeniorDirector(env,who.token,who.uid);if(!independent)fail(409,"INDEPENDENT_ED_APPROVER_UNAVAILABLE","An ED-originated request requires an active independent director; no eligible director is available.");
      routeStages=[{sequence:1,stageName:"Independent authorisation for ED-originated request",assigneeUid:String(independent.uid),assigneeName:String(independent.fullName||independent.name||independent.uid),appointmentTitle:currentTitle(independent),decisionType:"AUTHORISE",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[record.formType]},...routeStages.filter(s=>String(s.assigneeUid)!==String(independent.uid))].map((s,i)=>({...s,sequence:i+1}));
     }
     if(routeStages.some(s=>String(s.assigneeUid)===who.uid)||String(config.financeAssigneeUid)===who.uid)fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route is required before resubmission.");
