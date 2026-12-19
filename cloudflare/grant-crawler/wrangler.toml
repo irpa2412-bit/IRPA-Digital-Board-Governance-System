@@ -8,6 +8,10 @@ workers_dev = true
 
 [vars]
 FIREBASE_PROJECT_ID = "irpa-digital-board-governance"
+CRAWLERS_ENABLED = "false"
 
 [ai]
 binding = "AI"
+
+[triggers]
+crons = []

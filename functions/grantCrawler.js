@@ -265,7 +265,10 @@ async function runGrantCrawler(trigger = "scheduled") {
   return { runId, trigger, status: finalStatus, sourceCount: SOURCES.length, healthySources: summary.healthySources, failedSources: errors, candidatesFound, created, updated };
 }
 
-exports.runGrantCrawlerScheduled = onSchedule({ schedule: "every 6 hours", timeZone: "Africa/Dar_es_Salaam", region: REGION, timeoutSeconds: 540, memory: "512MiB", maxInstances: 1 }, async () => runGrantCrawler("scheduled"));
+exports.runGrantCrawlerScheduled = onSchedule({ schedule: "every 6 hours", timeZone: "Africa/Dar_es_Salaam", region: REGION, timeoutSeconds: 540, memory: "512MiB", maxInstances: 1 }, async () => {
+  if (process.env.CRAWLERS_ENABLED !== "true") return { ok: true, skipped: true, reason: "CRAWLERS_ENABLED=false" };
+  return runGrantCrawler("scheduled");
+});
 exports.runGrantCrawlerNow = onCall({ region: REGION, timeoutSeconds: 540, memory: "512MiB" }, async request => {
   if (!request.auth) throw new HttpsError("unauthenticated", "Sign in to IRPA-DBGS first.");
   const token = request.auth.token || {};

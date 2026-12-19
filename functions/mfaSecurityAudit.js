@@ -272,7 +272,10 @@ async function runMfaSecurityAudit({ forceReminder = false, actorUid = "SYSTEM",
 
 exports.runMfaSecurityAuditScheduled = onSchedule(
   { schedule: "0 8 * * *", timeZone: "Africa/Dar_es_Salaam", region: "us-central1" },
-  async () => runMfaSecurityAudit({ actorUid: "SYSTEM", actorEmail: "system" })
+  async () => {
+    if (process.env.CRAWLERS_ENABLED !== "true") return { ok: true, skipped: true, reason: "CRAWLERS_ENABLED=false" };
+    return runMfaSecurityAudit({ actorUid: "SYSTEM", actorEmail: "system" });
+  }
 );
 
 exports.runMfaSecurityAuditNow = onCall({ region: "us-central1", timeoutSeconds: 540 }, async request => {

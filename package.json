@@ -56,7 +56,8 @@
     "test:irpa-documents": "node --test tests/irpa-document-types.test.mjs tests/irpa-qr-code.test.mjs tests/initiator-document-access.test.mjs",
     "test:inboxes": "node --test tests/administrative-profile-inbox-ui.test.mjs tests/irpa-document-inbox-ui.test.mjs",
     "test:irpa-document-release": "npm run test:irpa-documents && node --check src/documents/qrCode.mjs",
-    "test:irpa-letterhead-assets": "node --test tests/irpa-letterhead-asset-integrity.test.mjs"
+    "test:irpa-letterhead-assets": "node --test tests/irpa-letterhead-asset-integrity.test.mjs",
+    "test:crawler-kill-switch": "node --test tests/crawler-kill-switch.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
