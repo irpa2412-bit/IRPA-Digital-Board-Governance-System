@@ -26,8 +26,9 @@ function authority(role, source) {
 }
 
 function fixtureIdentity(email, uid) {
-  const member = (role, roles = [role]) => ({
-    id: uid, uid, email, name: "IRPA Browser Fixture", role, roles,
+  const member = (role, roles = role ? [role] : []) => ({
+    id: uid, uid, email, name: "IRPA Browser Fixture",
+    ...(role ? { role, roles } : {}),
     ...(role === "Board Secretary" ? { boardPosition: "Board Secretary" } : {}),
     status: "Active", registrationStatus: "Activated"
   });
@@ -89,6 +90,8 @@ function json(route, status, value) {
 }
 
 export async function mockEmulatorGatewayIdentity(page) {
+  await page.route("**/api/auth/password-attempt-state", route => json(route, 200, { ok: true, allowed: true, status: "ALLOWED" }));
+  await page.route("**/api/auth/password-attempt-clear", route => json(route, 200, { ok: true }));
   await page.route("**/api/auth/login-context", async route => {
     const claims = authenticatedClaims(route.request().headers());
     const uid = String(claims?.user_id || claims?.sub || "").trim();
