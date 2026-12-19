@@ -382,6 +382,7 @@ jobs:
         run: |
           set -euo pipefail
           cd drive-gateway
+          npm ci
           npx --yes wrangler deploy --keep-vars --config wrangler.toml --name irpa-google-drive-gateway \
             --var "GIT_SHA:$GIT_SHA" --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:false" --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"
