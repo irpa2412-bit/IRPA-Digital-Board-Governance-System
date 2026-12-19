@@ -99,6 +99,9 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     .map(row => [String(row.uid),row])).values()];
   const currentExecutiveDirectorUids = rows.filter(row => active(row) && appointmentOf(row).current && norm(appointmentOf(row).title) === "executivedirector").map(row => String(row.uid));
   delegations = delegations.filter(item => item.edUid && currentExecutiveDirectorUids.includes(String(item.edUid)));
+  const isInternalOversightDirector = row => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(appointmentOf(row).title));
+  const requesterIsExecutiveDirector = rows.some(row => String(row.uid) === String(requesterId || "") && active(row) && appointmentOf(row).current && norm(appointmentOf(row).title) === "executivedirector");
+  const activeInternalOversightDirectorExists = rows.some(row => active(row) && appointmentOf(row).current && isInternalOversightDirector(row));
   const resolved = [];
   for (const row of rows) {
     const appointment = appointmentOf(row);
@@ -126,7 +129,14 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     // ED authority is additive and remains independently eligible across every
     // management document type. Delegations never replace or narrow ED authority.
     const financePortal = String(portal).toUpperCase() === "FINANCE";
-    if (financePortal && !isExecutiveDirector && !delegation) continue;
+    if (financePortal && requesterIsExecutiveDirector) {
+      // ED-originated claims and requests are independently authorized by the
+      // Board-reporting Director of Internal Oversight. An ED delegate is a
+      // fallback only when no active, current DIO appointment exists.
+      if (activeInternalOversightDirectorExists) {
+        if (!isInternalOversightDirector(row)) continue;
+      } else if (!delegation) continue;
+    } else if (financePortal && !isExecutiveDirector && !delegation) continue;
     if (!financePortal && !isExecutiveDirector && !scopedOperationalTitle && !delegation) continue;
     const conflict = separationConflict(row,String(portal).toUpperCase(),docType,requesterId,context);
     // Self-approval remains prohibited for the ED. Other stage/role conflicts do
