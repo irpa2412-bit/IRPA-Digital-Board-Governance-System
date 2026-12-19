@@ -3,7 +3,8 @@ const norm=v=>clean(v).toLowerCase().replace(/[^a-z0-9]/g,"");
 const fail=(status,code,message)=>{throw Object.assign(new Error(message),{status,code});};
 const ACTIVE=new Set(["active","activated","registered"]);
 const BOARD="boardsecretary";
-const FORM_TYPES=new Set(["SALARY_REQUEST","SALARY_ADVANCE_REQUEST","ALLOWANCE_REQUEST","PER_DIEM_REQUEST","REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM","EMERGENCY_LOAN_REQUEST","OTHER_EMPLOYEE_PAYMENT","FUNDS_AVAILABILITY_CONFIRMATION"]);
+const FORM_TYPES=new Set(["SALARY_REQUEST","SALARY_ADVANCE_REQUEST","ALLOWANCE_REQUEST","PER_DIEM_REQUEST","REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM","EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST","OTHER_EMPLOYEE_PAYMENT","FUNDS_AVAILABILITY_CONFIRMATION","LEAVE_APPLICATION","LEAVE_EXTENSION_REQUEST","LEAVE_CANCELLATION_REQUEST","RETURN_FROM_LEAVE_NOTICE"]);
+const FINANCIAL_FORM_TYPES=new Set(["SALARY_REQUEST","SALARY_ADVANCE_REQUEST","ALLOWANCE_REQUEST","PER_DIEM_REQUEST","REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM","EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST","OTHER_EMPLOYEE_PAYMENT","FUNDS_AVAILABILITY_CONFIRMATION"]);
 const date=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?null:d;};
 const endDate=v=>{const raw=clean(v);return /^\d{4}-\d{2}-\d{2}$/.test(raw)?new Date(raw+"T23:59:59.999Z"):date(v);};
 const nextRequiredStage=(stages,start=0)=>{for(let i=start;i<stages.length;i++)if(stages[i]?.mandatory!==false)return i;return -1;};
@@ -84,9 +85,10 @@ export function createStaffFormWorkflowRouter(deps){
     }
     if(!normalized.some(stage=>stage.mandatory))fail(422,"MANDATORY_STAGE_REQUIRED","At least one mandatory approval stage is required for each staff form.");
     const financeUid=clean(body.financeAssigneeUid),finance=people.find(p=>String(p.uid)===financeUid);
-    if(!finance||financeUid===who.uid||seen.has(financeUid)||!/(finance|accountant)/i.test(currentTitle(finance)))fail(422,"INVALID_FINANCE_ASSIGNEE","Finance handoff requires a distinct active Finance/Accountancy profile.");
+    if(FINANCIAL_FORM_TYPES.has(formType)&&(!finance||financeUid===who.uid||seen.has(financeUid)||!/(finance|accountant)/i.test(currentTitle(finance))))fail(422,"INVALID_FINANCE_ASSIGNEE","Financial staff forms require a distinct active Finance/Accountancy handoff.");
+    if(!FINANCIAL_FORM_TYPES.has(formType)&&financeUid)fail(422,"UNEXPECTED_FINANCE_ASSIGNEE","Leave and return-to-duty forms do not route to Finance.");
     const current=await get(env,who.token,"staffFormWorkflowConfigs",formType),now=new Date().toISOString();
-    const config={formType,version:Number(current?.version||0)+1,stages:normalized,_updateTime:current?._updateTime,financeAssigneeUid:financeUid,financeAssigneeName:String(finance.fullName||finance.name||financeUid),updatedByUid:who.uid,updatedAt:now,status:"ACTIVE"};
+    const config={formType,version:Number(current?.version||0)+1,stages:normalized,_updateTime:current?._updateTime,financeAssigneeUid:FINANCIAL_FORM_TYPES.has(formType)?financeUid:null,financeAssigneeName:FINANCIAL_FORM_TYPES.has(formType)?String(finance.fullName||finance.name||financeUid):null,updatedByUid:who.uid,updatedAt:now,status:"ACTIVE"};
     await put(env,who.token,"staffFormWorkflowConfigs",formType,config,!(current));
     return json({ok:true,config},200,headers);
    }
@@ -94,24 +96,29 @@ export function createStaffFormWorkflowRouter(deps){
     const formType=clean(body.formType).toUpperCase();
     if(!FORM_TYPES.has(formType))fail(400,"INVALID_FORM_TYPE","Unsupported staff form.");
     const config=await get(env,who.token,"staffFormWorkflowConfigs",formType);
-    if(!config?.stages?.length||!config.financeAssigneeUid)fail(409,"WORKFLOW_NOT_CONFIGURED","This staff form has no approved authorisation route and cannot be submitted.");
+    if(!config?.stages?.length||(FINANCIAL_FORM_TYPES.has(formType)&&!config.financeAssigneeUid))fail(409,"WORKFLOW_NOT_CONFIGURED","This staff form has no approved authorisation route and required Finance handoff.");
     let routeStages=[...config.stages];
     if(norm(currentTitle(who.profile))==="executivedirector"){
      const independent=await mostSeniorDirector(env,who.token,who.uid);if(!independent)fail(409,"INDEPENDENT_ED_APPROVER_UNAVAILABLE","An ED-originated request requires an active independent director; no eligible director is available.");
      routeStages=[{sequence:1,stageName:"Independent authorisation for ED-originated request",assigneeUid:String(independent.uid),assigneeName:String(independent.fullName||independent.name||independent.uid),appointmentTitle:currentTitle(independent),decisionType:"AUTHORISE",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[formType]},...routeStages.filter(s=>String(s.assigneeUid)!==String(independent.uid))].map((s,i)=>({...s,sequence:i+1}));
     }
-    if(routeStages.some(s=>String(s.assigneeUid)===who.uid)||String(config.financeAssigneeUid)===who.uid)fail(403,"SELF_APPROVAL_FORBIDDEN","A requester cannot be assigned to any approval or Finance stage in their own request.");
+    if(routeStages.some(s=>String(s.assigneeUid)===who.uid)||(FINANCIAL_FORM_TYPES.has(formType)&&String(config.financeAssigneeUid)===who.uid))fail(403,"SELF_APPROVAL_FORBIDDEN","A requester cannot be assigned to any approval or Finance stage in their own request.");
     const id=crypto.randomUUID(),now=new Date().toISOString(),firstStageIndex=nextRequiredStage(routeStages),stage=routeStages[firstStageIndex];
     const payload=body.payload&&typeof body.payload==="object"&&!Array.isArray(body.payload)?body.payload:{};
-    if(!clean(payload.justification)||!(Number(payload.amount)>0)||!["TZS","USD"].includes(clean(payload.currency).toUpperCase())||!clean(payload.period))fail(422,"REQUIRED_FORM_FIELDS","A positive amount, supported currency, period and justification are required.");
-    if(formType==="FUNDS_AVAILABILITY_CONFIRMATION"&&(!clean(payload.programme)||!clean(payload.budgetLine)||!clean(payload.fundingSource)))fail(422,"FUNDS_CONFIRMATION_FIELDS_REQUIRED","Programme/activity, budget line and funding source are required.");
-    if(formType==="EMERGENCY_LOAN_REQUEST"&&(!clean(payload.urgencyJustification)||!(Number(payload.recoveryMonths)>0)||!(Number(payload.monthlyRecovery)>0)||Number(payload.monthlyRecovery)*Number(payload.recoveryMonths)>Number(payload.amount)))fail(422,"EMERGENCY_LOAN_TERMS_REQUIRED","Emergency loan requires urgency justification and a valid repayment schedule not exceeding the requested amount.");
+    const isLeaveForm=formType.startsWith("LEAVE_")||formType==="RETURN_FROM_LEAVE_NOTICE";
+    if(!clean(payload.justification)||(!isLeaveForm&&(!(Number(payload.amount)>0)||!["TZS","USD"].includes(clean(payload.currency).toUpperCase())||!clean(payload.period))))fail(422,"REQUIRED_FORM_FIELDS","Financial staff forms require a positive amount, supported currency, period and justification.");
+    const leavePeriodForm=["LEAVE_APPLICATION","LEAVE_EXTENSION_REQUEST"].includes(formType);
+    if(leavePeriodForm&&(!clean(payload.leaveType)||!clean(payload.leaveStartDate)||!clean(payload.leaveEndDate)||!Number.isFinite(Number(payload.workingDays))||Number(payload.workingDays)<1||!clean(payload.handoverOfficer)||date(payload.leaveStartDate)===null||date(payload.leaveEndDate)===null||date(payload.leaveEndDate)<date(payload.leaveStartDate)))fail(422,"LEAVE_FORM_FIELDS_REQUIRED","Leave category, valid leave dates, working days and handover officer are required.");
+    if(["LEAVE_CANCELLATION_REQUEST","LEAVE_EXTENSION_REQUEST","RETURN_FROM_LEAVE_NOTICE"].includes(formType)&&!clean(payload.leaveReference))fail(422,"LEAVE_REFERENCE_REQUIRED","Original leave approval reference is required for cancellation, extension or return notice.");
+    if(formType==="RETURN_FROM_LEAVE_NOTICE"&&(!clean(payload.returnDate)||date(payload.returnDate)===null))fail(422,"RETURN_DATE_REQUIRED","A valid actual return-to-duty date is required.");
+    if(formType==="FUNDS_AVAILABILITY_CONFIRMATION"&&(!clean(payload.programme)||!clean(payload.budgetLine)||!clean(payload.fundingSource)||!clean(payload.availableBalance)||!Number.isFinite(Number(payload.availableBalance))||Number(payload.availableBalance)<0||!(Number(payload.requestedAmount)>0)||!clean(payload.confirmationBasis)||!clean(payload.availabilityNotes)))fail(422,"FUNDS_CONFIRMATION_FIELDS_REQUIRED","Programme/activity, budget line, funding source, available balance, ledger reference and Finance verification notes are required.");
+    if(["EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST"].includes(formType)&&(!clean(payload.urgencyJustification)||!(Number(payload.recoveryMonths)>0)||!(Number(payload.monthlyRecovery)>0)||Number(payload.monthlyRecovery)*Number(payload.recoveryMonths)>Number(payload.amount)||formType==="SPECIAL_LOAN_REQUEST"&&(!clean(payload.loanPurpose)||!clean(payload.loanTerms))))fail(422,"EMERGENCY_LOAN_TERMS_REQUIRED","Emergency loan requires urgency justification and a valid repayment schedule not exceeding the requested amount.");
     if(formType==="SALARY_ADVANCE_REQUEST"&&(!(Number(payload.recoveryMonths)>0)||!(Number(payload.monthlyRecovery)>0)||Number(payload.monthlyRecovery)*Number(payload.recoveryMonths)>Number(payload.amount)))fail(422,"INVALID_RECOVERY_SCHEDULE","Salary advance requires a valid repayment schedule not exceeding the requested amount.");
     if(formType==="ALLOWANCE_REQUEST"&&(!clean(payload.allowanceType)||!clean(payload.paymentCategory)))fail(422,"ALLOWANCE_FIELDS_REQUIRED","Allowance category and entitlement basis are required.");
     if(formType==="PER_DIEM_REQUEST"&&(!clean(payload.dutyStation)||!clean(payload.travelDates)))fail(422,"PER_DIEM_FIELDS_REQUIRED","Duty station and travel dates are required.");
     if(["REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM"].includes(formType)&&(!clean(payload.expenseCategory)||!clean(payload.expenseDate)||!clean(payload.receiptReference)))fail(422,"EXPENSE_EVIDENCE_REQUIRED","Expense category, date and receipt/evidence reference are required.");
     if(formType==="OTHER_EMPLOYEE_PAYMENT"&&(!clean(payload.paymentCategory)||!clean(payload.payee)))fail(422,"OTHER_PAYMENT_FIELDS_REQUIRED","Payment category and beneficiary are required.");
-    const record={id,formType,requesterUid:who.uid,requesterName:String(who.profile.fullName||who.profile.name||who.uid),requesterAppointment:currentTitle(who.profile),payload,status:"PENDING_APPROVAL",currentStage:firstStageIndex+1,assignedUid:stage.assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},createdAt:now,updatedAt:now,audit:[{event:"SUBMITTED",actorUid:who.uid,authorityRole:who.session.authorityRole,at:now,stage:0}],financeStatus:"NOT_READY"};
+    const record={id,formType,requesterUid:who.uid,requesterName:String(who.profile.fullName||who.profile.name||who.uid),requesterAppointment:currentTitle(who.profile),payload,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:firstStageIndex+1,assignedUid:stage.assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},createdAt:now,updatedAt:now,audit:[{event:"SUBMITTED",actorUid:who.uid,authorityRole:who.session.authorityRole,at:now,stage:0}],financeStatus:"NOT_READY"};
     await put(env,who.token,"staffFormWorkflowRequests",id,record,true);
     await auditEvent(env,who.token,id,record.audit[0]);
     return json({ok:true,request:record},201,headers);
@@ -123,22 +130,33 @@ export function createStaffFormWorkflowRouter(deps){
     const merged=[...new Map([...own,...assigned].map(x=>{const p=firestoreDocumentToPlain(x);const id=String(p?.id||x?.name?.split("/").pop()||p?.reference||p?.requestId||"");return [id,{...p,id}]})).values()].filter(x=>x.id);
     return json({ok:true,requests:merged},200,headers);
    }
+   const reviewMatch=pathname.match(/^\/api\/staff-form-workflow\/requests\/([A-Za-z0-9_-]+)\/review$/);
+   if(reviewMatch&&request.method==="POST"){
+    const id=reviewMatch[1],record=await get(env,who.token,"staffFormWorkflowRequests",id);
+    if(!record)fail(404,"REQUEST_NOT_FOUND","Staff form request not found.");
+    if(record.status!=="PENDING_APPROVAL"||record.assignedUid!==who.uid)fail(403,"NOT_CURRENT_ASSIGNEE","Only the current assigned approver may start review.");
+    if(record.requesterUid===who.uid)fail(403,"SELF_REVIEW_FORBIDDEN","A requester cannot review their own application.");
+    if(record.applicationStatus==="UNDER_REVIEW")return json({ok:true,request:record},200,headers);
+    const now=new Date().toISOString(),event={event:"UNDER_REVIEW",actorUid:who.uid,authorityRole:who.session.authorityRole,stage:record.currentStage,at:now};
+    const next={...record,applicationStatus:"UNDER_REVIEW",reviewStartedAt:now,updatedAt:now,audit:[...(record.audit||[]),event]};
+    await put(env,who.token,"staffFormWorkflowRequests",id,next);await auditEvent(env,who.token,id,event);return json({ok:true,request:next},200,headers);
+   }
    const resubmitMatch=pathname.match(/^\/api\/staff-form-workflow\/requests\/([A-Za-z0-9_-]+)\/resubmit$/);
    if(resubmitMatch&&request.method==="POST"){
     const id=resubmitMatch[1],record=await get(env,who.token,"staffFormWorkflowRequests",id);
     if(!record)fail(404,"REQUEST_NOT_FOUND","Staff form request not found.");
     if(record.requesterUid!==who.uid||record.status!=="RETURNED_TO_REQUESTER")fail(403,"RESUBMISSION_FORBIDDEN","Only the original requester may resubmit a returned request.");
     const config=await get(env,who.token,"staffFormWorkflowConfigs",record.formType);
-    if(!config?.stages?.length)fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route is required before resubmission.");
+    if(!config?.stages?.length||(FINANCIAL_FORM_TYPES.has(record.formType)&&!config.financeAssigneeUid))fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route and required Finance handoff are required before resubmission.");
     let routeStages=[...config.stages];
     if(norm(currentTitle(who.profile))==="executivedirector"){
      const independent=await mostSeniorDirector(env,who.token,who.uid);if(!independent)fail(409,"INDEPENDENT_ED_APPROVER_UNAVAILABLE","An ED-originated request requires an active independent director; no eligible director is available.");
      routeStages=[{sequence:1,stageName:"Independent authorisation for ED-originated request",assigneeUid:String(independent.uid),assigneeName:String(independent.fullName||independent.name||independent.uid),appointmentTitle:currentTitle(independent),decisionType:"AUTHORISE",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[record.formType]},...routeStages.filter(s=>String(s.assigneeUid)!==String(independent.uid))].map((s,i)=>({...s,sequence:i+1}));
     }
-    if(routeStages.some(s=>String(s.assigneeUid)===who.uid)||String(config.financeAssigneeUid)===who.uid)fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route is required before resubmission.");
+    if(routeStages.some(s=>String(s.assigneeUid)===who.uid)||(FINANCIAL_FORM_TYPES.has(record.formType)&&String(config.financeAssigneeUid)===who.uid))fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route is required before resubmission.");
     const firstStageIndex=nextRequiredStage(routeStages);if(firstStageIndex<0)fail(409,"WORKFLOW_NOT_CONFIGURED","At least one mandatory approval stage is required.");
     const now=new Date().toISOString(),event={event:"RESUBMITTED",actorUid:who.uid,authorityRole:who.session.authorityRole,stage:1,at:now};
-    const next={...record,status:"PENDING_APPROVAL",currentStage:firstStageIndex+1,assignedUid:routeStages[firstStageIndex].assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},updatedAt:now,audit:[...(record.audit||[]),event],returnReason:null,financeStatus:"NOT_READY"};
+    const next={...record,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:firstStageIndex+1,assignedUid:routeStages[firstStageIndex].assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},updatedAt:now,audit:[...(record.audit||[]),event],returnReason:null,financeStatus:"NOT_READY"};
     await put(env,who.token,"staffFormWorkflowRequests",id,next);await auditEvent(env,who.token,id,event);return json({ok:true,request:next},200,headers);
    }
    const match=pathname.match(/^\/api\/staff-form-workflow\/requests\/([A-Za-z0-9_-]+)\/(decision|finance)$/);
@@ -147,6 +165,7 @@ export function createStaffFormWorkflowRouter(deps){
     if(!record)fail(404,"REQUEST_NOT_FOUND","Staff form request not found.");
     if(action==="decision"){
      if(record.status!=="PENDING_APPROVAL"||record.assignedUid!==who.uid)fail(403,"NOT_CURRENT_ASSIGNEE","Only the current assigned approver may decide this stage.");
+     if(record.applicationStatus!=="UNDER_REVIEW")fail(409,"REVIEW_NOT_STARTED","The assigned approver must start review before recording a decision.");
      if(record.requesterUid===who.uid)fail(403,"SELF_APPROVAL_FORBIDDEN","A requester cannot approve or review their own request.");
      const stage=record.routeSnapshot?.stages?.[Number(record.currentStage)-1];
      if(!stage||stage.assigneeUid!==who.uid)fail(409,"STAGE_MISMATCH","The request is not assigned to this approval stage.");
@@ -156,9 +175,9 @@ export function createStaffFormWorkflowRouter(deps){
      if(!["APPROVE","RETURN","REJECT"].includes(decision)||(["RETURN","REJECT"].includes(decision)&&!reason))fail(422,"INVALID_DECISION","Choose Approve, Return or Reject; a reason is required for Return and Reject.");
      const now=new Date().toISOString(),audit=[...(record.audit||[]),{event:decision,actorUid:who.uid,authorityRole:who.session.authorityRole,stage:record.currentStage,reason,at:now}];
      let next={...record,audit,updatedAt:now};
-     if(decision==="REJECT")next={...next,status:"REJECTED",assignedUid:null,financeStatus:"NOT_READY"};
-     else if(decision==="RETURN")next={...next,status:"RETURNED_TO_REQUESTER",assignedUid:record.requesterUid,returnReason:reason};
-     else {const followingIndex=nextRequiredStage(record.routeSnapshot.stages,Number(record.currentStage));if(followingIndex>=0){const following=record.routeSnapshot.stages[followingIndex];next={...next,status:"PENDING_APPROVAL",currentStage:followingIndex+1,assignedUid:following.assigneeUid};}else next={...next,status:"FINANCE_PENDING",currentStage:record.routeSnapshot.stages.length+1,assignedUid:record.routeSnapshot.financeAssigneeUid,financeStatus:"PENDING",allAuthorisationsCompleteAt:now};}
+     if(decision==="REJECT")next={...next,status:"REJECTED",applicationStatus:"REJECTED",assignedUid:null,financeStatus:"NOT_READY"};
+     else if(decision==="RETURN")next={...next,status:"RETURNED_TO_REQUESTER",applicationStatus:"RETURNED",assignedUid:record.requesterUid,returnReason:reason};
+     else {const followingIndex=nextRequiredStage(record.routeSnapshot.stages,Number(record.currentStage));if(followingIndex>=0){const following=record.routeSnapshot.stages[followingIndex];next={...next,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:followingIndex+1,assignedUid:following.assigneeUid};}else if(FINANCIAL_FORM_TYPES.has(record.formType))next={...next,status:"FINANCE_PENDING",applicationStatus:"APPROVED",currentStage:record.routeSnapshot.stages.length+1,assignedUid:record.routeSnapshot.financeAssigneeUid,financeStatus:"PENDING",allAuthorisationsCompleteAt:now};else next={...next,status:"APPROVED",applicationStatus:"APPROVED",assignedUid:null,financeStatus:"NOT_APPLICABLE",allAuthorisationsCompleteAt:now};}
      await put(env,who.token,"staffFormWorkflowRequests",id,next);
      await auditEvent(env,who.token,id,audit[audit.length-1]);
      return json({ok:true,request:next},200,headers);
@@ -168,7 +187,7 @@ export function createStaffFormWorkflowRouter(deps){
     const transactionReference=clean(body.transactionReference),decision=clean(body.decision).toUpperCase(),reason=clean(body.reason);
     if(decision==="COMPLETE"&&!transactionReference)fail(422,"PAYMENT_REFERENCE_REQUIRED","A bank/payment transaction reference is required to complete Finance processing.");
     if(!["COMPLETE","RETURN"].includes(decision)||decision==="RETURN"&&!reason)fail(422,"INVALID_FINANCE_DECISION","Finance must complete with a transaction reference or return with a reason.");
-    const now=new Date().toISOString(),next={...record,status:decision==="COMPLETE"?"COMPLETED":"RETURNED_TO_REQUESTER",financeStatus:decision==="COMPLETE"?"COMPLETED":"RETURNED",paymentTransactionReference:decision==="COMPLETE"?transactionReference:null,financeReason:reason,updatedAt:now,assignedUid:null,audit:[...(record.audit||[]),{event:"FINANCE_"+decision,actorUid:who.uid,authorityRole:who.session.authorityRole,reason,transactionReference:decision==="COMPLETE"?transactionReference:null,at:now}]};
+    const now=new Date().toISOString(),next={...record,status:decision==="COMPLETE"?"COMPLETED":"RETURNED_TO_REQUESTER",applicationStatus:decision==="COMPLETE"?"COMPLETED":"RETURNED",financeStatus:decision==="COMPLETE"?"COMPLETED":"RETURNED",paymentTransactionReference:decision==="COMPLETE"?transactionReference:null,financeReason:reason,updatedAt:now,assignedUid:null,audit:[...(record.audit||[]),{event:"FINANCE_"+decision,actorUid:who.uid,authorityRole:who.session.authorityRole,reason,transactionReference:decision==="COMPLETE"?transactionReference:null,at:now}]};
     await put(env,who.token,"staffFormWorkflowRequests",id,next);
     await auditEvent(env,who.token,id,next.audit[next.audit.length-1]);
     return json({ok:true,request:next},200,headers);
