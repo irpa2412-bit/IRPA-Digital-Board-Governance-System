@@ -38,7 +38,7 @@ test("all three production workflows consume and validate the single disabled re
   const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
   const frontend = fs.readFileSync(new URL(".github/workflows/cloudflare-pages-deploy.yml", root), "utf8");
   const healthVerifier = fs.readFileSync(new URL("drive-gateway/scripts/verify-production-health.mjs", root), "utf8");
-  const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
+  const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");\n  const wrangler = fs.readFileSync(new URL("drive-gateway/wrangler.toml", root), "utf8");
 
   for (const [name, source] of [["Gateway deploy", gateway], ["no-secret-sync", noSecretSync], ["frontend deploy", frontend]]) {
     assert.doesNotMatch(source, /\\\$\{\{/, name + " must not escape GitHub Actions expressions");
@@ -61,7 +61,7 @@ test("all three production workflows consume and validate the single disabled re
   assert.match(frontend, /Wait for Gateway disabled-pathway health before frontend release/);
   assert.match(frontend, /Disable Gateway V2 if any frontend release gate fails/);
   assert.match(frontend, /PREVIOUS_FRONTEND_BUILD_COMMIT/);
-  assert.match(frontend, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
+  assert.match(frontend, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);\n  assert.match(frontend, /cd drive-gateway\\s+npm ci\\s+npx --yes wrangler deploy --keep-vars/);\n  assert.match(wrangler, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS = "false"/);\n  assert.match(wrangler, /IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS = "false"/);\n  assert.match(wrangler, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS = ""/);
   assert.match(noSecretSync, /document_pathway_v2_mode/);
   assert.match(noSecretSync, /disabled/);
   assert.match(noSecretSync, /canary_count.*0|canaryCount.*0/);
