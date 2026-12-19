@@ -90,7 +90,6 @@ test("supervisory portal cards keep portal names above compact descriptions and 
  assert.match(styles,/button\.ed-supervisory-portal-card:hover/);
 });
 
-
 test("Board Secretary receives a dedicated governance oversight portal without Executive Director management expansion",async()=>{
  const app=await read("src/App.jsx");
  assert.match(app,/"Board Secretary Oversight":"Board Secretary Oversight Portal"/);
@@ -101,7 +100,6 @@ test("Board Secretary receives a dedicated governance oversight portal without E
  assert.match(app,/const boardSecretarySupervisoryTargets=BOARD_SECRETARY_SUPERVISORY_MODULES/);
  assert.match(app,/selectedAuthority==="Executive Director"\?edSupervisoryTargets:BOARD_SECRETARY_AUTHORITY_ROLES\.includes\(selectedAuthority\)\?boardSecretarySupervisoryTargets:null/);
 });
-
 test("Board Secretary oversight catalogue is limited to Board governance, membership and secretariat records",async()=>{
  const app=await read("src/App.jsx");
  const start=app.indexOf("const BOARD_SECRETARY_SUPERVISORY_GROUPS=Object.freeze([");
@@ -116,12 +114,11 @@ test("Board Secretary oversight catalogue is limited to Board governance, member
  assert.match(app,/meeting controls remain appointment-specific/);
  assert.match(app,/Minutes and meeting-document actions remain limited to the Board Secretary's recorded appointment for each meeting/);
 });
-
 test("Board Secretary inspection routes are role-bound and read-only; Executive Director inspection remains separately authority-bound",async()=>{
  const app=await read("src/App.jsx");
  assert.match(app,/setSupervisionViewAuthority\(selectedAuthority\);setSupervisionViewTarget\(target\)/);
  assert.match(app,/inert=\{supervisionViewTarget\?"":undefined\}/);
  assert.match(app,/supervisionViewAuthority==="Board Secretary"\?"BOARD SECRETARY":"EXECUTIVE DIRECTOR"/);
- assert.match(app,/Return to \{supervisionViewAuthority==="Board Secretary"\?"Board Secretary":"Executive Director"\} Oversight/);
+ assert.match(app,/Return to \{supervisionViewAuthority==="Board Secretary"\?"Board Secretary":"Executive Director"} Oversight/);
  assert.match(app,/Read-only Board governance inspection/);
 });
