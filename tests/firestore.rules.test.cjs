@@ -1015,7 +1015,7 @@ test("DFA Employee Register appointment can operate Finance and draft journals w
   await assertSucceeds(dfa.doc("grantReportingObligations/dfa-obligation").set({donorId:"dfa-donor",dueDate:"2027-01-31",recordType:"GRANT_REPORTING_OBLIGATION"}));
   await assertSucceeds(dfa.doc("financeChartOfAccounts/dfa-account").set({code:"5199",name:"DFA Test Expense",type:"Expense",normal:"Debit"}));
   await assertSucceeds(dfa.doc("financeJournalBatches/dfa-journal").set({
-    reference:"IRPA-JRN-TEST-001",createdByUid:"dfa-user",date:"2026-12-19",
+    reference:"IRPA-JRN-TEST-001",createdByUid:"dfa-user",initiatorUid:"dfa-user",date:"2026-12-19",
     lines:[{accountCode:"5199",debit:100,credit:0},{accountCode:"4100",debit:0,credit:100}],
     totalDebit:100,totalCredit:100,status:"Draft",workflowStage:"Draft",postingStatus:"Unposted"
   }));
