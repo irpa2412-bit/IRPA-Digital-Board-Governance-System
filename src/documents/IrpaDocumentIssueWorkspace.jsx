@@ -109,7 +109,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   const timer=window.setInterval(refreshAuthority,250);
   return()=>{active=false;window.clearInterval(timer)};
  },[]);
- const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key,spec])=>key!=="DOCUMENT_REGISTER"&&(!portal||spec.portal===portal)),[portal]);
+ const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key,spec])=>key!=="DOCUMENT_REGISTER"&&key!=="PROCUREMENT_REQUEST"&&(!portal||spec.portal===portal)),[portal]);
  const isExecutiveDirector=activeAuthority==="Executive Director";
  const isCashReceiptIssuer=IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(activeAuthority);
  const isCashReceiptReconciler=IRPA_CASH_RECEIPT_RECONCILER_ROLES.includes(activeAuthority);
