@@ -63,7 +63,7 @@ test("all three production workflows consume and validate the single disabled re
   assert.match(frontend, /Disable Gateway V2 if any frontend release gate fails/);
   assert.match(frontend, /PREVIOUS_FRONTEND_BUILD_COMMIT/);
   assert.match(frontend, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false/);
-  assert.match(frontend, /cd drive-gateway\\s+npm ci\\s+npx --yes wrangler deploy --keep-vars/);
+  assert.match(frontend, /cd drive-gateway\s+npm ci\s+npx --yes wrangler deploy --keep-vars/);
   assert.match(wrangler, /IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS = "false"/);
   assert.match(wrangler, /IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS = "false"/);
   assert.match(wrangler, /IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS = ""/);
