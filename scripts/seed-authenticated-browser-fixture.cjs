@@ -26,9 +26,12 @@ async function main() {
   });
   const primaryAdmin = await auth.createUser({ email: primaryAdminEmail, password: primaryAdminPassword, emailVerified: true, displayName: "IRPA Primary Administrator Claim Fixture" });
   await auth.setCustomUserClaims(primaryAdmin.uid, { admin: true });
-  const createMemberFixture = async ({ email: fixtureEmail, displayName, roles, employeeRoles = [], boardPosition, administrator = false }) => {
+  const createMemberFixture = async ({ email: fixtureEmail, displayName, roles, employeeRoles = [], boardPosition, administrator = false, authorityClaims = [] }) => {
     const fixturePassword = "FixtureOnly-Authority-2026!";
     const fixtureUser = await auth.createUser({ email: fixtureEmail, password: fixturePassword, emailVerified: true, displayName });
+    if (Array.isArray(authorityClaims) && authorityClaims.length) {
+      await auth.setCustomUserClaims(fixtureUser.uid, { irpaRoles: authorityClaims });
+    }
     const member = {
       uid: fixtureUser.uid,
       email: fixtureEmail,
@@ -100,7 +103,8 @@ async function main() {
     displayName: "IRPA Two-Role Authority Fixture",
     roles: ["Board Secretary"],
     employeeRoles: ["Executive Director"],
-    boardPosition: "Board Secretary"
+    boardPosition: "Board Secretary",
+    authorityClaims: ["Board Secretary", "Executive Director"]
   });
   await createMemberFixture({
     email: "irpa-browser-fixture-multi-role@example.test",
@@ -108,12 +112,14 @@ async function main() {
     roles: ["Board Secretary"],
     employeeRoles: ["Executive Director"],
     boardPosition: "Board Secretary",
-    administrator: true
+    administrator: true,
+    authorityClaims: ["Board Secretary", "Executive Director", "Administrator"]
   });
   await createMemberFixture({
     email: "irpa-browser-fixture-one-role@example.test",
     displayName: "IRPA One-Role Authority Fixture",
-    roles: ["Executive Director"]
+    roles: ["Executive Director"],
+    authorityClaims: ["Executive Director"]
   });
   await createMemberFixture({
     email: "irpa-browser-fixture-no-role@example.test",
