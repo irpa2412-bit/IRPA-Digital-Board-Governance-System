@@ -70,10 +70,10 @@ test("authenticated workspace startup effects are declared after active portal s
 
 test("supervisory portal buttons use clear open actions while retaining read-only boundaries",async()=>{
  const app=await read("src/App.jsx");
- assert.match(app,/<span>OPEN PORTAL<\\/span>/);
- assert.match(app,/<span>OPEN DEPARTMENT PORTAL<\\/span>/);
- assert.match(app,/Read-only supervisory view\\. Operational actions remain with the responsible office\\./);
- assert.match(app,/Read-only supervisory view\\. Operational actions remain with the responsible department\\./);
- assert.doesNotMatch(app,/<span>READ-ONLY SUPERVISION<\\/span>/);
- assert.doesNotMatch(app,/Open this portal for supervisory inspection\\./);
+ assert.ok(app.includes("<span>OPEN PORTAL</span>"));
+ assert.ok(app.includes("<span>OPEN DEPARTMENT PORTAL</span>"));
+ assert.ok(app.includes("Read-only supervisory view. Operational actions remain with the responsible office."));
+ assert.ok(app.includes("Read-only supervisory view. Operational actions remain with the responsible department."));
+ assert.ok(!app.includes("<span>READ-ONLY SUPERVISION</span>"));
+ assert.ok(!app.includes("Open this portal for supervisory inspection."));
 });
