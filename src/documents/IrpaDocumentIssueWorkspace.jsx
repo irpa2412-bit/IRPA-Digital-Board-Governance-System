@@ -277,7 +277,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
    if(financeWorkbook)downloadIssuedWorkbook(financeWorkbook,pending.result.reference);
    setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING",workbookFileId:attachment.workbookFileId||null,reconciliationStatus:pending.result.reconciliationStatus||null});
    setPendingIssue(null);
-   setMessage(pending.spec.department==="Finance"?"Issued "+pending.result.reference+"; matching Excel workbook and standard letterhead/QR PDF archived in the controlled Finance Documents register.":"Issued "+pending.result.reference+"; standard letterhead/QR PDF archived in the controlled document register.");
+   setMessage(pending.spec.department==="Finance"?"Issued "+pending.result.reference+"; matching Excel workbook and spreadsheet-layout PDF archived in the controlled Finance Documents register.":"Issued "+pending.result.reference+"; standard letterhead/QR PDF archived in the controlled document register.");
   }catch(err){setError(err?.message||"PDF archival failed. The allocated reference remains pending; retry the archive step.");}
   finally{setBusy(false);}
  };
