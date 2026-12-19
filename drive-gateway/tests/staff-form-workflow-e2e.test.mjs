@@ -44,7 +44,7 @@ function harness(){
    const target=collection==="staffFormWorkflowAudit"?audit:records,current=target.get(id);
    if(!current)return new Response("missing",{status:404});
    const expected=parsed.searchParams.get("currentDocument.updateTime");
-   if(expected&&expected!=="2026-12-19T00:00:00Z")return new Response("conflict",{status:409});
+   if(expected&&expected!==current._updateTime)return new Response("conflict",{status:409});
    value._updateTime="2026-12-19T00:00:01Z";target.set(id,{...current,...value});return Response.json({});
   }
  });
