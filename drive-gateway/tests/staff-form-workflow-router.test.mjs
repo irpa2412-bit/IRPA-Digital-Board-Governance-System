@@ -40,3 +40,15 @@ test("all three requested staff forms are registered and route stages are not ro
  assert.doesNotMatch(source,/stages\.length>\d+/);
  assert.match(source,/for\(let i=0;i<stages\.length;i\+\+\)/);
 });
+
+test("ED profile exposes the staff-form route editor while Employee Payments remains the requester/task portal",async()=>{
+ const profile=await readFile(new URL("../../src/pages/AdministrativeProfiles.jsx",import.meta.url),"utf8");
+ const editor=await readFile(new URL("../../src/components/StaffFormWorkflowSettings.jsx",import.meta.url),"utf8");
+ const payments=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
+ assert.match(profile,/StaffFormWorkflowSettings/);
+ assert.match(profile,/<StaffFormWorkflowSettings\/>/);
+ assert.match(editor,/Save authorisation route/);
+ assert.match(editor,/Add approval stage/);
+ assert.match(payments,/Submit for authorisation/);
+ assert.match(payments,/My pending authorisation tasks/);
+});
