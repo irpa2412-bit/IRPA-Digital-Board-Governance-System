@@ -177,3 +177,22 @@ test("seven-actor authority matrix applies to every Finance approval document ty
   assert.equal(noSelf.some(x=>x.uid==="delegate"),false,docType+": initiator cannot self-approve");
  }
 });
+
+test("ED-originated Finance claims and requests route exclusively to the active Director of Internal Oversight",async()=>{
+ const rows=[row("ed","Executive Director"),row("dio","Director Internal Oversight"),row("dfa","Director Finance & Administration"),row("delegate","Finance Officer")];
+ const grants=[{id:"dfa-grant",employeeUid:"dfa",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"},{id:"delegate-grant",employeeUid:"delegate",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"}];
+ for(const docType of ["EXPENSE_CLAIM","PAYMENT_VOUCHER","INVOICE","FINANCE_JOURNAL"]){
+  const result=await resolve(rows,{portal:"FINANCE",docType,requesterId:"ed",delegations:grants});
+  assert.deepEqual(result.map(x=>x.uid),["dio"],docType+" must route ED requests to DIO only while DIO is active");
+ }
+});
+test("ED-originated Finance requests use an active ED-delegated authorizer only when no active DIO appointment exists",async()=>{
+ const rows=[row("ed","Executive Director"),row("delegate","Finance Officer"),row("dfa","Director Finance & Administration")];
+ const grant={id:"ed-fallback",employeeUid:"delegate",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"};
+ const result=await resolve(rows,{portal:"FINANCE",docType:"EXPENSE_CLAIM",requesterId:"ed",delegations:[grant]});
+ assert.deepEqual(result.map(x=>x.uid),["delegate"]);
+});
+test("ED-originated Finance requests fail closed when DIO is absent and no valid ED delegate exists",async()=>{
+ const result=await resolve([row("ed","Executive Director"),row("dfa","Director Finance & Administration")],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",requesterId:"ed",delegations:[]});
+ assert.deepEqual(result,[]);
+});
