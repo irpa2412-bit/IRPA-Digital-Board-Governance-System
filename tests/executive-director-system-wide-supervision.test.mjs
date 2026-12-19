@@ -118,7 +118,7 @@ test("Board Secretary inspection routes are role-bound and read-only; Executive 
  const app=await read("src/App.jsx");
  assert.match(app,/setSupervisionViewAuthority\(selectedAuthority\);setSupervisionViewTarget\(target\)/);
  assert.match(app,/inert=\{supervisionViewTarget\?"":undefined\}/);
- assert.match(app,/supervisionViewAuthority==="Board Secretary"\?"BOARD SECRETARY":"EXECUTIVE DIRECTOR"/);
+ assert.match(app,/supervisionViewAuthority==="Board Secretary"\?"BOARD SECRETARY SUPERVISORY VIEW · READ ONLY":"EXECUTIVE DIRECTOR SUPERVISORY VIEW · READ ONLY"/);
  assert.match(app,/Return to \{supervisionViewAuthority==="Board Secretary"\?"Board Secretary":"Executive Director"} Oversight/);
  assert.match(app,/Read-only Board governance inspection/);
 });
