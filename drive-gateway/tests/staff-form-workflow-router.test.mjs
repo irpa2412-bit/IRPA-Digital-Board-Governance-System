@@ -65,7 +65,11 @@ test("staff leave forms do not require Finance handoff and Funds Availability is
  const settings=await readFile(new URL("../../src/pages/StaffFormWorkflowSettings.jsx",import.meta.url),"utf8");
  assert.match(source,/FINANCIAL_FORM_TYPES\.has\(formType\)&&\(!finance/);
  assert.match(source,/status:"APPROVED",applicationStatus:"APPROVED",assignedUid:null,financeStatus:"NOT_APPLICABLE"/);
+ assert.match(source,/const leavePeriodForm=/);
  assert.match(source,/LEAVE_FORM_FIELDS_REQUIRED/);
+ assert.match(source,/RETURN_DATE_REQUIRED/);
+ assert.match(payments,/Amount to be confirmed/);
+ assert.match(payments,/form.requestedAmount/);
  assert.match(source,/FUNDS_CONFIRMATION_FIELDS_REQUIRED/);
  assert.match(registry,/"Funds Availability Confirmation"/);
  assert.match(registry,/"availableBalance"/);
@@ -73,6 +77,9 @@ test("staff leave forms do not require Finance handoff and Funds Availability is
  assert.match(payments,/LEAVE_EXTENSION_REQUEST/);
  assert.match(settings,/SPECIAL_LOAN_REQUEST/);
  assert.match(settings,/needsFinance/);
+ assert.match(payments,/LEAVE_CANCELLATION_REQUEST/);
+ assert.match(payments,/RETURN_FROM_LEAVE_NOTICE/);
+ assert.doesNotMatch(payments,/formType==="SPECIAL_LOAN_REQUEST"&&<><div className="form-field"><label>Loan purpose<\/label>[\s\S]*?Repayment period/);
 });
 
 
