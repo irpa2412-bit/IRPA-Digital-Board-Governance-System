@@ -985,3 +985,52 @@ test("Grant AI document deletion is denied even to the record owner", async () =
   await assertFails(ownerDb.doc("grantAssistantDocuments/nondeletable-draft").delete());
 });
 
+
+
+test("DFA Employee Register appointment can operate Finance and draft journals while only the ED approves", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db=context.firestore();
+    await db.doc("employees/dfa-user").set({
+      uid:"dfa-user",status:"Active",employmentStatus:"Active",role:"Employee",
+      currentAppointment:{title:"Director of Finance and Administration",current:true,effectiveFrom:"2025-01-01"}
+    });
+    await db.doc("employees/ed-user").set({
+      uid:"ed-user",status:"Active",employmentStatus:"Active",role:"Employee",
+      currentAppointment:{title:"Executive Director",current:true,effectiveFrom:"2025-01-01"}
+    });
+    await db.doc("employees/board-secretary-user").set({
+      uid:"board-secretary-user",status:"Active",employmentStatus:"Active",role:"Employee",
+      currentAppointment:{title:"Board Secretary",current:true,effectiveFrom:"2025-01-01"}
+    });
+    await db.doc("financeGrants/grant-1").set({title:"Controlled grant",status:"Active",amount:1000});
+  });
+
+  const dfa=testEnv.authenticatedContext("dfa-user",{email:"dfa@example.test"}).firestore();
+  const ed=testEnv.authenticatedContext("ed-user",{email:"ed@example.test"}).firestore();
+  const board=testEnv.authenticatedContext("board-secretary-user",{email:"board@example.test"}).firestore();
+  const unauthorised=testEnv.authenticatedContext("ordinary-user",{email:"ordinary@example.test"}).firestore();
+
+  await assertSucceeds(dfa.doc("financeGrants/grant-1").get());
+  await assertSucceeds(dfa.doc("donorFunders/dfa-donor").set({name:"DFA Test Funder",recordType:"DONOR_FUNDER_REGISTRY"}));
+  await assertSucceeds(dfa.doc("grantReportingObligations/dfa-obligation").set({donorId:"dfa-donor",dueDate:"2027-01-31",recordType:"GRANT_REPORTING_OBLIGATION"}));
+  await assertSucceeds(dfa.doc("financeChartOfAccounts/dfa-account").set({code:"5199",name:"DFA Test Expense",type:"Expense",normal:"Debit"}));
+  await assertSucceeds(dfa.doc("financeJournalBatches/dfa-journal").set({
+    reference:"IRPA-JRN-TEST-001",createdByUid:"dfa-user",date:"2026-12-19",
+    lines:[{accountCode:"5199",debit:100,credit:0},{accountCode:"4100",debit:0,credit:100}],
+    totalDebit:100,totalCredit:100,status:"Draft",workflowStage:"Draft",postingStatus:"Unposted"
+  }));
+  await assertSucceeds(dfa.doc("financeJournalBatches/dfa-journal").update({
+    status:"Submitted for Approval",workflowStage:"Submitted for Approval",submittedByUid:"dfa-user"
+  }));
+  await assertFails(dfa.doc("financeJournalBatches/dfa-journal").update({
+    status:"Approved",workflowStage:"Approved",approvedByUid:"dfa-user"
+  }));
+  await assertSucceeds(ed.doc("financeJournalBatches/dfa-journal").get());
+  await assertSucceeds(ed.doc("financeJournalBatches/dfa-journal").update({
+    status:"Approved",workflowStage:"Approved",approvedByUid:"ed-user",approvedBy:"ed-user"
+  }));
+  await assertFails(board.doc("financeGrants/grant-1").get());
+  await assertFails(board.doc("donorFunders/dfa-donor").get());
+  await assertFails(unauthorised.doc("financeGrants/grant-1").get());
+  await assertFails(unauthorised.doc("financeChartOfAccounts/dfa-account").get());
+});
