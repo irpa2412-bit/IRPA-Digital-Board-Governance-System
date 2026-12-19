@@ -32,3 +32,10 @@ test("Central Procurement authorizer is resolved from ED delegation and delivery
  assert.match(procurement,/Procurement Portal Delivery Inbox/);
  assert.match(procurement,/acknowledgeProcurementAuthorizationDelivery/);
 });
+
+
+test("Authorization decision audit preserves initiator, approver, authority, ED UID, delegation and rule version",async()=>{
+ const source=await read("src/firebase/authorizationWorkflow.js");
+ for(const field of ["initiatorUid:r.requestedByUid","approverUid:r.approverUid","authorityRole:r.approverAuthorityRole","edUid:r.approverEdUid","delegationId:r.approverDelegationId","ruleVersion:r.approverRuleVersion"])assert.ok(source.includes(field),field+" must be preserved in decision audit");
+ assert.match(source,/approverEdUid:\s*\(r\.approverAuthorityRole===\"Executive Director\"\?r\.approverUid:null\)/);
+});
