@@ -53,6 +53,7 @@ function delegationFor(row, portal, docType, now, delegations = INSTITUTIONAL_AP
     item.revoked !== true && !item.revokedAt && !item.endedAt && !item.revokedByUid &&
     (!item.portal || String(item.portal).toUpperCase() === portal || String(item.portal).toUpperCase() === "BOTH" || (portal === "PROCUREMENT" && String(item.portal).toUpperCase() === "DOCUMENTS")) &&
     (!Array.isArray(item.docTypes) || item.docTypes.includes(docType) || item.docTypes.includes("*")) &&
+    (!item.appointmentTitle || norm(item.appointmentTitle) === norm(appointmentOf(row).title)) &&
     date(item.effectiveFrom) && date(item.effectiveFrom) <= now &&
     (!item.effectiveTo || (endDate(item.effectiveTo) && endDate(item.effectiveTo) >= now))
   ) || null;
