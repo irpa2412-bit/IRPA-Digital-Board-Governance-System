@@ -12,6 +12,7 @@ function authenticatedUid(headers) {
 
 export async function mockAccessAuthoritySession(page) {
   let session = null;
+  await page.route("**/api/my/initiator-portals", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, portals: [], documentTypes: [] }) }));
   await page.route("**/api/auth/access-authority-session", async route => {
     const request = route.request();
     const headers = request.headers();
