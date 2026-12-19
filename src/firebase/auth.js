@@ -131,7 +131,6 @@ export async function loginWithEmail(email, password) {
       // Gateway after Firebase verifies the submitted credentials.
       try {
         await bootstrapPrimaryAdministrator();
-        await result.user.getIdToken(true);
       } catch (bootstrapError) {
         console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
       }
@@ -200,7 +199,6 @@ export async function loginWithGoogle(expectedEmail = "", options = {}) {
       if (String(primaryResult.user?.email || "").trim().toLowerCase() === "irpa2412@gmail.com") {
         try {
           await bootstrapPrimaryAdministrator();
-          await primaryResult.user.getIdToken(true);
         } catch (bootstrapError) {
           console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
         }
@@ -233,7 +231,6 @@ export async function loginWithGoogle(expectedEmail = "", options = {}) {
   if (actual === "irpa2412@gmail.com") {
     try {
       await bootstrapPrimaryAdministrator();
-      await result.user.getIdToken(true);
     } catch (bootstrapError) {
       console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
     }
@@ -254,6 +251,13 @@ export async function completeGoogleRedirect(expectedEmail = "") {
   window.sessionStorage.removeItem("irpaAdminRedirectPending");
   window.localStorage.removeItem("irpaExpectedGoogleAdminEmail");
   window.localStorage.removeItem("irpaAdminRedirectPending");
+  if (actual === "irpa2412@gmail.com") {
+    try {
+      await bootstrapPrimaryAdministrator();
+    } catch (bootstrapError) {
+      console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
+    }
+  }
   return result.user;
 }
 
@@ -264,18 +268,50 @@ export async function bootstrapPrimaryAdministrator() {
   if(email !== "irpa2412@gmail.com") throw new Error("This Google account is not the designated IRPA primary administrator.");
   const token = await user.getIdToken();
   let response;
+  const controller = new AbortController();
+  let bootstrapTimeoutId;
   try {
-    response = await fetch(GOVERNANCE_GATEWAY_ORIGIN + "/api/auth/bootstrap-primary-administrator", {
+    const request = fetch(GOVERNANCE_GATEWAY_ORIGIN + "/api/auth/bootstrap-primary-administrator", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-      body: JSON.stringify({})
+      body: JSON.stringify({}),
+      signal: controller.signal
     });
+    const timeout = new Promise((_, reject) => {
+      bootstrapTimeoutId = setTimeout(() => {
+        controller.abort();
+        reject(new Error("Cloudflare primary-administrator bootstrap timed out after 5 seconds."));
+      }, 5000);
+    });
+    response = await Promise.race([request, timeout]);
   } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("Cloudflare primary-administrator bootstrap timed out after 5 seconds.");
+    }
     throw new Error("Cloudflare primary-administrator bootstrap service is unavailable. No Firebase Cloud Function fallback was used.");
+  } finally {
+    if (bootstrapTimeoutId !== undefined) clearTimeout(bootstrapTimeoutId);
   }
   const result = await response.json().catch(() => ({}));
   if (!response.ok || result.ok !== true) {
     throw new Error(result.error || "Cloudflare could not complete primary-administrator bootstrap.");
+  }
+
+  // Claim refresh is best-effort: never strand an already authenticated user
+  // if Firebase token refresh is delayed or unavailable.
+  let refreshTimeoutId;
+  try {
+    const refreshTimeout = new Promise((_, reject) => {
+      refreshTimeoutId = setTimeout(
+        () => reject(new Error("Firebase ID-token refresh timed out after 5 seconds.")),
+        5000
+      );
+    });
+    await Promise.race([user.getIdToken(true), refreshTimeout]);
+  } catch (refreshError) {
+    console.warn("Primary Administrator token refresh did not complete; continuing with the existing Firebase session.", refreshError);
+  } finally {
+    if (refreshTimeoutId !== undefined) clearTimeout(refreshTimeoutId);
   }
   return result;
 }
