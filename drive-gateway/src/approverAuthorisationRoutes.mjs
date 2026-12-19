@@ -56,6 +56,17 @@ export function createApproverAuthorisationRouter(deps){
    for(const grant of live){const types=Array.isArray(grant.docTypes)?grant.docTypes:[];for(const type of [...Object.keys(IRPA_DOCUMENT_TYPES),...FINANCE_APPROVAL_DOC_TYPES]){if(IRPA_DOCUMENT_TYPES[type]?.registration===false)continue;const scope=portalForType(type);if(!scope)continue;const portal=String(grant.portal||"").toUpperCase();const aliases={DOCUMENTS:"DOCUMENTS","DOCUMENTS PORTAL":"DOCUMENTS",PROCUREMENT:"PROCUREMENT","PROCUREMENT PORTAL":"PROCUREMENT",FINANCE:"FINANCE","FINANCE PORTFOLIO":"FINANCE"};if(portal!=="BOTH"&&aliases[portal]!==scope)continue;if(!types.includes("*")&&!types.includes(type))continue;portals.add(scope);documentTypes.add(type);}}
    return json({ok:true,portals:[...portals],documentTypes:[...documentTypes]},200,headers);
   }
+  if(pathname==="/api/authorization/approver-options"){
+   const headers=corsHeaders(request);if(request.method!=="GET")return json({ok:false,error:"Method not allowed."},405,headers);
+   let claims;try{claims=await authenticateFirebaseRequest(request,env);}catch{return json({ok:false,error:"Authentication is required."},401,headers);}
+   const uid=String(claims?.user_id||"").trim();if(!uid)return json({ok:false,error:"Authentication is required."},401,headers);
+   const portal=String(new URL(request.url).searchParams.get("portal")||"").toUpperCase();
+   const docType=String(new URL(request.url).searchParams.get("docType")||"").toUpperCase();
+   const initiatorUid=String(new URL(request.url).searchParams.get("initiatorUid")||uid).trim();
+   if(initiatorUid!==uid||!["DOCUMENTS","FINANCE","PROCUREMENT"].includes(portal)||!docType)return json({ok:false,error:"Approver options must be resolved for the authenticated initiator and a valid request scope.",code:"INVALID_AUTHORIZATION_SCOPE"},400,headers);
+   const approvers=await resolveApprovers({portal,docType,requesterId:uid,deps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},env});
+   return json({ok:true,initiatorUid:uid,portal,docType,ruleVersion:APPROVER_RULE_VERSION,approvers:approvers.map(x=>({uid:x.uid,displayName:x.displayName,authorityRole:x.authorityRole,appointmentTitle:x.appointmentTitle,delegated:x.delegated,delegationId:x.delegationId,edUid:x.edUid,ruleVersion:x.ruleVersion}))},200,headers);
+  }
   if(pathname!=="/api/admin-profile/approver-authorisations")return null;
   const headers=corsHeaders(request);
   if(!["GET","POST"].includes(request.method))return json({ok:false,error:"Method not allowed."},405,headers);
