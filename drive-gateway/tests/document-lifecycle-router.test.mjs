@@ -827,3 +827,13 @@ test("non-ED authority cannot create DOC-*-CANARY-* lifecycle upload fixtures",a
  assert.equal(response.status,403);
  assert.deepEqual(state.writes,[]);
 });
+
+test("Procurement Request cannot be issued from Documents lifecycle and must use central Authorization intake",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],initiatorGrant:true};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/issue",{documentType:"PROCUREMENT_REQUEST",fields:{}}),env);
+ assert.equal(response.status,403);const result=await response.json();
+ assert.equal(result.code,"CENTRAL_AUTHORIZATION_REQUIRED");
+ assert.match(result.error,/central Authorization & Approvals Portal/);
+ assert.equal(state.issueInput,undefined);assert.equal(state.writes.length,0);
+});
