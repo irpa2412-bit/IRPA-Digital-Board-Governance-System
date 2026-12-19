@@ -2,6 +2,7 @@ import React,{useEffect,useMemo,useState}from"react";
 import{getRecords,COLLECTIONS}from"../firebase/data";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{auth}from"../firebase/config";
+import{getAuthorizationWorkflows}from"../firebase/authorizationWorkflow";
 
 const SOURCES=[
  {portal:"Authorisation & Approval",collection:"workflowActions"},
@@ -30,6 +31,11 @@ export default function ApprovalPortalDashboard(){
    try{return{label,rows:await getRecords(collection)}}
    catch(error){return{label,rows:[],error:error?.message||"Read unavailable"}}
   };
+  const readSource=async source=>{
+   if(source.portal!=="Authorisation & Approval")return read(source.portal,source.collection);
+   try{return{label:source.portal,rows:await getAuthorizationWorkflows()}}
+   catch(error){return{label:source.portal,rows:[],error:error?.message||"Read unavailable"}}
+  };
   const readDelegationsThroughWorker=async()=>{
    try{
     const currentUser=auth.currentUser;
@@ -44,7 +50,7 @@ export default function ApprovalPortalDashboard(){
   };
   (async()=>{
    const [results,delegationResult]=await Promise.all([
-    Promise.all([...SOURCES.map(source=>read(source.portal,source.collection)),read("Audit trail","audit")]),
+    Promise.all([...SOURCES.map(readSource),read("Audit trail","audit")]),
     readDelegationsThroughWorker(),
    ]);
    if(!live)return;
