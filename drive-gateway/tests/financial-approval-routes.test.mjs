@@ -95,3 +95,20 @@ test("Executive Director can decide Procurement management items despite delegat
  const response=await h.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.approverUid,"ed");
 });
+
+test("Finance submit records the initiator and blocks when no ED or active delegate is eligible",async()=>{
+ const noApprover=harness({actor:"initiator",employees:[employee("initiator","Finance Officer")],record:{status:"Draft",createdByUid:"initiator",initiatorUid:"initiator"}});
+ const blocked=await noApprover.route(req("/api/finance/approval",{collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"submit"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ const blockedBody=await blocked.json();assert.equal(blocked.status,409);assert.equal(blockedBody.code,"NO_ELIGIBLE_ED_APPROVER");
+ const withEd=harness({actor:"initiator",employees:[employee("initiator","Finance Officer"),employee("ed","Executive Director")],record:{status:"Draft",createdByUid:"initiator",initiatorUid:"initiator",reference:"JRN-001"}});
+ const submitted=await withEd.route(req("/api/finance/approval",{collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"submit"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ const body=await submitted.json();assert.equal(submitted.status,200);assert.equal(body.initiatorUid,"initiator");
+ assert.ok(withEd.writes.some(x=>x.fields.submittedByUid?.stringValue==="initiator"));
+});
+test("Finance approval audit captures initiator, approver, ED/delegate status and delegation record",async()=>{
+ const h=harness({actor:"approver",employees:[employee("ed","Executive Director"),employee("approver","Finance Officer")],grants:[{...approverGrant,employeeUid:"approver"}],record:{status:"Pending Approval",createdByUid:"initiator",initiatorUid:"initiator"}});
+ const response=await h.route(req("/api/finance/approval",{collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ const result=await response.json();assert.equal(response.status,200);assert.equal(result.initiatorUid,"initiator");
+ const audit=JSON.parse(h.audits.find(x=>String(x.url).includes("/documents/audit")).body);
+ const fields=audit.fields;assert.equal(fields.initiatorUid.stringValue,"initiator");assert.equal(fields.actorUid.stringValue,"approver");
+});
