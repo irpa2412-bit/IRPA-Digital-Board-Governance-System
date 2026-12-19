@@ -2,7 +2,7 @@
 @page{size:A4;margin:0}
 *{box-sizing:border-box}
 html{background:#e8ece9}.print-letterhead{display:none}
-body{font:14px/1.5 Arial,Helvetica,sans-serif;color:#17231c;width:min(210mm,calc(100% - 24px));min-height:297mm;margin:24px auto;padding:48mm 16mm 25mm;background:#fff url('/assets/letterhead.svg') top center/100% 297mm repeat-y;box-shadow:0 2px 14px rgba(20,40,28,.16)}
+body{font:14px/1.5 Arial,Helvetica,sans-serif;color:#17231c;width:min(210mm,calc(100% - 24px));min-height:297mm;margin:24px auto;padding:48mm 16mm 25mm;background:#fff url('/assets/letterhead.svg') top center/100% 297mm no-repeat;box-shadow:0 2px 14px rgba(20,40,28,.16)}
 h1{text-align:center;color:#123d28;font-size:20px;line-height:1.25;margin:12px 0 22px;font-weight:800}
 h2{font-size:15px;line-height:1.35;color:#123d28;margin:22px 0 10px;border-bottom:2px solid #287347;padding-bottom:6px;font-weight:800}
 p,li,strong,label,em{color:#17231c}
@@ -22,10 +22,10 @@ button:hover,button:focus{background:#104b29;outline:3px solid rgba(27,112,65,.2
 .declaration,.approval{background:rgba(255,255,255,.96);border:1.5px solid #64776b;border-left:4px solid #176437;padding:12px;margin:14px 0}
 .declaration strong{color:#123d28}
 .actions{display:flex;gap:10px;margin:20px 0}
-@media(max-width:640px){body{width:100%;margin:0;padding:38mm 6mm 20mm;background-size:100% 297mm}.grid{grid-template-columns:1fr}.wide{grid-column:auto}}
+@media(max-width:640px){body{width:100%;margin:0;padding:38mm 6mm 20mm;background-size:100% 297mm;background-repeat:no-repeat}.grid{grid-template-columns:1fr}.wide{grid-column:auto}}
 @media print{
  html{background:#fff}
- body{position:relative;width:210mm;min-height:297mm;margin:0;padding:48mm 16mm 25mm;background:transparent;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}.print-letterhead{display:block;position:fixed;z-index:-1;top:0;left:0;width:210mm;height:297mm;object-fit:fill;pointer-events:none}
+ body{position:relative;width:210mm;min-height:297mm;margin:0;padding:48mm 16mm 25mm;background:transparent;box-shadow:none;-webkit-print-color-adjust:exact;print-color-adjust:exact}.print-letterhead{display:block;position:absolute;z-index:0;top:0;left:0;width:210mm;height:297mm;object-fit:fill;pointer-events:none}body>*:not(.print-letterhead){position:relative;z-index:1}
  .actions{display:none}
  input,textarea,select{color:#111b15;background:transparent;border:0;border-bottom:1.5px solid #263b2e;border-radius:0;padding-left:0}
  input::placeholder,textarea::placeholder{color:#4a554e}
