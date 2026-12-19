@@ -83,13 +83,13 @@ function ExecutiveDirectorOversightPortal({onOpen,registeredPortals=[]}){
   {ED_SUPERVISORY_GROUPS.map(group=><section className="panel" key={group.title} style={{marginTop:18}}>
    <div className="panel-heading"><div><span className="eyebrow">SUPERVISORY PORTAL REGISTER</span><h2>{group.title}</h2></div></div>
    <div className="dashboard-grid" style={{marginTop:16}}>
-    {group.modules.map(module=><button key={module} type="button" className="stat-card" onClick={()=>onOpen?.(module)} style={{textAlign:"left",cursor:"pointer"}}><span>READ-ONLY SUPERVISION</span><strong>{displayModuleName(module)}</strong><small>Open this portal for supervisory inspection. Operational controls remain unavailable in this view.</small></button>)}
+    {group.modules.map(module=><button key={module} type="button" className="stat-card" onClick={()=>onOpen?.(module)} style={{textAlign:"left",cursor:"pointer"}}><span>OPEN PORTAL</span><strong>{displayModuleName(module)}</strong><small>Read-only supervisory view. Operational actions remain with the responsible office.</small></button>)}
    </div>
   </section>)}
   {activeDepartmentPortalNames(registeredPortals).length>0&&<section className="panel" style={{marginTop:18}}>
    <div className="panel-heading"><div><span className="eyebrow">SUPERVISORY PORTAL REGISTER</span><h2>Registered Department Portals</h2></div></div>
    <div className="dashboard-grid" style={{marginTop:16}}>
-    {activeDepartmentPortalNames(registeredPortals).map(module=><button key={module} type="button" className="stat-card" onClick={()=>onOpen?.(module)} style={{textAlign:"left",cursor:"pointer"}}><span>READ-ONLY SUPERVISION</span><strong>{displayModuleName(module)}</strong><small>Inspect this registered department portal. The department retains its operational responsibilities.</small></button>)}
+    {activeDepartmentPortalNames(registeredPortals).map(module=><button key={module} type="button" className="stat-card" onClick={()=>onOpen?.(module)} style={{textAlign:"left",cursor:"pointer"}}><span>OPEN DEPARTMENT PORTAL</span><strong>{displayModuleName(module)}</strong><small>Read-only supervisory view. Operational actions remain with the responsible department.</small></button>)}
    </div>
   </section>}
   <p className="muted" style={{marginTop:16}}>Data visibility remains subject to the existing server-side access policy for each record class. This supervisory route does not grant Administrator status, alter signatory capacity, approve transactions, or reassign another officer's duties.</p>
