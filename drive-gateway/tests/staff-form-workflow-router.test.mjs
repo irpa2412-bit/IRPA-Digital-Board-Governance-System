@@ -89,3 +89,13 @@ test("staff applications expose seven ordered lifecycle states and review is a s
  assert.match(source,/applicationStatus:"RETURNED"/);
  assert.match(source,/applicationStatus:decision==="COMPLETE"\?"COMPLETED":"RETURNED"/);
 });
+
+
+test("approver decisions require the explicit audited Under Review transition",async()=>{
+ const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
+ const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
+ assert.match(source,/REVIEW_NOT_STARTED/);
+ assert.match(source,/record\.applicationStatus!=="UNDER_REVIEW"/);
+ assert.match(ui,/startReview\(r\)/);
+ assert.match(ui,/applicationStatus!=="UNDER_REVIEW"/);
+});
