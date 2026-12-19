@@ -92,26 +92,105 @@ test("ED authority gate uses the Gateway login-context resolver for linked Admin
 });
 
 
+function extractAppStatement(source, marker) {
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0, `Could not locate App.jsx statement: ${marker}`);
+  const end = source.indexOf(";", start);
+  assert.ok(end > start, `Could not locate statement terminator: ${marker}`);
+  return source.slice(start, end + 1);
+}
+
+function resolvePrimaryAdministratorFromApp(email) {
+  const identityStatement = extractAppStatement(app, "const isPrimaryAdministrator=String(u.email||\"\").trim().toLowerCase()===\"irpa2412@gmail.com\"");
+  const administratorStatement = extractAppStatement(app, "const resolvedAdministrator=isPrimaryAdministrator?");
+  return vm.runInNewContext(`${identityStatement}\n${administratorStatement}\n({ isPrimaryAdministrator, resolvedAdministrator })`, {
+    u: { email, displayName: "Test User" }
+  });
+}
+
+function resolveAdministratorGateFromApp({ admin = null, profile = null, authorityCategories = [], storedAuthority = "" }) {
+  const identityStatement = extractAppStatement(app, "const administratorIdentityAvailable=");
+  const sessionStatement = extractAppStatement(app, "const sessionAdministrator=");
+  return vm.runInNewContext(`${identityStatement}\n${sessionStatement}\n({ administratorIdentityAvailable, sessionAdministrator })`, {
+    admin, profile, authorityCategories, storedAuthority
+  });
+}
+
 test("designated Primary Administrator is not blocked by an absent or delayed registry profile", () => {
-  assert.ok(app.includes('const isPrimaryAdministrator=String(u.email||"").trim().toLowerCase()==="irpa2412@gmail.com"'));
-  assert.ok(app.includes('(isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null)'));
-  assert.ok(app.includes("if(resolvedAdministrator?.active===true){"));
-  assert.ok(app.includes("resolveLoginCategories(resolvedAdministrator,null,false)"));
+  const primary = resolvePrimaryAdministratorFromApp("  IRPA2412@GMAIL.COM  ");
+  assert.equal(primary.isPrimaryAdministrator, true);
+  assert.equal(primary.resolvedAdministrator.active, true);
+  assert.equal(primary.resolvedAdministrator.email, "  IRPA2412@GMAIL.COM  ");
+  const primaryWithoutRegistryProfile = resolvePrimaryAdministratorFromApp("irpa2412@gmail.com");
+  assert.equal(primaryWithoutRegistryProfile.resolvedAdministrator.active, true,
+    "the designated account must resolve as Administrator without a registry profile");
+  const ordinaryAccount = resolvePrimaryAdministratorFromApp("staff@irpa.or.tz");
+  assert.equal(ordinaryAccount.isPrimaryAdministrator, false);
+  assert.equal(ordinaryAccount.resolvedAdministrator, null,
+    "an ordinary account must not receive the Primary Administrator fallback");
+  assert.ok(app.includes("resolveLoginCategories(resolvedAdministrator,null,false)"),
+    "the Primary Administrator branch must continue resolving the Administrator category");
 });
 
 test("non-primary active Administrator context does not bypass the selected-authority gate",()=>{
-  assert.ok(app.includes('const resolvedAdministrator=isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null;'));
+  const ordinaryAccount = resolvePrimaryAdministratorFromApp("administrator@irpa.or.tz");
+  assert.equal(ordinaryAccount.isPrimaryAdministrator, false);
+  assert.equal(ordinaryAccount.resolvedAdministrator, null,
+    "a non-primary account must not enter the designated-account fallback");
   assert.ok(!app.includes('const resolvedAdministrator=adminDirect?.active===true?adminDirect:'));
-  assert.ok(app.includes('(isPrimaryAdministrator?{active:true,email:u.email,name:u.displayName||"IRPA Primary Administrator"}:null)'));
   assert.ok(!app.includes('loginContext?.administrator?.active===true'));
+
+  const unselectedAdministrator = resolveAdministratorGateFromApp({
+    admin: { active: true }, profile: { authorizationType: "administrator" },
+    authorityCategories: ["Board Secretary", "Executive Director"], storedAuthority: ""
+  });
+  assert.equal(unselectedAdministrator.administratorIdentityAvailable, true);
+  assert.equal(unselectedAdministrator.sessionAdministrator, false,
+    "an Administrator identity with multiple capacities must not become the active Administrator session before selection");
+
+  const selectedAdministrator = resolveAdministratorGateFromApp({
+    admin: { active: true }, profile: { authorizationType: "administrator" },
+    authorityCategories: ["Board Secretary", "Executive Director", "Administrator"], storedAuthority: "Administrator"
+  });
+  assert.equal(selectedAdministrator.sessionAdministrator, true,
+    "the Administrator session is available after the Administrator authority is explicitly selected");
 });
+
 test("Primary Administrator bypasses application lockout but still authenticates with Firebase", async () => {
-  const auth = await readFile(new URL("../src/firebase/auth.js", import.meta.url), "utf8");
-  assert.ok(auth.includes('const isPrimaryAdministrator = cleanEmail === "irpa2412@gmail.com"'));
-  assert.ok(auth.includes("if (!isPrimaryAdministrator) {"));
-  assert.ok(auth.includes("signInWithEmailAndPassword(auth, cleanEmail, password)"));
-  assert.ok(auth.includes("await bootstrapPrimaryAdministrator()"));
-  assert.ok(auth.includes("await result.user.getIdToken(true)"));
+  const events = [];
+  const user = {
+    email: "irpa2412@gmail.com",
+    getIdToken: async forceRefresh => {
+      events.push(forceRefresh ? "forced-token-refresh" : "initial-token");
+      return forceRefresh ? "refreshed-token" : "firebase-id-token";
+    }
+  };
+  const { loginWithEmail } = loadPrimaryEmailLogin({
+    user, events,
+    signInImpl: async () => { events.push("firebase-credential-verification"); return { user }; },
+    passwordSecurityRequestImpl: async path => { events.push(`password-security:${path}`); return { ok: true }; },
+    fetchImpl: async () => ({ ok: true, json: async () => ({ ok: true }) })
+  });
+  const signedInUser = await loginWithEmail("IRPA2412@GMAIL.COM", "valid-password");
+  assert.equal(signedInUser, user, "successful Firebase authentication must return the authenticated user");
+  assert.ok(events.includes("firebase-credential-verification"), "Firebase must verify the submitted credentials");
+  assert.ok(events.includes("bootstrap-request"), "the designated account must attempt Gateway bootstrap");
+  assert.ok(!events.some(event => event.startsWith("password-security:")),
+    "the designated Primary Administrator must bypass application password-attempt lockout endpoints");
+  assert.ok(events.indexOf("firebase-credential-verification") < events.indexOf("bootstrap-request"),
+    "Gateway bootstrap must not run before Firebase credential verification");
+  assert.ok(events.indexOf("bootstrap-request") < events.indexOf("forced-token-refresh"),
+    "forced token refresh must occur only after successful Gateway bootstrap");
+
+  const rejectedEvents = [];
+  const rejectedLogin = loadPrimaryEmailLogin({
+    user, events: rejectedEvents,
+    signInImpl: async () => { rejectedEvents.push("firebase-credential-rejected"); throw Object.assign(new Error("Invalid Firebase credentials"), { code: "auth/invalid-credential" }); },
+    fetchImpl: async () => ({ ok: true, json: async () => ({ ok: true }) })
+  });
+  await assert.rejects(rejectedLogin.loginWithEmail("irpa2412@gmail.com", "invalid-password"), /Invalid Firebase credentials/);
+  assert.ok(rejectedEvents.includes("firebase-credential-rejected"));
+  assert.ok(!rejectedEvents.includes("bootstrap-request"), "failed Firebase credential verification must prevent Gateway bootstrap");
 });
 
 function extractAuthFunction(startMarker, endMarker) {
@@ -130,32 +209,36 @@ const primaryEmailLoginSource = extractAuthFunction(
   "export async function loginWithGoogle("
 );
 
-function loadPrimaryEmailLogin({ fetchImpl, user }) {
+function loadPrimaryEmailLogin({
+  fetchImpl, user, events = [], signInImpl = async () => ({ user }),
+  passwordSecurityRequestImpl = async () => ({ ok: true })
+}) {
   const auth = { currentUser: null };
   const timerDurations = [];
   const context = {
     auth,
     GOVERNANCE_GATEWAY_ORIGIN: "https://gateway.example",
     AbortController,
-    fetch: fetchImpl,
+    fetch: async (...args) => { events.push("bootstrap-request"); return fetchImpl(...args); },
     setTimeout(callback, milliseconds) {
       timerDurations.push(milliseconds);
       return setTimeout(callback, milliseconds === 5000 ? 5 : milliseconds);
     },
     clearTimeout,
     console: { warn() {} },
-    signInWithEmailAndPassword: async () => {
-      auth.currentUser = user;
-      return { user };
+    signInWithEmailAndPassword: async (...args) => {
+      const result = await signInImpl(...args);
+      if (result?.user) auth.currentUser = result.user;
+      return result;
     },
-    passwordSecurityRequest: async () => ({ ok: true }),
+    passwordSecurityRequest: async (...args) => passwordSecurityRequestImpl(...args),
     firebaseErrorMessage: error => error?.message || "Firebase sign-in failed."
   };
   const loaded = vm.runInNewContext(
     `${primaryBootstrapSource}\n${primaryEmailLoginSource}\n({ loginWithEmail, bootstrapPrimaryAdministrator })`,
     context
   );
-  return { ...loaded, timerDurations };
+  return { ...loaded, timerDurations, events };
 }
 
 test("Primary Administrator email login proceeds after a bootstrap request never responds", async () => {
@@ -181,28 +264,38 @@ test("Primary Administrator email login proceeds after a bootstrap request never
 
 test("Primary Administrator email login proceeds when forced token refresh never responds", async () => {
   let forcedRefreshStarted = false;
+  const events = [];
+  const preRefreshClaims = { admin: false, irpaRoles: ["Authenticated User"] };
   const user = {
     email: "irpa2412@gmail.com",
+    claims: preRefreshClaims,
     getIdToken: async forceRefresh => {
       if (forceRefresh) {
+        events.push("forced-token-refresh");
         forcedRefreshStarted = true;
         return new Promise(() => {});
       }
+      events.push("initial-token");
       return "firebase-id-token";
     }
   };
   const { loginWithEmail, timerDurations } = loadPrimaryEmailLogin({
-    user,
+    user, events,
     fetchImpl: async () => ({
       ok: true,
-      json: async () => ({ ok: true })
+      json: async () => { events.push("bootstrap-succeeded"); return { ok: true }; }
     })
   });
-
   const signedInUser = await loginWithEmail("irpa2412@gmail.com", "valid-password");
-
   assert.equal(signedInUser, user, "token-refresh timeout must not invalidate the existing Firebase session");
   assert.equal(forcedRefreshStarted, true);
+  assert.ok(events.indexOf("bootstrap-succeeded") >= 0 &&
+    events.indexOf("bootstrap-succeeded") < events.indexOf("forced-token-refresh"),
+    "forced token refresh must start only after Gateway bootstrap succeeds");
+  assert.equal(user.claims, preRefreshClaims,
+    "a timed-out refresh must retain the authenticated user's existing claims");
+  assert.deepEqual(user.claims, { admin: false, irpaRoles: ["Authenticated User"] },
+    "pre-refresh claims must remain unchanged when forced refresh times out");
   assert.ok(timerDurations.filter(value => value === 5000).length >= 2,
     "both bootstrap fetch and forced token refresh must have five-second bounds");
 });
