@@ -137,7 +137,7 @@ test("Primary Administrator profile excludes stale claims and unrelated registry
   const assignedRolesStatement = extractAppStatement(app, 'const assignedRoles=isPrimaryAdministrator?["Administrator"]:');
   const resolvedAdministrator = { active: true, email: "irpa2412@gmail.com", name: "IRPA Primary Administrator" };
   const accountProfile = vm.runInNewContext(
-    `${profileStatement}\\naccountProfile`,
+    `${profileStatement}\naccountProfile`,
     {
       isPrimaryAdministrator: true,
       resolvedAdministrator,
@@ -147,7 +147,7 @@ test("Primary Administrator profile excludes stale claims and unrelated registry
     }
   );
   const assignedRoles = vm.runInNewContext(
-    `${assignedRolesStatement}\\nassignedRoles`,
+    `${assignedRolesStatement}\nassignedRoles`,
     {
       isPrimaryAdministrator: true,
       verifiedProfile: { roles: ["Board Secretary"] },
@@ -166,10 +166,10 @@ test("Primary Administrator profile excludes stale claims and unrelated registry
   assert.ok(app.includes("authorities:isPrimaryAdministrator?[]:(Array.isArray(loginContext?.authorities)?loginContext.authorities:[])"),
     "stale Gateway authority records must not repopulate the Primary Administrator's selector");
   const resolverStart = app.indexOf("function resolveLoginCategories(");
-  const resolverEnd = app.indexOf("\\nfunction LoginCategoryBadges", resolverStart);
+  const resolverEnd = app.indexOf("\nfunction LoginCategoryBadges", resolverStart);
   assert.ok(resolverStart >= 0 && resolverEnd > resolverStart);
   const categories = vm.runInNewContext(
-    `${app.slice(resolverStart, resolverEnd)}\\nresolveLoginCategories(profile, null, false)`,
+    `${app.slice(resolverStart, resolverEnd)}\nresolveLoginCategories(profile, null, false)`,
     {
       profile: {
         ...resolvedAdministrator,
