@@ -45,7 +45,7 @@ test("all three requested staff forms are registered and route stages are not ro
 
 test("ED profile exposes the staff-form route editor while Employee Payments remains the requester/task portal",async()=>{
  const profile=await readFile(new URL("../../src/pages/AdministrativeProfiles.jsx",import.meta.url),"utf8");
- const editor=await readFile(new URL("../../src/components/StaffFormWorkflowSettings.jsx",import.meta.url),"utf8");
+ const editor=await readFile(new URL("../../src/pages/StaffFormWorkflowSettings.jsx",import.meta.url),"utf8");
  const payments=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
  assert.match(profile,/StaffFormWorkflowSettings/);
  assert.match(profile,/<StaffFormWorkflowSettings\/>/);
