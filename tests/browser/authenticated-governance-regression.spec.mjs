@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
 
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
@@ -526,6 +527,7 @@ async function signInDocumentsFixture(page) {
     globalThis.sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
     globalThis.sessionStorage.setItem("irpaActualDataAccessVerified","false");
   });
+  await mockLoginContext(page);
   await page.goto("/?adminModule=Documents");
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
