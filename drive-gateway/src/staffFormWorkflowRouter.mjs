@@ -42,7 +42,7 @@ export function createStaffFormWorkflowRouter(deps){
  async function put(env,token,collection,id,data,createOnly=false){
   const base="https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents/"+collection;
   const url=new URL(base+(createOnly?"?documentId="+encodeURIComponent(id):"/"+encodeURIComponent(id)));if(!createOnly&&data?._updateTime)url.searchParams.set("currentDocument.updateTime",data._updateTime);
-  const response=await fetchFn(url,{method:createOnly?"POST":"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,encode(v)]))})});
+  const response=await fetchFn(url,{method:createOnly?"POST":"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:Object.fromEntries(Object.entries(data).filter(([k])=>k!=="_updateTime").map(([k,v])=>[k,encode(v)]))})});
   if(!response.ok)fail(response.status===409?409:503,"WORKFLOW_STORE_WRITE_FAILED","Unable to persist the staff-form workflow transition.");
  }
  async function auditEvent(env,token,requestId,event){const id=crypto.randomUUID();await put(env,token,"staffFormWorkflowAudit",id,{id,requestId,...event},true);}
