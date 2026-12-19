@@ -45,6 +45,7 @@ export function createStaffFormWorkflowRouter(deps){
   const response=await fetchFn(url,{method:createOnly?"POST":"PATCH",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:Object.fromEntries(Object.entries(data).map(([k,v])=>[k,encode(v)]))})});
   if(!response.ok)fail(response.status===409?409:503,"WORKFLOW_STORE_WRITE_FAILED","Unable to persist the staff-form workflow transition.");
  }
+ async function auditEvent(env,token,requestId,event){const id=crypto.randomUUID();await put(env,token,"staffFormWorkflowAudit",id,{id,requestId,...event},true);}
  async function staff(env,token){
   const groups=await Promise.all(["status","employmentStatus","registrationStatus"].map((field,i)=>getFirestoreDocumentsByField(env,"employees",field,i===2?"Activated":"Active",token,1000)));
   return [...new Map(groups.flat().map(firestoreDocumentToPlain).filter(p=>p?.uid&&isActive(p)&&appointmentCurrent(p)&&norm(currentTitle(p))!==BOARD).map(p=>[String(p.uid),p])).values()];
@@ -85,19 +86,21 @@ export function createStaffFormWorkflowRouter(deps){
     if(!FORM_TYPES.has(formType))fail(400,"INVALID_FORM_TYPE","Unsupported staff form.");
     const config=await get(env,who.token,"staffFormWorkflowConfigs",formType);
     if(!config?.stages?.length||!config.financeAssigneeUid)fail(409,"WORKFLOW_NOT_CONFIGURED","This staff form has no approved authorisation route and cannot be submitted.");
+    if(config.stages.some(s=>String(s.assigneeUid)===who.uid)||String(config.financeAssigneeUid)===who.uid)fail(403,"SELF_APPROVAL_FORBIDDEN","A requester cannot be assigned to any approval or Finance stage in their own request.");
     const id=crypto.randomUUID(),now=new Date().toISOString(),stage=config.stages[0];
     const payload=body.payload&&typeof body.payload==="object"&&!Array.isArray(body.payload)?body.payload:{};
     if(!clean(payload.justification)||!(Number(payload.amount)>0))fail(422,"REQUIRED_FORM_FIELDS","A positive amount and justification are required.");
     if(formType==="SALARY_ADVANCE_REQUEST"&&(!(Number(payload.recoveryMonths)>0)||!(Number(payload.monthlyRecovery)>0)||Number(payload.monthlyRecovery)*Number(payload.recoveryMonths)>Number(payload.amount)))fail(422,"INVALID_RECOVERY_SCHEDULE","Salary advance requires a valid repayment schedule not exceeding the requested amount.");
     const record={id,formType,requesterUid:who.uid,requesterName:String(who.profile.fullName||who.profile.name||who.uid),requesterAppointment:currentTitle(who.profile),payload,status:"PENDING_APPROVAL",currentStage:1,assignedUid:stage.assigneeUid,routeSnapshot:{version:config.version,stages:config.stages,financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},createdAt:now,updatedAt:now,audit:[{event:"SUBMITTED",actorUid:who.uid,authorityRole:who.session.authorityRole,at:now,stage:0}],financeStatus:"NOT_READY"};
     await put(env,who.token,"staffFormWorkflowRequests",id,record,true);
+    await auditEvent(env,who.token,id,record.audit[0]);
     return json({ok:true,request:record},201,headers);
    }
    if(pathname==="/api/staff-form-workflow/requests"&&request.method==="GET"){
     const all=await getFirestoreDocumentsByField(env,"staffFormWorkflowRequests","requesterUid",who.uid,who.token,500).catch(()=>[]);
     const own=all.map(firestoreDocumentToPlain).filter(Boolean);
     const assigned=await getFirestoreDocumentsByField(env,"staffFormWorkflowRequests","assignedUid",who.uid,who.token,500).catch(()=>[]);
-    const merged=[...new Map([...own,...assigned].map(x=>{const p=firestoreDocumentToPlain(x);return [String(p?.id||p?.reference||p?.requestId||x.name||crypto.randomUUID()),p]})).values()].filter(Boolean);
+    const merged=[...new Map([...own,...assigned].map(x=>{const p=firestoreDocumentToPlain(x);const id=String(p?.id||x?.name?.split("/").pop()||p?.reference||p?.requestId||"");return [id,{...p,id}]})).values()].filter(x=>x.id);
     return json({ok:true,requests:merged},200,headers);
    }
    const match=pathname.match(/^\/api\/staff-form-workflow\/requests\/([A-Za-z0-9_-]+)\/(decision|finance)$/);
@@ -109,6 +112,8 @@ export function createStaffFormWorkflowRouter(deps){
      if(record.requesterUid===who.uid)fail(403,"SELF_APPROVAL_FORBIDDEN","A requester cannot approve or review their own request.");
      const stage=record.routeSnapshot?.stages?.[Number(record.currentStage)-1];
      if(!stage||stage.assigneeUid!==who.uid)fail(409,"STAGE_MISMATCH","The request is not assigned to this approval stage.");
+     if(norm(stage.appointmentTitle)!==norm(currentTitle(who.profile))||norm(currentTitle(who.profile))===BOARD)fail(403,"APPROVER_APPOINTMENT_CHANGED","The assigned approval appointment is no longer current; the route must be reassigned by an authorised administrator.");
+     const from=date(stage.effectiveFrom),to=stage.effectiveTo?date(stage.effectiveTo):null,nowDate=new Date();if(!from||from>nowDate||(to&&to<nowDate))fail(403,"APPROVAL_STAGE_OUTSIDE_EFFECTIVE_DATES","This approval stage is outside its configured effective period.");
      const decision=clean(body.decision).toUpperCase(),reason=clean(body.reason);
      if(!["APPROVE","RETURN","REJECT"].includes(decision)||(["RETURN","REJECT"].includes(decision)&&!reason))fail(422,"INVALID_DECISION","Choose Approve, Return or Reject; a reason is required for Return and Reject.");
      const now=new Date().toISOString(),audit=[...(record.audit||[]),{event:decision,actorUid:who.uid,authorityRole:who.session.authorityRole,stage:record.currentStage,reason,at:now}];
@@ -118,14 +123,17 @@ export function createStaffFormWorkflowRouter(deps){
      else if(Number(record.currentStage)<record.routeSnapshot.stages.length){const following=record.routeSnapshot.stages[Number(record.currentStage)];next={...next,status:"PENDING_APPROVAL",currentStage:Number(record.currentStage)+1,assignedUid:following.assigneeUid};}
      else next={...next,status:"FINANCE_PENDING",currentStage:record.routeSnapshot.stages.length+1,assignedUid:record.routeSnapshot.financeAssigneeUid,financeStatus:"PENDING",allAuthorisationsCompleteAt:now};
      await put(env,who.token,"staffFormWorkflowRequests",id,next);
+     await auditEvent(env,who.token,id,audit[audit.length-1]);
      return json({ok:true,request:next},200,headers);
     }
     if(record.status!=="FINANCE_PENDING"||record.assignedUid!==who.uid||record.requesterUid===who.uid)fail(403,"FINANCE_HANDOFF_FORBIDDEN","Only the separately assigned Finance officer may process a fully authorised request.");
+    if(who.uid===record.requesterUid||norm(currentTitle(who.profile))===BOARD||!/(finance|accountant)/i.test(currentTitle(who.profile)))fail(403,"FINANCE_PROFILE_REQUIRED","A current Finance/Accountancy appointment is required for payment processing.");
     const transactionReference=clean(body.transactionReference),decision=clean(body.decision).toUpperCase(),reason=clean(body.reason);
     if(decision==="COMPLETE"&&!transactionReference)fail(422,"PAYMENT_REFERENCE_REQUIRED","A bank/payment transaction reference is required to complete Finance processing.");
     if(!["COMPLETE","RETURN"].includes(decision)||decision==="RETURN"&&!reason)fail(422,"INVALID_FINANCE_DECISION","Finance must complete with a transaction reference or return with a reason.");
     const now=new Date().toISOString(),next={...record,status:decision==="COMPLETE"?"COMPLETED":"RETURNED_TO_REQUESTER",financeStatus:decision==="COMPLETE"?"COMPLETED":"RETURNED",paymentTransactionReference:decision==="COMPLETE"?transactionReference:null,financeReason:reason,updatedAt:now,assignedUid:null,audit:[...(record.audit||[]),{event:"FINANCE_"+decision,actorUid:who.uid,authorityRole:who.session.authorityRole,reason,transactionReference:decision==="COMPLETE"?transactionReference:null,at:now}]};
     await put(env,who.token,"staffFormWorkflowRequests",id,next);
+    await auditEvent(env,who.token,id,next.audit[next.audit.length-1]);
     return json({ok:true,request:next},200,headers);
    }
    fail(404,"NOT_FOUND","Staff-form workflow endpoint not found.");
