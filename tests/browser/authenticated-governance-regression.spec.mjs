@@ -529,6 +529,10 @@ async function signInDocumentsFixture(page) {
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
   await page.getByRole("button",{name:"Sign In Securely"}).click();
+  // Authentication returns the single-authority Administrator fixture to Dashboard.
+  // Re-enter the requested Documents route after the authenticated shell has mounted.
+  await expect(page.locator(".topbar h2")).toContainText("Dashboard",{timeout:45000});
+  await page.goto("/?adminModule=Documents");
   await expect(page.locator(".topbar h2")).toContainText("Documents",{timeout:45000});
   await expect(page.locator(".document-lifecycle-module h2")).toHaveText("Documents Workspace",{timeout:45000});
   const fieldGate=page.locator("[data-irpa-field-gate]");
