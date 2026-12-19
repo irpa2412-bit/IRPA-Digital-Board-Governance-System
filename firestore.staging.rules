@@ -173,7 +173,10 @@ service cloud.firestore {
     return employeeExists&&(employee.get("status","")=="Active"||employee.get("employmentStatus","")=="Active"||employee.get("registrationStatus","")=="Activated")&&employee.get("recordOrigin","PRODUCTION")!="TRIAL"&&employee.get("trialData",false)!=true&&employee.get("isTrial",false)!=true&&authorizationApproverRole(grant.get("edUid",""))&&grant.get("employeeUid","")==d.approverUid&&grant.get("edUid","")==d.get("approverEdUid","")&&grant.get("grantType","")=="APPROVER"&&grant.get("status","")=="ACTIVE"&&grant.get("effectiveFromAt",null) is timestamp&&grant.get("effectiveToAt",null) is timestamp&&grant.effectiveFromAt<=request.time&&grant.effectiveToAt>=request.time&&grant.get("portal","")==d.get("approverPortal","")&&grant.get("docTypes",[]) is list&&(grant.get("docTypes",[]).hasAny(["*"])||grant.get("docTypes",[]).hasAny([d.get("approverDocType","")]));
   }
   function authorizationApproverAssignmentValid(d){
-    return authorizationApproverRole(d.approverUid)||(d.get("approverDelegationId","") is string&&d.approverDelegationId.size()>0&&exists(/databases/$(database)/documents/approverDelegations/$(d.approverDelegationId))&&authorizationApproverDelegationMatches(d));
+    // A delegated assignment is validated solely against its active ED grant; do not first evaluate the separate direct-ED path.
+    return d.get("approverDelegationId","") is string&&d.approverDelegationId.size()>0
+      ? exists(/databases/$(database)/documents/approverDelegations/$(d.approverDelegationId))&&authorizationApproverDelegationMatches(d)
+      : authorizationApproverRole(d.approverUid);
   }
   function authorizationAssignedApprover(d){return d.approverUid==request.auth.uid&&authorizationApproverAssignmentValid(d);}
   function authorizationImplementerRole(uid){
