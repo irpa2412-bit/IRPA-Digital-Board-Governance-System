@@ -124,12 +124,16 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     const delegation = delegationFor(row,String(portal).toUpperCase(),docType,now,delegations);
     // ED authority is additive and remains independently eligible across every
     // management document type. Delegations never replace or narrow ED authority.
-    if (!isExecutiveDirector && !delegation) continue;
+    const financePortal = String(portal).toUpperCase() === "FINANCE";
+    if (financePortal && !isExecutiveDirector && !delegation) continue;
+    if (!financePortal && !isExecutiveDirector && !scopedOperationalTitle && !delegation) continue;
     const conflict = separationConflict(row,String(portal).toUpperCase(),docType,requesterId,context);
     // Self-approval remains prohibited for the ED. Other stage/role conflicts do
     // not remove the accounting officer's precedence over management decisions.
     if (conflict && !(isExecutiveDirector && conflict !== "SELF_APPROVAL")) continue;
-    const authority = isExecutiveDirector ? appointmentTitle : delegation ? "ED Delegate" : scopedOperationalTitle;
+    const authority = isExecutiveDirector ? appointmentTitle
+      : financePortal ? (delegation ? "ED Delegate" : null)
+      : (scopedOperationalTitle || (delegation ? "ED Delegate" : null));
     if (!authority || boardSecretary(authority)) continue;
     if (docType === "PURCHASE_ORDER" && delegation && delegation.allowPurchaseOrder === false) continue;
     resolved.push({
