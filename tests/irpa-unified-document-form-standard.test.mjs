@@ -13,7 +13,7 @@ test("every controlled issuance type renders through the same letterhead, logo a
 });
 
 test("all selected document types generate the standard PDF while finance retains its Excel archive", () => {
-  assert.match(workspace, /const financeWorkbook=pending\\.spec\\.department==="Finance"\\?buildFinanceWorkbook\\(\\{spec:pending\\.spec,fields:pending\\.fields,issued:\\{\\.\\.\\.pending\\.result\\}\\}\\):null/);
+  assert.match(workspace, /const financeWorkbook=pending\.spec\.department==="Finance"\?buildFinanceWorkbook\(\{spec:pending\.spec,fields:pending\.fields,issued:\{\.\.\.pending\.result\}\}\):null/);
   assert.match(workspace, /attachIssuedIrpaDocumentPdf\(pending\.result\.documentId,pdfBytes,financeWorkbook\)/);
   assert.match(workspace, /if\(financeWorkbook\)downloadIssuedWorkbook\(financeWorkbook,pending\.result\.reference\)/);
 });
