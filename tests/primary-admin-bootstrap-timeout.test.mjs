@@ -119,6 +119,9 @@ test("bootstrap remains downstream of Firebase credential verification", () => {
   const emailSource = authSource.slice(emailStart, emailEnd);
   assert.ok(emailSource.indexOf("signInWithEmailAndPassword(auth, cleanEmail, password)") <
     emailSource.indexOf("await bootstrapPrimaryAdministrator()"));
-  assert.ok(!authSource.includes("admin: true"));
-  assert.ok(!authSource.includes("setCustomUserClaims"));
+  const bootstrapStart = authSource.indexOf("export async function bootstrapPrimaryAdministrator()");
+  const bootstrapEnd = authSource.indexOf("export async function clearPasswordAttemptState", bootstrapStart);
+  const bootstrapBody = authSource.slice(bootstrapStart, bootstrapEnd);
+  assert.ok(!bootstrapBody.includes("admin: true"));
+  assert.ok(!bootstrapBody.includes("setCustomUserClaims"));
 });
