@@ -152,7 +152,7 @@ function loadPrimaryEmailLogin({ fetchImpl, user }) {
     firebaseErrorMessage: error => error?.message || "Firebase sign-in failed."
   };
   const loaded = vm.runInNewContext(
-    `${primaryBootstrapSource}\\n${primaryEmailLoginSource}\\n({ loginWithEmail, bootstrapPrimaryAdministrator })`,
+    `${primaryBootstrapSource}\n${primaryEmailLoginSource}\n({ loginWithEmail, bootstrapPrimaryAdministrator })`,
     context
   );
   return { ...loaded, timerDurations };
@@ -216,10 +216,10 @@ test("Primary Administrator email, Google popup and Google redirect paths catch 
   const googleSource = authSource.slice(googleStart, redirectStart);
   const redirectSource = authSource.slice(redirectStart, bootstrapStart);
 
-  assert.match(emailSource, /try\\s*\\{\\s*await bootstrapPrimaryAdministrator\\(\\);[\\s\\S]*?catch\\s*\\(bootstrapError\\)/);
-  assert.ok((googleSource.match(/try\\s*\\{\\s*await bootstrapPrimaryAdministrator\\(\\);[\\s\\S]*?catch\\s*\\(bootstrapError\\)/g) || []).length >= 2,
+  assert.match(emailSource, /try\s*\{\s*await bootstrapPrimaryAdministrator\(\);[\s\S]*?catch\s*\(bootstrapError\)/);
+  assert.ok((googleSource.match(/try\s*\{\s*await bootstrapPrimaryAdministrator\(\);[\s\S]*?catch\s*\(bootstrapError\)/g) || []).length >= 2,
     "both Google Administrator popup and regular Google popup paths must catch bootstrap errors");
-  assert.match(redirectSource, /try\\s*\\{\\s*await bootstrapPrimaryAdministrator\\(\\);[\\s\\S]*?catch\\s*\\(bootstrapError\\)/);
+  assert.match(redirectSource, /try\s*\{\s*await bootstrapPrimaryAdministrator\(\);[\s\S]*?catch\s*\(bootstrapError\)/);
 });
 
 test("Primary Administrator bootstrap remains downstream of Firebase credential verification and grants no client privilege", () => {
