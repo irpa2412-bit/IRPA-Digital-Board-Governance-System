@@ -36,8 +36,18 @@ service cloud.firestore {
   function actualDeleteAllowed(){return actualDataAccessOpen()||trialDataRecord(resource.data);}
 
   function memberProfileExists(){return signedIn()&&exists(/databases/$(database)/documents/members/$(request.auth.uid));}
-  function activeMember(){return memberProfileExists()&&((get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get("status","") in ["Active","Activated"])||get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get("registrationStatus","")=="Activated");}
-  function activeEmployee(){return signedIn()&&exists(/databases/$(database)/documents/employees/$(request.auth.uid))&&(get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("status","")=="Active"||get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("employmentStatus","")=="Active"||get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("registrationStatus","")=="Activated");}
+  function activeMember(){
+    let p=/databases/$(database)/documents/members/$(request.auth.uid);
+    let existsProfile=exists(p);
+    let profile=existsProfile?get(p).data:{};
+    return signedIn()&&existsProfile&&((profile.get("status","") in ["Active","Activated"])||profile.get("registrationStatus","")=="Activated");
+  }
+  function activeEmployee(){
+    let p=/databases/$(database)/documents/employees/$(request.auth.uid);
+    let existsProfile=exists(p);
+    let profile=existsProfile?get(p).data:{};
+    return signedIn()&&existsProfile&&(profile.get("status","")=="Active"||profile.get("employmentStatus","")=="Active"||profile.get("registrationStatus","")=="Activated");
+  }
   function procurementRequester(){return activeMember()||activeEmployee();}
   function signatureProfileFieldNames(){return ["uid","email","displayName","initials","method","pathwayVersion","driveSignatureFolderId","driveSignatureFolderName","driveSignatureFolderPath","driveSignatureFolderUid","completedDocumentsFolderId","completedDocumentsFolderLink","completedDocumentsFolderPath","signaturePath","signatureUrl","signatureDriveUrl","signatureSha256","initialsPath","initialsUrl","initialsDriveUrl","initialsSha256","status","adoptionDate","updatedAt","revokedAt","revokedByUid","revokedByEmail","revocationReason"];}
   
@@ -200,23 +210,18 @@ service cloud.firestore {
     return (hasMember&&member.get("status","")=="Active"&&member.get("role","") in roles)||(hasEmployee&&(employee.get("status","")=="Active"||employee.get("employmentStatus","")=="Active"||employee.get("registrationStatus","")=="Activated")&&employee.get("role","") in roles);
   }
   function activeEmployeeProfile(profileId){
-    return profileId is string && profileId!="" &&
-      exists(/databases/$(database)/documents/employees/$(profileId)) &&
-      get(/databases/$(database)/documents/employees/$(profileId)).data.get("recordOrigin","PRODUCTION")!="TRIAL" &&
-      get(/databases/$(database)/documents/employees/$(profileId)).data.get("trialData",false)!=true &&
-      get(/databases/$(database)/documents/employees/$(profileId)).data.get("isTrial",false)!=true &&
-      (get(/databases/$(database)/documents/employees/$(profileId)).data.get("status","")=="Active" ||
-       get(/databases/$(database)/documents/employees/$(profileId)).data.get("employmentStatus","")=="Active" ||
-       get(/databases/$(database)/documents/employees/$(profileId)).data.get("registrationStatus","")=="Activated");
+    let p=/databases/$(database)/documents/employees/$(profileId);
+    let present=profileId is string&&profileId!=""&&exists(p);
+    let profile=present?get(p).data:{};
+    return present&&profile.get("recordOrigin","PRODUCTION")!="TRIAL"&&profile.get("trialData",false)!=true&&profile.get("isTrial",false)!=true&&
+      (profile.get("status","")=="Active"||profile.get("employmentStatus","")=="Active"||profile.get("registrationStatus","")=="Activated");
   }
   function activeMemberProfile(profileId){
-    return profileId is string && profileId!="" &&
-      exists(/databases/$(database)/documents/members/$(profileId)) &&
-      get(/databases/$(database)/documents/members/$(profileId)).data.get("recordOrigin","PRODUCTION")!="TRIAL" &&
-      get(/databases/$(database)/documents/members/$(profileId)).data.get("trialData",false)!=true &&
-      get(/databases/$(database)/documents/members/$(profileId)).data.get("isTrial",false)!=true &&
-      (get(/databases/$(database)/documents/members/$(profileId)).data.get("status","") in ["Active","Activated"] ||
-       get(/databases/$(database)/documents/members/$(profileId)).data.get("registrationStatus","")=="Activated");
+    let p=/databases/$(database)/documents/members/$(profileId);
+    let present=profileId is string&&profileId!=""&&exists(p);
+    let profile=present?get(p).data:{};
+    return present&&profile.get("recordOrigin","PRODUCTION")!="TRIAL"&&profile.get("trialData",false)!=true&&profile.get("isTrial",false)!=true&&
+      (profile.get("status","") in ["Active","Activated"]||profile.get("registrationStatus","")=="Activated");
   }
   function activeRelationshipProfile(profileCollection, profileId){
     return (profileCollection=="members" && activeMemberProfile(profileId)) ||
