@@ -268,6 +268,7 @@ export async function bootstrapPrimaryAdministrator() {
   if(email !== "irpa2412@gmail.com") throw new Error("This Google account is not the designated IRPA primary administrator.");
   const token = await user.getIdToken();
   let response;
+  let result;
   const controller = new AbortController();
   let bootstrapTimeoutId;
   try {
@@ -276,14 +277,19 @@ export async function bootstrapPrimaryAdministrator() {
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
       body: JSON.stringify({}),
       signal: controller.signal
-    });
+    }).then(async response => ({
+      response,
+      result: await response.json().catch(() => ({}))
+    }));
     const timeout = new Promise((_, reject) => {
       bootstrapTimeoutId = setTimeout(() => {
         controller.abort();
         reject(new Error("Cloudflare primary-administrator bootstrap timed out after 5 seconds."));
       }, 5000);
     });
-    response = await Promise.race([request, timeout]);
+    const completed = await Promise.race([request, timeout]);
+    response = completed.response;
+    result = completed.result;
   } catch (error) {
     if (controller.signal.aborted) {
       throw new Error("Cloudflare primary-administrator bootstrap timed out after 5 seconds.");
@@ -292,7 +298,6 @@ export async function bootstrapPrimaryAdministrator() {
   } finally {
     if (bootstrapTimeoutId !== undefined) clearTimeout(bootstrapTimeoutId);
   }
-  const result = await response.json().catch(() => ({}));
   if (!response.ok || result.ok !== true) {
     throw new Error(result.error || "Cloudflare could not complete primary-administrator bootstrap.");
   }
