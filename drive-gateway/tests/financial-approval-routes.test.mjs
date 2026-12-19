@@ -106,11 +106,11 @@ test("Finance submit records the initiator and blocks when no ED or active deleg
  assert.ok(withEd.writes.some(x=>x.fields.submittedByUid?.stringValue==="initiator"));
 });
 test("Finance approval audit captures initiator, approver, ED/delegate status and delegation record",async()=>{
- const h=harness({actor:"approver",employees:[employee("ed","Executive Director"),employee("approver","Finance Officer")],grants:[{...approverGrant,employeeUid:"approver"}],record:{status:"Pending Approval",createdByUid:"initiator",initiatorUid:"initiator"}});
+ const h=harness({actor:"approver",employees:[employee("ed","Executive Director"),employee("approver","Finance Officer")],grants:[{...approverGrant,employeeUid:"approver",docTypes:["FINANCE_JOURNAL"]}],record:{status:"Pending Approval",createdByUid:"initiator",initiatorUid:"initiator"}});
  const response=await h.route(req("/api/finance/approval",{collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.initiatorUid,"initiator");
  const audit=JSON.parse(h.audits.find(x=>String(x.url).includes("/documents/audit")).body);
- const fields=audit.fields;assert.equal(fields.initiatorUid.stringValue,"initiator");assert.equal(fields.actorUid.stringValue,"approver");
+ const fields=audit.fields;assert.equal(fields.initiatorUid.stringValue,"initiator");assert.equal(fields.actorUid.stringValue,"approver");assert.equal(fields.approverUid.stringValue,"approver");assert.equal(fields.authorityRole.stringValue,"ED Delegate");assert.equal(fields.delegated.booleanValue,true);assert.equal(fields.delegationId.stringValue,"grant-a");
 });
 
 test("all Finance operation collections use the ED approval submission gate",async()=>{
