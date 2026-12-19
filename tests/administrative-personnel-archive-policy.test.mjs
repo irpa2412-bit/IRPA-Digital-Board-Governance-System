@@ -71,8 +71,8 @@ test("administrative profiles and personnel archives require the registered Fire
 test("employee payroll and payment trace preserve the employee register UID",async()=>{
  const payments=await read("../src/pages/EmployeePayments.jsx");
  const finance=await read("../src/pages/FinancePortfolio.jsx");
- assert.match(payments,/employeeUid:registeredUid/);
- assert.match(payments,/registeredUid!==authenticatedUid/);
+ assert.match(payments,/api\("\/api\/staff-form-workflow\/requests","POST"/);
+ assert.match(payments,/auth\.currentUser/);
  assert.match(finance,/employeeUid:r\.employeeUid\|\|null/);
  assert.match(finance,/employeeEmail:r\.employeeEmail\|\|null/);
  assert.match(finance,/Payroll and staff payments cannot be posted until the originating employee register UID is verified/);

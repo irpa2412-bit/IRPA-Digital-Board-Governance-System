@@ -1,0 +1,82 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createStaffFormWorkflowRouter} from "../src/staffFormWorkflowRouter.mjs";
+const now=new Date(),today=now.toISOString().slice(0,10);
+const profiles=[
+ {uid:"ed-1",fullName:"Executive Director",status:"Active",currentAppointment:{title:"Executive Director",effectiveFrom:"2025-01-01"}},
+ {uid:"requester-1",fullName:"Programme Officer",status:"Active",currentAppointment:{title:"Programme Officer",effectiveFrom:"2025-01-01"}},
+ {uid:"director-senior",fullName:"Senior Director",status:"Active",currentAppointment:{title:"Director Internal Oversight",effectiveFrom:"2025-01-01"}},
+ {uid:"director-junior",fullName:"Junior Director",status:"Active",currentAppointment:{title:"Director Livestock",effectiveFrom:"2025-01-01"}},
+ {uid:"finance-1",fullName:"Finance Officer",status:"Active",currentAppointment:{title:"Finance Officer",effectiveFrom:"2025-01-01"}}
+];
+const adminProfiles=[{subjectUid:"director-senior",seniorityRank:1},{subjectUid:"director-junior",seniorityRank:2}];
+const encode=v=>v===null||v===undefined?{nullValue:null}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(encode)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,encode(x)]))}}:{stringValue:String(v)};
+const decodeFields=fields=>{const read=v=>{if(v.stringValue!==undefined)return v.stringValue;if(v.booleanValue!==undefined)return v.booleanValue;if(v.integerValue!==undefined)return Number(v.integerValue);if(v.nullValue!==undefined)return null;if(v.arrayValue)return(v.arrayValue.values||[]).map(read);if(v.mapValue)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,read(x)]));};return Object.fromEntries(Object.entries(fields||{}).map(([k,v])=>[k,read(v)]));};
+function harness(){
+ const records=new Map(),audit=new Map();let actorUid="ed-1";
+ const route=createStaffFormWorkflowRouter({
+  authenticateFirebaseRequest:async()=>({user_id:actorUid}),
+  readAccessAuthoritySession:async(_env,uid)=>({authorityRole:profiles.find(p=>p.uid===uid)?.currentAppointment?.title}),
+  getFirestoreAdminAccessToken:async()=>"test-token",
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>{
+   const source=collection==="employees"?profiles:collection==="administrativeProfiles"?adminProfiles:collection==="staffFormWorkflowRequests"?[...records.values()]:[];
+   return source.filter(row=>String(row[field]??"")===String(value)).map(row=>({name:"projects/test/databases/(default)/documents/"+collection+"/"+(row.id||row.uid||row.subjectUid),data:row}));
+  },
+  firestoreDocumentToPlain:doc=>doc?.data||null,
+  json:(body,status=200,headers={})=>Response.json(body,{status,headers}),
+  corsHeaders:()=>({}),
+  fetchFn:async(url,init={})=>{
+   const parsed=new URL(url),match=parsed.pathname.match(/documents\/([^/]+)(?:\/([^/]+))?$/);
+   assert.ok(match,"Expected Firestore document URL");
+   const [,collection,pathId]=match;const id=pathId||decodeURIComponent(parsed.searchParams.get("documentId")||"");
+   if((init.method||"GET")==="GET"){
+    const row=(collection==="staffFormWorkflowConfigs"?records.get("config:"+id):collection==="staffFormWorkflowRequests"?records.get(id):collection==="staffFormWorkflowAudit"?audit.get(id):null);
+    if(!row)return new Response("{}",{status:404});
+    return Response.json({fields:Object.fromEntries(Object.entries(row).filter(([k])=>k!=="_updateTime").map(([k,v])=>[k,encode(v)])),updateTime:row._updateTime||"2026-12-19T00:00:00Z"});
+   }
+   const body=JSON.parse(init.body||"{}"),value=decodeFields(body.fields);
+   if(parsed.searchParams.has("documentId")){
+    const key=collection==="staffFormWorkflowConfigs"?"config:"+decodeURIComponent(parsed.searchParams.get("documentId")):id;
+    const target=collection==="staffFormWorkflowAudit"?audit:records;
+    if(target.has(key))return new Response("exists",{status:409});
+    value._updateTime="2026-12-19T00:00:00Z";target.set(key,value);return Response.json({});
+   }
+   const target=collection==="staffFormWorkflowAudit"?audit:records,current=target.get(id);
+   if(!current)return new Response("missing",{status:404});
+   const expected=parsed.searchParams.get("currentDocument.updateTime");
+   if(expected&&expected!==current._updateTime)return new Response("conflict",{status:409});
+   value._updateTime="2026-12-19T00:00:01Z";target.set(id,{...current,...value});return Response.json({});
+  }
+ });
+ return {route,records,audit,setActor(uid){actorUid=uid;}};
+}
+const env={FIREBASE_PROJECT_ID:"test"};
+async function call(h,uid,path,method="GET",body){
+ h.setActor(uid);const response=await h.route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"test"},...(body?{body:JSON.stringify(body)}:{})}),env,path);
+ return {response,data:await response.json()};
+}
+test("configured request moves through independent approval to Finance; requester cannot self-approve",async()=>{
+ const h=harness(),formType="SALARY_ADVANCE_REQUEST";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,200);
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"Test request",recoveryMonths:5,monthlyRecovery:20000}});
+ assert.equal(result.response.status,201);
+ const id=result.data.request.id;
+ assert.equal(result.data.request.assignedUid,"director-senior");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
+ assert.equal(result.response.status,403);
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
+ assert.equal(result.response.status,200);assert.equal(result.data.request.status,"FINANCE_PENDING");assert.equal(result.data.request.assignedUid,"finance-1");
+ result=await call(h,"finance-1","/api/staff-form-workflow/requests/"+id+"/finance","POST",{decision:"COMPLETE",transactionReference:"BANK-REF-001"});
+ assert.equal(result.response.status,200);assert.equal(result.data.request.status,"COMPLETED");assert.equal(result.data.request.paymentTransactionReference,"BANK-REF-001");
+ assert.equal(h.audit.size,3);
+});
+test("ED-originated request routes first to the highest-ranked independent director",async()=>{
+ const h=harness(),formType="EMERGENCY_LOAN_REQUEST";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Management review",assigneeUid:"director-junior",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,200);
+ result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{formType,payload:{amount:250000,currency:"TZS",period:"December 2026",justification:"Urgent request",urgencyJustification:"Emergency",recoveryMonths:5,monthlyRecovery:50000}});
+ assert.equal(result.response.status,201);
+ assert.equal(result.data.request.assignedUid,"director-senior");
+ assert.equal(result.data.request.routeSnapshot.edOriginIndependentApproval,true);
+});
