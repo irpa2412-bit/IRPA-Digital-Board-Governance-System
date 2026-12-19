@@ -20,7 +20,7 @@ test("staff-form routes fail closed when no verified authority session exists",a
 
 test("staff-form implementation keeps self-approval, profile, stage and finance guards server-side",async()=>{
  const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
- assert.match(source,/config\.stages\.some\(s=>String\(s\.assigneeUid\)===who\.uid\)/);
+ assert.match(source,/routeStages\.some\(s=>String\(s\.assigneeUid\)===who\.uid\)/);
  assert.match(source,/record\.requesterUid===who\.uid/);
  assert.match(source,/stage\.assigneeUid!==who\.uid/);
  assert.match(source,/APPROVER_APPOINTMENT_CHANGED/);
