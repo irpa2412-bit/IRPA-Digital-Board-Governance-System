@@ -3,7 +3,7 @@ const admin = require("../functions/node_modules/firebase-admin");
 const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT || "demo-irpa-dgbs";
 const email = "irpa-browser-fixture-admin@example.test";
 const password = "FixtureOnly-Password-2026!";
-const primaryAdminEmail = "irpa-primary-admin-fixture@example.test";
+const primaryAdminEmail = "irpa2412@gmail.com";
 const primaryAdminPassword = "FixtureOnly-Primary-Admin-2026!";
 
 async function main() {
@@ -24,8 +24,7 @@ async function main() {
     createdAt: new Date().toISOString(),
     fixtureOnly: true
   });
-  const primaryAdmin = await auth.createUser({ email: primaryAdminEmail, password: primaryAdminPassword, emailVerified: true, displayName: "IRPA Primary Administrator Claim Fixture" });
-  await auth.setCustomUserClaims(primaryAdmin.uid, { admin: true });
+  const primaryAdmin = await auth.createUser({ email: primaryAdminEmail, password: primaryAdminPassword, emailVerified: true, displayName: "IRPA Primary Administrator Exact-Email Fixture" });
   const createMemberFixture = async ({ email: fixtureEmail, displayName, roles, employeeRoles = [], boardPosition, administrator = false, authorityClaims = [] }) => {
     const fixturePassword = "FixtureOnly-Authority-2026!";
     const fixtureUser = await auth.createUser({ email: fixtureEmail, password: fixturePassword, emailVerified: true, displayName });
