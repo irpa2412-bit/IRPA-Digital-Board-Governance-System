@@ -218,3 +218,35 @@ test("legacy Finance journal without any trustworthy initiator attribution fails
  const response=await h.route(req("/api/finance/approval",{collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"submit"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
  const result=await response.json();assert.equal(response.status,409);assert.equal(result.code,"FINANCE_INITIATOR_MISSING");
 });
+
+test("Purchase Order approval accepts ED or a valid ED delegate and audits the exact authority",async()=>{
+ const grant={id:"po-delegation",employeeUid:"delegate",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"PROCUREMENT",docTypes:["PURCHASE_ORDER"],effectiveFrom:today,effectiveTo:future};
+ const edHarness=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Authorization",requestedByUid:"initiator"}});
+ const edResponse=await edHarness.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
+ const edResult=await edResponse.json();assert.equal(edResponse.status,200);assert.equal(edResult.approverUid,"ed");
+ const delegateHarness=harness({actor:"delegate",employees:[employee("ed","Executive Director"),employee("delegate","Finance Officer")],grants:[grant],record:{status:"Pending Authorization",requestedByUid:"initiator"}});
+ const delegateResponse=await delegateHarness.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
+ const delegateResult=await delegateResponse.json();assert.equal(delegateResponse.status,200);assert.equal(delegateResult.grantId,"po-delegation");
+ const update=delegateHarness.writes.find(x=>x.path==="procurementRequests/record");
+ assert.equal(update.fields.poApproverGrantId.stringValue,"po-delegation");
+ assert.equal(update.fields.poApproverDelegated.booleanValue,true);
+ assert.equal(update.fields.poApproverEdUid.stringValue,"ed");
+ const audit=delegateHarness.audits.find(x=>String(x.url).includes("/documents/audit"));
+ const fields=JSON.parse(audit.body).fields;
+ assert.equal(fields.actorUid.stringValue,"delegate");assert.equal(fields.initiatorUid.stringValue,"initiator");
+ assert.equal(fields.approverUid.stringValue,"delegate");assert.equal(fields.authorityRole.stringValue,"ED Delegate");
+ assert.equal(fields.delegated.booleanValue,true);assert.equal(fields.edUid.stringValue,"ed");assert.equal(fields.delegationId.stringValue,"po-delegation");
+});
+test("Purchase Order self-approval, expired/revoked delegates and Board Secretary office-only authority are refused",async()=>{
+ const expired={id:"po-expired",employeeUid:"expired",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"PROCUREMENT",docTypes:["PURCHASE_ORDER"],effectiveFrom:today,effectiveTo:"2026-12-01"};
+ const revoked={id:"po-revoked",employeeUid:"revoked",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"PROCUREMENT",docTypes:["PURCHASE_ORDER"],effectiveFrom:today,effectiveTo:future,revoked:true};
+ const employees=[employee("ed","Executive Director"),employee("expired","Finance Officer"),employee("revoked","Finance Officer"),employee("board","Board Secretary")];
+ const self=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Authorization",requestedByUid:"ed"}});
+ const selfResponse=await self.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
+ assert.equal(selfResponse.status,403);
+ for(const [actor,grant] of [["expired",expired],["revoked",revoked],["board",null]]){
+  const h=harness({actor,employees,grants:grant?[grant]:[],record:{status:"Pending Authorization",requestedByUid:"initiator"}});
+  const response=await h.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
+  assert.equal(response.status,403,"Purchase Order approval must refuse "+actor);
+ }
+});
