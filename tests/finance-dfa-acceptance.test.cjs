@@ -72,9 +72,13 @@ test("Finance CI requires an exact Finance-only exception in the shared Meeting 
   assert.match(meetingFixtureIsolationGuard, /changed\.every\(path => financeApprovalPathwayIntegrationPaths\.has\(path\)\)/);
   assert.match(meetingFixtureIsolationGuard, /financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths\.has\(path\)/);
   assert.match(meetingFixtureIsolationGuard, /!financeApprovalPathwayIntegration/);
-  const financePathSet = meetingFixtureIsolationGuard.match(/const financeApprovalPathwayIntegrationPaths = new Set\(\[([\\s\\S]*?)\]\);/)?.[1] || "";
+  const financePathSetStart = meetingFixtureIsolationGuard.indexOf("const financeApprovalPathwayIntegrationPaths = new Set([");
+  const financePathSetEnd = meetingFixtureIsolationGuard.indexOf("]);", financePathSetStart);
+  const financePathSet = financePathSetStart >= 0 && financePathSetEnd > financePathSetStart
+    ? meetingFixtureIsolationGuard.slice(financePathSetStart, financePathSetEnd)
+    : "";
   assert.ok(financePathSet, "Finance exception path set must be present");
-  assert.doesNotMatch(financePathSet, /tests\\/meeting-isolation-guard\\.test\\.mjs/, "Meeting policy test must not be bundled into the Finance-only exception");
+  assert.equal(financePathSet.includes('"tests/meeting-isolation-guard.test.mjs"'), false, "Meeting policy test must not be bundled into the Finance-only exception");
   for (const path of [
     ".github/workflows/cloudflare-pages-deploy.yml",
     ".github/workflows/cloudflare-production-gateway.yml",
