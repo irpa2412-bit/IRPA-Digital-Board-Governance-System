@@ -97,16 +97,16 @@ test("Executive Director can decide Procurement management items despite delegat
 });
 
 test("Finance submit records the initiator and blocks when no ED or active delegate is eligible",async()=>{
- const noApprover=harness({actor:"initiator",employees:[employee("initiator","Finance Officer")],record:{status:"Draft",createdByUid:"initiator",initiatorUid:"initiator"}});
+ const noApprover=harness({actor:"initiator",employees:[employee("initiator","Finance Officer")],record:{status:"Draft",createdByUid:"initiator",initiatorUid:"initiator"},path:"financeJournalBatches"});
  const blocked=await noApprover.route(req("/api/finance/approval",{collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"submit"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
  const blockedBody=await blocked.json();assert.equal(blocked.status,409);assert.equal(blockedBody.code,"NO_ELIGIBLE_ED_APPROVER");
- const withEd=harness({actor:"initiator",employees:[employee("initiator","Finance Officer"),employee("ed","Executive Director")],record:{status:"Draft",createdByUid:"initiator",initiatorUid:"initiator",reference:"JRN-001"}});
+ const withEd=harness({actor:"initiator",employees:[employee("initiator","Finance Officer"),employee("ed","Executive Director")],record:{status:"Draft",createdByUid:"initiator",initiatorUid:"initiator",reference:"JRN-001"},path:"financeJournalBatches"});
  const submitted=await withEd.route(req("/api/finance/approval",{collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"submit"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
  const body=await submitted.json();assert.equal(submitted.status,200);assert.equal(body.initiatorUid,"initiator");
  assert.ok(withEd.writes.some(x=>x.fields.submittedByUid?.stringValue==="initiator"));
 });
 test("Finance approval audit captures initiator, approver, ED/delegate status and delegation record",async()=>{
- const h=harness({actor:"approver",employees:[employee("ed","Executive Director"),employee("approver","Finance Officer")],grants:[{...approverGrant,employeeUid:"approver",docTypes:["FINANCE_JOURNAL"]}],record:{status:"Pending Approval",createdByUid:"initiator",initiatorUid:"initiator"}});
+ const h=harness({actor:"approver",employees:[employee("ed","Executive Director"),employee("approver","Finance Officer")],grants:[{...approverGrant,employeeUid:"approver",docTypes:["FINANCE_JOURNAL"]}],record:{status:"Pending Approval",createdByUid:"initiator",initiatorUid:"initiator"},path:"financeJournalBatches"});
  const response=await h.route(req("/api/finance/approval",{collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.initiatorUid,"initiator");
  const audit=JSON.parse(h.audits.find(x=>String(x.url).includes("/documents/audit")).body);
@@ -126,7 +126,7 @@ test("all Finance operation collections use the ED approval submission gate",asy
   ["documents","CASH_RECEIPT"]
  ];
  for(const [collection,docType] of cases){
-  const h=harness({actor:"initiator",employees:[employee("ed","Executive Director"),employee("initiator","Finance Officer")],record:{status:"Draft",createdByUid:"initiator",initiatorUid:"initiator"},path:collection});
+  const h=harness({actor:"initiator",employees:[employee("ed","Executive Director"),employee("initiator","Finance Officer")],record:{status:"Draft",createdByUid:"initiator",initiatorUid:"initiator",...(collection==="documents"?{documentType:"CASH_RECEIPT"}:{})},path:collection});
   const response=await h.route(req("/api/finance/approval",{collection,recordId:"record",docType,decision:"submit"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
   const body=await response.json();assert.equal(response.status,200,collection+" / "+docType+": "+body.error);
   assert.equal(body.status,"Pending Approval");
