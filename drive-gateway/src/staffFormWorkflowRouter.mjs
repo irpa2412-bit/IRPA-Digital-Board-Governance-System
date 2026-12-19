@@ -68,7 +68,7 @@ export function createStaffFormWorkflowRouter(deps){
     const formType=clean(url.searchParams.get("formType")).toUpperCase();
     if(!FORM_TYPES.has(formType))fail(400,"INVALID_FORM_TYPE","Select a supported staff form.");
     const config=await get(env,who.token,"staffFormWorkflowConfigs",formType);
-    return json({ok:true,formType,config:config||null,employees:(await staff(env,who.token)).map(p=>({uid:p.uid,name:p.fullName||p.name||p.uid,appointment:currentTitle(p)}))},200,headers);
+    return json({ok:true,formType,config:config||null,employees:admin?(await staff(env,who.token)).map(p=>({uid:p.uid,name:p.fullName||p.name||p.uid,appointment:currentTitle(p)})):[]},200,headers);
    }
    if(pathname==="/api/staff-form-workflow/config"&&request.method==="PUT"){
     if(!admin)fail(403,"ED_AUTHORITY_REQUIRED","Only the current Executive Director authority can configure these routes.");
