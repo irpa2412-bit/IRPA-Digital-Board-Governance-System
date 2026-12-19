@@ -399,6 +399,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
    const authorisationFields=result.authorisation?{authorisationStatus:result.authorisation.status,authorisationRequestId:result.authorisation.requestId,authorisingOfficerUid:result.authorisation.authorisingOfficerUid,authorisingOfficerName:result.authorisation.authorisingOfficerName,authorisingOfficerRole:result.authorisation.authorisingOfficerRole,authorisedAt:result.authorisation.authorisedAt}:{};
    const pending={result,spec,fields:{...fields,...authorisationFields}};
    setPendingIssue(pending);
+   setReviewOpen(false);
    const archived=await archivePending(pending);
    if(archived)setReviewOpen(false);
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
