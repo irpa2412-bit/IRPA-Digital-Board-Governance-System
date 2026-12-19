@@ -26,7 +26,7 @@ function harness(){
   json:(body,status=200,headers={})=>Response.json(body,{status,headers}),
   corsHeaders:()=>({}),
   fetchFn:async(url,init={})=>{
-   const parsed=new URL(url),match=parsed.pathname.match(/documents\/([^/]+)\/([^/]+)$/);
+   const parsed=new URL(url),match=parsed.pathname.match(/documents\/([^/]+)(?:\/([^/]+))?$/);
    assert.ok(match,"Expected Firestore document URL");
    const [,collection,pathId]=match;const id=pathId||decodeURIComponent(parsed.searchParams.get("documentId")||"");
    if((init.method||"GET")==="GET"){
