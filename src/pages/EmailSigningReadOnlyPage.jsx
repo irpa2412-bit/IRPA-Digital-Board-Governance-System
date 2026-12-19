@@ -288,5 +288,6 @@ export default function EmailSigningReadOnlyPage({token}){
     {revoked&&<p role="status" style={{marginTop:14}}>The invitation is revoked and cannot be used again.</p>}
    </>}
   </section>
+  <footer data-testid="signature-build-stamp" aria-label="Application build version" style={{fontSize:11,opacity:0.65,textAlign:"right",padding:"10px 4px",marginTop:12}}>IRPA-DBGS build: {import.meta.env.VITE_BUILD_COMMIT || "local"}</footer>
  </main>;
 }
