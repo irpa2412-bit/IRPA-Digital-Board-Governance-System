@@ -16,6 +16,7 @@ test("DFA Finance portal renders the donor, control cockpit and accounting works
   assert.match(finance, /<DonorFunderRelations\s*\/>/);
   assert.match(finance, /<FinanceAccountingEngine\s*\/>/);
   assert.match(finance, /Finance data could not be fully loaded/);
+  assert.match(finance, /createdByUid:actorUid,initiatorUid:actorUid/);
 });
 
 test("Funder Registry and Reporting Deadlines are present and submit through ED approval", () => {
