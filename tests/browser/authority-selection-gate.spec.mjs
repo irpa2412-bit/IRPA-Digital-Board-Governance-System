@@ -151,7 +151,7 @@ test("designated Primary Administrator bypasses stale authority declarations and
   await expect(page.locator(".app-shell")).toBeVisible({ timeout: 45000 });
   await expect(page.locator(".authority-capacity-gate")).toHaveCount(0);
   await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 30000 });
-  await expect(page.locator(".topbar-access-category .login-category-pill")).toHaveText("Administrator");
+  await expect(page.locator(".topbar-access-category .login-category-pill")).toHaveText("ADMINISTRATOR");
 });
 
 test("authority selection refreshes a rejected Firebase ID token once before opening the selected pathway", async ({ page }) => {
