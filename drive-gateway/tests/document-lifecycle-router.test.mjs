@@ -19,15 +19,20 @@ function makeDeps(state){
     allowedContentTypes:new Set(["application/pdf","text/plain"]),
     authenticateFirebaseRequest:async()=>state.profileOwner?({user_id:"profile-owner-1",email:"zz-test-profile-owner@example.invalid",token:"token"}):state.adminUser?({user_id:"admin-1",email:"administrator@irpa.or.tz",token:"token"}):state.researchUser?({user_id:"research-1",email:"research@irpa.or.tz",token:"token"}):({user_id:"emp-1",email:"employee@irpa.or.tz",token:"token"}),
     getFirestoreAdminAccessToken:async()=> "worker-admin-token",
-    getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"&&field==="status"&&value==="Active"?[
-      {fields:{uid:{stringValue:"emp-1"},status:{stringValue:"Active"},department:{stringValue:"Finance & Administration"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}},
-      {fields:{uid:{stringValue:"research-1"},status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}
-    ]:[],
+    getFirestoreDocumentsByField:async(_env,collection,field,value)=>{
+      if(collection==="employees"&&field==="status"&&value==="Active")return [
+        {fields:{uid:{stringValue:"emp-1"},status:{stringValue:"Active"},role:{stringValue:"Finance Officer"},appointmentStartDate:{stringValue:"2025-01-01"},department:{stringValue:"Finance & Administration"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}},
+        {fields:{uid:{stringValue:"research-1"},status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}},
+        ...(state.initiatorGrant?[{fields:{uid:{stringValue:"ed-1"},status:{stringValue:"Active"},role:{stringValue:"Executive Director"},appointmentStartDate:{stringValue:"2025-01-01"},department:{stringValue:"Executive Office"},roles:{arrayValue:{values:[{stringValue:"Executive Director"}]}}}}]:[])
+      ];
+      if(collection==="approverDelegations"&&field==="status"&&value==="ACTIVE"&&state.initiatorGrant)return [{fields:{employeeUid:{stringValue:"emp-1"},edUid:{stringValue:"ed-1"},grantType:{stringValue:"INITIATOR"},status:{stringValue:"ACTIVE"},portal:{stringValue:"FINANCE"},docTypes:{arrayValue:{values:[{stringValue:"INVOICE"},{stringValue:"CASH_RECEIPT"}]}},effectiveFrom:{stringValue:"2025-01-01"},effectiveTo:{stringValue:"2027-01-01"}}}];
+      return [];
+    },
     findIrpaDocumentByReference:async(_env,reference)=>state.linkedDocs?.[reference]||(state.linkedDoc?.reference===reference?state.linkedDoc:null),
     issueIrpaDocument:async(_env,input)=>{state.issueInput=input;return {documentId:"IRPA-TEST000000000000000000",reference:"IRPA-CR-"+input.year+"-000007",sequence:7,sequenceYear:input.year,status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:input.registrationNumber,verificationToken:"a".repeat(40),issuedAt:"2026-12-14T00:00:00.000Z"};},
     verifyIrpaDocument:async(_env,token)=>token==="a".repeat(40)?({valid:true,reference:"IRPA-CR-2026-000007",documentType:"CASH_RECEIPT",issuedAt:"2026-12-14T00:00:00.000Z",amount:1250.5,currency:"TZS",status:"ISSUED"}):null,
     renderIrpaVerificationPdf:async report=>{state.renderedReport=report;return new Uint8Array([37,80,68,70,45]);},
-    getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Finance & Administration"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
+    getInstitutionalProfileForUser:async(_env,claims)=>({memberRecord:null,employeeRecord:claims.user_id==="emp-1"?{fields:{status:{stringValue:"Active"},role:{stringValue:"Finance Officer"},appointmentStartDate:{stringValue:"2025-01-01"},department:{stringValue:"Finance & Administration"},roles:{arrayValue:{values:[{stringValue:"Finance Officer"}]}}}}:claims.user_id==="research-1"?{fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}}:null}),
     getFirestoreDocumentsByEmail:async()=>[],
     resolveActivatedIdentity,
     getFirestoreDocument:async(_env,path)=>{
@@ -73,9 +78,23 @@ function makeDeps(state){
     corsHeaders:()=>({})
   };
 }
-const env={DOCUMENT_ISSUANCE_MODULE_ENABLED:"true"};
+const env={DOCUMENT_ISSUANCE_MODULE_ENABLED:"true",DOCUMENT_GOVERNANCE_ENFORCED:"false"};
 function req(path,body){return new Request("https://example.test"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})}
 
+test("delegated initiators cannot issue INVOICE or Cash Receipt until approved even while global governance enforcement is OFF",async()=>{
+ for(const type of ["INVOICE","CASH_RECEIPT"]){
+  const state={docs:{},writes:[],deletedFiles:[],initiatorGrant:true};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:type,fields:{}}),env);
+  assert.equal(response.status,409,type+" initiator must be blocked before approval");
+  const result=await response.json();
+  assert.equal(result.code,"DOCUMENT_REQUEST_APPROVAL_REQUIRED");
+  assert.match(result.error,/Finance Officer profile emp-1/);
+  assert.match(result.error,/DOCUMENT_REQUEST_APPROVAL_REQUIRED/);
+  assert.equal(state.issueInput,undefined);
+  assert.equal(state.writes.length,0);
+ }
+});
 test("public QR route serves a PDF verification report built from the verified record",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
  const deps=makeDeps(state),router=createDocumentLifecycleRouter(deps);
