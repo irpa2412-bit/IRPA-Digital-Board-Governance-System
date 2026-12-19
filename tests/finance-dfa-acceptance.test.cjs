@@ -129,7 +129,7 @@ test("Authorization portal is open to all signed-in users while Finance inbox co
   assert.match(worker, /resolveApprovers\(\{portal:"FINANCE"/);
 });
 
-test("Financial journals and ledger administration remain restricted to authorised Finance roles", () => {
+test("Finance accounting administration UI is limited to Finance operators rather than every portal visitor or approver", () => {\n  const finance = read("src/pages/FinancePortfolio.jsx");\n  assert.match(finance, /financeAdministrationAccess=financeStaff\\|\\|roleCandidates\\.some/);\n  assert.match(finance, /!isAdmin&&!viewerOnly&&financeAdministrationAccess&&<><ControlledDocumentUpload/);\n  assert.match(finance, /RESTRICTED FINANCE ADMINISTRATION/);\n});\n\ntest("Financial journals and ledger administration remain restricted to authorised Finance roles", () => {
   const rules = read("firestore.rules");
   const journal = rules.match(/match \/financeJournalBatches\/\{id\}\{([\s\S]*?)\n\s*match \/financePeriods/);
   assert.ok(journal, "journal rules must remain explicitly scoped");
