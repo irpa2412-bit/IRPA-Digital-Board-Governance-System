@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
@@ -218,6 +219,7 @@ for (const viewport of [
         {id:"fixture-pending",title:"Unverified news lead",description:"Pending verification",url:"https://news.example/lead",source_url:"https://news.example",deadline_at:null,call_status:"open",verification_status:"Pending official-call verification"}
       ],hasMore:false,engineRuns:[],engineProvision:[]})});
     });
+    await mockAccessAuthoritySession(page);
     await page.goto("/?adminModule=Grant%20Intelligence%20%26%20Funding%20Opportunities");
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
@@ -456,6 +458,7 @@ for (const viewport of [
       return route.abort();
     });
 
+    await mockAccessAuthoritySession(page);
     await page.goto("/?adminModule=" + encodeURIComponent("Grant Intelligence & Funding Opportunities"));
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
@@ -520,6 +523,7 @@ test("primary administrator custom claim signs in and reaches every registered p
 
 // Documents pathway canary UI coverage uses the actual portal entry points.
 async function signInDocumentsFixture(page) {
+  await mockAccessAuthoritySession(page);
   await page.setViewportSize({width:1440,height:900});
   await page.addInitScript(() => {
     globalThis.sessionStorage.setItem("irpaDataEnvironment","TRIAL");
