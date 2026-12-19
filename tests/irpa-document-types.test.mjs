@@ -13,10 +13,11 @@ test("fourteen document types have valid type-specific codes and portal assignme
  for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){assert.ok(spec.label);assert.ok(spec.fields.length);assert.ok(spec.portal);assert.equal(documentPortalFor(type),spec.portal);}
 });
 test("new procurement request, delivery note and invoice types have their assigned destinations",()=>{
- assert.equal(documentPortalFor("PROCUREMENT_REQUEST"),"Documents Portal");
- assert.equal(IRPA_DOCUMENT_TYPES.PROCUREMENT_REQUEST.issueScope,"ALL_IRPA_USERS");
- assert.equal(documentPortalFor("REQUEST_FOR_QUOTATION"),"Documents Portal");
- assert.equal(IRPA_DOCUMENT_TYPES.REQUEST_FOR_QUOTATION.issueScope,"ALL_IRPA_USERS");
+ assert.equal(documentPortalFor("PROCUREMENT_REQUEST"),"Authorization & Approvals");
+ assert.equal(IRPA_DOCUMENT_TYPES.PROCUREMENT_REQUEST.issueScope,"CENTRAL_AUTHORIZATION_ONLY");
+ assert.equal(documentIssueAllowed({uid:"member-1",actorType:"MEMBER"},null,"PROCUREMENT_REQUEST"),false,"Procurement Request initiation must be centralised");
+ assert.equal(documentPortalFor("REQUEST_FOR_QUOTATION"),"Procurement Portal");
+ assert.equal(IRPA_DOCUMENT_TYPES.REQUEST_FOR_QUOTATION.issueScope,"PROCUREMENT");
  assert.equal(documentPortalFor("DELIVERY_NOTE"),"Procurement Portal");
  assert.equal(documentPortalFor("INVOICE"),"Finance Portfolio");
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.fields.includes("supplier"),false);
@@ -28,8 +29,8 @@ test("new procurement request, delivery note and invoice types have their assign
 });
 test("all-profile forms require an active IRPA identity but no selected departmental authority",()=>{
  const active={uid:"member-1",actorType:"MEMBER",roles:[],department:"Community Development"};
- assert.equal(documentIssueAllowed(active,null,"PROCUREMENT_REQUEST"),true);
- assert.equal(documentIssueAllowed(active,null,"REQUEST_FOR_QUOTATION"),true);
+ assert.equal(documentIssueAllowed(active,null,"PROCUREMENT_REQUEST"),false);
+ assert.equal(documentIssueAllowed(active,null,"REQUEST_FOR_QUOTATION"),false);
  assert.equal(documentIssueAllowed({...active,uid:""},null,"PROCUREMENT_REQUEST"),false);
  assert.equal(documentIssueAllowed({...active,actorType:"PERSONAL_PROFILE"},null,"PROCUREMENT_REQUEST"),false);
 });
