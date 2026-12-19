@@ -22,7 +22,7 @@ const eligible=(r,scopeDocTypes=null,scopePortal=null)=>{
 // Initiation grants are independent of approval eligibility and approval-only flags.
 const eligibleInitiator=r=>active(r)&&current(r)&&norm(title(r))!=="boardsecretary";
 const safeId=v=>String(v||"").replace(/[^A-Za-z0-9_-]/g,"");
-const fs=v=>v===null||v===undefined?{nullValue:null}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(fs)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fs(x)]))}}:{stringValue:String(v)};
+const fs=v=>v===null||v===undefined?{nullValue:null}:v instanceof Date?{timestampValue:v.toISOString()}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(fs)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fs(x)]))}}:{stringValue:String(v)};
 const plain=doc=>Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue??v.timestampValue??(v.arrayValue?.values||[]).map(x=>x.stringValue??x.booleanValue??x.integerValue)??v]));
 export function createApproverAuthorisationRouter(deps){
  const {authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders,fetchFn=fetch}=deps;
@@ -65,7 +65,7 @@ export function createApproverAuthorisationRouter(deps){
    const initiatorUid=String(new URL(request.url).searchParams.get("initiatorUid")||uid).trim();
    if(initiatorUid!==uid||!["DOCUMENTS","FINANCE","PROCUREMENT"].includes(portal)||!docType)return json({ok:false,error:"Approver options must be resolved for the authenticated initiator and a valid request scope.",code:"INVALID_AUTHORIZATION_SCOPE"},400,headers);
    const approvers=await resolveApprovers({portal,docType,requesterId:uid,deps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},env});
-   return json({ok:true,initiatorUid:uid,portal,docType,ruleVersion:APPROVER_RULE_VERSION,approvers:approvers.map(x=>({uid:x.uid,displayName:x.displayName,authorityRole:x.authorityRole,appointmentTitle:x.appointmentTitle,delegated:x.delegated,delegationId:x.delegationId,edUid:x.edUid,ruleVersion:x.ruleVersion}))},200,headers);
+   return json({ok:true,initiatorUid:uid,portal,docType,ruleVersion:APPROVER_RULE_VERSION,approvers:approvers.map(x=>({uid:x.uid,displayName:x.displayName,authorityRole:x.authorityRole,appointmentTitle:x.appointmentTitle,delegated:x.delegated,delegationId:x.delegationId,edUid:x.edUid,ruleVersion:x.ruleVersion,portal,docType}))},200,headers);
   }
   if(pathname!=="/api/admin-profile/approver-authorisations")return null;
   const headers=corsHeaders(request);
@@ -116,7 +116,7 @@ export function createApproverAuthorisationRouter(deps){
   if(conflicts.some(x=>allDocuments||(x.docTypes||[]).includes("*")||scopeHas(x.docTypes,"PURCHASE_ORDER")&&docTypes.some(t=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(t))||scopeHas(docTypes,"PURCHASE_ORDER")&&(x.docTypes||[]).some(t=>["PAYMENT_VOUCHER","INVOICE","CASH_RECEIPT"].includes(t))))return json({ok:false,error:"This employee already has an overlapping Purchase Order/payment delegation. Assign separate officers.",code:"SOD_PO_PAYMENT_CONFLICT"},422,headers);
   const id=recordId||crypto.randomUUID(),old=activeRows.find(x=>x.id===id&&x.edUid===uid);
   if(action==="edit"&&!old)return json({ok:false,error:"Delegation record was not found for editing.",code:"DELEGATION_NOT_FOUND"},404,headers);
-  const nowIso=now.toISOString(),record={id,edUid:uid,employeeUid,employeeName:String(candidate.fullName||candidate.name||candidate.uid),appointmentTitle:title(candidate),grantType,portal,docTypes,allowPurchaseOrder:allDocuments||docTypes.includes("PURCHASE_ORDER"),effectiveFrom:from.toISOString(),effectiveTo:new Date(Date.UTC(to.getUTCFullYear(),to.getUTCMonth(),to.getUTCDate(),23,59,59,999)).toISOString(),status:"ACTIVE",ruleVersion:APPROVER_RULE_VERSION,createdAt:old?.createdAt||nowIso,updatedAt:nowIso};
+  const nowIso=now.toISOString(),record={id,edUid:uid,employeeUid,employeeName:String(candidate.fullName||candidate.name||candidate.uid),appointmentTitle:title(candidate),grantType,portal,docTypes,allowPurchaseOrder:allDocuments||docTypes.includes("PURCHASE_ORDER"),effectiveFrom:from.toISOString(),effectiveTo:new Date(Date.UTC(to.getUTCFullYear(),to.getUTCMonth(),to.getUTCDate(),23,59,59,999)).toISOString(),effectiveFromAt:from,effectiveToAt:new Date(Date.UTC(to.getUTCFullYear(),to.getUTCMonth(),to.getUTCDate(),23,59,59,999)),status:"ACTIVE",ruleVersion:APPROVER_RULE_VERSION,createdAt:old?.createdAt||nowIso,updatedAt:nowIso};
   await write(env,token,"approverDelegations",id,record,!old);
   await write(env,token,"approverDelegationAudit",crypto.randomUUID(),{edUid:uid,approverUid:employeeUid,initiatorUid:grantType==="INITIATOR"?employeeUid:null,grantType,recordId:id,action:old?"EDIT":"GRANT",portal,docTypes,effectiveFrom:record.effectiveFrom,effectiveTo:record.effectiveTo,ruleVersion:APPROVER_RULE_VERSION,createdAt:nowIso},true);
   return json({ok:true,record},old?200:201,headers);
