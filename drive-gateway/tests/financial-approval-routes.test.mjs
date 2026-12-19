@@ -133,3 +133,9 @@ test("all Finance operation collections use the ED approval submission gate",asy
   assert.ok(h.writes.some(x=>x.path===collection+"/record"&&x.fields.submittedByUid?.stringValue==="initiator"));
  }
 });
+
+test("Finance approval endpoint cannot act on arbitrary documents outside Cash Receipt type",async()=>{
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Approval",createdByUid:"initiator",initiatorUid:"initiator",documentType:"GENERAL"},path:"documents"});
+ const response=await h.route(req("/api/finance/approval",{collection:"documents",recordId:"record",docType:"CASH_RECEIPT",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ assert.equal(response.status,400);assert.equal((await response.json()).code,"CASH_RECEIPT_TYPE_REQUIRED");
+});
