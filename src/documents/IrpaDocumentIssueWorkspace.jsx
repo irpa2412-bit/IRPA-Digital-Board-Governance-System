@@ -60,15 +60,19 @@ function downloadIssuedWorkbook(bytes,reference){
 async function renderFinancePdf({spec,fields,issued}){
  const rows=financeWorksheetRows({spec,fields,issued}),pdf=await PDFDocument.create();let page=pdf.addPage([mm(210),mm(297)]);
  const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold),ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42),line=rgb(.72,.76,.78);
- const letterheadImage=await pdf.embedPng(await loadLetterheadPng());page.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
+ const letterheadImage=await pdf.embedPng(await loadLetterheadPng());
  const qr=encodeQrMatrix(issued.verificationUrl),qrSize=mm(22),qrModule=qrSize/45,qrX=mm(162),qrY=mm(237);
- page.drawRectangle({x:qrX,y:qrY,width:qrSize,height:qrSize,color:rgb(1,1,1)});
- for(let row=0;row<qr.length;row++)for(let column=0;column<qr[row].length;column++)if(qr[row][column])page.drawRectangle({x:qrX+qrModule*(column+4),y:qrY+qrModule*(qr.length+3-row),width:qrModule,height:qrModule,color:ink});
+ const drawPageStationery=target=>{
+  target.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
+  target.drawRectangle({x:qrX,y:qrY,width:qrSize,height:qrSize,color:rgb(1,1,1)});
+  for(let row=0;row<qr.length;row++)for(let column=0;column<qr[row].length;column++)if(qr[row][column])target.drawRectangle({x:qrX+qrModule*(column+4),y:qrY+qrModule*(qr.length+3-row),width:qrModule,height:qrModule,color:ink});
+ };
+ drawPageStationery(page);
  const left=mm(25),width=mm(160),labelWidth=mm(48),valueWidth=width-labelWidth;let y=mm(220);
  const wrap=(value,font,size,maxWidth)=>{const words=String(value??"").split(/\s+/),lines=[];let current="";for(const word of words){const next=current?current+" "+word:word;if(current&&font.widthOfTextAtSize(next,size)>maxWidth){lines.push(current);current=word;}else current=next;}if(current)lines.push(current);return lines.length?lines:[""];};
  rows.forEach((row,index)=>{const heading=index<2||row[0]==="PARTICULARS"||row[0]==="PAYMENT DETAILS",label=String(row[0]??""),value=String(row[1]??""),size=index===0?8.5:index===1?10:7.5;
   const l=wrap(label,bold,size,labelWidth-mm(4)),v=wrap(value,regular,7.5,valueWidth-mm(4)),height=Math.max(mm(index<2?7:6),Math.max(l.length,v.length,1)*mm(3.6)+mm(2));
-  if(y-height<mm(28)){page=pdf.addPage([mm(210),mm(297)]);y=mm(260);}
+  if(y-height<mm(28)){page=pdf.addPage([mm(210),mm(297)]);drawPageStationery(page);y=mm(220);}
   page.drawRectangle({x:left,y:y-height,width,height,color:heading?rgb(.94,.96,.95):rgb(1,1,1),borderColor:line,borderWidth:.45});
   if(!heading)page.drawLine({start:{x:left+labelWidth,y},end:{x:left+labelWidth,y:y-height},color:line,thickness:.45});
   l.forEach((t,i)=>page.drawText(t,{x:left+mm(2),y:y-mm(4)-i*mm(3.6),size,font:bold,color:heading?ink:muted}));
