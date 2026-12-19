@@ -67,3 +67,25 @@ test("authenticated workspace startup effects are declared after active portal s
  assert.ok(authorityPersistence>activeState,"authority persistence effect must follow active portal state");
  assert.ok(supervisoryCleanup>activeState,"supervisory cleanup effect must follow active portal state");
 });
+
+test("supervisory portal buttons use clear open actions while retaining read-only boundaries",async()=>{
+ const app=await read("src/App.jsx");
+ assert.ok(app.includes("<span>OPEN PORTAL</span>"));
+ assert.ok(app.includes("<span>OPEN DEPARTMENT PORTAL</span>"));
+ assert.ok(app.includes("Read-only supervisory view. Operational actions remain with the responsible office."));
+ assert.ok(app.includes("Read-only supervisory view. Operational actions remain with the responsible department."));
+ assert.ok(!app.includes("<span>READ-ONLY SUPERVISION</span>"));
+ assert.ok(!app.includes("Open this portal for supervisory inspection."));
+});
+
+
+test("supervisory portal cards keep portal names above compact descriptions and action wording",async()=>{
+ const app=await read("src/App.jsx");
+ assert.match(app,/className="dashboard-grid ed-supervisory-portal-grid"/);
+ assert.match(app,/<strong>\{displayModuleName\(module\)\}<\/strong><small>Read-only supervisory view\. Operational actions remain with the responsible office\.<\/small><span>OPEN PORTAL<\/span>/);
+ assert.match(app,/<strong>\{displayModuleName\(module\)\}<\/strong><small>Read-only supervisory view\. Operational actions remain with the responsible department\.<\/small><span>OPEN DEPARTMENT PORTAL<\/span>/);
+ const styles=await read("src/styles/portal-readability-standard.css");
+ assert.match(styles,/\.ed-supervisory-portal-grid[\s\S]*grid-template-columns: repeat\(auto-fit/);
+ assert.match(styles,/button\.ed-supervisory-portal-card[\s\S]*min-height: 98px/);
+ assert.match(styles,/button\.ed-supervisory-portal-card:hover/);
+});

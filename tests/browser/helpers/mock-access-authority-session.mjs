@@ -34,13 +34,15 @@ export async function mockAccessAuthoritySession(page) {
         });
       }
       const sessionId = "fixture-access-session-" + authorityRole.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      const selectedAt = new Date();
+      const expiresAt = new Date(selectedAt.getTime() + 8 * 60 * 60 * 1000);
       session = {
         uid,
         sessionId,
         authorityRole,
         revision: "fixture-revision-" + authorityRole.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-        selectedAt: "2026-12-14T00:00:00.000Z",
-        expiresAt: "2026-12-14T23:59:59.000Z"
+        selectedAt: selectedAt.toISOString(),
+        expiresAt: expiresAt.toISOString()
       };
       return route.fulfill({
         status: 200,

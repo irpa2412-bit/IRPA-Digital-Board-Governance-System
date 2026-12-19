@@ -82,14 +82,14 @@ function ExecutiveDirectorOversightPortal({onOpen,registeredPortals=[]}){
   </section>
   {ED_SUPERVISORY_GROUPS.map(group=><section className="panel" key={group.title} style={{marginTop:18}}>
    <div className="panel-heading"><div><span className="eyebrow">SUPERVISORY PORTAL REGISTER</span><h2>{group.title}</h2></div></div>
-   <div className="dashboard-grid" style={{marginTop:16}}>
-    {group.modules.map(module=><button key={module} type="button" className="stat-card" onClick={()=>onOpen?.(module)} style={{textAlign:"left",cursor:"pointer"}}><span>READ-ONLY SUPERVISION</span><strong>{displayModuleName(module)}</strong><small>Open this portal for supervisory inspection. Operational controls remain unavailable in this view.</small></button>)}
+   <div className="dashboard-grid ed-supervisory-portal-grid">
+    {group.modules.map(module=><button key={module} type="button" className="stat-card ed-supervisory-portal-card" onClick={()=>onOpen?.(module)} aria-label={"Open "+displayModuleName(module)+" in read-only supervisory view"}><strong>{displayModuleName(module)}</strong><small>Read-only supervisory view. Operational actions remain with the responsible office.</small><span>OPEN PORTAL</span></button>)}
    </div>
   </section>)}
   {activeDepartmentPortalNames(registeredPortals).length>0&&<section className="panel" style={{marginTop:18}}>
    <div className="panel-heading"><div><span className="eyebrow">SUPERVISORY PORTAL REGISTER</span><h2>Registered Department Portals</h2></div></div>
-   <div className="dashboard-grid" style={{marginTop:16}}>
-    {activeDepartmentPortalNames(registeredPortals).map(module=><button key={module} type="button" className="stat-card" onClick={()=>onOpen?.(module)} style={{textAlign:"left",cursor:"pointer"}}><span>READ-ONLY SUPERVISION</span><strong>{displayModuleName(module)}</strong><small>Inspect this registered department portal. The department retains its operational responsibilities.</small></button>)}
+   <div className="dashboard-grid ed-supervisory-portal-grid">
+    {activeDepartmentPortalNames(registeredPortals).map(module=><button key={module} type="button" className="stat-card ed-supervisory-portal-card" onClick={()=>onOpen?.(module)} aria-label={"Open "+displayModuleName(module)+" in read-only supervisory view"}><strong>{displayModuleName(module)}</strong><small>Read-only supervisory view. Operational actions remain with the responsible department.</small><span>OPEN DEPARTMENT PORTAL</span></button>)}
    </div>
   </section>}
   <p className="muted" style={{marginTop:16}}>Data visibility remains subject to the existing server-side access policy for each record class. This supervisory route does not grant Administrator status, alter signatory capacity, approve transactions, or reassign another officer's duties.</p>
@@ -995,11 +995,16 @@ useEffect(()=>{
         const adminEmployeeAuthorized=Boolean(adminEmployee)&&(["active","activated"].includes(String(adminEmployee?.status||"").trim().toLowerCase())||String(adminEmployee?.employmentStatus||"").trim().toLowerCase()==="active"||String(adminEmployee?.registrationStatus||"").trim().toLowerCase()==="activated");
         const adminAuditorAuthorized=Boolean(adminAuditor)&&adminAuditor.active!==false&&(["active","activated"].includes(String(adminAuditor?.status||"").trim().toLowerCase())||String(adminAuditor?.registrationStatus||"").trim().toLowerCase()==="activated"||adminAuditor.accountActivated===true);
         const verifiedProfile=adminMemberAuthorized?resolvedMember:null,verifiedEmployee=adminEmployeeAuthorized?adminEmployee:null,verifiedAuditor=adminAuditorAuthorized?adminAuditor:null;
+        // The designated Primary Administrator has one capacity only. Do not mix
+        // stale ID-token claims or unrelated registry records into this profile:
+        // a timed-out token refresh can otherwise add "Authenticated User" as a
+        // second category and incorrectly display the authority-declaration gate.
+        const accountProfile=isPrimaryAdministrator?resolvedAdministrator:(verifiedProfile||verifiedEmployee||verifiedAuditor||resolvedAdministrator||{});
         const claimsProfile={roles:serverRoles};
-        const assignedRoles=[...new Set([...resolveLoginCategories(verifiedProfile,verifiedEmployee,false),...resolveLoginCategories(claimsProfile,null,false),...resolveLoginCategories(resolvedAdministrator,null,false),"Administrator"].filter(role=>String(role||"").trim()))];
-        setEmployee(verifiedEmployee);
-        if(verifiedAuditor)setProfile(prev=>({...prev,...verifiedAuditor}));
-        setProfile({... (verifiedProfile||verifiedEmployee||verifiedAuditor||resolvedAdministrator||{}),uid:u.uid,email:u.email||resolvedMember?.email||adminEmployee?.email||resolvedAdministrator?.email||"",role:assignedRoles[0]||"Administrator",roles:assignedRoles,serverAuthorizedRoles:serverRoles,authorities:Array.isArray(loginContext?.authorities)?loginContext.authorities:[],administratorAvailable:true,authorizationType:"administrator",enrollmentType:verifiedAuditor&&!verifiedProfile&&!verifiedEmployee?"auditor":verifiedEmployee&&!verifiedProfile?"employee":"member",identityResolution:loginContext?.identityResolution||null});
+        const assignedRoles=isPrimaryAdministrator?["Administrator"]:[...new Set([...resolveLoginCategories(verifiedProfile,verifiedEmployee,false),...resolveLoginCategories(claimsProfile,null,false),...resolveLoginCategories(resolvedAdministrator,null,false),"Administrator"].filter(role=>String(role||"").trim()))];
+        setEmployee(isPrimaryAdministrator?null:verifiedEmployee);
+        if(!isPrimaryAdministrator&&verifiedAuditor)setProfile(prev=>({...prev,...verifiedAuditor}));
+        setProfile({...accountProfile,uid:u.uid,email:u.email||accountProfile?.email||"",role:assignedRoles[0]||"Administrator",roles:assignedRoles,serverAuthorizedRoles:serverRoles,authorities:isPrimaryAdministrator?[]:(Array.isArray(loginContext?.authorities)?loginContext.authorities:[]),administratorAvailable:true,authorizationType:"administrator",enrollmentType:isPrimaryAdministrator?"administrator":verifiedAuditor&&!verifiedProfile&&!verifiedEmployee?"auditor":verifiedEmployee&&!verifiedProfile?"employee":"member",identityResolution:loginContext?.identityResolution||null});
         return;
       }
 

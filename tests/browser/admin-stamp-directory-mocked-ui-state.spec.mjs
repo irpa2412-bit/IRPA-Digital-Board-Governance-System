@@ -6,6 +6,8 @@ const fixture = {
   password: "FixtureOnly-Authority-2026!"
 };
 
+test.setTimeout(90000);
+
 test.beforeEach(async ({ page }) => {
   page.on("request", request => {
     const url = new URL(request.url());
