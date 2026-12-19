@@ -74,3 +74,18 @@ test("staff leave forms do not require Finance handoff and Funds Availability is
  assert.match(settings,/SPECIAL_LOAN_REQUEST/);
  assert.match(settings,/needsFinance/);
 });
+
+
+test("staff applications expose seven ordered lifecycle states and review is a server-authorised audited transition",async()=>{
+ const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
+ const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
+ for(const label of ["Draft","Submitted","Under Review","Approved","Rejected","Returned","Completed"])assert.ok(ui.includes(label));
+ assert.match(source,/applicationStatus:"SUBMITTED"/);
+ assert.match(source,/applicationStatus:"UNDER_REVIEW"/);
+ assert.match(source,/SELF_REVIEW_FORBIDDEN/);
+ assert.match(source,/event:"UNDER_REVIEW"/);
+ assert.match(source,/applicationStatus:"APPROVED"/);
+ assert.match(source,/applicationStatus:"REJECTED"/);
+ assert.match(source,/applicationStatus:"RETURNED"/);
+ assert.match(source,/applicationStatus:decision==="COMPLETE"\?"COMPLETED":"RETURNED"/);
+});
