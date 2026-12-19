@@ -116,7 +116,7 @@ test("designated Primary Administrator bypasses stale authority declarations and
   }));
   await page.route("**/api/auth/login-context", async route => {
     const headers = route.request().headers();
-    const token = String(headers.authorization || "").replace(/^Bearer\\s+/i, "");
+    const token = String(headers.authorization || "").replace(/^Bearer\s+/i, "");
     const claims = JSON.parse(Buffer.from(token.split(".")[1] || "", "base64url").toString("utf8"));
     const uid = String(claims.user_id || claims.sub || "").trim();
     return route.fulfill({
