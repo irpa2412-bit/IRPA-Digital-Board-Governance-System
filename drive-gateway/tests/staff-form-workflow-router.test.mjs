@@ -79,7 +79,7 @@ test("staff leave forms do not require Finance handoff and Funds Availability is
  assert.match(settings,/needsFinance/);
  assert.match(payments,/LEAVE_CANCELLATION_REQUEST/);
  assert.match(payments,/RETURN_FROM_LEAVE_NOTICE/);
- assert.doesNotMatch(payments,/formType==="SPECIAL_LOAN_REQUEST"&&<><div className="form-field"><label>Loan purpose<\/label>[\s\S]*?Repayment period/);
+ assert.equal(payments.split("label>Repayment period (months)").length-1,1);
 });
 
 
