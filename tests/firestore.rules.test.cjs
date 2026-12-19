@@ -400,6 +400,10 @@ test("trial-marked operational writes remain available while actual access is cl
     name: "Trial Funder",
     recordType: "DONOR_FUNDER_REGISTRY",
     status: "Prospect",
+    workflowStage: "Draft",
+    approvalStatus: "Draft",
+    createdByUid: "finance-user",
+    initiatorUid: "finance-user",
     recordOrigin: "TRIAL",
     trialData: true,
     isTrial: true
@@ -584,7 +588,11 @@ test("finance role can read and create donor registry records", async () => {
   await assertSucceeds(db.doc("donorFunders/donor-1").set({
     name: "Example Funder",
     recordType: "DONOR_FUNDER_REGISTRY",
-    status: "Prospect"
+    status: "Prospect",
+    workflowStage: "Draft",
+    approvalStatus: "Draft",
+    createdByUid: "finance-user",
+    initiatorUid: "finance-user"
   }));
   await assertSucceeds(db.doc("donorFunders/donor-1").get());
 });
