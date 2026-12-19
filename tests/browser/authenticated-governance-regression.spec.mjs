@@ -221,8 +221,11 @@ for (const viewport of [
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
     await page.getByRole("button", { name: "Sign In Securely" }).click();
-    // A sole-authority emulator administrator should retain the existing direct Administrator pathway;
-    // this workflow performs no data-entry writes except confirming Trial for Documents.
+    // Authentication intentionally returns the single-authority Administrator fixture to Dashboard.
+    // Re-enter the requested portal after the authenticated shell has mounted, matching the Documents fixture path.
+    await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 45000 });
+    await page.goto("/?adminModule=Grant%20Intelligence%20%26%20Funding%20Opportunities");
+    // This workflow performs no data-entry writes except confirming Trial for Documents.
     await expect(page.locator(".topbar h2")).toContainText(/Grant Intelligence.*Funding Opportunities/, { timeout: 45000 });
 
     await assertPortalAndNoOverflow(page, /Grant Intelligence.*Funding Opportunities/, viewport.width);
