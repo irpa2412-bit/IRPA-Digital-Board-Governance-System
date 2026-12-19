@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
+import { mockAccessAuthoritySession, mockEmulatorGatewayIdentity } from "./helpers/mock-access-authority-session.mjs";
 
 const fixtures = {
   two: {
@@ -209,6 +209,7 @@ test("authority selection refreshes a rejected Firebase ID token once before ope
     });
   });
 
+  await mockEmulatorGatewayIdentity(page);
   await signIn(page, fixtures.single, { mockGateway: false });
   const gate = page.locator(".authority-capacity-gate");
   await expect(gate).toBeVisible({ timeout: 45000 });
