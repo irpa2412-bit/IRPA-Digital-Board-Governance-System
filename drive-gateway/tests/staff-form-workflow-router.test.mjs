@@ -32,6 +32,8 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
  assert.match(source,/administrativeProfiles/);
  assert.match(source,/mostSeniorDirector/);
  assert.match(source,/nextRequiredStage/);
+ assert.match(source,/EMERGENCY_LOAN_TERMS_REQUIRED/);
+ assert.match(source,/FUNDS_CONFIRMATION_FIELDS_REQUIRED/);
 });
 
 test("all three requested staff forms are registered and route stages are not role-count hardcoded",async()=>{
