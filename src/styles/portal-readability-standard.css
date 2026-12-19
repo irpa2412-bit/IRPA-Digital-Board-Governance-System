@@ -257,3 +257,85 @@
   background: #ffffff !important;
   background-color: #ffffff !important;
 }
+
+
+/* Executive Director supervisory catalogue: compact, title-first portal tiles.
+   Kept on dedicated classes so ordinary operational buttons retain their own sizing. */
+#root .app-shell .content-area .page .ed-supervisory-portal-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 11px;
+  margin-top: 13px;
+}
+#root .app-shell .content-area .page button.ed-supervisory-portal-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  min-height: 98px;
+  height: 100%;
+  padding: 12px 14px;
+  border: 1px solid #cbd9d2;
+  border-left: 3px solid #347653;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #ffffff 0%, #f1f7f3 100%);
+  box-shadow: 0 2px 8px rgba(26, 62, 44, 0.07);
+  color: #203b2f !important;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+#root .app-shell .content-area .page button.ed-supervisory-portal-card::after {
+  content: none;
+}
+#root .app-shell .content-area .page button.ed-supervisory-portal-card strong {
+  display: block;
+  margin: 0;
+  color: #183d2b !important;
+  -webkit-text-fill-color: #183d2b !important;
+  font-size: 15px;
+  font-weight: 760;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+#root .app-shell .content-area .page button.ed-supervisory-portal-card small {
+  display: block;
+  margin: 0;
+  color: #53685d !important;
+  -webkit-text-fill-color: #53685d !important;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+#root .app-shell .content-area .page button.ed-supervisory-portal-card span {
+  display: block;
+  margin-top: auto;
+  padding-top: 2px;
+  color: #246341 !important;
+  -webkit-text-fill-color: #246341 !important;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.075em;
+  line-height: 1.3;
+}
+#root .app-shell .content-area .page button.ed-supervisory-portal-card:hover {
+  border-color: #8eae9c;
+  border-left-color: #1e6340;
+  box-shadow: 0 7px 16px rgba(26, 62, 44, 0.12);
+  transform: translateY(-1px);
+}
+#root .app-shell .content-area .page button.ed-supervisory-portal-card:active {
+  transform: translateY(0);
+}
+@media (max-width: 600px) {
+  #root .app-shell .content-area .page .ed-supervisory-portal-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+    gap: 9px;
+  }
+  #root .app-shell .content-area .page button.ed-supervisory-portal-card {
+    min-height: 92px;
+    padding: 11px 12px;
+  }
+}
