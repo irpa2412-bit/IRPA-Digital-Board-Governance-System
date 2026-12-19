@@ -112,3 +112,24 @@ test("Finance approval audit captures initiator, approver, ED/delegate status an
  const audit=JSON.parse(h.audits.find(x=>String(x.url).includes("/documents/audit")).body);
  const fields=audit.fields;assert.equal(fields.initiatorUid.stringValue,"initiator");assert.equal(fields.actorUid.stringValue,"approver");
 });
+
+test("all Finance operation collections use the ED approval submission gate",async()=>{
+ const cases=[
+  ["financeJournalBatches","FINANCE_JOURNAL"],
+  ["financeTransactions","PAYMENT_VOUCHER"],
+  ["financeTransactions","EXPENSE_CLAIM"],
+  ["donorFunders","DONOR_FUNDER_CHANGE"],
+  ["grantReportingObligations","REPORTING_DEADLINE_EXCEPTION"],
+  ["financeBudgets","FINANCE_BUDGET"],
+  ["financeFunding","FUND_RELEASE"],
+  ["financeChartOfAccounts","ACCOUNTING_CONTROL_CHANGE"],
+  ["documents","CASH_RECEIPT"]
+ ];
+ for(const [collection,docType] of cases){
+  const h=harness({actor:"initiator",employees:[employee("ed","Executive Director"),employee("initiator","Finance Officer")],record:{status:"Draft",createdByUid:"initiator",initiatorUid:"initiator"},path:collection});
+  const response=await h.route(req("/api/finance/approval",{collection,recordId:"record",docType,decision:"submit"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+  const body=await response.json();assert.equal(response.status,200,collection+" / "+docType+": "+body.error);
+  assert.equal(body.status,"Pending Approval");
+  assert.ok(h.writes.some(x=>x.path===collection+"/record"&&x.fields.submittedByUid?.stringValue==="initiator"));
+ }
+});
