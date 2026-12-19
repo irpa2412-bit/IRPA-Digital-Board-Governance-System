@@ -120,3 +120,22 @@ test("active ED delegate can act for every Finance operation in the wildcard sco
   assert.equal(self.some(x=>x.uid==="delegate"),false,docType+" must reject self-approval");
  }
 });
+
+test("seven-actor authority matrix applies to every Finance approval document type",async()=>{
+ const docTypes=["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT"];
+ const rows=[row("ed","Executive Director"),row("dfa","Director Finance & Administration"),row("delegate","Finance Officer"),row("expired","Programme Officer"),row("revoked","Programme Officer"),row("board","Board Secretary"),row("unauthorised","Programme Officer")];
+ const grants=[
+  {id:"active",employeeUid:"delegate",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01"},
+  {id:"expired",employeeUid:"expired",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2026-12-01"},
+  {id:"revoked",employeeUid:"revoked",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01",revoked:true}
+ ];
+ for(const docType of docTypes){
+  const candidates=await resolve(rows,{portal:"FINANCE",docType,delegations:grants});
+  assert.ok(candidates.some(x=>x.uid==="ed"),docType+": ED must be eligible");
+  assert.ok(candidates.some(x=>x.uid==="delegate"&&x.delegated&&x.delegationId==="active"),docType+": active ED delegate must be eligible");
+  for(const uid of ["dfa","expired","revoked","board","unauthorised"])
+   assert.equal(candidates.some(x=>x.uid===uid),false,docType+": "+uid+" must not approve from office alone or invalid grant");
+  const noSelf=await resolve(rows,{portal:"FINANCE",docType,requesterId:"delegate",delegations:grants});
+  assert.equal(noSelf.some(x=>x.uid==="delegate"),false,docType+": initiator cannot self-approve");
+ }
+});
