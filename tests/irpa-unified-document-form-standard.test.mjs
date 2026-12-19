@@ -11,6 +11,9 @@ test("every controlled issuance type renders through the same letterhead, logo a
   assert.match(workspace, /fetch\("\/assets\/letterhead\.svg"/);
   assert.match(workspace, /encodeQrMatrix\(issued\.verificationUrl\)/);
   assert.match(workspace, /const drawPageStationery=target=>/);
+  assert.match(workspace, /IRPA LIVE AUTHENTICITY CHECK/);
+  assert.match(workspace, /Scan to verify/);
+  assert.match(workspace, /fields\.authorisationStatus==="APPROVED"/);
   assert.match(workspace, /drawPageStationery\(page\);y=mm\(220\)/);
   assert.match(workspace, /const amountValue=fields\.amount\?\?fields\.estimatedAmount/);
 });
