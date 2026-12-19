@@ -1,8 +1,22 @@
+// CI validation: emulator browser tests mock the authority-session endpoint.
+// CI rerun after emulator authority-session mock correction.
 import { test, expect } from "@playwright/test";
+import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
 const fixturePassword = "FixtureOnly-Password-2026!";
+
+
+async function selectFixtureAdministratorAuthority(page) {
+  const gate = page.locator(".authority-capacity-gate");
+  if (await gate.count()) {
+    await expect(gate).toBeVisible({ timeout: 45000 });
+    await gate.getByRole("radio", { name: /Administrator/ }).click();
+    await gate.getByRole("button", { name: "Enter Authorized Pathway" }).click();
+    await expect(gate).toHaveCount(0);
+  }
+}
 
 async function navigateModule(page, viewportName, module) {
   if (viewportName === "mobile") {
@@ -218,13 +232,13 @@ for (const viewport of [
         {id:"fixture-pending",title:"Unverified news lead",description:"Pending verification",url:"https://news.example/lead",source_url:"https://news.example",deadline_at:null,call_status:"open",verification_status:"Pending official-call verification"}
       ],hasMore:false,engineRuns:[],engineProvision:[]})});
     });
+    await mockAccessAuthoritySession(page);
     await page.goto("/?adminModule=Grant%20Intelligence%20%26%20Funding%20Opportunities");
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
     await page.getByRole("button", { name: "Sign In Securely" }).click();
-    // A sole-authority emulator administrator should retain the existing direct Administrator pathway;
-    // this workflow performs no data-entry writes except confirming Trial for Documents.
-    await expect(page.locator(".topbar h2")).toContainText(/Grant Intelligence.*Funding Opportunities/, { timeout: 45000 });
+    await selectFixtureAdministratorAuthority(page);
+    // This emulator-only fixture explicitly selects its registered Administrator authority.
 
     await assertPortalAndNoOverflow(page, /Grant Intelligence.*Funding Opportunities/, viewport.width);
     await expect(page.getByText("Grant Application Pipeline", { exact: false })).toHaveCount(0);
@@ -455,11 +469,13 @@ for (const viewport of [
       externalRequests.push(url.href);
       return route.abort();
     });
+    await mockAccessAuthoritySession(page);
 
     await page.goto("/?adminModule=" + encodeURIComponent("Grant Intelligence & Funding Opportunities"));
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
     await page.getByRole("button", { name: "Sign In Securely" }).click();
+    await selectFixtureAdministratorAuthority(page);
     await expect(page.locator(".topbar h2")).toContainText(/Grant Intelligence.*Funding Opportunities/, { timeout: 45000 });
 
     for (const module of APP_PORTALS) {
@@ -521,6 +537,7 @@ test("primary administrator custom claim signs in and reaches every registered p
 // Documents pathway canary UI coverage uses the actual portal entry points.
 async function signInDocumentsFixture(page) {
   await page.setViewportSize({width:1440,height:900});
+  await mockAccessAuthoritySession(page);
   await page.addInitScript(() => {
     globalThis.sessionStorage.setItem("irpaDataEnvironment","TRIAL");
     globalThis.sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
@@ -530,6 +547,7 @@ async function signInDocumentsFixture(page) {
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
   await page.getByRole("button",{name:"Sign In Securely"}).click();
+  await selectFixtureAdministratorAuthority(page);
   await expect(page.locator(".topbar h2")).toContainText("Documents",{timeout:45000});
   await expect(page.locator(".document-lifecycle-module h2")).toHaveText("Documents Workspace",{timeout:45000});
   const fieldGate=page.locator("[data-irpa-field-gate]");

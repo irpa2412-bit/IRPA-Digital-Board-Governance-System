@@ -1,3 +1,4 @@
+// CI validation: canonical Gateway deploy owns production pushes.
 // CI rerun after manual-only meeting verification regression correction.
 // CI coverage refresh for production quota safeguards.
 import test from "node:test";
@@ -172,6 +173,8 @@ test("quota incident disables non-essential scheduled Firestore consumers", () =
   assert.match(gateway, /document_pathway_v2 == 'false'/);
   assert.match(gateway, /skip-gateway-auto-deploy/);
   const legacyGateway = readWorkflow(".github/workflows/cloudflare-gateway-deploy.yml");
-  assert.match(legacyGateway, /skip-legacy-gateway-deploy/);
+  assert.match(legacyGateway, /^\s{2}workflow_dispatch:/m);
+  assert.doesNotMatch(legacyGateway, /^\s{2}push:/m);
+  assert.match(legacyGateway, /github\.event_name == 'workflow_dispatch'/);
   assert.match(gateway, /production data canary skipped/i);
 });

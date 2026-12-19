@@ -1,14 +1,7 @@
+# CI validation: legacy Gateway deploy remains manual-only.
 name: Deploy IRPA Google Drive Gateway
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "drive-gateway/src/**"
-      - "drive-gateway/wrangler.toml"
-      - "drive-gateway/package.json"
-      - "drive-gateway/package-lock.json"
-      - "config/documents-pathway-release.json"
   workflow_dispatch:
 
 concurrency:
@@ -20,7 +13,7 @@ permissions:
 
 jobs:
   deploy:
-    if: ${{ github.event_name != 'push' || !contains(github.event.head_commit.message, '[skip-legacy-gateway-deploy]') }}
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     # Deployment-record permission does not bypass the protected production environment.
     permissions:
       contents: read

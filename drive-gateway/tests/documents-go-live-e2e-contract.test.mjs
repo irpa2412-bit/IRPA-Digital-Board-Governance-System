@@ -44,7 +44,7 @@ test("production E2E waits only for production deployments triggered by changed 
  assert.match(configText,/tests\/production/);
 });
 
-test("Gateway production deploys are limited to Worker runtime/config changes",async()=>{
+test("canonical Gateway production deploy is limited to Worker runtime/config changes; legacy deploy is manual-only",async()=>{
  const standard=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-gateway-deploy.yml",import.meta.url)),"utf8");
  const noSecret=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-production-gateway-no-secret-sync.yml",import.meta.url)),"utf8");
  const e2e=await readFile(workflow,"utf8");
