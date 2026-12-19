@@ -5,7 +5,7 @@ const ACTIVE=new Set(["active","activated","registered"]);
 const BOARD="boardsecretary";
 const FORM_TYPES=new Set(["SALARY_REQUEST","SALARY_ADVANCE_REQUEST","ALLOWANCE_REQUEST","PER_DIEM_REQUEST","REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM","EMERGENCY_LOAN_REQUEST","OTHER_EMPLOYEE_PAYMENT","FUNDS_AVAILABILITY_CONFIRMATION"]);
 const date=v=>{const d=new Date(v);return Number.isNaN(d.getTime())?null:d;};
-const endDate=v=>{const raw=clean(v);return /^\\d{4}-\\d{2}-\\d{2}$/.test(raw)?new Date(raw+"T23:59:59.999Z"):date(v);};
+const endDate=v=>{const raw=clean(v);return /^\d{4}-\d{2}-\d{2}$/.test(raw)?new Date(raw+"T23:59:59.999Z"):date(v);};
 const nextRequiredStage=(stages,start=0)=>{for(let i=start;i<stages.length;i++)if(stages[i]?.mandatory!==false)return i;return -1;};
 const isActive=p=>[p?.status,p?.employmentStatus,p?.registrationStatus].some(v=>ACTIVE.has(norm(v)))&&![p?.status,p?.employmentStatus,p?.registrationStatus].some(v=>["inactive","suspended","terminated","former","archived"].includes(norm(v)));
 const currentTitle=p=>String(p?.currentAppointment?.title||p?.currentAppointment?.position||p?.institutionalDesignation||p?.position||p?.role||"");
