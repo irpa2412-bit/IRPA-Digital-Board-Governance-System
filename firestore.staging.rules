@@ -36,8 +36,18 @@ service cloud.firestore {
   function actualDeleteAllowed(){return actualDataAccessOpen()||trialDataRecord(resource.data);}
 
   function memberProfileExists(){return signedIn()&&exists(/databases/$(database)/documents/members/$(request.auth.uid));}
-  function activeMember(){return memberProfileExists()&&((get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get("status","") in ["Active","Activated"])||get(/databases/$(database)/documents/members/$(request.auth.uid)).data.get("registrationStatus","")=="Activated");}
-  function activeEmployee(){return signedIn()&&exists(/databases/$(database)/documents/employees/$(request.auth.uid))&&(get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("status","")=="Active"||get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("employmentStatus","")=="Active"||get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get("registrationStatus","")=="Activated");}
+  function activeMember(){
+    let p=/databases/$(database)/documents/members/$(request.auth.uid);
+    let present=exists(p);
+    let profile=present?get(p).data:{};
+    return signedIn()&&present&&(profile.get("status","") in ["Active","Activated"]||profile.get("registrationStatus","")=="Activated");
+  }
+  function activeEmployee(){
+    let p=/databases/$(database)/documents/employees/$(request.auth.uid);
+    let present=exists(p);
+    let profile=present?get(p).data:{};
+    return signedIn()&&present&&(profile.get("status","")=="Active"||profile.get("employmentStatus","")=="Active"||profile.get("registrationStatus","")=="Activated");
+  }
   function procurementRequester(){return activeMember()||activeEmployee();}
   function signatureProfileFieldNames(){return ["uid","email","displayName","initials","method","pathwayVersion","driveSignatureFolderId","driveSignatureFolderName","driveSignatureFolderPath","driveSignatureFolderUid","completedDocumentsFolderId","completedDocumentsFolderLink","completedDocumentsFolderPath","signaturePath","signatureUrl","signatureDriveUrl","signatureSha256","initialsPath","initialsUrl","initialsDriveUrl","initialsSha256","status","adoptionDate","updatedAt","revokedAt","revokedByUid","revokedByEmail","revocationReason"];}
   
