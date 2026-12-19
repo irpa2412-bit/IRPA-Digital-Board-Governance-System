@@ -63,3 +63,7 @@ For each source application, the remaining migration slice must:
 - verify production data compatibility without deleting historical records.
 
 Firestore rules are shared co-owned assets. This branch does not change or deploy Firestore rules. Any later rule migration requires a separate exact diff review, co-owner checks and the required owner approval after the final rules commit. Production deployment must follow green required checks, merge protection and live health verification.
+
+## Release status
+
+This PR is a foundation slice only. The central portal catalogue, category intake, source metadata, dashboard visibility and workspace layout are established here; live retirement of legacy Procurement, Finance and other application-specific approval paths is not included and must not be inferred from merging this slice.
