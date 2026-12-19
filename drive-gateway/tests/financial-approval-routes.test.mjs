@@ -133,7 +133,7 @@ test("all Finance operation collections use the ED approval submission gate",asy
   ["documents","CASH_RECEIPT"]
  ];
  for(const [collection,docType] of cases){
-  const h=harness({actor:"initiator",employees:[employee("ed","Executive Director"),employee("initiator","Finance Officer")],record:{status:"Draft",createdByUid:"initiator",initiatorUid:"initiator",...(collection==="documents"?{documentType:"CASH_RECEIPT"}:{})},path:collection});
+  const h=harness({actor:"dfa",employees:[employee("ed","Executive Director"),employee("dfa","Director Finance & Administration")],record:{status:"Draft",createdByUid:"dfa",initiatorUid:"dfa",...(collection==="documents"?{documentType:"CASH_RECEIPT"}:{})},path:collection});
   const response=await h.route(req("/api/finance/approval",{collection,recordId:"record",docType,decision:"submit"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
   const body=await response.json();assert.equal(response.status,200,collection+" / "+docType+": "+body.error);
   assert.equal(body.status,"Pending Approval");
@@ -158,4 +158,57 @@ test("expense claim tasks are classified separately from payment vouchers for de
  const h=harness({actor:"delegate",employees:[employee("ed","Executive Director"),employee("delegate","Finance Officer")],grants:[grant],collections:{financeTransactions:[expense]}});
  const response=await h.route(req("/api/finance/approval/tasks",null,"GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval/tasks");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.tasks.length,1);assert.equal(result.tasks[0].docType,"EXPENSE_CLAIM");
+});
+
+test("DFA, ED, active delegate, expired/revoked delegate, Board Secretary and unauthorised actors are checked on every Finance approval step",async()=>{
+ const cases=[
+  ["financeJournalBatches","FINANCE_JOURNAL"],
+  ["financeTransactions","PAYMENT_VOUCHER"],
+  ["financeTransactions","EXPENSE_CLAIM"],
+  ["donorFunders","DONOR_FUNDER_CHANGE"],
+  ["grantReportingObligations","REPORTING_DEADLINE_EXCEPTION"],
+  ["financeBudgets","FINANCE_BUDGET"],
+  ["financeFunding","FUND_RELEASE"],
+  ["financeCommitments","FINANCE_COMMITMENT"],
+  ["financeGrants","DONOR_FUNDER_CHANGE"],
+  ["financePeriods","ACCOUNTING_CONTROL_CHANGE"],
+  ["financeApprovals","PAYMENT_VOUCHER"],
+  ["financeReports","DONOR_FINANCIAL_REPORT"],
+  ["financeLedgerJournals","ACCOUNTING_CONTROL_CHANGE"],
+  ["financeLedgerEntries","ACCOUNTING_CONTROL_CHANGE"],
+  ["financeChartOfAccounts","ACCOUNTING_CONTROL_CHANGE"],
+  ["documents","CASH_RECEIPT"]
+ ];
+ const employees=[
+  employee("ed","Executive Director"),
+  employee("initiator","Finance Officer"),
+  employee("dfa","Director Finance & Administration"),
+  employee("delegate","Finance Officer"),
+  employee("expired","Finance Officer"),
+  employee("revoked","Finance Officer"),
+  employee("board","Board Secretary"),
+  employee("unauthorised","Programme Officer")
+ ];
+ const grants=[
+  {id:"active",employeeUid:"delegate",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:today,effectiveTo:future},
+  {id:"expired",employeeUid:"expired",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:today,effectiveTo:"2026-12-01"},
+  {id:"revoked",employeeUid:"revoked",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:today,effectiveTo:future,revoked:true}
+ ];
+ for(const [collection,docType] of cases){
+  const record={status:"Pending Approval",createdByUid:"initiator",initiatorUid:"initiator",...(collection==="documents"?{documentType:"CASH_RECEIPT"}:{})};
+  for(const actor of ["ed","delegate"]){
+   const h=harness({actor,employees,grants,record,path:collection});
+   const response=await h.route(req("/api/finance/approval",{collection,recordId:"record",docType,decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+   assert.equal(response.status,200,collection+"/"+docType+" should allow "+actor);
+  }
+  for(const actor of ["dfa","expired","revoked","board","unauthorised"]){
+   const h=harness({actor,employees,grants,record,path:collection});
+   const response=await h.route(req("/api/finance/approval",{collection,recordId:"record",docType,decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+   assert.notEqual(response.status,200,collection+"/"+docType+" must refuse "+actor);
+  }
+  const selfRecord={...record,initiatorUid:"delegate",createdByUid:"delegate"};
+  const self=harness({actor:"delegate",employees,grants,record:selfRecord,path:collection});
+  const selfResponse=await self.route(req("/api/finance/approval",{collection,recordId:"record",docType,decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+  assert.notEqual(selfResponse.status,200,collection+"/"+docType+" must block initiator self-approval");
+ }
 });
