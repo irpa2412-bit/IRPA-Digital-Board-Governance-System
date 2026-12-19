@@ -122,6 +122,13 @@ test("all Finance operation collections use the ED approval submission gate",asy
   ["grantReportingObligations","REPORTING_DEADLINE_EXCEPTION"],
   ["financeBudgets","FINANCE_BUDGET"],
   ["financeFunding","FUND_RELEASE"],
+  ["financeCommitments","FINANCE_COMMITMENT"],
+  ["financeGrants","DONOR_FUNDER_CHANGE"],
+  ["financePeriods","ACCOUNTING_CONTROL_CHANGE"],
+  ["financeApprovals","PAYMENT_VOUCHER"],
+  ["financeReports","DONOR_FINANCIAL_REPORT"],
+  ["financeLedgerJournals","ACCOUNTING_CONTROL_CHANGE"],
+  ["financeLedgerEntries","ACCOUNTING_CONTROL_CHANGE"],
   ["financeChartOfAccounts","ACCOUNTING_CONTROL_CHANGE"],
   ["documents","CASH_RECEIPT"]
  ];
