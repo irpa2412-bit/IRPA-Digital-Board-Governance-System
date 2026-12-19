@@ -4,7 +4,7 @@ import React,{useEffect,useMemo,useState}from"react";
 import * as XLSX from "xlsx";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES,IRPA_INVOICE_SIGNATORY_ROLES,IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES,IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt,listDocumentAuthorisers,createDocumentAuthorisationRequest,getDocumentAuthorisationRequest,listDocumentAuthorisationTasks,decideDocumentAuthorisationRequest} from "../firebase/documentLifecycle";
+import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt,listDocumentAuthorisers,createDocumentAuthorisationRequest,getDocumentAuthorisationRequest,listDocumentAuthorisationTasks,listMyDocumentAuthorisationRequests,decideDocumentAuthorisationRequest} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 import {filterInitiatorDocumentEntries,mergeInitiatorDocumentEntries} from "./initiatorDocumentAccess.mjs";
 
@@ -194,6 +194,21 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
  const [moduleEnabled,setModuleEnabled]=useState(false);
  const [environmentDeclared,setEnvironmentDeclared]=useState(()=>{try{return ["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment"))}catch{return false}});
+ useEffect(()=>{
+  if(!moduleEnabled||!environmentDeclared||!requiresAuthorisation||!type)return;
+  let active=true;
+  listMyDocumentAuthorisationRequests().then(result=>{
+   if(!active)return;
+   const latest=(result.requests||[]).filter(item=>item.type===type&&["REQUESTED","ASSIGNED","APPROVED","REJECTED"].includes(String(item.status||"").toUpperCase())).sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")))[0]||null;
+   setGovernanceRequest(latest);
+   if(latest){
+    const restored=Object.fromEntries((spec?.fields||[]).map(key=>[key,latest.details?.[key]??""]));
+    setValues(current=>({...current,...restored}));
+    if(latest.assigneeUid)setAuthorisingOfficerUid(latest.assigneeUid);
+   }
+  }).catch(err=>{if(active)setError(err?.message||"Your document authorisation status could not be restored.");});
+  return()=>{active=false;};
+ },[moduleEnabled,environmentDeclared,type,requiresAuthorisation]);
  useEffect(()=>{const sync=()=>{try{setEnvironmentDeclared(["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment")))}catch{setEnvironmentDeclared(false)}};window.addEventListener("irpa:data-environment-changed",sync);window.addEventListener("irpa:data-environment-left",sync);return()=>{window.removeEventListener("irpa:data-environment-changed",sync);window.removeEventListener("irpa:data-environment-left",sync)}},[]);
  useEffect(()=>{
   let active=true;

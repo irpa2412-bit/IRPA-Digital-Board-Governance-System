@@ -1,7 +1,7 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
-import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType, purchaseOrderReleaseAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentReadRolesForType, purchaseOrderReleaseAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
-import { assertDocumentIssueAllowed, markDocumentRequestIssued } from "./documentGovernance.mjs";
+import { assertDocumentIssueAllowed, markDocumentRequestIssued, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
 import { canInitiate } from "./employeeRegisterApproverResolver.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -240,6 +240,7 @@ export function createDocumentLifecycleRouter(deps) {
     }
     const claims=await deps.authenticateFirebaseRequest(request,env);
     const identity=await getIdentity(deps,env,claims);
+    const profileLabel=identity.authorityRole||identity.roles?.[0]||identity.actorType||"Active IRPA identity";
     let lastVerifiedAuthority=null;
     const requireDocumentAuthority=async(expectedRole,action,type)=>{
       if(typeof deps.verifyDocumentAuthority!=="function")return deps.json({ok:false,error:"Document authority verification is not configured.",code:"DOCUMENT_AUTHORITY_UNAVAILABLE"},503,deps.corsHeaders(request));
@@ -265,17 +266,17 @@ export function createDocumentLifecycleRouter(deps) {
       const legacyAuthority=type==="PURCHASE_ORDER"?purchaseOrderReleaseAllowed(identity,authoritySession):documentIssueAllowed(identity,authoritySession,type);
       const initiatorAuthority=legacyAuthority?{allowed:false}:await canInitiate({portal,docType:type,employeeId:identity.uid,deps:{getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,getFirestoreDocumentsByField:deps.getFirestoreDocumentsByField,firestoreDocumentToPlain:deps.firestoreDocumentToPlain},env});
       if(!legacyAuthority&&!initiatorAuthority.allowed){
-        return deps.json({ok:false,error:"The selected access authority or ED-granted Initiator authority does not permit issuing this document type.",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
+        return deps.json({ok:false,error:"DOCUMENT_ISSUE_FORBIDDEN: "+profileLabel+" profile "+identity.uid+" has no selected access authority, active issue authority, or ED-issued Initiator grant for "+type+".",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       }
       if(type==="DOCUMENT_REGISTER"||spec.registration===false)return deps.json({ok:false,error:"The Document Register is a read-only register, not an issuable document type.",code:"DOCUMENT_REGISTER_NOT_ISSUABLE"},400,deps.corsHeaders(request));
       let governanceRequest=null;
-      if(env.DOCUMENT_GOVERNANCE_ENFORCED==="true"&&["tier1","tier2"].includes(IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type])&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)){
+      if(documentGovernanceRequiredForIssue(env,type,initiatorAuthority)){
         const requestId=clean(data.requestId);
-        if(!requestId)return deps.json({ok:false,error:"A separately approved document request is required before Tier 1 or Tier 2 issue.",code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},409,deps.corsHeaders(request));
+        if(!requestId)return deps.json({ok:false,error:"DOCUMENT_REQUEST_APPROVAL_REQUIRED: "+profileLabel+" profile "+identity.uid+" must have an approved Tier 1 or Tier 2 request before issue.",code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},409,deps.corsHeaders(request));
         const governanceStore=createCloudflareGovernanceStore(env);
         governanceRequest=await governanceStore.get("documentGovernanceRequests",requestId);
-        if(!governanceRequest||governanceRequest.requesterUid!==identity.uid)return deps.json({ok:false,error:"The approved request does not belong to the issuing requester.",code:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED"},403,deps.corsHeaders(request));
-        try{assertDocumentIssueAllowed(type,governanceRequest);}catch(error){return deps.json({ok:false,error:error.message,code:error.code||"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},Number(error.status)||409,deps.corsHeaders(request));}
+        if(!governanceRequest||governanceRequest.requesterUid!==identity.uid)return deps.json({ok:false,error:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED: "+profileLabel+" profile "+identity.uid+" may issue only its own approved request.",code:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED"},403,deps.corsHeaders(request));
+        try{assertDocumentIssueAllowed(type,governanceRequest);}catch(error){const code=error.code||"DOCUMENT_REQUEST_APPROVAL_REQUIRED";return deps.json({ok:false,error:code+": "+profileLabel+" profile "+identity.uid+": "+error.message,code},Number(error.status)||409,deps.corsHeaders(request));}
       }
 
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
@@ -297,7 +298,7 @@ export function createDocumentLifecycleRouter(deps) {
           const approvedValue=governanceRequest.details?.[key];
           const submittedValue=fields[key];
           const normalise=value=>Array.isArray(value)?value.map(item=>String(item).trim()).join("\\n"):String(value??"").trim();
-          if(normalise(approvedValue)!==normalise(submittedValue))return deps.json({ok:false,error:"The submitted document fields differ from the authorisation request. Create a new request for changed details.",code:"DOCUMENT_REQUEST_DETAILS_MISMATCH"},409,deps.corsHeaders(request));
+          if(normalise(approvedValue)!==normalise(submittedValue))return deps.json({ok:false,error:"DOCUMENT_REQUEST_DETAILS_MISMATCH: "+profileLabel+" profile "+identity.uid+" submitted fields differ from the approved request. Create a new request for changed details.",code:"DOCUMENT_REQUEST_DETAILS_MISMATCH"},409,deps.corsHeaders(request));
         }
       }
       if(initiatorAuthority.allowed){fields.initiatorUid=identity.uid;fields.initiatorGrantId=initiatorAuthority.grantId||null;fields.initiatorRuleVersion=initiatorAuthority.ruleVersion;fields.initiatorDocType=type;fields.initiatorPortal=portal;fields.initiatorAuthorizedAt=nowIso();}
@@ -305,7 +306,7 @@ export function createDocumentLifecycleRouter(deps) {
         const authorityRole=clean(authoritySession?.authorityRole);
         const authorityDenied=await requireDocumentAuthority(authorityRole,"ISSUE",type);
         if(authorityDenied)return authorityDenied;
-        if(!lastVerifiedAuthority?.verified)return deps.json({ok:false,error:"A verified director authority signature is required.",code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"},403,deps.corsHeaders(request));
+        if(!lastVerifiedAuthority?.verified)return deps.json({ok:false,error:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED: "+profileLabel+" profile "+identity.uid+" must provide a verified director authority signature.",code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"},403,deps.corsHeaders(request));
         fields.issuerUid=identity.uid;
         fields.issuerAuthorityRole=authorityRole;
         fields.issuerSignatureVerified=true;
@@ -373,7 +374,7 @@ export function createDocumentLifecycleRouter(deps) {
       // verified access-authority session. Apply upload-format/classification
       // controls without manufacturing Finance/Procurement roles for the caller.
       const policy=canUpload(identity,{classification,documentType:"Administrative",archiveCategory:"Administrative Documents",contentType:"application/pdf"});
-      if(!policy.allowed)return deps.json({ok:false,error:policy.reason,code:policy.code||"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
+      if(!policy.allowed){const code=policy.code||"DOCUMENT_ISSUE_FORBIDDEN";return deps.json({ok:false,error:code+": "+profileLabel+" profile "+identity.uid+": "+policy.reason,code},403,deps.corsHeaders(request));}
       if(typeof deps.issueIrpaDocument!=="function")return deps.json({ok:false,error:"Atomic IRPA document issuance is not configured."},503,deps.corsHeaders(request));
       fields.currency=currency;
       fields.classification=classification;
@@ -390,7 +391,7 @@ export function createDocumentLifecycleRouter(deps) {
       const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null,fixtureDocumentId:fixtureDocumentId||undefined});
       if(governanceRequest){
         const governanceStore=createCloudflareGovernanceStore(env);
-        const updated=markDocumentRequestIssued(governanceRequest,{actor:{uid:identity.uid,authorityRole:identity.authorityRole||"Executive Director"},documentId:issued.documentId,reference:issued.reference});
+        const updated=markDocumentRequestIssued(governanceRequest,{actor:{uid:identity.uid,authorityRole:identity.authorityRole||identity.roles?.[0]||identity.actorType||"Active IRPA identity"},documentId:issued.documentId,reference:issued.reference});
         const {id,_v,...patch}=updated;
         await governanceStore.update("documentGovernanceRequests",id,patch);
         const event=updated.audit.at(-1);
