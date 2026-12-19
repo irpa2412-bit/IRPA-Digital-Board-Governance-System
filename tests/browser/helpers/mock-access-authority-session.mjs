@@ -8,7 +8,7 @@ const FIXTURE_AUTHORITIES = {
 };
 
 function authenticatedClaims(headers) {
-  const token = String(headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  const token = String(headers.authorization || "").replace(/^Bearer\s+/i, "");
   const encoded = token.split(".")[1] || "";
   try { return JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")); }
   catch { return {}; }
