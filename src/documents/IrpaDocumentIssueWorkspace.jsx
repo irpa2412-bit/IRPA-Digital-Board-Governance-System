@@ -40,7 +40,7 @@ const initialFields=spec=>Object.fromEntries(spec.fields.map(key=>[key,key==="cu
 function financeWorksheetRows({spec,fields,issued}){
  const rows=[["IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",""],[spec.label.toUpperCase(),""],["Reference",issued.reference],["Date issued",new Date(issued.issuedAt||Date.now()).toLocaleDateString("en-GB")],["NGO Registration No.",IRPA_REGISTRATION_NUMBER],["TIN",IRPA_TIN],["PARTICULARS","DETAILS"]];
  for(const key of spec.fields){const value=fields[key]??"";rows.push([spec.code==="INV"&&key==="amount"?"Agreed funding claim amount":fieldLabel(key),Array.isArray(value)?value.join(", "):String(value)]);}
- if(fields.amount!==undefined)rows.push(["Amount in words",amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase())]);
+ const amountValue=fields.amount??fields.estimatedAmount;if(amountValue!==undefined&&amountValue!=="")rows.push(["Amount in words",amountInWords(Number(amountValue),String(fields.currency||"TZS").toUpperCase())]);
  if(spec.code==="INV"){
   const currency=String(fields.currency||"TZS").toUpperCase(),account=IRPA_BANK_PARTICULARS.accounts[currency];if(!account)throw new Error("No IRPA receiving account is configured for "+currency+".");
   rows.push(["PAYMENT DETAILS",""],["Beneficiary",IRPA_BANK_PARTICULARS.beneficiary],["Bank",IRPA_BANK_PARTICULARS.bankName],["Branch",IRPA_BANK_PARTICULARS.branch],["Branch address",IRPA_BANK_PARTICULARS.branchAddress],["Bank address",IRPA_BANK_PARTICULARS.bankAddress],[currency+" account",account],["SWIFT/BIC",IRPA_BANK_PARTICULARS.swift],["Payment reference",IRPA_BANK_PARTICULARS.paymentReference]);
