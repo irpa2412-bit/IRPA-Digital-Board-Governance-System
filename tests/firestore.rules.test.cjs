@@ -1035,6 +1035,50 @@ test("DFA may create draft journals but all approval transitions require the aud
   await assertFails(unauthorised.doc("financeChartOfAccounts/dfa-account").get());
 });
 
+test("Finance funding, commitments and grants deny unauthorised and direct DFA approval updates while permitting ED Worker Admin SDK decisions", async () => {
+  const cases = [
+    { collection: "financeFunding", id: "funding-worker-gate" },
+    { collection: "financeCommitments", id: "commitment-worker-gate" },
+    { collection: "financeGrants", id: "grant-worker-gate" }
+  ];
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await db.doc("members/dfa-finance-gate").set({
+      uid: "dfa-finance-gate", status: "Active",
+      department: "Finance & Administration", unit: "Finance Unit",
+      role: "Director Finance and Administration"
+    });
+    for (const item of cases) {
+      await db.doc(item.collection + "/" + item.id).set({
+        recordOrigin: "PRODUCTION", status: "Draft", approvalStatus: "Draft",
+        workflowStage: "Draft", createdByUid: "dfa-finance-gate", initiatorUid: "dfa-finance-gate"
+      });
+    }
+  });
+  const unauthorised = testEnv.authenticatedContext("unassigned-finance-user").firestore();
+  const dfa = testEnv.authenticatedContext("dfa-finance-gate").firestore();
+  for (const item of cases) {
+    const path = item.collection + "/" + item.id;
+    await assertFails(unauthorised.doc(path).update({ description: "Unauthorised change" }));
+    await assertFails(dfa.doc(path).update({
+      status: "Approved", approvalStatus: "Approved", workflowStage: "Approved",
+      approvedByUid: "dfa-finance-gate"
+    }));
+    // The Finance Worker uses Admin SDK after ED/delegation and SoD checks.
+    // Disabled rules model that privileged server write, not a client grant.
+    await testEnv.withSecurityRulesDisabled(async context => {
+      const db = context.firestore();
+      await db.doc(path).update({
+        status: "Approved", approvalStatus: "Approved", workflowStage: "Approved",
+        approvedByUid: "ed-worker", approvalRoute: "/api/finance/approval"
+      });
+      const saved = await db.doc(path).get();
+      assert.equal(saved.data().status, "Approved", item.collection + " ED Worker status");
+      assert.equal(saved.data().approvedByUid, "ed-worker", item.collection + " ED Worker identity");
+      assert.equal(saved.data().approvalRoute, "/api/finance/approval", item.collection + " route marker");
+    });
+  }
+});
 test("Finance approvals across all registers are blocked for direct Firestore clients", async () => {
   await testEnv.withSecurityRulesDisabled(async context => {
     const db=context.firestore();

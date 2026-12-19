@@ -25,10 +25,18 @@ test("Finance approval is performed by the Worker resolver and records grant and
  const response=await h.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"PAYMENT_VOUCHER",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.grantId,"grant-a");assert.equal(result.approverUid,"approver");assert.ok(h.writes.some(x=>x.fields.lastApproverRuleVersion?.stringValue));
 });
-test("Executive Director decides Finance management item despite another assigned approver",async()=>{
- const h=harness({actor:"ed",employees:[employee("ed","Executive Director"),employee("approver","Director Finance & Administration")],grants:[approverGrant],record:{status:"Pending Approval",createdByUid:"requester",assignedApproverUid:"approver"}});
+test("Executive Director decisions record the acting ED UID in the Finance audit",async()=>{
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director"),employee("approver","Director Finance & Administration")],grants:[approverGrant],record:{status:"Pending Approval",createdByUid:"requester",initiatorUid:"requester",assignedApproverUid:"approver"}});
  const response=await h.route(req("/api/finance/approval",{collection:"financeTransactions",recordId:"record",docType:"PAYMENT_VOUCHER",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.approverUid,"ed");
+ const write=h.writes.find(x=>x.path==="financeTransactions/record");
+ assert.equal(write.fields.lastApproverEdUid.stringValue,"ed");
+ const audit=JSON.parse(h.audits.find(x=>String(x.url).includes("/documents/audit")).body).fields;
+ assert.equal(audit.actorUid.stringValue,"ed");
+ assert.equal(audit.approverUid.stringValue,"ed");
+ assert.equal(audit.authorityRole.stringValue,"Executive Director");
+ assert.equal(audit.delegated.booleanValue,false);
+ assert.equal(audit.edUid.stringValue,"ed");
 });
 test("Finance initiator cannot approve their own record",async()=>{
  const h=harness({actor:"initiator",employees:[employee("ed","Executive Director"),employee("initiator","Director Finance & Administration")],grants:[{...approverGrant,employeeUid:"initiator"}],record:{status:"Pending Approval",createdByUid:"initiator"}});
@@ -110,7 +118,8 @@ test("Finance approval audit captures initiator, approver, ED/delegate status an
  const response=await h.route(req("/api/finance/approval",{collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
  const result=await response.json();assert.equal(response.status,200);assert.equal(result.initiatorUid,"initiator");
  const audit=JSON.parse(h.audits.find(x=>String(x.url).includes("/documents/audit")).body);
- const fields=audit.fields;assert.equal(fields.initiatorUid.stringValue,"initiator");assert.equal(fields.actorUid.stringValue,"approver");assert.equal(fields.approverUid.stringValue,"approver");assert.equal(fields.authorityRole.stringValue,"ED Delegate");assert.equal(fields.delegated.booleanValue,true);assert.equal(fields.delegationId.stringValue,"grant-a");
+ const fields=audit.fields;assert.equal(fields.initiatorUid.stringValue,"initiator");assert.equal(fields.actorUid.stringValue,"approver");assert.equal(fields.approverUid.stringValue,"approver");assert.equal(fields.authorityRole.stringValue,"ED Delegate");assert.equal(fields.delegated.booleanValue,true);assert.equal(fields.edUid.stringValue,"ed");assert.equal(fields.delegationId.stringValue,"grant-a");
+ assert.equal(h.writes.find(x=>x.path==="financeJournalBatches/record").fields.lastApproverEdUid.stringValue,"ed");
 });
 
 test("all Finance operation collections use the ED approval submission gate",async()=>{
@@ -129,22 +138,37 @@ test("all Finance operation collections use the ED approval submission gate",asy
   ["financeReports","DONOR_FINANCIAL_REPORT"],
   ["financeLedgerJournals","ACCOUNTING_CONTROL_CHANGE"],
   ["financeLedgerEntries","ACCOUNTING_CONTROL_CHANGE"],
-  ["financeChartOfAccounts","ACCOUNTING_CONTROL_CHANGE"],
-  ["documents","CASH_RECEIPT"]
+  ["financeChartOfAccounts","ACCOUNTING_CONTROL_CHANGE"]
  ];
  for(const [collection,docType] of cases){
   const h=harness({actor:"dfa",employees:[employee("ed","Executive Director"),employee("dfa","Director Finance & Administration")],record:{status:"Draft",createdByUid:"dfa",initiatorUid:"dfa",...(collection==="documents"?{documentType:"CASH_RECEIPT"}:{})},path:collection});
   const response=await h.route(req("/api/finance/approval",{collection,recordId:"record",docType,decision:"submit"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
   const body=await response.json();assert.equal(response.status,200,collection+" / "+docType+": "+body.error);
   assert.equal(body.status,"Pending Approval");
-  assert.ok(h.writes.some(x=>x.path===collection+"/record"&&x.fields.submittedByUid?.stringValue==="initiator"));
+  assert.ok(h.writes.some(x=>x.path===collection+"/record"&&x.fields.submittedByUid?.stringValue==="dfa"));
  }
 });
 
-test("Finance approval endpoint cannot act on arbitrary documents outside Cash Receipt type",async()=>{
- const h=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Approval",createdByUid:"initiator",initiatorUid:"initiator",documentType:"GENERAL"},path:"documents"});
+test("DFA cannot submit a Finance item whose recorded initiator is a different employee", async () => {
+ const h=harness({
+  actor:"dfa",
+  employees:[employee("ed","Executive Director"),employee("dfa","Director Finance & Administration")],
+  record:{status:"Draft",createdByUid:"original-initiator",initiatorUid:"original-initiator"},
+  path:"financeJournalBatches"
+ });
+ const response=await h.route(req("/api/finance/approval",{
+  collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"submit"
+ }),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ const result=await response.json();
+ assert.equal(response.status,403);
+ assert.equal(result.code,"FINANCE_INITIATOR_REQUIRED");
+ assert.equal(h.writes.some(x=>x.path==="financeJournalBatches/record"&&x.fields.submittedByUid),false);
+});
+test("Finance approval route rejects Cash Receipt records so they remain on the Document Governance path",async()=>{
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Approval",createdByUid:"initiator",initiatorUid:"initiator",documentType:"CASH_RECEIPT"},path:"documents"});
  const response=await h.route(req("/api/finance/approval",{collection:"documents",recordId:"record",docType:"CASH_RECEIPT",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
- assert.equal(response.status,400);assert.equal((await response.json()).code,"CASH_RECEIPT_TYPE_REQUIRED");
+ const result=await response.json();
+ assert.equal(response.status,400);assert.equal(result.error,"Unsupported Finance approval operation.");assert.equal(h.writes.length,0);
 });
 
 test("legacy journal with only submittedByUid retains initiator attribution",async()=>{
@@ -196,6 +220,17 @@ test("DFA, ED, active delegate, expired/revoked delegate, Board Secretary and un
  ];
  for(const [collection,docType] of cases){
   const record={status:"Pending Approval",createdByUid:"initiator",initiatorUid:"initiator",...(collection==="documents"?{documentType:"CASH_RECEIPT"}:{})};
+  if(collection==="documents"){
+   for(const actor of ["ed","delegate"]){
+    const h=harness({actor,employees,grants,record,path:collection});
+    const response=await h.route(req("/api/finance/approval",{collection,recordId:"record",docType,decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+    const result=await response.json();
+    assert.equal(response.status,400,"Cash Receipt must be rejected by the Finance route for "+actor);
+    assert.equal(result.error,"Unsupported Finance approval operation.");
+    assert.equal(h.writes.length,0);
+   }
+   continue;
+  }
   for(const actor of ["ed","delegate"]){
    const h=harness({actor,employees,grants,record,path:collection});
    const response=await h.route(req("/api/finance/approval",{collection,recordId:"record",docType,decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");

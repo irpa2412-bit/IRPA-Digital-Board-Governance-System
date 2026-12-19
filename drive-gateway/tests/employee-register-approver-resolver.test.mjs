@@ -64,6 +64,44 @@ test("delegation scope restricts Purchase Order approver eligibility",async()=>{
  const invoice=await resolve([row("ed","Executive Director"),row("delegate","Director Human Resources")],{portal:"PROCUREMENT",docType:"INVOICE",delegations:[delegation]});
  assert.equal(invoice[0].uid,"delegate");
 });
+test("Finance journal, payment, expense, donor/funder and budget delegates require exact document-type scope", async () => {
+  const rows = [row("ed", "Executive Director"), row("delegate", "Director Human Resources")];
+  const scopedTypes = ["FINANCE_JOURNAL", "PAYMENT_VOUCHER", "EXPENSE_CLAIM", "DONOR_FUNDER_CHANGE", "FINANCE_BUDGET"];
+  for (const docType of scopedTypes) {
+    const grant = {
+      id: "scope-" + docType.toLowerCase(), employeeUid: "delegate", edUid: "ed",
+      grantType: "APPROVER", status: "ACTIVE", portal: "FINANCE", docTypes: [docType],
+      appointmentTitle: "Director Human Resources", effectiveFrom: "2025-01-01", effectiveTo: "2027-01-01"
+    };
+    const exact = await resolve(rows, { portal: "FINANCE", docType, delegations: [grant] });
+    assert.ok(exact.some(item => item.uid === "delegate"), docType + " must allow its in-scope ED delegate");
+    const wrongScope = await resolve(rows, {
+      portal: "FINANCE", docType,
+      delegations: [{ ...grant, docTypes: [scopedTypes.find(other => other !== docType)] }]
+    });
+    assert.equal(wrongScope.some(item => item.uid === "delegate"), false, docType + " must reject an out-of-scope grant");
+  }
+});
+
+test("Purchase Order eligibility requires a scoped appointment or a valid explicit PO delegation", async () => {
+  const rows = [row("ed", "Executive Director"), row("hr", "Director Human Resources"), row("oversight", "Director Internal Oversight")];
+  const appointmentScoped = await resolve(rows, { portal: "PROCUREMENT", docType: "PURCHASE_ORDER", delegations: [] });
+  assert.equal(appointmentScoped.some(item => item.uid === "hr"), false, "generic director status must not bypass PO appointment scope");
+  assert.equal(appointmentScoped.some(item => item.uid === "oversight"), true, "scoped Internal Oversight appointment remains eligible");
+  const validGrant = {
+    id: "po-hr-delegate", employeeUid: "hr", edUid: "ed", grantType: "APPROVER",
+    status: "ACTIVE", portal: "PROCUREMENT", docTypes: ["PURCHASE_ORDER"],
+    appointmentTitle: "Director Human Resources", effectiveFrom: "2025-01-01",
+    effectiveTo: "2027-01-01", allowPurchaseOrder: true
+  };
+  const delegated = await resolve(rows, { portal: "PROCUREMENT", docType: "PURCHASE_ORDER", delegations: [validGrant] });
+  assert.equal(delegated.some(item => item.uid === "hr" && item.delegated && item.delegationId === "po-hr-delegate"), true);
+  const outOfScope = await resolve(rows, {
+    portal: "PROCUREMENT", docType: "PURCHASE_ORDER",
+    delegations: [{ ...validGrant, docTypes: ["INVOICE"] }]
+  });
+  assert.equal(outOfScope.some(item => item.uid === "hr"), false, "an invoice-only grant must not authorise a Purchase Order");
+});
 test("SoD blocks procurement initiator from approving payment and same PO approver twice",async()=>{
  const person=row("proc","Director Finance & Administration");
  const finance=await resolve([row("ed","Executive Director"),person],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",context:{procurementInitiatorUid:"proc"}});assert.equal(finance.some(item=>item.uid==="proc"),false);
