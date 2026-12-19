@@ -60,16 +60,16 @@ test("the signing view keeps server-side visibility filtering for later signers"
   assert.match(gatewayPortal, /const fields=opened\.fields\|\|\[\]/);
 });
 
-test("signature confirmation palette is a fixed bottom sheet and closes only after explicit action", () => {
-  assert.match(pad, /position:"fixed"/);
-  assert.match(pad, /bottom:0/);
-  assert.match(pad, /zIndex:1000/);
-  assert.match(pad, /maxHeight:"70vh"/);
+test("signature confirmation palette is a modal with backdrop and explicit Confirm or Cancel", () => {
+  assert.match(pad, /position:"fixed",inset:0,zIndex:1000/);
+  assert.match(pad, /role="dialog" aria-modal="true"/);
+  assert.match(pad, /background:"rgba\(15,23,42,\.55\)"/);
+  assert.match(pad, /maxHeight:"min\(82vh,760px\)"/);
   assert.match(pad, /overflowY:"auto"/);
-  assert.match(pad, /paddingBottom:"env\(safe-area-inset-bottom\)"/);
-  assert.match(pad, /aria-modal="false"/);
+  assert.doesNotMatch(pad, /bottom:0|maxHeight:"70vh"|aria-modal="false"/);
   assert.match(pad, /Nothing is applied until you tap Confirm/);
   assert.match(pad, /onClick=\{onCancel\}/, "Cancel must discard the unconfirmed signature");
+  assert.match(pad, /onMouseDown=\{event=>\{if\(event\.target===event\.currentTarget\)onCancel\?\.\(\);\}\}/, "backdrop click must cancel without obscuring controls");
   assert.ok(pad.includes("async function confirm()") && pad.includes("await onConfirm(specimen.dataUrl,field)"), "Trimmed Draw, Type and saved-signature specimens are applied only by explicit Confirm");
   assert.match(platform, /height:"auto"/, "the PDF canvas must retain responsive automatic height sizing");
   assert.match(platform, /zIndex:5/);

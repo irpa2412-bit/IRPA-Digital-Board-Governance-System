@@ -103,6 +103,13 @@ test("three sequential email-link signers complete one document independently, i
       declarations: { name: ["Signer One", "Signer Two", "Signer Three"][index] }
     });
     signingResults.push(result);
+    if (index === 0) {
+      await assert.rejects(
+        () => revokeInvitation(ctx, { uid: "owner-uid", email: "owner@example.test", name: "Document Owner", isAdmin: false }, created.envelopeId, "S1"),
+        /used signing link cannot be revoked/i,
+        "the owner must receive the Gateway's explicit refusal after a signer has submitted while later signers remain"
+      );
+    }
     if (index < 2) {
       assert.equal(result.status, "InProgress");
       assert.equal(result.completed, false);
