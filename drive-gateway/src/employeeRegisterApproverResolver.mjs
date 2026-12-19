@@ -98,7 +98,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       row.trialData !== true && row.isTrial !== true)
     .map(row => [String(row.uid),row])).values()];
   const currentExecutiveDirectorUids = rows.filter(row => active(row) && appointmentOf(row).current && norm(appointmentOf(row).title) === "executivedirector").map(row => String(row.uid));
-  delegations = delegations.filter(item => !item.edUid || currentExecutiveDirectorUids.includes(String(item.edUid)));
+  delegations = delegations.filter(item => item.edUid && currentExecutiveDirectorUids.includes(String(item.edUid)));
   const resolved = [];
   for (const row of rows) {
     const appointment = appointmentOf(row);
