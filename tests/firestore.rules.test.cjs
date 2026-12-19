@@ -1123,6 +1123,7 @@ test("central procurement authorization accepts only a current ED-delegated auth
  const now=new Date(),start=new Date(now.getTime()-86400000),end=new Date(now.getTime()+86400000*30);
  await testEnv.withSecurityRulesDisabled(async context=>{
   const db=context.firestore();
+  await db.doc("members/member-user").set({uid:"member-user",status:"Active",role:"Member"});
   await db.doc("employees/reviewer-user").set({uid:"reviewer-user",status:"Active",employmentStatus:"Active",role:"Director Internal Oversight"});
   await db.doc("employees/delegate-user").set({uid:"delegate-user",status:"Active",employmentStatus:"Active",role:"Employee"});
   await db.doc("employees/ed-user").set({uid:"ed-user",status:"Active",employmentStatus:"Active",role:"Executive Director"});
