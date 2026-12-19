@@ -10,6 +10,7 @@ import{getAccessAuthoritySession}from"../firebase/data";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/personnelArchiveStorage";
 import{DEFAULT_STAMP_INK,recolorStampPixels}from"../../shared/stampInk.mjs";
+import StaffFormWorkflowSettings from "../components/StaffFormWorkflowSettings";
 
 const EMPLOYEE_DOCS=["Application","Curriculum Vitae","Academic / Professional Qualifications","Shortlisting Assessment","Interview Results","Selection Justification","Appointment Approval","Appointment Letter","Signed Employment Contract","Performance Appraisal","Leave Record","Disciplinary Record","Official Correspondence","Training / Professional Development","Resignation / Termination","Handover / Clearance","Other Employment Record"];
 const BOARD_DOCS=["Nomination / Appointment","Acceptance of Appointment","Professional Profile / CV","Qualifications","Board Tenure / Renewal","Conflict-of-Interest Declaration","Confidentiality Undertaking","Board Induction / Orientation","Attendance / Participation","Resignation / Replacement","Other Board Record"];
@@ -328,6 +329,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    {stampPreview&&<div style={{marginTop:14}}><img src={stampPreview} alt="Stored Executive Director stamp" style={{display:"block",maxWidth:260,maxHeight:160,objectFit:"contain",border:"1px solid var(--border-color, #ccc)",padding:8,borderRadius:8}}/></div>}
    {stampError&&<div className="error-message action-feedback" role="alert">{stampError}</div>}{stampMessage&&<div className="success-message action-feedback" role="status">{stampMessage}</div>}
   </div>}
+  {isExecutive&&approverAuthorisationVerified&&<StaffFormWorkflowSettings/>}
   {isExecutive&&stampSessionVerified&&approverAuthorisationVerified&&<section className="panel" aria-labelledby="approver-authorisation-heading" style={{minWidth:0,overflowWrap:"anywhere"}}>
    <div className="panel-header"><div><h2 id="approver-authorisation-heading">Approver Authorisation</h2><span>Executive Director-controlled delegations sourced from the Employee Register. Eligibility is rechecked by the Gateway on every request.</span></div></div>
    <h3>Delegation powers catalogue</h3>
