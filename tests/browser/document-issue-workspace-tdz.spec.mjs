@@ -158,7 +158,8 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Currency").selectOption("USD");
   await field("Agreed Funding Tranche / Milestone").fill("Fixture milestone");
   await field("Payment Due Date").fill("2027-01-15");
-  await form.getByRole("button", { name: "Submit for authorisation" }).click();
+  await form.getByRole("button", { name: "Review complete form" }).click();
+  await page.getByRole("button", { name: "Submit for authorisation" }).click();
   await expect(page.getByText(/ASSIGNED/)).toBeVisible();
   await form.getByRole("button", { name: "Refresh authorisation status" }).click();
   await expect(page.getByText("Authorisation status refreshed: APPROVED.", { exact: true })).toBeVisible();
