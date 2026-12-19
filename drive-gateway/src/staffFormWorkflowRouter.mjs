@@ -106,7 +106,7 @@ export function createStaffFormWorkflowRouter(deps){
     const merged=[...new Map([...own,...assigned].map(x=>{const p=firestoreDocumentToPlain(x);const id=String(p?.id||x?.name?.split("/").pop()||p?.reference||p?.requestId||"");return [id,{...p,id}]})).values()].filter(x=>x.id);
     return json({ok:true,requests:merged},200,headers);
    }
-   const resubmitMatch=pathname.match(/^\\/api\\/staff-form-workflow\\/requests\\/([A-Za-z0-9_-]+)\\/resubmit$/);
+   const resubmitMatch=pathname.match(/^\/api\/staff-form-workflow\/requests\/([A-Za-z0-9_-]+)\/resubmit$/);
    if(resubmitMatch&&request.method==="POST"){
     const id=resubmitMatch[1],record=await get(env,who.token,"staffFormWorkflowRequests",id);
     if(!record)fail(404,"REQUEST_NOT_FOUND","Staff form request not found.");
