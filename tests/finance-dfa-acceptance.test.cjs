@@ -115,3 +115,39 @@ test("Finance CI requires an exact Finance-only exception in the shared Meeting 
     "tests/firestore.rules.test.cjs",
   ]) assert.ok(meetingFixtureIsolationGuard.includes(JSON.stringify(path)), "Finance exception must retain exact path: " + path);
 });
+
+
+test("Authorization portal is open to all signed-in users while Finance inbox content remains worker-scoped", () => {
+  const portal = read("src/pages/AuthorizationApprovals.jsx");
+  const dashboard = read("src/pages/FinancePortfolio.jsx");
+  const worker = read("drive-gateway/src/financialApprovalRoutes.mjs");
+  assert.match(portal, /<FinancePortfolio profile=\{profile\} employee=\{employee\} isAdmin=\{isAdmin\} view="approvals"\/>/);
+  assert.doesNotMatch(portal, /financePortalAccess&&<FinancePortfolio/);
+  assert.match(dashboard, /if\(view==="approvals"\)return/);
+  assert.match(dashboard, /getFinanceApprovalTasks\(\)/);
+  assert.match(worker, /candidates\.some\(x=>x\.uid===uid\)/);
+  assert.match(worker, /resolveApprovers\(\{portal:"FINANCE"/);
+});
+
+test("Finance accounting administration UI is limited to Finance operators rather than every portal visitor or approver", () => {
+  const finance = read("src/pages/FinancePortfolio.jsx");
+  assert.match(finance, /financeAdministrationAccess=financeStaff\\|\\|roleCandidates\\.some/);
+  assert.match(finance, /!isAdmin&&!viewerOnly&&financeAdministrationAccess&&<><ControlledDocumentUpload/);
+  assert.match(finance, /RESTRICTED FINANCE ADMINISTRATION/);
+});
+
+test("Financial journals and ledger administration remain restricted to authorised Finance roles", () => {
+  const rules = read("firestore.rules");
+  const journal = rules.match(/match \/financeJournalBatches\/\{id\}\{([\s\S]*?)\n\s*match \/financePeriods/);
+  assert.ok(journal, "journal rules must remain explicitly scoped");
+  assert.match(journal[1], /allow read:if financePortfolioViewer\(\)\|\|trialFinanceRead\(resource\.data\)/);
+  assert.match(journal[1], /financePersonnel\(\).*request\.resource\.data\.status=="Draft"/);
+  assert.match(journal[1], /request\.resource\.data\.totalDebit==request\.resource\.data\.totalCredit/);
+  const ledger = rules.match(/match \/financeLedgerJournals\/\{id\}\{([\s\S]*?)\n\s*match \/financePaymentMatches/);
+  assert.ok(ledger, "ledger rules must remain explicitly scoped");
+  assert.match(ledger[1], /allow read:if financePortfolioViewer\(\)\|\|trialFinanceRead\(resource\.data\)/);
+  assert.match(ledger[1], /allow create:if \(false\)/);
+  assert.match(ledger[1], /allow update:if \(false\)/);
+  assert.match(rules, /function financePortfolioViewer\(\)\{return !admin\(\)&&\(financeRoleClaim/);
+  assert.match(rules, /function financePersonnel\(\)\{return !admin\(\)&&\(financeDirector\(\)\|\|financeDepartmentMember\(\)\)/);
+});
