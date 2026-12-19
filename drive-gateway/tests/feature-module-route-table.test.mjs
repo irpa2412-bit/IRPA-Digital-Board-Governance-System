@@ -15,6 +15,7 @@ test("dispatcher preserves existing routes and registers Finance/Procurement and
   const baseline = JSON.parse(readFileSync(new URL("./fixtures/dispatcher-route-table-baseline.json", import.meta.url), "utf8"));
   const current = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   const added = [
+    '      if(pathname === "/api/admin-profile/approver-authorisations" || pathname === "/api/my/initiator-portals" || pathname === "/api/authorization/approver-options") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }',
     '      if(pathname === "/api/finance/approval" || pathname === "/api/procurement/po/approval" || pathname === "/api/procurement/po/initiate" || pathname === "/api/procurement/po/approvers" || pathname === "/api/procurement/po/tasks" || pathname === "/api/finance/approval/tasks") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }',
     '      if(pathname.startsWith("/api/staff-form-workflow")) { const response = await staffFormWorkflowRouter(request,env,pathname); if(response) return response; }'
   ];
