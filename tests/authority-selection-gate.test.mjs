@@ -128,8 +128,66 @@ test("designated Primary Administrator is not blocked by an absent or delayed re
   assert.equal(ordinaryAccount.isPrimaryAdministrator, false);
   assert.equal(ordinaryAccount.resolvedAdministrator, null,
     "an ordinary account must not receive the Primary Administrator fallback");
-  assert.ok(app.includes("resolveLoginCategories(resolvedAdministrator,null,false)"),
-    "the Primary Administrator branch must continue resolving the Administrator category");
+  assert.ok(app.includes('const assignedRoles=isPrimaryAdministrator?["Administrator"]:'),
+    "the designated Primary Administrator must have exactly one declared capacity");
+});
+
+test("Primary Administrator profile excludes stale claims and unrelated registry capacities", () => {
+  const profileStatement = extractAppStatement(app, "const accountProfile=isPrimaryAdministrator?");
+  const assignedRolesStatement = extractAppStatement(app, 'const assignedRoles=isPrimaryAdministrator?["Administrator"]:');
+  const resolvedAdministrator = { active: true, email: "irpa2412@gmail.com", name: "IRPA Primary Administrator" };
+  const accountProfile = vm.runInNewContext(
+    `${profileStatement}\\naccountProfile`,
+    {
+      isPrimaryAdministrator: true,
+      resolvedAdministrator,
+      verifiedProfile: { role: "Board Secretary", roles: ["Board Secretary"], assignedRoles: ["Executive Director"] },
+      verifiedEmployee: { role: "IT Specialist", roles: ["IT Specialist"] },
+      verifiedAuditor: { role: "External Auditor" }
+    }
+  );
+  const assignedRoles = vm.runInNewContext(
+    `${assignedRolesStatement}\\nassignedRoles`,
+    {
+      isPrimaryAdministrator: true,
+      verifiedProfile: { roles: ["Board Secretary"] },
+      verifiedEmployee: { roles: ["IT Specialist"] },
+      claimsProfile: { roles: ["Authenticated User"] },
+      resolvedAdministrator,
+      serverRoles: ["Authenticated User"],
+      resolveLoginCategories: () => ["Unrelated Capacity"]
+    }
+  );
+  assert.equal(accountProfile.email, "irpa2412@gmail.com");
+  assert.equal(accountProfile.name, "IRPA Primary Administrator");
+  assert.deepEqual(Array.from(assignedRoles), ["Administrator"]);
+  assert.ok(app.includes("setEmployee(isPrimaryAdministrator?null:verifiedEmployee);"),
+    "the single-capacity Primary Administrator profile must not carry a separate employee capacity");
+  assert.ok(app.includes("authorities:isPrimaryAdministrator?[]:(Array.isArray(loginContext?.authorities)?loginContext.authorities:[])"),
+    "stale Gateway authority records must not repopulate the Primary Administrator's selector");
+  const resolverStart = app.indexOf("function resolveLoginCategories(");
+  const resolverEnd = app.indexOf("\\nfunction LoginCategoryBadges", resolverStart);
+  assert.ok(resolverStart >= 0 && resolverEnd > resolverStart);
+  const categories = vm.runInNewContext(
+    `${app.slice(resolverStart, resolverEnd)}\\nresolveLoginCategories(profile, null, false)`,
+    {
+      profile: {
+        ...resolvedAdministrator,
+        role: "Administrator",
+        roles: Array.from(assignedRoles),
+        authorities: [],
+        administratorAvailable: true,
+        authorizationType: "administrator"
+      }
+    }
+  );
+  assert.deepEqual(Array.from(categories), ["Administrator"]);
+  const gate = resolveAdministratorGateFromApp({
+    admin: true,
+    profile: { authorizationType: "administrator", administratorAvailable: true },
+    authorityCategories: Array.from(categories)
+  });
+  assert.equal(gate.sessionAdministrator, true);
 });
 
 test("non-primary active Administrator context does not bypass the selected-authority gate",()=>{
