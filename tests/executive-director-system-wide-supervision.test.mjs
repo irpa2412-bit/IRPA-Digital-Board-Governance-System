@@ -6,7 +6,7 @@ const read=path=>readFile(new URL("../"+path,import.meta.url),"utf8");
 
 test("Executive Director receives a dedicated system-wide supervisory portal",async()=>{
  const app=await read("src/App.jsx");
- assert.match(app,/OVERSIGHT:\["Executive Director Oversight"\]/);
+ assert.match(app,/OVERSIGHT:\["Executive Director Oversight","Board Secretary Oversight"\]/);
  assert.match(app,/roles\.includes\("Executive Director"\)\)m\.push\(\.\.\.EXECUTIVE_DIRECTOR_MODULES,"Reports","Executive Director Oversight"\)/);
  assert.match(app,/function ExecutiveDirectorOversightPortal\(\{onOpen,registeredPortals=\[\]\}\)/);
  assert.match(app,/function activeDepartmentPortalNames\(portals=\[\]\)/);
@@ -88,4 +88,37 @@ test("supervisory portal cards keep portal names above compact descriptions and 
  assert.match(styles,/\.ed-supervisory-portal-grid[\s\S]*grid-template-columns: repeat\(auto-fit/);
  assert.match(styles,/button\.ed-supervisory-portal-card[\s\S]*min-height: 98px/);
  assert.match(styles,/button\.ed-supervisory-portal-card:hover/);
+});
+
+test("Board Secretary receives a dedicated governance oversight portal without Executive Director management expansion",async()=>{
+ const app=await read("src/App.jsx");
+ assert.match(app,/"Board Secretary Oversight":"Board Secretary Oversight Portal"/);
+ assert.match(app,/BOARD_SECRETARY_AUTHORITY_ROLES=\["Board Secretary","Secretary to the Board"\]/);
+ assert.match(app,/if\(BOARD_SECRETARY_AUTHORITY_ROLES\.includes\(selected\)\)m\.push\("Board Secretary Oversight"\)/);
+ assert.match(app,/function BoardSecretaryOversightPortal\(\{onOpen\}\)/);
+ assert.match(app,/active==="Board Secretary Oversight"&&BOARD_SECRETARY_AUTHORITY_ROLES\.includes\(selectedAuthority\)/);
+ assert.match(app,/const boardSecretarySupervisoryTargets=BOARD_SECRETARY_SUPERVISORY_MODULES/);
+ assert.match(app,/selectedAuthority==="Executive Director"\?edSupervisoryTargets:BOARD_SECRETARY_AUTHORITY_ROLES\.includes\(selectedAuthority\)\?boardSecretarySupervisoryTargets:null/);
+});
+test("Board Secretary oversight catalogue is limited to Board governance, membership and secretariat records",async()=>{
+ const app=await read("src/App.jsx");
+ const start=app.indexOf("const BOARD_SECRETARY_SUPERVISORY_GROUPS=Object.freeze([");
+ const end=app.indexOf("const BOARD_SECRETARY_SUPERVISORY_MODULES",start);
+ assert.ok(start>=0&&end>start,"Board Secretary catalogue must be defined");
+ const groups=app.slice(start,end);
+ for(const module of ["Meetings","Meeting Room","Participants","Resolutions","Voting","Actions","Decisions","Documents","Board Members Registration","Administrative Profiles & Archives","Policies and Strategic Plans"])
+  assert.ok(groups.includes('"'+module+'"'),module);
+ for(const excluded of ["Finance Portfolio","Procurement","Employee Payments","IT Operations","GIS Mapping","Signature Platform","Add Administrator","Settings","Executive Director Oversight"])
+  assert.ok(!groups.includes('"'+excluded+'"'),excluded);
+ assert.match(app,/Formal decisions remain with the Board acting collectively/);
+ assert.match(app,/meeting controls remain appointment-specific/);
+ assert.match(app,/Minutes and meeting-document actions remain limited to the Board Secretary's recorded appointment for each meeting/);
+});
+test("Board Secretary inspection routes are role-bound and read-only; Executive Director inspection remains separately authority-bound",async()=>{
+ const app=await read("src/App.jsx");
+ assert.match(app,/setSupervisionViewAuthority\(selectedAuthority\);setSupervisionViewTarget\(target\)/);
+ assert.match(app,/inert=\{supervisionViewTarget\?"":undefined\}/);
+ assert.match(app,/supervisionViewAuthority==="Board Secretary"\?"BOARD SECRETARY":"EXECUTIVE DIRECTOR"/);
+ assert.match(app,/Return to \{supervisionViewAuthority==="Board Secretary"\?"Board Secretary":"Executive Director"} Oversight/);
+ assert.match(app,/Read-only Board governance inspection/);
 });
