@@ -24,11 +24,14 @@ on:
       - "firestore.rules"
       - "src/pages/FinancePortfolio.jsx"
       - "src/components/FinanceAccountingEngine.jsx"
+      - "src/components/FinanceDonorControlCockpit.jsx"
       - "src/components/DonorFunderRelations.jsx"
       - "drive-gateway/src/employeeRegisterApproverResolver.mjs"
       - "drive-gateway/src/financialApprovalRoutes.mjs"
       - "drive-gateway/tests/**"
       - "tests/finance-portal-policy.test.cjs"
+      - "tests/finance-dfa-acceptance.test.cjs"
+      - "package.json"
       - ".github/workflows/finance-portal-approval-ci.yml"
 
 permissions:
