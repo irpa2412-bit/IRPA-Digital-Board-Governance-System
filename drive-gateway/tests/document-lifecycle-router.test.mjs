@@ -576,7 +576,7 @@ test("public QR verification rejects unknown tokens without disclosing document 
 });
 
 
-test("Procurement Request cannot be issued from the Documents lifecycle; it must be initiated centrally",async()=>{ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state)); const response=await router(req("/api/document-lifecycle/issue",{documentType:"PROCUREMENT_REQUEST",fields:{date:"2026-12-14",requester:"Staff member",department:"Rangeland Management",unit:"Field Unit",title:"Field supplies",description:"Supplies for approved field activities",estimatedAmount:"250000",currency:"TZS",procurementMethod:"Request for Quotations",requiredByDate:"2026-12-20"}}),env); assert.equal(response.status,403); assert.equal((await response.json()).code,"DOCUMENT_ISSUE_FORBIDDEN"); assert.equal(state.writes.length,0); });
+test("Procurement Request cannot be issued from the Documents lifecycle; it must be initiated centrally",async()=>{ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state)); const response=await router(req("/api/document-lifecycle/issue",{documentType:"PROCUREMENT_REQUEST",fields:{date:"2026-12-14",requester:"Staff member",department:"Rangeland Management",unit:"Field Unit",title:"Field supplies",description:"Supplies for approved field activities",estimatedAmount:"250000",currency:"TZS",procurementMethod:"Request for Quotations",requiredByDate:"2026-12-20"}}),env); assert.equal(response.status,403); assert.equal((await response.json()).code,"CENTRAL_AUTHORIZATION_REQUIRED"); assert.equal(state.writes.length,0); });
 test("Director of Finance and Administration can issue a simple Cash Receipt without an upload",async()=>{
   const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Director Finance & Administration"};
   const router=createDocumentLifecycleRouter(makeDeps(state));
@@ -618,13 +618,13 @@ test("Grant funding invoice does not require procurement source documents and pe
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"INVOICE",fields:{date:"2026-12-14",funder:"Pastoral Development Fund",funderAddress:"Arusha, Tanzania",grantReference:"GRANT-2026-01",fundingAgreementDate:"2026-01-15",project:"Rangeland restoration",fundingPeriod:"2026",fundingMilestone:"First agreed tranche",amount:"100",currency:"TZS",paymentDueDate:"2026-12-30"}}),env);
  assert.equal(response.status,201);
 });
-test("Documents Portal grant funding invoice uses funding agreement details and is issuable by authorized signatories",async()=>{
+test("Finance Portfolio grant funding invoice uses funding agreement details and is issuable by authorized signatories",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Director Finance & Administration"};
  const router=createDocumentLifecycleRouter(makeDeps(state));
  const response=await router(req("/api/document-lifecycle/issue",{documentType:"DONOR_INVOICE",fields:{date:"2026-12-16",funder:"Example Funder",funderAddress:"Dar es Salaam",grantReference:"GRANT-2026-01",fundingAgreementDate:"2026-01-01",project:"Rangeland programme",fundingPeriod:"2026",fundingMilestone:"First agreed tranche",amount:"1000",currency:"TZS",paymentDueDate:"2026-12-31"}}),env);
  assert.equal(response.status,201);
  assert.equal(state.issueInput.type,"DONOR_INVOICE");
- assert.equal(state.issueInput.portal,"Documents Portal");
+ assert.equal(state.issueInput.portal,"Finance Portfolio");
  assert.equal(state.issueInput.fields.funder,"Example Funder");
  assert.ok(state.issueInput.fields.authorizedRoles.includes("Director Finance & Administration"));
  assert.equal(state.issueInput.fields.purchaseOrderReference,undefined);
