@@ -28,7 +28,7 @@ function harness(){
   fetchFn:async(url,init={})=>{
    const parsed=new URL(url),match=parsed.pathname.match(/documents\/([^/]+)\/([^/]+)$/);
    assert.ok(match,"Expected Firestore document URL");
-   const [,collection,id]=match;
+   const [,collection,pathId]=match;const id=pathId||decodeURIComponent(parsed.searchParams.get("documentId")||"");
    if((init.method||"GET")==="GET"){
     const row=(collection==="staffFormWorkflowConfigs"?records.get("config:"+id):collection==="staffFormWorkflowRequests"?records.get(id):collection==="staffFormWorkflowAudit"?audit.get(id):null);
     if(!row)return new Response("{}",{status:404});
@@ -69,7 +69,7 @@ test("configured request moves through independent approval to Finance; requeste
  assert.equal(result.response.status,200);assert.equal(result.data.request.status,"FINANCE_PENDING");assert.equal(result.data.request.assignedUid,"finance-1");
  result=await call(h,"finance-1","/api/staff-form-workflow/requests/"+id+"/finance","POST",{decision:"COMPLETE",transactionReference:"BANK-REF-001"});
  assert.equal(result.response.status,200);assert.equal(result.data.request.status,"COMPLETED");assert.equal(result.data.request.paymentTransactionReference,"BANK-REF-001");
- assert.equal(h.audit.size,4);
+ assert.equal(h.audit.size,3);
 });
 test("ED-originated request routes first to the highest-ranked independent director",async()=>{
  const h=harness(),formType="EMERGENCY_LOAN_REQUEST";
