@@ -13,7 +13,7 @@ export async function mockAuthenticatedGateway(page, { email, administrator = tr
 
   await page.route("**/api/auth/login-context", async route => {
     const authorization = route.request().headers()["authorization"] || "";
-    const token = authorization.replace(/^Bearer\\s+/i, "");
+    const token = authorization.replace(/^Bearer\s+/i, "");
     let uid = "";
     try {
       uid = JSON.parse(Buffer.from(token.split(".")[1] || "", "base64url").toString("utf8")).sub || "";
