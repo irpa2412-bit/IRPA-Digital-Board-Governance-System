@@ -219,6 +219,7 @@ for (const viewport of [
         {id:"fixture-pending",title:"Unverified news lead",description:"Pending verification",url:"https://news.example/lead",source_url:"https://news.example",deadline_at:null,call_status:"open",verification_status:"Pending official-call verification"}
       ],hasMore:false,engineRuns:[],engineProvision:[]})});
     });
+    await mockLoginContext(page);
     await page.goto("/?adminModule=Grant%20Intelligence%20%26%20Funding%20Opportunities");
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
@@ -457,6 +458,7 @@ for (const viewport of [
       return route.abort();
     });
 
+    await mockLoginContext(page);
     await page.goto("/?adminModule=" + encodeURIComponent("Grant Intelligence & Funding Opportunities"));
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
