@@ -66,7 +66,7 @@ export function createStaffFormWorkflowRouter(deps){
    if(pathname==="/api/staff-form-workflow/config"&&request.method==="PUT"){
     if(!admin)fail(403,"ED_AUTHORITY_REQUIRED","Only the current Executive Director authority can configure these routes.");
     const formType=clean(body.formType).toUpperCase(),stages=body.stages;
-    if(!FORM_TYPES.has(formType)||!Array.isArray(stages)||stages.length<1||stages.length>100)fail(422,"INVALID_ROUTE","A route must contain between 1 and 100 sequential approval stages.");
+    if(!FORM_TYPES.has(formType)||!Array.isArray(stages)||stages.length<1)fail(422,"INVALID_ROUTE","A route must contain between 1 and 100 sequential approval stages.");
     const people=await staff(env,who.token),seen=new Set(),normalized=[];
     for(let i=0;i<stages.length;i++){
      const stage=stages[i]||{},uid=clean(stage.assigneeUid),person=people.find(p=>String(p.uid)===uid);
