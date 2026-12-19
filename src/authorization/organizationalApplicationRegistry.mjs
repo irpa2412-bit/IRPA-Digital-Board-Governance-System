@@ -5,7 +5,7 @@
 export const ORGANIZATIONAL_APPLICATIONS = Object.freeze([
   { id: "procurement", label: "Procurement", modules: ["Procurement"], categories: ["Procurement Authorization", "Procurement Request", "RFQ / Supplier Sourcing", "Purchase Order Authorization", "Contract / Agreement"] },
   { id: "finance", label: "Finance & Administration", modules: ["Finance Portfolio"], categories: ["Financial Authorization", "Budget / Reallocation", "Funding / Grant Commitment", "Payment / Expense Authorization", "Travel / Representation", "Asset / Property"] },
-  { id: "human-resources", label: "Institutional Human Resources", modules: ["Members & Personnel", "Role Descriptions"], categories: ["Institutional HR Request", "Recruitment / Establishment", "Training / Capacity Development", "Organisational Assignment"] },
+  { id: "human-resources", label: "Institutional Human Resources", modules: ["Role Descriptions"], categories: ["Institutional HR Request", "Recruitment / Establishment", "Training / Capacity Development", "Organisational Assignment"] },
   { id: "information-technology", label: "Information Technology", modules: ["IT Operations"], categories: ["IT Service Request", "System / Access Authorization", "Equipment / Infrastructure Request", "Data / Security Exception"] },
   { id: "programmes-field", label: "Programmes & Field Operations", modules: ["Research, Statistics and Knowledge", "GIS Mapping"], categories: ["Programme / Project", "Field Operation / Deployment", "GIS / Data Collection", "Research / Knowledge Activity"] },
   { id: "grants-funding", label: "Grants & Resource Mobilisation", modules: ["Grant Intelligence & Funding Opportunities"], categories: ["Grant / Donor Application", "Resource Mobilisation", "Donor Compliance / Reporting"] },
