@@ -486,7 +486,7 @@ for (const viewport of [
   });
 }
 
-const primaryAdminFixtureEmail = "irpa-primary-admin-fixture@example.test";
+const primaryAdminFixtureEmail = "irpa2412@gmail.com";
 const primaryAdminFixturePassword = "FixtureOnly-Primary-Admin-2026!";
 
 test("designated Primary Administrator signs in directly by exact email and reaches every registered portal without an adminProfiles record", async ({ page }) => {
