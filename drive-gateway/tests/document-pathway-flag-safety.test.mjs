@@ -38,7 +38,8 @@ test("all three production workflows consume and validate the single disabled re
   const noSecretSync = fs.readFileSync(new URL(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml", root), "utf8");
   const frontend = fs.readFileSync(new URL(".github/workflows/cloudflare-pages-deploy.yml", root), "utf8");
   const healthVerifier = fs.readFileSync(new URL("drive-gateway/scripts/verify-production-health.mjs", root), "utf8");
-  const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");\n  const wrangler = fs.readFileSync(new URL("drive-gateway/wrangler.toml", root), "utf8");
+  const canaryWorkflow = fs.readFileSync(new URL(".github/workflows/cloudflare-document-pathway-canary.yml", root), "utf8");
+  const wrangler = fs.readFileSync(new URL("drive-gateway/wrangler.toml", root), "utf8");
 
   for (const [name, source] of [["Gateway deploy", gateway], ["no-secret-sync", noSecretSync], ["frontend deploy", frontend]]) {
     assert.doesNotMatch(source, /\\\$\{\{/, name + " must not escape GitHub Actions expressions");
