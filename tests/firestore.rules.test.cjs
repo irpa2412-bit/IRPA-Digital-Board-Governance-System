@@ -1011,9 +1011,9 @@ test("DFA may create draft journals but all approval transitions require the aud
   const unauthorised=testEnv.authenticatedContext("ordinary-user",{email:"ordinary@example.test"}).firestore();
 
   await assertSucceeds(dfa.doc("financeGrants/grant-1").get());
-  await assertSucceeds(dfa.doc("donorFunders/dfa-donor").set({name:"DFA Test Funder",recordType:"DONOR_FUNDER_REGISTRY"}));
-  await assertSucceeds(dfa.doc("grantReportingObligations/dfa-obligation").set({donorId:"dfa-donor",dueDate:"2027-01-31",recordType:"GRANT_REPORTING_OBLIGATION"}));
-  await assertSucceeds(dfa.doc("financeChartOfAccounts/dfa-account").set({code:"5199",name:"DFA Test Expense",type:"Expense",normal:"Debit"}));
+  await assertSucceeds(dfa.doc("donorFunders/dfa-donor").set({name:"DFA Test Funder",recordType:"DONOR_FUNDER_REGISTRY",status:"Prospect",workflowStage:"Draft",approvalStatus:"Draft",createdByUid:"dfa-user",initiatorUid:"dfa-user"}));
+  await assertSucceeds(dfa.doc("grantReportingObligations/dfa-obligation").set({donorId:"dfa-donor",dueDate:"2027-01-31",recordType:"GRANT_REPORTING_OBLIGATION",status:"Draft",workflowStage:"Draft",approvalStatus:"Draft",createdByUid:"dfa-user",initiatorUid:"dfa-user"}));
+  await assertSucceeds(dfa.doc("financeChartOfAccounts/dfa-account").set({code:"5199",name:"DFA Test Expense",type:"Expense",normal:"Debit",status:"Draft",workflowStage:"Draft",approvalStatus:"Draft",createdByUid:"dfa-user",initiatorUid:"dfa-user"}));
   await assertSucceeds(dfa.doc("financeJournalBatches/dfa-journal").set({
     reference:"IRPA-JRN-TEST-001",createdByUid:"dfa-user",initiatorUid:"dfa-user",date:"2026-12-19",
     lines:[{accountCode:"5199",debit:100,credit:0},{accountCode:"4100",debit:0,credit:100}],
@@ -1097,7 +1097,9 @@ test("Finance approvals across all registers are blocked for direct Firestore cl
 
 test("legacy journal with only submittedByUid can be safely attributed to that same initiator",async()=>{
  await testEnv.withSecurityRulesDisabled(async context=>{
-  await context.firestore().doc("financeJournalBatches/legacy-attribution").set({
+   const db=context.firestore();
+  await db.doc("employees/dfa-user").set({uid:"dfa-user",status:"Active",employmentStatus:"Active",role:"Employee",currentAppointment:{title:"Director of Finance and Administration",current:true,effectiveFrom:"2025-01-01"}});
+  await db.doc("financeJournalBatches/legacy-attribution").set({
    reference:"IRPA-JRN-LEGACY-001",submittedByUid:"dfa-user",date:"2025-10-01",description:"Legacy journal",
    lines:[{accountCode:"5199",debit:100,credit:0},{accountCode:"4100",debit:0,credit:100}],
    totalDebit:100,totalCredit:100,status:"Draft",workflowStage:"Draft",postingStatus:"Unposted"
@@ -1105,4 +1107,6 @@ test("legacy journal with only submittedByUid can be safely attributed to that s
  });
  const dfa=testEnv.authenticatedContext("dfa-user",{email:"dfa@example.test"}).firestore();
  await assertSucceeds(dfa.doc("financeJournalBatches/legacy-attribution").update({createdByUid:"dfa-user",initiatorUid:"dfa-user"}));
+ const unassigned=testEnv.authenticatedContext("unassigned-user",{email:"unassigned@example.test"}).firestore();
+ await assertFails(unassigned.doc("financeJournalBatches/legacy-attribution").update({createdByUid:"unassigned-user",initiatorUid:"unassigned-user"}));
 });
