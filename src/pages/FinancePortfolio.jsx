@@ -20,7 +20,7 @@ const REGISTERS=[
 {id:"risks",label:"Financial Risks",collection:COLLECTIONS.financeRisks,stages:["Identified","Assessed","Mitigation Active","Monitored","Closed"]},
 {id:"assets",label:"Assets",collection:COLLECTIONS.financeAssets,stages:["Register","In Use","Transferred","Disposed"]},
 {id:"reports",label:"Financial Reports",collection:COLLECTIONS.financeReports,stages:["Draft","Under Review","Approved","Issued","Archived"]},
-{id:"staffPayments",label:"Staff Payments & Payroll",collection:COLLECTIONS.staffPaymentRequests,stages:["Submitted","Under Finance Verification","Awaiting Executive Authorization","Authorized","Completed","Returned","Rejected"],readOnly:true}
+{id:"staffPayments",label:"Legacy Staff Payments & Payroll (read-only archive)",collection:COLLECTIONS.staffPaymentRequests,stages:["Submitted","Under Finance Verification","Awaiting Executive Authorization","Authorized","Completed","Returned","Rejected"],readOnly:true}
 ];
 const FINANCE_APPROVAL_ROLES=["Executive Director","Director Finance & Administration","Finance Manager","Accountant","Finance Officer"];function financeApprovalRole(role){return FINANCE_APPROVAL_ROLES.includes(role)}
 const base={title:"",reference:"",amount:"",date:"",description:"",owner:"",budgetYear:String(new Date().getFullYear()),fundingSource:"",costCentre:"",transactionType:"",payee:"",approvalReference:"",donor:"",grantPeriod:"",bankAccount:"",statementBalance:"",bookBalance:"",reconciliationDifference:"",assetNumber:"",assetCategory:"",location:"",reportingPeriod:"",preparedBy:"",reviewedBy:"",approvedBy:""};
