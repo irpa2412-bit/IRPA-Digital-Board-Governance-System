@@ -49,6 +49,8 @@ test("ED profile exposes the staff-form route editor while Employee Payments rem
  const payments=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
  assert.match(profile,/StaffFormWorkflowSettings/);
  assert.match(profile,/<StaffFormWorkflowSettings\/>/);
+ assert.match(profile,/{isExecutive&&approverAuthorisationVerified&&<StaffFormWorkflowSettings\/>}/);
+ assert.doesNotMatch(profile,/{isExecutive&&stampSessionVerified&&approverAuthorisationVerified&&<StaffFormWorkflowSettings\/>}/);
  assert.match(editor,/Save authorisation route/);
  assert.match(editor,/Add approval stage/);
  assert.match(payments,/Submit for authorisation/);
