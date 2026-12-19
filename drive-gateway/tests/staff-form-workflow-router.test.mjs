@@ -38,7 +38,7 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
 
 test("all three requested staff forms are registered and route stages are not role-count hardcoded",async()=>{
  const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
- for(const type of ["SALARY_REQUEST","SALARY_ADVANCE_REQUEST","ALLOWANCE_REQUEST","PER_DIEM_REQUEST","REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM","EMERGENCY_LOAN_REQUEST","OTHER_EMPLOYEE_PAYMENT","FUNDS_AVAILABILITY_CONFIRMATION"])assert.ok(source.includes(type));
+ for(const type of ["SALARY_REQUEST","SALARY_ADVANCE_REQUEST","SPECIAL_LOAN_REQUEST","ALLOWANCE_REQUEST","PER_DIEM_REQUEST","REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM","EMERGENCY_LOAN_REQUEST","OTHER_EMPLOYEE_PAYMENT","FUNDS_AVAILABILITY_CONFIRMATION","LEAVE_APPLICATION","LEAVE_EXTENSION_REQUEST","LEAVE_CANCELLATION_REQUEST","RETURN_FROM_LEAVE_NOTICE"])assert.ok(source.includes(type));
  assert.doesNotMatch(source,/stages\.length>\d+/);
  assert.match(source,/for\(let i=0;i<stages\.length;i\+\+\)/);
 });
@@ -53,6 +53,24 @@ test("ED profile exposes the staff-form route editor while Employee Payments rem
  assert.doesNotMatch(profile,/{isExecutive&&stampSessionVerified&&approverAuthorisationVerified&&<StaffFormWorkflowSettings\/>}/);
  assert.match(editor,/Save authorisation route/);
  assert.match(editor,/Add approval stage/);
- assert.match(payments,/Submit for authorisation/);
+ assert.match(payments,/Review complete form/);
  assert.match(payments,/My pending authorisation tasks/);
+});
+
+
+test("staff leave forms do not require Finance handoff and Funds Availability is in the organisational approval registry",async()=>{
+ const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
+ const registry=await readFile(new URL("../../src/authorization/organizationalApplicationRegistry.mjs",import.meta.url),"utf8");
+ const payments=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
+ const settings=await readFile(new URL("../../src/pages/StaffFormWorkflowSettings.jsx",import.meta.url),"utf8");
+ assert.match(source,/FINANCIAL_FORM_TYPES\.has\(formType\)&&\(!finance/);
+ assert.match(source,/status:"APPROVED",assignedUid:null,financeStatus:"NOT_APPLICABLE"/);
+ assert.match(source,/LEAVE_FORM_FIELDS_REQUIRED/);
+ assert.match(source,/FUNDS_CONFIRMATION_FIELDS_REQUIRED/);
+ assert.match(registry,/"Funds Availability Confirmation"/);
+ assert.match(registry,/"availableBalance"/);
+ assert.match(payments,/InitiatorFormReview/);
+ assert.match(payments,/LEAVE_EXTENSION_REQUEST/);
+ assert.match(settings,/SPECIAL_LOAN_REQUEST/);
+ assert.match(settings,/needsFinance/);
 });
