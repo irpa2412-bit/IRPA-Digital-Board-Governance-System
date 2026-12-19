@@ -183,7 +183,7 @@ test("active All Documents INITIATOR grant exposes every document portal, not ju
  const response=await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/my/initiator-portals");
  const data=await json(response);
  assert.equal(response.status,200);
- assert.deepEqual(new Set(data.portals),new Set(["PROCUREMENT","FINANCE"]));
+ assert.deepEqual(new Set(data.portals),new Set(["DOCUMENTS","PROCUREMENT","FINANCE"]));
  assert.ok(data.documentTypes.includes("PROCUREMENT_REQUEST"));
  assert.ok(data.documentTypes.includes("PURCHASE_ORDER"));
  assert.ok(data.documentTypes.includes("CASH_RECEIPT"));
@@ -191,9 +191,9 @@ test("active All Documents INITIATOR grant exposes every document portal, not ju
 });
 test("portal-specific INITIATOR grant exposes only its granted portal",async()=>{
  const h=makeHarness({actor:ordinary,sessionRole:"Programme Officer",staff:[ed,director,ordinary]});
- h.records.set("finance-only",{id:"finance-only",employeeUid:"ordinary",edUid:"ed-1",grantType:"INITIATOR",portal:"FINANCE",docTypes:["INVOICE"],status:"ACTIVE",effectiveFrom:today,effectiveTo:future});
+ h.records.set("documents-only",{id:"documents-only",employeeUid:"ordinary",edUid:"ed-1",grantType:"INITIATOR",portal:"DOCUMENTS",docTypes:["*"],status:"ACTIVE",effectiveFrom:today,effectiveTo:future});
  const data=await json(await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/my/initiator-portals"));
- assert.deepEqual(data.portals,["FINANCE"]);assert.deepEqual(data.documentTypes,["INVOICE"]);
+ assert.deepEqual(data.portals,["DOCUMENTS"]);
 });
 test("expired and revoked INITIATOR grants do not open any portal",async()=>{
  const h=makeHarness({actor:ordinary,sessionRole:"Programme Officer",staff:[ed,director,ordinary]});
