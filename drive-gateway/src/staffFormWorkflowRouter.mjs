@@ -121,9 +121,17 @@ export function createStaffFormWorkflowRouter(deps){
     if(!record)fail(404,"REQUEST_NOT_FOUND","Staff form request not found.");
     if(record.requesterUid!==who.uid||record.status!=="RETURNED_TO_REQUESTER")fail(403,"RESUBMISSION_FORBIDDEN","Only the original requester may resubmit a returned request.");
     const config=await get(env,who.token,"staffFormWorkflowConfigs",record.formType);
-    if(!config?.stages?.length||config.stages.some(s=>String(s.assigneeUid)===who.uid)||String(config.financeAssigneeUid)===who.uid)fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route is required before resubmission.");
+    if(!config?.stages?.length)fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route is required before resubmission.");
+    let routeStages=[...config.stages];
+    if(norm(currentTitle(who.profile))==="executivedirector"){
+     const directors=(await staff(env,who.token)).filter(p=>String(p.uid)!==who.uid&&/director/i.test(currentTitle(p))&&norm(currentTitle(p))!=="boardsecretary"&&p.documentApprovalAvailable!==false&&p.approvalEligible!==false).sort((a,b)=>Number(a.seniorityRank||a.hierarchyRank||a.rank||9999)-Number(b.seniorityRank||b.hierarchyRank||b.rank||9999));
+     const independent=directors[0];if(!independent)fail(409,"INDEPENDENT_ED_APPROVER_UNAVAILABLE","An ED-originated request requires an active independent director; no eligible director is available.");
+     routeStages=[{sequence:1,stageName:"Independent authorisation for ED-originated request",assigneeUid:String(independent.uid),assigneeName:String(independent.fullName||independent.name||independent.uid),appointmentTitle:currentTitle(independent),decisionType:"AUTHORISE",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[record.formType]},...routeStages.filter(s=>String(s.assigneeUid)!==String(independent.uid))].map((s,i)=>({...s,sequence:i+1}));
+    }
+    if(routeStages.some(s=>String(s.assigneeUid)===who.uid)||String(config.financeAssigneeUid)===who.uid)fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route is required before resubmission.");
+    const firstStageIndex=nextRequiredStage(routeStages);if(firstStageIndex<0)fail(409,"WORKFLOW_NOT_CONFIGURED","At least one mandatory approval stage is required.");
     const now=new Date().toISOString(),event={event:"RESUBMITTED",actorUid:who.uid,authorityRole:who.session.authorityRole,stage:1,at:now};
-    const next={...record,status:"PENDING_APPROVAL",currentStage:nextRequiredStage(config.stages)+1,assignedUid:config.stages[nextRequiredStage(config.stages)].assigneeUid,routeSnapshot:{version:config.version,stages:config.stages,financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},updatedAt:now,audit:[...(record.audit||[]),event],returnReason:null,financeStatus:"NOT_READY"};
+    const next={...record,status:"PENDING_APPROVAL",currentStage:firstStageIndex+1,assignedUid:routeStages[firstStageIndex].assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},updatedAt:now,audit:[...(record.audit||[]),event],returnReason:null,financeStatus:"NOT_READY"};
     await put(env,who.token,"staffFormWorkflowRequests",id,next);await auditEvent(env,who.token,id,event);return json({ok:true,request:next},200,headers);
    }
    const match=pathname.match(/^\/api\/staff-form-workflow\/requests\/([A-Za-z0-9_-]+)\/(decision|finance)$/);
