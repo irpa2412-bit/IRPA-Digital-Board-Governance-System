@@ -41,6 +41,10 @@ function financeWorksheetRows({spec,fields,issued}){
  const rows=[["IMPROVEMENT OF RANGELAND IN PASTORAL AREAS (IRPA)",""],[spec.label.toUpperCase(),""],["Reference",issued.reference],["Date issued",new Date(issued.issuedAt||Date.now()).toLocaleDateString("en-GB")],["NGO Registration No.",IRPA_REGISTRATION_NUMBER],["TIN",IRPA_TIN],["PARTICULARS","DETAILS"]];
  for(const key of spec.fields){const value=fields[key]??"";rows.push([spec.code==="INV"&&key==="amount"?"Agreed funding claim amount":fieldLabel(key),Array.isArray(value)?value.join(", "):String(value)]);}
  const amountValue=fields.amount??fields.estimatedAmount;if(amountValue!==undefined&&amountValue!=="")rows.push(["Amount in words",amountInWords(Number(amountValue),String(fields.currency||"TZS").toUpperCase())]);
+ if(fields.authorisationStatus==="APPROVED"){
+  rows.push(["Authorised by",String(fields.authorisingOfficerName||fields.authorisingOfficerUid||"Verified officer")+" · "+String(fields.authorisingOfficerRole||"")]);
+  rows.push(["Approval record","APPROVED · "+(fields.authorisedAt?new Date(fields.authorisedAt).toLocaleString("en-GB"):"Timestamp recorded")+" · Request "+String(fields.authorisationRequestId||"")]);
+ }
  if(spec.code==="INV"){
   const currency=String(fields.currency||"TZS").toUpperCase(),account=IRPA_BANK_PARTICULARS.accounts[currency];if(!account)throw new Error("No IRPA receiving account is configured for "+currency+".");
   rows.push(["PAYMENT DETAILS",""],["Beneficiary",IRPA_BANK_PARTICULARS.beneficiary],["Bank",IRPA_BANK_PARTICULARS.bankName],["Branch",IRPA_BANK_PARTICULARS.branch],["Branch address",IRPA_BANK_PARTICULARS.branchAddress],["Bank address",IRPA_BANK_PARTICULARS.bankAddress],[currency+" account",account],["SWIFT/BIC",IRPA_BANK_PARTICULARS.swift],["Payment reference",IRPA_BANK_PARTICULARS.paymentReference]);
@@ -67,6 +71,8 @@ async function renderFinancePdf({spec,fields,issued}){
   target.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
   target.drawRectangle({x:qrX,y:qrY,width:qrSize,height:qrSize,color:rgb(1,1,1)});
   for(let row=0;row<qr.length;row++)for(let column=0;column<qr[row].length;column++)if(qr[row][column])target.drawRectangle({x:qrX+qrModule*(column+4),y:qrY+qrModule*(qr.length+3-row),width:qrModule,height:qrModule,color:ink});
+  target.drawText("Scan to verify",{x:qrX,y:mm(233),size:6,font:bold,color:muted});
+  target.drawText("IRPA LIVE AUTHENTICITY CHECK",{x:mm(25),y:mm(233),size:6,font:bold,color:ink});
  };
  drawPageStationery(page);
  const left=mm(25),width=mm(160),labelWidth=mm(48),valueWidth=width-labelWidth;let y=mm(220);
