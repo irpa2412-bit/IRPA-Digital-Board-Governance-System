@@ -7,6 +7,11 @@ on:
     paths:
       - "docs/probe/pr1172/deploy-trigger.json"
       - "docs/probe/pr1178/deploy-trigger.json"
+      - "drive-gateway/src/employeeRegisterApproverResolver.mjs"
+      - "drive-gateway/src/financialApprovalRoutes.mjs"
+      - "drive-gateway/src/approverAuthorisationRoutes.mjs"
+      - "drive-gateway/wrangler.toml"
+      - ".github/workflows/cloudflare-production-gateway.yml"
   workflow_dispatch:
 
 permissions:
@@ -18,7 +23,6 @@ concurrency:
 
 jobs:
   deploy:
-    if: ${{ github.event_name != 'push' || contains(github.event.head_commit.message, 'IRPA-STAMP-403-DEPLOY-ONCE') || contains(github.event.head_commit.message, 'IRPA-STAMP-INK-DEPLOY-ONCE') }}
     runs-on: ubuntu-latest
     environment: production
     steps:
