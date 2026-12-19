@@ -577,13 +577,6 @@ test("public QR verification rejects unknown tokens without disclosing document 
 
 
 test("Procurement Request cannot be issued from the Documents lifecycle; it must be initiated centrally",async()=>{ const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state)); const response=await router(req("/api/document-lifecycle/issue",{documentType:"PROCUREMENT_REQUEST",fields:{date:"2026-12-14",requester:"Staff member",department:"Rangeland Management",unit:"Field Unit",title:"Field supplies",description:"Supplies for approved field activities",estimatedAmount:"250000",currency:"TZS",procurementMethod:"Request for Quotations",requiredByDate:"2026-12-20"}}),env); assert.equal(response.status,403); assert.equal((await response.json()).code,"DOCUMENT_ISSUE_FORBIDDEN"); assert.equal(state.writes.length,0); });
- const state={docs:{},writes:[],deletedFiles:[]},router=createDocumentLifecycleRouter(makeDeps(state));
- const response=await router(req("/api/document-lifecycle/issue",{documentType:"PROCUREMENT_REQUEST",fields:{date:"2026-12-14",requester:"Staff member",department:"Rangeland Management",unit:"Field Unit",title:"Field supplies",description:"Supplies for approved field activities",estimatedAmount:"250000",currency:"TZS",procurementMethod:"Request for Quotations",requiredByDate:"2026-12-20"}}),env);
- assert.equal(response.status,201);
- assert.equal((await response.json()).status,"PENDING_PDF");
- assert.equal(state.issueInput.fields.classification,"Internal");
- assert.deepEqual(state.issueInput.fields.authorizedRoles,[]);
-});
 test("Director of Finance and Administration can issue a simple Cash Receipt without an upload",async()=>{
   const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Director Finance & Administration"};
   const router=createDocumentLifecycleRouter(makeDeps(state));
