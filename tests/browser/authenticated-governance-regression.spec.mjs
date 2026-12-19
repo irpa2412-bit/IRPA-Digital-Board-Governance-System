@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
 
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
@@ -218,6 +219,7 @@ for (const viewport of [
         {id:"fixture-pending",title:"Unverified news lead",description:"Pending verification",url:"https://news.example/lead",source_url:"https://news.example",deadline_at:null,call_status:"open",verification_status:"Pending official-call verification"}
       ],hasMore:false,engineRuns:[],engineProvision:[]})});
     });
+    await mockLoginContext(page);
     await page.goto("/?adminModule=Grant%20Intelligence%20%26%20Funding%20Opportunities");
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
@@ -456,6 +458,7 @@ for (const viewport of [
       return route.abort();
     });
 
+    await mockLoginContext(page);
     await page.goto("/?adminModule=" + encodeURIComponent("Grant Intelligence & Funding Opportunities"));
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
@@ -526,6 +529,7 @@ async function signInDocumentsFixture(page) {
     globalThis.sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
     globalThis.sessionStorage.setItem("irpaActualDataAccessVerified","false");
   });
+  await mockLoginContext(page);
   await page.goto("/?adminModule=Documents");
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
