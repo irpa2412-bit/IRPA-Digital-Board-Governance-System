@@ -49,7 +49,7 @@ export default function ApprovalPortalDashboard(){
    if(!live)return;
    const failed=results.filter(item=>item.error).map(item=>item.label+": "+item.error);
    setErrors(failed);
-   setRows(results.slice(0,SOURCES.length).flatMap(({label,rows})=>rows.map(row=>({...row,__source:label,__collection:SOURCES.find(x=>x.portal===label)?.collection}))));
+   setRows(results.slice(0,SOURCES.length).flatMap(({label,rows})=>rows.filter(row=>label!=="Authorisation & Approval"||(row.workflowType==="Authorization"&&row.module==="Authorization & Approvals")).map(row=>({...row,__source:label,__collection:SOURCES.find(x=>x.portal===label)?.collection}))));
    setAuditRows(results[SOURCES.length].rows||[]);
    setDelegations(delegationResult.delegations||[]);
    setDelegationHistory(delegationResult.history||[]);
@@ -72,7 +72,7 @@ export default function ApprovalPortalDashboard(){
  const activeDelegations=useMemo(()=>delegations.filter(item=>String(item.status||"").toUpperCase()==="ACTIVE"&&String(item.grantType||"APPROVER").toUpperCase()==="APPROVER"),[delegations]);
  const recentAudit=useMemo(()=>[...delegationHistory].sort((a,b)=>dateOf(b).localeCompare(dateOf(a))),[delegationHistory]);
  return <section className="panel approval-portal-dashboard" aria-label="Authorisation and Approval dashboard">
-  <header><h2>Authorisation and Approval</h2><p>Unified, read-only dashboard of existing workflow records, audit history and ED-managed delegations. Decisions continue to use the existing origin workflows until each approval slice is mounted.</p></header>
+  <header><h2>Authorisation and Approval</h2><p>Unified, read-only dashboard of central organisational authorisation requests, legacy source registers, audit history and ED-managed delegations. Operational request decisions must be recorded through the Authorisation & Approval workflow; legacy registers remain visible for reconciliation during migration.</p></header>
   {loading&&<p role="status">Loading existing approval records and history…</p>}
   {!!errors.length&&<div className="auth-message" role="status"><strong>Some existing registers were not readable under the current access rules.</strong><ul>{errors.map(item=><li key={item}>{item}</li>)}</ul></div>}
   <h3>Approval status</h3>
