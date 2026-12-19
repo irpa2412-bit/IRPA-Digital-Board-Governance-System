@@ -212,3 +212,9 @@ test("DFA, ED, active delegate, expired/revoked delegate, Board Secretary and un
   assert.notEqual(selfResponse.status,200,collection+"/"+docType+" must block initiator self-approval");
  }
 });
+
+test("legacy Finance journal without any trustworthy initiator attribution fails closed",async()=>{
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Draft",reference:"LEGACY-UNKNOWN"},path:"financeJournalBatches"});
+ const response=await h.route(req("/api/finance/approval",{collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"submit"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ const result=await response.json();assert.equal(response.status,409);assert.equal(result.code,"FINANCE_INITIATOR_MISSING");
+});
