@@ -12,7 +12,7 @@ const blankStage=()=>({stageName:"",assigneeUid:"",decisionType:"AUTHORISE",mand
 export default function EmployeePayments({profile}){
  const[formType,setFormType]=useState(FORMS[0].value),[form,setForm]=useState(empty),[requests,setRequests]=useState([]),[employees,setEmployees]=useState([]),[config,setConfig]=useState(null),[stages,setStages]=useState([blankStage()]),[financeUid,setFinanceUid]=useState("");
  const[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[message,setMessage]=useState("");
- const isED=String(profile?.role||profile?.institutionalDesignation||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector";
+ const isED=[profile?.currentAppointment?.title,profile?.institutionalDesignation,profile?.position,profile?.role,...(Array.isArray(profile?.roles)?profile.roles:[])].some(value=>String(value||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector");
  const selected=FORMS.find(x=>x.value===formType)||FORMS[0];
  async function api(path,method="GET",body){
   const user=auth.currentUser;if(!user)throw new Error("Authentication is required.");
