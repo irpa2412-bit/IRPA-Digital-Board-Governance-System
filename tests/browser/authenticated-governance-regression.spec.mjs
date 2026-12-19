@@ -462,6 +462,9 @@ for (const viewport of [
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
     await page.getByRole("button", { name: "Sign In Securely" }).click();
+    // The authenticated shell normalizes the initial route to Dashboard; mount it before portal navigation.
+    await expect(page.locator(".topbar h2")).toContainText("Dashboard", { timeout: 45000 });
+    await page.goto("/?adminModule=" + encodeURIComponent("Grant Intelligence & Funding Opportunities"));
     await expect(page.locator(".topbar h2")).toContainText(/Grant Intelligence.*Funding Opportunities/, { timeout: 45000 });
 
     for (const module of APP_PORTALS) {
