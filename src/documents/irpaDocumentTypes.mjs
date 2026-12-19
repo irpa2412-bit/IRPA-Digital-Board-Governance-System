@@ -103,7 +103,8 @@ export function purchaseOrderReleaseAllowed(identity,authoritySession){
 }
 export function documentIssueAllowed(identity,authoritySession,type){
  const spec=IRPA_DOCUMENT_TYPES[type];if(!spec||!identity?.uid)return false;
- if(spec.issueScope==="CENTRAL_AUTHORIZATION_ONLY")return false;\n if(spec.issueScope==="ALL_IRPA_USERS")return ["EMPLOYEE","MEMBER","ADMINISTRATOR"].includes(identity.actorType);
+ if(spec.issueScope==="CENTRAL_AUTHORIZATION_ONLY")return false;\n if(spec.issueScope==="CENTRAL_AUTHORIZATION_ONLY")return false;
+ if(spec.issueScope==="ALL_IRPA_USERS")return ["EMPLOYEE","MEMBER","ADMINISTRATOR"].includes(identity.actorType);
  const authority=String(authoritySession?.authorityRole||"").trim();
  return Boolean(authority)&&documentAuthorizedRolesForType(type).includes(authority);
 }
