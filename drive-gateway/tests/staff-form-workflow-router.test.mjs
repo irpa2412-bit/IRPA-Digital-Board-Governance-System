@@ -89,6 +89,7 @@ test("staff applications expose seven ordered lifecycle states and review is a s
  for(const label of ["Draft","Submitted","Under Review","Approved","Rejected","Returned","Completed"])assert.ok(ui.includes(label));
  assert.match(source,/applicationStatus:"SUBMITTED"/);
  assert.match(source,/applicationStatus:"UNDER_REVIEW"/);
+ assert.match(source,/status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:followingIndex\+1,assignedUid:following\.assigneeUid/);
  assert.match(source,/SELF_REVIEW_FORBIDDEN/);
  assert.match(source,/event:"UNDER_REVIEW"/);
  assert.match(source,/applicationStatus:"APPROVED"/);
