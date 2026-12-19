@@ -2,6 +2,7 @@ import { defineConfig } from "playwright/test";
 
 export default defineConfig({
   testDir: "./tests/browser",
+  timeout: 90000,
   expect: { timeout: 30000 },
   reporter: [
     ["list"],

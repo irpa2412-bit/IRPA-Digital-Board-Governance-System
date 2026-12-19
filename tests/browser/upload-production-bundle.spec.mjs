@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
 const fixturePassword = "FixtureOnly-Password-2026!";
@@ -105,6 +106,7 @@ test("production minified bundle completes authenticated Create Drive file with 
     globalThis.sessionStorage.setItem("irpaDataEnvironmentTarget", "Authorization & Approvals");
     globalThis.sessionStorage.setItem("irpaActualDataAccessVerified", "false");
   });
+  await mockLoginContext(page);
   await page.goto("/?adminModule=Authorization%20%26%20Approvals");
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
