@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {createStaffFormWorkflowRouter} from "../src/staffFormWorkflowRouter.mjs";
+
+test("staff-form routes fail closed when no verified authority session exists",async()=>{
+ const route=createStaffFormWorkflowRouter({
+  authenticateFirebaseRequest:async()=>({user_id:"employee-1"}),
+  readAccessAuthoritySession:async()=>null,
+  getFirestoreAdminAccessToken:async()=>"token",
+  getFirestoreDocumentsByField:async()=>[],
+  firestoreDocumentToPlain:x=>x,
+  json:(body,status=200,headers={})=>Response.json(body,{status,headers}),
+  corsHeaders:()=>({})
+ });
+ const response=await route(new Request("https://gateway.test/api/staff-form-workflow/requests"),{FIREBASE_PROJECT_ID:"test"},"/api/staff-form-workflow/requests");
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).code,"ACCESS_AUTHORITY_REQUIRED");
+});
+
+test("staff-form implementation keeps self-approval, profile, stage and finance guards server-side",async()=>{
+ const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
+ assert.match(source,/config\.stages\.some\(s=>String\(s\.assigneeUid\)===who\.uid\)/);
+ assert.match(source,/record\.requesterUid===who\.uid/);
+ assert.match(source,/stage\.assigneeUid!==who\.uid/);
+ assert.match(source,/APPROVER_APPOINTMENT_CHANGED/);
+ assert.match(source,/FINANCE_PROFILE_REQUIRED/);
+ assert.match(source,/currentDocument\.updateTime/);
+ assert.match(source,/staffFormWorkflowAudit/);
+});
+
+test("all three requested staff forms are registered and route stages are not role-count hardcoded",async()=>{
+ const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
+ for(const type of ["SALARY_ADVANCE_REQUEST","FUNDS_AVAILABILITY_CONFIRMATION","EMERGENCY_LOAN_REQUEST"])assert.ok(source.includes(type));
+ assert.match(source,/stages\.length>100/);
+ assert.match(source,/for\(let i=0;i<stages\.length;i\+\+\)/);
+});
