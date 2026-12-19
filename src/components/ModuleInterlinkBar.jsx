@@ -28,13 +28,7 @@ const INTERACTIVE_PORTAL_CONNECTIONS={
   "Decisions":["Meetings","Resolutions","Actions","Documents","Reports","Authorization & Approvals"],
   "Actions":["Meetings","Decisions","Documents","Authorization & Approvals","Reports","Procurement"],
   "Procurement":["Finance Portfolio","Authorization & Approvals","Documents","Reports","Employee Payments"],
-  "Induction Applications":["Induction and Orientation","Members & Personnel","Documents","Authorization & Approvals"],
-  "Finance Portfolio":["Procurement","Authorization & Approvals","Documents","Reports"],
-  "IT Operations":["Authorization & Approvals","Documents","Reports"],
-  "GIS Mapping":["Authorization & Approvals","Documents","Reports"],
-  "Grant Intelligence & Funding Opportunities":["Authorization & Approvals","Finance Portfolio","Documents","Reports"],
-  "Communication & Media":["Authorization & Approvals","Documents","Reports"],
-  "Research, Statistics and Knowledge":["Authorization & Approvals","Documents","Reports"]
+  "Induction Applications":["Induction and Orientation","Members & Personnel","Documents","Authorization & Approvals"]
 };
 const MODULE_LABELS={"Meetings":"Meeting Portal","Meeting Room":"Meeting Room Portal","Participants":"Participants Portal","Resolutions":"Resolutions Portal","Voting":"Voting Portal","Decisions":"Decisions Portal","Actions":"Actions Portal","Finance Portfolio":"Finance Portal","Procurement":"Procurement Portal","Induction and Orientation":"Induction & Orientation Portal","Induction Applications":"Induction Applications Portal","Members & Personnel":"Members & Personnel Portal","Documents":"Documents Portal","Authorization & Approvals":"Authorization & Approvals Portal","Reports":"Reports Portal","Employee Payments":"Employee Payments Portal"};
 
