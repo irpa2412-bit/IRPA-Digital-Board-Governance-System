@@ -7,7 +7,7 @@ import{withWorkflowLinks,navigateWorkflow,readWorkflowContext,clearWorkflowConte
 import"../styles/workflow.css";
 import GovernanceFieldPalette from"../components/GovernanceFieldPalette";
 import { ORGANIZATIONAL_REQUEST_CATEGORIES, ORGANIZATIONAL_CATEGORY_OPTIONS, STAFF_SELF_SERVICE_EXCLUSIONS, getOrganizationalRequestFormFields } from "../authorization/organizationalApplicationRegistry.mjs";
-import InitiatorFormReview from "../components/InitiatorFormReview.jsx";
+import InitiatorFormReview from "../authorization/InitiatorFormReview.jsx";
 const STAGES=["Draft","Submitted","Under Review","Approved","Rejected","Returned","Completed"];
 const EMPTY={title:"",requestCategory:"General Organizational Request",requestedAction:"",requestedByName:"",reviewerUid:"",reviewerName:"",approverUid:"",approverName:"",implementerUid:"",implementerName:"",amount:"",currency:"TZS",budgetLine:"",fundingSource:"",justification:"",authorityBasis:"",decisionAuthority:"",decisionRequiredBy:"",urgency:"Normal",riskLevel:"Medium",riskSummary:"",complianceConfirmation:false,conflictDisclosure:"",requestedEffectiveDate:"",signatureRequired:false,involvedUids:"",relatedType:"",relatedId:"",relatedReference:"",originPortal:"Organizational Operations"};
 function Field({label,name,value,onChange,type="text",wide=false,required=false,children}){return <div className={wide?"form-field form-field-wide":"form-field"}><label>{label}</label>{children||<input type={type}name={name}value={value||""}onChange={onChange}required={required}/>}</div>}
