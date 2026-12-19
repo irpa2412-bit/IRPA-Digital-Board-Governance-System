@@ -30,3 +30,12 @@ test("the selector drives only the selected type's declared fields", () => {
   assert.match(workspace, /setValues\(initialFields\(IRPA_DOCUMENT_TYPES\[next\]\)\)/);
   assert.match(types, /DOCUMENT_REGISTER:/);
 });
+
+
+test("issued records expose repeat downloads for the archived PDF and Finance Excel workbook", () => {
+  assert.match(workspace, /fileId:attachment\.fileId\|\|null/);
+  assert.match(workspace, /Download issued PDF/);
+  assert.match(workspace, /downloadLifecycleDocument\(issued\.documentId,issued\.fileId\)/);
+  assert.match(workspace, /Download archived Excel workbook/);
+  assert.match(workspace, /downloadLifecycleDocument\(issued\.documentId,issued\.workbookFileId\)/);
+});
