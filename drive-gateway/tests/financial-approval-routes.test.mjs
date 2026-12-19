@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import {createFinancialApprovalRouter} from "../src/financialApprovalRoutes.mjs";
 const today="2026-01-01",future="2027-12-31";
 const employee=(uid,position)=>({uid,status:"Active",fullName:uid,currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future}});
-function harness({actor="approver",employees=[],grants=[],record={},path="financeTransactions"}={}){
+function harness({actor="approver",employees=[],grants=[],record={},path="financeTransactions",collections={}}={}){
  const writes=[],audits=[];
  const deps={
   authenticateFirebaseRequest:async()=>({user_id:actor,email:actor+"@irpa.or.tz"}),
   getFirestoreAdminAccessToken:async()=>"mock-token",
-  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?employees.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):[],
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?employees.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):((collections[collection]||[]).filter(x=>x[field]===value).map(data=>({data,name:"projects/mock/databases/(default)/documents/"+collection+"/"+data.id}))),
   firestoreDocumentToPlain:x=>x?.data||x,
   getFirestoreDocument:async(_env,p)=>p===path+"/record"?{data:record,updateTime:"record-update"}:p==="procurementRequests/record"?{data:record,updateTime:"record-update"}:null,
   updateFirestoreDocument:async(_env,p,_token,fields)=>{writes.push({path:p,fields});return{}},
@@ -138,4 +138,17 @@ test("Finance approval endpoint cannot act on arbitrary documents outside Cash R
  const h=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Approval",createdByUid:"initiator",initiatorUid:"initiator",documentType:"GENERAL"},path:"documents"});
  const response=await h.route(req("/api/finance/approval",{collection:"documents",recordId:"record",docType:"CASH_RECEIPT",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
  assert.equal(response.status,400);assert.equal((await response.json()).code,"CASH_RECEIPT_TYPE_REQUIRED");
+});
+
+test("legacy journal with only submittedByUid retains initiator attribution",async()=>{
+ const h=harness({actor:"ed",employees:[employee("ed","Executive Director")],record:{status:"Pending Approval",submittedByUid:"initiator"},path:"financeJournalBatches"});
+ const response=await h.route(req("/api/finance/approval",{collection:"financeJournalBatches",recordId:"record",docType:"FINANCE_JOURNAL",decision:"approve"}),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval");
+ const result=await response.json();assert.equal(response.status,200);assert.equal(result.initiatorUid,"initiator");
+});
+test("expense claim tasks are classified separately from payment vouchers for delegate scope",async()=>{
+ const grant={id:"expense-delegate",employeeUid:"delegate",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["EXPENSE_CLAIM"],effectiveFrom:today,effectiveTo:future};
+ const expense={id:"expense-1",status:"Pending Approval",transactionType:"Expense Claim",createdByUid:"initiator",amount:250};
+ const h=harness({actor:"delegate",employees:[employee("ed","Executive Director"),employee("delegate","Finance Officer")],grants:[grant],collections:{financeTransactions:[expense]}});
+ const response=await h.route(req("/api/finance/approval/tasks",null,"GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval/tasks");
+ const result=await response.json();assert.equal(response.status,200);assert.equal(result.tasks.length,1);assert.equal(result.tasks[0].docType,"EXPENSE_CLAIM");
 });
