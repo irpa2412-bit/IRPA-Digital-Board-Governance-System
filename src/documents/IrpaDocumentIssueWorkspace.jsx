@@ -77,75 +77,9 @@ async function renderFinancePdf({spec,fields,issued}){
  return await pdf.save();
 }
 async function renderLetterheadPdf({spec,fields,issued}){
- if(spec.department==="Finance")return renderFinancePdf({spec,fields,issued});
- const pdf=await PDFDocument.create(),page=pdf.addPage([mm(210),mm(297)]);
- const regular=await pdf.embedFont(StandardFonts.TimesRoman),bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
- const ink=rgb(.12,.16,.19),muted=rgb(.35,.39,.42);
- const letterheadBytes=await loadLetterheadPng();
- const letterheadImage=await pdf.embedPng(letterheadBytes);
- page.drawImage(letterheadImage,{x:0,y:0,width:mm(210),height:mm(297)});
- page.drawText(spec.label.toUpperCase(),{x:mm(25),y:mm(242),size:14,font:bold,color:ink});
- page.drawText("Reference: "+issued.reference,{x:mm(25),y:mm(232),size:9,font:bold,color:ink});
- page.drawText("Date issued: "+new Date(issued.issuedAt||Date.now()).toLocaleDateString("en-GB"),{x:mm(25),y:mm(225),size:9,font:regular,color:muted});
- const qr=encodeQrMatrix(issued.verificationUrl);
- const qrOriginX=mm(157),qrOriginY=mm(215),qrModule=mm(28)/45;
- page.drawRectangle({x:qrOriginX,y:qrOriginY,width:mm(28),height:mm(28),color:rgb(1,1,1)});
- for(let row=0;row<qr.length;row++)for(let column=0;column<qr[row].length;column++){
-  if(qr[row][column])page.drawRectangle({x:qrOriginX+qrModule*(column+4),y:qrOriginY+qrModule*(qr.length+3-row),width:qrModule,height:qrModule,color:ink});
- }
- page.drawText("Scan to verify",{x:qrOriginX,y:mm(210),size:6,font:bold,color:muted});
- page.drawText("IRPA LIVE AUTHENTICITY CHECK",{x:qrOriginX-mm(132),y:mm(210),size:6,font:bold,color:ink});
- let y=mm(210);
- let contentY=mm(210);
- for(const key of spec.fields){
-
-  const value=fields[key]??"";
-  const label=spec.code==="INV"&&key==="amount"?"Agreed funding claim amount":fieldLabel(key);
-  const text=Array.isArray(value)?value.join(", "):String(value);
-  const lines=text.match(/.{1,90}(?:\s|$)/g)||[text];
-  page.drawText(label+":",{x:mm(25),y:contentY,size:9,font:bold,color:ink});
-  contentY-=mm(5);
-  for(const line of lines){page.drawText(line.trim(),{x:mm(30),y:contentY,size:9,font:regular,color:ink});contentY-=mm(4.5);}
-  contentY-=mm(2);
-  if(contentY<mm(40))throw new Error("The form content exceeds the one-page letterhead layout; shorten the long text fields and issue again.");
- }
- if(fields.authorisationStatus==="APPROVED"){
-  contentY-=mm(2);
-  if(contentY<mm(48))throw new Error("The form content and authorisation record exceed the one-page letterhead layout; shorten the long text fields and issue again.");
-  page.drawText("Authorised by: "+String(fields.authorisingOfficerName||fields.authorisingOfficerUid||"Verified officer")+" · "+String(fields.authorisingOfficerRole||""),{x:mm(25),y:contentY,size:7.5,font:bold,color:ink,maxWidth:mm(160)});contentY-=mm(4);
-  page.drawText("APPROVED · "+(fields.authorisedAt?new Date(fields.authorisedAt).toLocaleString("en-GB"):"Timestamp recorded")+" · Request "+String(fields.authorisationRequestId||""),{x:mm(25),y:contentY,size:6.5,font:regular,color:muted,maxWidth:mm(160)});
-  contentY-=mm(2);
- }
- if(spec.code==="INV"){
-  const currency=String(fields.currency||"TZS").toUpperCase();
-  const account=IRPA_BANK_PARTICULARS.accounts[currency];
-  if(!account)throw new Error("No IRPA receiving account is configured for "+currency+".");
-  const bankLines=[
-   "PAYMENT DETAILS",
-   "Beneficiary: "+IRPA_BANK_PARTICULARS.beneficiary,
-   "Bank: "+IRPA_BANK_PARTICULARS.bankName+" · "+IRPA_BANK_PARTICULARS.branch,
-   "Branch address: "+IRPA_BANK_PARTICULARS.branchAddress,
-   "Bank address: "+IRPA_BANK_PARTICULARS.bankAddress,
-   currency+" account: "+account+" · SWIFT/BIC: "+IRPA_BANK_PARTICULARS.swift,
-   "Payment reference: "+IRPA_BANK_PARTICULARS.paymentReference
-  ];
-  let bankY=mm(70);
-  for(let i=0;i<bankLines.length;i++){
-   page.drawText(bankLines[i],{x:mm(25),y:bankY,size:i===0?8:6.5,font:i===0||i===1?bold:regular,color:i===0?ink:muted,maxWidth:mm(160)});
-   bankY-=mm(3.7);
-  }
- }
- if(fields.amount!==undefined){
-  const words=amountInWords(Number(fields.amount),String(fields.currency||"TZS").toUpperCase());
-  page.drawText("Amount in words: "+words,{x:mm(25),y:Math.max(mm(34),y-mm(2)),size:9,font:bold,color:ink,maxWidth:mm(160)});
- }
- if(spec.registration)page.drawText("NGO Registration No.: "+IRPA_REGISTRATION_NUMBER,{x:mm(25),y:mm(31),size:8,font:regular,color:muted});
- if(spec.code==="CR"||spec.code==="INV"){
-  page.drawText("TIN: "+IRPA_TIN,{x:mm(25),y:mm(26),size:8,font:bold,color:ink});
-  page.drawText("Sokoine Road, House No. 1, Longido, Arusha, Tanzania · info@irpa.or.tz · +255 784 777 760 · irpa.or.tz",{x:mm(25),y:mm(20),size:6,font:regular,color:muted,maxWidth:mm(160)});
- }
- page.drawText("Verify: "+issued.verificationUrl,{x:mm(25),y:mm(6),size:5.5,font:regular,color:muted,maxWidth:mm(160)});
- return await pdf.save();
+ // Every controlled document type uses the same institutional table layout,
+ // embedded IRPA letterhead/logo, reference and live QR verification block.
+ return renderFinancePdf({spec,fields,issued});
 }
 
 function downloadIssuedPdf(bytes,reference){
@@ -331,14 +265,14 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   if(!pending)return;
   setBusy(true);setError("");setMessage("");
   try{
-   const financeWorkbook=pending.spec.department==="Finance"?buildFinanceWorkbook({spec:pending.spec,fields:pending.fields,issued:{...pending.result}}):null;
+   const financeWorkbook=buildFinanceWorkbook({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes,financeWorkbook);
    const archived=await downloadLifecycleDocument(pending.result.documentId,attachment.fileId);downloadIssuedPdf(archived.bytes,pending.result.reference);
    if(financeWorkbook)downloadIssuedWorkbook(financeWorkbook,pending.result.reference);
    setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING",workbookFileId:attachment.workbookFileId||null,reconciliationStatus:pending.result.reconciliationStatus||null});
    setPendingIssue(null);
-   setMessage(pending.spec.department==="Finance"?"Issued "+pending.result.reference+"; matching Excel workbook and spreadsheet-layout PDF archived in the controlled Finance Documents register.":"Document issued, PDF archived in the controlled Drive register, and letterhead PDF generated. Reference: "+pending.result.reference);
+   setMessage("Issued "+pending.result.reference+"; matching Excel workbook and standard letterhead/QR PDF archived in the controlled document register.");
   }catch(err){setError(err?.message||"PDF archival failed. The allocated reference remains pending; retry the archive step.");}
   finally{setBusy(false);}
  };
