@@ -844,12 +844,203 @@ document:<><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h5M9 12h6M9 16h6"/></>,
 list:<><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></>,
 risk:<><path d="M12 3 21 7v5c0 5-3.5 8.5-9 10-5.5-1.5-9-5-9-10V7z"/><path d="m9 12 2 2 4-4"/></>
 };
-const navIcon=x=><svg className="nav-svg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{NAV_ICON_PATHS[NAV_ICONS[x]]||NAV_ICON_PATHS.document}</svg>;return <><FieldEntryDataGate portal={active} bypassPortal={gateBypassPortal}/><div className="app-shell"><aside className="sidebar"><div className="sidebar-brand"><img className="quote4-sidebar-logo" src="/irpa-logo.svg" alt="IRPA"/><div className="sidebar-brand-copy"><strong>IRPA</strong><span>Digital Governance</span><small>Improvement of Rangeland in Pastoral Areas</small></div></div><nav>{groups.map(([title,items])=><div className="nav-group"key={title}><div className="nav-group-title">{title}</div>{sortNavigationItems(items.filter(x=>!PORTAL_CHILDREN_SET.has(x))).map(x=>{const children=sortNavigationItems((PORTAL_CHILDREN[x]||[]).filter(child=>modules.includes(child)));const portalOpen=active===x||children.includes(active);return <React.Fragment key={x}><button key={x} className={active===x?"nav-item active":"nav-item"} onClick={()=>requestDataGate(x)} aria-current={active===x?"page":undefined} aria-expanded={children.length?portalOpen:undefined}><span className="nav-item-content"><b className="nav-item-icon" aria-hidden="true">{navIcon(x)}</b><span>{PORTAL_LABELS[x]||displayModuleName(x)}</span></span>{children.length>0&&<span className="nav-branch-chevron" aria-hidden="true">{portalOpen?"⌄":"›"}</span>}{active===x&&<i/>}</button>{portalOpen&&children.map(child=><button key={child} className={active===child?"nav-item nav-child active":"nav-item nav-child"} onClick={()=>requestDataGate(child)} aria-current={active===child?"page":undefined}><span className="nav-item-content"><b className="nav-item-icon" aria-hidden="true">{navIcon(child)}</b><span>SUB-PORTAL · {displayModuleName(child)}</span></span>{active===child&&<i/>}</button>)}</React.Fragment>})}</div>)}</nav><div className="sidebar-footer"><div className="secure-label">● Secure IRPA workspace</div><button className="logout-button"onClick={logout}>Sign Out</button></div></aside><section className="main-area"><WebAppNavigationRoller active={active} modules={navigationModules} onNavigate={requestDataGate} liveDay={liveDay} liveDate={liveDate} liveTime={liveTime} mobileTimeFormat={mobileTimeFormat} onToggleTimeFormat={toggleMobileTimeFormat}/><PageBackNextNavigation active={active} modules={navigationModules} onNavigate={navigateWithoutDataGate}/><PortalNavigationFreeze/><header className={"topbar"+(active==="Dashboard"?" dashboard-topbar":"")}><div className="topbar-heading-row"><div className="topbar-title-block"><span className="topbar-kicker">IMPROVEMENT OF RANGELAND IN PASTORAL AREAS</span><div className="topbar-title-line"><h2>{displayModuleName(active)}</h2></div><p>Digital Board Governance Workspace</p></div><div className="topbar-access-category"><LoginCategoryBadges profile={profile} employee={employee} admin={sessionAdministrator} selectedAuthority={effectiveAuthority}/></div><section className="open-portal-panel google-weather-panel" aria-label="Live multi-location weather forecast"><span>LIVE WEATHER ☁️</span><LiveWeatherPanel/></section></div></header><main className={active==="Dashboard"?"content-area dashboard-content-area":"content-area"} onFocusCapture={handlePortalDataEntryIntent} onClickCapture={e=>{handlePortalDataEntryIntent(e);const button=e.target.closest?.("button");if(!button)return;const label=(button.getAttribute("aria-label")||button.textContent||"Button").replace(/\s+/g," ").trim();if(button.disabled){setButtonFeedback(`${label}: unavailable until the required information or authority is provided.`);return}setButtonFeedback(`${label}: action received. Processing…`);window.clearTimeout(window.__irpaButtonFeedbackTimer);window.__irpaButtonFeedbackTimer=window.setTimeout(()=>setButtonFeedback(""),2200)}}><button type="button" className="mobile-fixed-signout" onClick={logout} aria-label="Sign out of IRPA Digital Governance">Sign Out</button>{portalAccessFrozen&&<div className="auth-message" role="alert" style={{marginBottom:16,border:"1px solid rgba(245,158,11,.55)",background:"rgba(245,158,11,.10)"}}><strong>{activeAuthorityLoginRequired?"FRESH LOGIN REQUIRED":"ACCESS AUTHORITY REQUIRED"}</strong><div style={{marginTop:6}}>{activeAuthorityLoginRequired?"Your previous access-authority session has ended. Sign in again to activate the newly selected operating capacity.":"Select your operating capacity above. The selected access authority will apply across all IRPA portals and role-specific functions remain frozen until a valid capacity is selected."}</div></div>}{recoverySnapshot&&recoverySnapshot.uid===user?.uid&&<div className="auth-message" role="status" style={{marginBottom:16}}><strong>SESSION RECOVERY AVAILABLE</strong><div style={{marginTop:6}}>{recoveryMessage||"A protected recovery record from your previous session is available. It stores your last portal and access-authority context, not passwords or authentication secrets."}</div><div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><button type="button" onClick={()=>{const canRecover=sessionAdministrator||!recoverySnapshot.authority||recoverySnapshot.authority===selectedAuthority;if(!canRecover){setRecoveryMessage("Select the same access authority category used by the interrupted session before recovery can continue.");return}if(recoverySnapshot.active&&modules.includes(recoverySnapshot.active))setActive(recoverySnapshot.active);setRecoveryMessage("Previous work context restored.");setRecoverySnapshot(null);try{window.localStorage.removeItem(IRPA_SESSION_RECOVERY_KEY)}catch{}}}>Recover previous work</button><button type="button" onClick={()=>{setRecoverySnapshot(null);try{window.localStorage.removeItem(IRPA_SESSION_RECOVERY_KEY)}catch{}}}>Discard recovery</button></div></div>}{/* Removed: the mobile in-portal dropdown obscured dashboard and portal content. Navigation remains available through the Menu panel. */}{buttonFeedback&&<div className="action-feedback" role="status" aria-live="polite" style={{marginBottom:12}}><strong>BUTTON FEEDBACK:</strong> {buttonFeedback}</div>}{!supervisionViewTarget&&<ModuleInterlinkBar active={active} onNavigate={setActive} admin={sessionAdministrator} role={effectiveAuthority} roles={resolveLoginCategories(profile,employee,admin)} modules={navigationModules}/>} {!supervisionViewTarget&&<OrganisationalRelationshipSupport user={user} profile={profile} employee={employee} isAdmin={sessionAdministrator} activePortal={displayModuleName(active)} onNavigate={setActive}/>}{!supervisionViewTarget&&<DocumentRetrievalAccessPoint profile={profile} employee={employee} admin={sessionAdministrator}/>}{!supervisionViewTarget&&active!=="Dashboard"&&<PortalDocumentAccessPoint portal={displayModuleName(active)} allowRestrictedUpload={portalRestrictedDocumentUpload}/>} {active==="Dashboard"&&<div data-active-portal-content="Dashboard" className="active-portal-content" tabIndex={-1}><Dashboard user={user} admin={sessionAdministrator} employee={employee} profile={profile} onNavigate={setActive} selectedAuthority={effectiveAuthority} authorityCategories={authorityCategories}/></div>} {!supervisionViewTarget&&active!=="Research, Statistics and Knowledge"&&active!=="Dashboard"&&<ResearchPortalAlert portal={RESEARCH_PORTAL_TARGET_BY_MODULE[active]||active}/>} {!supervisionViewTarget&&active!=="Research, Statistics and Knowledge"&&<ResearchUpdatesPanel limit={5}/>} {!supervisionViewTarget&&<GrantOpportunityNotifications/>} {supervisionViewTarget&&<section className="panel ed-supervisory-view-banner" role="status" style={{marginBottom:16}}><strong>{supervisionViewAuthority==="Board Secretary"?"BOARD SECRETARY SUPERVISORY VIEW · READ ONLY":"EXECUTIVE DIRECTOR SUPERVISORY VIEW · READ ONLY"}</strong><p style={{margin:"6px 0"}}>Inspecting: {displayModuleName(supervisionViewTarget)}. Operational forms and controls are disabled in this view.</p><button type="button" aria-label={supervisionViewAuthority==="Board Secretary"?"Return to Board Secretary Oversight":"Return to Executive Director Oversight"} onClick={returnToActiveSupervisoryPortal}>Return to {supervisionViewAuthority==="Board Secretary"?"Board Secretary":"Executive Director"} Oversight</button></section>} <div data-active-portal-content={active} className="active-portal-content" tabIndex={-1} inert={supervisionViewTarget?"":undefined}>{active==="Executive Director Oversight"&&selectedAuthority==="Executive Director"&&<ExecutiveDirectorOversightPortal onOpen={openSupervisedPortal} registeredPortals={registeredPortals}/>} {active==="Board Secretary Oversight"&&BOARD_SECRETARY_AUTHORITY_ROLES.includes(selectedAuthority)&&<BoardSecretaryOversightPortal onOpen={openSupervisedPortal}/>} {active==="Grant Intelligence & Funding Opportunities"&&<React.Suspense fallback={<div className="panel" role="status"><strong>Grant Intelligence & Funding Opportunities</strong><p>Loading the funding opportunities portal…</p></div>}><GrantIntelligencePortal profile={profile} employee={employee} isAdmin={sessionAdministrator} onNavigate={setActive}/></React.Suspense>} {active==="Communication & Media"&&<CommunicationMediaPortal profile={profile} employee={employee} selectedAuthority={effectiveAuthority} isAdmin={sessionAdministrator}/>} {active==="GIS Mapping"&&modules.includes("GIS Mapping")&&<GISMappingPortal profile={profile} employee={employee} admin={sessionAdministrator} selectedAuthority={effectiveAuthority}/>} {active==="Research, Statistics and Knowledge"&&<ResearchPortalRuntimeBoundary onNavigate={setActive}><React.Suspense fallback={<div className="panel" role="status"><strong>Research, Statistics and Knowledge Portal</strong><p>Loading the research workspace…</p></div>}><ResearchStatisticsKnowledgePortal profile={profile} employee={employee} admin={sessionAdministrator} onNavigate={setActive}/></React.Suspense></ResearchPortalRuntimeBoundary>} {active==="IT Operations"&&itPortalAccess&&<ITOperationsPortal user={user} profile={profile} employee={employee} selectedAuthority={selectedAuthority} onNavigate={setActive} supervisoryView={supervisionViewTarget==="IT Operations"}/>} {active==="Board Members Registration"&&<BoardMembers/>} {active==="Invitations"&&<Invitations/>} {active==="Members & Personnel"&&<Employees/>} {active==="Administrative Profiles & Archives"&&<AdministrativeProfiles profile={profile} employee={employee} admin={sessionAdministrator} selectedAuthority={selectedAuthority} user={user}/>} {active==="Meetings"&&<Meetings onNavigate={navigateWithWorkflowContext} admin={sessionAdministrator?admin:null}/>} {active==="Meeting Room"&&<MeetingRoom onNavigate={navigateWithWorkflowContext}/>} {active==="Resolutions"&&<Resolutions/>} {active==="Voting"&&<Voting/>} {active==="Participants"&&<OperationalGatewaysParticipants/>} {active==="Authorization & Approvals"&&<AuthorizationApprovals profile={profile} employee={employee} isAdmin={sessionAdministrator} financePortalAccess={financePortalAccess}/>} {active==="Documents"&&<React.Suspense fallback={<div className="panel" role="status"><strong>Documents Workspace</strong><p>Loading the document lifecycle module…</p></div>}><DocumentLifecycleModule profile={profile} employee={employee} admin={sessionAdministrator} initiatorDocumentTypes={initiatorDocumentTypes} initiatorOnly={documentsInitiatorPortalAccess&&!sessionAdministrator&&!RESEARCH_AUTHORITY_ROLES.includes(selectedAuthority)}/></React.Suspense>} {active==="Policies and Strategic Plans"&&<React.Suspense fallback={<div className="panel" role="status"><strong>Policies and Strategic Plan Portal</strong><p>Loading the institutional governance library…</p></div>}><PoliciesStrategicPlanPortal profile={profile} employee={employee} admin={sessionAdministrator}/></React.Suspense>} {active==="Signature Platform"&&<SignaturePlatformWithUpload/>} {active==="Role Descriptions"&&<><RoleJobDescriptionPortal selectedAuthority={effectiveAuthority} roles={authorityCategories} isAdmin={sessionAdministrator}/><JobDescriptionWorkflowPortal selectedAuthority={selectedAuthority} isAdmin={sessionAdministrator} user={user} profile={profile} employee={employee}/></> } {active==="Job Description Administration"&&(sessionAdministrator||selectedAuthority==="Executive Director")&&<JobDescriptionWorkflowPortal selectedAuthority={selectedAuthority} isAdmin={sessionAdministrator} user={user} profile={profile} employee={employee}/>} {active==="Induction and Orientation"&&<InductionOrientation profile={profile} employee={employee}/>} {active==="Induction Applications"&&sessionAdministrator&&<InductionAdmin/>} {active==="Downloads"&&<Downloads/>} {active==="Finance Portfolio"&&(financePortalAccess?<FinancePortfolio profile={profile} employee={employee} isAdmin={sessionAdministrator} initiatorDocumentTypes={initiatorDocumentTypes} initiatorOnly={financeInitiatorPortalAccess&&!sessionAdministrator&&!isFinancePortalMember(authorityProfile,authorityEmployee)}/>:<AccessDenied user={user} reason="Finance Portal access is restricted to authorised Finance/Accounting personnel and designated approving officers."/>)} {active==="Procurement"&&(procurementPortalAccess?<ProcurementPortal profile={profile} initiatorDocumentTypes={initiatorDocumentTypes} initiatorOnly={initiatorPortals.includes("PROCUREMENT")&&!sessionAdministrator&&!isProcurementPortalMember(authorityProfile,authorityEmployee)}/>:<AccessDenied user={user} reason="Procurement Portal access is restricted to authorised Procurement personnel and designated approving officers."/>)} {active==="External Auditor Portal"&&sessionAdministrator&&<ExternalAuditorPortal/>} {active==="Auditors & Special Invitees"&&sessionAdministrator&&<AuditorsSpecialInvitees/>} {active==="Settings"&&<Settings admin={sessionAdministrator} section="settings"/>} {active==="Add Administrator"&&<AddAdministratorPortal/>} {active==="Department and Archive Registry"&&sessionAdministrator&&<DepartmentArchiveRegistry/>} {active==="Department Portal Builder"&&sessionAdministrator&&<DepartmentPortalBuilder reservedNames={ALL_MODULES} onCreated={portal=>setRegisteredPortals(current=>[...current.filter(item=>item.id!==portal.id),portal])}/>} {modules.includes(active)&&registeredPortals.some(portal=>portal.name===active)&&<DepartmentPortalWorkspace portal={registeredPortals.find(portal=>portal.name===active)}/>} {CONFIGURED_MODULES.includes(active)&&<OperationalGateways module={active}/>} {active==="Employee Payments"&&<EmployeePayments profile={{...profile,...employee}}/>}</div></main><MobileGlobalNavigation mobileNav={mobileNav} setMobileNav={setMobileNav} active={active} setActive={setActive} modules={navigationModules} groups={groups} admin={sessionAdministrator}/></section></div></>}
+const navIcon=x=><svg className="nav-svg-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">{NAV_ICON_PATHS[NAV_ICONS[x]]||NAV_ICON_PATHS.document}</svg>;return <><FieldEntryDataGate portal={active} bypassPortal={gateBypassPortal}/><WorkspacePaneCollapseControls/><div className="app-shell"><aside className="sidebar"><div className="sidebar-brand"><img className="quote4-sidebar-logo" src="/irpa-logo.svg" alt="IRPA"/><div className="sidebar-brand-copy"><strong>IRPA</strong><span>Digital Governance</span><small>Improvement of Rangeland in Pastoral Areas</small></div></div><nav>{groups.map(([title,items])=><div className="nav-group"key={title}><div className="nav-group-title">{title}</div>{sortNavigationItems(items.filter(x=>!PORTAL_CHILDREN_SET.has(x))).map(x=>{const children=sortNavigationItems((PORTAL_CHILDREN[x]||[]).filter(child=>modules.includes(child)));const portalOpen=active===x||children.includes(active);return <React.Fragment key={x}><button key={x} className={active===x?"nav-item active":"nav-item"} onClick={()=>requestDataGate(x)} aria-current={active===x?"page":undefined} aria-expanded={children.length?portalOpen:undefined}><span className="nav-item-content"><b className="nav-item-icon" aria-hidden="true">{navIcon(x)}</b><span>{PORTAL_LABELS[x]||displayModuleName(x)}</span></span>{children.length>0&&<span className="nav-branch-chevron" aria-hidden="true">{portalOpen?"⌄":"›"}</span>}{active===x&&<i/>}</button>{portalOpen&&children.map(child=><button key={child} className={active===child?"nav-item nav-child active":"nav-item nav-child"} onClick={()=>requestDataGate(child)} aria-current={active===child?"page":undefined}><span className="nav-item-content"><b className="nav-item-icon" aria-hidden="true">{navIcon(child)}</b><span>SUB-PORTAL · {displayModuleName(child)}</span></span>{active===child&&<i/>}</button>)}</React.Fragment>})}</div>)}</nav><div className="sidebar-footer"><div className="secure-label">● Secure IRPA workspace</div><button className="logout-button"onClick={logout}>Sign Out</button></div></aside><section className="main-area"><WebAppNavigationRoller active={active} modules={navigationModules} onNavigate={requestDataGate} liveDay={liveDay} liveDate={liveDate} liveTime={liveTime} mobileTimeFormat={mobileTimeFormat} onToggleTimeFormat={toggleMobileTimeFormat}/><PageBackNextNavigation active={active} modules={navigationModules} onNavigate={navigateWithoutDataGate}/><PortalNavigationFreeze/><header className={"topbar"+(active==="Dashboard"?" dashboard-topbar":"")}><div className="topbar-heading-row"><div className="topbar-title-block"><span className="topbar-kicker">IMPROVEMENT OF RANGELAND IN PASTORAL AREAS</span><div className="topbar-title-line"><h2>{displayModuleName(active)}</h2></div><p>Digital Board Governance Workspace</p></div><div className="topbar-access-category"><LoginCategoryBadges profile={profile} employee={employee} admin={sessionAdministrator} selectedAuthority={effectiveAuthority}/></div><section className="open-portal-panel google-weather-panel" aria-label="Live multi-location weather forecast"><span>LIVE WEATHER ☁️</span><LiveWeatherPanel/></section></div></header><main className={active==="Dashboard"?"content-area dashboard-content-area":"content-area"} onFocusCapture={handlePortalDataEntryIntent} onClickCapture={e=>{if(e.target.closest?.("[data-irpa-pane-collapse-toggle]"))return;handlePortalDataEntryIntent(e);const button=e.target.closest?.("button");if(!button)return;const label=(button.getAttribute("aria-label")||button.textContent||"Button").replace(/\s+/g," ").trim();if(button.disabled){setButtonFeedback(`${label}: unavailable until the required information or authority is provided.`);return}setButtonFeedback(`${label}: action received. Processing…`);window.clearTimeout(window.__irpaButtonFeedbackTimer);window.__irpaButtonFeedbackTimer=window.setTimeout(()=>setButtonFeedback(""),2200)}}><button type="button" className="mobile-fixed-signout" onClick={logout} aria-label="Sign out of IRPA Digital Governance">Sign Out</button>{portalAccessFrozen&&<div className="auth-message" role="alert" style={{marginBottom:16,border:"1px solid rgba(245,158,11,.55)",background:"rgba(245,158,11,.10)"}}><strong>{activeAuthorityLoginRequired?"FRESH LOGIN REQUIRED":"ACCESS AUTHORITY REQUIRED"}</strong><div style={{marginTop:6}}>{activeAuthorityLoginRequired?"Your previous access-authority session has ended. Sign in again to activate the newly selected operating capacity.":"Select your operating capacity above. The selected access authority will apply across all IRPA portals and role-specific functions remain frozen until a valid capacity is selected."}</div></div>}{recoverySnapshot&&recoverySnapshot.uid===user?.uid&&<div className="auth-message" role="status" style={{marginBottom:16}}><strong>SESSION RECOVERY AVAILABLE</strong><div style={{marginTop:6}}>{recoveryMessage||"A protected recovery record from your previous session is available. It stores your last portal and access-authority context, not passwords or authentication secrets."}</div><div style={{display:"flex",gap:8,flexWrap:"wrap",marginTop:10}}><button type="button" onClick={()=>{const canRecover=sessionAdministrator||!recoverySnapshot.authority||recoverySnapshot.authority===selectedAuthority;if(!canRecover){setRecoveryMessage("Select the same access authority category used by the interrupted session before recovery can continue.");return}if(recoverySnapshot.active&&modules.includes(recoverySnapshot.active))setActive(recoverySnapshot.active);setRecoveryMessage("Previous work context restored.");setRecoverySnapshot(null);try{window.localStorage.removeItem(IRPA_SESSION_RECOVERY_KEY)}catch{}}}>Recover previous work</button><button type="button" onClick={()=>{setRecoverySnapshot(null);try{window.localStorage.removeItem(IRPA_SESSION_RECOVERY_KEY)}catch{}}}>Discard recovery</button></div></div>}{/* Removed: the mobile in-portal dropdown obscured dashboard and portal content. Navigation remains available through the Menu panel. */}{buttonFeedback&&<div className="action-feedback" role="status" aria-live="polite" style={{marginBottom:12}}><strong>BUTTON FEEDBACK:</strong> {buttonFeedback}</div>}{!supervisionViewTarget&&<ModuleInterlinkBar active={active} onNavigate={setActive} admin={sessionAdministrator} role={effectiveAuthority} roles={resolveLoginCategories(profile,employee,admin)} modules={navigationModules}/>} {!supervisionViewTarget&&<OrganisationalRelationshipSupport user={user} profile={profile} employee={employee} isAdmin={sessionAdministrator} activePortal={displayModuleName(active)} onNavigate={setActive}/>}{!supervisionViewTarget&&<DocumentRetrievalAccessPoint profile={profile} employee={employee} admin={sessionAdministrator}/>}{!supervisionViewTarget&&active!=="Dashboard"&&<PortalDocumentAccessPoint portal={displayModuleName(active)} allowRestrictedUpload={portalRestrictedDocumentUpload}/>} {active==="Dashboard"&&<div data-active-portal-content="Dashboard" className="active-portal-content" tabIndex={-1}><Dashboard user={user} admin={sessionAdministrator} employee={employee} profile={profile} onNavigate={setActive} selectedAuthority={effectiveAuthority} authorityCategories={authorityCategories}/></div>} {!supervisionViewTarget&&active!=="Research, Statistics and Knowledge"&&active!=="Dashboard"&&<ResearchPortalAlert portal={RESEARCH_PORTAL_TARGET_BY_MODULE[active]||active}/>} {!supervisionViewTarget&&active!=="Research, Statistics and Knowledge"&&<ResearchUpdatesPanel limit={5}/>} {!supervisionViewTarget&&<GrantOpportunityNotifications/>} {supervisionViewTarget&&<section className="panel ed-supervisory-view-banner" role="status" style={{marginBottom:16}}><strong>{supervisionViewAuthority==="Board Secretary"?"BOARD SECRETARY SUPERVISORY VIEW · READ ONLY":"EXECUTIVE DIRECTOR SUPERVISORY VIEW · READ ONLY"}</strong><p style={{margin:"6px 0"}}>Inspecting: {displayModuleName(supervisionViewTarget)}. Operational forms and controls are disabled in this view.</p><button type="button" aria-label={supervisionViewAuthority==="Board Secretary"?"Return to Board Secretary Oversight":"Return to Executive Director Oversight"} onClick={returnToActiveSupervisoryPortal}>Return to {supervisionViewAuthority==="Board Secretary"?"Board Secretary":"Executive Director"} Oversight</button></section>} <div data-active-portal-content={active} className="active-portal-content" tabIndex={-1} inert={supervisionViewTarget?"":undefined}>{active==="Executive Director Oversight"&&selectedAuthority==="Executive Director"&&<ExecutiveDirectorOversightPortal onOpen={openSupervisedPortal} registeredPortals={registeredPortals}/>} {active==="Board Secretary Oversight"&&BOARD_SECRETARY_AUTHORITY_ROLES.includes(selectedAuthority)&&<BoardSecretaryOversightPortal onOpen={openSupervisedPortal}/>} {active==="Grant Intelligence & Funding Opportunities"&&<React.Suspense fallback={<div className="panel" role="status"><strong>Grant Intelligence & Funding Opportunities</strong><p>Loading the funding opportunities portal…</p></div>}><GrantIntelligencePortal profile={profile} employee={employee} isAdmin={sessionAdministrator} onNavigate={setActive}/></React.Suspense>} {active==="Communication & Media"&&<CommunicationMediaPortal profile={profile} employee={employee} selectedAuthority={effectiveAuthority} isAdmin={sessionAdministrator}/>} {active==="GIS Mapping"&&modules.includes("GIS Mapping")&&<GISMappingPortal profile={profile} employee={employee} admin={sessionAdministrator} selectedAuthority={effectiveAuthority}/>} {active==="Research, Statistics and Knowledge"&&<ResearchPortalRuntimeBoundary onNavigate={setActive}><React.Suspense fallback={<div className="panel" role="status"><strong>Research, Statistics and Knowledge Portal</strong><p>Loading the research workspace…</p></div>}><ResearchStatisticsKnowledgePortal profile={profile} employee={employee} admin={sessionAdministrator} onNavigate={setActive}/></React.Suspense></ResearchPortalRuntimeBoundary>} {active==="IT Operations"&&itPortalAccess&&<ITOperationsPortal user={user} profile={profile} employee={employee} selectedAuthority={selectedAuthority} onNavigate={setActive} supervisoryView={supervisionViewTarget==="IT Operations"}/>} {active==="Board Members Registration"&&<BoardMembers/>} {active==="Invitations"&&<Invitations/>} {active==="Members & Personnel"&&<Employees/>} {active==="Administrative Profiles & Archives"&&<AdministrativeProfiles profile={profile} employee={employee} admin={sessionAdministrator} selectedAuthority={selectedAuthority} user={user}/>} {active==="Meetings"&&<Meetings onNavigate={navigateWithWorkflowContext} admin={sessionAdministrator?admin:null}/>} {active==="Meeting Room"&&<MeetingRoom onNavigate={navigateWithWorkflowContext}/>} {active==="Resolutions"&&<Resolutions/>} {active==="Voting"&&<Voting/>} {active==="Participants"&&<OperationalGatewaysParticipants/>} {active==="Authorization & Approvals"&&<AuthorizationApprovals profile={profile} employee={employee} isAdmin={sessionAdministrator} financePortalAccess={financePortalAccess}/>} {active==="Documents"&&<React.Suspense fallback={<div className="panel" role="status"><strong>Documents Workspace</strong><p>Loading the document lifecycle module…</p></div>}><DocumentLifecycleModule profile={profile} employee={employee} admin={sessionAdministrator} initiatorDocumentTypes={initiatorDocumentTypes} initiatorOnly={documentsInitiatorPortalAccess&&!sessionAdministrator&&!RESEARCH_AUTHORITY_ROLES.includes(selectedAuthority)}/></React.Suspense>} {active==="Policies and Strategic Plans"&&<React.Suspense fallback={<div className="panel" role="status"><strong>Policies and Strategic Plan Portal</strong><p>Loading the institutional governance library…</p></div>}><PoliciesStrategicPlanPortal profile={profile} employee={employee} admin={sessionAdministrator}/></React.Suspense>} {active==="Signature Platform"&&<SignaturePlatformWithUpload/>} {active==="Role Descriptions"&&<><RoleJobDescriptionPortal selectedAuthority={effectiveAuthority} roles={authorityCategories} isAdmin={sessionAdministrator}/><JobDescriptionWorkflowPortal selectedAuthority={selectedAuthority} isAdmin={sessionAdministrator} user={user} profile={profile} employee={employee}/></> } {active==="Job Description Administration"&&(sessionAdministrator||selectedAuthority==="Executive Director")&&<JobDescriptionWorkflowPortal selectedAuthority={selectedAuthority} isAdmin={sessionAdministrator} user={user} profile={profile} employee={employee}/>} {active==="Induction and Orientation"&&<InductionOrientation profile={profile} employee={employee}/>} {active==="Induction Applications"&&sessionAdministrator&&<InductionAdmin/>} {active==="Downloads"&&<Downloads/>} {active==="Finance Portfolio"&&(financePortalAccess?<FinancePortfolio profile={profile} employee={employee} isAdmin={sessionAdministrator} initiatorDocumentTypes={initiatorDocumentTypes} initiatorOnly={financeInitiatorPortalAccess&&!sessionAdministrator&&!isFinancePortalMember(authorityProfile,authorityEmployee)}/>:<AccessDenied user={user} reason="Finance Portal access is restricted to authorised Finance/Accounting personnel and designated approving officers."/>)} {active==="Procurement"&&(procurementPortalAccess?<ProcurementPortal profile={profile} initiatorDocumentTypes={initiatorDocumentTypes} initiatorOnly={initiatorPortals.includes("PROCUREMENT")&&!sessionAdministrator&&!isProcurementPortalMember(authorityProfile,authorityEmployee)}/>:<AccessDenied user={user} reason="Procurement Portal access is restricted to authorised Procurement personnel and designated approving officers."/>)} {active==="External Auditor Portal"&&sessionAdministrator&&<ExternalAuditorPortal/>} {active==="Auditors & Special Invitees"&&sessionAdministrator&&<AuditorsSpecialInvitees/>} {active==="Settings"&&<Settings admin={sessionAdministrator} section="settings"/>} {active==="Add Administrator"&&<AddAdministratorPortal/>} {active==="Department and Archive Registry"&&sessionAdministrator&&<DepartmentArchiveRegistry/>} {active==="Department Portal Builder"&&sessionAdministrator&&<DepartmentPortalBuilder reservedNames={ALL_MODULES} onCreated={portal=>setRegisteredPortals(current=>[...current.filter(item=>item.id!==portal.id),portal])}/>} {modules.includes(active)&&registeredPortals.some(portal=>portal.name===active)&&<DepartmentPortalWorkspace portal={registeredPortals.find(portal=>portal.name===active)}/>} {CONFIGURED_MODULES.includes(active)&&<OperationalGateways module={active}/>} {active==="Employee Payments"&&<EmployeePayments profile={{...profile,...employee}}/>}</div></main><MobileGlobalNavigation mobileNav={mobileNav} setMobileNav={setMobileNav} active={active} setActive={setActive} modules={navigationModules} groups={groups} admin={sessionAdministrator}/></section></div></>}
 
 
 function ExternalAuditorGateway(){const[email,setEmail]=useState(""),[password,setPassword]=useState(""),[busy,setBusy]=useState(false),[message,setMessage]=useState(""),[auditor,setAuditor]=useState(null);async function submit(e){e.preventDefault();setBusy(true);setMessage("");try{const clean=email.trim().toLowerCase();const u=await loginWithEmail(clean,password);const snap=await getDoc(doc(db,"auditorProfiles",clean));if(!snap.exists()||snap.data()?.active!==true)throw new Error("This email is not authorized as an active IRPA External Auditor. Contact the IRPA Administrator.");setAuditor({...snap.data(),uid:u.uid,email:clean});}catch(x){setMessage(x?.message||"External Auditor authentication failed.");}finally{setBusy(false)}}if(auditor)return <main className="content-area" style={{width:"100%"}}><ExternalAuditorPortal/></main>;return <main className="auth-screen"><section className="auth-card"><div className="auth-brand"><div className="brand-kicker">IRPA</div><h1>External Auditor Portal</h1><p>Read-only access to IRPA governance workflow evidence and reporting.</p></div><div className="auth-divider"><span>External Auditor Access</span></div><form onSubmit={submit}><label>Email address</label><input type="email" value={email} onChange={e=>setEmail(e.target.value)} required autoComplete="email"/><label>Password</label><input type="password" value={password} onChange={e=>setPassword(e.target.value)} required autoComplete="current-password"/><button type="submit" disabled={busy}>{busy?"Authenticating…":"Enter External Auditor Portal"}</button></form>{message&&<div className="auth-message">{message}</div>}<div className="auth-links"><button className="text-button" type="button" onClick={()=>window.location.href=window.location.pathname}>Return to IRPA Sign In</button><button className="text-button" type="button" onClick={async()=>{if(!email.trim()){setMessage("Enter your auditor email address first.");return}try{await sendPasswordReset(email.trim());setMessage("Password reset email sent.");}catch(x){setMessage(x?.message||"Unable to send password reset email.")}}}>Forgot password?</button></div></section></main>}
 
 export function MeetingGatewayRoute(){return <MeetingEntryGateway onEnter={(meetingId)=>{try{sessionStorage.setItem("irpaMeetingGatewayTarget",meetingId||"")}catch{} window.history.replaceState({},document.title,window.location.pathname);window.dispatchEvent(new CustomEvent("irpa:navigate",{detail:{module:"Meeting Room"}}));}}/>}
+
+const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel, section[aria-labelledby], section[aria-label]";
+const SKIP_SELECTOR = [
+  "button", "input", "select", "textarea", "a",
+  '[role="button"]', '[role="alert"]', '[role="status"]', "[aria-live]",
+  "[data-irpa-no-collapse]", ".workflow-stage", ".stat-card", ".identity-card",
+  ".record-details", ".table-wrapper", ".pdf-designer", ".signature-canvas",
+  ".signature-pad", ".irpa-no-collapse-pane",
+].join(",");
+
+const COLLAPSED_CLASS = "irpa-workspace-pane-collapsed";
+const BAR_CLASS = "irpa-workspace-pane-collapse-bar";
+const TITLE_CLASS = "irpa-workspace-pane-collapse-title";
+const TOGGLE_CLASS = "irpa-workspace-pane-collapse-toggle";
+const paneOriginalInertState = new WeakMap();
+
+function getHeading(pane) {
+  const labelledBy = (pane.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
+  const labelledHeading = labelledBy
+    .map((id) => document.getElementById(id))
+    .find((element) => element && element.textContent?.trim());
+  const directHeading = pane.querySelector(
+    ":scope > .panel-header h1, :scope > .panel-header h2, :scope > .panel-header h3, :scope > .panel-header h4, :scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6, :scope > [role='heading']"
+  );
+  const nestedHeading = [...pane.querySelectorAll("h1, h2, h3, h4, h5, h6, [role='heading']")]
+    .find((heading) => {
+      const nearestPane = heading.parentElement?.closest(PANE_SELECTOR);
+      return !nearestPane || nearestPane === pane;
+    });
+  const heading = labelledHeading || directHeading || nestedHeading;
+  const source = heading ? heading.cloneNode(true) : null;
+  source?.querySelectorAll("button, svg, [aria-hidden='true']").forEach((node) => node.remove());
+  const text = (source?.textContent || pane.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  const level = heading?.getAttribute("aria-level")
+    || (/^H([1-6])$/.exec(heading?.tagName || "") || [])[1]
+    || "2";
+  return { text, level };
+}
+
+function syncPaneInertState(pane, collapsed) {
+  let original = paneOriginalInertState.get(pane);
+  if (collapsed) {
+    if (!original) {
+      original = new Map();
+      paneOriginalInertState.set(pane, original);
+    }
+    [...pane.children].forEach((child) => {
+      if (child.classList.contains(BAR_CLASS)) return;
+      if (!original.has(child)) original.set(child, child.inert);
+      child.inert = true;
+    });
+    return;
+  }
+  if (!original) return;
+  original.forEach((wasInert, child) => {
+    child.inert = wasInert;
+  });
+  paneOriginalInertState.delete(pane);
+}
+
+function syncPaneControlState(pane, heading) {
+  const bar = pane.querySelector(":scope > ." + BAR_CLASS);
+  const title = bar?.querySelector("." + TITLE_CLASS);
+  const button = bar?.querySelector("[data-irpa-pane-collapse-toggle]");
+  if (!bar || !title || !button) return;
+  const collapsed = pane.classList.contains(COLLAPSED_CLASS);
+  title.textContent = heading.text;
+  title.setAttribute("aria-level", heading.level);
+  title.setAttribute("aria-hidden", String(!collapsed));
+  button.textContent = collapsed ? "EXPAND" : "COLLAPSE";
+  button.setAttribute("aria-expanded", String(!collapsed));
+  button.setAttribute("aria-label", (collapsed ? "Expand " : "Collapse ") + heading.text);
+  syncPaneInertState(pane, collapsed);
+}
+
+function ensurePaneControl(pane, nextId) {
+  if (pane.matches(SKIP_SELECTOR) || pane.closest("[data-irpa-no-collapse]")) return;
+  const heading = getHeading(pane);
+  if (!heading) return;
+  if (!pane.id) pane.id = nextId();
+  pane.dataset.irpaPaneEnhanced = "true";
+
+  let bar = pane.querySelector(":scope > ." + BAR_CLASS);
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.className = BAR_CLASS;
+    const title = document.createElement("span");
+    title.className = TITLE_CLASS;
+    title.setAttribute("role", "heading");
+    bar.appendChild(title);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = TOGGLE_CLASS;
+    button.dataset.irpaPaneCollapseToggle = "true";
+    button.setAttribute("aria-controls", pane.id);
+    bar.appendChild(button);
+    pane.insertBefore(bar, pane.firstChild);
+  }
+  syncPaneControlState(pane, heading);
+}
+
+function WorkspacePaneCollapseControls() {
+  useEffect(() => {
+    const appRoot = document.querySelector("#root");
+    if (!appRoot) return undefined;
+
+    let paneSequence = 0;
+    let scanFrame = 0;
+    const pendingPanes = new Set();
+    const nextId = () => "irpa-workspace-pane-" + (++paneSequence);
+
+    const addPaneAndDescendants = (element) => {
+      if (!(element instanceof Element)) return;
+      const workspace = element.closest("[data-active-portal-content]");
+      if (!workspace) return;
+      if (element.matches(PANE_SELECTOR)) pendingPanes.add(element);
+      const ancestorPane = element.parentElement?.closest(PANE_SELECTOR);
+      if (ancestorPane && workspace.contains(ancestorPane)) pendingPanes.add(ancestorPane);
+      element.querySelectorAll(PANE_SELECTOR).forEach((pane) => pendingPanes.add(pane));
+    };
+
+    const flushPendingPanes = () => {
+      scanFrame = 0;
+      const batch = [...pendingPanes];
+      pendingPanes.clear();
+      batch.forEach((pane) => {
+        if (pane.isConnected && pane.closest("[data-active-portal-content]")) ensurePaneControl(pane, nextId);
+      });
+    };
+
+    const scheduleScan = () => {
+      if (scanFrame || !pendingPanes.size) return;
+      scanFrame = window.requestAnimationFrame(flushPendingPanes);
+    };
+
+    const initialScan = () => {
+      appRoot.querySelectorAll("[data-active-portal-content]").forEach((workspace) => {
+        workspace.querySelectorAll(PANE_SELECTOR).forEach((pane) => pendingPanes.add(pane));
+      });
+      flushPendingPanes();
+    };
+
+    const observer = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        const target = mutation.target instanceof Element ? mutation.target : mutation.target.parentElement;
+        if (target?.closest("." + BAR_CLASS)) continue;
+        if (!target?.closest("[data-active-portal-content]")) continue;
+        addPaneAndDescendants(target);
+        mutation.addedNodes.forEach(addPaneAndDescendants);
+      }
+      scheduleScan();
+    });
+
+    const handleClick = (event) => {
+      const target = event.target instanceof Element ? event.target : event.target?.parentElement;
+      const toggle = target?.closest("[data-irpa-pane-collapse-toggle]");
+      if (!toggle || !appRoot.contains(toggle)) return;
+      const pane = toggle.closest('[data-irpa-pane-enhanced="true"]');
+      if (!pane) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      const collapsed = !pane.classList.contains(COLLAPSED_CLASS);
+      pane.classList.toggle(COLLAPSED_CLASS, collapsed);
+      const title = pane.querySelector(":scope > ." + BAR_CLASS + " ." + TITLE_CLASS)?.textContent?.trim()
+        || "workspace pane";
+      toggle.textContent = collapsed ? "EXPAND" : "COLLAPSE";
+      toggle.setAttribute("aria-expanded", String(!collapsed));
+      toggle.setAttribute("aria-label", (collapsed ? "Expand " : "Collapse ") + title);
+      pane.querySelector(":scope > ." + BAR_CLASS + " ." + TITLE_CLASS)
+        ?.setAttribute("aria-hidden", String(!collapsed));
+      syncPaneInertState(pane, collapsed);
+    };
+
+    initialScan();
+    appRoot.addEventListener("click", handleClick);
+    observer.observe(appRoot, { childList: true, subtree: true });
+
+    return () => {
+      observer.disconnect();
+      appRoot.removeEventListener("click", handleClick);
+      if (scanFrame) window.cancelAnimationFrame(scanFrame);
+      pendingPanes.clear();
+    };
+  }, []);
+
+  return null;
+}
+
 
 export default function App(){
   const[registeredPortals,setRegisteredPortals]=useState([]);
