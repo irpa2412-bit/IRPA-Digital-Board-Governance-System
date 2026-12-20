@@ -150,7 +150,19 @@ jobs:
             status="${response##*$'\n'}"
             body="${response%$'\n'*}"
             if [[ ! "${status}" =~ ^2[0-9][0-9]$ ]]; then
-              if report_api_error "${label} ruleset creation" "${status}" "${body}"; then return 0; else return 1; fi
+              if report_api_error "${label} ruleset creation" "${status}" "${body}"; then
+                return 0
+              elif [[ "${label}" == history-* ]] && jq -e '.error.message | strings | test("does not compile"; "i")' <<< "${body}" >/dev/null; then
+                {
+                  echo "### ${label}: historical source did not compile"
+                  echo "- Rules API rejected ruleset creation before a temporary release existed."
+                  echo "- This historical revision is recorded as non-compiling; audit continues to the next revision."
+                  echo "- No release was created and no production release was modified."
+                } >> "${GITHUB_STEP_SUMMARY}"
+                return 0
+              else
+                return 1
+              fi
             fi
             ruleset_name="$(jq -r '.name // empty' <<< "${body}")"
             test -n "${ruleset_name}"
