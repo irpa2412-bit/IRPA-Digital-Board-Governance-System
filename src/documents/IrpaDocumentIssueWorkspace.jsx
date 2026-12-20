@@ -6,7 +6,6 @@ import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES,IRPA_INVOICE_SIGNATORY_ROLES,IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES,IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES} from "./irpaDocumentTypes.mjs";
 import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt,listDocumentAuthorisers,createDocumentAuthorisationRequest,getDocumentAuthorisationRequest,listDocumentAuthorisationTasks,listMyDocumentAuthorisationRequests,decideDocumentAuthorisationRequest} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
-import InitiatorFormReview from "../authorization/InitiatorFormReview.jsx";
 import {filterInitiatorDocumentEntries,mergeInitiatorDocumentEntries} from "./initiatorDocumentAccess.mjs";
 
 const mm=value=>value*72/25.4;
@@ -109,7 +108,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   const timer=window.setInterval(refreshAuthority,250);
   return()=>{active=false;window.clearInterval(timer)};
  },[]);
- const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key,spec])=>key!=="DOCUMENT_REGISTER"&&key!=="PROCUREMENT_REQUEST"&&(!portal||spec.portal===portal)),[portal]);
+ const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key,spec])=>key!=="DOCUMENT_REGISTER"&&(!portal||(spec.destinationPortal||spec.portal)===portal)),[portal]);
  const isExecutiveDirector=activeAuthority==="Executive Director";
  const isCashReceiptIssuer=IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(activeAuthority);
  const isCashReceiptReconciler=IRPA_CASH_RECEIPT_RECONCILER_ROLES.includes(activeAuthority);
@@ -138,7 +137,6 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
- const [reviewOpen,setReviewOpen]=useState(false),[reviewToken,setReviewToken]=useState("");
  const [moduleEnabled,setModuleEnabled]=useState(false);
  const [environmentDeclared,setEnvironmentDeclared]=useState(()=>{try{return ["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment"))}catch{return false}});
  useEffect(()=>{
@@ -362,13 +360,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   catch(err){setError(err?.message||"The issued document could not be voided.");}
   finally{setBusy(false);}
  };
- const submit=event=>{
+ const submit=async event=>{
   event.preventDefault();
-  if(!event.currentTarget.reportValidity())return;
-  setReviewToken("IRPA-DRAFT-"+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)));
-  setReviewOpen(true);
- };
- const confirmSubmit=async()=>{
   if(pendingIssue){setError("Complete the pending PDF archive before issuing another document.");return;}
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
@@ -388,7 +381,6 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
       setMessage("Authorisation request "+created.request.id+" sent to "+(authorisers.find(item=>item.uid===authorisingOfficerUid)?.displayName||"the selected officer")+". "+(created.notificationSent?"An email alert with the enquiry and review link was sent.":"The request is available in the officer’s in-app authorisation inbox; an email alert could not be confirmed.")+" The document has not yet been issued.");
      }finally{setGovernanceBusy(false);}
      setBusy(false);
-     setReviewOpen(false);
      return;
     }
     if(governanceRequest.status!=="APPROVED")throw new Error(governanceRequest.status==="REJECTED"?"The authorising officer rejected this request. Review the reason or submit a new request.":"Authorisation is still pending. Refresh the request status before issuing.");
@@ -399,9 +391,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
    const authorisationFields=result.authorisation?{authorisationStatus:result.authorisation.status,authorisationRequestId:result.authorisation.requestId,authorisingOfficerUid:result.authorisation.authorisingOfficerUid,authorisingOfficerName:result.authorisation.authorisingOfficerName,authorisingOfficerRole:result.authorisation.authorisingOfficerRole,authorisedAt:result.authorisation.authorisedAt}:{};
    const pending={result,spec,fields:{...fields,...authorisationFields}};
    setPendingIssue(pending);
-   setReviewOpen(false);
-   const archived=await archivePending(pending);
-   if(archived)setReviewOpen(false);
+   await archivePending(pending);
   }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
  };
  if(!moduleEnabled||(!canIssueDocuments&&!canViewRegister&&!portalGovernanceTasks.length))return null;
@@ -491,9 +481,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
     </div>)}
    </div>
    {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
-   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)||authorisersLoading||governanceBusy||(requiresAuthorisation&&(!authorisingOfficerUid||!authorisers.length||Boolean(governanceRequest&&governanceRequest.status!=="APPROVED"&&governanceRequest.status!=="REJECTED")))}>Review complete form</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
+   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)||authorisersLoading||governanceBusy||(requiresAuthorisation&&(!authorisingOfficerUid||!authorisers.length||(!governanceRequest&&false)||Boolean(governanceRequest&&governanceRequest.status!=="APPROVED"&&governanceRequest.status!=="REJECTED")))}>{busy?"Issuing…":governanceBusy?"Submitting request…":requiresAuthorisation&&(!governanceRequest||governanceRequest.status==="REJECTED")?"Submit for authorisation":requiresAuthorisation?"Issue approved document":"Issue document and generate PDF"}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
   </form>
-  <InitiatorFormReview open={reviewOpen} title={spec?.label||"IRPA Document"} subtitle="Controlled document initiation · full review before authorisation or issue" fields={[{label:"Document type",value:spec?.label||type},{label:"Initiator",value:profile?.fullName||employee?.fullName||profile?.name||employee?.name||profile?.email||employee?.email||"Authenticated initiator"},{label:"Initiator authority",value:activeAuthority},{label:"Authorising officer",value:authorisers.find(item=>item.uid===authorisingOfficerUid)?.displayName||authorisingOfficerUid||"Not selected"},...(spec?.fields||[]).map(key=>({label:fieldLabel(key),value:values[key]??""}))]} qrValue={reviewToken} busy={busy} confirmLabel={requiresAuthorisation&&(!governanceRequest||governanceRequest.status==="REJECTED")?"Submit for authorisation":requiresAuthorisation?"Issue approved document":"Issue document"} onEdit={()=>setReviewOpen(false)} onConfirm={confirmSubmit}/>
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   {pendingIssue&&<div className="auth-message" style={{marginTop:10}}><strong>PDF archive pending</strong><p>Reference: {pendingIssue.result.reference}. The number is reserved and the record is not marked issued until the PDF is archived.</p><button type="button" disabled={busy} onClick={()=>archivePending(pendingIssue)}>{busy?"Archiving…":"Retry PDF archive"}</button></div>}

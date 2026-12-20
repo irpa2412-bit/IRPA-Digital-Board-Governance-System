@@ -31,6 +31,16 @@
   color: var(--irpa-readable-text);
   border-color: var(--irpa-readable-border);
 }
+#root .app-shell .content-area:not(.dashboard-content-area) .page .auth-message {
+  background-color: var(--irpa-readable-surface);
+  color: var(--irpa-readable-text);
+  border-color: var(--irpa-readable-border);
+}
+#root .app-shell .content-area:not(.dashboard-content-area) .page .auth-message :where(p, span, small, strong, em, li, label) {
+  color: var(--irpa-readable-text);
+  -webkit-text-fill-color: var(--irpa-readable-text);
+  opacity: 1;
+}
 #root .app-shell .content-area:not(.dashboard-content-area) .page :where(h1, h2, h3, h4, h5, h6, p, li, legend, label, .eyebrow, .panel-description, .module-panel > p, .page-header p, .module-header p, .muted, .table-subtext, .field-help, .help-text, .hint, .form-field > span) {
   color: var(--irpa-readable-text);
   opacity: 1;
@@ -204,6 +214,10 @@
 
 
 /* Finance's TRIAL notice is intentionally a dark control banner; keep its copy light. */
+#root .app-shell .content-area:not(.dashboard-content-area) .page.finance-portal .welcome-panel .auth-message {
+  background-color: #0e251b !important;
+  border-color: #3d6b58 !important;
+}
 #root .app-shell .content-area:not(.dashboard-content-area) .page.finance-portal .welcome-panel .auth-message :where(p, span, small, strong) {
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
