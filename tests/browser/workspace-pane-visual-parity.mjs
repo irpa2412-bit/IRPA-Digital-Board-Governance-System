@@ -71,7 +71,7 @@ async function createPage(browser, url, viewport) {
   await mockLoginContext(page);
   await page.route("**/*", route => {
     const target = new URL(route.request().url());
-    if (["localhost", "127.0.0.1"].includes(target.hostname)) return route.continue();
+    if (["localhost", "127.0.0.1"].includes(target.hostname)) return route.fallback();
     blocked.push(target.href);
     return route.abort();
   });
