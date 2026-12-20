@@ -76,11 +76,12 @@ export function createFormTemplateAuthorisationRouter(deps){
  }
  async function catalogue(env,token){
   const base=String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/$/,"");
-  const [activeRows,redundantRows]=await Promise.all([
+  const [activeRows,redundantRows,supersededRows]=await Promise.all([
    queryRows(env,token,"formTemplateAuthorisations","status","ACTIVE"),
-   queryRows(env,token,"formTemplateAuthorisations","status","REDUNDANT")
+   queryRows(env,token,"formTemplateAuthorisations","status","REDUNDANT"),
+   queryRows(env,token,"formTemplateAuthorisations","status","SUPERSEDED")
   ]);
-  const records=[...activeRows,...redundantRows];
+  const records=[...activeRows,...redundantRows,...supersededRows];
   const forms=await Promise.all(buildExecutableFormCatalog().map(async form=>{
    const templateFingerprint=await digest(formTemplateFingerprintPayload(form));
    const workflowUrl=new URL(form.workflowPath,base).toString();
@@ -89,6 +90,7 @@ export function createFormTemplateAuthorisationRouter(deps){
    const record=currentRecord||versions[0]||null;
    let status="UNAUTHORISED";
    if(currentRecord?.status==="REDUNDANT")status="REDUNDANT";
+   else if(currentRecord?.status==="SUPERSEDED")status="SUPERSEDED";
    else if(currentRecord?.status==="ACTIVE")status="AUTHORISED";
    else if(record)status="REVIEW_REQUIRED";
    return {...form,templateFingerprint,workflowUrl,status,authorisation:record?{
@@ -140,7 +142,7 @@ export function createFormTemplateAuthorisationRouter(deps){
 
   if(action!=="AUTHORISE")return json({ok:false,error:"Unsupported form-template action.",code:"INVALID_FORM_TEMPLATE_ACTION"},400,headers);
   if(body.reviewConfirmed!==true||clean(body.templateFingerprint)!==form.templateFingerprint)return json({ok:false,error:"Review the current blank form and confirm its current template version before authorisation.",code:"FORM_REVIEW_CONFIRMATION_REQUIRED"},409,headers);
-  if(currentVersion)return json({ok:false,error:currentVersion.status==="REDUNDANT"?"This form version was already authorised and later marked redundant. Update the template before seeking a new authorisation.":"This exact form-template version has already passed authorisation.",code:"FORM_VERSION_ALREADY_PROCESSED"},409,headers);
+  if(currentVersion)return json({ok:false,error:currentVersion.status==="REDUNDANT"?"This form version was already authorised and later marked redundant. A different template version is required.":currentVersion.status==="SUPERSEDED"?"This exact form version was previously authorised and superseded. A new template version is required.":"This exact form-template version has already passed authorisation.",code:"FORM_VERSION_ALREADY_PROCESSED"},409,headers);
 
   const authorizationLabel="IRPA-AF-"+crypto.randomUUID().replace(/-/g,"").slice(0,20).toUpperCase();
   const record={
