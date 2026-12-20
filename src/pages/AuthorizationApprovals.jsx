@@ -4,6 +4,7 @@ import ApprovalPortalDashboard from"./ApprovalPortalDashboard";
 import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import FinancePortfolio from"./FinancePortfolio";
 import ProcurementPortal from"./ProcurementPortal";
+import FormTemplateAuthorisationPanel from"../authorization/FormTemplateAuthorisationPanel.jsx";
 const PORTAL_LAYOUT_CSS = `/* Authorization & Approvals: contain every panel and wide data surface within the available viewport. */
 .authorization-approvals-portal {
   display: block;
@@ -123,5 +124,6 @@ export default function AuthorizationApprovals({profile,employee,isAdmin=false,f
   {pane("procurement-approvals","Procurement approval tasks",<ProcurementPortal profile={profile} view="approvals"/>)}
   {pane("supporting-documents","Authorization supporting documents",<><ControlledDocumentUpload purpose="Authorization Supporting Document" onUploaded={setDoc}/>{doc&&<div className="success-message action-feedback">Supporting document ready and linked to the next authorization request: <strong>{doc.reference||doc.title}</strong>. Signature routing is available only after an authorization record reaches the appropriate approved state.</div>}</>)}
   {pane("new-request","Submit an organisational authorization request",<AuthorizationWorkflow supportingDocument={doc}/>)}
+  {pane("form-template-authorisation","Form template authorisation for execution",<FormTemplateAuthorisationPanel/>)}
  </main>;
 }
