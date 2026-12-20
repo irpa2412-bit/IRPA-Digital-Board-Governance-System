@@ -2,7 +2,7 @@
 // CI coverage refresh for ED invoice and cash-receipt issue permissions.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed} from "../src/documents/irpaDocumentTypes.mjs";
+import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,IRPA_CASH_RECEIPT_ISSUER_ROLES,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed} from "../src/documents/irpaDocumentTypes.mjs";
 test("fourteen document types have valid type-specific codes and portal assignments",()=>{
  assert.equal(Object.keys(IRPA_DOCUMENT_TYPES).length,14);
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.code,"INV");
@@ -40,6 +40,8 @@ test("finance and procurement forms are limited to their assigned active authori
  assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"INVOICE"),false);
  for(const role of ["Executive Director","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]){assert.equal(documentIssueAllowed(finance,{authorityRole:role},"INVOICE"),true,role+" must issue INVOICE");}
  assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"CASH_RECEIPT"),false);
+ assert.deepEqual(IRPA_CASH_RECEIPT_ISSUER_ROLES,["Executive Director","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration"]);
+  for(const role of IRPA_CASH_RECEIPT_ISSUER_ROLES)assert.equal(documentIssueAllowed(finance,{authorityRole:role},"CASH_RECEIPT"),true,role+" must issue Cash Receipts directly");
  assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"DELIVERY_NOTE"),false);
  assert.equal(documentIssueAllowed(procurement,{authorityRole:"Procurement Officer"},"PURCHASE_ORDER"),false);
  assert.equal(documentIssueAllowed(procurement,{authorityRole:"Procurement Officer"},"DELIVERY_NOTE"),true);
