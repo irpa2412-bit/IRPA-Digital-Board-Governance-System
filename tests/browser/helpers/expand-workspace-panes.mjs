@@ -112,9 +112,9 @@ export async function expandAllWorkspacePanes(page) {
     }
 
     if (state.reachableCount === 0) {
-      if (state.unhiddenUnreachableCount > 0) {
+      if (state.unhiddenUnreachableCount > 0 || state.unenhancedPaneCount > 0) {
         throw new Error(
-          `Found ${state.unhiddenUnreachableCount} collapsed control(s) that are not reachable and have no explicit hidden/inert ancestor.`
+          `Found ${state.unhiddenUnreachableCount} collapsed control(s) without an explicit hidden/inert ancestor and ${state.unenhancedPaneCount} eligible pane(s) without controls.`
         );
       }
       const activeWorkspace = page.locator("[data-active-portal-content]:visible").first();
