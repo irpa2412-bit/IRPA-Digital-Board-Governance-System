@@ -90,8 +90,11 @@ async function openPortal(page, module) {
   await expect(page.locator(".topbar h2")).not.toHaveText("");
   await expect(page.locator("[data-active-portal-content]:visible").first()).toBeVisible({ timeout: 30000 });
   await page.waitForFunction(() => {
-    const workspace = document.querySelector("[data-active-portal-content]:visible");
-    return Boolean(workspace);
+    return [...document.querySelectorAll("[data-active-portal-content]")].some(element => {
+      const rect = element.getBoundingClientRect();
+      const style = getComputedStyle(element);
+      return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";
+    });
   });
   await page.evaluate(() => document.activeElement?.blur());
   await page.waitForTimeout(250);
@@ -178,7 +181,10 @@ try {
         }
         const hasPanes = mainState.paneCount > 0;
         if (hasPanes) panePortals.add(module);
-        else nonPaneCandidates.push(module);
+        else {
+          nonPanePortals.add(module);
+          nonPaneCandidates.push(module);
+        }
 
         const mustCapture = hasPanes || module === "Board Members Registration";
         if (mustCapture) {
