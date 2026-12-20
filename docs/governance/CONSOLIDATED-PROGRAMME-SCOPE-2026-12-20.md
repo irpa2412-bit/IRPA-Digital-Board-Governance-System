@@ -9,8 +9,8 @@
 
 - Main advanced from `ce6d1371eca094b102e50b87459ebb799165857d` to `a4c010be7bde508733ff2f455508c2d12706b351` when #1444 merged. #1445 remains OPEN in GitHub despite the owner's expected merge; #1455 remains open and excluded from this scope.
 - Open pull requests were paged. Relevant open workstreams include #1439, #1445–#1452, #1454 and #1455; #1444 is MERGED; #1443 is closed/not merged and its implementation is split into #1445/#1446. #1438 remains separate and untouched.
-- Branches were paged through 17 API pages, totalling 1,563 branch refs. This is the complete branch listing at this review; only relevant branches are listed below.
-- Recent merges include #1441 (Rules API diagnostics), #1440 (single publisher), #1434 (PATCH correction), #1433, #1432, #1429, #1427, #1426, #1425, #1422 and #1417. #1396 and #1429 are already merged.
+- Branches were paged through all 17 API pages, totalling 1,567 branch refs; only active programme branches are listed in the relevant PR register.
+- Recent merges include #1444 (scope register), #1453 (workspace pane controls), #1442 (D5a contract), #1441 (Rules API diagnostics), #1440 (single publisher), #1434 (PATCH correction), #1433, #1432, #1429, #1427, #1426, #1425, #1422 and #1417. #1396 and #1429 are already merged.
 - **Protected parallel work:** do not edit, rebase, retarget, cherry-pick into, or otherwise interfere with #1396 or #1429. The owner now explicitly authorises a separate rules-size reduction PR; do not alter production rules or publish until the measured equivalence, tests, freeze, owner label, merge and owner dispatch gates are satisfied.
 - **#1438 principles workstream:** separate and untouched. No files, commits, branches or review actions in that workstream are included in this programme.
 
