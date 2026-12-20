@@ -137,7 +137,28 @@ jobs:
 
           patch_payload_file="$RUNNER_TEMP/firestore-release-patch.json"
           jq -n --arg name "$release_name" --arg ruleset "$ruleset_name" '{release:{name:$name,rulesetName:$ruleset},updateMask:"rulesetName"}' > "$patch_payload_file"
-          patch_response="$(rules_api_request PATCH "$api/$release_name" "$patch_payload_file")"
+          if ! patch_response="$(rules_api_request PATCH "$api/$release_name" "$patch_payload_file")"; then
+            echo "::warning::Rules API release update failed; checking the live release before candidate cleanup."
+            if current_after_failure="$(rules_api_request GET "$api/$release_name")"; then
+              current_ruleset_after_failure="$(jq -r '.rulesetName // empty' <<< "$current_after_failure")"
+              if [[ "$current_ruleset_after_failure" != "$ruleset_name" ]]; then
+                if rules_api_request DELETE "$api/$ruleset_name" >/dev/null; then
+                  echo "UNPUBLISHED_CANDIDATE_CLEANUP=success"
+                  echo "- Unpublished candidate ruleset was deleted after the failed release update." >> "$GITHUB_STEP_SUMMARY"
+                else
+                  echo "::warning::Could not delete unreferenced candidate $ruleset_name; active release was not changed by this cleanup attempt."
+                  echo "- Candidate cleanup failed; manual review is required. The workflow did not retry publication." >> "$GITHUB_STEP_SUMMARY"
+                fi
+              else
+                echo "::warning::The release now references candidate $ruleset_name; cleanup was skipped."
+                echo "- Candidate cleanup skipped because the release readback references the candidate." >> "$GITHUB_STEP_SUMMARY"
+              fi
+            else
+              echo "::warning::Could not read the release after the failed update; candidate cleanup was skipped to avoid deleting a live ruleset."
+              echo "- Candidate cleanup skipped because release readback failed; manual review is required." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 1
+          fi
           if ! jq -e --arg name "$release_name" --arg ruleset "$ruleset_name" '.name == $name and .rulesetName == $ruleset' <<< "$patch_response" >/dev/null; then
             echo "::error::PATCH response did not confirm that $release_name points to $ruleset_name; response body: $patch_response"
             exit 1
