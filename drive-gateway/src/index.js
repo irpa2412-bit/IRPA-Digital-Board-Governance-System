@@ -4856,7 +4856,7 @@ export async function verifyIrpaDocumentToken(env,tokenValue,{getProjectId=getFi
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
   const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
   const project=getProjectId(env),adminToken=await getAdminToken(env);
-  const response=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${adminToken}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:"documents"}],where:{fieldFilter:{field:{fieldPath:"verificationTokenHash"},op:"EQUAL",value:{stringValue:hash}}},limit:1}})});
+  const response=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${adminToken}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:firestoreCollectionId(env,"documents")}],where:{fieldFilter:{field:{fieldPath:"verificationTokenHash"},op:"EQUAL",value:{stringValue:hash}}},limit:1}})});
   if(!response.ok)throw new Error("Unable to verify the IRPA document token.");
   const rows=await response.json(),raw=rows.find(x=>x.document)?.document;
   if(!raw)return null;
