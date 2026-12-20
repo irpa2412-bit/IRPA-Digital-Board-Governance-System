@@ -26,12 +26,9 @@ const staffStatusLabel=r=>({SUBMITTED:"Submitted",UNDER_REVIEW:"Under Review",AP
 const staffStatusIndex=label=>Math.max(0,STAFF_STATUS_STEPS.indexOf(label));
 function StaffStatusTracker({status="Draft"}){const active=staffStatusIndex(status);return <ol aria-label={"Application status: "+status} className="staff-application-status-tracker" style={{display:"grid",gridTemplateColumns:"repeat(7,minmax(0,1fr))",gap:4,listStyle:"none",padding:0,margin:"12px 0",fontSize:11}}>{STAFF_STATUS_STEPS.map((step,i)=><li key={step} aria-current={step===status?"step":undefined} style={{borderTop:"3px solid "+(i===active?"#176b45":i<active?"#7a9b88":"#cbd5d1"),paddingTop:5,textAlign:"center",fontWeight:i===active?700:400,color:i===active?"#176b45":"inherit",overflowWrap:"anywhere"}}>{step}</li>)}</ol>; }
 export default function EmployeePayments({profile}){
- const staffFormSlug=window.location.hash.match(/^#\/staff-forms\/([a-z0-9-]+)$/i)?.[1]||"";
- const specialLeaveLink=staffFormSlug==="special-leave-form";
- const requestedStaffForm=staffFormSlug==="special-leave-form"?"LEAVE_APPLICATION":FORMS.find(item=>item.value.toLowerCase().replace(/_/g,"-")===staffFormSlug)?.value||FORMS[0].value;
- const[formType,setFormType]=useState(requestedStaffForm),[form,setForm]=useState({...empty,...(specialLeaveLink?{leaveType:"Special leave"}:{})}),[requests,setRequests]=useState([]),[employees,setEmployees]=useState([]),[config,setConfig]=useState(null),[stages,setStages]=useState([blankStage()]),[financeUid,setFinanceUid]=useState("");
+ const[formType,setFormType]=useState(FORMS[0].value),[form,setForm]=useState(empty),[requests,setRequests]=useState([]),[employees,setEmployees]=useState([]),[config,setConfig]=useState(null),[stages,setStages]=useState([blankStage()]),[financeUid,setFinanceUid]=useState("");
  const[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[message,setMessage]=useState(""),[reviewOpen,setReviewOpen]=useState(false);
- const selected=specialLeaveLink&&formType==="LEAVE_APPLICATION"?{...FORMS.find(x=>x.value==="LEAVE_APPLICATION"),label:"Special Leave Form"}:(FORMS.find(x=>x.value===formType)||FORMS[0]);
+ const selected=FORMS.find(x=>x.value===formType)||FORMS[0];
  async function api(path,method="GET",body){
   const user=auth.currentUser;if(!user)throw new Error("Authentication is required.");
   const token=await user.getIdToken();let sessionId="";try{sessionId=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
