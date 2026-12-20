@@ -1,4 +1,4 @@
-name: Firestore compiled rules size audit (read-only production, isolated staging probes)
+name: Firestore compiled rules size audit (production readback, isolated staging probes)
 
 on:
   pull_request:
@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - audit/firestore-compiled-size-nonprod-probe-20261220
+      - rules/compiled-size-scope-refactor-20261220
     paths:
       - ".github/workflows/firestore-compiled-rules-size-audit.yml"
       - "firestore.rules"
@@ -18,6 +19,10 @@ on:
     inputs:
       confirm_measure_only:
         description: "Type exactly MEASURE ONLY. Production calls are GET-only; compilation uses temporary non-default staging releases."
+        required: true
+        type: string
+      candidate_ref:
+        description: "Candidate branch to compile in staging, e.g. rules/compiled-size-scope-refactor-20261220."
         required: true
         type: string
 
@@ -38,12 +43,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Authenticate with read-only production identity
+      - name: Authenticate for production readback and staging compile probes
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-          project_id: irpa-digital-board-governance
+          project_id: irpa-dbg-staging-a73ec
 
       - name: Read the published production executable and source (GET only)
         shell: bash
@@ -88,7 +94,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          project="irpa-digital-board-governance"
+          project="irpa-dbg-staging-a73ec"
           api="https://firebaserules.googleapis.com/v1"
           token="$(gcloud auth print-access-token)"
           echo "::add-mask::${token}"
@@ -133,7 +139,10 @@ jobs:
                 if (( bytes > 256000 )); then echo "- Rules API 256000-byte limit: EXCEEDED"; else echo "- Rules API 256000-byte limit: within limit"; fi
               fi
             } >> "${GITHUB_STEP_SUMMARY}"
-            if [[ -n "${bytes}" ]]; then return 0; fi
+            if [[ -n "${bytes}" ]]; then
+              if [[ "${label}" == candidate-* ]] && (( bytes > 230000 )); then return 1; fi
+              return 0
+            fi
             return 1
           }
 
@@ -152,12 +161,16 @@ jobs:
             if [[ ! "${status}" =~ ^2[0-9][0-9]$ ]]; then
               if report_api_error "${label} ruleset creation" "${status}" "${body}"; then
                 return 0
-              elif [[ "${label}" == history-* ]] && jq -e '.error.message | strings | test("does not compile"; "i")' <<< "${body}" >/dev/null; then
+              elif [[ "${label}" == history-* || "${label}" == main-current || "${label}" == staging-current ]] && jq -e '.error.message | strings | test("does not compile|too complex to compile"; "i")' <<< "${body}" >/dev/null; then
                 {
-                  echo "### ${label}: historical source did not compile"
+                  echo "### ${label}: source did not compile"
                   echo "- Rules API rejected ruleset creation before a temporary release existed."
-                  echo "- This historical revision is recorded as non-compiling; audit continues to the next revision."
-                  echo "- No release was created and no production release was modified."
+                  if [[ "${label}" == main-current || "${label}" == staging-current ]]; then
+                    echo "- Baseline compile-complexity failure recorded; candidate probes continue. No compiled byte count is claimed."
+                  else
+                    echo "- Historical non-compiling revision recorded; audit continues to the next revision."
+                  fi
+                  echo "- No release was created and no production default release was modified."
                 } >> "${GITHUB_STEP_SUMMARY}"
                 return 0
               else
@@ -196,6 +209,10 @@ jobs:
               echo "- Release: ${release_name} (temporary staging release; deleted immediately)"
             } >> "${GITHUB_STEP_SUMMARY}"
             cleanup_probe
+            if [[ "${label}" == candidate-* ]] && (( compiled_bytes > 230000 )); then
+              echo "Candidate exceeds the required 230000 compiled-byte ceiling." >&2
+              return 1
+            fi
           }
 
           # First reproduce the 25 Nov source in isolated staging, then compile
@@ -211,6 +228,16 @@ jobs:
           done < <(git log --reverse --format='%H' 17b363738c967d15c68a185bfcbb01b11e9f801f.."${current_main}" -- firestore.rules)
           measure_source "main-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.rules"
           measure_source "main-current" "${current_main}" "firestore.rules"
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            candidate_ref="${{ inputs.candidate_ref }}"
+            if [[ -z "${candidate_ref}" ]]; then echo "candidate_ref is required" >&2; exit 1; fi
+            git fetch origin "refs/heads/${candidate_ref}:refs/remotes/origin/${candidate_ref}"
+            candidate_sha="$(git rev-parse "origin/${candidate_ref}")"
+          else
+            candidate_sha="${{ github.event.pull_request.head.sha || github.sha }}"
+          fi
+          measure_source "candidate-production" "${candidate_sha}" "firestore.rules"
+          measure_source "candidate-staging" "${candidate_sha}" "firestore.staging.rules"
           measure_source "staging-25nov" "17b363738c967d15c68a185bfcbb01b11e9f801f" "firestore.staging.rules"
           measure_source "staging-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.staging.rules"
           measure_source "staging-current" "${current_main}" "firestore.staging.rules"
