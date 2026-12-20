@@ -121,7 +121,7 @@ export function withdrawAndReassignDocumentRequest(record,{actor,nextAssignee,cl
 export function assertDocumentIssueAllowed(type,request){
   const tier=documentGovernanceTier(type);
   if(!tier||tier==="readOnly")throw Object.assign(new Error("Document Register is read-only and cannot be issued."),{status:400,code:"DOCUMENT_REGISTER_NOT_ISSUABLE"});
-  if(tier==="tier3")return true;
+  if(tier==="tier3"||IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type))return true;
   if(request?.type!==type||request?.status!=="APPROVED"||!request?.decisionByUid||request.decisionByUid===request.requesterUid||!request?.assigneeUid||request.decisionByUid!==request.assigneeUid||!documentAuthoriserRoleAllowed(type,request.assigneeRole))throw Object.assign(new Error("Tier 1 and Tier 2 documents require approval from the assigned, eligible, non-requesting authorising officer before issue."),{status:409,code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
   return true;
 }
