@@ -12,15 +12,15 @@ export const PORTAL_DATA_TYPE_LABELS = {
 };
 
 const PORTAL_DATA_TYPE_RULES = [
-  [/auditor|security|system settings|administrator|administrative profiles|settings portal|it operations|department portal builder/i, "system"],
-  [/procurement|supplier|vendor/i, "procurement"],
-  [/finance|accounting|employee payments/i, "finance"],
-  [/document|archive registry|downloads|communication|media/i, "documents"],
-  [/signature|signing|authori[sz]ation|approvals/i, "signatures"],
-  [/invitation|induction/i, "invitations"],
-  [/member|personnel|employee|human resources|\bhr\b/i, "personnel"],
-  [/grant|funding opportunities|programme|project|gis|rangeland|livestock|field operations|operations|environment|outreach|community|research/i, "operations"],
-  [/meeting|resolution|voting|decision|action|board|governance|oversight|report|audit trail|risk register|policy|strategic plan|role descriptions|job description/i, "governance"]
+  [/\b(auditor|security|system settings|administrator|administrative profiles|settings portal|it operations|department portal builder)\b/i, "system"],
+  [/\b(procurement|supplier|vendor)\b/i, "procurement"],
+  [/\b(finance|accounting|employee payments)\b/i, "finance"],
+  [/\b(document|archive registry|downloads|communication|media)\b/i, "documents"],
+  [/\b(signature|signing|authorization|authorisation|approvals)\b/i, "signatures"],
+  [/\b(invitation|induction)\b/i, "invitations"],
+  [/\b(members?|personnel|employees?|human resources|hr)\b/i, "personnel"],
+  [/\b(meetings?|resolutions?|voting|decisions?|actions?|boards?|governance|oversight|reports?|audit trail|risk register|policies|policy|strategic plan|role descriptions|job descriptions?)\b/i, "governance"],
+  [/\b(grants?|funding opportunities|programmes?|projects?|gis|rangeland|livestock|field operations|operations|environment|outreach|community|research)\b/i, "operations"]
 ];
 
 export function portalDataCategoryFor(portal) {
