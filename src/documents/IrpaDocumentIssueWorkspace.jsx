@@ -123,7 +123,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const grantedInitiatorEntries=filterInitiatorDocumentEntries(entries,allowedDocumentTypes);
  // An INITIATOR portal is an additional access route, not a replacement for duties already granted by the selected Administrative Profile authority.
  const availableEntries=mergeInitiatorDocumentEntries(roleEntries,grantedInitiatorEntries);
- const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/documents\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
+ const requestedHashType=(()=>{const match=window.location.hash.match(/^#\/(?:documents|finance-forms|procurement-forms)\/([a-z0-9-]+)$/i);return match?match[1].toUpperCase().replace(/-/g,"_"):"";})();
  const [type,setType]=useState(()=>requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||""));
  useEffect(()=>{if(availableEntries.some(([key])=>key===type))return;const next=requestedHashType&&availableEntries.some(([key])=>key===requestedHashType)?requestedHashType:(availableEntries[0]?.[0]||"");if(next)setType(next);},[availableEntries,type,requestedHashType]);
  const requiresAuthorisation=([...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,...IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2].includes(type)&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type));
