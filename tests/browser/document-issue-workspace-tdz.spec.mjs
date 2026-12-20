@@ -7,6 +7,7 @@ const fixture = {
 };
 const issued = [];
 let healthRequests = 0;
+let cashReceiptApprovalAttempts = 0;
 const pdfBytes = Buffer.from("%PDF-1.4\nIRPA isolated fixture PDF\n%%EOF", "utf8");
 
 async function signInAsExecutiveDirector(page) {
@@ -62,7 +63,7 @@ async function signInAsExecutiveDirector(page) {
 async function mockDocumentGateway(page) {
   const requests = new Map();
   let requestSequence = 0;
-  let cashReceiptApprovalAttempts = 0;
+  cashReceiptApprovalAttempts = 0;
   await page.route("**/health", route => { healthRequests++; return route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -185,6 +186,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Source Reference").fill("FIXTURE-RECEIPT-001");
   await expect(form.getByRole("button", { name: "Submit for authorisation" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Refresh authorisation status" })).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Issue document and generate PDF" })).toBeVisible();
   const receiptDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
   await receiptDownload;
@@ -194,7 +196,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
 
   expect(issued.map(item => item.type)).toEqual(["INVOICE", "CASH_RECEIPT"]);
   expect(Boolean(issued[0].requestId)).toBe(true);
-  expect(issued[1].requestId || "").toBe("");
+  expect(issued[1]).toMatchObject({ type: "CASH_RECEIPT", requestId: "" });
   expect(issued[0].fields.currency).toBe("USD");
   expect(issued[1].fields.payer).toBe("Fixture Payer");
 });
