@@ -34,7 +34,7 @@ jobs:
     environment: production-readonly
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.confirm_measure_only == 'MEASURE ONLY' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:
@@ -223,7 +223,7 @@ jobs:
 
           # Per-match attribution: choose the 15 largest source blocks, compile
           # each one-block-removed probe independently, then rank by measured savings.
-          python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/main-current-production.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-prod" --prefix prod --limit 15
+          python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/main-current-production.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-prod" --prefix prod --limit 999
           prod_base_bytes="$(cat "$RUNNER_TEMP/main-current-production.compiled-bytes.txt")"
           : > "$RUNNER_TEMP/rules-block-attribution-prod.tsv"
           while IFS="$(printf '\t')" read -r probe_label probe_file match_path source_block_bytes; do
@@ -239,7 +239,7 @@ jobs:
             sort -t "$(printf '\t')" -k1,1nr "$RUNNER_TEMP/rules-block-attribution-prod.tsv" | head -15 | awk -F '\t' '{printf "| %s | %s | %s | %s |\n",$1,$2,$3,$4}'
           } >> "$GITHUB_STEP_SUMMARY"
 
-          python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/main-current-staging.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-staging" --prefix staging --limit 15
+          python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/main-current-staging.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-staging" --prefix staging --limit 999
           staging_base_bytes="$(cat "$RUNNER_TEMP/main-current-staging.compiled-bytes.txt")"
           : > "$RUNNER_TEMP/rules-block-attribution-staging.tsv"
           while IFS="$(printf '\t')" read -r probe_label probe_file match_path source_block_bytes; do
