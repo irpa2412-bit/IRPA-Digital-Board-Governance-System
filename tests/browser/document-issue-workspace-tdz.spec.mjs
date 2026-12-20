@@ -185,6 +185,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Source Reference").fill("FIXTURE-RECEIPT-001");
   await expect(form.getByRole("button", { name: "Submit for authorisation" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Refresh authorisation status" })).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Issue document and generate PDF" })).toBeVisible();
   const receiptDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
   await receiptDownload;
