@@ -41,12 +41,12 @@ test("production Firebase data mutations and Functions deployments require expli
 
 test("dedicated production Firestore workflow is the sole confirmed rules publisher", () => {
   const source = readWorkflow(".github/workflows/firestore-production-no-billing.yml");
-  assert.match(source, /confirm_production_firestore_rules_deployment:[\\s\\S]*?type: string/);
+  assert.match(source, /confirm_production_firestore_rules_deployment:[\s\S]*?type: string/);
   assert.match(source, /CONFIRMATION/);
   assert.match(source, /DEPLOY RULES/);
-  assert.match(source, /inputs\\.confirm_production_firestore_rules_deployment == 'DEPLOY RULES'/);
-  assert.match(source, /rules_api_request POST "\$api\\/projects\\/irpa-digital-board-governance\\/rulesets"/);
-  assert.match(source, /rules_api_request PATCH "\$api\\/\$release_name"/);
+  assert.match(source, /inputs\.confirm_production_firestore_rules_deployment == 'DEPLOY RULES'/);
+  assert.match(source, /rules_api_request POST "\$api\/projects\/irpa-digital-board-governance\/rulesets"/);
+  assert.match(source, /rules_api_request PATCH "\$api\/\$release_name"/);
   assert.match(source, /updateMask:"rulesetName"/);
   assert.match(source, /--only firestore:indexes/);
   assert.doesNotMatch(source, /--only firestore:rules(?:,firestore:indexes)?/);
