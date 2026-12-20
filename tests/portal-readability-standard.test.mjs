@@ -101,3 +101,12 @@ test("workspace panes start collapsed and present EXPAND as the default action",
   assert.ok(initializer.indexOf("pane.classList.add(COLLAPSED_CLASS)") < initializer.indexOf("syncPaneControlState(pane, heading)"));
   assert.match(entry, /collapsed \? "EXPAND" : "COLLAPSE"/);
 });
+
+test("collapsed pane content is hidden from assistive technology while its EXPAND heading remains exposed", () => {
+  const inertSync = entry.slice(entry.indexOf("function syncPaneInertState"), entry.indexOf("function syncPaneControlState"));
+  assert.match(inertSync, /child\.setAttribute\("aria-hidden", "true"\)/);
+  assert.match(inertSync, /previous\.ariaHidden === null/);
+  assert.match(inertSync, /child\.removeAttribute\("aria-hidden"\)/);
+  assert.match(entry, /title\.setAttribute\("role", "heading"\)/);
+  assert.match(entry, /title\.setAttribute\("aria-hidden", String\(!collapsed\)\)/);
+});
