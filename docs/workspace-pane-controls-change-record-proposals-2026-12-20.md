@@ -33,14 +33,6 @@ Exact path: `src/styles/portal-readability-standard.css`. Expected effect: “Re
 
 Required validation: exact removed-block diff; component stylesheet selector audit; contrast ratios >=4.8:1 in light and dark themes for default, hover, focus-visible, active and disabled; 390/768/1440 browser results; each of the seven owners’ lock tests and portal smoke; guard.
 
-## Protected file: `src/styles/mobile-app-enhancement.css` — seven independent owner declarations
-
-Owners: Board Members Portal, Communication and Media Portal, Grants Intelligence and Funding Opportunities Portal, Invitation Portal, Meeting Portal, Members and Employees Portal, and Signature Portal. Use each matching owner record above; window expiries are Board `2026-12-21T06:15:28.749Z`, Communication `2026-12-21T06:16:57.158Z`, Grants `2026-12-21T06:18:02.571Z`, Invitation `2026-12-21T06:18:30.498Z`, Meeting `2026-12-21T06:18:55.242Z`, Members and Employees `2026-12-21T06:19:25.854Z`, Signature `2026-12-21T06:19:54.123Z`.
-
-Exact path: `src/styles/mobile-app-enhancement.css`. Expected effect: “Presentation-only tablet viewport correction: constrain active portal content, its direct children, enhanced pane roots and table wrappers to the available 761–1100px width so min-content descendants cannot push the pane control outside the viewport. Preserve the sticky-safe document clip, existing phone (<=760px) rules and desktop (>1100px) rules. No shell layout, navigation, route or portal-specific behaviour changes.” Prohibited changes: “No `.app-shell`, `.sidebar`, `.main-area` or `.content-area` selectors; no other mobile layout changes; no authorization, business, data, workflow or routing changes.”
-
-Required validation: before/after tablet trace; assertion that the 761–1100px portal-content constraints keep the EXPAND control within the viewport while the <=760px phone rule and sticky-safe document clipping remain unchanged; 390/768/1440 browser run; screenshot comparison for all pane-rendering portals plus at least five non-pane portals including Board Members; owner lock tests and smoke checks. Note: existing repair-window scope does not currently list this exact path; scope approval/renewal must be handled by the owner without changing the window in this PR.
-
 ## Unprotected component files
 
 `src/workspace/WorkspacePaneCollapseControls.jsx` and `.css` are newly added component-owned files outside the exact protected paths enumerated in `docs/portal-protection/portal-register.json`. The registry is not changed.

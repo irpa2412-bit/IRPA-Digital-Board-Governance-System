@@ -481,44 +481,6 @@ for (const viewport of [
   });
 }
 
-
-test("tablet Invitation Portal pane controls remain reachable through both toggle states", async ({ page }) => {
-  test.setTimeout(90000);
-  await page.setViewportSize({ width: 768, height: 1024 });
-  await mockLoginContext(page);
-  await page.goto("/?adminModule=" + encodeURIComponent("Invitations"));
-  await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
-  await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
-  await page.getByRole("button", { name: "Sign In Securely" }).click();
-  await expect(page.locator(".topbar h2")).toContainText(/Invitation/i, { timeout: 45000 });
-
-  const toggles = page.locator('[data-active-portal-content] button[data-irpa-pane-collapse-toggle]');
-  await expect.poll(() => toggles.count(), {
-    timeout: 30000,
-    message: "Invitation Portal should expose its workspace-pane controls"
-  }).toBeGreaterThan(0);
-
-  const toggle = toggles.first();
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toHaveText("COLLAPSE");
-  const initial = await toggle.boundingBox();
-  expect(initial, "expanded pane control must have a measurable box").not.toBeNull();
-  expect(initial.x, "expanded pane control must not be left of the tablet viewport").toBeGreaterThanOrEqual(-1);
-  expect(initial.x + initial.width, "expanded pane control must not be right of the tablet viewport").toBeLessThanOrEqual(769);
-
-  // Normal Playwright clicks only: verify both transitions and that EXPAND remains actionable.
-  await toggle.click();
-  await expect(toggle).toHaveText("EXPAND");
-  await expect(toggle).toBeInViewport();
-  const collapsed = await toggle.boundingBox();
-  expect(collapsed, "collapsed pane control must have a measurable box").not.toBeNull();
-  expect(collapsed.x, "EXPAND control must not be left of the tablet viewport").toBeGreaterThanOrEqual(-1);
-  expect(collapsed.x + collapsed.width, "EXPAND control must not be right of the tablet viewport").toBeLessThanOrEqual(769);
-  await toggle.click();
-  await expect(toggle).toHaveText("COLLAPSE");
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
-});
-
 const primaryAdminFixtureEmail = "irpa-primary-admin-fixture@example.test";
 const primaryAdminFixturePassword = "FixtureOnly-Primary-Admin-2026!";
 

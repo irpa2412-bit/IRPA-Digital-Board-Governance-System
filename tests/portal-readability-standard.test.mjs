@@ -128,21 +128,6 @@ test("pane toggle text contrast is at least 4.8:1 for all states in light and da
 });
 
 
-test("tablet pane containment is scoped to active portal content and preserves sticky-safe root clipping", () => {
-  const mobileEnhancement = fs.readFileSync(new URL("../src/styles/mobile-app-enhancement.css", import.meta.url), "utf8");
-  const marker = "@media screen and (min-width: 761px) and (max-width: 1100px) {";
-  const start = mobileEnhancement.indexOf(marker);
-  assert.notEqual(start, -1, "Expected a dedicated tablet viewport rule.");
-  const end = mobileEnhancement.indexOf("\n}", start);
-  assert.notEqual(end, -1, "Tablet viewport rule must close.");
-  const tabletRule = mobileEnhancement.slice(start, end + 2);
-  assert.match(tabletRule, /\[data-active-portal-content\]/);
-  assert.match(tabletRule, /min-width: 0 !important/);
-  assert.match(tabletRule, /\.irpa-workspace-pane-collapse-bar/);
-  assert.doesNotMatch(tabletRule, /[.]app-shell|[.]sidebar|[.]main-area|[.]content-area/);
-  assert.match(mobileEnhancement, /@media screen and \(max-width:760px\)[\s\S]*?overflow-x:clip/);
-});
-
 test("collapsed pane headers remain high-contrast, wrapping and mobile-readable", () => {
   for (const fragment of [
     ".irpa-workspace-pane-collapsed > :not(.irpa-workspace-pane-collapse-bar)",

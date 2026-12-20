@@ -244,38 +244,3 @@
     width:100%!important; max-width:100vw!important; overflow-x:hidden!important;
   }
 }
-
-
-/* Tablet portal content: prevent min-content descendants from pushing pane controls past the viewport.
-   Keep the sticky-safe document clipping rule in page-back-next-navigation.css intact. */
-@media screen and (min-width: 761px) and (max-width: 1100px) {
-  [data-active-portal-content] {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-  }
-  [data-active-portal-content] > *,
-  [data-active-portal-content] .page,
-  [data-active-portal-content] [data-irpa-pane-enhanced="true"],
-  [data-active-portal-content] .irpa-workspace-pane-collapsed,
-  [data-active-portal-content] .irpa-workspace-pane-collapse-bar {
-    min-width: 0 !important;
-    max-width: 100% !important;
-    box-sizing: border-box !important;
-  }
-  [data-active-portal-content] .irpa-workspace-pane-collapse-bar {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    width: 100% !important;
-  }
-  [data-active-portal-content] .irpa-workspace-pane-collapse-toggle {
-    flex: 0 0 auto !important;
-    max-width: 100% !important;
-  }
-  [data-active-portal-content] .table-wrapper {
-    min-width: 0 !important;
-    max-width: 100% !important;
-    overflow-x: auto !important;
-  }
-}
