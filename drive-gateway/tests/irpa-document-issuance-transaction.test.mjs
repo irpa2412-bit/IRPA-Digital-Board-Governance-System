@@ -155,7 +155,7 @@ test("document issuance, linked-reference lookup and QR verification honour the 
   if(target.endsWith("documents:beginTransaction"))return new Response(JSON.stringify({transaction:"prefix-tx"}),{status:200});
   if(target.endsWith("documents:batchGet")){
    const body=JSON.parse(options.body);
-   assert.match(body.documents[0],/\/documents\/staging_documentSequences\/IRPA-CR-2026$/);
+   assert.match(body.documents[0],/\/documents\/staging_documentSequences\/IRPA-CASH_RECEIPT-2026$/);
    return new Response(JSON.stringify([{missing:{name:body.documents[0]}}]),{status:200});
   }
   if(target.endsWith("documents:commit")){
