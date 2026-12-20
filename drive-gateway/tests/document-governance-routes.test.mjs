@@ -175,8 +175,8 @@ test("INVOICE remains requestable and requires approval; Cash Receipt is direct 
   const allowed=await assertGovernanceIssue({env:x.env,requestId:created.body.request.id,type:"INVOICE",store:x.store});
   assert.equal(allowed.status,"APPROVED","INVOICE should become issuable only after approval");
   const cashRequest=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"CASH_RECEIPT",authorisingOfficerUid:"ed-1",details:{purpose:"Direct receipt",amount:"500"}});
-  assert.equal(cashRequest.status,403,"Cash Receipt must not create an approval request");
-  assert.equal(cashRequest.body.code,"DOCUMENT_REQUEST_FORBIDDEN");
+  assert.equal(cashRequest.status,400,"Cash Receipt must not create an approval request");
+  assert.equal(cashRequest.body.code,"DOCUMENT_AUTHORIZATION_NOT_REQUIRED");
   assert.equal(await assertGovernanceIssue({env:x.env,type:"CASH_RECEIPT",requestId:"",store:x.store}),null,"Cash Receipt must bypass the request/approval workflow");
  });
 test("ED requester auto-routes to the most senior available director other than the requester",async()=>{
