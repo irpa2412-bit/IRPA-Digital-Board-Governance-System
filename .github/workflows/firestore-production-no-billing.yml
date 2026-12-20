@@ -159,8 +159,23 @@ jobs:
           ruleset_id="${ruleset_name##*/}"
           ruleset="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
             "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/rulesets/$ruleset_id")"
+          ruleset_source="$(jq -r '[.source.files[]?.content] | join("\\n")' <<< "$ruleset")"
+          required_rules=(
+            "procurementDeliveryAcknowledgementAllowed"
+            'authorizationTransitionAllowed()||procurementDeliveryAcknowledgementAllowed())&&actualUpdateAllowed()'
+            'match /notificationTokens/{uid}/tokens/{tokenId}'
+          )
+          for required_rule in "${required_rules[@]}"; do
+            if ! grep -Fq "$required_rule" <<< "$ruleset_source"; then
+              echo "::error::Live Firestore ruleset $ruleset_name is missing required rule content: $required_rule"
+              exit 1
+            fi
+          done
           create_time="$(jq -r '.createTime // empty' <<< "$ruleset")"
           test -n "$create_time"
+          echo "ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
+          echo "LIVE_FIRESTORE_RULESET=$ruleset_name"
+          echo "LIVE_FIRESTORE_PREVIOUS_RULESET=${{ steps.publish.outputs.previous_ruleset }}"
           release_date="$(date -u -d "$create_time" +%Y-%m-%d)"
           today="$(date -u +%Y-%m-%d)"
           if [[ "$release_date" != "$today" ]]; then
@@ -204,8 +219,9 @@ jobs:
           {
             echo "### Production Firestore release evidence"
             echo "- Project: irpa-digital-board-governance"
-            echo "- Ruleset: ${{ steps.rules.outputs.ruleset }}"
-            echo "- Previous ruleset (rollback baseline): ${{ steps.publish.outputs.previous_ruleset }}"
+            echo "- Live ruleset ID (read back): ${{ steps.rules.outputs.ruleset }}"
+            echo "- Previous ruleset ID (rollback baseline): ${{ steps.publish.outputs.previous_ruleset }}"
             echo "- Ruleset created at: ${{ steps.rules.outputs.created_at }}"
+            echo "- Read-back verified procurementDeliveryAcknowledgementAllowed, the workflowActions update rule, and the notificationTokens block."
             echo "- Rules and indexes only; no Cloud Functions deployment was attempted."
           } >> "$GITHUB_STEP_SUMMARY"
