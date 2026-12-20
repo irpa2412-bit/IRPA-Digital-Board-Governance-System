@@ -124,9 +124,13 @@ export function createFormTemplateAuthorisationRouter(deps){
   const forms=await catalogue(env,token);
   const form=forms.find(item=>item.id===clean(body.formId));
   if(!form)return json({ok:false,error:"The selected form is not in the current executable-form registry.",code:"FORM_NOT_REGISTERED"},404,headers);
-  const activeRows=await queryRows(env,token,"formTemplateAuthorisations","status","ACTIVE");
-  const redundantRows=await queryRows(env,token,"formTemplateAuthorisations","status","REDUNDANT");
-  const versions=[...activeRows,...redundantRows].filter(row=>String(row.formId||"")===form.id).sort((a,b)=>Number(b.version||0)-Number(a.version||0));
+  const [activeRows,redundantRows,supersededRows]=await Promise.all([
+   queryRows(env,token,"formTemplateAuthorisations","status","ACTIVE"),
+   queryRows(env,token,"formTemplateAuthorisations","status","REDUNDANT"),
+   queryRows(env,token,"formTemplateAuthorisations","status","SUPERSEDED")
+  ]);
+  // Superseded versions remain permanently consumed: reverting to an old fingerprint must never reactivate it.
+  const versions=[...activeRows,...redundantRows,...supersededRows].filter(row=>String(row.formId||"")===form.id).sort((a,b)=>Number(b.version||0)-Number(a.version||0));
   const previous=versions[0]||null;
   const currentVersion=versions.find(row=>row.templateFingerprint===form.templateFingerprint)||null;
   const recordId=formTemplateDocumentId(form.id,form.templateFingerprint);
