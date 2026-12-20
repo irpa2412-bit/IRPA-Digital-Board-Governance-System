@@ -376,7 +376,7 @@ const accessAuthoritySessionRoute = createAccessAuthoritySessionRoute({
       occurredAt:details.occurredAt,
       source:"Gateway access authority session"
     }).mapValue.fields;
-    const response=await fetch(firestoreRestBase(env)+"/"audit?documentId="+encodeURIComponent(eventId),{
+    const response=await fetch(firestoreRestBase(env)+"/audit?documentId="+encodeURIComponent(eventId),{
       method:"POST",headers:{Authorization:"Bearer "+adminToken,"Content-Type":"application/json"},body:JSON.stringify({fields})
     });
     if(!response.ok)throw new Error("Access-authority denial audit could not be persisted.");
@@ -604,7 +604,7 @@ function featureFirestoreFields(fields) {
   return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, featureFirestoreValue(value)]));
 }
 async function createFeatureFirestoreDocument(env, collection, id, token, fields) {
-  const url = new URL(firestoreRestBase(env)+"/"" + firestoreCollectionId(env,collection));
+  const url = new URL(firestoreRestBase(env)+"/"+firestoreCollectionId(env,collection));
   url.searchParams.set("documentId", cleanId(id));
   const response = await fetch(url.toString(), {
     method: "POST",
@@ -2202,7 +2202,7 @@ async function getSignatureWorkflowListRoute(request, env) {
       let pageToken = "";
       let pages = 0;
       do {
-        const url = new URL(firestoreRestBase(env)+"/"" + collectionId);
+        const url = new URL(firestoreRestBase(env)+"/"+collectionId);
         url.searchParams.set("pageSize","1000");
         if (pageToken) url.searchParams.set("pageToken",pageToken);
         const response = await fetch(url.toString(),{headers:{Authorization:"Bearer " + token}});
@@ -2352,7 +2352,7 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
       {update:{name:base+"/signatureEvents/"+eventId,fields:signatureDraftFirestoreValue(event).mapValue.fields},currentDocument:{exists:false}}
     ];
     step = "Firestore commit";
-    const response = await fetch(firestoreRestBase(env):commit",{method:"POST",headers:{Authorization:"Bearer "+adminToken,"Content-Type":"application/json"},body:JSON.stringify({writes})});
+    const response = await fetch(firestoreRestBase(env)+":commit",{method:"POST",headers:{Authorization:"Bearer "+adminToken,"Content-Type":"application/json"},body:JSON.stringify({writes})});
     if (!response.ok) { const detail=await response.json().catch(()=>({})); const ge=detail && detail.error || {}; const err=new Error(String(ge.message || "Google returned no error message").replace(/[\r\n]/g," ").slice(0,240)); err.firestoreHttpStatus=response.status; err.googleStatus=String(ge.status || "UNKNOWN").slice(0,100); err.googleMessage=String(ge.message || "No Google error message").replace(/[\r\n]/g," ").slice(0,240); throw err; }
     return json({ok:true,envelopeId,draft:envelope,writePath:"authenticated-worker",atomic:true},200,corsHeaders(request));
   } catch (error) { const failedStep=String(error?.diagnosticStep||step); const diagnostics={step:failedStep,firestoreHttpStatus:Number(error?.firestoreHttpStatus)||null,googleStatus:String(error?.googleStatus||"UNKNOWN"),googleMessage:String(error?.googleMessage||error?.message||"No detail").replace(/[\r\n]/g," ").slice(0,240)}; console.error("Signature workflow draft save failed",diagnostics); return json({ok:false,step:failedStep,error:failedStep+" failed: "+String(error?.message||error).replace(/[\r\n]/g," ").slice(0,240),diagnostics},Number(error?.status)||500,corsHeaders(request)); }
@@ -2418,7 +2418,7 @@ async function mutateSignatureWorkflowEnvelopeRoute(request,env) {
       {update:{name:base+"/signatureEnvelopes/"+envelopeId,fields},updateMask:{fieldPaths:Object.keys(fields)},currentDocument:{exists:true}},
       {update:{name:base+"/signatureEvents/"+eventId,fields:signatureDraftFirestoreValue(event).mapValue.fields},currentDocument:{exists:false}}
     ];
-    const response=await fetch(firestoreRestBase(env):commit",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({writes})});
+    const response=await fetch(firestoreRestBase(env)+":commit",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({writes})});
     if(!response.ok){const detail=await response.json().catch(()=>({}));const ge=detail?.error||{};const error=new Error(String(ge.message||"Firestore rejected the authorized envelope update.").replace(/[\\r\\n]/g," ").slice(0,240));error.firestoreHttpStatus=response.status;throw error;}
     return json({ok:true,envelopeId,action,writePath:"authenticated-gateway",auditRecorded:true,atomic:true},200,corsHeaders(request));
   }catch(error){console.error("Signature envelope mutation failed",{step,message:String(error?.message||error).slice(0,240),firestoreHttpStatus:error?.firestoreHttpStatus||null});return json({ok:false,error:String(error?.message||"The signing-envelope mutation failed.").slice(0,240),step},Number(error?.status)||500,corsHeaders(request));}
@@ -3414,7 +3414,7 @@ function firestoreFieldValue(field) {
   return null;
 }
 async function queryMeetingArchiveRecords(env, collectionName, meetingId, token) {
-  const response=await fetch(firestoreRestBase(env):runQuery",{
+  const response=await fetch(firestoreRestBase(env)+":runQuery",{
     method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
     body:JSON.stringify({structuredQuery:{from:[{collectionId:collectionName}],where:{fieldFilter:{field:{fieldPath:"meetingId"},op:"EQUAL",value:{stringValue:meetingId}}},limit:200}})
   });
@@ -4051,7 +4051,7 @@ async function writeSmtpSelfcheckAudit(env, claims, event) {
     smtpReplyCategory:{stringValue:String(event.smtpReplyCategory || "UNKNOWN")},
     createdAt:{timestampValue:new Date().toISOString()}
   };
-  const response = await fetch(firestoreRestBase(env)+"/"audit?documentId=" + encodeURIComponent(auditId), {
+  const response = await fetch(firestoreRestBase(env)+"/audit?documentId=" + encodeURIComponent(auditId), {
     method:"POST", headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"}, body:JSON.stringify({fields})
   });
   if (!response.ok) throw new Error("Unable to persist SMTP self-check audit event.");
