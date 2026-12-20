@@ -28,15 +28,20 @@ export async function expandAllWorkspacePanes(page) {
         '[data-irpa-pane-collapse-toggle][aria-expanded="false"]'
       )];
       const reachable = toggles.find((toggle) => {
-        const pane = toggle.closest('[data-irpa-pane-enhanced="true"]');
-        if (!pane) return false;
-
-        let ancestor = pane.parentElement?.closest('[data-irpa-pane-enhanced="true"]') || null;
-        while (ancestor) {
-          if (ancestor.classList.contains("irpa-workspace-pane-collapsed")) return false;
-          ancestor = ancestor.parentElement?.closest('[data-irpa-pane-enhanced="true"]') || null;
+        // A nested pane can sit inside a collapsed ancestor that is not itself
+        // eligible for enhancement (for example, a titled-less wrapper panel).
+        // The application marks hidden descendants inert and aria-hidden; use
+        // those browser states as the source of truth for reachability.
+        let node = toggle;
+        while (node && node !== workspace) {
+          if (node.hasAttribute("inert") || node.getAttribute("aria-hidden") === "true") return false;
+          const style = window.getComputedStyle(node);
+          if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0") return false;
+          node = node.parentElement;
         }
-        return true;
+        if (node !== workspace) return false;
+        const rect = toggle.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0;
       });
 
       return {
