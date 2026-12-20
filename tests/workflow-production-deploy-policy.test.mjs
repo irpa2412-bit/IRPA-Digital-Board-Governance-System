@@ -45,7 +45,10 @@ test("dedicated production Firestore rules workflow requires exact DEPLOY RULES 
   assert.match(source, /CONFIRMATION/);
   assert.match(source, /DEPLOY RULES/);
   assert.match(source, /inputs\.confirm_production_firestore_rules_deployment == 'DEPLOY RULES'/);
-  assert.match(source, /--only firestore:rules,firestore:indexes/);
+  assert.match(source, /- name: Deploy Firestore indexes only/);
+  assert.match(source, /--only firestore:indexes/);
+  assert.match(source, /- name: Publish Firestore ruleset and update existing release/);
+  assert.match(source, /rules_api_request PATCH/);
   assert.match(source, /environment: production/);
 });
 
@@ -91,23 +94,17 @@ test("production deployment workflows are not triggered by pull requests", () =>
   }
 });
 
-test("production Firebase CLI rules require explicit yes and Worker deployment retains its separate owner approval", () => {
+test("production Firebase CLI keeps Worker approval separate from the dedicated Firestore publisher", () => {
   const source = readWorkflow(".github/workflows/firebase-cli-deploy.yml");
-  assert.match(source, /confirm_production_firestore_rules_deployment:[\s\S]*?type: choice[\s\S]*?options:[\s\S]*?- "no"[\s\S]*?- "yes"[\s\S]*?default: "no"/);
-  assert.match(source, /authorize_production_worker_deployment:[\s\S]*?default: "no"/);
+  assert.match(source, /authorize_production_worker_deployment:[\s\S]*?type: choice[\s\S]*?options:[\s\S]*?- "no"[\s\S]*?- "yes"[\s\S]*?default: "no"/);
+  assert.doesNotMatch(source, /confirm_production_firestore_rules_deployment/);
+  assert.match(source, /# Firestore rules and indexes are owned exclusively by firestore-production-no-billing\.yml/);
+  assert.doesNotMatch(source, /firebase deploy[^\n]*firestore/);
   const workerStart = source.indexOf("- name: Deploy grant crawler to Cloudflare Workers");
-  const rulesStart = source.indexOf("- name: Deploy Firestore Rules and Indexes");
-  const fallbackRulesStart = source.indexOf("- name: Deploy Firestore only while crawler cutover is blocked");
-  assert.ok(workerStart >= 0 && rulesStart > workerStart && fallbackRulesStart > rulesStart);
+  assert.ok(workerStart >= 0);
   const workerEnd = source.indexOf("\n      - name:", workerStart + 1);
-  const rulesEnd = source.indexOf("\n      - name:", rulesStart + 1);
-  const fallbackRulesEnd = source.indexOf("\n      - name:", fallbackRulesStart + 1);
   assert.match(source.slice(workerStart, workerEnd), /inputs\.authorize_production_worker_deployment == 'yes'/);
-  assert.match(source.slice(rulesStart, rulesEnd), /if: steps\.cloudflare_gate\.outcome == 'success' && github\.event_name == 'workflow_dispatch' && inputs\.confirm_production_firestore_rules_deployment == 'yes'/);
-  assert.match(source.slice(fallbackRulesStart, fallbackRulesEnd), /if: steps\.cloudflare_gate\.outcome != 'success' && github\.event_name == 'workflow_dispatch' && inputs\.confirm_production_firestore_rules_deployment == 'yes'/);
   assert.match(source, /wrangler deploy --config cloudflare\/grant-crawler\/wrangler\.toml/);
-  assert.match(source, /wrangler --config cloudflare\/grant-crawler\/wrangler\.toml secret put FIREBASE_SERVICE_ACCOUNT_JSON/);
-  assert.doesNotMatch(source, /working-directory: cloudflare\/grant-crawler/);
 });
 
 test("grant crawler PR deployment is restricted to the isolated staging Worker", () => {
