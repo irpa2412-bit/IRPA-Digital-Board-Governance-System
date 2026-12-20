@@ -145,9 +145,10 @@ jobs:
           measure_source() {
             local label="$1" commit="$2" rule_path="$3"
             local source_file="${RUNNER_TEMP}/${label}.firestore.rules"
+            local source_override="${4:-}"
             local payload_file="${RUNNER_TEMP}/${label}.ruleset.json"
             local response status body source_bytes release_payload executable_response compiled_bytes
-            git show "${commit}:${rule_path}" > "${source_file}"
+            if [[ -n "${source_override}" ]]; then cp "${source_override}" "${source_file}"; else git show "${commit}:${rule_path}" > "${source_file}"; fi
             source_bytes="$(wc -c < "${source_file}" | tr -d ' ')"
             jq -n --rawfile rules "${source_file}" '{source:{files:[{name:"firestore.rules",content:$rules}]}}' > "${payload_file}"
 
@@ -217,6 +218,68 @@ jobs:
           measure_source "main-current-production" "${current_main}" "firestore.rules"
           measure_source "pre1429-47f9c1b-staging" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.staging.rules"
           measure_source "main-current-staging" "${current_main}" "firestore.staging.rules"
+
+          # Per-match attribution: choose the 15 largest source blocks, compile
+          # each one-block-removed probe independently, then rank by measured savings.
+          python3 scripts/firestore-rules-block-attribution.py --source "${RUNNER_TEMP}/main-current-production.firestore.rules" --out-dir "${RUNNER_TEMP}/rules-blocks-prod" --prefix prod --limit 15
+          prod_base_bytes="$(wc -c < "${RUNNER_TEMP}/main-current-production.executable.bin" | tr -d ' ')"
+          : > "${RUNNER_TEMP}/rules-block-attribution-prod.tsv"
+          while IFS=          {
+            echo "## Isolation guarantees"
+            echo "- Project used for source compilation: ${project}"
+            echo "- Production default release cloud.firestore was not modified."
+            echo "- Each temporary non-default release and ruleset was deleted after measurement."
+            echo "- Current main measured at commit: ${current_main}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+\\t' read -r probe_label probe_file match_path source_block_bytes; do
+            measure_source "${probe_label}" "${current_main}" "firestore.rules" "${probe_file}"
+            probe_bytes="$(wc -c < "${RUNNER_TEMP}/${probe_label}.executable.bin" | tr -d ' ')"
+            savings=$((prod_base_bytes - probe_bytes))
+            printf '%s\\t%s\\t%s\\t%s\\n' "${savings}" "${match_path}" "${probe_bytes}" "${source_block_bytes}" >> "${RUNNER_TEMP}/rules-block-attribution-prod.tsv"
+          done < "${RUNNER_TEMP}/rules-blocks-prod/manifest.tsv"
+          {
+            echo "### Production main top match-block compiled-size savings"
+            echo "| Compiled bytes saved | Match path | Probe bytes | Source block bytes |"
+            echo "|---:|---|---:|---:|"
+            sort -t          {
+            echo "## Isolation guarantees"
+            echo "- Project used for source compilation: ${project}"
+            echo "- Production default release cloud.firestore was not modified."
+            echo "- Each temporary non-default release and ruleset was deleted after measurement."
+            echo "- Current main measured at commit: ${current_main}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+\\t' -k1,1nr "${RUNNER_TEMP}/rules-block-attribution-prod.tsv" | head -15 | awk -F '\\t' '{printf "| %s | `%s` | %s | %s |\\n",$1,$2,$3,$4}'
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          python3 scripts/firestore-rules-block-attribution.py --source "${RUNNER_TEMP}/main-current-staging.firestore.rules" --out-dir "${RUNNER_TEMP}/rules-blocks-staging" --prefix staging --limit 15
+          staging_base_bytes="$(wc -c < "${RUNNER_TEMP}/main-current-staging.executable.bin" | tr -d ' ')"
+          : > "${RUNNER_TEMP}/rules-block-attribution-staging.tsv"
+          while IFS=          {
+            echo "## Isolation guarantees"
+            echo "- Project used for source compilation: ${project}"
+            echo "- Production default release cloud.firestore was not modified."
+            echo "- Each temporary non-default release and ruleset was deleted after measurement."
+            echo "- Current main measured at commit: ${current_main}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+\\t' read -r probe_label probe_file match_path source_block_bytes; do
+            measure_source "${probe_label}" "${current_main}" "firestore.staging.rules" "${probe_file}"
+            probe_bytes="$(wc -c < "${RUNNER_TEMP}/${probe_label}.executable.bin" | tr -d ' ')"
+            savings=$((staging_base_bytes - probe_bytes))
+            printf '%s\\t%s\\t%s\\t%s\\n' "${savings}" "${match_path}" "${probe_bytes}" "${source_block_bytes}" >> "${RUNNER_TEMP}/rules-block-attribution-staging.tsv"
+          done < "${RUNNER_TEMP}/rules-blocks-staging/manifest.tsv"
+          {
+            echo "### Staging main top match-block compiled-size savings"
+            echo "| Compiled bytes saved | Match path | Probe bytes | Source block bytes |"
+            echo "|---:|---|---:|---:|"
+            sort -t          {
+            echo "## Isolation guarantees"
+            echo "- Project used for source compilation: ${project}"
+            echo "- Production default release cloud.firestore was not modified."
+            echo "- Each temporary non-default release and ruleset was deleted after measurement."
+            echo "- Current main measured at commit: ${current_main}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+\\t' -k1,1nr "${RUNNER_TEMP}/rules-block-attribution-staging.tsv" | head -15 | awk -F '\\t' '{printf "| %s | `%s` | %s | %s |\\n",$1,$2,$3,$4}'
+          } >> "${GITHUB_STEP_SUMMARY}"
           {
             echo "## Isolation guarantees"
             echo "- Project used for source compilation: ${project}"
