@@ -54,6 +54,10 @@ export async function expandAllWorkspacePanes(page) {
         await page.waitForTimeout(100);
         continue;
       }
+      // EXPAND button clicks temporarily move keyboard focus. Restore the active
+      // portal container so callers retain the same navigation-focus contract.
+      const activeWorkspace = page.locator("[data-active-portal-content]:visible").first();
+      if (await activeWorkspace.count()) await activeWorkspace.focus();
       return expanded;
     }
 
@@ -75,3 +79,4 @@ export async function expandAllWorkspacePanes(page) {
 
   throw new Error("Workspace pane expansion exceeded the 200-pane safety limit.");
 }
+
