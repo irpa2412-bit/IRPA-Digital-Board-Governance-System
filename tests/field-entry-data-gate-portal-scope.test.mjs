@@ -10,6 +10,7 @@ test("the data category is derived from the selected portal rather than a global
   assert.match(gate, /Data category · matched to this portal/);
   assert.doesNotMatch(gate, /const DATA_TYPES=/);
   assert.doesNotMatch(gate, /name="irpa-data-type"/);
+  assert.doesNotMatch(gate, /ldset>/, "category section markup must remain well formed");
 });
 
 test("principal IRPA portals resolve to the data category relevant to their work", () => {
