@@ -72,24 +72,20 @@ jobs:
             local payload_file="${3:-}"
             local response status body
             if [[ -n "$payload_file" ]]; then
-              if ! response="$(curl --silent --show-error --write-out $'
-%{http_code}' -X "$method"                 -H "Authorization: Bearer $access_token"                 -H "Content-Type: application/json"                 --data-binary "@$payload_file" "$url")"; then
-                echo "::error::Rules API $method request transport failure for $url; response body: ${response:-<empty>}." >&2
+              if ! response="$(curl --silent --show-error --write-out '__HTTP_STATUS__%{http_code}' -X "$method" -H "Authorization: Bearer $access_token" -H "Content-Type: application/json" --data-binary "@$payload_file" "$url")"; then
+                echo "::error::Rules API $method transport failure for $url; response body: ${response:-<empty>}." >&2
                 return 1
               fi
             else
-              if ! response="$(curl --silent --show-error --write-out $'
-%{http_code}' -X "$method"                 -H "Authorization: Bearer $access_token" "$url")"; then
-                echo "::error::Rules API $method request transport failure for $url; response body: ${response:-<empty>}." >&2
+              if ! response="$(curl --silent --show-error --write-out '__HTTP_STATUS__%{http_code}' -X "$method" -H "Authorization: Bearer $access_token" "$url")"; then
+                echo "::error::Rules API $method transport failure for $url; response body: ${response:-<empty>}." >&2
                 return 1
               fi
             fi
-            status="${response##*$'
-'}"
-            body="${response%$'
-'*}"
+            status="${response##*__HTTP_STATUS__}"
+            body="${response%__HTTP_STATUS__*}"
             if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
-              echo "::error::Rules API $method request failed with HTTP $status for $url; response body: $body" >&2
+              echo "::error::Rules API $method failed with HTTP $status for $url; response body: $body" >&2
               return 1
             fi
             printf '%s' "$body"
@@ -108,7 +104,7 @@ jobs:
           # Keep the large rules document out of the process argument list.
           # Passing the JSON body as a shell argument can exceed Linux ARG_MAX.
           ruleset_payload_file="$RUNNER_TEMP/firestore-ruleset-payload.json"
-          jq -n --rawfile rules firestore.rules             '{source:{files:[{name:"firestore.rules",content:$rules}]}}' > "$ruleset_payload_file"
+          jq -n --rawfile rules firestore.rules '{source:{files:[{name:"firestore.rules",content:$rules}]}}' > "$ruleset_payload_file"
           new_ruleset="$(rules_api_request POST "$api/projects/irpa-digital-board-governance/rulesets" "$ruleset_payload_file")"
           ruleset_name="$(jq -r '.name // empty' <<< "$new_ruleset")"
           if [[ -z "$ruleset_name" ]]; then
@@ -117,9 +113,9 @@ jobs:
           fi
 
           patch_payload_file="$RUNNER_TEMP/firestore-release-patch.json"
-          jq -n --arg name "$release_name" --arg ruleset "$ruleset_name"             '{release:{name:$name,rulesetName:$ruleset},updateMask:"rulesetName"}' > "$patch_payload_file"
+          jq -n --arg name "$release_name" --arg ruleset "$ruleset_name" '{release:{name:$name,rulesetName:$ruleset},updateMask:"rulesetName"}' > "$patch_payload_file"
           patch_response="$(rules_api_request PATCH "$api/$release_name" "$patch_payload_file")"
-          if ! jq -e --arg name "$release_name" --arg ruleset "$ruleset_name"             '.name == $name and .rulesetName == $ruleset' <<< "$patch_response" >/dev/null; then
+          if ! jq -e --arg name "$release_name" --arg ruleset "$ruleset_name" '.name == $name and .rulesetName == $ruleset' <<< "$patch_response" >/dev/null; then
             echo "::error::PATCH response did not confirm that $release_name points to $ruleset_name; response body: $patch_response"
             exit 1
           fi
