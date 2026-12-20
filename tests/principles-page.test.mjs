@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 const read=path=>readFileSync(new URL(path,import.meta.url),"utf8");
-const html=read("../index.html"),app=read("../src/App.jsx");
-test("approved IRPA principles wording is preserved verbatim",()=>{
+const page=read("../public/principles.html"),redirects=read("../public/_redirects"),app=read("../src/App.jsx"),index=read("../index.html");
+test("approved principles copy is preserved verbatim",()=>{
  const phrases=[
  "IRPA principles: an institution serving the public","IRPA is an institution that serves the public.",
  "IRPA is a non-profit organisation. Everything in our systems exists to protect the resources that contributors have entrusted to IRPA for public service.",
@@ -21,10 +21,10 @@ test("approved IRPA principles wording is preserved verbatim",()=>{
  "Address requests to an office. The system routes them to whoever is acting for it.","Expect your form to pass through the offices shown on its route, and to see which office is working on it.","Record decisions as decisions of the office. Your name appears as the person who acted.","Handle information only within what your office is authorised to see, and keep it inside the authorised route.","If you cannot act, say so. Your office’s alternate arrangements exist so the public is not kept waiting.",
  "Improvement of Rangeland in Pastoral Areas (IRPA). Our principles, approved December 2026."
  ];
- for(const phrase of phrases)assert.ok(html.includes(phrase),`Missing approved wording: ${phrase}`);
- assert.ok(html.indexOf("<strong>The office</strong>")<html.indexOf("<strong>Appointment holder</strong>"));
- assert.ok(html.indexOf("<strong>Appointment holder</strong>")<html.indexOf("<strong>Delegate</strong>"));
- assert.ok(html.indexOf("<strong>Delegate</strong>")<html.indexOf("<strong>Alternate office</strong>"));
+ for(const phrase of phrases)assert.ok(page.includes(phrase),`Missing approved wording: ${phrase}`);
+ assert.ok(page.indexOf("<strong>The office</strong>")<page.indexOf("<strong>Appointment holder</strong>"));
+ assert.ok(page.indexOf("<strong>Appointment holder</strong>")<page.indexOf("<strong>Delegate</strong>"));
+ assert.ok(page.indexOf("<strong>Delegate</strong>")<page.indexOf("<strong>Alternate office</strong>"));
 });
 test("every Dashboard role receives the same unconditional principles panel",()=>{
  const start=app.indexOf("function Dashboard("),ret=app.indexOf('return <div className="page dashboard-command">',start),panel=app.indexOf("irpa-principles-dashboard-panel",ret),roleSpecific=app.indexOf("<PinnedRoleDuties",ret);
@@ -32,18 +32,15 @@ test("every Dashboard role receives the same unconditional principles panel",()=
  assert.ok(app.includes("IRPA is an institution that serves the public. Positions are offices, not individuals."));
  assert.ok(app.includes('href="/principles">Read our principles</a>'));
 });
-test("the /principles route bypasses App and loads no authentication code",()=>{
- const route=html.slice(html.indexOf('id="irpa-principles-route-loader"'));
- assert.ok(route.includes('if(path==="/principles")'));
- const appImport=route.indexOf('await import("/src/main.jsx")');
- assert.ok(appImport>route.indexOf('if(path==="/principles")'));
- assert.ok(route.includes('document.getElementById("irpa-principles-template")'));
- assert.ok(route.includes('await import("/src/main.jsx")'));
- assert.ok(!route.includes("firebase")&&!route.includes("loginWithEmail")&&!route.includes("observeAuthState"));
+test("the public /principles route is a static rewrite and leaves login bootstrap unchanged",()=>{
+ assert.ok(redirects.includes("/principles /principles.html 200"));
+ assert.ok(!page.includes("/src/main.jsx")&&!page.includes("firebase")&&!page.includes("loginWithEmail"));
+ assert.ok(index.includes('<script type="module" src="/src/main.jsx?v=20261030-offline-install-1"></script>'));
+ assert.ok(!index.includes("irpa-principles-route-loader"));
 });
-test("persistent Web build footer links to principles",()=>assert.ok(html.includes('id="irpa-principles-footer-link" href="/principles"')));
+test("persistent Web build footer links to principles",()=>assert.ok(index.includes('id="irpa-principles-footer-link" href="/principles"')));
 test("Kiswahili is an explicit untranslated placeholder and dark mode is readable",()=>{
- assert.ok(html.includes("Kiswahili translation is not yet available. The approved English text remains displayed."));
- assert.ok(html.includes("@media(prefers-color-scheme:dark)"));
- assert.ok(html.includes("--p-ink:#eef7f2"));
+ assert.ok(page.includes("Kiswahili translation is not yet available. The approved English text remains displayed."));
+ assert.ok(page.includes("@media(prefers-color-scheme:dark)"));
+ assert.ok(page.includes("--p-ink:#eef7f2"));
 });
