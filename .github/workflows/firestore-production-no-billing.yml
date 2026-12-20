@@ -74,11 +74,15 @@ jobs:
           echo "previous_ruleset=$previous_ruleset" >> "$GITHUB_OUTPUT"
           echo "PREVIOUS_FIRESTORE_RULESET=$previous_ruleset"
 
-          ruleset_payload="$(jq -n --rawfile rules firestore.rules '{source:{files:[{name:"firestore.rules",content:$rules}]}}')"
+          # Keep the large rules document out of the process argument list.
+          # Passing the JSON body as a shell argument can exceed Linux ARG_MAX.
+          ruleset_payload_file="$RUNNER_TEMP/firestore-ruleset-payload.json"
+          jq -n --rawfile rules firestore.rules \
+            '{source:{files:[{name:"firestore.rules",content:$rules}]}}' > "$ruleset_payload_file"
           new_ruleset="$(curl --fail --silent --show-error -X POST \
             -H "Authorization: Bearer $access_token" \
             -H "Content-Type: application/json" \
-            --data "$ruleset_payload" "$api/projects/irpa-digital-board-governance/rulesets")"
+            --data-binary "@$ruleset_payload_file" "$api/projects/irpa-digital-board-governance/rulesets")"
           ruleset_name="$(jq -r '.name // empty' <<< "$new_ruleset")"
           test -n "$ruleset_name"
 
