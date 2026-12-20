@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
+import { SignJWT } from "jose";
 import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
@@ -9,6 +10,20 @@ const FIRESTORE = "http://127.0.0.1:8080";
 const PROJECT = "demo-irpa-staging";
 const WORKER = `http://127.0.0.1:${PORT}`;
 const DEV_VARS = `${GATEWAY}/.dev.vars.staging`;
+const { publicKey: localTestPublicKey, privateKey: localTestPrivateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const localTestJwk = { ...localTestPublicKey.export({ format: "jwk" }), kid: "local-test-key", use: "sig", alg: "RS256" };
+const localTestJwks = JSON.stringify({ keys: [localTestJwk] });
+
+async function makeTestIdToken(uid, email) {
+  return new SignJWT({ email, user_id: uid, email_verified: true })
+    .setProtectedHeader({ alg: "RS256", kid: "local-test-key", typ: "JWT" })
+    .setIssuer(`https://securetoken.google.com/${PROJECT}`)
+    .setAudience(PROJECT)
+    .setSubject(uid)
+    .setIssuedAt()
+    .setExpirationTime("5m")
+    .sign(localTestPrivateKey);
+}
 
 function log(label, value) {
   console.log(JSON.stringify({ step: label, ...value }));
@@ -63,10 +78,11 @@ function makePdf(size) {
 }
 
 async function request(path, { uid = "authorized-user", email = "authorized@example.test", body, headers = {}, method = "POST" } = {}) {
+  const idToken = await makeTestIdToken(uid, email);
   const response = await fetch(`${WORKER}${path}`, {
     method,
     headers: {
-      Authorization: `Bearer test:${uid}:${email}`,
+      Authorization: `Bearer ${idToken}`,
       "Content-Type": "application/json",
       ...headers
     },
@@ -78,7 +94,7 @@ async function request(path, { uid = "authorized-user", email = "authorized@exam
   return { status: response.status, body: parsed };
 }
 
-const workerEnv = `DRIVE_MOCK="true"\nLOCAL_TEST_MODE="true"\nFIREBASE_PROJECT_ID="${PROJECT}"\nFIRESTORE_EMULATOR_HOST="127.0.0.1:8080"\nFIRESTORE_COLLECTION_PREFIX="staging_"\nDRIVE_ROOT_FOLDER_NAME="IRPA Governance System - STAGING"\n`;
+const workerEnv = `DRIVE_MOCK="true"\nLOCAL_TEST_MODE="true"\nIRPA_ENVIRONMENT="staging"\nLOCAL_TEST_JWKS=${localTestJwks}\nFIREBASE_PROJECT_ID="${PROJECT}"\nFIRESTORE_EMULATOR_HOST="127.0.0.1:8080"\nFIRESTORE_COLLECTION_PREFIX="staging_"\nDRIVE_ROOT_FOLDER_NAME="IRPA Governance System - STAGING"\n`;
 writeFileSync(DEV_VARS, workerEnv);
 
 const worker = spawn("npx", ["wrangler", "dev", "--config", "wrangler.toml", "--env", "staging", "--local", "--test-scheduled", "--port", String(PORT), "--log-level", "error"], {
