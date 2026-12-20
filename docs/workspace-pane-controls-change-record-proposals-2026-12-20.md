@@ -4,7 +4,7 @@ Status: DRAFT — owner approval is required. No owner record, repair window, re
 
 ## Common effect / prohibitions
 
-Extract the existing shared workspace-pane observer and controls from `src/App.jsx` into `src/workspace/WorkspacePaneCollapseControls.jsx`. The app shell changes only to import and render the component. Initial pane state remains expanded, identical to current `main`. The new component stylesheet owns pane presentation. No authentication, authority, routing, permissions, approvals, business rules, workflow, data, signature, audit, archive or persistence behaviour changes. The toggle changes only pane visibility and the existing inert/ARIA presentation state.
+Extract the existing shared workspace-pane observer and controls from `src/App.jsx` into `src/workspace/WorkspacePaneCollapseControls.jsx`. The app shell changes only to import and render the component. Initial pane state remains collapsed, identical to current `main` at `08f55b2aa4c4fd17572e45d9ea0e9aaa3da1035c`. The new component stylesheet owns pane presentation. No authentication, authority, routing, permissions, approvals, business rules, workflow, data, signature, audit, archive or persistence behaviour changes. The toggle changes only pane visibility and the existing inert/ARIA presentation state.
 
 Prohibited: portal-specific source, roles, permissions, routes, data, workflows or business rules; Firestore, Worker, signing, invitation, archive, retention, security, secrets, deployment and environment changes; changing guard logic, repair-window state, or portal registry.
 
@@ -21,7 +21,7 @@ Create a separate declaration for this exact path in each named owner record:
 - Members and Employees Portal — `docs/portal-protection/records/members-and-employees-portal.json`; window expires `2026-12-21T06:19:25.854Z`.
 - Signature Portal — `docs/portal-protection/records/signature-portal.json`; window expires `2026-12-21T06:19:54.123Z`.
 
-For each owner, exact path `src/App.jsx`; expected effect: “Presentation-only extraction of the existing workspace-pane observer/control into an independently mounted shared component. App.jsx changes only to import and use the extracted component. Initial pane state remains expanded, identical to main.” Prohibited changes: “No portal-specific source, role, permission, route, data, workflow or business-rule change; no Firestore, Worker, signing, invitation, archive, retention, security, secrets or deployment change.”
+For each owner, exact path `src/App.jsx`; expected effect: “Presentation-only extraction of the existing workspace-pane observer/control into an independently mounted shared component. App.jsx changes only to import and use the extracted component. Initial pane state remains collapsed, identical to current main at `08f55b2aa4c4fd17572e45d9ea0e9aaa3da1035c`.” Prohibited changes: “No portal-specific source, role, permission, route, data, workflow or business-rule change; no Firestore, Worker, signing, invitation, archive, retention, security, secrets or deployment change.”
 
 Required validation: exact App.jsx diff proves only import/removal of the inline component while the existing mount remains; same-main baseline; `authenticated-governance-regression.spec.mjs` at 390, 768 and 1440 px; each owner’s lock tests and portal smoke; guard; no auth/business/data/route/workflow changes.
 
@@ -39,4 +39,4 @@ Required validation: exact removed-block diff; component stylesheet selector aud
 
 ## Deferred stage
 
-PR-B changes only the initial pane state to collapsed and begins only after PR-A merges. It is intentionally not included in this PR.
+PR-B is limited to the tablet reach correction and authorization-review exclusion; the collapsed-by-default behaviour already exists on main from #1458 and is preserved by this extraction.
