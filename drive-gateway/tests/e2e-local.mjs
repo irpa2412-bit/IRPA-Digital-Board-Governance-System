@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { createHash, generateKeyPairSync } from "node:crypto";
 import { SignJWT } from "jose";
+import { initializeTestEnvironment } from "@firebase/rules-unit-testing";
 import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 
 const ROOT = new URL("../../", import.meta.url).pathname;
@@ -13,6 +14,7 @@ const DEV_VARS = `${GATEWAY}/.dev.vars.staging`;
 const { publicKey: localTestPublicKey, privateKey: localTestPrivateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const localTestJwk = { ...localTestPublicKey.export({ format: "jwk" }), kid: "local-test-key", use: "sig", alg: "RS256" };
 const localTestJwks = JSON.stringify({ keys: [localTestJwk] });
+let firestoreTestEnvironment = null;
 
 async function makeTestIdToken(uid, email) {
   return new SignJWT({ email, user_id: uid, email_verified: true })
@@ -57,14 +59,22 @@ function stringValue(value) { return { stringValue: String(value) }; }
 function boolValue(value) { return { booleanValue: Boolean(value) }; }
 function arrayValue(values) { return { arrayValue: { values: values.map(stringValue) } }; }
 
+function decodeFirestoreValue(value) {
+  if (Object.hasOwn(value, "stringValue")) return value.stringValue;
+  if (Object.hasOwn(value, "booleanValue")) return value.booleanValue;
+  if (Object.hasOwn(value, "integerValue")) return Number(value.integerValue);
+  if (Object.hasOwn(value, "doubleValue")) return value.doubleValue;
+  if (Object.hasOwn(value, "arrayValue")) return (value.arrayValue.values || []).map(decodeFirestoreValue);
+  if (Object.hasOwn(value, "mapValue")) return Object.fromEntries(Object.entries(value.mapValue.fields || {}).map(([key, nested]) => [key, decodeFirestoreValue(nested)]));
+  throw new Error("Unsupported Firestore emulator fixture value.");
+}
+
 async function setDoc(collection, id, fields) {
-  const response = await fetch(`${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/${collection}?documentId=${encodeURIComponent(id)}`, {
-    method: "POST",
-    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
-    body: JSON.stringify({ fields })
+  if (!firestoreTestEnvironment) throw new Error("Firestore emulator test environment is not initialized.");
+  const decoded = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, decodeFirestoreValue(value)]));
+  await firestoreTestEnvironment.withSecurityRulesDisabled(async context => {
+    await context.firestore().collection(collection).doc(id).set(decoded);
   });
-  const body = await response.text();
-  if (!response.ok) throw new Error(`Firestore seed ${response.status}: ${body}`);
 }
 
 function makePdf(size) {
@@ -107,6 +117,7 @@ worker.stderr.on("data", chunk => process.stderr.write(`[wrangler] ${chunk}`));
 
 try {
   await waitFor(`${WORKER}/health`);
+  firestoreTestEnvironment = await initializeTestEnvironment({ projectId: PROJECT, firestore: { host: "127.0.0.1", port: 8080 } });
   log("worker-ready", { status: 200 });
 
   await fetch(`${FIRESTORE}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: "DELETE" });
@@ -240,5 +251,6 @@ try {
   console.log("E2E RESULT: PASS");
 } finally {
   worker.kill("SIGTERM");
+  if (firestoreTestEnvironment) await firestoreTestEnvironment.cleanup();
   if (existsSync(DEV_VARS)) unlinkSync(DEV_VARS);
 }
