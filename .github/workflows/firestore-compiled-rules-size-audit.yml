@@ -1,6 +1,19 @@
 name: Firestore compiled rules size audit (read-only production, isolated staging probes)
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/firestore-compiled-rules-size-audit.yml"
+      - "firestore.rules"
+      - "firestore.staging.rules"
+  push:
+    branches:
+      - audit/firestore-compiled-size-nonprod-probe-20261220
+    paths:
+      - ".github/workflows/firestore-compiled-rules-size-audit.yml"
+      - "firestore.rules"
+      - "firestore.staging.rules"
   workflow_dispatch:
     inputs:
       confirm_measure_only:
@@ -17,7 +30,7 @@ concurrency:
 
 jobs:
   measure:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.confirm_measure_only == 'MEASURE ONLY' }}
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.confirm_measure_only == 'MEASURE ONLY' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
