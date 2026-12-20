@@ -269,13 +269,13 @@ export default function FieldEntryDataGate({portal}){
         <div style={{fontSize:13,lineHeight:1.45,marginTop:4}}>This category is selected automatically. The Data Gate will not show unrelated portal categories.</div>
       </div>
       <fieldset style={{border:0,padding:0,margin:"0 0 16px"}}>
-        <legend style={{fontWeight:750,marginBottom:10}}>2. Select the data environment (Required)</legend>
+        <legend style={{fontWeight:750,marginBottom:10}}>Choose the data environment (Required)</legend>
         {ENVIRONMENTS.map(([value,label])=><label key={value} style={{display:"flex",alignItems:"flex-start",gap:9,padding:"10px 0",cursor:actualOnly&&value==="TRIAL"?"not-allowed":"pointer",opacity:actualOnly&&value==="TRIAL"?.5:1}}>
           <input type="radio" name="irpa-data-environment" value={value} disabled={(actualOnly&&value==="TRIAL")||(value==="ACTUAL"&&!actualOnly&&(!actualDataAccessOpen||actualDataAccessLoading))} checked={environment===value} onChange={()=>{setEnvironment(value);setConfirmed(false)}} style={{marginTop:3}}/>
           <span>{label}{actualOnly&&value==="TRIAL"?" — unavailable for protected system-security records":""}</span>
         </label>)}
       </fieldset>
-      {actualOnly&&<p style={{padding:12,borderRadius:9,background:"var(--surface-muted, #f1f5f3)",lineHeight:1.45}}>The Signature Portal and other operational portals can use TRIAL mode for testing. Identity, signer identity, auditor and system-security records remain protected by their specific authorization rules.</p>}
+      {actualOnly&&<p style={{padding:12,borderRadius:9,background:"var(--surface-muted, #f1f5f3)",lineHeight:1.45}}>This portal handles protected system, identity or audit information. ACTUAL data is required, and trial mode is disabled for this workspace.</p>}
       {!actualOnly&&!actualDataAccessOpen&&<p role="status" style={{padding:12,borderRadius:9,background:"var(--surface-muted, #f1f5f3)",lineHeight:1.45}}><strong>ACTUAL-DATA ENTRY IS CLOSED.</strong> Trial entry remains available. The IRPA Administrator may open actual-data entry only after final system tests have passed.</p>}
       {!actualOnly&&actualDataAccessLoading&&<p role="status">Checking administrator-controlled actual-data access…</p>}
       {environment==="ACTUAL"&&<label style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,border:"1px solid #b7791f",borderRadius:9,marginBottom:16}}>
