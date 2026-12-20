@@ -73,7 +73,7 @@ test("pane discovery is incremental and does not rescan on every text mutation",
 test("collapsed pane content is inert and controls retain accessible heading state", () => {
   for (const fragment of [
     "child.inert = true",
-    "child.inert = wasInert",
+    "child.inert = previous.inert",
     'setAttribute("role", "heading")',
     'setAttribute("aria-level", heading.level)',
     'setAttribute("aria-controls", pane.id)',
