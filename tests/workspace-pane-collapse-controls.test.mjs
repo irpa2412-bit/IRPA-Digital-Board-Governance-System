@@ -16,6 +16,9 @@ test("common titled portal panes are independently enhanced without replacing po
   assert.match(app, /querySelectorAll\(PANE_SELECTOR\)/);
   assert.match(app, /data-active-portal-content/);
   assert.match(app, /MutationObserver/);
+  assert.match(app, /childList: true, subtree: true/);
+  assert.doesNotMatch(app, /characterData: true/);
+  assert.match(app, /requestAnimationFrame\(flushPendingPanes\)/);
   assert.match(app, /pane\.classList\.toggle\(COLLAPSED_CLASS, collapsed\)/);
   assert.match(app, /pane\.matches\(SKIP_SELECTOR\)/);
   assert.match(app, /"button"[\s\S]*"input"[\s\S]*"select"[\s\S]*"textarea"/);
@@ -26,6 +29,9 @@ test("controls preserve a readable semantic title and expose their expanded stat
   assert.match(app, /setAttribute\("aria-level", heading\.level\)/);
   assert.match(app, /setAttribute\("aria-controls", pane\.id\)/);
   assert.match(app, /setAttribute\("aria-expanded", String\(!collapsed\)\)/);
+  assert.match(app, /setAttribute\("aria-hidden", String\(!collapsed\)\)/);
+  assert.match(app, /child\.inert = true/);
+  assert.match(app, /child\.inert = wasInert/);
   assert.match(app, /collapsed \? "EXPAND" : "COLLAPSE"/);
   assert.match(app, /aria-label/);
 });
