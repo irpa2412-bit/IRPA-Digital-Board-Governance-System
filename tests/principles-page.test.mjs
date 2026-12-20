@@ -31,7 +31,7 @@ test("principles panel is unconditional at the start of every Dashboard",()=>{
 });
 test("public route bypasses authenticated App mount and page has no auth/network calls",()=>{
  assert.match(entry,/import PrinciplesPage from "\.\/pages\/Principles"/);
- assert.match(entry,/const principlesRoute = window\\.location\\.pathname\\.replace/);
+ assert.ok(entry.includes('const principlesRoute = window.location.pathname.replace(/\\/+$/, "") === "/principles";'));
  assert.match(entry,/principlesRoute\s*\?\s*<PrinciplesPage\s*\/>\s*:/);
  assert.doesNotMatch(page,/\b(fetch|loginWithEmail|observeAuthState|firebase)\b/);
 });
@@ -43,5 +43,5 @@ test("Kiswahili remains a clear placeholder and dark mode is legible",()=>{
 });
 
 test("public principles route skips authenticated diagnostic component",()=>{
- assert.match(entry,/principlesRoute\?null:<SigningDiagnostic\/>/);
+ assert.ok(entry.includes("principlesRoute?null:<SigningDiagnostic/>"));
 });
