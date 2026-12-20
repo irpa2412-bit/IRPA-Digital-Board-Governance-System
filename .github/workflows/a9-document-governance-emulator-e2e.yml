@@ -1,0 +1,50 @@
+name: A9 Document Governance Firestore Emulator E2E
+
+on:
+  push:
+    branches:
+      - feat/a9-document-governance-emulator-e2e-20261220
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "drive-gateway/src/index.js"
+      - "drive-gateway/tests/**"
+      - ".github/workflows/a9-document-governance-emulator-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: a9-document-governance-emulator-e2e
+  cancel-in-progress: false
+
+jobs:
+  firestore-emulator-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Set up Java for Firebase Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Gateway runtime dependencies
+        run: npm ci --prefix drive-gateway
+      - name: Use Workers runtime supporting the configured compatibility date
+        run: npm install --prefix drive-gateway --no-save --no-package-lock miniflare@5.20261216.0
+      - name: Verify document issuance module syntax
+        run: node --check drive-gateway/src/index.js && node --check drive-gateway/tests/e2e-local.mjs
+      - name: Run document issuance transaction and QR unit tests
+        run: node --test drive-gateway/tests/irpa-document-issuance-transaction.test.mjs
+      - name: Run isolated Firestore emulator and Gateway end-to-end suite
+        run: npx firebase emulators:exec --only firestore --project demo-irpa-staging "node drive-gateway/tests/e2e-local.mjs"
