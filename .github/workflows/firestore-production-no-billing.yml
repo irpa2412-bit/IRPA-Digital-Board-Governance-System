@@ -7,6 +7,7 @@ on:
         description: "Type exactly DEPLOY RULES to authorize publishing production Firestore rules and indexes"
         required: true
         type: string
+        default: "no"
 
 permissions:
   contents: read
@@ -27,17 +28,6 @@ jobs:
         with:
           node-version: 22
 
-      - name: Authenticate to the production Firebase project
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-          project_id: irpa-digital-board-governance
-
-      - name: Install Google Cloud CLI
-        uses: google-github-actions/setup-gcloud@v2
-        with:
-          project_id: irpa-digital-board-governance
-
       - name: Require exact production rules confirmation
         shell: bash
         env:
@@ -49,8 +39,18 @@ jobs:
             exit 1
           fi
 
+      - name: Authenticate to the production Firebase project
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
+          project_id: irpa-digital-board-governance
+
+      - name: Install Google Cloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: irpa-digital-board-governance
+
       - name: Deploy Firestore Rules and Indexes only
-        if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_firestore_rules_deployment == 'DEPLOY RULES'
         run: |
           set -euo pipefail
           npx --yes firebase-tools deploy --project irpa-digital-board-governance --only firestore:rules,firestore:indexes --non-interactive
@@ -113,7 +113,8 @@ jobs:
           {
             echo "### Production Firestore release evidence"
             echo "- Project: irpa-digital-board-governance"
-            echo "- Ruleset: ${{ steps.rules.outputs.ruleset }}"
-            echo "- Ruleset created at: ${{ steps.rules.outputs.created_at }}"
-            echo "- Rules and indexes only; no Cloud Functions deployment was attempted."
+            echo "- Confirmation: DEPLOY RULES"
+            echo "- Published ruleset: ${{ steps.rules.outputs.ruleset }}"
+            echo "- Published ruleset created at: ${{ steps.rules.outputs.created_at }}"
+            echo "- Scope: Firestore rules and indexes only; no Cloud Functions deployment was attempted."
           } >> "$GITHUB_STEP_SUMMARY"
