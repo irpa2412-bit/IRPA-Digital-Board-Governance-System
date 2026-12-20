@@ -53,8 +53,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          (cd baseline && VITE_USE_FIREBASE_EMULATORS=true VITE_FIREBASE_PROJECT_ID=demo-irpa-dgbs npm run build)
-          (cd candidate && VITE_USE_FIREBASE_EMULATORS=true VITE_FIREBASE_PROJECT_ID=demo-irpa-dgbs npm run build)
+          (cd baseline && VITE_USE_FIREBASE_EMULATORS=true VITE_FIREBASE_PROJECT_ID=demo-irpa-dgbs VITE_GOOGLE_DRIVE_GATEWAY_URL=http://127.0.0.1:4174/__irpa_gateway npm run build)
+          (cd candidate && VITE_USE_FIREBASE_EMULATORS=true VITE_FIREBASE_PROJECT_ID=demo-irpa-dgbs VITE_GOOGLE_DRIVE_GATEWAY_URL=http://127.0.0.1:4174/__irpa_gateway npm run build)
       - name: Install isolated Playwright and PNG comparison libraries
         shell: bash
         run: |
@@ -72,8 +72,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          (cd baseline && nohup npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/main-preview.log" 2>&1 &)
-          (cd candidate && nohup npm run preview -- --host 127.0.0.1 --port 4174 --strictPort > "$RUNNER_TEMP/pr-preview.log" 2>&1 &)
+          (cd baseline && VITE_USE_FIREBASE_EMULATORS=true VITE_GOOGLE_DRIVE_GATEWAY_URL=http://127.0.0.1:4174/__irpa_gateway nohup npm run preview -- --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/main-preview.log" 2>&1 &)
+          (cd candidate && VITE_USE_FIREBASE_EMULATORS=true VITE_GOOGLE_DRIVE_GATEWAY_URL=http://127.0.0.1:4174/__irpa_gateway nohup npm run preview -- --host 127.0.0.1 --port 4174 --strictPort > "$RUNNER_TEMP/pr-preview.log" 2>&1 &)
           for url in http://127.0.0.1:4173/ http://127.0.0.1:4174/; do
             for attempt in $(seq 1 60); do
               if curl --silent --fail "$url" -o /dev/null; then break; fi
