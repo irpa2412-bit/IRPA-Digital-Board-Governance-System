@@ -64,6 +64,7 @@ jobs:
           jq -r '.source.files[] | select(.name=="firestore.rules") | .content' <<< "${ruleset}" > "${RUNNER_TEMP}/published-production.firestore.rules"
           source_bytes="$(wc -c < "${RUNNER_TEMP}/published-production.firestore.rules" | tr -d ' ')"
           compiled_bytes="$(wc -c < "${RUNNER_TEMP}/published-production.executable.bin" | tr -d ' ')"
+            printf '%s\n' "${compiled_bytes}" > "${RUNNER_TEMP}/${label}.compiled-bytes.txt"
           live_blob="$(git hash-object "${RUNNER_TEMP}/published-production.firestore.rules")"
           label="live-production"
           printf 'Published production source UTF-8 bytes: %s\n' "${source_bytes}"
@@ -126,6 +127,7 @@ jobs:
             jq -c '{message:(.error.message // .message // "No API message"),details:(.error.details // [])}' <<< "${body}" || true
             local bytes
             bytes="$(grep -Eo 'actual: [0-9]+' <<< "${body}" | grep -Eo '[0-9]+' | tail -1 || true)"
+            if [[ -n "${bytes}" ]]; then printf '%s\n' "${bytes}" > "${RUNNER_TEMP}/${label}.compiled-bytes.txt"; fi
             {
               echo "### ${label}: compiled-size rejection"
               jq -c '{message:(.error.message // .message // "No API message"),details:(.error.details // [])}' <<< "${body}" || true
@@ -195,6 +197,7 @@ jobs:
             fi
             printf '%s' "$(jq -r '.executable' <<< "${body}")" | base64 --decode > "${RUNNER_TEMP}/${label}.executable.bin"
             compiled_bytes="$(wc -c < "${RUNNER_TEMP}/${label}.executable.bin" | tr -d ' ')"
+            printf '%s\n' "${compiled_bytes}" > "${RUNNER_TEMP}/${label}.compiled-bytes.txt"
             {
               echo "### ${label} compiled-size result"
               echo "- Commit: ${commit}"
@@ -222,11 +225,11 @@ jobs:
           # Per-match attribution: choose the 15 largest source blocks, compile
           # each one-block-removed probe independently, then rank by measured savings.
           python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/main-current-production.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-prod" --prefix prod --limit 15
-          prod_base_bytes="$(wc -c < "$RUNNER_TEMP/main-current-production.executable.bin" | tr -d ' ')"
+          prod_base_bytes="$(cat "$RUNNER_TEMP/main-current-production.compiled-bytes.txt")"
           : > "$RUNNER_TEMP/rules-block-attribution-prod.tsv"
           while IFS="$(printf '\t')" read -r probe_label probe_file match_path source_block_bytes; do
             measure_source "$probe_label" "$current_main" "firestore.rules" "$probe_file"
-            probe_bytes="$(wc -c < "$RUNNER_TEMP/$probe_label.executable.bin" | tr -d ' ')"
+            probe_bytes="$(cat "$RUNNER_TEMP/$probe_label.compiled-bytes.txt")"
             savings=$((prod_base_bytes - probe_bytes))
             printf '%s\t%s\t%s\t%s\n' "$savings" "$match_path" "$probe_bytes" "$source_block_bytes" >> "$RUNNER_TEMP/rules-block-attribution-prod.tsv"
           done < "$RUNNER_TEMP/rules-blocks-prod/manifest.tsv"
@@ -238,7 +241,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/main-current-staging.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-staging" --prefix staging --limit 15
-          staging_base_bytes="$(wc -c < "$RUNNER_TEMP/main-current-staging.executable.bin" | tr -d ' ')"
+          staging_base_bytes="$(cat "$RUNNER_TEMP/main-current-staging.compiled-bytes.txt")"
           : > "$RUNNER_TEMP/rules-block-attribution-staging.tsv"
           while IFS="$(printf '\t')" read -r probe_label probe_file match_path source_block_bytes; do
             measure_source "$probe_label" "$current_main" "firestore.staging.rules" "$probe_file"
