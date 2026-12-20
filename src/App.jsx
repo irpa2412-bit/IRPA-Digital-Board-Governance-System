@@ -919,6 +919,13 @@ function syncPaneInertState(pane, collapsed) {
   paneOriginalInertState.delete(pane);
 }
 
+function applyPaneToggleContrast(button, collapsed) {
+  button.style.setProperty("background-color", collapsed ? "#ffffff" : "#155b3b", "important");
+  button.style.setProperty("background-image", "none", "important");
+  button.style.setProperty("color", collapsed ? "#123d2c" : "#ffffff", "important");
+  button.style.setProperty("-webkit-text-fill-color", collapsed ? "#123d2c" : "#ffffff", "important");
+}
+
 function syncPaneControlState(pane, heading) {
   const bar = pane.querySelector(":scope > ." + BAR_CLASS);
   const title = bar?.querySelector("." + TITLE_CLASS);
@@ -931,6 +938,7 @@ function syncPaneControlState(pane, heading) {
   button.textContent = collapsed ? "EXPAND" : "COLLAPSE";
   button.setAttribute("aria-expanded", String(!collapsed));
   button.setAttribute("aria-label", (collapsed ? "Expand " : "Collapse ") + heading.text);
+  applyPaneToggleContrast(button, collapsed);
   syncPaneInertState(pane, collapsed);
 }
 
@@ -1030,6 +1038,7 @@ function WorkspacePaneCollapseControls() {
       toggle.textContent = collapsed ? "EXPAND" : "COLLAPSE";
       toggle.setAttribute("aria-expanded", String(!collapsed));
       toggle.setAttribute("aria-label", (collapsed ? "Expand " : "Collapse ") + title);
+      applyPaneToggleContrast(toggle, collapsed);
       pane.querySelector(":scope > ." + BAR_CLASS + " ." + TITLE_CLASS)
         ?.setAttribute("aria-hidden", String(!collapsed));
       syncPaneInertState(pane, collapsed);
