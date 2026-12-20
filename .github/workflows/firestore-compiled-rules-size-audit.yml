@@ -102,10 +102,11 @@ jobs:
             local label="$1"
             local commit="$2"
             local short="${commit:0:10}"
-            local source_file="${RUNNER_TEMP}/${label}.firestore.rules"
+            local rules_path="$3"
+            local source_file="${RUNNER_TEMP}/${label}.rules"
             local payload_file="${RUNNER_TEMP}/${label}.ruleset.json"
             local response status body release_payload executable_response compiled_bytes source_bytes api_bytes
-            git show "${commit}:firestore.rules" > "${source_file}"
+            git show "${commit}:${rules_path}" > "${source_file}"
             source_bytes="$(wc -c < "${source_file}" | tr -d ' ')"
             jq -n --rawfile rules "${source_file}" '{source:{files:[{name:"firestore.rules",content:$rules}]}}' > "${payload_file}"
 
@@ -113,7 +114,7 @@ jobs:
             status="${response##*$'\\n'}"
             body="${response%$'\\n'*}"
             if [[ ! "${status}" =~ ^2[0-9][0-9]$ ]]; then
-              echo "### ${label}: temporary ruleset creation failed (HTTP ${status})"
+              echo "### ${label} (${rules_path}): temporary ruleset creation failed (HTTP ${status})"
               jq -c '{message:(.error.message // .message // "No API message"),details:(.error.details // [])}' <<< "${body}" || true
               return 1
             fi
@@ -126,7 +127,7 @@ jobs:
             status="${response##*$'\\n'}"
             body="${response%$'\\n'*}"
             if [[ ! "${status}" =~ ^2[0-9][0-9]$ ]]; then
-              echo "### ${label}: temporary release rejected (HTTP ${status})"
+              echo "### ${label} (${rules_path}): temporary release rejected (HTTP ${status})"
               jq -c '{message:(.error.message // .message // "No API message"),details:(.error.details // [])}' <<< "${body}" || true
               api_bytes="$(grep -Eo 'actual: [0-9]+' <<< "${body}" | grep -Eo '[0-9]+' | tail -1 || true)"
               if [[ -n "${api_bytes}" ]]; then
@@ -139,7 +140,7 @@ jobs:
             status="${executable_response##*$'\\n'}"
             body="${executable_response%$'\\n'*}"
             if [[ ! "${status}" =~ ^2[0-9][0-9]$ ]]; then
-              echo "### ${label}: executable read failed (HTTP ${status})"
+              echo "### ${label} (${rules_path}): executable read failed (HTTP ${status})"
               jq -c '{message:(.error.message // .message // "No API message"),details:(.error.details // [])}' <<< "${body}" || true
               return 1
             fi
@@ -156,8 +157,10 @@ jobs:
             release_name=""
           }
 
-          measure_source "main-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856"
-          measure_source "main-current" "${current_main}"
+          measure_source "main-before-1429-production" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.rules"
+          measure_source "main-current-production" "${current_main}" "firestore.rules"
+          measure_source "main-before-1429-staging" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.staging.rules"
+          measure_source "main-current-staging" "${current_main}" "firestore.staging.rules"
           {
             echo "## Isolated staging compile measurements"
             echo "- Staging project: ${project}"
