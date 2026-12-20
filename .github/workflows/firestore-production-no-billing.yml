@@ -62,6 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           access_token="$(gcloud auth print-access-token)"
+          echo "::add-mask::$access_token"
           api="https://firebaserules.googleapis.com/v1"
           release_name="projects/irpa-digital-board-governance/releases/cloud.firestore"
 
@@ -85,16 +86,29 @@ jobs:
             status="${response##*__HTTP_STATUS__}"
             body="${response%__HTTP_STATUS__*}"
             if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
-              if [[ "$status" == "400" ]]; then
-                error_message="$(jq -r 'if type == "object" then (.error.message // .message // "") else "" end' <<< "$body" 2>/dev/null || true)"
-                if [[ -n "$error_message" ]]; then
-                  echo "::error::Rules API $method failed with HTTP 400: $error_message" >&2
-                else
-                  echo "::error::Rules API $method failed with HTTP 400; the API returned no readable error message." >&2
-                fi
-              else
-                echo "::error::Rules API $method failed with HTTP $status; response details withheld." >&2
-              fi
+              safe_error="$(jq --arg token "$access_token" '
+                def scrub:
+                  walk(
+                    if type == "object" then
+                      with_entries(if (.key | test("token|authorization|credential|secret"; "i")) then .value = "[REDACTED]" else . end)
+                    elif type == "string" then
+                      gsub($token; "[REDACTED_TOKEN]")
+                      | gsub("ya29\\.[A-Za-z0-9._-]+"; "[REDACTED_TOKEN]")
+                      | gsub("Bearer[[:space:]]+[^[:space:]]+"; "Bearer [REDACTED]")
+                    else . end
+                  );
+                (.error // .) as $error
+                | {message: ($error.message // .message // "No API error message supplied"),
+                   details: ($error.details // [])}
+                | scrub
+              ' <<< "$body" 2>/dev/null || printf '{"message":"Unable to parse API error response","details":[]}')"
+              {
+                echo "### Firebase Rules API $method failure (HTTP $status)"
+                echo "Sanitized API error message and details:"
+                printf '%s\\n' "$safe_error"
+              } >> "$GITHUB_STEP_SUMMARY"
+              error_message="$(jq -r '.message // "No API error message supplied"' <<< "$safe_error" 2>/dev/null || echo "No API error message supplied")"
+              echo "::error::Rules API $method failed with HTTP $status: $error_message" >&2
               return 1
             fi
             printf '%s' "$body"
