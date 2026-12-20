@@ -130,6 +130,29 @@ export async function expandAllWorkspacePanes(page) {
       `#${state.targetId} > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]`
     );
     await expect(toggle, "the next outermost pane must expose its real EXPAND control").toBeVisible();
+    await toggle.evaluate((element) => {
+      const scrollableAncestors = [];
+      let ancestor = element.parentElement;
+      while (ancestor) {
+        const style = window.getComputedStyle(ancestor);
+        if (/(auto|scroll|overlay)/.test(style.overflowY)
+          && ancestor.scrollHeight > ancestor.clientHeight + 1) {
+          scrollableAncestors.push(ancestor);
+        }
+        ancestor = ancestor.parentElement;
+      }
+      scrollableAncestors.reverse().forEach((container) => {
+        const targetRect = element.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        if (targetRect.top < containerRect.top) {
+          container.scrollTop -= containerRect.top - targetRect.top;
+        } else if (targetRect.bottom > containerRect.bottom) {
+          container.scrollTop += targetRect.bottom - containerRect.bottom;
+        }
+      });
+      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+    });
+    await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     expanded += 1;
