@@ -21,6 +21,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Test security violation baseline policy
+        run: node --test tests/security-violation-baseline.test.mjs
       - name: Verify security baseline
         run: node scripts/security-baseline-check.js
       - name: Enforce protected portal repair policy with live run verification
