@@ -23,7 +23,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
       - name: Set up Java for Firebase Emulator
         uses: actions/setup-java@v4
@@ -32,6 +32,8 @@ jobs:
           java-version: "21"
       - name: Install dependencies
         run: npm ci
+      - name: Install Gateway runtime dependencies
+        run: npm ci --prefix drive-gateway
       - name: Verify document issuance module syntax
         run: node --check drive-gateway/src/index.js && node --check drive-gateway/tests/e2e-local.mjs
       - name: Run document issuance transaction and QR unit tests
