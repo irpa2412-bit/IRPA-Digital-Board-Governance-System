@@ -4831,7 +4831,7 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
     const fieldsToFs=value=>Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).map(([k,v])=>[k,fs(v)]));
     const counterWrite={update:{name:counterName,fields:{documentType:{stringValue:code==="INV"?"INVOICE_SEQUENCE":specId},year:{integerValue:String(year)},lastSequence:{integerValue:String(next)},updatedAt:{timestampValue:issuedAt}}}};
     counterWrite.currentDocument=found?{updateTime:found.updateTime}:{exists:false};
-    const writes=[counterWrite,{update:{name:`projects/${project}/databases/(default)/documents/${firestoreCollectionId(env,"documents")}/${documentId}`,fields:fieldsToFs(record)},currentDocument:{exists:false}},{update:{name:`projects/${project}/databases/(default)/${firestoreCollectionId(env,"audit")}/${auditId}`,fields:fieldsToFs(audit)},currentDocument:{exists:false}}];
+    const writes=[counterWrite,{update:{name:`projects/${project}/databases/(default)/documents/${firestoreCollectionId(env,"documents")}/${documentId}`,fields:fieldsToFs(record)},currentDocument:{exists:false}},{update:{name:`projects/${project}/databases/(default)/documents/${firestoreCollectionId(env,"audit")}/${auditId}`,fields:fieldsToFs(audit)},currentDocument:{exists:false}}];
     const committed=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:commit`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({transaction,writes})});
     if(committed.ok)return{...record,verificationToken,amountInWords:fields.amountInWords||null};
     const failure=await committed.json().catch(()=>({}));
