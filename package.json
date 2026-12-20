@@ -6,7 +6,7 @@
   "scripts": {
     "test:pcu-engine": "node --test tests/pcu-governance-engine.test.mjs tests/pcu-assignee-selector.test.mjs tests/pcu-operating-model.test.mjs",
     "dev": "vite",
-    "build": "node scripts/check-controlled-upload-no-undef.mjs && node scripts/check-public-image-assets.mjs && vite build",
+    "build": "node scripts/check-controlled-upload-no-undef.mjs && node scripts/check-public-image-assets.mjs && npm run test:principles-page && vite build",
     "preview": "vite preview",
     "check:token-contrast": "node scripts/check-token-contrast.mjs",
     "check:readability-policy": "node scripts/check-readability-policy.mjs",
