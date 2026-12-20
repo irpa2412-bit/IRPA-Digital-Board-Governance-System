@@ -17,7 +17,7 @@ test("portal category rules cover the principal IRPA workspaces without exposing
   for (const category of ["governance", "finance", "procurement", "personnel", "invitations", "signatures", "system", "documents", "operations"]) {
     assert.match(gate, new RegExp('"' + category + '"'), `missing portal category: ${category}`);
   }
-  assert.match(gate, /\[\/auditor\|security\|system settings\|administrator\|settings portal\/i,"system"\]/);
+  assert.match(gate, /\[\/auditor\|security\|system settings\|administrator\|administrative profiles\|settings portal\|it operations\|department portal builder\/i,"system"\]/);
   assert.match(gate, /\[\/procurement\/i,"procurement"\]/);
   assert.match(gate, /\[\/finance\|accounting\|employee payments\/i,"finance"\]/);
 });
