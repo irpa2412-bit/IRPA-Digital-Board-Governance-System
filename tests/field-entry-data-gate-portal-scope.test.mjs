@@ -10,7 +10,7 @@ test("the data category is derived from the selected portal rather than a global
   assert.match(gate, /Data category · matched to this portal/);
   assert.doesNotMatch(gate, /const DATA_TYPES=/);
   assert.doesNotMatch(gate, /name="irpa-data-type"/);
-  assert.doesNotMatch(gate, /ldset>/, "category section markup must remain well formed");
+  assert.equal((gate.match(/<fieldset\\b/g) || []).length, (gate.match(/<\\/fieldset>/g) || []).length, "each data gate fieldset must have a matching closing tag");
   assert.match(gate, /Choose the data environment \(Required\)/);
   assert.doesNotMatch(gate, /2\. Select the data environment/);
 });
@@ -52,5 +52,7 @@ test("trial and actual environment controls remain explicit and fail closed", ()
   assert.match(gate, /const ENVIRONMENTS=\[\["TRIAL"/);
   assert.match(gate, /getActualDataAccessStatus\(\)/);
   assert.match(gate, /Fail closed: a missing\/unavailable gate status never enables actual-data entry/);
-  assert.match(gate, /environment==="ACTUAL"&&!actualDataAccessOpen/);
+  assert.match(gate, /environment==="ACTUAL"&&!actualOnly&&!actualDataAccessOpen/);
+  assert.match(gate, /if\\(environment==="ACTUAL"&&!actualOnly&&!actualDataAccessOpen\\)return/);
+  assert.match(gate, /const ACTUAL_ONLY_TYPES=new Set\\(\\["system"\\]\\)/);
 });
