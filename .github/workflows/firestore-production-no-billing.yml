@@ -64,10 +64,313 @@ jobs:
           access_token="$(gcloud auth print-access-token)"
           api="https://firebaserules.googleapis.com/v1"
           release_name="projects/irpa-digital-board-governance/releases/cloud.firestore"
-          current_release="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" "$api/$release_name")"
+
+          # Capture HTTP error bodies for every Rules API request in this publish step.
+          rules_api_request() {
+            local method="$1"
+            local url="$2"
+            local payload_file="${3:-}"
+            local response status body
+            if [[ -n "$payload_file" ]]; then
+              if ! response="$(curl --silent --show-error --write-out 
+
+          echo "ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
+          echo "LIVE_FIRESTORE_RULESET=$ruleset_name"
+
+      - name: Verify published rules release timestamp
+        id: rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          access_token="$(gcloud auth print-access-token)"
+          release="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/releases/cloud.firestore")"
+          ruleset_name="$(jq -r '.rulesetName // empty' <<< "$release")"
+          test -n "$ruleset_name"
+          ruleset_id="${ruleset_name##*/}"
+          ruleset="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/rulesets/$ruleset_id")"
+          create_time="$(jq -r '.createTime // empty' <<< "$ruleset")"
+          test -n "$create_time"
+          release_date="$(date -u -d "$create_time" +%Y-%m-%d)"
+          today="$(date -u +%Y-%m-%d)"
+          if [[ "$release_date" != "$today" ]]; then
+            echo "::error::Live Firestore ruleset timestamp is not today's date ($today); got $create_time."
+            exit 1
+          fi
+          echo "ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
+          echo "created_at=$create_time" >> "$GITHUB_OUTPUT"
+          echo "LIVE_FIRESTORE_RULESET=$ruleset_name"
+          echo "LIVE_FIRESTORE_RULES_CREATED_AT=$create_time"
+
+      - name: Wait until every configured composite index is READY
+        shell: bash
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 1200))
+          while (( SECONDS < deadline )); do
+            indexes="$(gcloud firestore indexes composite list --project=irpa-digital-board-governance --database='(default)' --format=json)"
+            pending="$(jq '[.[] | select(.state != "READY")] | length' <<< "$indexes")"
+            failed="$(jq '[.[] | select(.state == "NEEDS_REPAIR")] | length' <<< "$indexes")"
+            total="$(jq 'length' <<< "$indexes")"
+            echo "COMPOSITE_INDEX_TOTAL=$total PENDING=$pending NEEDS_REPAIR=$failed"
+            if (( failed > 0 )); then
+              echo "::error::At least one composite index requires repair."
+              jq -r '.[] | select(.state == "NEEDS_REPAIR") | [.name,.state] | @tsv' <<< "$indexes"
+              exit 1
+            fi
+            if (( pending == 0 )); then
+              echo "LIVE_COMPOSITE_INDEXES_READY=true"
+              jq -r '.[] | [.name,.state] | @tsv' <<< "$indexes"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Composite indexes did not all reach READY within 20 minutes."
+          exit 1
+
+      - name: Publish release evidence
+        if: always()
+        run: |
+          {
+            echo "### Production Firestore release evidence"
+            echo "- Project: irpa-digital-board-governance"
+            echo "- Ruleset: ${{ steps.rules.outputs.ruleset }}"
+            echo "- Previous ruleset (rollback baseline): ${{ steps.publish.outputs.previous_ruleset }}"
+            echo "- Ruleset created at: ${{ steps.rules.outputs.created_at }}"
+            echo "- Rules and indexes only; no Cloud Functions deployment was attempted."
+          } >> "$GITHUB_STEP_SUMMARY"
+\\n%{http_code}' -X "$method" \
+                -H "Authorization: Bearer $access_token" \
+                -H "Content-Type: application/json" \
+                --data-binary "@$payload_file" "$url")"; then
+                echo "::error::Rules API $method request transport failure for $url; response body: ${response:-<empty>}." >&2
+                return 1
+              fi
+            else
+              if ! response="$(curl --silent --show-error --write-out 
+
+          echo "ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
+          echo "LIVE_FIRESTORE_RULESET=$ruleset_name"
+
+      - name: Verify published rules release timestamp
+        id: rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          access_token="$(gcloud auth print-access-token)"
+          release="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/releases/cloud.firestore")"
+          ruleset_name="$(jq -r '.rulesetName // empty' <<< "$release")"
+          test -n "$ruleset_name"
+          ruleset_id="${ruleset_name##*/}"
+          ruleset="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/rulesets/$ruleset_id")"
+          create_time="$(jq -r '.createTime // empty' <<< "$ruleset")"
+          test -n "$create_time"
+          release_date="$(date -u -d "$create_time" +%Y-%m-%d)"
+          today="$(date -u +%Y-%m-%d)"
+          if [[ "$release_date" != "$today" ]]; then
+            echo "::error::Live Firestore ruleset timestamp is not today's date ($today); got $create_time."
+            exit 1
+          fi
+          echo "ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
+          echo "created_at=$create_time" >> "$GITHUB_OUTPUT"
+          echo "LIVE_FIRESTORE_RULESET=$ruleset_name"
+          echo "LIVE_FIRESTORE_RULES_CREATED_AT=$create_time"
+
+      - name: Wait until every configured composite index is READY
+        shell: bash
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 1200))
+          while (( SECONDS < deadline )); do
+            indexes="$(gcloud firestore indexes composite list --project=irpa-digital-board-governance --database='(default)' --format=json)"
+            pending="$(jq '[.[] | select(.state != "READY")] | length' <<< "$indexes")"
+            failed="$(jq '[.[] | select(.state == "NEEDS_REPAIR")] | length' <<< "$indexes")"
+            total="$(jq 'length' <<< "$indexes")"
+            echo "COMPOSITE_INDEX_TOTAL=$total PENDING=$pending NEEDS_REPAIR=$failed"
+            if (( failed > 0 )); then
+              echo "::error::At least one composite index requires repair."
+              jq -r '.[] | select(.state == "NEEDS_REPAIR") | [.name,.state] | @tsv' <<< "$indexes"
+              exit 1
+            fi
+            if (( pending == 0 )); then
+              echo "LIVE_COMPOSITE_INDEXES_READY=true"
+              jq -r '.[] | [.name,.state] | @tsv' <<< "$indexes"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Composite indexes did not all reach READY within 20 minutes."
+          exit 1
+
+      - name: Publish release evidence
+        if: always()
+        run: |
+          {
+            echo "### Production Firestore release evidence"
+            echo "- Project: irpa-digital-board-governance"
+            echo "- Ruleset: ${{ steps.rules.outputs.ruleset }}"
+            echo "- Previous ruleset (rollback baseline): ${{ steps.publish.outputs.previous_ruleset }}"
+            echo "- Ruleset created at: ${{ steps.rules.outputs.created_at }}"
+            echo "- Rules and indexes only; no Cloud Functions deployment was attempted."
+          } >> "$GITHUB_STEP_SUMMARY"
+\\n%{http_code}' -X "$method" \
+                -H "Authorization: Bearer $access_token" "$url")"; then
+                echo "::error::Rules API $method request transport failure for $url; response body: ${response:-<empty>}." >&2
+                return 1
+              fi
+            fi
+            status="${response##*
+
+          echo "ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
+          echo "LIVE_FIRESTORE_RULESET=$ruleset_name"
+
+      - name: Verify published rules release timestamp
+        id: rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          access_token="$(gcloud auth print-access-token)"
+          release="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/releases/cloud.firestore")"
+          ruleset_name="$(jq -r '.rulesetName // empty' <<< "$release")"
+          test -n "$ruleset_name"
+          ruleset_id="${ruleset_name##*/}"
+          ruleset="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/rulesets/$ruleset_id")"
+          create_time="$(jq -r '.createTime // empty' <<< "$ruleset")"
+          test -n "$create_time"
+          release_date="$(date -u -d "$create_time" +%Y-%m-%d)"
+          today="$(date -u +%Y-%m-%d)"
+          if [[ "$release_date" != "$today" ]]; then
+            echo "::error::Live Firestore ruleset timestamp is not today's date ($today); got $create_time."
+            exit 1
+          fi
+          echo "ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
+          echo "created_at=$create_time" >> "$GITHUB_OUTPUT"
+          echo "LIVE_FIRESTORE_RULESET=$ruleset_name"
+          echo "LIVE_FIRESTORE_RULES_CREATED_AT=$create_time"
+
+      - name: Wait until every configured composite index is READY
+        shell: bash
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 1200))
+          while (( SECONDS < deadline )); do
+            indexes="$(gcloud firestore indexes composite list --project=irpa-digital-board-governance --database='(default)' --format=json)"
+            pending="$(jq '[.[] | select(.state != "READY")] | length' <<< "$indexes")"
+            failed="$(jq '[.[] | select(.state == "NEEDS_REPAIR")] | length' <<< "$indexes")"
+            total="$(jq 'length' <<< "$indexes")"
+            echo "COMPOSITE_INDEX_TOTAL=$total PENDING=$pending NEEDS_REPAIR=$failed"
+            if (( failed > 0 )); then
+              echo "::error::At least one composite index requires repair."
+              jq -r '.[] | select(.state == "NEEDS_REPAIR") | [.name,.state] | @tsv' <<< "$indexes"
+              exit 1
+            fi
+            if (( pending == 0 )); then
+              echo "LIVE_COMPOSITE_INDEXES_READY=true"
+              jq -r '.[] | [.name,.state] | @tsv' <<< "$indexes"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Composite indexes did not all reach READY within 20 minutes."
+          exit 1
+
+      - name: Publish release evidence
+        if: always()
+        run: |
+          {
+            echo "### Production Firestore release evidence"
+            echo "- Project: irpa-digital-board-governance"
+            echo "- Ruleset: ${{ steps.rules.outputs.ruleset }}"
+            echo "- Previous ruleset (rollback baseline): ${{ steps.publish.outputs.previous_ruleset }}"
+            echo "- Ruleset created at: ${{ steps.rules.outputs.created_at }}"
+            echo "- Rules and indexes only; no Cloud Functions deployment was attempted."
+          } >> "$GITHUB_STEP_SUMMARY"
+\\n'}"
+            body="${response%
+
+          echo "ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
+          echo "LIVE_FIRESTORE_RULESET=$ruleset_name"
+
+      - name: Verify published rules release timestamp
+        id: rules
+        shell: bash
+        run: |
+          set -euo pipefail
+          access_token="$(gcloud auth print-access-token)"
+          release="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/releases/cloud.firestore")"
+          ruleset_name="$(jq -r '.rulesetName // empty' <<< "$release")"
+          test -n "$ruleset_name"
+          ruleset_id="${ruleset_name##*/}"
+          ruleset="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" \
+            "https://firebaserules.googleapis.com/v1/projects/irpa-digital-board-governance/rulesets/$ruleset_id")"
+          create_time="$(jq -r '.createTime // empty' <<< "$ruleset")"
+          test -n "$create_time"
+          release_date="$(date -u -d "$create_time" +%Y-%m-%d)"
+          today="$(date -u +%Y-%m-%d)"
+          if [[ "$release_date" != "$today" ]]; then
+            echo "::error::Live Firestore ruleset timestamp is not today's date ($today); got $create_time."
+            exit 1
+          fi
+          echo "ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
+          echo "created_at=$create_time" >> "$GITHUB_OUTPUT"
+          echo "LIVE_FIRESTORE_RULESET=$ruleset_name"
+          echo "LIVE_FIRESTORE_RULES_CREATED_AT=$create_time"
+
+      - name: Wait until every configured composite index is READY
+        shell: bash
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS + 1200))
+          while (( SECONDS < deadline )); do
+            indexes="$(gcloud firestore indexes composite list --project=irpa-digital-board-governance --database='(default)' --format=json)"
+            pending="$(jq '[.[] | select(.state != "READY")] | length' <<< "$indexes")"
+            failed="$(jq '[.[] | select(.state == "NEEDS_REPAIR")] | length' <<< "$indexes")"
+            total="$(jq 'length' <<< "$indexes")"
+            echo "COMPOSITE_INDEX_TOTAL=$total PENDING=$pending NEEDS_REPAIR=$failed"
+            if (( failed > 0 )); then
+              echo "::error::At least one composite index requires repair."
+              jq -r '.[] | select(.state == "NEEDS_REPAIR") | [.name,.state] | @tsv' <<< "$indexes"
+              exit 1
+            fi
+            if (( pending == 0 )); then
+              echo "LIVE_COMPOSITE_INDEXES_READY=true"
+              jq -r '.[] | [.name,.state] | @tsv' <<< "$indexes"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Composite indexes did not all reach READY within 20 minutes."
+          exit 1
+
+      - name: Publish release evidence
+        if: always()
+        run: |
+          {
+            echo "### Production Firestore release evidence"
+            echo "- Project: irpa-digital-board-governance"
+            echo "- Ruleset: ${{ steps.rules.outputs.ruleset }}"
+            echo "- Previous ruleset (rollback baseline): ${{ steps.publish.outputs.previous_ruleset }}"
+            echo "- Ruleset created at: ${{ steps.rules.outputs.created_at }}"
+            echo "- Rules and indexes only; no Cloud Functions deployment was attempted."
+          } >> "$GITHUB_STEP_SUMMARY"
+\\n'*}"
+            if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
+              echo "::error::Rules API $method request failed with HTTP $status for $url; response body: $body" >&2
+              return 1
+            fi
+            printf '%s' "$body"
+          }
+
+          current_release="$(rules_api_request GET "$api/$release_name")"
           previous_ruleset="$(jq -r '.rulesetName // empty' <<< "$current_release")"
           if [[ -z "$previous_ruleset" ]]; then
-            echo "::error::Existing Firestore release $release_name has no rulesetName; refusing to publish without a rollback baseline."
+            echo "::error::Existing Firestore release $release_name has no rulesetName; response body: $current_release. Refusing to publish without a rollback baseline."
             exit 1
           fi
           # Persist the rollback baseline before creating or publishing the candidate ruleset.
@@ -79,25 +382,20 @@ jobs:
           ruleset_payload_file="$RUNNER_TEMP/firestore-ruleset-payload.json"
           jq -n --rawfile rules firestore.rules \
             '{source:{files:[{name:"firestore.rules",content:$rules}]}}' > "$ruleset_payload_file"
-          new_ruleset="$(curl --fail --silent --show-error -X POST \
-            -H "Authorization: Bearer $access_token" \
-            -H "Content-Type: application/json" \
-            --data-binary "@$ruleset_payload_file" "$api/projects/irpa-digital-board-governance/rulesets")"
+          new_ruleset="$(rules_api_request POST "$api/projects/irpa-digital-board-governance/rulesets" "$ruleset_payload_file")"
           ruleset_name="$(jq -r '.name // empty' <<< "$new_ruleset")"
-          test -n "$ruleset_name"
-
-          patch_payload="$(jq -n --arg name "$release_name" --arg ruleset "$ruleset_name" \
-            '{release:{name:$name,rulesetName:$ruleset},updateMask:"rulesetName"}')"
-          if ! patch_response="$(curl --fail-with-body --silent --show-error -X PATCH \
-            -H "Authorization: Bearer $access_token" \
-            -H "Content-Type: application/json" \
-            --data "$patch_payload" "$api/$release_name")"; then
-            echo "::error::PATCH failed for existing Firestore release $release_name. Rules API response: $patch_response. No retry was attempted."
+          if [[ -z "$ruleset_name" ]]; then
+            echo "::error::Rules API ruleset creation response did not contain name; response body: $new_ruleset"
             exit 1
           fi
+
+          patch_payload_file="$RUNNER_TEMP/firestore-release-patch.json"
+          jq -n --arg name "$release_name" --arg ruleset "$ruleset_name" \
+            '{release:{name:$name,rulesetName:$ruleset},updateMask:"rulesetName"}' > "$patch_payload_file"
+          patch_response="$(rules_api_request PATCH "$api/$release_name" "$patch_payload_file")"
           if ! jq -e --arg name "$release_name" --arg ruleset "$ruleset_name" \
             '.name == $name and .rulesetName == $ruleset' <<< "$patch_response" >/dev/null; then
-            echo "::error::PATCH response did not confirm that $release_name points to $ruleset_name."
+            echo "::error::PATCH response did not confirm that $release_name points to $ruleset_name; response body: $patch_response"
             exit 1
           fi
 
