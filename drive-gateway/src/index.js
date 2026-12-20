@@ -1050,6 +1050,7 @@ export default {
       const authorizationOptionsResponse = request.url.includes("/api/authorization/approver-options") ? await approverAuthorisationRouter(request,env,"/api/authorization/approver-options") : null;
       if(authorizationOptionsResponse) return authorizationOptionsResponse;
       if(pathname === "/api/admin-profile/approver-authorisations" || pathname === "/api/my/initiator-portals") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }
+      if(pathname === "/api/admin-profile/form-template-authorisations") { const response = await formTemplateAuthorisationRouter(request,env,pathname); if(response) return response; }
       if(pathname.startsWith("/api/staff-form-workflow")) { const response = await staffFormWorkflowRouter(request,env,pathname); if(response) return response; }
       if(pathname === "/api/finance/approval" || pathname === "/api/procurement/po/approval" || pathname === "/api/procurement/po/initiate" || pathname === "/api/procurement/po/approvers" || pathname === "/api/procurement/po/tasks" || pathname === "/api/finance/approval/tasks") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }
 
@@ -4809,7 +4810,7 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
 
 
 function firestoreCollectionId(env,name){const prefix=String(env?.FIRESTORE_COLLECTION_PREFIX||"");const value=String(name||"");return prefix&&!value.startsWith(prefix)?prefix+value:value;}
-function firestoreRestBase(env,projectOverride){const project=String(projectOverride||getFirebaseProjectId(env));const host=String(env?.FIRESTORE_EMULATOR_HOST||"").trim();const local=env?.LOCAL_TEST_MODE==="true"&&env?.IRPA_ENVIRONMENT==="staging"&&host;const origin=local?(host.startsWith("http://")||host.startsWith("https://")?host:"http://"+host):"https://firestore.googleapis.com";return origin+"/v1/projects/"+project+"/databases/(default)/documents";}
+function firestoreRestBase(env,projectOverride){const project=String(projectOverride||getFirebaseProjectId(env));const host=String(env?.FIRESTORE_EMULATOR_HOST||"").trim();const local=env?.LOCAL_TEST_MODE==="true"&&env?.IRPA_ENVIRONMENT==="staging"&&String(env?.FIREBASE_PROJECT_ID||project).startsWith("demo-")&&project.startsWith("demo-")&&host;const origin=local?(host.startsWith("http://")||host.startsWith("https://")?host:"http://"+host):"https://firestore.googleapis.com";return origin+"/v1/projects/"+project+"/databases/(default)/documents";}
 function firestoreDocumentPath(env,path){let value=String(path||"");while(value.startsWith("/"))value=value.slice(1);const slash=value.indexOf("/");const collection=slash<0?value:value.slice(0,slash);return firestoreCollectionId(env,collection)+(slash<0?"":value.slice(slash));}
 
 export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUid,ownerEmail,department,portal,registrationNumber,fixtureDocumentId},{getProjectId=getFirebaseProjectId,getAdminToken=getFirestoreAdminAccessToken,fetchImpl=fetch}={}) {
