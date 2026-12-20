@@ -245,7 +245,7 @@ jobs:
           : > "$RUNNER_TEMP/rules-block-attribution-staging.tsv"
           while IFS="$(printf '\t')" read -r probe_label probe_file match_path source_block_bytes; do
             measure_source "$probe_label" "$current_main" "firestore.staging.rules" "$probe_file"
-            probe_bytes="$(wc -c < "$RUNNER_TEMP/$probe_label.executable.bin" | tr -d ' ')"
+            probe_bytes="$(cat "$RUNNER_TEMP/$probe_label.compiled-bytes.txt")"
             savings=$((staging_base_bytes - probe_bytes))
             printf '%s\t%s\t%s\t%s\n' "$savings" "$match_path" "$probe_bytes" "$source_block_bytes" >> "$RUNNER_TEMP/rules-block-attribution-staging.tsv"
           done < "$RUNNER_TEMP/rules-blocks-staging/manifest.tsv"
