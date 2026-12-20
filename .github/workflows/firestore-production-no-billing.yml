@@ -162,8 +162,10 @@ jobs:
           ruleset_source="$(jq -r '[.source.files[]?.content] | join("\\n")' <<< "$ruleset")"
           required_rules=(
             "procurementDeliveryAcknowledgementAllowed"
+            'match /workflowActions/{id}'
             'authorizationTransitionAllowed()||procurementDeliveryAcknowledgementAllowed())&&actualUpdateAllowed()'
             'match /notificationTokens/{uid}/tokens/{tokenId}'
+            'allow read, create, update, delete: if signedIn() && request.auth.uid == uid;'
           )
           for required_rule in "${required_rules[@]}"; do
             if ! grep -Fq "$required_rule" <<< "$ruleset_source"; then
@@ -173,9 +175,6 @@ jobs:
           done
           create_time="$(jq -r '.createTime // empty' <<< "$ruleset")"
           test -n "$create_time"
-          echo "ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
-          echo "LIVE_FIRESTORE_RULESET=$ruleset_name"
-          echo "LIVE_FIRESTORE_PREVIOUS_RULESET=${{ steps.publish.outputs.previous_ruleset }}"
           release_date="$(date -u -d "$create_time" +%Y-%m-%d)"
           today="$(date -u +%Y-%m-%d)"
           if [[ "$release_date" != "$today" ]]; then
