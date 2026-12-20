@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel, section[aria-labelledby], section[aria-label]";
 const SKIP_SELECTOR = [
   "button", "input", "select", "textarea", "a",
