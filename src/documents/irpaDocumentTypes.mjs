@@ -21,7 +21,7 @@ export const IRPA_DOCUMENT_GOVERNANCE_TIERS=Object.freeze({
   tier3:Object.freeze(["GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE"]),
   readOnly:Object.freeze(["DOCUMENT_REGISTER"])
 });
-export const IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES=Object.freeze([]);
+export const IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES=Object.freeze(["CASH_RECEIPT"]);
 export const IRPA_OTHER_INCOME_CATEGORIES=Object.freeze([
  {value:"MEMBERSHIP",label:"Membership"},
  {value:"TRAINING_EVENT_FEES",label:"Training and event fees"},
