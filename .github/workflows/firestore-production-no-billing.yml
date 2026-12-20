@@ -105,7 +105,7 @@ jobs:
               {
                 echo "### Firebase Rules API $method failure (HTTP $status)"
                 echo "Sanitized API error message and details:"
-                printf '%s\\n' "$safe_error"
+                printf '%s\n' "$safe_error"
               } >> "$GITHUB_STEP_SUMMARY"
               error_message="$(jq -r '.message // "No API error message supplied"' <<< "$safe_error" 2>/dev/null || echo "No API error message supplied")"
               echo "::error::Rules API $method failed with HTTP $status: $error_message" >&2
