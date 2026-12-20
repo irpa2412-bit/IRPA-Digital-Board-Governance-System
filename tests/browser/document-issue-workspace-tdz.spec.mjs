@@ -194,7 +194,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
 
   expect(issued.map(item => item.type)).toEqual(["INVOICE", "CASH_RECEIPT"]);
   expect(Boolean(issued[0].requestId)).toBe(true);
-  expect(issued[1].requestId || "").toBe("");
+  expect(issued[1]).toMatchObject({ type: "CASH_RECEIPT", requestId: "" });
   expect(issued[0].fields.currency).toBe("USD");
   expect(issued[1].fields.payer).toBe("Fixture Payer");
 });
