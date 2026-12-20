@@ -9,6 +9,7 @@ const styles = readFileSync(new URL("../src/styles/portal-readability-standard.c
 test("workspace-wide pane controls are mounted in the shared application shell", () => {
   assert.match(app, /import WorkspacePaneCollapseControls from ["']\.\/components\/WorkspacePaneCollapseControls["']/);
   assert.match(app, /<WorkspacePaneCollapseControls\s*\/>/);
+  assert.match(app, /if\(e\.target\.closest\?\.\("\[data-irpa-pane-collapse-toggle\]"\)\)return/);
 });
 
 test("common titled portal panes are independently enhanced without replacing portal content", () => {
