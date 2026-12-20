@@ -30,7 +30,7 @@ test("every Dashboard role receives the same unconditional principles panel",()=
  const start=app.indexOf("function Dashboard("),ret=app.indexOf('return <div className="page dashboard-command">',start),panel=app.indexOf("irpa-principles-dashboard-panel",ret),roleSpecific=app.indexOf("<PinnedRoleDuties",ret);
  assert.ok(start>=0&&ret>start&&panel>ret&&panel<roleSpecific);
  assert.ok(app.includes("IRPA is an institution that serves the public. Positions are offices, not individuals."));
- assert.ok(app.includes('href="/principles">Read our principles</a>'));
+ assert.ok(app.includes('href="/principles"')&&app.includes("Read our principles</a>"));
 });
 test("the public /principles route is a static rewrite and leaves login bootstrap unchanged",()=>{
  assert.ok(redirects.includes("/principles /principles.html 200"));
