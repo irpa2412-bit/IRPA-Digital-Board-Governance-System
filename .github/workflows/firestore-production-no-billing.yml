@@ -73,19 +73,28 @@ jobs:
             local response status body
             if [[ -n "$payload_file" ]]; then
               if ! response="$(curl --silent --show-error --write-out '__HTTP_STATUS__%{http_code}' -X "$method" -H "Authorization: Bearer $access_token" -H "Content-Type: application/json" --data-binary "@$payload_file" "$url")"; then
-                echo "::error::Rules API $method transport failure for $url; response body: ${response:-<empty>}." >&2
+                echo "::error::Rules API $method transport failure; no response details were logged." >&2
                 return 1
               fi
             else
               if ! response="$(curl --silent --show-error --write-out '__HTTP_STATUS__%{http_code}' -X "$method" -H "Authorization: Bearer $access_token" "$url")"; then
-                echo "::error::Rules API $method transport failure for $url; response body: ${response:-<empty>}." >&2
+                echo "::error::Rules API $method transport failure; no response details were logged." >&2
                 return 1
               fi
             fi
             status="${response##*__HTTP_STATUS__}"
             body="${response%__HTTP_STATUS__*}"
             if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
-              echo "::error::Rules API $method failed with HTTP $status for $url; response body: $body" >&2
+              if [[ "$status" == "400" ]]; then
+                error_message="$(jq -r 'if type == "object" then (.error.message // .message // "") else "" end' <<< "$body" 2>/dev/null || true)"
+                if [[ -n "$error_message" ]]; then
+                  echo "::error::Rules API $method failed with HTTP 400: $error_message" >&2
+                else
+                  echo "::error::Rules API $method failed with HTTP 400; the API returned no readable error message." >&2
+                fi
+              else
+                echo "::error::Rules API $method failed with HTTP $status; response details withheld." >&2
+              fi
               return 1
             fi
             printf '%s' "$body"
