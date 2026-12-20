@@ -395,7 +395,9 @@ test("production E2E: 13 live issue canaries including grant Invoice and Cash Re
    const dataGate=ed.page.getByRole("dialog",{name:"Confirm this portal’s data environment"});
    await expect(dataGate).toBeVisible({timeout:30000});
    await logPageDiagnostics(ed.page,"documents-data-gate-open");
-   await dataGate.locator('input[name="irpa-data-type"][value="documents"]').check();
+   await expect(dataGate.getByText("Data category · matched to this portal")).toBeVisible();
+    await expect(dataGate.getByText("Documents and correspondence",{exact:true})).toBeVisible();
+    await expect(dataGate.locator('input[name="irpa-data-type"]')).toHaveCount(0);
    await dataGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
    const registerResponsePromise=ed.page.waitForResponse(response=>response.url()===trialGateway+"/api/document-lifecycle/issued-register"&&response.request().method()==="POST",{timeout:30000});
    await dataGate.getByRole("button",{name:"Confirm environment and continue"}).click();
@@ -509,7 +511,9 @@ test("production E2E: 13 live issue canaries including grant Invoice and Cash Re
    const gate=user.page.locator('[data-irpa-field-gate="true"]');
    if(await gate.count()){
     await expect(gate).toBeVisible({timeout:30000});
-    await gate.locator('input[name="irpa-data-type"][value="documents"]').check();
+    await expect(gate.getByText("Data category · matched to this portal")).toBeVisible();
+     await expect(gate.getByText("Documents and correspondence",{exact:true})).toBeVisible();
+     await expect(gate.locator('input[name="irpa-data-type"]')).toHaveCount(0);
     await gate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
     const confirm=gate.getByRole("button",{name:"Confirm environment and continue"});
     await expect(confirm).toBeEnabled({timeout:30000});
@@ -590,7 +594,9 @@ test("production E2E: 13 live issue canaries including grant Invoice and Cash Re
   const directRegisterGate=ed.page.locator('[data-irpa-field-gate="true"]');
   if(await directRegisterGate.count()){
    await expect(directRegisterGate).toBeVisible({timeout:30000});
-   await directRegisterGate.locator('input[name="irpa-data-type"][value="documents"]').check();
+   await expect(directRegisterGate.getByText("Data category · matched to this portal")).toBeVisible();
+    await expect(directRegisterGate.getByText("Documents and correspondence",{exact:true})).toBeVisible();
+    await expect(directRegisterGate.locator('input[name="irpa-data-type"]')).toHaveCount(0);
    await directRegisterGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
    const confirm=directRegisterGate.getByRole("button",{name:"Confirm environment and continue"});
    await expect(confirm).toBeEnabled({timeout:30000});
@@ -617,7 +623,9 @@ test("production E2E: 13 live issue canaries including grant Invoice and Cash Re
   const financeGate=financeOfficer.page.locator('[data-irpa-field-gate="true"]');
   if(await financeGate.count()){
    await expect(financeGate).toBeVisible({timeout:30000});
-   await financeGate.locator('input[name="irpa-data-type"][value="documents"]').check();
+   await expect(financeGate.getByText("Data category · matched to this portal")).toBeVisible();
+    await expect(financeGate.getByText("Documents and correspondence",{exact:true})).toBeVisible();
+    await expect(financeGate.locator('input[name="irpa-data-type"]')).toHaveCount(0);
    await financeGate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
    const healthRefresh=financeOfficer.page.waitForResponse(response=>response.url()===trialGateway+"/health"&&response.request().method()==="GET");
    const confirm=financeGate.getByRole("button",{name:"Confirm environment and continue"});
