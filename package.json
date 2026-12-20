@@ -12,7 +12,7 @@
     "check:readability-policy": "node scripts/check-readability-policy.mjs",
     "check:meeting-media": "node scripts/check-meeting-media-governance.mjs",
     "test:meeting-category": "node --test tests/meeting-category-policy.test.mjs tests/meeting-category-firestore-rules.test.cjs",
-    "test:administrative-personnel-archive": "node --test tests/administrative-personnel-archive-policy.test.mjs",
+    "test:administrative-personnel-archive": "node --test tests/administrative-personnel-archive-policy.test.mjs tests/personnel-archive-stage-timeout.test.mjs",
     "test:all:administrative-personnel-archive": "npm run test:administrative-personnel-archive",
     "check:production-readability": "node scripts/check-production-readability.mjs",
     "verify:production-readability": "node scripts/verify-production-readability.mjs",
