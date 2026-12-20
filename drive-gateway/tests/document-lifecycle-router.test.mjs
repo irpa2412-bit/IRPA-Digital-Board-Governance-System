@@ -89,7 +89,8 @@ test("delegated initiators cannot issue INVOICE before approval and cannot issue
   assert.equal(response.status,expectedStatus,type+" initiator restriction");
   const result=await response.json();
   assert.equal(result.code,expectedCode);
-  assert.match(result.error,/Finance Officer profile emp-1/);
+  if(type==="INVOICE")assert.match(result.error,/Finance Officer profile emp-1/);
+  else assert.match(result.error,/Initiator grant cannot issue them/);
   assert.equal(state.issueInput,undefined);
   assert.equal(state.writes.length,0);
  }
