@@ -95,6 +95,13 @@ test("collapsed pane headers remain high-contrast, wrapping and mobile-readable"
   ]) assert.ok(css.includes(fragment), "Missing pane readability style: " + fragment);
 });
 
+test("collapsed EXPAND buttons have WCAG AA contrast in portal and dashboard workspaces", () => {
+  assert.ok(contrast("#123d2c", "#ffffff") >= 4.5, "dark-green EXPAND text on white must meet WCAG AA");
+  assert.match(css,
+    /#root \.app-shell :is\(\.content-area, \.dashboard-content-area\) \.irpa-workspace-pane-collapsed button\.irpa-workspace-pane-collapse-toggle\s*\{[^}]*background-color:\s*#ffffff !important;[^}]*background-image:\s*none !important;[^}]*color:\s*#123d2c !important;/s
+  );
+});
+
 test("workspace panes start collapsed and present EXPAND as the default action", () => {
   const initializer = entry.slice(entry.indexOf("function ensurePaneControl"), entry.indexOf("function WorkspacePaneCollapseControls"));
   assert.match(initializer, /if \(!bar\) \{[\s\S]*?pane\.classList\.add\(COLLAPSED_CLASS\);[\s\S]*?\}\s*syncPaneControlState\(pane, heading\);/);
