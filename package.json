@@ -6,7 +6,7 @@
   "scripts": {
     "test:pcu-engine": "node --test tests/pcu-governance-engine.test.mjs tests/pcu-assignee-selector.test.mjs tests/pcu-operating-model.test.mjs",
     "dev": "vite",
-    "build": "node scripts/check-controlled-upload-no-undef.mjs && node scripts/check-public-image-assets.mjs && vite build",
+    "build": "node scripts/check-controlled-upload-no-undef.mjs && node scripts/check-public-image-assets.mjs && npm run test:principles-page && vite build",
     "preview": "vite preview",
     "check:token-contrast": "node scripts/check-token-contrast.mjs",
     "check:readability-policy": "node scripts/check-readability-policy.mjs",
@@ -61,7 +61,8 @@
     "test:finance-dfa-acceptance": "node --test tests/finance-dfa-acceptance.test.cjs",
     "test:authorization-approvals-pane-sizing": "node --test tests/authorization-approvals-pane-sizing.test.mjs",
     "test:organizational-authorisation": "node --test tests/approval-portal-visibility.test.mjs tests/organizational-application-registry.test.mjs",
-    "test:security-violation-baseline": "node --test tests/security-violation-baseline.test.mjs"
+    "test:security-violation-baseline": "node --test tests/security-violation-baseline.test.mjs",
+    "test:principles-page": "node --test tests/principles-page.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
