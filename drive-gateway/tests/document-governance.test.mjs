@@ -30,15 +30,19 @@ test("INVOICE is requestable and requires an approved Tier 2 request before issu
  r=decideDocumentRequest(r,{actor:ed,decision:"APPROVED",clock});
  assert.equal(assertDocumentIssueAllowed("INVOICE",r),true);
 });
-test("Cash Receipt is requestable and requires approval; director signature eligibility remains separately enforced",()=>{
- assert.equal(employeeCanRequest(profile,"CASH_RECEIPT"),true);
- assert.throws(()=>assertDocumentIssueAllowed("CASH_RECEIPT",null),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
- let r=assignDocumentRequest(createDocumentRequest({id:"cash-1",type:"CASH_RECEIPT",requester,profile,clock}),{actor:requester,assignee:ed,clock});
- r=decideDocumentRequest(r,{actor:ed,decision:"APPROVED",clock});
- assert.equal(assertDocumentIssueAllowed("CASH_RECEIPT",r),true);
- const issuing={uid:"dio-1",authorityRole:"Director of Internal Oversight",active:true};
- assert.throws(()=>assertCashReceiptIssueAllowed({actor:issuing}),{code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"});
- assert.equal(assertCashReceiptIssueAllowed({actor:issuing,signature:{verified:true,signerUid:"dio-1"}}),true);
+test("Cash Receipt is direct issue only for the three authorised directors and never requestable",()=>{
+  assert.equal(employeeCanRequest(profile,"CASH_RECEIPT"),false);
+  assert.throws(()=>createDocumentRequest({id:"cash-1",type:"CASH_RECEIPT",requester,profile,clock}),{code:"DOCUMENT_REQUEST_FORBIDDEN"});
+  assert.equal(assertDocumentIssueAllowed("CASH_RECEIPT",null),true);
+  const roles=["Executive Director","Director of Internal Oversight","Director Finance & Administration"];
+  for(const [index,authorityRole] of roles.entries()){
+   const actor={uid:"cash-issuer-"+index,authorityRole,active:true};
+   assert.throws(()=>assertCashReceiptIssueAllowed({actor}),{code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"},authorityRole+" requires its own verified signature");
+   assert.equal(assertCashReceiptIssueAllowed({actor,signature:{verified:true,signerUid:actor.uid}}),true,authorityRole+" may issue");
+  }
+  for(const authorityRole of ["Finance Officer","Board Secretary","Director Livestock"]){
+   assert.throws(()=>assertCashReceiptIssueAllowed({actor:{uid:"non-issuer",authorityRole,active:true},signature:{verified:true,signerUid:"non-issuer"}}),{code:"CASH_RECEIPT_DIRECTORATE_REQUIRED"});
+  }
 });
 test("official stamp access is limited to Executive Director and Administrative Secretary, not Board Secretary",()=>{
  assert.equal(canAccessOfficialDocumentStamp({uid:"ed-1",authorityRole:"Executive Director"}),true);
