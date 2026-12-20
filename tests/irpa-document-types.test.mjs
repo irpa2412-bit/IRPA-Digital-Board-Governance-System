@@ -40,6 +40,7 @@ test("finance and procurement forms are limited to their assigned active authori
  assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"INVOICE"),false);
  for(const role of ["Executive Director","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]){assert.equal(documentIssueAllowed(finance,{authorityRole:role},"INVOICE"),true,role+" must issue INVOICE");}
  assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"CASH_RECEIPT"),false);
+ for(const role of ["Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"])assert.equal(documentIssueAllowed(finance,{authorityRole:role},"CASH_RECEIPT"),true,role+" must issue Cash Receipts directly");
  assert.equal(documentIssueAllowed(finance,{authorityRole:"Finance Officer"},"DELIVERY_NOTE"),false);
  assert.equal(documentIssueAllowed(procurement,{authorityRole:"Procurement Officer"},"PURCHASE_ORDER"),false);
  assert.equal(documentIssueAllowed(procurement,{authorityRole:"Procurement Officer"},"DELIVERY_NOTE"),true);
