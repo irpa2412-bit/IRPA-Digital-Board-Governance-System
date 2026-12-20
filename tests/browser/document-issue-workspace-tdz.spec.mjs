@@ -139,7 +139,10 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await documentTypeSelect.click();
   const fieldGate = page.locator("[data-irpa-field-gate]");
   await expect(fieldGate).toBeVisible({ timeout: 15000 });
-  await fieldGate.getByRole("radio", { name: /Finance, payments and accounting/ }).check();
+  const matchedCategory = fieldGate.locator('[aria-label="Data category for selected portal"]');
+  await expect(matchedCategory).toContainText("Finance and accounting records");
+  await expect(fieldGate.locator('input[name="irpa-data-type"]')).toHaveCount(0);
+  await expect(fieldGate.locator('input[name="irpa-data-environment"]')).toHaveCount(2);
   await fieldGate.getByRole("radio", { name: /Trial data — testing and demonstrations/ }).check();
   await fieldGate.getByRole("button", { name: "Confirm environment and continue" }).click();
   await expect(fieldGate).toHaveCount(0);
