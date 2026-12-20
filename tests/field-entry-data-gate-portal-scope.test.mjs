@@ -1,25 +1,48 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { portalDataCategoryFor, PORTAL_DATA_TYPE_LABELS } from "../src/portalDataCategories.mjs";
 
 const gate = await readFile(new URL("../src/FieldEntryDataGate.jsx", import.meta.url), "utf8");
 
 test("the data category is derived from the selected portal rather than a global category picker", () => {
-  assert.match(gate, /const PORTAL_DATA_TYPE_RULES=/);
-  assert.match(gate, /const dataTypeForPortal=portal=>/);
-  assert.match(gate, /setDataType\(dataTypeForPortal\(name\)\)/);
+  assert.match(gate, /portalDataCategoryFor\(name\)/);
   assert.match(gate, /Data category · matched to this portal/);
   assert.doesNotMatch(gate, /const DATA_TYPES=/);
   assert.doesNotMatch(gate, /name="irpa-data-type"/);
 });
 
-test("portal category rules cover the principal IRPA workspaces without exposing unrelated choices", () => {
-  for (const category of ["governance", "finance", "procurement", "personnel", "invitations", "signatures", "system", "documents", "operations"]) {
-    assert.match(gate, new RegExp('"' + category + '"'), `missing portal category: ${category}`);
+test("principal IRPA portals resolve to the data category relevant to their work", () => {
+  const cases = [
+    ["Meetings", "governance"],
+    ["Executive Director Oversight", "governance"],
+    ["Risk Register", "governance"],
+    ["Finance Portfolio", "finance"],
+    ["Employee Payments", "finance"],
+    ["Procurement", "procurement"],
+    ["Members & Personnel", "personnel"],
+    ["Board Members Registration", "personnel"],
+    ["Invitations", "invitations"],
+    ["Induction and Orientation", "invitations"],
+    ["Signature Platform", "signatures"],
+    ["Authorization & Approvals", "signatures"],
+    ["Settings", "system"],
+    ["IT Operations", "system"],
+    ["Administrative Profiles & Archives", "system"],
+    ["Documents", "documents"],
+    ["Department and Archive Registry", "documents"],
+    ["Communication & Media", "documents"],
+    ["GIS Mapping", "operations"],
+    ["Rangeland Management", "operations"],
+    ["Grant Intelligence & Funding Opportunities", "operations"]
+  ];
+  for (const [portal, expected] of cases) {
+    assert.equal(portalDataCategoryFor(portal), expected, portal);
   }
-  assert.match(gate, /\[\/auditor\|security\|system settings\|administrator\|administrative profiles\|settings portal\|it operations\|department portal builder\/i,"system"\]/);
-  assert.match(gate, /\[\/procurement\/i,"procurement"\]/);
-  assert.match(gate, /\[\/finance\|accounting\|employee payments\/i,"finance"\]/);
+  assert.equal(portalDataCategoryFor("Unclassified Department Workspace"), "other");
+  for (const category of ["governance", "finance", "procurement", "personnel", "invitations", "signatures", "system", "documents", "operations", "other"]) {
+    assert.ok(PORTAL_DATA_TYPE_LABELS[category], `missing display label: ${category}`);
+  }
 });
 
 test("trial and actual environment controls remain explicit and fail closed", () => {
