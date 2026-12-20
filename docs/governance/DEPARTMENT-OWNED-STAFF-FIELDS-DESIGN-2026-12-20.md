@@ -83,7 +83,7 @@ Declarative configuration is stored as a versioned fieldConfiguration sub-object
 }
 ```
 
-Every field definition must include: stable field key, display label, data type, requiredness, requiredAtStage, owner office/department, completion stage, allowed actor/authority, applicantVisibility (EDITABLE, LOCKED_TO_COMPLETE, READ_ONLY, HIDDEN_UNTIL_APPROVAL or STATUS_ONLY), validation, masking/redaction rule, feedback classification and audit classification. Feedback is read-only visible to the applicant and cannot be hidden by configuration. The ordered route is derived from the field-owner stages and configured approver stage; applicants cannot select, skip or reorder it. Configuration is versioned and snapshotted when the application is submitted so later edits do not silently alter in-flight ownership.
+Every field definition must include: stable field key, display label, data type, requiredness, requiredAtStage, owner office/department, completion stage, allowed actor/authority, applicantVisibility (EDITABLE, LOCKED_TO_COMPLETE, READ_ONLY, HIDDEN_UNTIL_APPROVAL or STATUS_ONLY), validation, masking/redaction rule, feedback classification and audit classification. `STATUS_ONLY` is a presentation mode, not a permission to hide feedback: it is reserved for non-feedback confidential figures such as available balance, existing commitments and ledger reference. Feedback fields (including Finance verification notes, stage comments, return/rejection reasons and review outcomes) are always `READ_ONLY` and visible to the applicant on their own application, regardless of other visibility settings. The default for every feedback field is `READ_ONLY`; configuration cannot change feedback to `HIDDEN_UNTIL_APPROVAL`, `EDITABLE` or `LOCKED_TO_COMPLETE`. The ordered route is derived from the field-owner stages and configured approver stage; applicants cannot select, skip or reorder it. Configuration is versioned and snapshotted when the application is submitted so later edits do not silently alter in-flight ownership.
 
 ## 4. Funds Availability Confirmation ownership matrix
 
@@ -199,24 +199,52 @@ This section supersedes every earlier provisional option, question, or conflicti
 
 ## 12. Per-form department ownership and stage map
 
-| Form | Technical owner / stage | Finance owner / stage | HR owner / stage | Route |
-|---|---|---|---|---|
-| Funds Availability Confirmation | None by default; applicant supplies programme/activity. | Budget line, funding source, balance, commitments, ledger and verification notes. | None by default. | Finance → ED Office/valid delegate. |
-| Emergency Loan Request | HR employment/eligibility. | Affordability, balance, commitments, ledger and verified recovery schedule/monthly recovery. | First stage. | HR → Finance → approver/ED Office. |
-| Special Loan Request | HR employment/eligibility. | Affordability, balance, commitments, ledger and verified recovery schedule. | First stage. | HR → Finance → approver/ED Office. |
-| Salary / Payroll Payment | HR employment, payroll period and entitlement. | Payroll computation and ledger/payment checks. | First stage. | HR → Finance → approver/ED Office. |
-| Salary Advance Request | HR eligibility/policy. | Affordability and verified recovery schedule. | First stage. | HR → Finance → approver/ED Office. |
-| Allowance Request | Requesting directorate owns duty/activity/entitlement facts. | Rate, budget and payment verification. | Eligibility where required. | Technical owner → HR if required → Finance → approver. |
-| Per Diem Request | Travel/programme directorate owns itinerary/duty verification. | Applicable rate and calculation. | Eligibility where required. | Travel owner → HR if required → Finance → approver. |
-| Reimbursement Request | Requesting directorate owns business purpose/activity. | Receipt, policy, tax, ledger and amount checks. | None by default. | Technical owner → Finance → approver. |
-| Travel Expense Claim | Travel/programme directorate owns trip/activity verification. | Eligible costs and reconciliation. | None by default. | Travel owner → Finance → approver. |
-| Other Employee Payment | HR/requesting directorate owns entitlement and basis. | Payment, budget and ledger verification. | HR where entitlement applies. | HR/technical owner → Finance → approver. |
-| Staff Leave / Special Leave alias | Supervisor/current directorate owns handover and coverage. | None. | Leave balance, eligibility and policy. | Supervisor/directorate → HR → approver. |
-| Leave Extension Request | Supervisor/directorate owns coverage. | None. | Revised balance and eligibility. | Supervisor/directorate → HR → approver. |
-| Leave Cancellation Request | Supervisor/directorate owns coverage impact. | None. | Balance restoration/register update. | Supervisor/directorate → HR → approver. |
-| Return from Leave Notice | Supervisor/directorate confirms resumption where configured. | None. | Return-to-duty and attendance/payroll reconciliation. | Supervisor if required → HR. |
+### 12.1 Authoritative directorate and department catalogue
 
-The form-to-directorate map is configuration data resolved against current Employee Register appointments, not applicant-selected free text. Multiple technical owners create distinct ordered stages. No applicant can select, skip or reorder a stage.
+The mapping uses the 13 directorates and departments in `config/org-structure-authority.json`; the Employee Register's current appointment, effective dates, department and unit determine the actual assigned office-holder. The configuration catalogue supplies the institutional destination, not a person or permission. Administrative Profiles is consulted only to resolve a valid ED delegation. Department membership alone never creates an appointment or authority.
+
+| Directorate | Departments available as technical owners |
+|---|---|
+| Sustainable Rangeland Management and Climate Resilience | Rangeland Management; Climate Resilience |
+| Livestock Development | Livestock Production; Animal Health and Veterinary Services |
+| Market Development | Livestock and Meat Markets; By-products and Enterprise Development |
+| Cross-Cutting Themes | Gender, Youth and Inclusion; Monitoring, Evaluation and Learning; Climate and Safeguards |
+| IRPA Capacity Building and Institutional Growth | Institutional Development; Digital Governance |
+| Finance and Administration | Finance; Procurement; Administration |
+| Human Resources | Human Resources |
+| Internal Oversight | Internal Audit and Assurance |
+| Governance | Board Secretariat |
+| Operations | Field Operations; Information Technology |
+| Outreach | Communications and Media |
+| Community Development | Community Mobilisation |
+| Research, Statistics and Knowledge | Research Governance and Data Stewardship; Statistics and Analysis; Knowledge Management |
+
+### 12.2 Per-form technical ownership and stage map
+
+| Form | Technical / operational owner | HR owner | Finance owner | Default route |
+|---|---|---|---|---|
+| Funds Availability Confirmation | No technical stage by default. If activity verification is required, the owner is the department already responsible for that programme/activity in the institutional/project register; never the applicant's free-text choice. | None by default. | Finance and Administration → Finance: budget line, funding source, balance, commitments, ledger reference and verification notes. | Finance → ED Office / valid ED delegate. |
+| Emergency Loan Request | None; HR owns employment eligibility. | Human Resources → Human Resources: employment standing and eligibility (first). | Finance and Administration → Finance: affordability, balance, commitments, ledger and verified recovery schedule/monthly recovery (second). | HR → Finance → configured approver. |
+| Special Loan Request | None; HR owns employment eligibility. | Human Resources → Human Resources: employment standing and eligibility (first). | Finance and Administration → Finance: affordability, balance, commitments, ledger and verified recovery schedule (second). | HR → Finance → configured approver. |
+| Salary / Payroll Payment | None; payroll entitlement/period verification is HR-owned. | Human Resources → Human Resources: employee status, entitlement and payroll period (first). | Finance and Administration → Finance: payroll computation, ledger and payment controls (second). | HR → Finance → configured approver. |
+| Salary Advance Request | None; HR owns policy eligibility. | Human Resources → Human Resources: eligibility (first). | Finance and Administration → Finance: affordability and verified repayment schedule/monthly recovery (second). | HR → Finance → configured approver. |
+| Allowance Request | The department that owns the recorded duty/activity/entitlement. Resolve against the registered activity owner and the 13-directorate catalogue above; examples include Rangeland Management, Livestock Production, Field Operations, Communications and Media, or Community Mobilisation as applicable. | Human Resources → Human Resources when employment eligibility is required. | Finance and Administration → Finance: rate, budget and payment verification. | Activity-owning department → HR if required → Finance → configured approver. |
+| Per Diem Request | The department that owns the approved travel/programme activity and itinerary; resolve from the activity assignment, not applicant selection. | Human Resources → Human Resources only where employee eligibility is required. | Finance and Administration → Finance: applicable rate, budget and calculation. | Travel/activity owner → HR if required → Finance → configured approver. |
+| Reimbursement Request | The department that owns the business purpose/activity, resolved from the existing project/activity assignment. | None by default; HR only if the entitlement is employment-based. | Finance and Administration → Finance: receipt, policy, tax, ledger and amount verification. | Activity-owning department → Finance → configured approver. |
+| Travel Expense Claim | The department that owns the approved trip/activity and itinerary. | None by default; HR only if required by the entitlement. | Finance and Administration → Finance: eligible costs and reconciliation. | Travel/activity owner → Finance → configured approver. |
+| Other Employee Payment | Human Resources owns employment entitlement; otherwise the recorded activity-owning department owns the technical basis. | Human Resources → Human Resources where entitlement applies. | Finance and Administration → Finance: payment, budget and ledger verification. | HR / activity owner → Finance → configured approver. |
+| Staff Leave Application / Special Leave alias | The employee's current supervisor/department appointment owns handover and operational coverage. | Human Resources → Human Resources: leave balance, eligibility and policy. | None. | Supervisor's department → HR → configured approver. |
+| Leave Extension Request | The employee's current supervisor/department appointment owns revised coverage. | Human Resources → Human Resources: revised balance and eligibility. | None. | Supervisor's department → HR → configured approver. |
+| Leave Cancellation Request | The employee's current supervisor/department appointment owns coverage impact. | Human Resources → Human Resources: balance restoration and register update. | None. | Supervisor's department → HR → configured approver. |
+| Return from Leave Notice | Supervisor's department confirms resumption only where the current workflow requires it. | Human Resources → Human Resources: return-to-duty register and attendance/payroll reconciliation. | None by default. | HR, with supervisor stage only where configured. |
+
+### 12.3 Assignment resolution rules
+
+1. For employee-specific stages (HR, Finance, supervisor), resolve active office-holders from Employee Register appointments and effective dates. Administrative Profiles is not a source of department assignment.
+2. For programme, travel, duty, reimbursement and other technical stages, resolve the responsible department from the existing project/activity/operational assignment and the directorate catalogue above. The applicant cannot choose or override that owner.
+3. Where an activity spans departments, each required department becomes a separate ordered stage. The route is generated from the configured field owners; applicants cannot skip or reorder stages.
+4. If no authoritative activity owner can be resolved, do not guess from the applicant's free text or invent an appointment. Route to the configured institutional assignment/exception path for allocation before technical completion; retain the application and its original initiator rights.
+5. A department stage is assigned to a currently appointed eligible officer or valid office delegate. A role label, department string or Administrative Profile alone does not establish appointment authority.
 
 ## 13. Implementation plan — scoped PRs in order
 
