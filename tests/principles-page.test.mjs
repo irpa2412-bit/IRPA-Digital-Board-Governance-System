@@ -21,7 +21,7 @@ test("approved principles copy is preserved",()=>{
  "Improvement of Rangeland in Pastoral Areas (IRPA). Our principles, approved December 2026."
  ];
  for(const phrase of phrases)assert.ok(page.includes(phrase),`Missing approved wording: ${phrase}`);
- assert.equal((page.match(/<li key=/g)||[]).length>=4,true);
+ assert.ok(page.indexOf('["The office"')<page.indexOf('["Appointment holder"')); assert.ok(page.indexOf('["Appointment holder"')<page.indexOf('["Delegate"')); assert.ok(page.indexOf('["Delegate"')<page.indexOf('["Alternate office"'));
 });
 test("principles panel is unconditional at the start of every Dashboard",()=>{
  const start=app.indexOf("function Dashboard("),ret=app.indexOf('return <div className="page dashboard-command">',start),panel=app.indexOf("irpa-principles-dashboard-panel",ret),roleSpecific=app.indexOf("<PinnedRoleDuties",ret);
