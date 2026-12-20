@@ -1,18 +1,33 @@
 import React,{useCallback,useEffect,useRef,useState}from"react";
 import{getActualDataAccessStatus}from"./firebase/systemControl";
 
-const DATA_TYPES=[
-  ["governance","Governance, meetings and resolutions"],
-  ["finance","Finance, payments and accounting"],
-  ["procurement","Procurement, quotations and contracts"],
-  ["personnel","Members, employees and personnel"],
-  ["invitations","Invitation workflow and activation testing (sends a real email)"],
-  ["signatures","Signatures, approvals and audit records"],
-  ["system","System settings and security configuration"],
-  ["documents","Documents, correspondence and files"],
-  ["operations","Field operations, projects and assets"],
-  ["other","Other / not listed"]
+const DATA_TYPE_LABELS={
+  governance:"Governance and Board records",
+  finance:"Finance and accounting records",
+  procurement:"Procurement and supplier records",
+  personnel:"Staff and membership records",
+  invitations:"Invitation and onboarding records",
+  signatures:"Signing and approval records",
+  system:"System and security records",
+  documents:"Documents and correspondence",
+  operations:"Field operations and programme records",
+  other:"Other portal records"
+};
+const PORTAL_DATA_TYPE_RULES=[
+  [/auditor|security|system settings|administrator|settings portal/i,"system"],
+  [/procurement/i,"procurement"],
+  [/finance|accounting|employee payments/i,"finance"],
+  [/document|archive registry|downloads/i,"documents"],
+  [/signature|signing/i,"signatures"],
+  [/invitation|induction/i,"invitations"],
+  [/member|personnel|employee/i,"personnel"],
+  [/meeting|resolution|voting|decision|action|board|governance|oversight|report|audit trail/i,"governance"],
+  [/gis|rangeland|livestock|field operations|operations|environment|outreach|community/i,"operations"]
 ];
+const dataTypeForPortal=portal=>{
+  const name=String(portal||"").trim();
+  return PORTAL_DATA_TYPE_RULES.find(([pattern])=>pattern.test(name))?.[1]||"other";
+};
 const ENVIRONMENTS=[["TRIAL","Trial data — testing and demonstrations"],["ACTUAL","Actual data — official institutional records"]];
 const ACTUAL_ONLY_TYPES=new Set(["system"]);
 const ACTUAL_ONLY_PORTAL_HINT=/auditor|security|system settings/i;
@@ -131,7 +146,7 @@ export default function FieldEntryDataGate({portal}){
   },[]);
   const openGate=useCallback((name,attempt)=>{
     pending.current=attempt||null;
-    setStorageError("");setDataType("");setEnvironment("");setConfirmed(false);
+    setStorageError("");setDataType(dataTypeForPortal(name));setEnvironment("");setConfirmed(false);
     openRef.current=true;
     setField({portal:name});
   },[]);
@@ -270,19 +285,15 @@ export default function FieldEntryDataGate({portal}){
     <section style={{width:"min(100%,680px)",maxHeight:"92vh",overflowY:"auto",background:"var(--surface, #fff)",color:"var(--text, #14231f)",border:"1px solid var(--border, #cbd5d1)",borderRadius:18,padding:24,boxShadow:"0 24px 80px rgba(0,0,0,.35)"}}>
       <div style={{fontSize:12,fontWeight:800,letterSpacing:1.4,textTransform:"uppercase",opacity:.75}}>IRPA · Data Control</div>
       <h2 id="irpa-field-gate-title" style={{margin:"8px 0 6px",fontSize:25}}>Confirm this portal’s data environment</h2>
-      <p style={{margin:"0 0 16px",lineHeight:1.5}}>You are about to enter data. Confirm this portal’s data environment once to continue. It then stays closed throughout this portal for the current browser session, and opens again only when you first try to enter data in a different portal or sub-portal. Each different portal or sub-portal is verified separately.</p>
+      <p style={{margin:"0 0 16px",lineHeight:1.5}}>You are about to enter data in the selected portal. Its data category is matched automatically. Confirm whether you are using trial or official institutional data. This declaration applies only to this portal.</p>
       <div style={{padding:12,borderRadius:10,background:"var(--surface-muted, #f1f5f3)",marginBottom:18}}>
         <strong>Selected portal / sub-portal:</strong> {field.portal}
       </div>
-      <fieldset style={{border:0,padding:0,margin:"0 0 18px"}}>
-        <legend style={{fontWeight:750,marginBottom:10}}>1. What type of data will this portal handle? (Required)</legend>
-        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:8}}>
-          {DATA_TYPES.map(([value,label])=><label key={value} style={{display:"flex",alignItems:"flex-start",gap:9,padding:11,border:"1px solid var(--border, #cbd5d1)",borderRadius:9,cursor:"pointer"}}>
-            <input type="radio" name="irpa-data-type" value={value} checked={dataType===value} onChange={()=>{setDataType(value);if(ACTUAL_ONLY_TYPES.has(value)||portalRequiresActual(field.portal)){setEnvironment("ACTUAL");setConfirmed(false)}else if(environment==="ACTUAL"){setConfirmed(false)}}} style={{marginTop:3}}/>
-            <span>{label}</span>
-          </label>)}
-        </div>
-      </fieldset>
+      <div aria-label="Data category for selected portal" style={{padding:14,border:"1px solid var(--border, #cbd5d1)",borderRadius:10,background:"var(--surface-muted, #f1f5f3)",marginBottom:18}}>
+        <div style={{fontSize:12,fontWeight:750,letterSpacing:.5,textTransform:"uppercase",opacity:.75,marginBottom:5}}>Data category · matched to this portal</div>
+        <strong>{DATA_TYPE_LABELS[dataType]||DATA_TYPE_LABELS.other}</strong>
+        <div style={{fontSize:13,lineHeight:1.45,marginTop:4}}>This category is selected automatically. The Data Gate will not show unrelated portal categories.</div>
+      </div>ldset>
       <fieldset style={{border:0,padding:0,margin:"0 0 16px"}}>
         <legend style={{fontWeight:750,marginBottom:10}}>2. Select the data environment (Required)</legend>
         {ENVIRONMENTS.map(([value,label])=><label key={value} style={{display:"flex",alignItems:"flex-start",gap:9,padding:"10px 0",cursor:actualOnly&&value==="TRIAL"?"not-allowed":"pointer",opacity:actualOnly&&value==="TRIAL"?.5:1}}>
