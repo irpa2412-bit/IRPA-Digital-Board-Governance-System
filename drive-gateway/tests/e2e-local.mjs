@@ -179,6 +179,48 @@ try {
   log("cleanup-job-finds-and-removes-pending-record", { httpStatus: cleanup.status, response: cleanupText, stateAfter: cleanupState.body });
   if (!cleanup.ok || (cleanupState.body?.pending || []).length !== 0) throw new Error("Cleanup job did not clear the pending rollback.");
 
+  const cashUid="dio-cash-receipt-e2e";
+  const cashEmail="dio-cash-receipt-e2e@example.test";
+  const cashRole="Director of Internal Oversight";
+  await setDoc("staging_employees",cashUid,{
+    uid:stringValue(cashUid),
+    email:stringValue(cashEmail),
+    name:stringValue("DIO Cash Receipt Emulator"),
+    role:stringValue(cashRole),
+    status:stringValue("Active"),
+    accountActivated:boolValue(true)
+  });
+  const authority=await request("/api/auth/access-authority-session",{uid:cashUid,email:cashEmail,body:{authorityRole:cashRole}});
+  log("cash-receipt-emulator-authority-session",{httpStatus:authority.status,response:authority.body});
+  if(authority.status!==200||!authority.body?.sessionId)throw new Error("DIO emulator authority session could not be verified.");
+  const authorityHeaders={"x-irpa-access-session":authority.body.sessionId};
+
+  const cashAuthorisers=await request("/api/document-governance/authorisers?documentType=CASH_RECEIPT",{uid:cashUid,email:cashEmail,headers:authorityHeaders,method:"GET"});
+  log("cash-receipt-authorisers-not-required",{httpStatus:cashAuthorisers.status,response:cashAuthorisers.body});
+  if(cashAuthorisers.status!==200||cashAuthorisers.body?.required!==false||(cashAuthorisers.body?.authorisers||[]).length!==0)throw new Error("Cash Receipt must not enter the authorisation-request workflow.");
+
+  const cashRequest=await request("/api/document-governance/requests",{uid:cashUid,email:cashEmail,headers:authorityHeaders,body:{documentType:"CASH_RECEIPT",details:{payer:"Emulator payer",amount:2500,currency:"TZS"}}});
+  log("cash-receipt-request-rejected",{httpStatus:cashRequest.status,response:cashRequest.body});
+  if(cashRequest.status!==400||cashRequest.body?.code!=="DOCUMENT_AUTHORIZATION_NOT_REQUIRED")throw new Error("Cash Receipt request path was not rejected before any approval record could be created.");
+
+  const cashIssue=await request("/api/document-lifecycle/issue",{uid:cashUid,email:cashEmail,headers:authorityHeaders,body:{documentType:"CASH_RECEIPT",fields:{date:"2026-12-20",payer:"Emulator payer",amount:"2500",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"EMULATOR-CR-001"}}});
+  log("cash-receipt-direct-issue",{httpStatus:cashIssue.status,response:cashIssue.body});
+  if(cashIssue.status!==201||!cashIssue.body?.documentId||!cashIssue.body?.reference||!cashIssue.body?.verificationToken)throw new Error("Authorised DIO direct Cash Receipt issue failed.");
+  if(cashIssue.body.authorisation!==null||cashIssue.body.officialStampRequired!==false||cashIssue.body.issuerAuthorityRole!==cashRole||cashIssue.body.issuerSignatureVerified!==true||cashIssue.body.reconciliationStatus!=="PENDING")throw new Error("Cash Receipt direct issue metadata, QR or no-stamp policy failed.");
+
+  const storedCash=await firestore("staging_documents/"+encodeURIComponent(cashIssue.body.documentId));
+  if(!storedCash.fields?.issuerSignatureVerified?.booleanValue||storedCash.fields?.reconciliationStatus?.stringValue!=="PENDING"||Object.hasOwn(storedCash.fields||{},"stampId")||Object.hasOwn(storedCash.fields||{},"officialStampRequired"))throw new Error("Cash Receipt emulator record lacks verified issuer/reconciliation metadata or contains stamp metadata.");
+
+  const cashPdf=Buffer.from(makePdf(4096)).toString("base64");
+  const cashWorkbook=Buffer.from("PK\\x03\\x04IRPA-EMULATOR-XLSX","binary").toString("base64");
+  const attached=await request("/api/document-lifecycle/attach-issued-pdf",{uid:cashUid,email:cashEmail,headers:authorityHeaders,body:{documentId:cashIssue.body.documentId,base64:cashPdf,workbookBase64:cashWorkbook}});
+  log("cash-receipt-pdf-and-workbook-attached",{httpStatus:attached.status,response:attached.body});
+  if(attached.status!==200||attached.body?.issuanceStatus!=="ISSUED"||!attached.body?.fileId||!attached.body?.workbookFileId)throw new Error("Cash Receipt final PDF/Excel archive attachment failed without a stamp.");
+
+  const verified=await request("/api/document-lifecycle/verify?token="+encodeURIComponent(cashIssue.body.verificationToken),{uid:cashUid,email:cashEmail,method:"GET"});
+  log("cash-receipt-qr-verification",{httpStatus:verified.status,response:verified.body});
+  if(verified.status!==200||verified.body?.valid!==true||verified.body?.authenticityStatus!=="VALID"||verified.body?.reference!==cashIssue.body.reference||verified.body?.documentType!=="CASH_RECEIPT")throw new Error("Cash Receipt QR verification did not resolve to the issued document.");
+
   console.log("E2E RESULT: PASS");
 } finally {
   worker.kill("SIGTERM");
