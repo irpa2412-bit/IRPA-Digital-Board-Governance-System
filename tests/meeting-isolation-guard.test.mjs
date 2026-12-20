@@ -612,7 +612,7 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
 
 
 guardTest("portal-scoped data category browser regression is paired with the exact Data Gate implementation and resolver", () => {
-  assert.match(guard, /const portalDataCategoryBrowserRegressionPaths = new Set\\(\\[/);
+  assert.ok(guard.includes("const portalDataCategoryBrowserRegressionPaths = new Set(["));
   assert.match(guard, /const portalDataCategoryBrowserRegression =/);
   for (const path of [
     "package.json",
@@ -623,8 +623,8 @@ guardTest("portal-scoped data category browser regression is paired with the exa
     "scripts/meeting-portal-fixture-isolation-guard.sh",
     "tests/meeting-isolation-guard.test.mjs"
   ]) assert.ok(guard.includes(`"${path}"`), `missing exact Data Gate regression path: ${path}`);
-  assert.match(guard, /changed\\.every\\(path => allowed\\.has\\(path\\) \\|\\| portalDataCategoryBrowserRegressionPaths\\.has\\(path\\)\\)/);
-  assert.match(guard, /!\\(portalDataCategoryBrowserRegression && portalDataCategoryBrowserRegressionPaths\\.has\\(path\\)\\)/);
+  assert.ok(guard.includes("changed.every(path => allowed.has(path) || portalDataCategoryBrowserRegressionPaths.has(path))"));
+  assert.ok(guard.includes("!(portalDataCategoryBrowserRegression && portalDataCategoryBrowserRegressionPaths.has(path))"));
   const issueFlow = readFileSync(new URL("../tests/browser/document-issue-workspace-tdz.spec.mjs", import.meta.url), "utf8");
   assert.ok(issueFlow.includes("Data category for selected portal"));
   assert.ok(issueFlow.includes("Finance and accounting records"));
