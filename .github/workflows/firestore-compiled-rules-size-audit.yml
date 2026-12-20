@@ -113,11 +113,11 @@ jobs:
           }
 
           measure_source() {
-            local label="$1" commit="$2"
+            local label="$1" commit="$2" rule_path="$3"
             local source_file="${RUNNER_TEMP}/${label}.firestore.rules"
             local payload_file="${RUNNER_TEMP}/${label}.ruleset.json"
             local response status body source_bytes release_payload executable_response compiled_bytes
-            git show "${commit}:firestore.rules" > "${source_file}"
+            git show "${commit}:${rule_path}" > "${source_file}"
             source_bytes="$(wc -c < "${source_file}" | tr -d ' ')"
             jq -n --rawfile rules "${source_file}" '{source:{files:[{name:"firestore.rules",content:$rules}]}}' > "${payload_file}"
 
@@ -156,8 +156,9 @@ jobs:
             cleanup_probe
           }
 
-          measure_source "main-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856"
-          measure_source "main-current" "${current_main}"
+          measure_source "main-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.rules"
+          measure_source "main-current" "${current_main}" "firestore.rules"
+          measure_source "staging-current" "${current_main}" "firestore.staging.rules"
           {
             echo "## Isolation guarantees"
             echo "- Project used for source compilation: ${project}"
