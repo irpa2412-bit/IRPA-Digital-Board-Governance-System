@@ -867,7 +867,7 @@ const TOGGLE_CLASS = "irpa-workspace-pane-collapse-toggle";
 const paneOriginalInertState = new WeakMap();
 
 function getHeading(pane) {
-  const labelledBy = (pane.getAttribute("aria-labelledby") || "").split(/\\s+/).filter(Boolean);
+  const labelledBy = (pane.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean);
   const labelledHeading = labelledBy
     .map((id) => document.getElementById(id))
     .find((element) => element && element.textContent?.trim());
@@ -882,7 +882,7 @@ function getHeading(pane) {
   const heading = labelledHeading || directHeading || nestedHeading;
   const source = heading ? heading.cloneNode(true) : null;
   source?.querySelectorAll("button, svg, [aria-hidden='true']").forEach((node) => node.remove());
-  const text = (source?.textContent || pane.getAttribute("aria-label") || "").replace(/\\s+/g, " ").trim();
+  const text = (source?.textContent || pane.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
   if (!text) return null;
   const level = heading?.getAttribute("aria-level")
     || (/^H([1-6])$/.exec(heading?.tagName || "") || [])[1]
