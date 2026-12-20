@@ -83,6 +83,15 @@ test("Firebase deployment workflow does not assert Cloudflare build identity", (
   assert.doesNotMatch(source, /Verify live Cloudflare production frontend independently/);
 });
 
+test("only the protected no-secret-sync Gateway workflow auto-deploys on main pushes", () => {
+  const canonical = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
+  const legacy = readWorkflow(".github/workflows/cloudflare-gateway-deploy.yml");
+  assert.match(canonical, /^\\s{2}push:/m);
+  assert.match(canonical, /environment:\\s*production/);
+  assert.doesNotMatch(legacy, /^\\s{2}push:/m);
+  assert.match(legacy, /^\\s{2}workflow_dispatch:/m);
+});
+
 test("production deployment workflows are not triggered by pull requests", () => {
   for (const path of productionDeployWorkflows) {
     const source = readWorkflow(path);

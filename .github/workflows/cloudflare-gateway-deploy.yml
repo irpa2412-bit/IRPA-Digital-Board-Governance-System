@@ -1,14 +1,7 @@
 name: Deploy IRPA Google Drive Gateway
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "drive-gateway/src/**"
-      - "drive-gateway/wrangler.toml"
-      - "drive-gateway/package.json"
-      - "drive-gateway/package-lock.json"
-      - "config/documents-pathway-release.json"
+  # Manual recovery only. Automatic production deploys are owned by the protected no-secret-sync workflow.
   workflow_dispatch:
 
 concurrency:

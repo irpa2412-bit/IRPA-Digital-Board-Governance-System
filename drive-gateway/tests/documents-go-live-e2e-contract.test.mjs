@@ -48,7 +48,9 @@ test("Gateway production deploys are limited to Worker runtime/config changes",a
  const standard=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-gateway-deploy.yml",import.meta.url)),"utf8");
  const noSecret=await readFile(fileURLToPath(new URL("../../.github/workflows/cloudflare-production-gateway-no-secret-sync.yml",import.meta.url)),"utf8");
  const e2e=await readFile(workflow,"utf8");
- for(const source of [standard,noSecret]){
+ assert.ok(!/^\\s{2}push:/m.test(standard), "legacy standard Gateway deployment is manual-dispatch only");
+ assert.ok(/^\\s{2}push:/m.test(noSecret), "canonical no-secret-sync Gateway deployment owns automatic main pushes");
+ for(const source of [noSecret]){
   assert.ok(source.includes("drive-gateway/src/**"));
   assert.ok(source.includes("drive-gateway/wrangler.toml"));
   assert.ok(source.includes("drive-gateway/package.json"));
