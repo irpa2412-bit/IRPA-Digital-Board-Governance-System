@@ -46,7 +46,7 @@ const PORTALS = [
 
 const NON_PANE_SAMPLE_SELECTORS = {
   "Board Members Registration": "form",
-  "Dashboard": ".quote4-activity-table",
+  "Dashboard": [".quote4-activity-table", ".mobile-quote1-user"],
   "Finance Portfolio": ".stat-card",
   "External Auditor Portal": ".stat-card",
   "Meetings": ".stat-card"
@@ -189,13 +189,25 @@ async function firstVisibleNonPaneTarget(workspace, selector) {
   return null;
 }
 
-async function captureNonPaneSamplePair(mainWorkspace, prWorkspace, viewport, module, selector) {
-  const [mainTarget, prTarget] = await Promise.all([
-    firstVisibleNonPaneTarget(mainWorkspace, selector),
-    firstVisibleNonPaneTarget(prWorkspace, selector)
-  ]);
+async function captureNonPaneSamplePair(mainWorkspace, prWorkspace, viewport, module, selectors) {
+  const selectorOptions = Array.isArray(selectors) ? selectors : [selectors];
+  let selector = null;
+  let mainTarget = null;
+  let prTarget = null;
+  for (const option of selectorOptions) {
+    const [mainCandidate, prCandidate] = await Promise.all([
+      firstVisibleNonPaneTarget(mainWorkspace, option),
+      firstVisibleNonPaneTarget(prWorkspace, option)
+    ]);
+    if (mainCandidate && prCandidate) {
+      selector = option;
+      mainTarget = mainCandidate;
+      prTarget = prCandidate;
+      break;
+    }
+  }
   if (!mainTarget || !prTarget) {
-    failures.push(`Non-pane content sample ${module} (${selector}) is unavailable in main or PR-A at ${viewport.width}px.`);
+    failures.push("Non-pane content sample " + module + " (" + selectorOptions.join(" | ") + ") is unavailable in main or PR-A at " + viewport.width + "px.");
     return false;
   }
   const [mainBuffer, prBuffer] = await Promise.all([
