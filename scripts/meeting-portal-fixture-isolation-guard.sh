@@ -660,6 +660,23 @@ const financeApprovalPathwayIntegration =
   financeApprovalPathwayRequired.every(path => changed.includes(path)) &&
   changed.length === financeApprovalPathwayIntegrationPaths.size &&
   changed.every(path => financeApprovalPathwayIntegrationPaths.has(path));
+const portalDataCategoryBrowserRegressionPaths = new Set([
+  "package.json",
+  "src/FieldEntryDataGate.jsx",
+  "src/portalDataCategories.mjs",
+  "tests/field-entry-data-gate-portal-scope.test.mjs",
+  "tests/browser/document-issue-workspace-tdz.spec.mjs",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+  "tests/meeting-isolation-guard.test.mjs",
+]);
+const portalDataCategoryBrowserRegression =
+  changed.includes("src/FieldEntryDataGate.jsx") &&
+  changed.includes("src/portalDataCategories.mjs") &&
+  changed.includes("tests/field-entry-data-gate-portal-scope.test.mjs") &&
+  changed.includes("tests/browser/document-issue-workspace-tdz.spec.mjs") &&
+  changed.includes("package.json") &&
+  changed.includes("tests/meeting-isolation-guard.test.mjs") &&
+  changed.every(path => allowed.has(path) || portalDataCategoryBrowserRegressionPaths.has(path));
 const unexpected = changed.filter(path =>
   !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
@@ -671,7 +688,8 @@ const unexpected = changed.filter(path =>
   !(contrastStandardRepair && contrastStandardRepairPaths.has(path)) &&
   !(sharedArchiveInboxIntegration && sharedArchiveInboxPaths.has(path)) &&
   !(initiatorGrantPortalIntegration && initiatorGrantPortalPaths.has(path)) &&
-  !(financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths.has(path))
+  !(financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths.has(path)) &&
+  !(portalDataCategoryBrowserRegression && portalDataCategoryBrowserRegressionPaths.has(path))
 );
 if (unexpected.length) {
   console.error("Unexpected files changed outside the isolated meeting repair:", unexpected);
