@@ -31,5 +31,15 @@
 <footer class="irpa-principles-footer">Improvement of Rangeland in Pastoral Areas (IRPA). Our principles, approved December 2026.</footer>
 </article></div></main>
 </template><script type="module" id="irpa-principles-route-loader">
-(()=>{const path=window.location.pathname.replace(/\/+$/,"");if(path==="/principles"){document.title="IRPA principles: an institution serving the public";document.getElementById("irpa-principles-styles").media="all";document.getElementById("root").replaceChildren(document.getElementById("irpa-principles-template").content.cloneNode(true));const en=document.getElementById("irpa-principles-english"),sw=document.getElementById("irpa-principles-swahili"),note=document.getElementById("irpa-principles-translation-note");en.addEventListener("click",()=>{en.setAttribute("aria-pressed","true");sw.setAttribute("aria-pressed","false");note.hidden=true});sw.addEventListener("click",()=>{en.setAttribute("aria-pressed","false");sw.setAttribute("aria-pressed","true");note.hidden=false});}else{await import("/src/main.jsx");}
+const path=window.location.pathname.replace(/\/+$/,"");
+if(path==="/principles"){
+ document.title="IRPA principles: an institution serving the public";
+ document.getElementById("irpa-principles-styles").media="all";
+ document.getElementById("root").replaceChildren(document.getElementById("irpa-principles-template").content.cloneNode(true));
+ const en=document.getElementById("irpa-principles-english"),sw=document.getElementById("irpa-principles-swahili"),note=document.getElementById("irpa-principles-translation-note");
+ en.addEventListener("click",()=>{en.setAttribute("aria-pressed","true");sw.setAttribute("aria-pressed","false");note.hidden=true});
+ sw.addEventListener("click",()=>{en.setAttribute("aria-pressed","false");sw.setAttribute("aria-pressed","true");note.hidden=false});
+}else{
+ await import("/src/main.jsx");
+}
 </script></body></html>
