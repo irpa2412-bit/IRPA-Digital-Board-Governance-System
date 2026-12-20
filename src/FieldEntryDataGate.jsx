@@ -1,33 +1,7 @@
 import React,{useCallback,useEffect,useRef,useState}from"react";
 import{getActualDataAccessStatus}from"./firebase/systemControl";
+import{PORTAL_DATA_TYPE_LABELS,portalDataCategoryFor}from"./portalDataCategories.mjs";
 
-const DATA_TYPE_LABELS={
-  governance:"Governance and Board records",
-  finance:"Finance and accounting records",
-  procurement:"Procurement and supplier records",
-  personnel:"Staff and membership records",
-  invitations:"Invitation and onboarding records",
-  signatures:"Signing and approval records",
-  system:"System and security records",
-  documents:"Documents and correspondence",
-  operations:"Field operations and programme records",
-  other:"Other portal records"
-};
-const PORTAL_DATA_TYPE_RULES=[
-  [/auditor|security|system settings|administrator|administrative profiles|settings portal|it operations|department portal builder/i,"system"],
-  [/procurement/i,"procurement"],
-  [/finance|accounting|employee payments/i,"finance"],
-  [/document|archive registry|downloads/i,"documents"],
-  [/signature|signing/i,"signatures"],
-  [/invitation|induction/i,"invitations"],
-  [/member|personnel|employee/i,"personnel"],
-  [/meeting|resolution|voting|decision|action|board|governance|oversight|report|audit trail/i,"governance"],
-  [/gis|rangeland|livestock|field operations|operations|environment|outreach|community/i,"operations"]
-];
-const dataTypeForPortal=portal=>{
-  const name=String(portal||"").trim();
-  return PORTAL_DATA_TYPE_RULES.find(([pattern])=>pattern.test(name))?.[1]||"other";
-};
 const ENVIRONMENTS=[["TRIAL","Trial data — testing and demonstrations"],["ACTUAL","Actual data — official institutional records"]];
 const ACTUAL_ONLY_TYPES=new Set(["system"]);
 const ACTUAL_ONLY_PORTAL_HINT=/auditor|security|system settings/i;
@@ -146,7 +120,7 @@ export default function FieldEntryDataGate({portal}){
   },[]);
   const openGate=useCallback((name,attempt)=>{
     pending.current=attempt||null;
-    setStorageError("");setDataType(dataTypeForPortal(name));setEnvironment("");setConfirmed(false);
+    setStorageError("");setDataType(portalDataCategoryFor(name));setEnvironment("");setConfirmed(false);
     openRef.current=true;
     setField({portal:name});
   },[]);
@@ -291,7 +265,7 @@ export default function FieldEntryDataGate({portal}){
       </div>
       <div aria-label="Data category for selected portal" style={{padding:14,border:"1px solid var(--border, #cbd5d1)",borderRadius:10,background:"var(--surface-muted, #f1f5f3)",marginBottom:18}}>
         <div style={{fontSize:12,fontWeight:750,letterSpacing:.5,textTransform:"uppercase",opacity:.75,marginBottom:5}}>Data category · matched to this portal</div>
-        <strong>{DATA_TYPE_LABELS[dataType]||DATA_TYPE_LABELS.other}</strong>
+        <strong>{PORTAL_DATA_TYPE_LABELS[dataType]||PORTAL_DATA_TYPE_LABELS.other}</strong>
         <div style={{fontSize:13,lineHeight:1.45,marginTop:4}}>This category is selected automatically. The Data Gate will not show unrelated portal categories.</div>
       </div>ldset>
       <fieldset style={{border:0,padding:0,margin:"0 0 16px"}}>
