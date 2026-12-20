@@ -94,3 +94,10 @@ test("collapsed pane headers remain high-contrast, wrapping and mobile-readable"
     "@media (max-width: 600px)"
   ]) assert.ok(css.includes(fragment), "Missing pane readability style: " + fragment);
 });
+
+test("workspace panes start collapsed and present EXPAND as the default action", () => {
+  const initializer = entry.slice(entry.indexOf("function ensurePaneControl"), entry.indexOf("function WorkspacePaneCollapseControls"));
+  assert.match(initializer, /if \(!bar\) \{[\s\S]*?pane\.classList\.add\(COLLAPSED_CLASS\);[\s\S]*?\}\s*syncPaneControlState\(pane, heading\);/);
+  assert.ok(initializer.indexOf("pane.classList.add(COLLAPSED_CLASS)") < initializer.indexOf("syncPaneControlState(pane, heading)"));
+  assert.match(entry, /collapsed \? "EXPAND" : "COLLAPSE"/);
+});
