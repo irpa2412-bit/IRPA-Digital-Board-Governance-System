@@ -30,6 +30,7 @@ concurrency:
 
 jobs:
   measure:
+    environment: production-readonly
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.confirm_measure_only == 'MEASURE ONLY' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
