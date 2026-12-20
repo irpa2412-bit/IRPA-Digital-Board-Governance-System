@@ -7,6 +7,7 @@ import {
 
 const clean=value=>String(value??"").trim();
 const norm=value=>clean(value).toLowerCase().replace(/[^a-z0-9]/g,"");
+const authorityKey=value=>norm(value).replace(/and/g,"").replace(/of/g,"");
 const date=value=>{const parsed=new Date(value);return Number.isNaN(parsed.getTime())?null:parsed;};
 const endDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(clean(value))?new Date(clean(value)+"T23:59:59.999Z"):date(value);
 const active=row=>{
@@ -54,10 +55,10 @@ export function createFormTemplateAuthorisationRouter(deps){
  async function authority(request,env,uid,token){
   const sessionId=clean(request.headers.get("x-irpa-access-session"));
   const session=await readAccessAuthoritySession(env,uid,sessionId);
-  const selected=norm(session?.authorityRole);
+  const selected=authorityKey(session?.authorityRole);
   if(!selected||selected==="boardsecretary")return null;
   const staff=await employees(env,token),actor=staff.find(row=>String(row.uid)===uid);
-  if(!actor||!active(actor)||!isCurrent(actor)||norm(title(actor))!==selected)return null;
+  if(!actor||!active(actor)||!isCurrent(actor)||authorityKey(title(actor))!==selected)return null;
   const currentEd=staff.filter(isEd);
   if(currentEd.length!==1)return null;
   const ed=currentEd[0];
