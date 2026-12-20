@@ -267,7 +267,7 @@ export default function FieldEntryDataGate({portal}){
         <div style={{fontSize:12,fontWeight:750,letterSpacing:.5,textTransform:"uppercase",opacity:.75,marginBottom:5}}>Data category · matched to this portal</div>
         <strong>{PORTAL_DATA_TYPE_LABELS[dataType]||PORTAL_DATA_TYPE_LABELS.other}</strong>
         <div style={{fontSize:13,lineHeight:1.45,marginTop:4}}>This category is selected automatically. The Data Gate will not show unrelated portal categories.</div>
-      </div>ldset>
+      </div>
       <fieldset style={{border:0,padding:0,margin:"0 0 16px"}}>
         <legend style={{fontWeight:750,marginBottom:10}}>2. Select the data environment (Required)</legend>
         {ENVIRONMENTS.map(([value,label])=><label key={value} style={{display:"flex",alignItems:"flex-start",gap:9,padding:"10px 0",cursor:actualOnly&&value==="TRIAL"?"not-allowed":"pointer",opacity:actualOnly&&value==="TRIAL"?.5:1}}>
