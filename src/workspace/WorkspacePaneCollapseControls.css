@@ -1,6 +1,6 @@
 /* Independent workspace-pane collapse controls.
    The original content becomes inert while collapsed; no content is removed from the DOM. */
-.irpa-workspace-pane-collapse-bar {
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-bar {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -15,7 +15,7 @@
   background: transparent;
   box-shadow: none;
 }
-.irpa-workspace-pane-collapse-title {
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-title {
   flex: 1 1 14rem;
   min-width: 0;
   max-height: 0;
@@ -31,7 +31,7 @@
   overflow-wrap: anywhere;
   word-break: normal;
 }
-button.irpa-workspace-pane-collapse-toggle {
+#root .app-shell :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle {
   flex: 0 0 auto;
   min-width: 112px;
   min-height: 44px;
@@ -50,7 +50,7 @@ button.irpa-workspace-pane-collapse-toggle {
   white-space: nowrap;
   text-align: center;
 }
-button.irpa-workspace-pane-collapse-toggle:hover {
+#root .app-shell :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle:hover {
   background: #0f4a30 !important;
   background-color: #0f4a30 !important;
   background-image: none !important;
@@ -58,12 +58,12 @@ button.irpa-workspace-pane-collapse-toggle:hover {
   -webkit-text-fill-color: #ffffff !important;
   border-color: #0b3d28;
 }
-button.irpa-workspace-pane-collapse-toggle:focus-visible {
+#root .app-shell :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle:focus-visible {
   outline: 3px solid #d6a52c;
   outline-offset: 3px;
 }
 
-button.irpa-workspace-pane-collapse-toggle:active {
+#root .app-shell :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle:active {
   background: #0d3c29 !important;
   background-color: #0d3c29 !important;
   background-image: none !important;
@@ -71,7 +71,7 @@ button.irpa-workspace-pane-collapse-toggle:active {
   -webkit-text-fill-color: #ffffff !important;
 }
 
-button.irpa-workspace-pane-collapse-toggle:disabled {
+#root .app-shell :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle:disabled {
   background: #e8ece9 !important;
   background-color: #e8ece9 !important;
   background-image: none !important;
@@ -79,10 +79,10 @@ button.irpa-workspace-pane-collapse-toggle:disabled {
   -webkit-text-fill-color: #34483c !important;
   border-color: #cbd5ce !important;
 }
-.irpa-workspace-pane-collapsed {
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed {
   overflow: hidden;
 }
-.irpa-workspace-pane-collapsed > :not(.irpa-workspace-pane-collapse-bar) {
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > :not(.irpa-workspace-pane-collapse-bar) {
   height: 0 !important;
   max-height: 0 !important;
   min-height: 0 !important;
@@ -92,7 +92,7 @@ button.irpa-workspace-pane-collapse-toggle:disabled {
   overflow: hidden !important;
   opacity: 0 !important;
 }
-.irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -104,11 +104,11 @@ button.irpa-workspace-pane-collapse-toggle:disabled {
   background: #123d2c;
   box-shadow: 0 2px 8px rgba(9, 42, 27, 0.14);
 }
-.irpa-workspace-pane-collapsed .irpa-workspace-pane-collapse-title {
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed .irpa-workspace-pane-collapse-title {
   max-height: 24rem;
   opacity: 1;
 }
-.irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle {
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle {
   border-color: #ffffff !important;
   background: #ffffff !important;
   background-color: #ffffff !important;
@@ -116,7 +116,7 @@ button.irpa-workspace-pane-collapse-toggle:disabled {
   color: #123d2c !important;
   -webkit-text-fill-color: #123d2c !important;
 }
-.irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle:hover {
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle:hover {
   background: #e8f3ed !important;
   background-color: #e8f3ed !important;
   background-image: none !important;
@@ -125,7 +125,7 @@ button.irpa-workspace-pane-collapse-toggle:disabled {
   border-color: #e8f3ed;
 }
 
-.irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle:active {
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle:active {
   background: #dcebe3 !important;
   background-color: #dcebe3 !important;
   background-image: none !important;
@@ -133,7 +133,7 @@ button.irpa-workspace-pane-collapse-toggle:disabled {
   -webkit-text-fill-color: #123d2c !important;
 }
 
-.irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle:disabled {
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle:disabled {
   background: #e8ece9 !important;
   background-color: #e8ece9 !important;
   background-image: none !important;
@@ -142,19 +142,19 @@ button.irpa-workspace-pane-collapse-toggle:disabled {
   border-color: #cbd5ce !important;
 }
 @media (max-width: 600px) {
-  .irpa-workspace-pane-collapse-bar { gap: 8px; }
-  .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
+  #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-bar { gap: 8px; }
+  #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
     align-items: flex-start;
     flex-wrap: wrap;
     min-height: 62px;
     padding: 10px;
   }
-  .irpa-workspace-pane-collapse-title {
+  #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-title {
     flex-basis: 12rem;
     font-size: 14px;
     line-height: 1.4;
   }
-  button.irpa-workspace-pane-collapse-toggle {
+  #root .app-shell :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle {
     min-width: 104px;
     min-height: 44px;
     padding: 10px 12px;

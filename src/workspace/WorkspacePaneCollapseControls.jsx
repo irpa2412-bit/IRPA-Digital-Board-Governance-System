@@ -113,7 +113,6 @@ function ensurePaneControl(pane, nextId) {
     button.setAttribute("aria-controls", pane.id);
     bar.appendChild(button);
     pane.classList.add(COLLAPSED_CLASS);
-    pane.classList.add(COLLAPSED_CLASS);
     pane.insertBefore(bar, pane.firstChild);
   }
   syncPaneControlState(pane, heading);
