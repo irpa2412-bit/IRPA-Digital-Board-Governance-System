@@ -44,6 +44,14 @@ const PORTALS = [
   "Research, Statistics and Knowledge"
 ];
 
+const NON_PANE_SAMPLE_SELECTORS = {
+  "Board Members Registration": "form",
+  "Dashboard": ".quote4-activity-table",
+  "Finance Portfolio": ".stat-card",
+  "External Auditor Portal": ".stat-card",
+  "Meetings": ".stat-card"
+};
+
 const VIEWPORTS = [
   { name: "390", width: 390, height: 844 },
   { name: "768", width: 768, height: 1024 },
@@ -53,8 +61,8 @@ const VIEWPORTS = [
 const blocked = [];
 const failures = [];
 const panePortals = new Set();
-const nonPanePortals = new Set();
-const summary = { viewports: [], panePortals: [], nonPanePortals: [], captures: 0, mismatches: [] };
+const nonPaneSampledPortals = new Set();
+const summary = { viewports: [], panePortals: [], nonPaneSamplePortals: [], nonPaneSamples: [], captures: 0, mismatches: [] };
 
 function slug(value) {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -165,13 +173,66 @@ async function capturePair(mainPage, prPage, viewport, module, artifactName) {
   return row;
 }
 
+async function firstVisibleNonPaneTarget(workspace, selector) {
+  const candidates = workspace.locator(selector);
+  const count = await candidates.count();
+  for (let index = 0; index < count; index++) {
+    const candidate = candidates.nth(index);
+    if (!(await candidate.isVisible())) continue;
+    const shape = await candidate.evaluate(element => ({
+      isPane: element.matches(".panel, .module-panel, .welcome-panel, section[aria-labelledby], section[aria-label]"),
+      containsPaneToggle: element.matches("button[data-irpa-pane-collapse-toggle]") ||
+        Boolean(element.querySelector("button[data-irpa-pane-collapse-toggle]"))
+    }));
+    if (!shape.isPane && !shape.containsPaneToggle) return candidate;
+  }
+  return null;
+}
+
+async function captureNonPaneSamplePair(mainWorkspace, prWorkspace, viewport, module, selector) {
+  const [mainTarget, prTarget] = await Promise.all([
+    firstVisibleNonPaneTarget(mainWorkspace, selector),
+    firstVisibleNonPaneTarget(prWorkspace, selector)
+  ]);
+  if (!mainTarget || !prTarget) {
+    failures.push(`Non-pane content sample ${module} (${selector}) is unavailable in main or PR-A at ${viewport.width}px.`);
+    return false;
+  }
+  const [mainBuffer, prBuffer] = await Promise.all([
+    mainTarget.screenshot({ animations: "disabled", caret: "hide" }),
+    prTarget.screenshot({ animations: "disabled", caret: "hide" })
+  ]);
+  const comparison = comparePng(mainBuffer, prBuffer);
+  const base = path.join(OUT, viewport.name);
+  await fs.mkdir(base, { recursive: true });
+  const artifactName = slug(module) + "-non-pane-content";
+  await fs.writeFile(path.join(base, artifactName + "-main.png"), mainBuffer);
+  await fs.writeFile(path.join(base, artifactName + "-pr-a.png"), prBuffer);
+  if (comparison.diff) await fs.writeFile(path.join(base, artifactName + "-diff.png"), comparison.diff);
+  summary.captures++;
+  summary.nonPaneSamples.push({
+    viewport: viewport.width,
+    portal: module,
+    selector,
+    equal: comparison.equal,
+    mismatchedPixels: comparison.mismatchedPixels,
+    dimensions: comparison.dimensions
+  });
+  if (!comparison.equal) {
+    failures.push(`Non-pane content sample ${module} at ${viewport.width}px differs in ${comparison.mismatchedPixels} pixels.`);
+    return false;
+  }
+  nonPaneSampledPortals.add(module);
+  return true;
+}
+
 const browser = await chromium.launch({ headless: true });
 try {
   for (const viewport of VIEWPORTS) {
     const main = await createPage(browser, MAIN_URL, viewport);
     const candidate = await createPage(browser, PR_URL, viewport);
     const pairs = [];
-    const nonPaneCandidates = [];
+    const viewportNonPaneSamples = [];
     try {
       for (const module of PORTALS) {
         const [mainState, prState] = await Promise.all([
@@ -181,37 +242,40 @@ try {
         if (mainState.paneCount !== prState.paneCount) {
           failures.push(`${module} at ${viewport.width}px renders ${mainState.paneCount} pane controls in main and ${prState.paneCount} in PR-A.`);
         }
-        const hasPanes = mainState.paneCount > 0;
-        if (hasPanes) panePortals.add(module);
-        else {
-          nonPanePortals.add(module);
-          nonPaneCandidates.push(module);
-        }
+        if (mainState.paneCount > 0) panePortals.add(module);
 
-        const mustCapture = hasPanes || module === "Board Members Registration";
-        if (mustCapture) {
-          if (module === "Board Members Registration" && hasPanes) {
-            failures.push("Board Members Portal was expected to be a non-pane comparison portal but renders workspace pane controls.");
-          }
-          pairs.push(await capturePair(main.page, candidate.page, viewport, module, slug(module)));
-        } else if (nonPaneCandidates.length <= 5) {
-          // Select a common non-pane sample after each route is known, always including Board Members.
-          pairs.push(await capturePair(main.page, candidate.page, viewport, module, slug(module)));
+        // Capture every portal viewport; non-pane content receives additional
+        // element-level pixel comparisons rather than misclassifying a mixed
+        // portal as wholly non-pane.
+        pairs.push(await capturePair(main.page, candidate.page, viewport, module, slug(module)));
+
+        const nonPaneSelector = NON_PANE_SAMPLE_SELECTORS[module];
+        if (nonPaneSelector) {
+          const equal = await captureNonPaneSamplePair(
+            mainState.workspace, prState.workspace, viewport, module, nonPaneSelector
+          );
+          if (equal) viewportNonPaneSamples.push(module);
         }
       }
-      const distinctNonPane = nonPaneCandidates.slice(0, 5);
-      if (!distinctNonPane.includes("Board Members Registration")) {
-        failures.push("Board Members Portal is not among the non-pane routes.");
+      const expectedNonPaneSamples = Object.keys(NON_PANE_SAMPLE_SELECTORS);
+      const missingNonPaneSamples = expectedNonPaneSamples.filter(module => !viewportNonPaneSamples.includes(module));
+      if (missingNonPaneSamples.length) {
+        failures.push(`Missing non-pane content samples at ${viewport.width}px: ${missingNonPaneSamples.join(", ")}.`);
       }
-      if (distinctNonPane.length < 5) failures.push(`Only ${distinctNonPane.length} non-pane portals were found; at least five are required.`);
-      summary.viewports.push({ width: viewport.width, paneCount: panePortals.size, nonPaneSample: distinctNonPane, captures: pairs.length });
+      summary.viewports.push({
+        width: viewport.width,
+        paneCount: panePortals.size,
+        nonPaneSamplePortals: viewportNonPaneSamples,
+        captures: pairs.length,
+        nonPaneContentSamples: viewportNonPaneSamples.length
+      });
     } finally {
       await main.context.close();
       await candidate.context.close();
     }
   }
   summary.panePortals = [...panePortals].sort();
-  summary.nonPanePortals = [...nonPanePortals].sort();
+  summary.nonPaneSamplePortals = [...nonPaneSampledPortals].sort();
   await fs.mkdir(OUT, { recursive: true });
   await fs.writeFile(path.join(OUT, "parity-summary.json"), JSON.stringify({ summary, failures, blockedExternalRequests: [...new Set(blocked)] }, null, 2));
   if (failures.length) throw new Error("Visual parity failed:\n" + failures.join("\n"));
