@@ -1,4 +1,5 @@
 import React,{Component,useState}from"react";
+import PrinciplesPage from "./pages/Principles";
 import ReactDOM from"react-dom/client";
 import App from"./App";
 import SigningDiagnostic from"./components/SigningDiagnostic";
@@ -69,6 +70,7 @@ class AppBootBoundary extends Component{
   }
 }
 
+const principlesRoute = window.location.pathname.replace(/\/+$/, "") === "/principles";
 const invitationRoute = new URL(window.location.href).searchParams.has("invitationToken");
 const meetingRoute = new URL(window.location.href).searchParams.has("meetingToken");
 function MeetingEntrySession(){const[entered,setEntered]=useState(false);if(entered)return <App/>;return <MeetingEntryGateway onEnter={meetingId=>{try{sessionStorage.setItem("irpaMeetingGatewayTarget",meetingId||"")}catch{}setEntered(true)}}/>}
@@ -78,7 +80,7 @@ ReactDOM.createRoot(document.getElementById("root"),{
 }).render(
   <React.StrictMode>
     <AppBootBoundary>
-      {invitationRoute ? <InvitationActivation /> : meetingRoute ? <MeetingEntrySession/> : <App />}
+      {principlesRoute ? <PrinciplesPage/> : invitationRoute ? <InvitationActivation /> : meetingRoute ? <MeetingEntrySession/> : <App />}
     </AppBootBoundary>
   </React.StrictMode>
 );
