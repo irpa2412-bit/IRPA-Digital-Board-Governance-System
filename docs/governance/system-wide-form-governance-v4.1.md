@@ -16,6 +16,15 @@
 7. No user identifiers, email addresses, personal names or person-specific shortcuts may be embedded in policy configuration, tests, or client logic. Configuration refers to offices, capacities, stages and field keys.
 8. Preserve historical records, UIDs, links, audit events, signatures, approval decisions and source-of-truth collections. No destructive migration or silent rewriting.
 9. Web, installed PWA and Android clients use the same Gateway-resolved viewer projection. Client-side hiding is never an access-control boundary.
+10. Apply D7: DIO has read-only full-content access throughout, including L3 by office designation; every DIO read is logged; conflicts are rerouted; DIO approves only where configured as the final stage.
+11. Apply D8–D9: escalation acknowledgement is due within one business day and completion within two; urgent forms are acknowledged within four business hours and completed within one business day. Business days are Monday–Friday excluding Tanzanian public holidays, maintained by the ED office. Final fallback is the Office of the ED; if that office is applicant or conflicted, fallback is the Board through its designated office. Board Secretary status alone confers no approval authority.
+12. Apply D10: in-flight items retain route snapshots unless an explicit migration decision applies; revocations take effect immediately.
+13. Apply D16: applicants may raise classification upward only on L1/L2 forms, except Funds Availability; reviewers may escalate with a recorded reason; de-escalation requires the ED office.
+14. Apply D17–D18: applicants upload supporting evidence; departments upload their own verification evidence; attachment ownership and masking follow the supported field. A declaration appears once at the end, is scoped and non-blocking, and outstanding declarations are escalated. Final wording is approved by the ED office with HR.
+15. Apply D19: approvals queue during outage and resume automatically; alert the ED office after 30 minutes; any manual continuity procedure is ledgered afterwards.
+16. D20 withdraws materialized grants, named reviewer, named assignee and declarations blocking archive seal; none may be reintroduced by this design.
+17. D21: Firebase Hosting must not publish Firestore rules or indexes; the dedicated confirmed workflow is the sole publisher. This form-governance work does not alter that deployment boundary.
+18. D22: one agent owns each workstream; the release/docs workstream does not modify the principles PR (#1438).
 
 ### Level vocabulary (proposed common mapping)
 
@@ -134,6 +143,8 @@ The registry contains **14 configured keys**. The earlier 13-type summary is ina
 **Owner decision required:** displayed label and level for the legacy `DONOR_INVOICE` key; confirm whether GRN and Delivery Note should remain L1 given supplier/recipient and operational data. Cash Receipt remains L2 on Document Governance.
 
 ### D. Finance, procurement, grants and institutional records beyond the document registry
+
+D15 L3 staff-related forms and records not represented among the 14 configured staff-form keys must still be inventoried: medical declaration, medical reimbursement, grievance, safeguarding, disciplinary, confidential personnel investigation and salary records containing payroll calculations. Their initiating office, storage collection and current route must be traced; do not omit them because they are not among the 14 staff-form settings keys.
 
 The following are distinct form-like surfaces or transaction-entry surfaces, not safely reducible to the 14 staff forms or 13 document keys. They require explicit inventory coverage and a Gateway policy binding even where their current workflow is not a conventional approval form.
 
@@ -262,6 +273,8 @@ Every review opens with:
 
 ### 4.2 L1/L2/L3 review differences
 
+The applicant may select a higher confidentiality level on L1/L2 forms, except Funds Availability, but cannot lower the assigned level. A reviewer may raise the level with a recorded reason. De-escalation requires the ED office. DIO's D7 read-only full-content oversight is by office designation, includes L3, and every read is logged; it does not grant DIO write or applicant-edit rights.
+
 | Element | L1 — Standard | L2 — Restricted | L3 — Highly confidential |
 |---|---|---|---|
 | Badge and explanation | Always visible; standard explanation | Always visible; explain need-to-know restriction | Always visible; explicitly state highly restricted handling |
@@ -331,7 +344,7 @@ D11 fixes the pilot order: **Document Governance → Finance → staff forms →
 - Roll back only the affected domain's form-governance configuration version and Gateway projection release. Do not roll back or rewrite business records, approval records, signatures, document UIDs, posted journals or issued documents.
 - Keep the previous immutable config version available for controlled rollback; record who/which office authorised the rollback, reason, effective time and affected domain.
 - If Gateway cannot resolve policy, stop disclosure and submission for the affected form; do not fall back to unrestricted client data.
-- During an outage, preserve applicant-owned local draft data only. Do not queue or cache restricted reviewer values. Revalidate current authority, config version and route on recovery.
+- During an outage, approvals queue and resume automatically under D19. Alert the ED office after 30 minutes. If manual continuity is necessary, ledger every action afterwards. Preserve applicant-owned local draft data only; do not queue or cache restricted reviewer values. Revalidate current authority, config version and route on recovery.
 - Maintain in-flight snapshots and idempotent recovery. No workflow may create a second approval record after retry.
 - Roll out by domain in the D11 order, with a stop/go evidence pack for each domain. Do not migrate an in-flight domain without the separate owner decision required by D10.
 - All rollback controls must operate within the existing free-tier architecture and must not require paid infrastructure.
