@@ -1,0 +1,77 @@
+import { expect } from "@playwright/test";
+
+/**
+ * Open the collapsed panes in the currently active portal for a test that
+ * needs to inspect or operate the portal content.
+ *
+ * Pane controls can be nested. Only the outermost currently reachable
+ * collapsed pane is clicked at each pass; expanding it exposes the next
+ * level. This exercises the actual EXPAND controls instead of bypassing
+ * inert/visibility behaviour with force clicks or direct DOM mutations.
+ */
+export async function expandAllWorkspacePanes(page) {
+  let expanded = 0;
+  let idlePasses = 0;
+
+  while (expanded < 200) {
+    const state = await page.evaluate(() => {
+      const workspaces = [...document.querySelectorAll("[data-active-portal-content]")];
+      const workspace = workspaces.find((element) => {
+        const style = window.getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0
+          && style.display !== "none" && style.visibility !== "hidden";
+      });
+      if (!workspace) return { ready: false, collapsedCount: 0, targetId: null };
+
+      const toggles = [...workspace.querySelectorAll(
+        '[data-irpa-pane-collapse-toggle][aria-expanded="false"]'
+      )];
+      const reachable = toggles.find((toggle) => {
+        const pane = toggle.closest('[data-irpa-pane-enhanced="true"]');
+        if (!pane) return false;
+
+        let ancestor = pane.parentElement?.closest('[data-irpa-pane-enhanced="true"]') || null;
+        while (ancestor) {
+          if (ancestor.classList.contains("irpa-workspace-pane-collapsed")) return false;
+          ancestor = ancestor.parentElement?.closest('[data-irpa-pane-enhanced="true"]') || null;
+        }
+        return true;
+      });
+
+      return {
+        ready: true,
+        collapsedCount: toggles.length,
+        targetId: reachable?.closest('[data-irpa-pane-enhanced="true"]')?.id || null
+      };
+    });
+
+    if (!state.ready || state.collapsedCount === 0) {
+      // Workspace controls are installed by the app's mutation observer after
+      // route changes. Allow that scan to settle before declaring no work.
+      if (idlePasses < 3) {
+        idlePasses += 1;
+        await page.waitForTimeout(100);
+        continue;
+      }
+      return expanded;
+    }
+
+    if (!state.targetId) {
+      throw new Error(
+        `Found ${state.collapsedCount} collapsed workspace panes but none is reachable from the active portal.`
+      );
+    }
+
+    const toggle = page.locator(
+      `#${state.targetId} > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]`
+    );
+    await expect(toggle, "the next outermost pane must expose its real EXPAND control").toBeVisible();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expanded += 1;
+    idlePasses = 0;
+  }
+
+  throw new Error("Workspace pane expansion exceeded the 200-pane safety limit.");
+}
