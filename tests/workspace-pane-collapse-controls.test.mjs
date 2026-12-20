@@ -3,32 +3,31 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
-const component = readFileSync(new URL("../src/components/WorkspacePaneCollapseControls.jsx", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../src/styles/portal-readability-standard.css", import.meta.url), "utf8");
 
-test("workspace-wide pane controls are mounted in the shared application shell", () => {
-  assert.match(app, /import WorkspacePaneCollapseControls from ["']\.\/components\/WorkspacePaneCollapseControls["']/);
+test("workspace-wide pane controls are mounted in the protected shared application shell", () => {
+  assert.match(app, /function WorkspacePaneCollapseControls\(\)/);
   assert.match(app, /<WorkspacePaneCollapseControls\s*\/>/);
   assert.match(app, /if\(e\.target\.closest\?\.\("\[data-irpa-pane-collapse-toggle\]"\)\)return/);
 });
 
 test("common titled portal panes are independently enhanced without replacing portal content", () => {
-  assert.match(component, /\.panel, \.module-panel, \.welcome-panel, section\[aria-labelledby\], section\[aria-label\]/);
-  assert.match(component, /querySelectorAll\(PANE_SELECTOR\)/);
-  assert.match(component, /data-active-portal-content/);
-  assert.match(component, /MutationObserver/);
-  assert.match(component, /pane\.classList\.toggle\(COLLAPSED_CLASS, collapsed\)/);
-  assert.match(component, /pane\.matches\(SKIP_SELECTOR\)/);
-  assert.match(component, /"button"[\s\S]*"input"[\s\S]*"select"[\s\S]*"textarea"/);
+  assert.match(app, /const PANE_SELECTOR = "\.panel, \.module-panel, \.welcome-panel, section\[aria-labelledby\], section\[aria-label\]"/);
+  assert.match(app, /querySelectorAll\(PANE_SELECTOR\)/);
+  assert.match(app, /data-active-portal-content/);
+  assert.match(app, /MutationObserver/);
+  assert.match(app, /pane\.classList\.toggle\(COLLAPSED_CLASS, collapsed\)/);
+  assert.match(app, /pane\.matches\(SKIP_SELECTOR\)/);
+  assert.match(app, /"button"[\s\S]*"input"[\s\S]*"select"[\s\S]*"textarea"/);
 });
 
 test("controls preserve a readable semantic title and expose their expanded state", () => {
-  assert.match(component, /setAttribute\("role", "heading"\)/);
-  assert.match(component, /setAttribute\("aria-level", heading\.level\)/);
-  assert.match(component, /setAttribute\("aria-controls", pane\.id\)/);
-  assert.match(component, /setAttribute\("aria-expanded", String\(!collapsed\)\)/);
-  assert.match(component, /collapsed \? "EXPAND" : "COLLAPSE"/);
-  assert.match(component, /aria-label/);
+  assert.match(app, /setAttribute\("role", "heading"\)/);
+  assert.match(app, /setAttribute\("aria-level", heading\.level\)/);
+  assert.match(app, /setAttribute\("aria-controls", pane\.id\)/);
+  assert.match(app, /setAttribute\("aria-expanded", String\(!collapsed\)\)/);
+  assert.match(app, /collapsed \? "EXPAND" : "COLLAPSE"/);
+  assert.match(app, /aria-label/);
 });
 
 test("collapsed panes keep their title and a high-contrast, wrapping expand control", () => {
