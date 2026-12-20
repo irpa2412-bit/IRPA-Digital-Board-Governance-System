@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - feat/a9-document-governance-emulator-e2e-20261220
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "drive-gateway/src/index.js"
+      - "drive-gateway/tests/**"
+      - ".github/workflows/a9-document-governance-emulator-e2e.yml"
   workflow_dispatch:
 
 permissions:
