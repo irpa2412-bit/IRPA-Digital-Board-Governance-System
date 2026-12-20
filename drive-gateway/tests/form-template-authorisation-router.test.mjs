@@ -104,6 +104,17 @@ test("Board Secretary office alone cannot authorise an executable form template"
  assert.equal((await read(response)).code,"FORM_TEMPLATE_AUTHORITY_REQUIRED");
 });
 
+test("a previously superseded template fingerprint cannot be authorised again",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const catalog=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ const form=catalog.forms[0];
+ h.rows.set("historical-superseded",{id:"historical-superseded",formId:form.id,formKey:form.formKey,templateFingerprint:form.templateFingerprint,authorizationLabel:"IRPA-AF-0123456789ABCDEF0123",status:"SUPERSEDED",version:2});
+ const response=await h.route(request("POST",{action:"AUTHORISE",formId:form.id,templateFingerprint:form.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(response.status,409);
+ assert.equal((await read(response)).code,"FORM_VERSION_ALREADY_PROCESSED");
+ assert.equal(h.audits.size,0);
+});
+
 test("an authorised form can be marked redundant without deleting its record",async()=>{
  const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
  const catalog=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
