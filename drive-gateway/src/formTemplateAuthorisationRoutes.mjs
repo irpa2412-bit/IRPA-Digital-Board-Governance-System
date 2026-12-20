@@ -79,14 +79,17 @@ export function createFormTemplateAuthorisationRouter(deps){
    queryRows(env,token,"formTemplateAuthorisations","status","ACTIVE"),
    queryRows(env,token,"formTemplateAuthorisations","status","REDUNDANT")
   ]);
-  const records=new Map([...activeRows,...redundantRows].map(row=>[String(row.formId||""),row]));
+  const records=[...activeRows,...redundantRows];
   const forms=await Promise.all(buildExecutableFormCatalog().map(async form=>{
    const templateFingerprint=await digest(formTemplateFingerprintPayload(form));
    const workflowUrl=new URL(form.workflowPath,base).toString();
-   const record=records.get(form.id)||null;
+   const versions=records.filter(row=>String(row.formId||"")===form.id).sort((a,b)=>Number(b.version||0)-Number(a.version||0));
+   const currentRecord=versions.find(row=>row.templateFingerprint===templateFingerprint)||null;
+   const record=currentRecord||versions[0]||null;
    let status="UNAUTHORISED";
-   if(record?.status==="REDUNDANT")status=record.templateFingerprint===templateFingerprint?"REDUNDANT":"REVIEW_REQUIRED";
-   else if(record?.status==="ACTIVE")status=record.templateFingerprint===templateFingerprint?"AUTHORISED":"REVIEW_REQUIRED";
+   if(currentRecord?.status==="REDUNDANT")status="REDUNDANT";
+   else if(currentRecord?.status==="ACTIVE")status="AUTHORISED";
+   else if(record)status="REVIEW_REQUIRED";
    return {...form,templateFingerprint,workflowUrl,status,authorisation:record?{
     status:record.status,version:record.version,authorizationLabel:record.authorizationLabel||"",
     authorizedAt:record.authorizedAt||"",authorizedByAuthority:record.authorizedByAuthority||"",
@@ -118,15 +121,17 @@ export function createFormTemplateAuthorisationRouter(deps){
   const forms=await catalogue(env,token);
   const form=forms.find(item=>item.id===clean(body.formId));
   if(!form)return json({ok:false,error:"The selected form is not in the current executable-form registry.",code:"FORM_NOT_REGISTERED"},404,headers);
-  const recordId=formTemplateDocumentId(form.id);
   const activeRows=await queryRows(env,token,"formTemplateAuthorisations","status","ACTIVE");
   const redundantRows=await queryRows(env,token,"formTemplateAuthorisations","status","REDUNDANT");
-  const previous=[...activeRows,...redundantRows].find(row=>row.id===recordId)||null;
+  const versions=[...activeRows,...redundantRows].filter(row=>String(row.formId||"")===form.id).sort((a,b)=>Number(b.version||0)-Number(a.version||0));
+  const previous=versions[0]||null;
+  const currentVersion=versions.find(row=>row.templateFingerprint===form.templateFingerprint)||null;
+  const recordId=formTemplateDocumentId(form.id,form.templateFingerprint);
   const now=new Date().toISOString();
 
   if(action==="REDUNDANT"){
-   if(!previous||previous.status!=="ACTIVE"||previous.templateFingerprint!==form.templateFingerprint)return json({ok:false,error:"Only the currently authorised form version can be marked redundant.",code:"FORM_VERSION_NOT_ACTIVE"},409,headers);
-   const retired={...previous,status:"REDUNDANT",redundantAt:now,redundantByUid:uid,updatedAt:now};
+   if(!currentVersion||currentVersion.status!=="ACTIVE")return json({ok:false,error:"Only the currently authorised form version can be marked redundant.",code:"FORM_VERSION_NOT_ACTIVE"},409,headers);
+   const retired={...currentVersion,status:"REDUNDANT",redundantAt:now,redundantByUid:uid,updatedAt:now};
    await write(env,token,"formTemplateAuthorisations",recordId,retired,false);
    await audit(env,token,{formId:form.id,formKey:form.formKey,action:"MARK_REDUNDANT",authorizationLabel:previous.authorizationLabel,templateFingerprint:previous.templateFingerprint,actorUid:uid,actorAuthority:authoriser.authorityRole,edUid:authoriser.edUid,delegationId:authoriser.delegationId||null});
    return json({ok:true,record:retired},200,headers);
@@ -134,7 +139,7 @@ export function createFormTemplateAuthorisationRouter(deps){
 
   if(action!=="AUTHORISE")return json({ok:false,error:"Unsupported form-template action.",code:"INVALID_FORM_TEMPLATE_ACTION"},400,headers);
   if(body.reviewConfirmed!==true||clean(body.templateFingerprint)!==form.templateFingerprint)return json({ok:false,error:"Review the current blank form and confirm its current template version before authorisation.",code:"FORM_REVIEW_CONFIRMATION_REQUIRED"},409,headers);
-  if(previous&&previous.templateFingerprint===form.templateFingerprint)return json({ok:false,error:previous.status==="REDUNDANT"?"This form version was already authorised and later marked redundant. Update the template before seeking a new authorisation.":"This exact form-template version has already passed authorisation.",code:"FORM_VERSION_ALREADY_PROCESSED"},409,headers);
+  if(currentVersion)return json({ok:false,error:currentVersion.status==="REDUNDANT"?"This form version was already authorised and later marked redundant. Update the template before seeking a new authorisation.":"This exact form-template version has already passed authorisation.",code:"FORM_VERSION_ALREADY_PROCESSED"},409,headers);
 
   const authorizationLabel="IRPA-AF-"+crypto.randomUUID().replace(/-/g,"").slice(0,20).toUpperCase();
   const record={
@@ -148,8 +153,9 @@ export function createFormTemplateAuthorisationRouter(deps){
    previousAuthorizationLabel:previous?.authorizationLabel||null,
    previousTemplateFingerprint:previous?.templateFingerprint||null
   };
-  await write(env,token,"formTemplateAuthorisations",recordId,record,!previous);
+  await write(env,token,"formTemplateAuthorisations",recordId,record,true);
   await audit(env,token,{formId:form.id,formKey:form.formKey,action:previous?"REAUTHORISE_UPDATED_TEMPLATE":"AUTHORISE",authorizationLabel,previousAuthorizationLabel:previous?.authorizationLabel||null,templateFingerprint:form.templateFingerprint,previousTemplateFingerprint:previous?.templateFingerprint||null,actorUid:uid,actorAuthority:authoriser.authorityRole,edUid:authoriser.edUid,delegated:authoriser.delegated,delegationId:authoriser.delegationId||null,workflowUrl:form.workflowUrl});
-  return json({ok:true,record},previous?200:201,headers);
+  if(previous?.status==="ACTIVE")await write(env,token,"formTemplateAuthorisations",previous.id,{...previous,status:"SUPERSEDED",supersededAt:now,supersededByLabel:authorizationLabel,updatedAt:now},false);
+  return json({ok:true,record},201,headers);
  };
 }
