@@ -49,3 +49,40 @@ test("shared standard does not change authorization, routing, data or workflow l
   assert.doesNotMatch(css, /firebase|firestore|localStorage|sessionStorage|onClick|onSubmit/i);
   assert.doesNotMatch(css, /display\s*:\s*none|visibility\s*:\s*hidden|pointer-events\s*:\s*none/i);
 });
+
+test("workspace pane collapse controls are mounted across the active portal workspace", () => {
+  assert.match(entry, /function WorkspacePaneCollapseControls\\(\\)/);
+  assert.match(entry, /<WorkspacePaneCollapseControls\\s*\\/>/);
+  assert.match(entry, /const PANE_SELECTOR = "\\.panel, \\.module-panel, \\.welcome-panel, section\\[aria-labelledby\\], section\\[aria-label\\]"/);
+  assert.match(entry, /data-active-portal-content/);
+  assert.match(entry, /querySelectorAll\\(PANE_SELECTOR\\)/);
+});
+
+test("pane discovery is incremental and does not rescan on every text mutation", () => {
+  assert.match(entry, /new MutationObserver/);
+  assert.match(entry, /childList: true, subtree: true/);
+  assert.doesNotMatch(entry, /characterData: true/);
+  assert.match(entry, /requestAnimationFrame\\(flushPendingPanes\\)/);
+  assert.match(entry, /pendingPanes/);
+});
+
+test("collapsed pane content is inert and controls retain accessible heading state", () => {
+  assert.match(entry, /child\\.inert = true/);
+  assert.match(entry, /child\\.inert = wasInert/);
+  assert.match(entry, /setAttribute\\("role", "heading"\\)/);
+  assert.match(entry, /setAttribute\\("aria-level", heading\\.level\\)/);
+  assert.match(entry, /setAttribute\\("aria-controls", pane\\.id\\)/);
+  assert.match(entry, /setAttribute\\("aria-expanded", String\\(!collapsed\\)\\)/);
+  assert.match(entry, /setAttribute\\("aria-hidden", String\\(!collapsed\\)\\)/);
+  assert.match(entry, /collapsed \\? "EXPAND" : "COLLAPSE"/);
+});
+
+test("collapsed pane headers remain high-contrast, wrapping and mobile-readable", () => {
+  assert.match(css, /\\.irpa-workspace-pane-collapsed > :not\\(\\.irpa-workspace-pane-collapse-bar\\)/);
+  assert.match(css, /\\.irpa-workspace-pane-collapse-title[\\s\\S]*?white-space:\\s*normal/);
+  assert.match(css, /overflow-wrap:\\s*anywhere/);
+  assert.match(css, /min-height:\\s*44px/);
+  assert.match(css, /color:\\s*#ffffff/i);
+  assert.match(css, /background:\\s*#123d2c/i);
+  assert.match(css, /@media\\s*\\(max-width:\\s*600px\\)/);
+});
