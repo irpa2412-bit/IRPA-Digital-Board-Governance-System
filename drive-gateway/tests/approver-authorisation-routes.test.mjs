@@ -139,3 +139,12 @@ test("Board Secretary cannot receive Finance approval eligibility from office al
  const response=await h.route(request("POST",{employeeUid:"bs-only",portal:"FINANCE",docTypes:["CASH_RECEIPT"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
  assert.equal(response.status,422);assert.equal((await json(response)).code,"DELEGATE_NOT_ELIGIBLE");
 });
+
+
+test("ED can delegate the dedicated form-template authorisation scope to a current eligible director",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const data=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
+ assert.ok(data.documentTypes.some(item=>item.value==="FORM_TEMPLATE_AUTHORISATION"&&item.portal==="DOCUMENTS"));
+ const response=await h.route(request("POST",{employeeUid:"dir-1",portal:"DOCUMENTS",docTypes:["FORM_TEMPLATE_AUTHORISATION"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ const result=await json(response);assert.equal(response.status,201);assert.deepEqual(result.record.docTypes,["FORM_TEMPLATE_AUTHORISATION"]);
+});
