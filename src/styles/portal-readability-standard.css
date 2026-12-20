@@ -354,8 +354,9 @@
   }
 }
 
+
 /* Independent workspace-pane collapse controls.
-   Collapsed panes retain the original title as a readable, high-contrast header. */
+   The original content becomes inert while collapsed; no content is removed from the DOM. */
 #root .app-shell .content-area .irpa-workspace-pane-collapse-bar {
   display: flex;
   align-items: center;
@@ -372,9 +373,12 @@
   box-shadow: none;
 }
 #root .app-shell .content-area .irpa-workspace-pane-collapse-title {
-  display: none;
   flex: 1 1 14rem;
   min-width: 0;
+  max-height: 0;
+  margin: 0;
+  overflow: hidden;
+  opacity: 0;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
   font-size: 15px;
@@ -409,11 +413,21 @@
   outline: 3px solid #d6a52c;
   outline-offset: 3px;
 }
+#root .app-shell .content-area .irpa-workspace-pane-collapsed {
+  overflow: hidden;
+}
 #root .app-shell .content-area .irpa-workspace-pane-collapsed > :not(.irpa-workspace-pane-collapse-bar) {
-  display: none !important;
+  height: 0 !important;
+  max-height: 0 !important;
+  min-height: 0 !important;
+  margin-block: 0 !important;
+  padding-block: 0 !important;
+  border-width: 0 !important;
+  overflow: hidden !important;
+  opacity: 0 !important;
 }
 #root .app-shell .content-area .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
-  display: flex !important;
+  display: flex;
   align-items: flex-start;
   justify-content: space-between;
   flex-wrap: wrap;
@@ -425,7 +439,8 @@
   box-shadow: 0 2px 8px rgba(9, 42, 27, 0.14);
 }
 #root .app-shell .content-area .irpa-workspace-pane-collapsed .irpa-workspace-pane-collapse-title {
-  display: block;
+  max-height: 24rem;
+  opacity: 1;
 }
 #root .app-shell .content-area .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle {
   border-color: #ffffff;
@@ -438,9 +453,7 @@
   border-color: #e8f3ed;
 }
 @media (max-width: 600px) {
-  #root .app-shell .content-area .irpa-workspace-pane-collapse-bar {
-    gap: 8px;
-  }
+  #root .app-shell .content-area .irpa-workspace-pane-collapse-bar { gap: 8px; }
   #root .app-shell .content-area .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -448,7 +461,7 @@
     padding: 10px;
   }
   #root .app-shell .content-area .irpa-workspace-pane-collapse-title {
-    flex: 1 1 12rem;
+    flex-basis: 12rem;
     font-size: 14px;
     line-height: 1.4;
   }
