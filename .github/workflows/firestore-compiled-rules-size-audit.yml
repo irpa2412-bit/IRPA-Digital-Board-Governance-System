@@ -117,26 +117,61 @@ jobs:
               curl --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${ruleset_name}" >/dev/null || true
               return 0
             fi
-            local cleanup_release=1 cleanup_ruleset=1
-            cleanup_probe() {
-              if [[ "${cleanup_release}" == "1" ]]; then
-                curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${release_name}" >/dev/null || echo "::error::Could not delete temporary staging release ${release_name}"
-              fi
-              if [[ "${cleanup_ruleset}" == "1" ]]; then
-                curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${ruleset_name}" >/dev/null || echo "::error::Could not delete temporary staging ruleset ${ruleset_name}"
-              fi
-            }
-            trap cleanup_probe RETURN
-            executable="$(curl --fail --silent --show-error -H "Authorization: Bearer ${token}" "${api}/${release_name}:getExecutable")"
-            printf '%s' "$(jq -r '.executable' <<< "${executable}")" | base64 --decode > "${RUNNER_TEMP}/${label}.executable.bin"
+            executable_response="$(curl --silent --show-error --write-out 
+          }
+          measure_source "main-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856"
+          measure_source "main-current" "${current_main}"
+          {
+            echo "## Isolated staging compile measurements"
+            echo "- Staging project: ${project}"
+            echo "- The default staging release cloud.firestore was not read or changed."
+            echo "- Each probe used a uniquely named temporary release and ruleset, then deleted both."
+          } >> "$GITHUB_STEP_SUMMARY"
+\\n%{http_code}' -H "Authorization: Bearer ${token}" "${api}/${release_name}:getExecutable")"
+            status="${executable_response##*
+          }
+          measure_source "main-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856"
+          measure_source "main-current" "${current_main}"
+          {
+            echo "## Isolated staging compile measurements"
+            echo "- Staging project: ${project}"
+            echo "- The default staging release cloud.firestore was not read or changed."
+            echo "- Each probe used a uniquely named temporary release and ruleset, then deleted both."
+          } >> "$GITHUB_STEP_SUMMARY"
+\\n'}"
+            body="${executable_response%
+          }
+          measure_source "main-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856"
+          measure_source "main-current" "${current_main}"
+          {
+            echo "## Isolated staging compile measurements"
+            echo "- Staging project: ${project}"
+            echo "- The default staging release cloud.firestore was not read or changed."
+            echo "- Each probe used a uniquely named temporary release and ruleset, then deleted both."
+          } >> "$GITHUB_STEP_SUMMARY"
+\\n'*}"
+            if [[ ! "${status}" =~ ^2[0-9][0-9]$ ]]; then
+              echo "### ${label}: executable read failed (HTTP ${status})"
+              jq -c '{message:(.error.message // .message // "No API message"),details:(.error.details // [])}' <<< "${body}" || true
+              curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${release_name}" >/dev/null || true
+              curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${ruleset_name}" >/dev/null || true
+              return 0
+            fi
+            printf '%s' "$(jq -r '.executable' <<< "${body}")" | base64 --decode > "${RUNNER_TEMP}/${label}.executable.bin"
             compiled_bytes="$(wc -c < "${RUNNER_TEMP}/${label}.executable.bin" | tr -d ' ')"
+            if ! curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${release_name}" >/dev/null; then
+              echo "::error::Could not delete temporary staging release ${release_name}"
+              exit 1
+            fi
+            if ! curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${ruleset_name}" >/dev/null; then
+              echo "::error::Could not delete temporary staging ruleset ${ruleset_name}"
+              exit 1
+            fi
             echo "### ${label} compiled-size result"
             echo "- Commit: ${commit}"
             echo "- Source UTF-8 bytes: ${source_bytes}"
             echo "- Compiled executable bytes: ${compiled_bytes}"
             echo "- Temporary release: ${release_name} (not cloud.firestore; deleted after measurement)"
-            trap - RETURN
-            cleanup_probe
           }
           measure_source "main-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856"
           measure_source "main-current" "${current_main}"
