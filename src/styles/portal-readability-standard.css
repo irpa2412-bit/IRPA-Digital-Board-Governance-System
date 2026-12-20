@@ -443,8 +443,9 @@
   opacity: 1;
 }
 #root .app-shell .content-area .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle {
-  border-color: #ffffff;
-  background: #ffffff;
+  border-color: #ffffff !important;
+  background: #ffffff !important;
+  background-color: #ffffff !important;
   color: #123d2c !important;
   -webkit-text-fill-color: #123d2c !important;
 }
