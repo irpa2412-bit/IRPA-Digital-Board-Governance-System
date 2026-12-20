@@ -42,7 +42,7 @@ jobs:
       - name: Authenticate with read-only production identity
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.FIREBASE_READONLY_AUDIT_SERVICE_ACCOUNT }}
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
           project_id: irpa-digital-board-governance
 
       - name: Read the published production executable and source (GET only)
