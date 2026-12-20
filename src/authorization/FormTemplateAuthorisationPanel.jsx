@@ -28,8 +28,8 @@ export default function FormTemplateAuthorisationPanel(){
  }
  useEffect(()=>{load();},[]);
  function openReview(){if(!selected)return;setPreviewedFingerprint("");setPreviewOpen(true);}
- async function authorise(){
-  if(!selected||previewedFingerprint!==selected.templateFingerprint)return;
+ async function authorise(fingerprint=previewedFingerprint){
+  if(!selected||fingerprint!==selected.templateFingerprint)return;
   setBusy(true);setError("");setMessage("");
   try{await api("POST",{action:"AUTHORISE",formId:selected.id,templateFingerprint:selected.templateFingerprint,reviewConfirmed:true});setPreviewOpen(false);setMessage("The reviewed blank form version is authorised for use. Its system label and workflow link are now available in the approved download.");await load();}
   catch(reason){setError(reason?.message||"The form could not be authorised.");}
@@ -71,7 +71,7 @@ export default function FormTemplateAuthorisationPanel(){
     <p><strong>Workflow link:</strong> <a href={selected.workflowUrl} target="_blank" rel="noreferrer">{selected.workflowUrl}</a></p>
     <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,2fr)",gap:0,borderTop:"1px solid #cbd5e1"}}>{selected.fields.map(field=><React.Fragment key={field.name}><strong style={{padding:9,background:"#f1f5f9",borderBottom:"1px solid #e2e8f0"}}>{field.label}{field.required?" *":""}</strong><div style={{padding:9,borderBottom:"1px solid #e2e8f0"}}>{field.options?.length?"Options: "+field.options.join(", "):field.type==="textarea"?"Blank multi-line field":field.type==="select"?"Blank selection":field.type==="date"?"Date field":field.type==="number"?"Numeric field":"Blank text field"} <span style={{color:"#64748b"}}>({fieldDescription(field)})</span></div></React.Fragment>)}</div>
     <p style={{marginTop:16}}>The approved download will carry a unique IRPA-AF system label and the workflow link above. Only this template version is authorised; an updated version must pass review again.</p>
-    <div style={{display:"flex",justifyContent:"flex-end",gap:8,flexWrap:"wrap"}}><button type="button" className="secondary-button" onClick={()=>setPreviewOpen(false)} disabled={busy}>Close review</button><button type="button" onClick={()=>{setPreviewedFingerprint(selected.templateFingerprint);setTimeout(authorise,0);}} disabled={busy||previewedFingerprint===selected.templateFingerprint}>{busy?"Authorising…":"Authorise reviewed form"}</button></div>
+    <div style={{display:"flex",justifyContent:"flex-end",gap:8,flexWrap:"wrap"}}><button type="button" className="secondary-button" onClick={()=>setPreviewOpen(false)} disabled={busy}>Close review</button><button type="button" onClick={()=>{setPreviewedFingerprint(selected.templateFingerprint);authorise(selected.templateFingerprint);}} disabled={busy||previewedFingerprint===selected.templateFingerprint}>{busy?"Authorising…":"Authorise reviewed form"}</button></div>
    </section>
   </div>}
  </section>;
