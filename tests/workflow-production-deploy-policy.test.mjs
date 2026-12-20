@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-
 const ROOT = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const readWorkflow = path => readFileSync(resolve(ROOT, path), "utf8");
 const productionDeployWorkflows = [
@@ -20,7 +19,6 @@ const productionDeployWorkflows = [
   ".github/workflows/cloudflare-interpreter-deploy.yml",
   ".github/workflows/cloudflare-livekit-secrets.yml"
 ];
-
 test("production Firebase data mutations and Functions deployments require explicit owner dispatch approval", () => {
   const source = readWorkflow(".github/workflows/firebase-deploy.yml");
   assert.match(source, /authorize_production_data_migration:[\s\S]*?default: "no"/);
@@ -36,9 +34,6 @@ test("production Firebase data mutations and Functions deployments require expli
   assert.doesNotMatch(source, /--only\\s+[^\\n]*functions:/);
   assert.match(source, /- name: Deploy Firebase Hosting independently/);
 });
-
-
-
 test("dedicated production Firestore workflow is the sole confirmed rules publisher", () => {
   const source = readWorkflow(".github/workflows/firestore-production-no-billing.yml");
   assert.match(source, /confirm_production_firestore_rules_deployment:[\s\S]*?type: string/);
@@ -51,12 +46,10 @@ test("dedicated production Firestore workflow is the sole confirmed rules publis
   assert.match(source, /--only firestore:indexes/);
   assert.doesNotMatch(source, /--only firestore:rules(?:,firestore:indexes)?/);
   assert.match(source, /environment: production/);
-
   const firebaseHosting = readWorkflow(".github/workflows/firebase-deploy.yml");
   assert.match(firebaseHosting, /--only hosting/);
   assert.doesNotMatch(firebaseHosting, /Deploy Firestore Rules and Indexes/);
   assert.doesNotMatch(firebaseHosting, /--only firestore(?:[: ,]|$)/);
-
   const crawlerDeploy = readWorkflow(".github/workflows/firebase-cli-deploy.yml");
   assert.doesNotMatch(crawlerDeploy, /Deploy Firestore/);
   assert.doesNotMatch(crawlerDeploy, /--only firestore(?:[: ,]|$)/);
@@ -64,29 +57,27 @@ test("dedicated production Firestore workflow is the sole confirmed rules publis
 });
 test("crawler Worker deployment retains its separate approval while Firestore publication is prohibited", () => {
   const source = readWorkflow(".github/workflows/firebase-cli-deploy.yml");
-  assert.match(source, /authorize_production_worker_deployment:[\\s\\S]*?default: "no"/);
+  const approvalStart = source.indexOf("      authorize_production_worker_deployment:");
+  const approvalEnd = source.indexOf("permissions:", approvalStart);
+  const approvalInput = source.slice(approvalStart, approvalEnd);
+  for (const required of ["type: choice", "options:", '- "no"', '- "yes"', 'default: "no"']) assert.ok(approvalInput.includes(required), "Worker approval input must contain " + required);
   assert.doesNotMatch(source, /confirm_production_firestore_rules_deployment/);
   assert.doesNotMatch(source, /Deploy Firestore Rules and Indexes/);
   assert.doesNotMatch(source, /Deploy Firestore only while crawler cutover is blocked/);
   assert.doesNotMatch(source, /--only firestore(?:[: ,]|$)/);
   const workerStart = source.indexOf("- name: Deploy grant crawler to Cloudflare Workers");
   assert.ok(workerStart >= 0, "the protected Worker deployment step must remain");
-  const workerEnd = source.indexOf("\\n      - name:", workerStart + 1);
-  const worker = source.slice(workerStart, workerEnd < 0 ? source.length : workerEnd);
-  assert.match(worker, /inputs\\.authorize_production_worker_deployment == 'yes'/);
+  assert.ok(source.includes("if: steps.cloudflare_gate.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.authorize_production_worker_deployment == 'yes'"));
   assert.ok(worker.includes("wrangler deploy --config cloudflare/grant-crawler/wrangler.toml"));
   assert.ok(worker.includes("wrangler --config cloudflare/grant-crawler/wrangler.toml secret put FIREBASE_SERVICE_ACCOUNT_JSON"));
   assert.ok(!source.includes("working-directory: cloudflare/grant-crawler"));
 });
-
 test("isolated staging Firestore rules publisher requires manual DEPLOY RULES confirmation", () => {
   const source = readWorkflow(".github/workflows/publish-staging-firestore-rules-only.yml");
   assert.match(source, /^\s{2}workflow_dispatch:/m);
   assert.doesNotMatch(source, /^\s{2}push:/m);
   assert.match(source, /inputs\.confirm_staging_firestore_rules_deployment == 'DEPLOY RULES'/);
 });
-
-
 test("staging Gateway E2E rules publisher requires exact manual DEPLOY RULES confirmation", () => {
   const source = readWorkflow(".github/workflows/staging-gateway-e2e.yml");
   assert.match(source, /confirm_staging_firestore_rules_deployment:[\s\S]*?default: "no"/);
@@ -95,7 +86,6 @@ test("staging Gateway E2E rules publisher requires exact manual DEPLOY RULES con
   const next = source.indexOf("\n      - name:", start + 1);
   assert.match(source.slice(start, next < 0 ? source.length : next), /github\.event_name == 'workflow_dispatch'.*inputs\.confirm_staging_firestore_rules_deployment == 'DEPLOY RULES'/);
 });
-
 test("LiveKit staging frontend rules publisher requires exact manual DEPLOY RULES confirmation", () => {
   const source = readWorkflow(".github/workflows/cloudflare-livekit-staging-frontend.yml");
   assert.match(source, /confirm_staging_firestore_rules_deployment:[\s\S]*?default: "no"/);
@@ -112,7 +102,6 @@ test("Firebase deployment workflow does not assert Cloudflare build identity", (
   assert.doesNotMatch(source, /CLOUDFLARE_LIVE_OK/);
   assert.doesNotMatch(source, /Verify live Cloudflare production frontend independently/);
 });
-
 test("production deployment workflows are not triggered by pull requests", () => {
   for (const path of productionDeployWorkflows) {
     const source = readWorkflow(path);
@@ -120,8 +109,6 @@ test("production deployment workflows are not triggered by pull requests", () =>
     assert.match(source, /environment:\s*(?:production|irpa-grant-crawler-production)/, path + " must retain its protected production environment");
   }
 });
-
-
 test("grant crawler PR deployment is restricted to the isolated staging Worker", () => {
   const source = readWorkflow(".github/workflows/grant-crawler-parallel-staging.yml");
   assert.match(source, /^\s{2}pull_request:/m);
@@ -132,7 +119,6 @@ test("grant crawler PR deployment is restricted to the isolated staging Worker",
   assert.match(source, /name = "irpa-grant-crawler-staging"/);
   assert.match(source, /config\.includes\(\x27irpa-google-drive-gateway\x27\)/, "staging config rejects the production gateway target");
 });
-
 test("gateway PR workflow runs local emulator tests; deployment is opt-in and staging-only", () => {
   const source = readWorkflow(".github/workflows/staging-gateway-e2e.yml");
   assert.match(source, /^\s{2}pull_request:/m);
@@ -141,7 +127,6 @@ test("gateway PR workflow runs local emulator tests; deployment is opt-in and st
   assert.match(source, /irpa-google-drive-gateway-staging/);
   assert.doesNotMatch(source, /environment:\s*production/);
 });
-
 test("production promotion pull-request gate explicitly remains non-deploying", () => {
   const source = readWorkflow(".github/workflows/production-promotion-gate.yml");
   assert.match(source, /^\s{2}pull_request:/m);
@@ -154,8 +139,6 @@ test("draft pull requests cannot create production-promotion proof tags", () => 
   assert.match(source, /gate-proof:\s*\n\s+if: github\.event\.pull_request\.draft == false/);
   assert.match(source, /git push origin "refs\/tags\/\$TAG_NAME"/);
 });
-
-
 test("production Gateway deployment requires SMTP_PASSWORD secret and configures the IRPA sender",()=>{
   const source=readWorkflow(".github/workflows/cloudflare-gateway-deploy.yml");
   assert.match(source,/smtpPasswordBindings = bindings\.filter\(b => b\.name === "SMTP_PASSWORD"\)/);
@@ -172,7 +155,6 @@ test("production Gateway deployment requires SMTP_PASSWORD secret and configures
   assert.match(source,/SMTP_FROM: "info@irpa\.or\.tz"/);
   assert.match(source,/deploy --keep-vars/);
 });
-
 test("quota incident disables non-essential scheduled Firestore consumers", () => {
   const crawler = readWorkflow("cloudflare/grant-crawler/wrangler.toml");
   assert.doesNotMatch(crawler, /^\s*\[triggers\]/m);
