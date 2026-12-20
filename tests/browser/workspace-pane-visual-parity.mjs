@@ -46,7 +46,7 @@ const PORTALS = [
 
 const NON_PANE_SAMPLE_SELECTORS = {
   "Board Members Registration": "form",
-  "Dashboard": [".quote4-activity-table", ".mobile-quote1-user"],
+  "Dashboard": [".quote4-activity-table", ".mobile-quote1-user", ".mobile-quote1-hero"],
   "Finance Portfolio": ".stat-card",
   "External Auditor Portal": ".stat-card",
   "Meetings": ".stat-card"
