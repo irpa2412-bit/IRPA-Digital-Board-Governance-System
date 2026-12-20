@@ -1,6 +1,6 @@
 # Design note — Department-owned fields and review pop-ups for staff application forms
 
-**Status:** DESIGN ONLY — not approved for implementation  
+**Status:** DESIGN ONLY — awaiting the owner's explicit chat approval before any code  
 **Prepared:** 20 December 2026  
 **Scope:** staff application workflows; no code, schema migration, Firestore rules change, or deployment is authorised by this note.
 
@@ -34,12 +34,12 @@ The current Employee Payments UI and Gateway workflow router identify these form
 | `TRAVEL_EXPENSE_CLAIM` | Travel / Expense Claim | amount, currency, period, expense category/date, receipt reference, justification, supporting reference | Travel/programme owner: trip/activity verification. Finance: eligible costs and reconciliation. |
 | `OTHER_EMPLOYEE_PAYMENT` | Other Employee Payment | amount, currency, period, payment category, payee/beneficiary, justification, supporting reference | HR/owning department: entitlement and basis. Finance: payment and ledger verification. |
 | `LEAVE_APPLICATION` | Staff Leave Application | leave category, leave start/end dates, working days, handover officer/notes, justification, supporting reference | HR: leave balance, eligibility and policy verification. Supervisor/department: handover and operational coverage. |
-| `SPECIAL_LEAVE_FORM` | Special Leave Form (display alias) | special leave category, date range, working days, handover officer/notes, justification and supporting reference | HR: eligibility and policy; supervisor/department: coverage. It currently maps to `LEAVE_APPLICATION` workflow type in the template registry; confirm whether this is a distinct workflow type before implementation. |
+| `SPECIAL_LEAVE_FORM` | Special Leave Form (display alias) | special leave category, date range, working days, handover officer/notes, justification and supporting reference | HR: eligibility and policy; supervisor/department: coverage. It maps to `LEAVE_APPLICATION`; Gateway FORM_TYPES and EmployeePayments contain no separate Special Leave workflow key. It remains a display/template alias only. |
 | `LEAVE_EXTENSION_REQUEST` | Leave Extension Request | leave category, revised date range, working days, handover, original leave reference, justification | HR: revised balance/eligibility; supervisor: coverage. |
 | `LEAVE_CANCELLATION_REQUEST` | Leave Cancellation Request | original leave reference, cancellation reason/justification and supporting reference | HR: balance restoration; supervisor: operational coverage. |
 | `RETURN_FROM_LEAVE_NOTICE` | Return from Leave / Resumption Notice | original leave reference, actual return date, supporting reference | HR: return-to-duty register and payroll/attendance reconciliation where required. |
 
-The list above is a source-derived starting inventory, not an assertion that every optional field is currently persisted identically. The current UI's `empty` form state contains additional keys; the current Gateway router validates form-type-specific payloads and stores requests/configuration in Firestore. Field-by-field payload parity must be established before implementation.
+The list is source-derived. Applicants may enter business/application information only; every technical or confidential value is department-owned. Legacy UI fields do not grant applicant write authority; the Gateway must reject department-owned values in applicant payloads.
 
 ### 2.2 Current storage and processing path
 
@@ -48,7 +48,7 @@ Observed implementation path:
 1. Applicant-facing UI: `src/pages/EmployeePayments.jsx`. It presents staff forms, calls the Gateway, loads the applicant's requests and the per-form workflow configuration, and displays request status.
 2. Gateway route: `drive-gateway/src/staffFormWorkflowRouter.mjs`, under `/api/staff-form-workflow`. It authenticates Firebase identity, requires a selected access-authority session, resolves the active Employee Register profile/current appointment, configures sequential approval stages, and handles request submission/transitions.
 3. Workflow configuration is persisted in Firestore collection `staffFormWorkflowConfigs`, keyed by form type.
-4. Staff requests are persisted by the Gateway in its staff-form request collection (confirm exact collection constant in the remainder of the router before implementation; do not infer the collection name from UI state).
+4. Staff requests are persisted in the existing `staffFormWorkflowRequests` collection, confirmed by the Gateway E2E fixture.
 5. Immutable workflow audit events are written by `auditEvent` to `staffFormWorkflowAudit`.
 6. The UI obtains the request list through `GET /api/staff-form-workflow/requests`; applicant/assigned-reviewer views are derived from returned rows and assignment fields.
 
@@ -69,12 +69,12 @@ Proposed declarative configuration (stored alongside existing workflow configura
     "programmeActivity": { "owner": "APPLICANT", "stage": "INITIATION", "visibility": ["APPLICANT", "ASSIGNED_REVIEWERS", "ED_OFFICE"] },
     "justification": { "owner": "APPLICANT", "stage": "INITIATION", "visibility": ["APPLICANT", "ASSIGNED_REVIEWERS", "ED_OFFICE"] },
     "supportingReference": { "owner": "APPLICANT", "stage": "INITIATION", "visibility": ["APPLICANT", "ASSIGNED_REVIEWERS", "ED_OFFICE"] },
-    "budgetLine": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "visibility": ["APPLICANT_REDACTED", "FINANCE", "ED_OFFICE"] },
-    "fundingSource": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "visibility": ["APPLICANT_REDACTED", "FINANCE", "ED_OFFICE"] },
-    "availableBalance": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "visibility": ["APPLICANT_REDACTED", "FINANCE", "ED_OFFICE"] },
-    "existingCommitments": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "visibility": ["APPLICANT_REDACTED", "FINANCE", "ED_OFFICE"] },
-    "ledgerReference": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "visibility": ["APPLICANT_REDACTED", "FINANCE", "ED_OFFICE"] },
-    "verificationNotes": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "visibility": ["FINANCE", "ED_OFFICE"] }
+    "budgetLine": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "applicantVisibility": "LOCKED_TO_COMPLETE" },
+    "fundingSource": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "applicantVisibility": "LOCKED_TO_COMPLETE" },
+    "availableBalance": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "applicantVisibility": "STATUS_ONLY" },
+    "existingCommitments": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "applicantVisibility": "STATUS_ONLY" },
+    "ledgerReference": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "applicantVisibility": "STATUS_ONLY" },
+    "verificationNotes": { "owner": "FINANCE", "stage": "FINANCE_VERIFICATION", "applicantVisibility": "READ_ONLY", "feedback": true }
   },
   "departmentAssignments": [
     { "departmentId": "finance", "stage": "FINANCE_VERIFICATION", "required": true, "assigneeMode": "ACTIVE_APPOINTMENT_OR_DELEGATE" }
@@ -178,16 +178,47 @@ The audit record is append-only. Corrections create a new event; no history row 
 - Rollback must not require a Firestore rules publication or migration.
 - Re-enable only after owner approval, compatibility checks and evidence from emulator/staging.
 
-## 11. Owner decisions required before implementation
+## 11. DECISIONS APPLIED — source and configuration path
 
-The binding constraints above are fixed. The following details require owner confirmation before code:
+This section supersedes every earlier provisional option, question, or conflicting applicant-visibility statement in Sections 2–10. No owner questions remain.
 
-1. Applicant visibility for budget line, funding source, available balance and existing commitments: fully hidden, masked, or status-only.
-2. Whether Finance verification notes remain ED/Finance-only or a separate sanitised explanation is shown to the applicant.
-3. Which directorates own technical fields for each non-financial staff form, and whether multiple departments may be sequential owners.
-4. Whether Special Leave is only a display alias of `LEAVE_APPLICATION` or a distinct workflow type and configuration.
-5. Exact HR/Finance stage order for Emergency Loan and Special Loan, preserving ED Office final decision.
-6. Whether programme/activity selection is purely applicant-provided or requires a department-controlled classification field.
-7. The authoritative source for department assignment and alternates (Employee Register appointments, Administrative Profiles, or an approved department ownership register).
+1. **Special Leave:** display/template alias of LEAVE_APPLICATION, not a separate workflow type. Gateway FORM_TYPES and EmployeePayments contain LEAVE_APPLICATION and no separate Special Leave workflow key. The template alias maps to LEAVE_APPLICATION. Change only alias display metadata; never create a second request/workflow.
+2. **Emergency Loan and Special Loan:** HR employment/eligibility → Finance balance, commitments, ledger and verified recovery schedule → configured approver/ED Office. HR-first is the default applied where no explicit order exists; stage arrays are configurable, but applicants cannot reorder or skip.
+3. **Department assignment:** current Employee Register appointments/effective dates are authoritative. Administrative Profiles is used only for ED delegation. Change ownership through versioned form-to-directorate configuration and Employee Register appointments.
+4. **Feedback transparency:** all feedback is read-only visible to the applicant on their own application. Finance verification notes are feedback, not restricted figures. Visibility modes are EDITABLE, LOCKED_TO_COMPLETE, READ_ONLY and HIDDEN_UNTIL_APPROVAL; feedback defaults READ_ONLY and cannot be hidden or applicant-edited/deleted. Available balance, existing commitments and ledger reference are STATUS_ONLY: applicant sees “Finance check: pending/completed”, never raw values.
+5. **Technical ownership:** responsible directorate/unit owns technical fields for the activity, determined from the Employee Register directorate and current appointment structure. Multiple departments may be sequential owners. The versioned per-form mapping is the configuration path.
+6. **Programme/activity:** applicant enters the programme/activity label. Finance classifies the budget line separately. Any additional technical verification is department-owned.
 
-No code or Firestore rules changes should begin until the owner approves this design and resolves the owner-decision items above.
+## 12. Per-form department ownership and stage map
+
+| Form | Technical owner / stage | Finance owner / stage | HR owner / stage | Route |
+|---|---|---|---|---|
+| Funds Availability Confirmation | None by default; applicant supplies programme/activity. | Budget line, funding source, balance, commitments, ledger and verification notes. | None by default. | Finance → ED Office/valid delegate. |
+| Emergency Loan Request | HR employment/eligibility. | Affordability, balance, commitments, ledger and verified recovery schedule/monthly recovery. | First stage. | HR → Finance → approver/ED Office. |
+| Special Loan Request | HR employment/eligibility. | Affordability, balance, commitments, ledger and verified recovery schedule. | First stage. | HR → Finance → approver/ED Office. |
+| Salary / Payroll Payment | HR employment, payroll period and entitlement. | Payroll computation and ledger/payment checks. | First stage. | HR → Finance → approver/ED Office. |
+| Salary Advance Request | HR eligibility/policy. | Affordability and verified recovery schedule. | First stage. | HR → Finance → approver/ED Office. |
+| Allowance Request | Requesting directorate owns duty/activity/entitlement facts. | Rate, budget and payment verification. | Eligibility where required. | Technical owner → HR if required → Finance → approver. |
+| Per Diem Request | Travel/programme directorate owns itinerary/duty verification. | Applicable rate and calculation. | Eligibility where required. | Travel owner → HR if required → Finance → approver. |
+| Reimbursement Request | Requesting directorate owns business purpose/activity. | Receipt, policy, tax, ledger and amount checks. | None by default. | Technical owner → Finance → approver. |
+| Travel Expense Claim | Travel/programme directorate owns trip/activity verification. | Eligible costs and reconciliation. | None by default. | Travel owner → Finance → approver. |
+| Other Employee Payment | HR/requesting directorate owns entitlement and basis. | Payment, budget and ledger verification. | HR where entitlement applies. | HR/technical owner → Finance → approver. |
+| Staff Leave / Special Leave alias | Supervisor/current directorate owns handover and coverage. | None. | Leave balance, eligibility and policy. | Supervisor/directorate → HR → approver. |
+| Leave Extension Request | Supervisor/directorate owns coverage. | None. | Revised balance and eligibility. | Supervisor/directorate → HR → approver. |
+| Leave Cancellation Request | Supervisor/directorate owns coverage impact. | None. | Balance restoration/register update. | Supervisor/directorate → HR → approver. |
+| Return from Leave Notice | Supervisor/directorate confirms resumption where configured. | None. | Return-to-duty and attendance/payroll reconciliation. | Supervisor if required → HR. |
+
+The form-to-directorate map is configuration data resolved against current Employee Register appointments, not applicant-selected free text. Multiple technical owners create distinct ordered stages. No applicant can select, skip or reorder a stage.
+
+## 13. Implementation plan — scoped PRs in order
+
+1. Schema/compatibility contract: versioned per-form field/stage config and pure validation/route helpers; no UI, no rules, default OFF.
+2. Gateway enforcement: field-owner/stage checks, Employee Register assignment, read filtering, self-completion block and immutable audit in existing collections; unconfigured forms retain legacy processing.
+3. Funds Availability: six-field applicant allowlist, Finance completion, status-only figures and visible Finance notes.
+4. Emergency/Special Loan: HR → Finance → approver with verified repayment schedule.
+5. Remaining staff forms: technical directorate, HR and Finance ownership from the matrix.
+6. Department pop-up: applicant section read-only, owned fields editable, required-field gate, prefill/override reason, save/return/pass.
+7. Applicant UI: route banner, locked labels, Feedback and decisions panel, unmissable return notice and applicant-only submit validation.
+8. Emulator E2E/release gate: acceptance tests, in-flight compatibility, rollback and unchanged firestore.rules; feature remains OFF pending release approval.
+
+No code for this workstream may begin until the owner types **approved** in this chat. This design note does not authorise merge, deployment, feature enablement or Firestore publication.
