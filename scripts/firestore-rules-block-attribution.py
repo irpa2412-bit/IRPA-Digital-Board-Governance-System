@@ -47,8 +47,10 @@ def main():
     matches = []
     for m in re.finditer(r"(?m)^  match\s+([^\s{]+)", source):
         start = m.start()
-        opening = source.find("{", m.end())
-        if opening < 0: raise ValueError("Match block has no opening brace: " + m.group(1))
+        line_end = source.find("\n", m.end())
+        if line_end < 0: line_end = len(source)
+        opening = source.rfind("{", m.start(), line_end)
+        if opening < m.end(): raise ValueError("Match block has no same-line opening brace: " + m.group(1))
         end = block_end(source, opening)
         matches.append((len(source[start:end].encode("utf-8")), m.group(1), start, end))
     if not matches: raise SystemExit("No direct child match blocks found")
