@@ -52,7 +52,9 @@ test("trial and actual environment controls remain explicit and fail closed", ()
   assert.match(gate, /const ENVIRONMENTS=\[\["TRIAL"/);
   assert.match(gate, /getActualDataAccessStatus\(\)/);
   assert.match(gate, /Fail closed: a missing\/unavailable gate status never enables actual-data entry/);
-  assert.match(gate, /environment==="ACTUAL"&&!actualOnly&&!actualDataAccessOpen/);
+  assert.ok(gate.includes('environment==="ACTUAL"&&!actualOnly&&!actualDataAccessOpen'));
+  assert.ok(gate.includes('if(environment==="ACTUAL"&&!actualOnly&&!actualDataAccessOpen)return;'));
+  assert.ok(gate.includes('const ACTUAL_ONLY_TYPES=new Set(["system"]); '.trim()));
   assert.match(gate, /if\\(environment==="ACTUAL"&&!actualOnly&&!actualDataAccessOpen\\)return/);
   assert.match(gate, /const ACTUAL_ONLY_TYPES=new Set\\(\\["system"\\]\\)/);
 });
