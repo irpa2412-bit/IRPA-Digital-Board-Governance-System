@@ -51,38 +51,46 @@ test("shared standard does not change authorization, routing, data or workflow l
 });
 
 test("workspace pane collapse controls are mounted across the active portal workspace", () => {
-  assert.match(entry, /function WorkspacePaneCollapseControls\\(\\)/);
-  assert.match(entry, /<WorkspacePaneCollapseControls\\s*\\/>/);
-  assert.match(entry, /const PANE_SELECTOR = "\\.panel, \\.module-panel, \\.welcome-panel, section\\[aria-labelledby\\], section\\[aria-label\\]"/);
-  assert.match(entry, /data-active-portal-content/);
-  assert.match(entry, /querySelectorAll\\(PANE_SELECTOR\\)/);
+  for (const fragment of [
+    "function WorkspacePaneCollapseControls()",
+    "<WorkspacePaneCollapseControls/>",
+    'const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel, section[aria-labelledby], section[aria-label]"',
+    "data-active-portal-content",
+    "querySelectorAll(PANE_SELECTOR)"
+  ]) assert.ok(entry.includes(fragment), "Missing pane integration marker: " + fragment);
 });
 
 test("pane discovery is incremental and does not rescan on every text mutation", () => {
-  assert.match(entry, /new MutationObserver/);
-  assert.match(entry, /childList: true, subtree: true/);
-  assert.doesNotMatch(entry, /characterData: true/);
-  assert.match(entry, /requestAnimationFrame\\(flushPendingPanes\\)/);
-  assert.match(entry, /pendingPanes/);
+  for (const fragment of [
+    "new MutationObserver",
+    "childList: true, subtree: true",
+    "requestAnimationFrame(flushPendingPanes)",
+    "pendingPanes"
+  ]) assert.ok(entry.includes(fragment), "Missing incremental-scan marker: " + fragment);
+  assert.ok(!entry.includes("characterData: true"), "Pane discovery must not rescan on text-node mutations.");
 });
 
 test("collapsed pane content is inert and controls retain accessible heading state", () => {
-  assert.match(entry, /child\\.inert = true/);
-  assert.match(entry, /child\\.inert = wasInert/);
-  assert.match(entry, /setAttribute\\("role", "heading"\\)/);
-  assert.match(entry, /setAttribute\\("aria-level", heading\\.level\\)/);
-  assert.match(entry, /setAttribute\\("aria-controls", pane\\.id\\)/);
-  assert.match(entry, /setAttribute\\("aria-expanded", String\\(!collapsed\\)\\)/);
-  assert.match(entry, /setAttribute\\("aria-hidden", String\\(!collapsed\\)\\)/);
-  assert.match(entry, /collapsed \\? "EXPAND" : "COLLAPSE"/);
+  for (const fragment of [
+    "child.inert = true",
+    "child.inert = wasInert",
+    'setAttribute("role", "heading")',
+    'setAttribute("aria-level", heading.level)',
+    'setAttribute("aria-controls", pane.id)',
+    'setAttribute("aria-expanded", String(!collapsed))',
+    'setAttribute("aria-hidden", String(!collapsed))',
+    'collapsed ? "EXPAND" : "COLLAPSE"'
+  ]) assert.ok(entry.includes(fragment), "Missing accessible collapse marker: " + fragment);
 });
 
 test("collapsed pane headers remain high-contrast, wrapping and mobile-readable", () => {
-  assert.match(css, /\\.irpa-workspace-pane-collapsed > :not\\(\\.irpa-workspace-pane-collapse-bar\\)/);
-  assert.match(css, /\\.irpa-workspace-pane-collapse-title[\\s\\S]*?white-space:\\s*normal/);
-  assert.match(css, /overflow-wrap:\\s*anywhere/);
-  assert.match(css, /min-height:\\s*44px/);
-  assert.match(css, /color:\\s*#ffffff/i);
-  assert.match(css, /background:\\s*#123d2c/i);
-  assert.match(css, /@media\\s*\\(max-width:\\s*600px\\)/);
+  for (const fragment of [
+    ".irpa-workspace-pane-collapsed > :not(.irpa-workspace-pane-collapse-bar)",
+    "white-space: normal",
+    "overflow-wrap: anywhere",
+    "min-height: 44px",
+    "color: #ffffff",
+    "background: #123d2c",
+    "@media (max-width: 600px)"
+  ]) assert.ok(css.includes(fragment), "Missing pane readability style: " + fragment);
 });
