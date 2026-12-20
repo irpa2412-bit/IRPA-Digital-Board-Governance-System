@@ -103,6 +103,8 @@ export function formTemplateFingerprintPayload(form) {
   });
 }
 
-export function formTemplateDocumentId(formId) {
-  return "FORM-" + String(formId || "").toUpperCase().replace(/[^A-Z0-9_-]/g,"-").slice(0,110);
+export function formTemplateDocumentId(formId, templateFingerprint="") {
+  const key=String(formId || "").toUpperCase().replace(/[^A-Z0-9_-]/g,"-").slice(0,90);
+  const version=String(templateFingerprint||"").slice(0,24).toUpperCase();
+  return "FORM-" + key + (version?"-"+version:"");
 }
