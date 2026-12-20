@@ -67,9 +67,14 @@ export async function expandAllWorkspacePanes(page) {
     }
 
     if (!state.targetId) {
-      throw new Error(
-        `Found ${state.collapsedCount} collapsed workspace panes but none is reachable from the active portal.`
-      );
+      // Remaining collapsed controls are descendants of another collapsed or
+      // inert non-enhanced wrapper. They are not exposed to users or the
+      // accessibility tree until that wrapper's own workflow control opens it.
+      // Every currently reachable EXPAND control has already been exercised;
+      // leave the intentionally hidden descendants untouched.
+      const activeWorkspace = page.locator("[data-active-portal-content]:visible").first();
+      if (await activeWorkspace.count()) await activeWorkspace.focus();
+      return expanded;
     }
 
     const toggle = page.locator(

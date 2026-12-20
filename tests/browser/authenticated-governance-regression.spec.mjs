@@ -59,6 +59,16 @@ async function navigateModule(page, viewportName, module) {
       await expect(entryGate).toHaveCount(0);
     }
   }
+  // A portal selection from the mobile Portals/Navigation sheet can leave the
+  // sheet mounted for one render cycle. Close it explicitly before clicking
+  // workspace EXPAND controls, which must not be covered by the navigation UI.
+  if (viewportName === "mobile") {
+    const mobileDialog = page.getByRole("dialog", { name: "Mobile navigation" });
+    if (await mobileDialog.isVisible()) {
+      await mobileDialog.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(mobileDialog).toBeHidden();
+    }
+  }
   await expandAllWorkspacePanes(page);
 }
 
@@ -637,6 +647,9 @@ test("Policies and Strategic Plans portal uses its actual legacy controlled-uplo
   }
   const form=page.locator(".policies-strategic-plan-portal form");
   await expect(form.getByRole("heading",{name:"Upload a Policy or Strategic Plan"})).toBeVisible();
+  // Opening Upload Document mounts a new nested form pane after the portal's
+  // initial expansion pass. Expand that new pane before interacting with it.
+  await expandAllWorkspacePanes(page);
   await form.locator("#irpa-policy-kind").selectOption("Strategic Plan");
   await form.locator("#irpa-policy-title").selectOption("IRPA Strategic Plan");
   await form.locator("#irpa-policy-file").setInputFiles({
