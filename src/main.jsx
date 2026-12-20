@@ -66,7 +66,7 @@ class AppBootBoundary extends Component{
         </section>
       </main>;
     }
-    return <>{this.props.children}<SigningDiagnostic/></>;
+    return <>{this.props.children}{principlesRoute?null:<SigningDiagnostic/>}</>;
   }
 }
 
