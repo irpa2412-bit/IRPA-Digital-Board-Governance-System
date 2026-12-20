@@ -34,6 +34,8 @@ jobs:
         run: npm ci
       - name: Install Gateway runtime dependencies
         run: npm ci --prefix drive-gateway
+      - name: Use Workers runtime supporting the configured compatibility date
+        run: npm install --prefix drive-gateway --no-save --no-package-lock miniflare@5.20261216.0
       - name: Verify document issuance module syntax
         run: node --check drive-gateway/src/index.js && node --check drive-gateway/tests/e2e-local.mjs
       - name: Run document issuance transaction and QR unit tests
