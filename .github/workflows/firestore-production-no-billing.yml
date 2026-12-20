@@ -64,10 +64,37 @@ jobs:
           access_token="$(gcloud auth print-access-token)"
           api="https://firebaserules.googleapis.com/v1"
           release_name="projects/irpa-digital-board-governance/releases/cloud.firestore"
-          current_release="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" "$api/$release_name")"
+
+          # Capture HTTP error bodies for every Rules API request in this publish step.
+          rules_api_request() {
+            local method="$1"
+            local url="$2"
+            local payload_file="${3:-}"
+            local response status body
+            if [[ -n "$payload_file" ]]; then
+              if ! response="$(curl --silent --show-error --write-out '__HTTP_STATUS__%{http_code}' -X "$method" -H "Authorization: Bearer $access_token" -H "Content-Type: application/json" --data-binary "@$payload_file" "$url")"; then
+                echo "::error::Rules API $method transport failure for $url; response body: ${response:-<empty>}." >&2
+                return 1
+              fi
+            else
+              if ! response="$(curl --silent --show-error --write-out '__HTTP_STATUS__%{http_code}' -X "$method" -H "Authorization: Bearer $access_token" "$url")"; then
+                echo "::error::Rules API $method transport failure for $url; response body: ${response:-<empty>}." >&2
+                return 1
+              fi
+            fi
+            status="${response##*__HTTP_STATUS__}"
+            body="${response%__HTTP_STATUS__*}"
+            if [[ ! "$status" =~ ^2[0-9][0-9]$ ]]; then
+              echo "::error::Rules API $method failed with HTTP $status for $url; response body: $body" >&2
+              return 1
+            fi
+            printf '%s' "$body"
+          }
+
+          current_release="$(rules_api_request GET "$api/$release_name")"
           previous_ruleset="$(jq -r '.rulesetName // empty' <<< "$current_release")"
           if [[ -z "$previous_ruleset" ]]; then
-            echo "::error::Existing Firestore release $release_name has no rulesetName; refusing to publish without a rollback baseline."
+            echo "::error::Existing Firestore release $release_name has no rulesetName; response body: $current_release. Refusing to publish without a rollback baseline."
             exit 1
           fi
           # Persist the rollback baseline before creating or publishing the candidate ruleset.
@@ -77,27 +104,19 @@ jobs:
           # Keep the large rules document out of the process argument list.
           # Passing the JSON body as a shell argument can exceed Linux ARG_MAX.
           ruleset_payload_file="$RUNNER_TEMP/firestore-ruleset-payload.json"
-          jq -n --rawfile rules firestore.rules \
-            '{source:{files:[{name:"firestore.rules",content:$rules}]}}' > "$ruleset_payload_file"
-          new_ruleset="$(curl --fail --silent --show-error -X POST \
-            -H "Authorization: Bearer $access_token" \
-            -H "Content-Type: application/json" \
-            --data-binary "@$ruleset_payload_file" "$api/projects/irpa-digital-board-governance/rulesets")"
+          jq -n --rawfile rules firestore.rules '{source:{files:[{name:"firestore.rules",content:$rules}]}}' > "$ruleset_payload_file"
+          new_ruleset="$(rules_api_request POST "$api/projects/irpa-digital-board-governance/rulesets" "$ruleset_payload_file")"
           ruleset_name="$(jq -r '.name // empty' <<< "$new_ruleset")"
-          test -n "$ruleset_name"
-
-          patch_payload="$(jq -n --arg name "$release_name" --arg ruleset "$ruleset_name" \
-            '{release:{name:$name,rulesetName:$ruleset},updateMask:"rulesetName"}')"
-          if ! patch_response="$(curl --fail-with-body --silent --show-error -X PATCH \
-            -H "Authorization: Bearer $access_token" \
-            -H "Content-Type: application/json" \
-            --data "$patch_payload" "$api/$release_name?updateMask=rulesetName")"; then
-            echo "::error::PATCH failed for existing Firestore release $release_name. Inspect the API response above; no retry was attempted."
+          if [[ -z "$ruleset_name" ]]; then
+            echo "::error::Rules API ruleset creation response did not contain name; response body: $new_ruleset"
             exit 1
           fi
-          if ! jq -e --arg name "$release_name" --arg ruleset "$ruleset_name" \
-            '.name == $name and .rulesetName == $ruleset' <<< "$patch_response" >/dev/null; then
-            echo "::error::PATCH response did not confirm that $release_name points to $ruleset_name."
+
+          patch_payload_file="$RUNNER_TEMP/firestore-release-patch.json"
+          jq -n --arg name "$release_name" --arg ruleset "$ruleset_name" '{release:{name:$name,rulesetName:$ruleset},updateMask:"rulesetName"}' > "$patch_payload_file"
+          patch_response="$(rules_api_request PATCH "$api/$release_name" "$patch_payload_file")"
+          if ! jq -e --arg name "$release_name" --arg ruleset "$ruleset_name" '.name == $name and .rulesetName == $ruleset' <<< "$patch_response" >/dev/null; then
+            echo "::error::PATCH response did not confirm that $release_name points to $ruleset_name; response body: $patch_response"
             exit 1
           fi
 
