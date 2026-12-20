@@ -91,8 +91,8 @@ jobs:
           if ! patch_response="$(curl --fail-with-body --silent --show-error -X PATCH \
             -H "Authorization: Bearer $access_token" \
             -H "Content-Type: application/json" \
-            --data "$patch_payload" "$api/$release_name?updateMask=rulesetName")"; then
-            echo "::error::PATCH failed for existing Firestore release $release_name. Inspect the API response above; no retry was attempted."
+            --data "$patch_payload" "$api/$release_name")"; then
+            echo "::error::PATCH failed for existing Firestore release $release_name. Rules API response: $patch_response. No retry was attempted."
             exit 1
           fi
           if ! jq -e --arg name "$release_name" --arg ruleset "$ruleset_name" \
