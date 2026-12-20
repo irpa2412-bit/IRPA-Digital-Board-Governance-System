@@ -13,13 +13,17 @@ test("personnel archive stages have a bounded default timeout and emit pending/c
 
 test("personnel archive timeout identifies the exact stage and prevents subsequent stages",async()=>{
  const evidence=[];let nextStageCalled=false;
- await assert.rejects(
-  runPersonnelArchiveStage("DRIVE_FILE_UPLOAD",()=>new Promise(resolve=>setTimeout(()=>resolve("late"),40)),{timeoutMs:5,onStage:item=>evidence.push(item)}),
-  error=>error.code==="PERSONNEL_ARCHIVE_STAGE_TIMEOUT"&&error.stage==="DRIVE_FILE_UPLOAD"&&error.timeoutMs===5&&/refresh the archive before retrying/.test(error.message)
- );
+ try{
+  await runPersonnelArchiveStage("DRIVE_FILE_UPLOAD",()=>new Promise(resolve=>setTimeout(()=>resolve("late"),40)),{timeoutMs:5,onStage:item=>evidence.push(item)});
+  await runPersonnelArchiveStage("DOCUMENT_REGISTER_WRITE",async()=>{nextStageCalled=true;},{timeoutMs:5});
+ }catch(error){
+  assert.equal(error.code,"PERSONNEL_ARCHIVE_STAGE_TIMEOUT");
+  assert.equal(error.stage,"DRIVE_FILE_UPLOAD");
+  assert.equal(error.timeoutMs,5);
+  assert.match(error.message,/refresh the archive before retrying/);
+ }
  assert.deepEqual(evidence.map(item=>item.status),["PENDING","TIMED_OUT"]);
  assert.equal(evidence.at(-1).stage,"DRIVE_FILE_UPLOAD");
- try{await runPersonnelArchiveStage("DOCUMENT_REGISTER_WRITE",async()=>{nextStageCalled=true;},{timeoutMs:5});}catch{}
  assert.equal(nextStageCalled,false,"a timed-out stage must not advance to the next archive stage");
 });
 
