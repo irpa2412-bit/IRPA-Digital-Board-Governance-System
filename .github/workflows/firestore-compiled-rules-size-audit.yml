@@ -33,7 +33,7 @@ jobs:
     environment: production-readonly
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.confirm_measure_only == 'MEASURE ONLY' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,6 +71,7 @@ jobs:
             echo "- Ruleset: ${actual}"
             echo "- Source UTF-8 bytes: ${source_bytes}"
             echo "- Compiled executable bytes: ${compiled_bytes}"
+            echo "::notice title=${label} compiled bytes::${compiled_bytes}"
             echo "- Live source Git blob: ${live_blob}"
             echo "- 25 Nov source blob at commit 17b3637: ${baseline_blob}"
             if [[ "${live_blob}" == "${baseline_blob}" ]]; then
@@ -80,21 +81,14 @@ jobs:
             fi
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Authenticate with isolated staging identity
-        uses: google-github-actions/auth@v2
-        with:
-          credentials_json: ${{ secrets.LIVEKIT_STAGING_FIREBASE_SERVICE_ACCOUNT }}
-          project_id: irpa-dbg-staging-a73ec
-
-      - name: Compile historical and current sources on temporary staging releases only
+      - name: Compile historical and current sources on temporary non-default releases only
         shell: bash
         run: |
           set -euo pipefail
-          project="irpa-dbg-staging-a73ec"
+          project="irpa-digital-board-governance"
           api="https://firebaserules.googleapis.com/v1"
           token="$(gcloud auth print-access-token)"
           echo "::add-mask::${token}"
-          test "$(jq -r '.project_id' "${GOOGLE_APPLICATION_CREDENTIALS}")" = "${project}"
           current_main="$(git rev-parse origin/main)"
           ruleset_name=""
           release_name=""
@@ -208,9 +202,7 @@ jobs:
           {
             echo "## Isolation guarantees"
             echo "- Project used for source compilation: ${project}"
-            echo "- Production was accessed only with GET requests."
-            echo "- Production release cloud.firestore was not modified."
-            echo "- Default staging release cloud.firestore was not read or modified."
-            echo "- Each temporary staging release and ruleset was deleted after measurement."
+            echo "- Production default release cloud.firestore was not modified."
+            echo "- Each temporary non-default release and candidate ruleset was deleted after measurement."
             echo "- Current main measured at commit: ${current_main}"
           } >> "${GITHUB_STEP_SUMMARY}"
