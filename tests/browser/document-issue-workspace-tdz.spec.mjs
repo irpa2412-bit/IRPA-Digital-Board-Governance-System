@@ -146,6 +146,8 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   // on the first data-entry attempt (not on portal selection).
   const form = page.locator("form");
   const documentTypeSelect = form.locator("select").first();
+  await page.getByRole("button", { name: "Expand Issue an IRPA Document" }).click();
+  await expect(documentTypeSelect).toBeVisible();
   await documentTypeSelect.click();
   const fieldGate = page.locator("[data-irpa-field-gate]");
   await expect(fieldGate).toBeVisible({ timeout: 15000 });
@@ -198,7 +200,9 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   expect(issued.map(item => item.type)).toEqual(["INVOICE", "CASH_RECEIPT"]);
   expect(Boolean(issued[0].requestId)).toBe(true);
   expect(issued[1].type).toBe("CASH_RECEIPT");
+  expect(issued[1].record.documentId).toBe("fixture-cash_receipt");
   expect(issued[1].requestId).toBeUndefined();
+  expect([...requests.values()].some(request => request.type === "CASH_RECEIPT")).toBe(false);
   expect(issued[0].fields.currency).toBe("USD");
   expect(issued[1].fields.payer).toBe("Fixture Payer");
 });

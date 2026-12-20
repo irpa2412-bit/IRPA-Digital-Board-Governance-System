@@ -1,5 +1,5 @@
 name: Organisational Structure and Signature Matrix Validation
-# Trigger integrated-main validation after A9 branch merge (1d824e3d).
+# Trigger integrated-main validation after A4 branch merge (ef75610f).
 
 on:
   push:
