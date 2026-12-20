@@ -4809,7 +4809,7 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
 
 
 function firestoreCollectionId(env,name){const prefix=String(env?.FIRESTORE_COLLECTION_PREFIX||"");const value=String(name||"");return prefix&&!value.startsWith(prefix)?prefix+value:value;}
-function firestoreDocumentPath(env,path){const value=String(path||"").replace(/^\\/+/, "");const slash=value.indexOf("/");const collection=slash<0?value:value.slice(0,slash);return firestoreCollectionId(env,collection)+(slash<0?"":value.slice(slash));}
+function firestoreDocumentPath(env,path){let value=String(path||"");while(value.startsWith("/"))value=value.slice(1);const slash=value.indexOf("/");const collection=slash<0?value:value.slice(0,slash);return firestoreCollectionId(env,collection)+(slash<0?"":value.slice(slash));}
 
 export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUid,ownerEmail,department,portal,registrationNumber,fixtureDocumentId},{getProjectId=getFirebaseProjectId,getAdminToken=getFirestoreAdminAccessToken,fetchImpl=fetch}={}) {
   const project=getProjectId(env),token=await getAdminToken(env);
