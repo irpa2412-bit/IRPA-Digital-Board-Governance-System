@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Create compile probes that remove one large top-level Firestore match block."""
 import argparse
-import os
 import re
 from pathlib import Path
 
@@ -13,15 +12,15 @@ def block_end(source: str, opening: int) -> int:
         ch = source[i]
         nxt = source[i + 1] if i + 1 < len(source) else ""
         if state == "line":
-            if ch == "\\n": state = "code"
+            if ch == "\n": state = "code"
         elif state == "block":
             if ch == "*" and nxt == "/":
                 state = "code"; i += 1
         elif state == "single":
-            if ch == "\\\\": i += 1
+            if ch == "\\": i += 1
             elif ch == "'": state = "code"
         elif state == "double":
-            if ch == "\\\\": i += 1
+            if ch == "\\": i += 1
             elif ch == '"': state = "code"
         else:
             if ch == "/" and nxt == "/":
@@ -46,7 +45,7 @@ def main():
     args = ap.parse_args()
     source = Path(args.source).read_text(encoding="utf-8")
     matches = []
-    for m in re.finditer(r"(?m)^  match\\s+([^\\s{]+)", source):
+    for m in re.finditer(r"(?m)^  match\s+([^\s{]+)", source):
         start = m.start()
         opening = source.find("{", m.end())
         if opening < 0: raise ValueError("Match block has no opening brace: " + m.group(1))
@@ -64,7 +63,7 @@ def main():
         target.write_text(probe, encoding="utf-8")
         manifest.append((label, str(target), path, size))
     manifest_path = out / "manifest.tsv"
-    manifest_path.write_text("".join("\\t".join(map(str, row)) + "\\n" for row in manifest), encoding="utf-8")
+    manifest_path.write_text("".join("\t".join(map(str, row)) + "\n" for row in manifest), encoding="utf-8")
     print(str(manifest_path))
 
 if __name__ == "__main__":
