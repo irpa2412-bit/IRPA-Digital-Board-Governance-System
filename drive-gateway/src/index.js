@@ -155,6 +155,7 @@ import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAda
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRouter.mjs";
 import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
+import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
 import { createStaffFormWorkflowRouter } from "./staffFormWorkflowRouter.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 
@@ -183,6 +184,7 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
 }
 
 const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
+const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 
