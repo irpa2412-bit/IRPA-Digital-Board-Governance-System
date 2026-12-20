@@ -29,8 +29,12 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
       - name: Install dependencies
         run: npm ci
+      - name: Verify document issuance module syntax
+        run: node --check drive-gateway/src/index.js && node --check drive-gateway/tests/e2e-local.mjs
+      - name: Run document issuance transaction and QR unit tests
+        run: node --test drive-gateway/tests/irpa-document-issuance-transaction.test.mjs
       - name: Run isolated Firestore emulator and Gateway end-to-end suite
         run: npx firebase emulators:exec --only firestore --project demo-irpa-staging "node drive-gateway/tests/e2e-local.mjs"
