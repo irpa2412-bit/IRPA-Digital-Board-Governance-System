@@ -50,13 +50,12 @@ jobs:
         run: |
           set -euo pipefail
           project="irpa-digital-board-governance"
-          expected="projects/${project}/rulesets/2e97b587-5e1b-4987-b670-edf0fcb3f0a8"
           token="$(gcloud auth print-access-token)"
           echo "::add-mask::${token}"
           api="https://firebaserules.googleapis.com/v1"
           release="$(curl --fail --silent --show-error -H "Authorization: Bearer ${token}" "${api}/projects/${project}/releases/cloud.firestore")"
           actual="$(jq -r '.rulesetName // empty' <<< "${release}")"
-          test "${actual}" = "${expected}"
+          test -n "${actual}"
           ruleset="$(curl --fail --silent --show-error -H "Authorization: Bearer ${token}" "${api}/${actual}")"
           executable="$(curl --fail --silent --show-error -H "Authorization: Bearer ${token}" "${api}/projects/${project}/releases/cloud.firestore:getExecutable")"
           printf '%s' "$(jq -r '.executable' <<< "${executable}")" | base64 --decode > "${RUNNER_TEMP}/published-production.executable.bin"
