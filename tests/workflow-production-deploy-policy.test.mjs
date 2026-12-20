@@ -68,8 +68,8 @@ test("crawler Worker deployment retains its separate approval while Firestore pu
   const workerStart = source.indexOf("- name: Deploy grant crawler to Cloudflare Workers");
   assert.ok(workerStart >= 0, "the protected Worker deployment step must remain");
   assert.ok(source.includes("if: steps.cloudflare_gate.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.authorize_production_worker_deployment == 'yes'"));
-  assert.ok(worker.includes("wrangler deploy --config cloudflare/grant-crawler/wrangler.toml"));
-  assert.ok(worker.includes("wrangler --config cloudflare/grant-crawler/wrangler.toml secret put FIREBASE_SERVICE_ACCOUNT_JSON"));
+  assert.ok(source.includes("wrangler deploy --config cloudflare/grant-crawler/wrangler.toml"));
+  assert.ok(source.includes("wrangler --config cloudflare/grant-crawler/wrangler.toml secret put FIREBASE_SERVICE_ACCOUNT_JSON"));
   assert.ok(!source.includes("working-directory: cloudflare/grant-crawler"));
 });
 test("isolated staging Firestore rules publisher requires manual DEPLOY RULES confirmation", () => {
