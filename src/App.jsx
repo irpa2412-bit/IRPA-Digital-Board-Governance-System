@@ -899,14 +899,22 @@ function syncPaneInertState(pane, collapsed) {
     }
     [...pane.children].forEach((child) => {
       if (child.classList.contains(BAR_CLASS)) return;
-      if (!original.has(child)) original.set(child, child.inert);
+      if (!original.has(child)) {
+        original.set(child, {
+          inert: child.inert,
+          ariaHidden: child.getAttribute("aria-hidden")
+        });
+      }
       child.inert = true;
+      child.setAttribute("aria-hidden", "true");
     });
     return;
   }
   if (!original) return;
-  original.forEach((wasInert, child) => {
-    child.inert = wasInert;
+  original.forEach((previous, child) => {
+    child.inert = previous.inert;
+    if (previous.ariaHidden === null) child.removeAttribute("aria-hidden");
+    else child.setAttribute("aria-hidden", previous.ariaHidden);
   });
   paneOriginalInertState.delete(pane);
 }
