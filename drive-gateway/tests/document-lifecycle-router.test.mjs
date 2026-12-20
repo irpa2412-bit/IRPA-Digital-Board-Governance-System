@@ -81,20 +81,48 @@ function makeDeps(state){
 const env={DOCUMENT_ISSUANCE_MODULE_ENABLED:"true",DOCUMENT_GOVERNANCE_ENFORCED:"false"};
 function req(path,body){return new Request("https://example.test"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})}
 
-test("delegated initiators cannot issue INVOICE or Cash Receipt until approved even while global governance enforcement is OFF",async()=>{
- for(const type of ["INVOICE","CASH_RECEIPT"]){
+test("delegated initiators cannot issue INVOICE before approval and cannot issue Cash Receipt at all",async()=>{
+ for(const [type,expectedStatus,expectedCode] of [["INVOICE",409,"DOCUMENT_REQUEST_APPROVAL_REQUIRED"],["CASH_RECEIPT",403,"CASH_RECEIPT_DIRECTORATE_REQUIRED"]]){
   const state={docs:{},writes:[],deletedFiles:[],initiatorGrant:true};
   const router=createDocumentLifecycleRouter(makeDeps(state));
   const response=await router(req("/api/document-lifecycle/issue",{documentType:type,fields:{}}),env);
-  assert.equal(response.status,409,type+" initiator must be blocked before approval");
+  assert.equal(response.status,expectedStatus,type+" initiator restriction");
   const result=await response.json();
-  assert.equal(result.code,"DOCUMENT_REQUEST_APPROVAL_REQUIRED");
-  assert.match(result.error,/Finance Officer profile emp-1/);
-  assert.match(result.error,/DOCUMENT_REQUEST_APPROVAL_REQUIRED/);
+  assert.equal(result.code,expectedCode);
+  if(type==="INVOICE")assert.match(result.error,/Finance Officer profile emp-1/);
+  else assert.match(result.error,/Initiator grant cannot issue them/);
   assert.equal(state.issueInput,undefined);
   assert.equal(state.writes.length,0);
  }
 });
+
+test("Cash Receipt direct issue bypasses approval even when governance is ON and is limited to ED, DIO and DFA",async()=>{
+ const roles=["Executive Director","Director of Internal Oversight","Director Finance & Administration"];
+ for(const authorityRole of roles){
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"IRPA programme partner",amount:"1250.50",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"BANK-REF-2026-001"}}),{...env,DOCUMENT_GOVERNANCE_ENFORCED:"true"});
+  assert.equal(response.status,201,authorityRole+" direct Cash Receipt issue");
+  const result=await response.json();
+  assert.equal(result.authorisation,null);
+  assert.ok(state.issueInput);
+  assert.equal(state.issueInput.fields.issuerAuthorityRole,authorityRole);
+  assert.equal(state.issueInput.fields.issuerSignatureVerified,true);
+  assert.equal(state.issueInput.fields.reconciliationStatus,"PENDING");
+ }
+});
+
+test("Cash Receipt cannot be issued by Finance Officer or Board Secretary",async()=>{
+ for(const authorityRole of ["Finance Officer","Board Secretary"]){
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"IRPA programme partner",amount:"1250.50",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"BANK-REF-2026-001"}}),env);
+  assert.equal(response.status,403,authorityRole);
+  assert.equal((await response.json()).code,"DOCUMENT_ISSUE_FORBIDDEN");
+  assert.equal(state.issueInput,undefined);
+ }
+});
+
 test("public QR route serves a PDF verification report built from the verified record",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
  const deps=makeDeps(state),router=createDocumentLifecycleRouter(deps);

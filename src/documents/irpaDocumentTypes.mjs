@@ -21,7 +21,7 @@ export const IRPA_DOCUMENT_GOVERNANCE_TIERS=Object.freeze({
   tier3:Object.freeze(["GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE"]),
   readOnly:Object.freeze(["DOCUMENT_REGISTER"])
 });
-export const IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES=Object.freeze([]);
+export const IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES=Object.freeze(["CASH_RECEIPT"]);
 export const IRPA_OTHER_INCOME_CATEGORIES=Object.freeze([
  {value:"MEMBERSHIP",label:"Membership"},
  {value:"TRAINING_EVENT_FEES",label:"Training and event fees"},
@@ -35,7 +35,7 @@ export const IRPA_OTHER_INCOME_CATEGORIES=Object.freeze([
 export const IRPA_INVOICE_SIGNATORY_ROLES=Object.freeze(["Executive Director","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]);
 export const IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES=Object.freeze(["Executive Director","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]);
 export const IRPA_CASH_RECEIPT_ISSUER_ROLES=Object.freeze([
- "Executive Director","Director Internal Oversight","Director of Internal Oversight",
+ "Executive Director","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director",
  "Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration"
 ]);
 export const IRPA_CASH_RECEIPT_RECONCILER_ROLES=Object.freeze([
