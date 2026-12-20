@@ -2,7 +2,7 @@
 // CI coverage refresh for ED invoice and cash-receipt issue permissions.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed} from "../src/documents/irpaDocumentTypes.mjs";
+import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,IRPA_CASH_RECEIPT_ISSUER_ROLES,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed} from "../src/documents/irpaDocumentTypes.mjs";
 test("fourteen document types have valid type-specific codes and portal assignments",()=>{
  assert.equal(Object.keys(IRPA_DOCUMENT_TYPES).length,14);
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.code,"INV");
