@@ -64,7 +64,6 @@ jobs:
           jq -r '.source.files[] | select(.name=="firestore.rules") | .content' <<< "${ruleset}" > "${RUNNER_TEMP}/published-production.firestore.rules"
           source_bytes="$(wc -c < "${RUNNER_TEMP}/published-production.firestore.rules" | tr -d ' ')"
           compiled_bytes="$(wc -c < "${RUNNER_TEMP}/published-production.executable.bin" | tr -d ' ')"
-            printf '%s\n' "${compiled_bytes}" > "${RUNNER_TEMP}/${label}.compiled-bytes.txt"
           live_blob="$(git hash-object "${RUNNER_TEMP}/published-production.firestore.rules")"
           label="live-production"
           printf 'Published production source UTF-8 bytes: %s\n' "${source_bytes}"
@@ -87,7 +86,7 @@ jobs:
             fi
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: Compile historical and current sources on temporary non-default releases only
+      - name: Compile only approved revisions and current-main match-block probes
         shell: bash
         run: |
           set -euo pipefail
