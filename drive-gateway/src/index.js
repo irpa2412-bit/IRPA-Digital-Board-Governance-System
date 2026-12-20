@@ -4796,6 +4796,8 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
 }
 
 
+function firestoreCollectionId(env,name){return String(env?.FIRESTORE_COLLECTION_PREFIX||"")+String(name||"");}
+
 export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUid,ownerEmail,department,portal,registrationNumber,fixtureDocumentId},{getProjectId=getFirebaseProjectId,getAdminToken=getFirestoreAdminAccessToken,fetchImpl=fetch}={}) {
   const project=getProjectId(env),token=await getAdminToken(env);
   const specId=String(type||"").replace(/[^A-Z0-9_]/g,"");
@@ -4805,7 +4807,7 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
   // Supplier and donor invoices share the public IRPA-INV reference namespace.
   // Keep the legacy supplier counter document ID so existing sequence history is preserved.
   const counterId=code==="INV"?"IRPA-INVOICE-"+year:"IRPA-"+specId+"-"+year;
-  const counterName=`projects/${project}/databases/(default)/documents/documentSequences/${counterId}`;
+  const counterName=`projects/${project}/databases/(default)/documents/${firestoreCollectionId(env,"documentSequences")}/${counterId}`;
   for(let attempt=0;attempt<6;attempt++){
     const begun=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:beginTransaction`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
     if(!begun.ok)throw new Error("Unable to begin IRPA document issuance transaction.");
@@ -4829,7 +4831,7 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
     const fieldsToFs=value=>Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).map(([k,v])=>[k,fs(v)]));
     const counterWrite={update:{name:counterName,fields:{documentType:{stringValue:code==="INV"?"INVOICE_SEQUENCE":specId},year:{integerValue:String(year)},lastSequence:{integerValue:String(next)},updatedAt:{timestampValue:issuedAt}}}};
     counterWrite.currentDocument=found?{updateTime:found.updateTime}:{exists:false};
-    const writes=[counterWrite,{update:{name:`projects/${project}/databases/(default)/documents/documents/${documentId}`,fields:fieldsToFs(record)},currentDocument:{exists:false}},{update:{name:`projects/${project}/databases/(default)/documents/audit/${auditId}`,fields:fieldsToFs(audit)},currentDocument:{exists:false}}];
+    const writes=[counterWrite,{update:{name:`projects/${project}/databases/(default)/documents/${firestoreCollectionId(env,"documents")}/${documentId}`,fields:fieldsToFs(record)},currentDocument:{exists:false}},{update:{name:`projects/${project}/databases/(default)/${firestoreCollectionId(env,"audit")}/${auditId}`,fields:fieldsToFs(audit)},currentDocument:{exists:false}}];
     const committed=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:commit`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({transaction,writes})});
     if(committed.ok)return{...record,verificationToken,amountInWords:fields.amountInWords||null};
     const failure=await committed.json().catch(()=>({}));
@@ -4842,7 +4844,7 @@ export async function findIrpaDocumentByReference(env,reference,{getProjectId=ge
   const value=String(reference||"").trim();
   if(!/^IRPA-[A-Z0-9_]+-\d{4}-\d{6}$/.test(value))return null;
   const project=getProjectId(env),token=await getAdminToken(env);
-  const response=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:"documents"}],where:{fieldFilter:{field:{fieldPath:"reference"},op:"EQUAL",value:{stringValue:value}}},limit:1}})});
+  const response=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:firestoreCollectionId(env,"documents")}],where:{fieldFilter:{field:{fieldPath:"reference"},op:"EQUAL",value:{stringValue:value}}},limit:1}})});
   if(!response.ok)throw new Error("Unable to validate the linked IRPA document reference.");
   const rows=await response.json(),raw=rows.find(x=>x.document)?.document;
   return raw?firestoreDocumentToPlain(raw):null;
