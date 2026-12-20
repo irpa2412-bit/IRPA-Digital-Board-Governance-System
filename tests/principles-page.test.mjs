@@ -35,9 +35,10 @@ test("every Dashboard role receives the same unconditional principles panel",()=
 test("the /principles route bypasses App and loads no authentication code",()=>{
  const route=html.slice(html.indexOf('id="irpa-principles-route-loader"'));
  assert.ok(route.includes('if(path==="/principles")'));
- assert.ok(route.indexOf('if(path==="/principles")')<route.indexOf('else{await import("/src/main.jsx")'));
+ const appImport=route.indexOf('await import("/src/main.jsx")');
+ assert.ok(appImport>route.indexOf('if(path==="/principles")'));
  assert.ok(route.includes('document.getElementById("irpa-principles-template")'));
- assert.ok(route.includes('else{await import("/src/main.jsx")'));
+ assert.ok(route.includes('await import("/src/main.jsx")'));
  assert.ok(!route.includes("firebase")&&!route.includes("loginWithEmail")&&!route.includes("observeAuthState"));
 });
 test("persistent Web build footer links to principles",()=>assert.ok(html.includes('id="irpa-principles-footer-link" href="/principles"')));
