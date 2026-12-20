@@ -14,7 +14,7 @@ const DATA_TYPE_LABELS={
   other:"Other portal records"
 };
 const PORTAL_DATA_TYPE_RULES=[
-  [/auditor|security|system settings|administrator|settings portal/i,"system"],
+  [/auditor|security|system settings|administrator|administrative profiles|settings portal|it operations|department portal builder/i,"system"],
   [/procurement/i,"procurement"],
   [/finance|accounting|employee payments/i,"finance"],
   [/document|archive registry|downloads/i,"documents"],
