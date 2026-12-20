@@ -455,7 +455,7 @@ const signatureRecoveryRouter = createSignatureRecoveryRouter({
         const safeLimit = Math.max(1, Math.min(50, Number.isInteger(Number(limit)) ? Number(limit) : 25));
         const queryPage = async (fieldName, cursor) => {
           const structuredQuery = {
-            from: [{collectionId:collection}],
+            from: [{collectionId:firestoreCollectionId(env,collection)}],
             ...(fieldName ? {where:{fieldFilter:{field:{fieldPath:fieldName},op:"EQUAL",value:{stringValue:uid}}}} : {}),
             orderBy:[{field:{fieldPath:"__name__"},direction:"ASCENDING"}],
             limit:safeLimit,
@@ -604,7 +604,7 @@ function featureFirestoreFields(fields) {
   return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, featureFirestoreValue(value)]));
 }
 async function createFeatureFirestoreDocument(env, collection, id, token, fields) {
-  const url = new URL("https://firestore.googleapis.com/v1/projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents/" + collection);
+  const url = new URL("https://firestore.googleapis.com/v1/projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents/" + firestoreCollectionId(env,collection));
   url.searchParams.set("documentId", cleanId(id));
   const response = await fetch(url.toString(), {
     method: "POST",
@@ -1822,7 +1822,7 @@ async function getFirestoreCollectionDocuments(env, collectionName, token) {
   const response = await fetch(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`, {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: collectionName }] } })
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: firestoreCollectionId(env, collectionName) }] } })
   });
   if (!response.ok) throw new Error("Firestore " + collectionName + " register read failed: HTTP " + response.status);
   return (await response.json()).filter(row => row.document).map(row => row.document);
@@ -4590,7 +4590,7 @@ async function getFirestoreDocumentsByField(env, collectionName, fieldName, valu
       method: "POST",
       headers: { Authorization: `Bearer ${firebaseToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({ structuredQuery: {
-        from: [{ collectionId: collectionName }],
+        from: [{ collectionId: firestoreCollectionId(env, collectionName) }],
         where: { fieldFilter: { field: { fieldPath: fieldName }, op: "EQUAL", value: { stringValue: String(value) } } },
         limit: Math.min(100, Math.max(1, Number(limit) || 100))
       }})
@@ -4619,7 +4619,7 @@ async function getFirestoreDocumentsByEmail(env, collectionName, email, firebase
       },
       body: JSON.stringify({
         structuredQuery: {
-          from: [{ collectionId: collectionName }],
+          from: [{ collectionId: firestoreCollectionId(env, collectionName) }],
           where: {
             fieldFilter: {
               field: { fieldPath: "email" },
@@ -4702,6 +4702,7 @@ function pemPrivateKeyBytes(pem) {
 let firestoreAdminTokenCache = { token: "", expiresAt: 0 };
 
 async function getFirestoreAdminAccessToken(env) {
+  if (env?.LOCAL_TEST_MODE === "true" && env?.IRPA_ENVIRONMENT === "staging" && String(env?.FIREBASE_PROJECT_ID || "").startsWith("demo-") && String(env?.FIRESTORE_EMULATOR_HOST || "").trim()) return "owner";
   const now = Math.floor(Date.now() / 1000);
   if (firestoreAdminTokenCache.token && firestoreAdminTokenCache.expiresAt > now + 60) {
     return firestoreAdminTokenCache.token;
@@ -4778,13 +4779,13 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
   const base=`projects/${getFirebaseProjectId(env)}/databases/(default)/documents`;
   const auditId=`${Date.now()}-${crypto.randomUUID()}`;
   const documentWrite={
-    update:{name:`${base}/${safeCollection}/${safeDocumentId}`,fields:documentFields},
+    update:{name:`${base}/${firestoreCollectionId(env,safeCollection)}/${safeDocumentId}`,fields:documentFields},
     updateMask:{fieldPaths:documentMask}
   };
   if(createOnly)documentWrite.currentDocument={exists:false};
   const writes=[
     documentWrite,
-    {update:{name:`${base}/audit/${auditId}`,fields:auditFields},currentDocument:{exists:false}}
+    {update:{name:`${base}/${firestoreCollectionId(env,"audit")}/${auditId}`,fields:auditFields},currentDocument:{exists:false}}
   ];
   const response=await fetch(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:commit`,{
     method:"POST",
@@ -4807,7 +4808,8 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
 }
 
 
-function firestoreCollectionId(env,name){return String(env?.FIRESTORE_COLLECTION_PREFIX||"")+String(name||"");}
+function firestoreCollectionId(env,name){const prefix=String(env?.FIRESTORE_COLLECTION_PREFIX||"");const value=String(name||"");return prefix&&!value.startsWith(prefix)?prefix+value:value;}
+function firestoreDocumentPath(env,path){const value=String(path||"").replace(/^\\/+/, "");const slash=value.indexOf("/");const collection=slash<0?value:value.slice(0,slash);return firestoreCollectionId(env,collection)+(slash<0?"":value.slice(slash));}
 
 export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUid,ownerEmail,department,portal,registrationNumber,fixtureDocumentId},{getProjectId=getFirebaseProjectId,getAdminToken=getFirestoreAdminAccessToken,fetchImpl=fetch}={}) {
   const project=getProjectId(env),token=await getAdminToken(env);
@@ -4925,7 +4927,7 @@ async function recordDocumentLifecycleFailure(env, claims, documentId, action, d
 }
 
 async function updateFirestoreDocument(env, path, firebaseToken, fields, updateMask) {
-  const url = new URL(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents/${path}`);
+  const url = new URL(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents/${firestoreDocumentPath(env,path)}`);
   for (const fieldPath of updateMask || Object.keys(fields)) url.searchParams.append("updateMask.fieldPaths", fieldPath);
   const response = await fetch(url.toString(), {
     method:"PATCH",
@@ -4946,7 +4948,7 @@ async function updateFirestoreDocument(env, path, firebaseToken, fields, updateM
 }
 
 async function getFirestoreDocument(env, path, firebaseToken) {
-  const response = await fetch(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents/${path}`, {
+  const response = await fetch(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents/${firestoreDocumentPath(env,path)}`, {
     headers: { Authorization: `Bearer ${firebaseToken}` }
   });
   if (response.status === 404) return null;
@@ -4968,7 +4970,7 @@ async function listFirestoreCollectionDocuments(env, collectionName, firebaseTok
   let pageToken = "";
   let pages = 0;
   do {
-    const url = new URL(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents/${encodeURIComponent(collectionName)}`);
+    const url = new URL(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents/${encodeURIComponent(firestoreCollectionId(env,collectionName))}`);
     url.searchParams.set("pageSize", "1000");
     if (pageToken) url.searchParams.set("pageToken", pageToken);
     const response = await fetch(url.toString(), { headers: { Authorization: `Bearer ${firebaseToken}` } });
