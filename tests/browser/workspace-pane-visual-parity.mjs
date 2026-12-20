@@ -9,6 +9,7 @@ const PR_URL = process.env.IRPA_PR_PREVIEW_URL || "http://127.0.0.1:4174";
 const OUT = process.env.IRPA_SCREENSHOT_OUT || "test-artifacts/workspace-pane-visual-parity";
 const EMAIL = "irpa-browser-fixture-admin@example.test";
 const PASSWORD = "FixtureOnly-Password-2026!";
+const FROZEN_TEST_TIME = new Date();
 
 const PORTALS = [
   "Dashboard",
@@ -67,6 +68,7 @@ async function createPage(browser, url, viewport) {
     reducedMotion: "reduce"
   });
   const page = await context.newPage();
+  await page.clock.install({ time: FROZEN_TEST_TIME });
   page.setDefaultTimeout(15000);
   await mockLoginContext(page);
   await page.route("**/*", route => {
