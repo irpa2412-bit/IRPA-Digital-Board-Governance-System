@@ -165,18 +165,20 @@ test("Employee Register INITIATOR delegation authorises requests and denial name
  assert.match(denied.body.error,/Programme Officer profile unauthorised-1/);
  assert.match(denied.body.error,/ACTIVE_INITIATOR_GRANT_REQUIRED/);
 });
-test("INVOICE and Cash Receipt are requestable and issuable only after approval when governance is enforced",async()=>{
- const x=setup();x.env.DOCUMENT_GOVERNANCE_ENFORCED="true";
- for(const type of ["INVOICE","CASH_RECEIPT"]){
-  const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:type,authorisingOfficerUid:"ed-1",details:{purpose:"Approved fixture",amount:"500"}});
-  assert.equal(created.status,201,type+" request should persist");
-  await assert.rejects(()=>assertGovernanceIssue({env:x.env,requestId:created.body.request.id,type,store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
+test("INVOICE remains requestable and requires approval; Cash Receipt is direct issue only",async()=>{
+  const x=setup();x.env.DOCUMENT_GOVERNANCE_ENFORCED="true";
+  const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"INVOICE",authorisingOfficerUid:"ed-1",details:{purpose:"Approved fixture",amount:"500"}});
+  assert.equal(created.status,201,"INVOICE request should persist");
+  await assert.rejects(()=>assertGovernanceIssue({env:x.env,requestId:created.body.request.id,type:"INVOICE",store:x.store}),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
   const approved=await x.call("/api/document-governance/requests/"+created.body.request.id+"/approve","ed-1","Executive Director","POST",{});
-  assert.equal(approved.status,200,type+" should be authorisable");
-  const allowed=await assertGovernanceIssue({env:x.env,requestId:created.body.request.id,type,store:x.store});
-  assert.equal(allowed.status,"APPROVED",type+" should become issuable only after approval");
- }
-});
+  assert.equal(approved.status,200,"INVOICE should be authorisable");
+  const allowed=await assertGovernanceIssue({env:x.env,requestId:created.body.request.id,type:"INVOICE",store:x.store});
+  assert.equal(allowed.status,"APPROVED","INVOICE should become issuable only after approval");
+  const cashRequest=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{documentType:"CASH_RECEIPT",authorisingOfficerUid:"ed-1",details:{purpose:"Direct receipt",amount:"500"}});
+  assert.equal(cashRequest.status,403,"Cash Receipt must not create an approval request");
+  assert.equal(cashRequest.body.code,"DOCUMENT_REQUEST_FORBIDDEN");
+  assert.equal(await assertGovernanceIssue({env:x.env,type:"CASH_RECEIPT",requestId:"",store:x.store}),null,"Cash Receipt must bypass the request/approval workflow");
+ });
 test("ED requester auto-routes to the most senior available director other than the requester",async()=>{
  const x=setup();
  const result=await x.call("/api/document-governance/requests","ed-1","Executive Director","POST",{documentType:"PURCHASE_ORDER",candidateUids:["director-2"]});
