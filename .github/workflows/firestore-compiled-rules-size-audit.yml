@@ -255,6 +255,16 @@ jobs:
             sort -t "$(printf '\t')" -k1,1nr "$RUNNER_TEMP/rules-block-attribution-staging.tsv" | head -15 | awk -F '\t' '{printf "| %s | %s | %s | %s |\n",$1,$2,$3,$4}'
           } >> "$GITHUB_STEP_SUMMARY"
 
+          # The reduction branch also compiles its own candidate; the #1454 audit
+          # branch does not, preserving the exact three-revision audit scope.
+          candidate_branch="$GITHUB_HEAD_REF"
+          if [[ -z "$candidate_branch" ]]; then candidate_branch="$GITHUB_REF_NAME"; fi
+          if [[ "$candidate_branch" == "rules/compiled-size-scope-refactor-20261220" ]]; then
+            candidate_sha="$(git rev-parse HEAD)"
+            measure_source "candidate-production" "$candidate_sha" "firestore.rules"
+            measure_source "candidate-staging" "$candidate_sha" "firestore.staging.rules"
+          fi
+
           {
             echo "## Isolation guarantees"
             echo "- Project used for source compilation: ${project}"
