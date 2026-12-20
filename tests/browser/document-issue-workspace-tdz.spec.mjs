@@ -62,6 +62,7 @@ async function signInAsExecutiveDirector(page) {
 async function mockDocumentGateway(page) {
   const requests = new Map();
   let requestSequence = 0;
+  let cashReceiptApprovalAttempts = 0;
   await page.route("**/health", route => { healthRequests++; return route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -80,6 +81,10 @@ async function mockDocumentGateway(page) {
   await page.route("**/api/document-governance/requests", async route => {
     if (route.request().method() !== "POST") return route.fulfill({ status: 405, body: "Method not allowed" });
     const body = route.request().postDataJSON();
+    if (body.documentType === "CASH_RECEIPT") {
+      cashReceiptApprovalAttempts++;
+      return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ ok: false, code: "DOCUMENT_AUTHORIZATION_NOT_REQUIRED", error: "Cash Receipt is direct issue only." }) });
+    }
     const id = "fixture-request-" + (++requestSequence);
     const request = { id, type: body.documentType, status: "ASSIGNED", requesterUid: "ed-fixture", assigneeUid: "director-1", assigneeRole: "Director of Internal Oversight", details: body.details, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
     requests.set(id, request);
@@ -97,7 +102,12 @@ async function mockDocumentGateway(page) {
   });
   await page.route("**/api/document-lifecycle/issue", async route => {
     const body = route.request().postDataJSON();
-    expect(requests.get(body.requestId)?.status).toBe("APPROVED");
+    if (body.documentType === "CASH_RECEIPT") {
+      expect(body.requestId || "").toBe("");
+      expect(requests.size).toBe(1);
+    } else {
+      expect(requests.get(body.requestId)?.status).toBe("APPROVED");
+    }
     const record = {
       documentId: "fixture-" + body.documentType.toLowerCase(),
       reference: "IRPA-" + (body.documentType === "INVOICE" ? "INV" : "CR") + "-2026-000001",
@@ -173,17 +183,18 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Amount").fill("500");
   await field("Payment Method").fill("Bank transfer");
   await field("Source Reference").fill("FIXTURE-RECEIPT-001");
-  await form.getByRole("button", { name: "Submit for authorisation" }).click();
-  await expect(page.getByText(/ASSIGNED/)).toBeVisible();
-  await form.getByRole("button", { name: "Refresh authorisation status" }).click();
-  await expect(page.getByText("Authorisation status refreshed: APPROVED.", { exact: true })).toBeVisible();
+  await expect(form.getByRole("button", { name: "Submit for authorisation" })).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Refresh authorisation status" })).toHaveCount(0);
   const receiptDownload = page.waitForEvent("download");
-  await form.getByRole("button", { name: "Issue approved document" }).click();
+  await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
   await receiptDownload;
   await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
+  expect(cashReceiptApprovalAttempts).toBe(0);
+  expect(requests.size).toBe(1);
 
   expect(issued.map(item => item.type)).toEqual(["INVOICE", "CASH_RECEIPT"]);
-  expect(issued.every(item => Boolean(item.requestId))).toBe(true);
+  expect(Boolean(issued[0].requestId)).toBe(true);
+  expect(issued[1].requestId || "").toBe("");
   expect(issued[0].fields.currency).toBe("USD");
   expect(issued[1].fields.payer).toBe("Fixture Payer");
 });
