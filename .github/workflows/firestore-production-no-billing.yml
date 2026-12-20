@@ -49,11 +49,44 @@ jobs:
             exit 1
           fi
 
-      - name: Deploy Firestore Rules and Indexes only
+      - name: Deploy Firestore indexes only
         if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_firestore_rules_deployment == 'DEPLOY RULES'
         run: |
           set -euo pipefail
-          npx --yes firebase-tools deploy --project irpa-digital-board-governance --only firestore:rules,firestore:indexes --non-interactive
+          npx --yes firebase-tools deploy --project irpa-digital-board-governance --only firestore:indexes --non-interactive
+
+      - name: Publish Firestore ruleset and update existing release
+        id: publish
+        if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_firestore_rules_deployment == 'DEPLOY RULES'
+        shell: bash
+        run: |
+          set -euo pipefail
+          access_token="$(gcloud auth print-access-token)"
+          api="https://firebaserules.googleapis.com/v1"
+          release_name="projects/irpa-digital-board-governance/releases/cloud.firestore"
+          current_release="$(curl --fail --silent --show-error -H "Authorization: Bearer $access_token" "$api/$release_name")"
+          previous_ruleset="$(jq -r '.rulesetName // empty' <<< "$current_release")"
+          test -n "$previous_ruleset"
+
+          ruleset_payload="$(jq -n --rawfile rules firestore.rules '{source:{files:[{name:"firestore.rules",content:$rules}]}}')"
+          new_ruleset="$(curl --fail --silent --show-error -X POST \
+            -H "Authorization: Bearer $access_token" \
+            -H "Content-Type: application/json" \
+            --data "$ruleset_payload" "$api/projects/irpa-digital-board-governance/rulesets")"
+          ruleset_name="$(jq -r '.name // empty' <<< "$new_ruleset")"
+          test -n "$ruleset_name"
+
+          patch_payload="$(jq -n --arg name "$release_name" --arg ruleset "$ruleset_name" \
+            '{release:{name:$name,rulesetName:$ruleset},updateMask:"rulesetName"}')"
+          curl --fail --silent --show-error -X PATCH \
+            -H "Authorization: Bearer $access_token" \
+            -H "Content-Type: application/json" \
+            --data "$patch_payload" "$api/$release_name?updateMask=rulesetName"
+
+          echo "ruleset=$ruleset_name" >> "$GITHUB_OUTPUT"
+          echo "previous_ruleset=$previous_ruleset" >> "$GITHUB_OUTPUT"
+          echo "LIVE_FIRESTORE_RULESET=$ruleset_name"
+          echo "PREVIOUS_FIRESTORE_RULESET=$previous_ruleset"
 
       - name: Verify published rules release timestamp
         id: rules
@@ -114,6 +147,7 @@ jobs:
             echo "### Production Firestore release evidence"
             echo "- Project: irpa-digital-board-governance"
             echo "- Ruleset: ${{ steps.rules.outputs.ruleset }}"
+            echo "- Previous ruleset (rollback baseline): ${{ steps.publish.outputs.previous_ruleset }}"
             echo "- Ruleset created at: ${{ steps.rules.outputs.created_at }}"
             echo "- Rules and indexes only; no Cloud Functions deployment was attempted."
           } >> "$GITHUB_STEP_SUMMARY"
