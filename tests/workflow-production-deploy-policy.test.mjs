@@ -62,6 +62,23 @@ test("dedicated production Firestore workflow is the sole confirmed rules publis
   assert.doesNotMatch(crawlerDeploy, /--only firestore(?:[: ,]|$)/);
   assert.doesNotMatch(crawlerDeploy, /Configure Firebase CLI authentication/);
 });
+test("crawler Worker deployment retains its separate approval while Firestore publication is prohibited", () => {
+  const source = readWorkflow(".github/workflows/firebase-cli-deploy.yml");
+  assert.match(source, /authorize_production_worker_deployment:[\\s\\S]*?default: "no"/);
+  assert.doesNotMatch(source, /confirm_production_firestore_rules_deployment/);
+  assert.doesNotMatch(source, /Deploy Firestore Rules and Indexes/);
+  assert.doesNotMatch(source, /Deploy Firestore only while crawler cutover is blocked/);
+  assert.doesNotMatch(source, /--only firestore(?:[: ,]|$)/);
+  const workerStart = source.indexOf("- name: Deploy grant crawler to Cloudflare Workers");
+  assert.ok(workerStart >= 0, "the protected Worker deployment step must remain");
+  const workerEnd = source.indexOf("\\n      - name:", workerStart + 1);
+  const worker = source.slice(workerStart, workerEnd < 0 ? source.length : workerEnd);
+  assert.match(worker, /inputs\\.authorize_production_worker_deployment == 'yes'/);
+  assert.match(worker, /wrangler deploy --config cloudflare\\/grant-crawler\\/wrangler\\.toml/);
+  assert.match(worker, /wrangler --config cloudflare\\/grant-crawler\\/wrangler\\.toml secret put FIREBASE_SERVICE_ACCOUNT_JSON/);
+  assert.doesNotMatch(source, /working-directory: cloudflare\\/grant-crawler/);
+});
+
 test("isolated staging Firestore rules publisher requires manual DEPLOY RULES confirmation", () => {
   const source = readWorkflow(".github/workflows/publish-staging-firestore-rules-only.yml");
   assert.match(source, /^\s{2}workflow_dispatch:/m);
