@@ -52,11 +52,11 @@ Observed implementation path:
 5. Immutable workflow audit events are written by `auditEvent` to `staffFormWorkflowAudit`.
 6. The UI obtains the request list through `GET /api/staff-form-workflow/requests`; applicant/assigned-reviewer views are derived from returned rows and assignment fields.
 
-No new collection is proposed. Before implementation, trace the complete router to record the exact request collection, document ID scheme, update preconditions, history fields and any secondary finance handoff. Existing collections and transaction/update semantics must be reused.
+No new collection is proposed. Reuse staffFormWorkflowRequests, staffFormWorkflowConfigs and staffFormWorkflowAudit with the current request identity and optimistic update preconditions. Add the versioned field/stage configuration as a field on the existing staffFormWorkflowConfigs document. Preserve the existing audit append semantics and finance handoff.
 
 ## 3. Per-form configuration schema
 
-Proposed declarative configuration (stored alongside existing workflow configuration or in a versioned sub-object; exact persistence placement is a decision for implementation review):
+Declarative configuration is stored as a versioned fieldConfiguration sub-object on the existing staffFormWorkflowConfigs document; no new collection is introduced.
 
 ```json
 {
@@ -83,26 +83,26 @@ Proposed declarative configuration (stored alongside existing workflow configura
 }
 ```
 
-Every field definition must include: stable field key, display label, data type, requiredness, owner office/department, completion stage, allowed actor/authority, visibility policy, validation, masking/redaction rule, and audit classification. Configuration is versioned and snapshotted when the application is submitted so later edits do not silently alter in-flight ownership.
+Every field definition must include: stable field key, display label, data type, requiredness, owner office/department, completion stage, allowed actor/authority, applicantVisibility (EDITABLE, LOCKED_TO_COMPLETE, READ_ONLY, HIDDEN_UNTIL_APPROVAL or STATUS_ONLY), validation, masking/redaction rule, feedback classification and audit classification. Feedback is read-only visible to the applicant and cannot be hidden by configuration. Configuration is versioned and snapshotted when the application is submitted so later edits do not silently alter in-flight ownership.
 
 ## 4. Funds Availability Confirmation ownership matrix
 
-| Field | Applicant may enter? | Owner / responsible office | Completion stage | Applicant visibility | Decision / clarification |
-|---|---:|---|---|---|---|
-| Amount | Yes | Applicant | Initiation | Full | Confirm currency/decimal precision in existing contract. |
-| Currency | Yes | Applicant | Initiation | Full | Keep supported currencies consistent with current form. |
-| Period | Yes | Applicant | Initiation | Full | Define accepted date/period format. |
-| Programme / activity | Yes | Applicant | Initiation | Full | If technical coding is needed, department owner may supplement; do not make applicant enter restricted internal coding. |
-| Justification | Yes | Applicant | Initiation | Full | Keep user-authored text and initiator edit/withdraw rules. |
-| Supporting reference | Yes | Applicant | Initiation | Full | Applicant uploads/links evidence; validate access and file type. |
-| Budget line | **No** | Finance | Finance verification | Redacted or status-only unless Finance/ED authorises disclosure | Owner decision: what level of budget-line detail can applicant see? |
-| Funding source | **No** | Finance | Finance verification | Redacted or status-only | Owner decision: show source name, category, or only verification status? |
-| Available balance | **No** | Finance | Finance verification | Redacted or status-only | Owner decision: whether numeric balance may be shown to applicant. |
-| Existing commitments | **No** | Finance | Finance verification | Redacted or status-only | Owner decision: whether aggregate commitment figure may be shown. |
-| Ledger reference | **No** | Finance | Finance verification | Hidden from applicant by default | Owner decision: whether a masked reference is appropriate. |
-| Verification notes | **No** | Finance | Finance verification | Hidden from applicant by default | Owner decision: whether a separate applicant-facing explanation is required. |
+| Field | Owner | Applicant may enter? | Required stage | Applicant visibility |
+|---|---|---:|---|---|
+| Amount | Applicant | Yes | Submission | Editable before submit; read-only after submit except permitted return correction. Existing positive-number validation is retained. |
+| Currency | Applicant | Yes | Submission | Editable before submit; supported values remain TZS and USD. |
+| Period | Applicant | Yes | Submission | Editable before submit; existing non-empty period validation is retained. |
+| Programme/activity | Applicant | Yes | Submission | Full; Finance maps it to the budget line separately. |
+| Justification | Applicant | Yes | Submission | Full; applicant-authored. |
+| Supporting reference | Applicant | Yes | Submission | Applicant supplies the reference/evidence; existing access controls apply. |
+| Budget line | Finance | No | Finance verification | Locked “To be completed by Finance” before completion; read-only visible after completion unless configured as restricted internal coding. |
+| Funding source | Finance | No | Finance verification | Locked “To be completed by Finance” before completion; read-only visible after completion unless configured otherwise. |
+| Available balance | Finance | No | Finance verification | Status-only: “Finance check: pending/completed”; numeric value never shown to applicant. |
+| Existing commitments | Finance | No | Finance verification | Status-only: “Finance check: pending/completed”; numeric value never shown to applicant. |
+| Ledger reference | Finance | No | Finance verification | Status-only: “Finance check: pending/completed”; raw reference never shown to applicant. |
+| Verification notes | Finance | No | Finance verification | Read-only visible feedback, with Finance department/stage, author/role and timestamp. |
 
-**Applicant field allowlist is closed:** amount, currency, period, programme/activity, justification and supporting reference. Any other field must be department-owned or explicitly approved by the owner before implementation.
+Applicant allowlist is closed: amount, currency, period, programme/activity, justification and supporting reference. Every other field is department-owned and rejected from applicant payloads, including legacy names budgetLine, fundingSource, availableBalance, committedAmount, confirmationBasis and availabilityNotes. Programme/activity remains applicant-entered; Finance classifies the budget line separately.
 
 ## 5. Generic department pop-up over the application document
 
@@ -111,18 +111,20 @@ Proposed component: `DepartmentFieldReviewPopover`.
 - Opens from the original application document without navigating away or creating a separate draft/application.
 - Shows the form title, request ID, route banner, assigned department, current stage, allowed fields and evidence relevant to that department.
 - Renders only fields assigned to the active department and current stage; all other fields are read-only or omitted according to visibility policy.
-- Supports Save Verification, Return for Clarification (reason required), and Complete Department Fields. It does not create a second approval decision.
+- Supports Save, Return to Applicant with mandatory reason, and Pass to Next Stage. It does not create a second approval record.
+- Required-field gate blocks completion until all fields owned by the current department/stage are valid.
+- Prefills from authoritative budget/ledger data where available. Any manual override requires a reason and records source, prior value, replacement value, actor and time in immutable history.
 - Save is concurrency-safe using the existing document update precondition/version. Completion is idempotent.
 - Closing the pop-up preserves the original document location and returns focus to the same record.
 - No standalone drafts list and no duplicate application record.
 
 ## 6. Applicant UI, route banner and labels
 
-- The applicant sees only the six allowed Funds Availability fields and their ordinary supporting evidence controls.
-- A persistent route banner explains the current owner, e.g. **Finance verification required** or **Programme department technical review required**. It shows the stage/status and expected next office without exposing restricted values.
-- Department-owned fields are labelled **Completed by Finance** / **Completed by [Department]** and are not editable by the applicant.
-- The initiator retains read access to their own submitted application, evidence, progress, return reasons and final decision. Applicant cannot overwrite department-owned fields.
-- A returned application preserves all prior field values and audit history. Any permitted applicant correction applies only to applicant-owned fields.
+- The applicant sees only the six allowed Funds Availability fields and ordinary supporting evidence controls. Submit validation requires only applicant-owned required fields.
+- A persistent route banner shows current department/stage, progress and expected next office. Applicants cannot choose, skip or reorder stages.
+- Department-owned fields are labelled **To be completed by [Department]** until completed, then read-only. They are never editable by applicants.
+- A “Feedback and decisions” panel shows all feedback on the applicant's own application: Finance verification notes, stage comments, return reasons, rejection reasons and review outcomes, with department/office, stage, actor/role and timestamp. Applicants can read but never edit/delete feedback.
+- Returned applications show an unmissable notice with return reason, department/stage and timestamp. Prior values and audit history remain; permitted corrections apply only to applicant-owned fields.
 
 ## 7. Server-side enforcement, read filtering and assignment
 
@@ -134,7 +136,7 @@ All enforcement occurs in the existing Gateway/service layer; this design does n
 4. Reject direct API writes to department-owned fields from applicants, unrelated departments, stale delegates and self-completing actors. Return stable error codes without echoing confidential values.
 5. Prevent an assigned department reviewer from completing their own application or a request where they are the applicant/conflicted party. Route conflicts to an alternate office/delegate under the institutional succession policy.
 6. Assignment is to a department/office plus a named current eligible assignee/delegate. The queue must not depend on one person; when an assignee is unavailable, use current office holders, delegates and alternate office.
-7. Read filtering is field-level. Applicant receives applicant-owned values and permitted status only; Finance receives its owned fields and relevant applicant context; technical departments receive their own fields and the minimum applicant context needed; ED Office receives the full authorised decision view; DIO remains read-only full-content oversight with access logged.
+7. Read filtering is field-level. Applicant reads their own application and all feedback but not other people's applications. Available balance, existing commitments and ledger reference are status-only. Finance reads Finance-owned fields; technical departments read their own fields and necessary applicant context; ED Office receives its authorised decision view; DIO retains logged read-only full-content oversight.
 8. Preserve initiator rights and one approval record. Department field completion is an auditable workflow event and must not create another approval record.
 9. Do not change Firestore security rules or add listeners/queries that increase Firestore load. Use existing Gateway endpoints and bounded reads.
 
