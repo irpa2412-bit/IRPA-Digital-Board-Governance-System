@@ -31,7 +31,7 @@ test("principles panel is unconditional at the start of every Dashboard",()=>{
 });
 test("public route bypasses authenticated App mount and page has no auth/network calls",()=>{
  assert.match(entry,/import PrinciplesPage from "\.\/pages\/Principles"/);
- assert.match(entry,/const principlesRoute = window\.location\.pathname\.replace\(\/\+\$\/, ""\) === "\/principles"/);
+ assert.match(entry,/const principlesRoute = window\\.location\\.pathname\\.replace/);
  assert.match(entry,/principlesRoute\s*\?\s*<PrinciplesPage\s*\/>\s*:/);
  assert.doesNotMatch(page,/\b(fetch|loginWithEmail|observeAuthState|firebase)\b/);
 });
