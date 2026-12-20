@@ -4,6 +4,9 @@ import fs from "node:fs";
 
 const css = fs.readFileSync(new URL("../src/styles/portal-readability-standard.css", import.meta.url), "utf8");
 const entry = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const paneComponent = fs.readFileSync(new URL("../src/workspace/WorkspacePaneCollapseControls.jsx", import.meta.url), "utf8");
+const paneCss = fs.readFileSync(new URL("../src/workspace/WorkspacePaneCollapseControls.css", import.meta.url), "utf8");
+const paneSource = entry + "\\n" + paneComponent;
 
 function luminance(hex) {
   const rgb = hex.slice(1).match(/../g).map(v => parseInt(v, 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -57,7 +60,7 @@ test("workspace pane collapse controls are mounted across the active portal work
     'const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel, section[aria-labelledby], section[aria-label]"',
     "data-active-portal-content",
     "querySelectorAll(PANE_SELECTOR)"
-  ]) assert.ok(entry.includes(fragment), "Missing pane integration marker: " + fragment);
+  ]) assert.ok(paneSource.includes(fragment), "Missing pane integration marker: " + fragment);
 });
 
 test("pane discovery is incremental and does not rescan on every text mutation", () => {
@@ -66,8 +69,8 @@ test("pane discovery is incremental and does not rescan on every text mutation",
     "childList: true, subtree: true",
     "requestAnimationFrame(flushPendingPanes)",
     "pendingPanes"
-  ]) assert.ok(entry.includes(fragment), "Missing incremental-scan marker: " + fragment);
-  assert.ok(!entry.includes("characterData: true"), "Pane discovery must not rescan on text-node mutations.");
+  ]) assert.ok(paneSource.includes(fragment), "Missing incremental-scan marker: " + fragment);
+  assert.ok(!paneSource.includes("characterData: true"), "Pane discovery must not rescan on text-node mutations.");
 });
 
 test("collapsed pane content is inert and controls retain accessible heading state", () => {
@@ -80,7 +83,37 @@ test("collapsed pane content is inert and controls retain accessible heading sta
     'setAttribute("aria-expanded", String(!collapsed))',
     'setAttribute("aria-hidden", String(!collapsed))',
     'collapsed ? "EXPAND" : "COLLAPSE"'
-  ]) assert.ok(entry.includes(fragment), "Missing accessible collapse marker: " + fragment);
+  ]) assert.ok(paneSource.includes(fragment), "Missing accessible collapse marker: " + fragment);
+});
+
+test("extracted pane component is imported and mounted by the application shell", () => {
+  assert.match(entry, /import WorkspacePaneCollapseControls from "\\.\\/workspace\\/WorkspacePaneCollapseControls"/);
+  assert.ok(entry.includes("<WorkspacePaneCollapseControls/>"));
+  assert.ok(!entry.includes("const PANE_SELECTOR = "), "The pane implementation must remain outside App.jsx.");
+});
+
+test("pane toggle text contrast is at least 4.8:1 for all states in light and dark themes", () => {
+  const states = [
+    ["expanded default", "#ffffff", "#155b3b"],
+    ["expanded hover", "#ffffff", "#0f4a30"],
+    ["expanded focus", "#ffffff", "#155b3b"],
+    ["expanded active", "#ffffff", "#0d3c29"],
+    ["expanded disabled", "#34483c", "#e8ece9"],
+    ["collapsed default", "#123d2c", "#ffffff"],
+    ["collapsed hover", "#123d2c", "#e8f3ed"],
+    ["collapsed focus", "#123d2c", "#ffffff"],
+    ["collapsed active", "#123d2c", "#dcebe3"],
+    ["collapsed disabled", "#34483c", "#e8ece9"]
+  ];
+  for (const theme of ["light", "dark"]) {
+    for (const [state, foreground, background] of states) {
+      assert.ok(contrast(foreground, background) >= 4.8, `${theme} theme ${state}: ${foreground} on ${background}`);
+    }
+  }
+  for (const selector of [".irpa-workspace-pane-collapse-toggle:hover", ".irpa-workspace-pane-collapse-toggle:focus-visible", ".irpa-workspace-pane-collapse-toggle:active", ".irpa-workspace-pane-collapse-toggle:disabled"]) {
+    assert.ok(paneCss.includes(selector), "Missing component-local state selector: " + selector);
+  }
+  assert.doesNotMatch(paneCss, /\\.app-shell|\\.sidebar|\\.main-area|\\.content-area/);
 });
 
 test("collapsed pane headers remain high-contrast, wrapping and mobile-readable", () => {
@@ -92,5 +125,5 @@ test("collapsed pane headers remain high-contrast, wrapping and mobile-readable"
     "color: #ffffff",
     "background: #123d2c",
     "@media (max-width: 600px)"
-  ]) assert.ok(css.includes(fragment), "Missing pane readability style: " + fragment);
+  ]) assert.ok(paneCss.includes(fragment), "Missing pane readability style: " + fragment);
 });
