@@ -108,7 +108,7 @@ All categories default to L2 unless explicitly classified otherwise. L3 applies 
 
 **Owner decisions required:** final L1/L2/L3 for Contract/Agreement, Recruitment/Establishment, System/Access Authorization, Data/Security Exception, Risk/Compliance Exception, and any category with personal, safeguarding, legal, bank or donor-restricted fields; confirm the exact approver offices for each category where the current implementation is not explicit.
 
-### C. Controlled Documents — 13 types
+### C. Controlled Documents — 14 configured keys
 
 Source/configuration: `src/documents/irpaDocumentTypes.mjs`; UI: `src/documents/IrpaDocumentIssueWorkspace.jsx`; Gateway Document Governance routes and existing document lifecycle APIs. Initiator: eligible applicant/office through the Documents/Finance/Procurement portal; for Cash Receipt, the authorised issuing office directly. Storage: issued-document lifecycle/register collection and linked request/audit/PDF records; exact collection names must be confirmed against Gateway persistence before implementation. Preserve current UID allocation, QR verification, void-only lifecycle, approval workflow and Document Governance classification.
 
@@ -129,7 +129,7 @@ Source/configuration: `src/documents/irpaDocumentTypes.mjs`; UI: `src/documents/
 | Donor Financial Report | Finance Portfolio; existing Finance/donor reporting path | L2 | Issued-document + donor reporting records; exact collections NOT VERIFIED |
 | Document Register | Read-only register/inbox, not an issue form | L2 | Existing document register/read model; exact collection NOT VERIFIED |
 
-Note: the table contains 14 rows because the source registry currently has 13 keys only if the legacy donor invoice key is treated as a distinct type alongside the displayed Donor Invoice / Fund Request; source currently lists both `DONOR_INVOICE_FUND_REQUEST` and `DONOR_INVOICE`, plus the separate `INVOICE` key. The code's 13 configured keys are: Procurement Request, RFQ, PO, GRN, Delivery Note, Payment Voucher, Donor Invoice/Fund Request, Cash Receipt, INVOICE, DONOR_INVOICE, Expense Claim/Travel Authorisation, Petty Cash Imprest Voucher, Donor Financial Report, Document Register. **Count correction:** this is 14 configured keys, not 13. Confirm whether the product's canonical user-facing inventory should display both donor invoice keys separately or present one as a legacy/internal compatibility key. Never delete or rewrite historical UIDs to resolve the display issue.
+The registry contains **14 configured keys**. The earlier 13-type summary is inaccurate. Both `DONOR_INVOICE_FUND_REQUEST` and `DONOR_INVOICE` exist alongside `INVOICE`; preserve all keys and historical references. Confirm whether the product's canonical user-facing inventory should display both donor invoice keys separately or present one as a legacy/internal compatibility key. Never delete or rewrite historical UIDs to resolve the display issue.
 
 **Owner decision required:** displayed label and level for the legacy `DONOR_INVOICE` key; confirm whether GRN and Delivery Note should remain L1 given supplier/recipient and operational data. Cash Receipt remains L2 on Document Governance.
 
