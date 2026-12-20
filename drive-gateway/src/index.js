@@ -1036,6 +1036,8 @@ export default {
       const signatureRecoveryResponse = await signatureRecoveryRouter(request, env, pathname);
       if (signatureRecoveryResponse) return signatureRecoveryResponse;
 
+      const authorizationOptionsResponse = request.url.includes("/api/authorization/approver-options") ? await approverAuthorisationRouter(request,env,"/api/authorization/approver-options") : null;
+      if(authorizationOptionsResponse) return authorizationOptionsResponse;
       if(pathname === "/api/admin-profile/approver-authorisations" || pathname === "/api/my/initiator-portals") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }
       if(pathname.startsWith("/api/staff-form-workflow")) { const response = await staffFormWorkflowRouter(request,env,pathname); if(response) return response; }
       if(pathname === "/api/finance/approval" || pathname === "/api/procurement/po/approval" || pathname === "/api/procurement/po/initiate" || pathname === "/api/procurement/po/approvers" || pathname === "/api/procurement/po/tasks" || pathname === "/api/finance/approval/tasks") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }
