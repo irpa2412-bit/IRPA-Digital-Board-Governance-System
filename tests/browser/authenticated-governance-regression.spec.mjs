@@ -59,6 +59,7 @@ async function navigateModule(page, viewportName, module) {
       await expect(entryGate).toHaveCount(0);
     }
   }
+  await expandAllWorkspacePanes(page);
 }
 
 async function evaluateVisibleWorkflowControls(page, expectedText) {
