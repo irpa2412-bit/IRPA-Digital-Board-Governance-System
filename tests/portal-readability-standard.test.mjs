@@ -49,3 +49,48 @@ test("shared standard does not change authorization, routing, data or workflow l
   assert.doesNotMatch(css, /firebase|firestore|localStorage|sessionStorage|onClick|onSubmit/i);
   assert.doesNotMatch(css, /display\s*:\s*none|visibility\s*:\s*hidden|pointer-events\s*:\s*none/i);
 });
+
+test("workspace pane collapse controls are mounted across the active portal workspace", () => {
+  for (const fragment of [
+    "function WorkspacePaneCollapseControls()",
+    "<WorkspacePaneCollapseControls/>",
+    'const PANE_SELECTOR = ".panel, .module-panel, .welcome-panel, section[aria-labelledby], section[aria-label]"',
+    "data-active-portal-content",
+    "querySelectorAll(PANE_SELECTOR)"
+  ]) assert.ok(entry.includes(fragment), "Missing pane integration marker: " + fragment);
+});
+
+test("pane discovery is incremental and does not rescan on every text mutation", () => {
+  for (const fragment of [
+    "new MutationObserver",
+    "childList: true, subtree: true",
+    "requestAnimationFrame(flushPendingPanes)",
+    "pendingPanes"
+  ]) assert.ok(entry.includes(fragment), "Missing incremental-scan marker: " + fragment);
+  assert.ok(!entry.includes("characterData: true"), "Pane discovery must not rescan on text-node mutations.");
+});
+
+test("collapsed pane content is inert and controls retain accessible heading state", () => {
+  for (const fragment of [
+    "child.inert = true",
+    "child.inert = wasInert",
+    'setAttribute("role", "heading")',
+    'setAttribute("aria-level", heading.level)',
+    'setAttribute("aria-controls", pane.id)',
+    'setAttribute("aria-expanded", String(!collapsed))',
+    'setAttribute("aria-hidden", String(!collapsed))',
+    'collapsed ? "EXPAND" : "COLLAPSE"'
+  ]) assert.ok(entry.includes(fragment), "Missing accessible collapse marker: " + fragment);
+});
+
+test("collapsed pane headers remain high-contrast, wrapping and mobile-readable", () => {
+  for (const fragment of [
+    ".irpa-workspace-pane-collapsed > :not(.irpa-workspace-pane-collapse-bar)",
+    "white-space: normal",
+    "overflow-wrap: anywhere",
+    "min-height: 44px",
+    "color: #ffffff",
+    "background: #123d2c",
+    "@media (max-width: 600px)"
+  ]) assert.ok(css.includes(fragment), "Missing pane readability style: " + fragment);
+});
