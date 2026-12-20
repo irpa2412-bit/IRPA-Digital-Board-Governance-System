@@ -146,6 +146,42 @@ test("supplier and donor invoices share one atomic INV reference sequence",async
  assert.equal(counterNames[0],counterNames[1]);
  assert.match(counterNames[0],/documentSequences\/IRPA-INVOICE-2026$/);
 });
+test("document issuance, linked-reference lookup and QR verification honour the configured Firestore collection prefix",async()=>{
+ const prefixedEnv={FIRESTORE_COLLECTION_PREFIX:"staging_"};
+ let commitBody=null,queryBodies=[];
+ const token="B".repeat(40),tokenHash=createHash("sha256").update(token).digest("hex");
+ const fetchImpl=async(url,options={})=>{
+  const target=String(url);
+  if(target.endsWith("documents:beginTransaction"))return new Response(JSON.stringify({transaction:"prefix-tx"}),{status:200});
+  if(target.endsWith("documents:batchGet")){
+   const body=JSON.parse(options.body);
+   assert.match(body.documents[0],/\/documents\/staging_documentSequences\/IRPA-CR-2026$/);
+   return new Response(JSON.stringify([{missing:{name:body.documents[0]}}]),{status:200});
+  }
+  if(target.endsWith("documents:commit")){
+   commitBody=JSON.parse(options.body);
+   assert.match(commitBody.writes[1].update.name,/\/documents\/staging_documents\//);
+   assert.match(commitBody.writes[2].update.name,/\/documents\/staging_audit\//);
+   return new Response(JSON.stringify({writeResults:[]}),{status:200});
+  }
+  if(target.endsWith("documents:runQuery")){
+   const body=JSON.parse(options.body);queryBodies.push(body);
+   if(body.structuredQuery.where.fieldFilter.field.fieldPath==="reference")return new Response(JSON.stringify([{document:{fields:{reference:{stringValue:"IRPA-CR-2026-000001"},documentType:{stringValue:"CASH_RECEIPT"}}}}]),{status:200});
+   return new Response(JSON.stringify([{document:{fields:{reference:{stringValue:"IRPA-CR-2026-000001"},documentType:{stringValue:"CASH_RECEIPT"},verificationTokenHash:{stringValue:tokenHash},issuanceStatus:{stringValue:"ISSUED"},status:{stringValue:"WORKING"}}}}]),{status:200});
+  }
+  throw new Error("Unexpected Firestore request: "+target);
+ };
+ const issued=await issueIrpaDocumentTransaction(prefixedEnv,{type:"CASH_RECEIPT",year:2026,fields,ownerUid:"dio-1"},{getProjectId:()=>"demo-project",getAdminToken:async()=>"admin-token",fetchImpl});
+ assert.equal(issued.reference,"IRPA-CR-2026-000001");
+ assert.ok(commitBody);
+ const linked=await findIrpaDocumentByReference(prefixedEnv,issued.reference,{getProjectId:()=>"demo-project",getAdminToken:async()=>"admin-token",fetchImpl});
+ assert.equal(linked.reference,issued.reference);
+ const verified=await verifyIrpaDocumentToken(prefixedEnv,token,{getProjectId:()=>"demo-project",getAdminToken:async()=>"admin-token",fetchImpl});
+ assert.equal(verified.valid,true);
+ assert.equal(queryBodies.length,2);
+ assert.ok(queryBodies.every(body=>body.structuredQuery.from[0].collectionId==="staging_documents"));
+});
+
 test("public QR verification returns IRPA identity, document reference/type and server-derived authenticity status",async()=>{
  const token="A".repeat(40);
  const tokenHash=createHash("sha256").update(token).digest("hex");
