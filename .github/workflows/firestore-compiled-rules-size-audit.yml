@@ -87,15 +87,23 @@ jobs:
           release_created=0
 
           cleanup_probe() {
+            local failed=0
             if [[ "${release_created}" == "1" && -n "${release_name}" ]]; then
-              curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${release_name}" >/dev/null || return 1
+              if curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${release_name}" >/dev/null; then
+                release_created=0
+              else
+                failed=1
+              fi
             fi
             if [[ -n "${ruleset_name}" ]]; then
-              curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${ruleset_name}" >/dev/null || return 1
+              if curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${ruleset_name}" >/dev/null; then
+                ruleset_name=""
+              else
+                failed=1
+              fi
             fi
-            release_created=0
-            release_name=""
-            ruleset_name=""
+            if [[ "${release_created}" == "0" && -z "${ruleset_name}" ]]; then release_name=""; fi
+            return "${failed}"
           }
           trap cleanup_probe EXIT
 
@@ -180,6 +188,8 @@ jobs:
           done < <(git log --reverse --format='%H' 17b363738c967d15c68a185bfcbb01b11e9f801f.."${current_main}" -- firestore.rules)
           measure_source "main-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.rules"
           measure_source "main-current" "${current_main}" "firestore.rules"
+          measure_source "staging-25nov" "17b363738c967d15c68a185bfcbb01b11e9f801f" "firestore.staging.rules"
+          measure_source "staging-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.staging.rules"
           measure_source "staging-current" "${current_main}" "firestore.staging.rules"
           {
             echo "## Isolation guarantees"
