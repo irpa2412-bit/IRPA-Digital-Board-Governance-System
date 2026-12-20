@@ -60,6 +60,7 @@ export default function FormTemplateAuthorisationPanel(){
     <p><strong>Execution workflow:</strong> <a href={selected.workflowUrl} target="_blank" rel="noreferrer">{selected.workflowUrl}</a></p>
     {selected.status==="AUTHORISED"?<><p role="status"><strong>AUTHORISED FOR USE</strong> · {selected.authorisation?.authorizationLabel} · Version {selected.authorisation?.version}</p><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" onClick={download} disabled={busy}>Download approved blank form</button><button type="button" className="secondary-button" onClick={markRedundant} disabled={busy}>Mark redundant</button></div></>:
      selected.status==="REDUNDANT"?<p role="status"><strong>REDUNDANT</strong> · This exact version has already been authorised and retired. A changed template version is required before re-authorisation.</p>:
+     selected.status==="SUPERSEDED"?<p role="status"><strong>SUPERSEDED</strong> · This template version was previously authorised and later superseded. Reverting to this exact version does not reactivate it.</p>:
      <><p role="status">{selected.status==="REVIEW_REQUIRED"?"Template changed since its previous authorisation. A new review is required.":"Not yet authorised for execution."}</p><button type="button" onClick={openReview} disabled={busy}>Review blank form</button></>}
    </article>}
   </>}
