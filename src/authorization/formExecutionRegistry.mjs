@@ -53,8 +53,13 @@ const STAFF_FORMS = Object.freeze([
   staffField("supportingReference","Supporting document reference")
 ])})));
 
-const workflowFor = (group, key, category) => {
-  if (group === "DOCUMENTS") return "/#/documents/" + slug(key);
+const workflowFor = (group, key, category, spec=null) => {
+  if (group === "DOCUMENTS") {
+    const portal=spec?.destinationPortal||spec?.portal||"";
+    if(portal==="Finance Portfolio")return "/#/finance-forms/"+slug(key);
+    if(portal==="Procurement Portal")return "/#/procurement-forms/"+slug(key);
+    return "/#/documents/"+slug(key);
+  }
   if (group === "STAFF") return "/#/staff-forms/" + slug(key);
   return "/#/organisational-forms/" + slug(category);
 };
@@ -65,7 +70,7 @@ export function buildExecutableFormCatalog() {
     .map(([key, spec]) => ({
       id:"document-" + slug(key), formKey:key, group:"DOCUMENTS",
       label:spec.label, sourcePortal:spec.destinationPortal || spec.portal,
-      workflowType:key, workflowPath:workflowFor("DOCUMENTS",key),
+      workflowType:key, workflowPath:workflowFor("DOCUMENTS",key,null,spec),
       fields:documentFields(spec), preset:{}
     }));
 
