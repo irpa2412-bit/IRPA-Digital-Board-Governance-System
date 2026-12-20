@@ -146,6 +146,8 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   // on the first data-entry attempt (not on portal selection).
   const form = page.locator("form");
   const documentTypeSelect = form.locator("select").first();
+  await page.getByRole("button", { name: "Expand Issue an IRPA Document" }).click();
+  await expect(documentTypeSelect).toBeVisible();
   await documentTypeSelect.click();
   const fieldGate = page.locator("[data-irpa-field-gate]");
   await expect(fieldGate).toBeVisible({ timeout: 15000 });
