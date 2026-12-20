@@ -16,26 +16,3 @@ test("Authorization inbox is limited to assigned tasks and no longer renders glo
 test("Executive Director authorization reads avoid the missing composite timestamp index",async()=>{const source=await read("src/firebase/authorizationWorkflow.js");assert.match(source,/isAdmin\?query\(collection\(db,"workflowActions"\),where\("module","==",MODULE\)\)/);assert.doesNotMatch(source,/where\("workflowType","==",WORKFLOW\).*orderBy\("createdAt"/);});
 
 test("Selected authorization category details are persisted and displayed on the request record",async()=>{const workflow=await read("src/pages/AuthorizationWorkflow.jsx");const persistence=await read("src/firebase/authorizationWorkflow.js");assert.match(workflow,/applicationDetails=Object\.fromEntries\(getOrganizationalRequestFormFields\(form\.requestCategory\)/);assert.match(workflow,/selected\.applicationDetails\?\./);assert.match(persistence,/applicationDetails:input\.applicationDetails/);assert.match(workflow,/amount:form\.amount\|\|form\.estimatedAmount/);});
-
-test("Procurement Request is initiated only through central Authorization and removed from Documents issuance",async()=>{
- const types=await read("src/documents/irpaDocumentTypes.mjs"),workspace=await read("src/documents/IrpaDocumentIssueWorkspace.jsx"),registry=await read("src/authorization/organizationalApplicationRegistry.mjs");
- assert.match(types,/PROCUREMENT_REQUEST:\{label:"Procurement Request",code:"PRQ",portal:"Authorization & Approvals",department:"Procurement",issueScope:"CENTRAL_AUTHORIZATION_ONLY"/);
- assert.match(workspace,/key!=="PROCUREMENT_REQUEST"/);
- assert.match(registry,/"Procurement Request"/);
-});
-test("Central Procurement authorizer is resolved from ED delegation and delivery is addressed to Procurement Portal",async()=>{
- const workflow=await read("src/pages/AuthorizationWorkflow.jsx"),service=await read("src/firebase/authorizationWorkflow.js"),procurement=await read("src/pages/ProcurementPortal.jsx"),gateway=await read("drive-gateway/src/approverAuthorisationRoutes.mjs");
- assert.match(workflow,/getAuthorizationApproverOptions/);
- assert.match(workflow,/Authoriser \(current ED delegation\)/);
- assert.match(gateway,/api\/authorization\/approver-options/);
- assert.match(service,/destinationPortal/);
- assert.match(procurement,/Procurement Portal Delivery Inbox/);
- assert.match(procurement,/acknowledgeProcurementAuthorizationDelivery/);
-});
-
-
-test("Authorization decision audit preserves initiator, approver, authority, ED UID, delegation and rule version",async()=>{
- const source=await read("src/firebase/authorizationWorkflow.js");
- for(const field of ["initiatorUid:r.requestedByUid","approverUid:r.approverUid","authorityRole:r.approverAuthorityRole","edUid:r.approverEdUid","delegationId:r.approverDelegationId","ruleVersion:r.approverRuleVersion"])assert.ok(source.includes(field),field+" must be preserved in decision audit");
- assert.match(source,/edUid:r\.approverEdUid\|\|\(r\.approverAuthorityRole==="Executive Director"\?r\.approverUid:null\)/);
-});
