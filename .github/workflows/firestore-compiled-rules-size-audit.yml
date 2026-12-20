@@ -105,10 +105,16 @@ jobs:
             jq -c '{message:(.error.message // .message // "No API message"),details:(.error.details // [])}' <<< "${body}" || true
             local bytes
             bytes="$(grep -Eo 'actual: [0-9]+' <<< "${body}" | grep -Eo '[0-9]+' | tail -1 || true)"
-            if [[ -n "${bytes}" ]]; then
-              echo "- Compiled executable bytes reported by Rules API: ${bytes}"
-              return 0
-            fi
+            {
+              echo "### ${label}: compiled-size rejection"
+              jq -c '{message:(.error.message // .message // "No API message"),details:(.error.details // [])}' <<< "${body}" || true
+              if [[ -n "${bytes}" ]]; then
+                echo "- Compiled executable bytes reported by Rules API: ${bytes}"
+                if (( bytes > 230000 )); then echo "- Target <=230000 bytes: NOT MET"; else echo "- Target <=230000 bytes: MET"; fi
+                if (( bytes > 256000 )); then echo "- Rules API 256000-byte limit: EXCEEDED"; else echo "- Rules API 256000-byte limit: within limit"; fi
+              fi
+            } >> "${GITHUB_STEP_SUMMARY}"
+            if [[ -n "${bytes}" ]]; then return 0; fi
             return 1
           }
 
@@ -148,14 +154,30 @@ jobs:
             fi
             printf '%s' "$(jq -r '.executable' <<< "${body}")" | base64 --decode > "${RUNNER_TEMP}/${label}.executable.bin"
             compiled_bytes="$(wc -c < "${RUNNER_TEMP}/${label}.executable.bin" | tr -d ' ')"
-            echo "### ${label} compiled-size result"
-            echo "- Commit: ${commit}"
-            echo "- Source UTF-8 bytes: ${source_bytes}"
-            echo "- Compiled executable bytes: ${compiled_bytes}"
-            echo "- Release: ${release_name} (temporary staging release; deleted immediately)"
+            {
+              echo "### ${label} compiled-size result"
+              echo "- Commit: ${commit}"
+              echo "- Source file: ${rule_path}"
+              echo "- Source UTF-8 bytes: ${source_bytes}"
+              echo "- Compiled executable bytes: ${compiled_bytes}"
+              if (( compiled_bytes > 230000 )); then echo "- Target <=230000 bytes: NOT MET"; else echo "- Target <=230000 bytes: MET"; fi
+              if (( compiled_bytes > 256000 )); then echo "- Rules API 256000-byte limit: EXCEEDED"; else echo "- Rules API 256000-byte limit: within limit"; fi
+              echo "- Release: ${release_name} (temporary staging release; deleted immediately)"
+            } >> "${GITHUB_STEP_SUMMARY}"
             cleanup_probe
           }
 
+          # First reproduce the 25 Nov source in isolated staging, then compile
+          # every unique production-rules revision on main in chronological order.
+          measure_source "source-25nov" "17b363738c967d15c68a185bfcbb01b11e9f801f" "firestore.rules"
+          previous_blob="$(git rev-parse 17b363738c967d15c68a185bfcbb01b11e9f801f:firestore.rules)"
+          while IFS= read -r commit; do
+            [[ -n "${commit}" ]] || continue
+            blob="$(git rev-parse "${commit}:firestore.rules")"
+            if [[ "${blob}" == "${previous_blob}" ]]; then continue; fi
+            measure_source "history-${commit:0:10}" "${commit}" "firestore.rules"
+            previous_blob="${blob}"
+          done < <(git log --reverse --format='%H' 17b363738c967d15c68a185bfcbb01b11e9f801f.."${current_main}" -- firestore.rules)
           measure_source "main-before-1429" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.rules"
           measure_source "main-current" "${current_main}" "firestore.rules"
           measure_source "staging-current" "${current_main}" "firestore.staging.rules"
