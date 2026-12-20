@@ -1,4 +1,4 @@
-name: Firestore compiled rules size audit (production readback, isolated staging probes)
+name: Firestore compiled rules size audit (production readback, throwaway non-default release probes)
 
 on:
   pull_request:
@@ -18,11 +18,11 @@ on:
   workflow_dispatch:
     inputs:
       confirm_measure_only:
-        description: "Type exactly MEASURE ONLY. Production calls are GET-only; compilation uses temporary non-default staging releases."
+        description: "Type exactly MEASURE ONLY. Production calls are GET-only; compilation uses temporary non-default throwaway releases."
         required: true
         type: string
       candidate_ref:
-        description: "Candidate branch to compile in staging, e.g. rules/compiled-size-scope-refactor-20261220."
+        description: "Candidate branch to compile using a temporary non-default Rules API release, e.g. rules/compiled-size-scope-refactor-20261220."
         required: true
         type: string
 
@@ -45,11 +45,11 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
-      - name: Authenticate for production readback and staging compile probes
+      - name: Authenticate for production readback and throwaway candidate probes
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-          project_id: irpa-dbg-staging-a73ec
+          project_id: irpa-digital-board-governance
 
       - name: Read the published production executable and source (GET only)
         shell: bash
@@ -94,7 +94,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          project="irpa-dbg-staging-a73ec"
+          project="irpa-digital-board-governance"
           api="https://firebaserules.googleapis.com/v1"
           token="$(gcloud auth print-access-token)"
           echo "::add-mask::${token}"
@@ -206,7 +206,7 @@ jobs:
               echo "- Compiled executable bytes: ${compiled_bytes}"
               if (( compiled_bytes > 230000 )); then echo "- Target <=230000 bytes: NOT MET"; else echo "- Target <=230000 bytes: MET"; fi
               if (( compiled_bytes > 256000 )); then echo "- Rules API 256000-byte limit: EXCEEDED"; else echo "- Rules API 256000-byte limit: within limit"; fi
-              echo "- Release: ${release_name} (temporary staging release; deleted immediately)"
+              echo "- Release: ${release_name} (temporary non-default throwaway release; deleted immediately)"
             } >> "${GITHUB_STEP_SUMMARY}"
             cleanup_probe
             if [[ "${label}" == candidate-* ]] && (( compiled_bytes > 230000 )); then
