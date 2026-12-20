@@ -41,3 +41,7 @@ test("Kiswahili remains a clear placeholder and dark mode is legible",()=>{
  assert.match(styles,/@media\s*\(prefers-color-scheme:\s*dark\)/);
  assert.match(styles,/--principles-ink:#eef7f2/);
 });
+
+test("public principles route skips authenticated diagnostic component",()=>{
+ assert.match(entry,/principlesRoute\?null:<SigningDiagnostic\/>/);
+});
