@@ -7,6 +7,7 @@ const fixture = {
 };
 const issued = [];
 let healthRequests = 0;
+let cashReceiptApprovalAttempts = 0;
 const pdfBytes = Buffer.from("%PDF-1.4\nIRPA isolated fixture PDF\n%%EOF", "utf8");
 
 async function signInAsExecutiveDirector(page) {
@@ -62,7 +63,7 @@ async function signInAsExecutiveDirector(page) {
 async function mockDocumentGateway(page) {
   const requests = new Map();
   let requestSequence = 0;
-  let cashReceiptApprovalAttempts = 0;
+  cashReceiptApprovalAttempts = 0;
   await page.route("**/health", route => { healthRequests++; return route.fulfill({
     status: 200,
     contentType: "application/json",
