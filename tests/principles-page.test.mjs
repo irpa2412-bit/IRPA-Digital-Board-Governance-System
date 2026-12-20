@@ -31,6 +31,7 @@ test("every Dashboard role receives the same unconditional principles panel",()=
  assert.ok(start>=0&&ret>start&&panel>ret&&panel<roleSpecific);
  assert.ok(app.includes("IRPA is an institution that serves the public. Positions are offices, not individuals."));
  assert.ok(app.includes('href="/principles"')&&app.includes("Read our principles</a>"));
+ assert.ok(app.includes('background:"#f2f7f3"'));
 });
 test("the public /principles route is a static rewrite and leaves login bootstrap unchanged",()=>{
  assert.ok(redirects.includes("/principles /principles.html 200"));
@@ -43,4 +44,5 @@ test("Kiswahili is an explicit untranslated placeholder and dark mode is readabl
  assert.ok(page.includes("Kiswahili translation is not yet available. The approved English text remains displayed."));
  assert.ok(page.includes("@media(prefers-color-scheme:dark)"));
  assert.ok(page.includes("--p-ink:#eef7f2"));
+ assert.ok(page.includes("font-size:12px"));
 });
