@@ -23,7 +23,7 @@ The current Employee Payments UI and Gateway workflow router identify these form
 
 | Form key | Current display label | Applicant-originated fields / current UI fields | Department-owned fields proposed |
 |---|---|---|---|
-| `FUNDS_AVAILABILITY_CONFIRMATION` | Funds Availability Confirmation | amount, currency, period, programme/activity, justification, supporting reference | Finance: budget line, funding source, available balance, existing commitments, ledger reference, verification notes. Programme/activity technical classification may route to owning programme department if required. |
+| `FUNDS_AVAILABILITY_CONFIRMATION` | Funds Availability Confirmation | amount, currency, period, programme/activity, justification, supporting reference | Finance: budget line, funding source, available balance, existing commitments, ledger reference, verification notes. Programme/activity is applicant-entered; Finance classifies the budget line separately. |
 | `EMERGENCY_LOAN_REQUEST` | Emergency Loan Request | amount, currency, period, urgency justification, requested repayment period, supporting reference | HR: eligibility and policy checks. Finance: verified repayment schedule and monthly recovery calculation. ED Office: decision. |
 | `SPECIAL_LOAN_REQUEST` | Special Loan Request | amount, currency, period, loan purpose, loan/recovery terms, urgency justification, requested repayment period, supporting reference | HR: eligibility/employee standing. Finance: affordability and verified recovery schedule. ED Office: decision. |
 | `SALARY_REQUEST` | Salary / Payroll Payment | amount, currency, payroll month/period, justification, supporting reference | HR: employee/payroll eligibility and period validation. Finance: payroll computation and ledger controls. |
@@ -83,7 +83,7 @@ Declarative configuration is stored as a versioned fieldConfiguration sub-object
 }
 ```
 
-Every field definition must include: stable field key, display label, data type, requiredness, owner office/department, completion stage, allowed actor/authority, applicantVisibility (EDITABLE, LOCKED_TO_COMPLETE, READ_ONLY, HIDDEN_UNTIL_APPROVAL or STATUS_ONLY), validation, masking/redaction rule, feedback classification and audit classification. Feedback is read-only visible to the applicant and cannot be hidden by configuration. Configuration is versioned and snapshotted when the application is submitted so later edits do not silently alter in-flight ownership.
+Every field definition must include: stable field key, display label, data type, requiredness, requiredAtStage, owner office/department, completion stage, allowed actor/authority, applicantVisibility (EDITABLE, LOCKED_TO_COMPLETE, READ_ONLY, HIDDEN_UNTIL_APPROVAL or STATUS_ONLY), validation, masking/redaction rule, feedback classification and audit classification. Feedback is read-only visible to the applicant and cannot be hidden by configuration. The ordered route is derived from the field-owner stages and configured approver stage; applicants cannot select, skip or reorder it. Configuration is versioned and snapshotted when the application is submitted so later edits do not silently alter in-flight ownership.
 
 ## 4. Funds Availability Confirmation ownership matrix
 
@@ -109,7 +109,7 @@ Applicant allowlist is closed: amount, currency, period, programme/activity, jus
 Proposed component: `DepartmentFieldReviewPopover`.
 
 - Opens from the original application document without navigating away or creating a separate draft/application.
-- Shows the form title, request ID, route banner, assigned department, current stage, allowed fields and evidence relevant to that department.
+- Shows the form title, request ID, route banner, assigned department, current stage, applicant section read-only, allowed department-owned fields and evidence relevant to that department.
 - Renders only fields assigned to the active department and current stage; all other fields are read-only or omitted according to visibility policy.
 - Supports Save, Return to Applicant with mandatory reason, and Pass to Next Stage. It does not create a second approval record.
 - Required-field gate blocks completion until all fields owned by the current department/stage are valid.
@@ -158,6 +158,12 @@ The audit record is append-only. Corrections create a new event; no history row 
 
 - Schema contract: every staff form has explicit field owner, stage, validation and visibility; unknown fields fail closed.
 - Funds Availability allowlist: applicant can submit only the six permitted fields; every Finance-owned field is rejected from applicant payloads.
+- Applicant cannot edit/delete feedback; all feedback is readable on their own application and inaccessible on other applicants’ records.
+- Department cannot alter applicant-owned fields or another department’s fields.
+- Required-field gate blocks stage advancement when any owned required field is missing or invalid.
+- An applicant who holds the assigned department role cannot complete their own application stage.
+- Return to applicant preserves department values and feedback, and allows correction only of applicant-owned fields.
+- In-flight requests retain their snapshotted route; forms without configuration continue through the legacy workflow.
 - Emergency Loan: HR eligibility, Finance schedule/monthly recovery, ED Office decision, max 60-month requested period; applicants cannot supply Finance calculations.
 - Department ownership: correct office can save/complete only assigned fields at the assigned stage.
 - Cross-department attempts, expired delegation, revoked delegation, inactive appointment and wrong selected authority are rejected.
