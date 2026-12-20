@@ -269,6 +269,7 @@ export function createDocumentLifecycleRouter(deps) {
         return deps.json({ok:false,error:"DOCUMENT_ISSUE_FORBIDDEN: "+profileLabel+" profile "+identity.uid+" has no selected access authority, active issue authority, or ED-issued Initiator grant for "+type+".",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       }
       if(type==="DOCUMENT_REGISTER"||spec.registration===false)return deps.json({ok:false,error:"The Document Register is a read-only register, not an issuable document type.",code:"DOCUMENT_REGISTER_NOT_ISSUABLE"},400,deps.corsHeaders(request));
+      if(type==="CASH_RECEIPT"&&initiatorAuthority.allowed)return deps.json({ok:false,error:"CASH_RECEIPT_DIRECTORATE_REQUIRED: Cash Receipts are direct-issue documents reserved to the Executive Director, Director of Finance and Administration, and Director of Internal Oversight; an Initiator grant cannot issue them.",code:"CASH_RECEIPT_DIRECTORATE_REQUIRED"},403,deps.corsHeaders(request));
       let governanceRequest=null;
       if(documentGovernanceRequiredForIssue(env,type,initiatorAuthority)){
         const requestId=clean(data.requestId);
