@@ -6,7 +6,7 @@ const css = fs.readFileSync(new URL("../src/styles/portal-readability-standard.c
 const entry = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 const paneComponent = fs.readFileSync(new URL("../src/workspace/WorkspacePaneCollapseControls.jsx", import.meta.url), "utf8");
 const paneCss = fs.readFileSync(new URL("../src/workspace/WorkspacePaneCollapseControls.css", import.meta.url), "utf8");
-const paneSource = entry + "\\n" + paneComponent;
+const paneSource = entry + "\n" + paneComponent;
 
 function luminance(hex) {
   const rgb = hex.slice(1).match(/../g).map(v => parseInt(v, 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -87,9 +87,10 @@ test("collapsed pane content is inert and controls retain accessible heading sta
 });
 
 test("extracted pane component is imported and mounted by the application shell", () => {
-  assert.match(entry, /import WorkspacePaneCollapseControls from "\\.\\/workspace\\/WorkspacePaneCollapseControls"/);
+  assert.ok(entry.includes('import WorkspacePaneCollapseControls from "./workspace/WorkspacePaneCollapseControls";'));
   assert.ok(entry.includes("<WorkspacePaneCollapseControls/>"));
   assert.ok(!entry.includes("const PANE_SELECTOR = "), "The pane implementation must remain outside App.jsx.");
+  assert.ok(!paneComponent.includes("classList.add(COLLAPSED_CLASS)"), "PR-A panes must keep the expanded main baseline.");
 });
 
 test("pane toggle text contrast is at least 4.8:1 for all states in light and dark themes", () => {
@@ -110,10 +111,36 @@ test("pane toggle text contrast is at least 4.8:1 for all states in light and da
       assert.ok(contrast(foreground, background) >= 4.8, `${theme} theme ${state}: ${foreground} on ${background}`);
     }
   }
+  for (const declaration of [
+    "background: #155b3b !important",
+    "background: #0f4a30 !important",
+    "background: #0d3c29 !important",
+    "background: #e8ece9 !important",
+    "background: #ffffff !important",
+    "background: #e8f3ed !important",
+    "background: #dcebe3 !important",
+    "color: #34483c !important"
+  ]) assert.ok(paneCss.includes(declaration), "Missing explicit contrast declaration: " + declaration);
   for (const selector of [".irpa-workspace-pane-collapse-toggle:hover", ".irpa-workspace-pane-collapse-toggle:focus-visible", ".irpa-workspace-pane-collapse-toggle:active", ".irpa-workspace-pane-collapse-toggle:disabled"]) {
     assert.ok(paneCss.includes(selector), "Missing component-local state selector: " + selector);
   }
-  assert.doesNotMatch(paneCss, /\\.app-shell|\\.sidebar|\\.main-area|\\.content-area/);
+  assert.doesNotMatch(paneCss, /[.]app-shell|[.]sidebar|[.]main-area|[.]content-area/);
+});
+
+
+test("tablet pane containment is scoped to active portal content and preserves sticky-safe root clipping", () => {
+  const mobileEnhancement = fs.readFileSync(new URL("../src/styles/mobile-app-enhancement.css", import.meta.url), "utf8");
+  const marker = "@media screen and (min-width: 761px) and (max-width: 1100px) {";
+  const start = mobileEnhancement.indexOf(marker);
+  assert.notEqual(start, -1, "Expected a dedicated tablet viewport rule.");
+  const end = mobileEnhancement.indexOf("\n}", start);
+  assert.notEqual(end, -1, "Tablet viewport rule must close.");
+  const tabletRule = mobileEnhancement.slice(start, end + 2);
+  assert.match(tabletRule, /\[data-active-portal-content\]/);
+  assert.match(tabletRule, /min-width: 0 !important/);
+  assert.match(tabletRule, /\.irpa-workspace-pane-collapse-bar/);
+  assert.doesNotMatch(tabletRule, /[.]app-shell|[.]sidebar|[.]main-area|[.]content-area/);
+  assert.match(mobileEnhancement, /@media screen and \(max-width:760px\)[\s\S]*?overflow-x:clip/);
 });
 
 test("collapsed pane headers remain high-contrast, wrapping and mobile-readable", () => {
