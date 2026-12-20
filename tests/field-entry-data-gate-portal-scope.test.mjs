@@ -6,13 +6,13 @@ import { portalDataCategoryFor, PORTAL_DATA_TYPE_LABELS } from "../src/portalDat
 const gate = await readFile(new URL("../src/FieldEntryDataGate.jsx", import.meta.url), "utf8");
 
 test("the data category is derived from the selected portal rather than a global category picker", () => {
-  assert.match(gate, /portalDataCategoryFor\(name\)/);
-  assert.match(gate, /Data category · matched to this portal/);
-  assert.doesNotMatch(gate, /const DATA_TYPES=/);
-  assert.doesNotMatch(gate, /name="irpa-data-type"/);
-  assert.equal((gate.match(/<fieldset\\b/g) || []).length, (gate.match(/<\\/fieldset>/g) || []).length, "each data gate fieldset must have a matching closing tag");
-  assert.match(gate, /Choose the data environment \(Required\)/);
-  assert.doesNotMatch(gate, /2\. Select the data environment/);
+  assert.ok(gate.includes("portalDataCategoryFor(name)"));
+  assert.ok(gate.includes("Data category · matched to this portal"));
+  assert.ok(!gate.includes("const DATA_TYPES="));
+  assert.ok(!gate.includes('name="irpa-data-type"'));
+  assert.equal(gate.split("<fieldset").length - 1, gate.split("</fieldset>").length - 1, "each data gate fieldset must have a matching closing tag");
+  assert.ok(gate.includes("Choose the data environment (Required)"));
+  assert.ok(!gate.includes("2. Select the data environment"));
 });
 
 test("principal IRPA portals resolve to the data category relevant to their work", () => {
@@ -49,12 +49,10 @@ test("principal IRPA portals resolve to the data category relevant to their work
 });
 
 test("trial and actual environment controls remain explicit and fail closed", () => {
-  assert.match(gate, /const ENVIRONMENTS=\[\["TRIAL"/);
-  assert.match(gate, /getActualDataAccessStatus\(\)/);
-  assert.match(gate, /Fail closed: a missing\/unavailable gate status never enables actual-data entry/);
+  assert.ok(gate.includes('const ENVIRONMENTS=[["TRIAL"'));
+  assert.ok(gate.includes("getActualDataAccessStatus()"));
+  assert.ok(gate.includes("Fail closed: a missing/unavailable gate status never enables actual-data entry"));
   assert.ok(gate.includes('environment==="ACTUAL"&&!actualOnly&&!actualDataAccessOpen'));
   assert.ok(gate.includes('if(environment==="ACTUAL"&&!actualOnly&&!actualDataAccessOpen)return;'));
-  assert.ok(gate.includes('const ACTUAL_ONLY_TYPES=new Set(["system"]); '.trim()));
-  assert.match(gate, /if\\(environment==="ACTUAL"&&!actualOnly&&!actualDataAccessOpen\\)return/);
-  assert.match(gate, /const ACTUAL_ONLY_TYPES=new Set\\(\\["system"\\]\\)/);
+  assert.ok(gate.includes('const ACTUAL_ONLY_TYPES=new Set(["system"]);'));
 });
