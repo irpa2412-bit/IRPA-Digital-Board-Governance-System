@@ -55,6 +55,7 @@
     "test:role-separation": "node --test tests/role-separation-capabilities.test.mjs drive-gateway/tests/access-authority-session.test.mjs drive-gateway/tests/owner-signing-authority-session.test.mjs drive-gateway/tests/signing-authority-verification.test.mjs",
     "test:irpa-documents": "node --test tests/irpa-document-types.test.mjs tests/irpa-qr-code.test.mjs tests/initiator-document-access.test.mjs",
     "test:inboxes": "node --test tests/administrative-profile-inbox-ui.test.mjs tests/irpa-document-inbox-ui.test.mjs",
+    "test:principles-page": "node --test tests/principles-page.test.mjs",
     "test:irpa-document-release": "npm run test:irpa-documents && node --check src/documents/qrCode.mjs",
     "test:irpa-letterhead-assets": "node --test tests/irpa-letterhead-asset-integrity.test.mjs",
     "test:irpa-unified-document-form-standard": "node --test tests/irpa-unified-document-form-standard.test.mjs",
