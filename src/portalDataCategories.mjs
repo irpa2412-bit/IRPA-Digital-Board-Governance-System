@@ -12,7 +12,7 @@ export const PORTAL_DATA_TYPE_LABELS = {
 };
 
 const PORTAL_DATA_TYPE_RULES = [
-  [/\b(auditor|security|system settings|administrator|administrative profiles|settings portal|it operations|department portal builder)\b/i, "system"],
+  [/\b(auditor|security|system settings|administrator|administrative profiles|settings portal|settings|it operations|department portal builder)\b/i, "system"],
   [/\b(procurement|supplier|vendor)\b/i, "procurement"],
   [/\b(finance|accounting|employee payments)\b/i, "finance"],
   [/\b(document|archive registry|downloads|communication|media)\b/i, "documents"],
