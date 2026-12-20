@@ -17,6 +17,9 @@ test("signature draft save is routed through the authenticated Worker", () => {
   assert.match(worker, /signatureEvents\//);
   assert.match(worker, /documents\//);
   assert.match(worker, /firestoreRestBase\(env\)\s*\+\s*":commit"/);\n  assert.match(worker, /function firestoreRestBase\(env,projectOverride\)/);\n  assert.match(worker, /FIRESTORE_EMULATOR_HOST/);
+  assert.match(worker, /LOCAL_TEST_MODE==="true"/);
+  assert.match(worker, /IRPA_ENVIRONMENT==="staging"/);
+  assert.match(worker, /startsWith\("demo-"\)/);
   const start = client.indexOf("export async function saveSignatureWorkflowDraft(");
   const end = client.indexOf("\nexport async function finalizeSignatureWorkflowDraft", start);
   const fn = client.slice(start, end);
