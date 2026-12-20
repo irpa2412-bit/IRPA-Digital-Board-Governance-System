@@ -71,7 +71,18 @@ const ALLOWED_CONTENT_TYPES = new Set([
   "image/gif","image/bmp","image/tiff","image/avif","application/zip","video/mp4","video/webm","video/quicktime","video/x-msvideo","video/x-matroska","audio/mpeg","audio/wav","audio/x-wav","audio/webm","audio/mp4","audio/x-m4a","audio/aac","audio/ogg","audio/flac"
 ]);
 const OAUTH_STATE_TTL = 600;
-async function getFirebaseJwks() {
+async function getFirebaseJwks(env) {
+  if (env?.LOCAL_TEST_MODE === "true" &&
+      env?.IRPA_ENVIRONMENT === "staging" &&
+      String(env?.FIREBASE_PROJECT_ID || "").startsWith("demo-") &&
+      typeof env?.LOCAL_TEST_JWKS === "string") {
+    const testKeys = JSON.parse(env.LOCAL_TEST_JWKS);
+    if (!Array.isArray(testKeys.keys) || testKeys.keys.length === 0 ||
+        testKeys.keys.some(key => typeof key?.kid !== "string" || key.alg !== "RS256")) {
+      throw new Error("Local emulator test JWKS is invalid.");
+    }
+    return Object.fromEntries(testKeys.keys.map(key => [key.kid, key]));
+  }
   if (jwksCache && Date.now() - jwksFetchedAt < 60 * 60 * 1000) return jwksCache;
   const response = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
   if (!response.ok) throw new Error("Unable to retrieve Firebase signing keys.");
@@ -4463,7 +4474,7 @@ async function authenticateFirebaseRequest(request, env, options = {}) {
 
   let payload;
   try {
-    const jwks = await getFirebaseJwks();
+    const jwks = await getFirebaseJwks(env);
     const keySet = createLocalJWKSet({ keys: Object.values(jwks) });
     const verified = await jwtVerify(match[1], keySet, {
       issuer: `https://securetoken.google.com/${getFirebaseProjectId(env)}`,
