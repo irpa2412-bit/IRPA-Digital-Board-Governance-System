@@ -135,10 +135,11 @@ async function mockDocumentGateway(page) {
       fileName: "fixture-issued-document.pdf"
     })
   }));
+  return requests;
 }
 
 test("Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs", async ({ page }) => {
-  await mockDocumentGateway(page);
+  const requests = await mockDocumentGateway(page);
   await signInAsExecutiveDirector(page);
 
   // This fixture enters through Finance Portfolio, where the shared gate opens
