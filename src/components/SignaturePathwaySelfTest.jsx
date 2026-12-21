@@ -1,57 +1,188 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { getIdToken } from "firebase/auth";
 import { getGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
-import { collection as firestoreCollection, doc, getDoc as firestoreGetDoc, getDocs as firestoreGetDocs } from "firebase/firestore";
+import {
+  collection as firestoreCollection,
+  doc,
+  documentId as firestoreDocumentId,
+  getDoc as firestoreGetDoc,
+  getDocs as firestoreGetDocs,
+  limit as firestoreLimit,
+  orderBy as firestoreOrderBy,
+  query as firestoreQuery,
+  startAfter as firestoreStartAfter
+} from "firebase/firestore";
 import { runSignatureFirestore } from "../firebase/signatureFirestoreDiagnostics.js";
 import { auth, db } from "../firebase/config";
-import { runControlledDocumentDiagnosticBatch } from "../utils/controlledDocumentDiagnosticBatch";
 import * as pdfjsLib from "pdfjs-dist";
-import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
 import { renderPdfPageToCanvas, describePdfPageError } from "../utils/pdfPageRendering.mjs";
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker;
+import {
+  SELF_TEST_DOCUMENT_TIMEOUT_MS,
+  SELF_TEST_DOWNLOAD_MAX_BASE64_CHARS,
+  SELF_TEST_JSON_MAX_CHARS,
+  SELF_TEST_PAGE_SIZE,
+  SELF_TEST_PAGE_TIMEOUT_MS,
+  decodeSelfTestPdfBase64,
+  makeSelfTestFailureResult,
+  normalizeSelfTestReconcileResponse,
+  safeSelfTestError
+} from "../utils/signatureSelfTestSafety.mjs";
+
+pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker();
+
 
 const collection=(...args)=>runSignatureFirestore({operation:"collection",collectionPath:String(args[1]||"unknown"),screen:"Signature Pathway Self-Test",userType:"logged-in administrator"},()=>firestoreCollection(...args));
 const getDoc=ref=>runSignatureFirestore({operation:"getDoc",target:ref,screen:"Signature Pathway Self-Test",userType:"logged-in administrator"},()=>firestoreGetDoc(ref));
 const getDocs=ref=>runSignatureFirestore({operation:"getDocs",target:ref,screen:"Signature Pathway Self-Test",userType:"logged-in administrator"},()=>firestoreGetDocs(ref));
 
-async function selfTestGatewayPost(path, payload) {
+async function selfTestGatewayPost(path, payload, { signal, maxResponseChars = SELF_TEST_JSON_MAX_CHARS } = {}) {
   const gateway = getGoogleDriveGatewayUrl();
   if (!gateway) throw new Error("Google Drive gateway is not configured.");
   if (!auth.currentUser) throw new Error("Authentication is required.");
+  if (signal?.aborted) throw signal.reason || new DOMException("Diagnostic cancelled.", "AbortError");
   const token = await getIdToken(auth.currentUser);
   const response = await fetch(gateway + path, {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(payload),
-    redirect: "error"
+    redirect: "error",
+    cache: "no-store",
+    signal
   });
-  const data = await response.json().catch(() => ({}));
+  if (response.redirected) throw new Error("Gateway redirects are not followed by the self-test.");
+  const contentLength = Number(response.headers.get("content-length") || 0);
+  if (contentLength > maxResponseChars) throw new Error("Gateway response exceeded the self-test response-size limit.");
+  const responseText = await response.text();
+  if (responseText.length > maxResponseChars) throw new Error("Gateway response exceeded the self-test response-size limit.");
+  let data;
+  try { data = JSON.parse(responseText); }
+  catch { throw new Error("Gateway returned a non-JSON self-test response."); }
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("Gateway returned an invalid self-test response shape.");
   if (!response.ok || data.ok === false) {
-    const error = new Error(data.error || "Gateway request failed (HTTP " + response.status + ").");
+    const error = new Error("Gateway request failed.");
     error.httpStatus = response.status;
+    error.code = String(data.code || "");
     throw error;
   }
   return data;
 }
 
-async function selfTestReconcileDocument(document, options = {}) {
+async function selfTestReconcileDocument(document, { signal } = {}) {
+  const documentId = String(document.documentId || document.id || "");
   return selfTestGatewayPost("/api/signature-pathway/reconcile", {
-    ...options,
+    dryRun: true,
+    autoDiscover: false,
     documents: [{
-      documentId: String(document.documentId || document.id || ""),
+      documentId,
       fileId: String(document.fileId || document.driveFileId || document.archiveFileId || document.governanceArchiveFileId || document.sourceFileId || "")
     }]
-  });
+  }, { signal });
 }
 
-async function selfTestDownloadControlledDocument(fileId, documentId) {
+async function selfTestDownloadControlledDocument(fileId, documentId, { signal } = {}) {
   if (!fileId || !documentId) throw new Error("Controlled document file ID or canonical Firestore document ID is missing.");
-  const result = await selfTestGatewayPost("/api/download", { fileId, documentId });
-  if (!result.base64) throw new Error("Google Drive returned no controlled document content.");
-  const binary = atob(result.base64);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
-  return bytes;
+  const result = await selfTestGatewayPost("/api/download", { fileId, documentId }, {
+    signal,
+    maxResponseChars: SELF_TEST_DOWNLOAD_MAX_BASE64_CHARS + 12000
+  });
+  return decodeSelfTestPdfBase64(result.base64);
+}
+
+function abortError(message = "The self-test was cancelled.") {
+  return new DOMException(message, "AbortError");
+}
+
+async function runSelfTestDocumentWithinLimit(item, pageSignal, diagnose) {
+  const controller = new AbortController();
+  let timer = null;
+  const abortFromPage = () => controller.abort(pageSignal.reason || abortError());
+  if (pageSignal.aborted) abortFromPage();
+  else pageSignal.addEventListener("abort", abortFromPage, { once: true });
+  const timeout = new Promise((resolve, reject) => {
+    timer = setTimeout(() => {
+      const failure = new Error("This document exceeded the 15-second diagnostic limit.");
+      failure.code = "SELF_TEST_DOCUMENT_TIMEOUT";
+      controller.abort(failure);
+      reject(failure);
+    }, SELF_TEST_DOCUMENT_TIMEOUT_MS);
+  });
+  const cancelled = new Promise((resolve, reject) => {
+    if (controller.signal.aborted) reject(controller.signal.reason || abortError());
+    else controller.signal.addEventListener("abort", () => reject(controller.signal.reason || abortError()), { once: true });
+  });
+  try {
+    return await Promise.race([diagnose(item, controller.signal), timeout, cancelled]);
+  } finally {
+    if (timer) clearTimeout(timer);
+    pageSignal.removeEventListener("abort", abortFromPage);
+    if (!controller.signal.aborted) controller.abort(abortError("Document diagnostic completed."));
+  }
+}
+
+async function diagnoseOneControlledDocument(item, signal) {
+  const response = await selfTestReconcileDocument(item, { signal });
+  const result = normalizeSelfTestReconcileResponse(response, item.documentId);
+  if (result.classification === "SIZE_LIMIT") {
+    return { ...result, pdfPageCheck: { status: "NOT RUN", pageCount: result.pdfPageCount, pages: [], lastPageFlag: "NOT CHECKED: file exceeds the self-test download limit." } };
+  }
+  const fileId = result.fileId || driveFileId(item);
+  if (!fileId) throw new Error("The controlled document has no verified Drive file reference.");
+  const bytes = await selfTestDownloadControlledDocument(fileId, item.documentId, { signal });
+  if (signal.aborted) throw signal.reason || abortError();
+
+  const loadingTask = pdfjsLib.getDocument({ data: bytes.slice() });
+  let pdf = null;
+  const destroyLoadingTask = () => { void loadingTask.destroy().catch(() => {}); };
+  signal.addEventListener("abort", destroyLoadingTask, { once: true });
+  const canvas = document.createElement("canvas");
+  try {
+    pdf = await loadingTask.promise;
+    if (!Number.isInteger(pdf.numPages) || pdf.numPages < 1) throw new Error("PDF contains no readable pages.");
+    const metrics = await renderPdfPageToCanvas(pdf, 1, canvas, {
+      maxWidth: 560,
+      maxPixels: 1_500_000,
+      maxSide: 2048,
+      signal
+    });
+    return {
+      ...result,
+      pdfPageCheck: {
+        status: "PASS",
+        pageCount: pdf.numPages,
+        pages: [{
+          pageNumber: 1,
+          textCharacters: metrics.textCharacters,
+          nonBlankPixelRatio: metrics.nonBlankPixelRatio,
+          rendered: true,
+          error: null
+        }],
+        firstPageOnly: true,
+        lastPageFlag: "NOT CHECKED: resource-safe self-test renders page 1 only."
+      }
+    };
+  } catch (failure) {
+    if (signal.aborted) throw signal.reason || failure;
+    return {
+      ...result,
+      pdfPageCheck: {
+        status: "FAIL",
+        pageCount: Number.isInteger(pdf?.numPages) ? pdf.numPages : 0,
+        pages: [],
+        firstPageOnly: true,
+        lastPageFlag: "First-page render failed: " + safeSelfTestError(failure),
+        error: { name: String(failure?.name || "Error").slice(0, 80), message: safeSelfTestError(failure) }
+      }
+    };
+  } finally {
+    signal.removeEventListener("abort", destroyLoadingTask);
+    canvas.width = 1;
+    canvas.height = 1;
+    try {
+      if (pdf) await pdf.destroy();
+      else await loadingTask.destroy();
+    } catch {}
+  }
 }
 
 function driveFileId(record = {}) {
