@@ -1,9 +1,9 @@
 # PR #1478 consolidated diagnostic report
 
 - Branch: `chore/retire-staging-assertions-20261221`
-- Commit: 81ceba140ea4a768d343158fdacd718d6b1b6a6e
-- Diagnostic version: 8
-- Generated: 2026-12-21T13:48:14.404Z
+- Commit: 079564aa3026b3a078a252df809aa38d3374e25a
+- Diagnostic version: 7
+- Generated: 2026-12-21T13:47:37.768Z
 - Suites attempted: 55
 - Suites passed: 53
 - Suites failed: 2
@@ -26,57 +26,57 @@
 | check:token-contrast | PASS | 0.1 | 0 |
 | check:readability-policy | PASS | 0.1 | 0 |
 | check:meeting-media | FAIL | 0.1 | 3 |
-| test:meeting-category | PASS | 18.2 | 0 |
+| test:meeting-category | PASS | 16 | 0 |
 | test:administrative-personnel-archive | PASS | 0.2 | 0 |
 | check:production-readability | PASS | 0.2 | 0 |
-| test:finance-policy | PASS | 9.6 | 0 |
-| test:security-rules | PASS | 29.4 | 0 |
-| test:fundraising-registry | PASS | 0.1 | 0 |
+| test:finance-policy | PASS | 11.3 | 0 |
+| test:security-rules | PASS | 34 | 0 |
+| test:fundraising-registry | PASS | 0.2 | 0 |
 | test:portal-navigation | PASS | 0.2 | 0 |
 | test:ed-system-wide-supervision | PASS | 0.2 | 0 |
 | test:authority-selection-gate | PASS | 0.2 | 0 |
-| test:meeting-entry-policy | PASS | 0.1 | 0 |
-| test:meeting-invitation-resend | PASS | 0.1 | 0 |
+| test:meeting-entry-policy | PASS | 0.2 | 0 |
+| test:meeting-invitation-resend | PASS | 0.2 | 0 |
 | test:meeting-quorum | PASS | 0.2 | 0 |
-| test:communication-media | PASS | 0.6 | 0 |
+| test:communication-media | PASS | 0.7 | 0 |
 | test:meta-oauth | PASS | 0.2 | 0 |
 | test:pdf-page-rendering | PASS | 0.2 | 0 |
-| test:social-studio | PASS | 0.1 | 0 |
+| test:social-studio | PASS | 0.2 | 0 |
 | check:no-billing-deps | PASS | 0.1 | 0 |
-| test:no-billing-deps | PASS | 0.1 | 0 |
+| test:no-billing-deps | PASS | 0.2 | 0 |
 | test:workflow-deployment-policy | PASS | 0.2 | 0 |
 | test:email-service-auth | PASS | 1.5 | 0 |
 | test:org-structure-authority | PASS | 0.2 | 0 |
 | test:policies-strategic-plan-portal | PASS | 0.2 | 0 |
-| test:org-structure-portal-alignment | PASS | 0.1 | 0 |
+| test:org-structure-portal-alignment | PASS | 0.2 | 0 |
 | test:signature-authority-matrix | PASS | 0.2 | 0 |
-| test:job-description-intranet | PASS | 0.1 | 0 |
-| test:signature-firestore-diagnostics | PASS | 0.1 | 0 |
-| test:controlled-upload-auth | PASS | 0.1 | 0 |
-| test:signature-coordinate-system | PASS | 0.8 | 0 |
-| test:signature-coordinate-browser | FAIL | 1.4 | 1 |
+| test:job-description-intranet | PASS | 0.2 | 0 |
+| test:signature-firestore-diagnostics | PASS | 0.2 | 0 |
+| test:controlled-upload-auth | PASS | 0.2 | 0 |
+| test:signature-coordinate-system | PASS | 1 | 0 |
+| test:signature-coordinate-browser | FAIL | 1.6 | 1 |
 | test:signature-field-assignment | PASS | 0.3 | 0 |
-| test:protected-portals | PASS | 2.2 | 0 |
-| test:organisational-relationships | PASS | 0.1 | 0 |
-| test:working-relationship-portal-integration | PASS | 0.1 | 0 |
-| test:signature-self-test | PASS | 0.1 | 0 |
-| test:global-workspace-search | PASS | 0.1 | 0 |
+| test:protected-portals | PASS | 1.6 | 0 |
+| test:organisational-relationships | PASS | 0.2 | 0 |
+| test:working-relationship-portal-integration | PASS | 0.2 | 0 |
+| test:signature-self-test | PASS | 0.2 | 0 |
+| test:global-workspace-search | PASS | 0.2 | 0 |
 | test:gis-portal | PASS | 0.2 | 0 |
 | test:spreadsheet-interop | PASS | 0.2 | 0 |
 | test:role-separation | PASS | 0.2 | 0 |
 | test:irpa-documents | PASS | 0.2 | 0 |
-| test:inboxes | PASS | 0.1 | 0 |
+| test:inboxes | PASS | 0.2 | 0 |
 | test:irpa-document-release | PASS | 0.3 | 0 |
 | test:irpa-letterhead-assets | PASS | 0.2 | 0 |
-| test:irpa-unified-document-form-standard | PASS | 0.1 | 0 |
+| test:irpa-unified-document-form-standard | PASS | 0.2 | 0 |
 | test:finance-dfa-acceptance | PASS | 0.2 | 0 |
-| test:authorization-approvals-pane-sizing | PASS | 0.1 | 0 |
+| test:authorization-approvals-pane-sizing | PASS | 0.2 | 0 |
 | test:organizational-authorisation | PASS | 0.2 | 0 |
-| test:security-violation-baseline | PASS | 0.1 | 0 |
-| test:document-governance-authority | PASS | 0.4 | 0 |
-| build:web (complete production web build) | PASS | 11 | 0 |
-| drive-gateway:test (complete Gateway suite) | PASS | 14.1 | 0 |
-| signature-portal-routing-and-pathway-contracts | PASS | 0.1 | 0 |
+| test:security-violation-baseline | PASS | 0.2 | 0 |
+| test:document-governance-authority | PASS | 0.5 | 0 |
+| build:web (complete production web build) | PASS | 11.6 | 0 |
+| drive-gateway:test (complete Gateway suite) | PASS | 15.5 | 0 |
+| signature-portal-routing-and-pathway-contracts | PASS | 0.2 | 0 |
 
 ## Excluded checks
 
