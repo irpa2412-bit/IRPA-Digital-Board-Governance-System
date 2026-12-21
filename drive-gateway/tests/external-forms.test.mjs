@@ -241,7 +241,7 @@ test("three-day reminder sends a newly tracked link once and rotates the recipie
 test("authenticated email dry-run previews the branded message without sending or storing", async () => {
   const f = externalFormFixture();
   const response = await f.router(routeRequest("/external-forms/dry-run", "POST", {
-    documentType: "REQUEST_FOR_QUOTATION", assigneeName: "External Signer",
+    documentType: "DONOR_INVOICE_FUND_REQUEST", assigneeName: "External Signer",
     assigneeEmail: "signer@example.org", closingDate: "2027-01-15", note: "Please review."
   }), f.env);
   assert.equal(response.status, 200);
@@ -250,7 +250,10 @@ test("authenticated email dry-run previews the branded message without sending o
   assert.equal(preview.sent, false);
   assert.equal(preview.stored, false);
   assert.equal(preview.wouldSendTo, "signer@example.org");
-  assert.match(preview.subject, /IRPA external signature required/);
+  assert.match(preview.subject, /IRPA external signature required: INVOICE/);
+  assert.match(preview.text, /signature for INVOICE/);
+  assert.match(preview.html, /signature for INVOICE/);
+  assert.doesNotMatch(preview.text, /DONOR|FUND_REQUEST/);
   assert.match(preview.text, /No sensitive document is attached/);
   assert.equal(f.messages.length, 0);
   assert.equal(f.records.size, 0);
