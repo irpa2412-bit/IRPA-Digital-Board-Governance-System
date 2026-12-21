@@ -16,7 +16,7 @@ on:
       - "package-lock.json"
       - ".github/workflows/firebase-free-governance-migration.yml"
   push:
-    branches: [main, firebase-free-governance-migration-20261018, ci/group-b-test-all-billing-audit-20261110]
+    branches: [main, firebase-free-governance-migration-20261018, ci/group-b-test-all-billing-audit-20261110, migration/authorization-portal-clean-20261220]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

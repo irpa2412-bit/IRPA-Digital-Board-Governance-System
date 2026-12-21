@@ -3,39 +3,16 @@ name: Deploy IRPA Governance Frontend to Cloudflare Workers
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "functions/**"
-      - "firestore.rules"
-      - "firestore.indexes.json"
-      - "storage.rules"
-      - "drive-gateway/**"
-      # Editing this workflow intentionally triggers deployment so coordinated Gateway releases share one commit SHA.
-      # The production document E2E gate requires exact Gateway/frontend commit parity.
-      # Workflow changes must deploy both Workers so the per-commit E2E gate has matching frontend assets.
-      # Production Playwright runner image changes also trigger a same-commit frontend build.
-      # A Gateway-only production repair must touch this workflow to deploy the frontend on the same commit SHA for the document E2E gate.
-      # E2E authentication probes use the public Firebase Web API key from the production app configuration.
-      # Verification-only workflows, automated tests, and documentation do not ship frontend code.
-      - ".github/workflows/*verification*.yml"
-      - ".github/workflows/*verify*.yml"
-      - ".github/workflows/*test*.yml"
-      - ".github/workflows/*smoke*.yml"
-      - ".github/workflows/*diagnostic*.yml"
-      - ".github/workflows/*regression*.yml"
-      - ".github/workflows/*acceptance*.yml"
-      - ".github/workflows/*validation*.yml"
-      - ".github/workflows/*fixture*.yml"
-      - ".github/workflows/*browser*.yml"
-      - "tests/**"
-      - "test/**"
-      - "docs/**"
-      - "**/*.md"
-      - "**/*.mdx"
-      - "scripts/*verification*"
-      - "scripts/*verify*"
-      - "scripts/*diagnostic*"
-      - "scripts/*smoke*"
-      - "scripts/*test*"
+    paths:
+      - "src/**"
+      - "public/**"
+      - "index.html"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.*"
+      - "wrangler.jsonc"
+      - "config/documents-pathway-release.json"
+      - ".github/workflows/cloudflare-pages-deploy.yml"
   workflow_dispatch:
 permissions:
   contents: read
@@ -405,6 +382,9 @@ jobs:
         run: |
           set -euo pipefail
           cd drive-gateway
+          # The root npm ci does not install this isolated Worker package's dependencies.
+          # Install from the committed lockfile before Wrangler bundles Gateway modules.
+          npm ci --no-audit --no-fund
           npx --yes wrangler deploy --keep-vars --config wrangler.toml --name irpa-google-drive-gateway \
             --var "GIT_SHA:$GIT_SHA" --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false" \
             --var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:false" --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"

@@ -5,6 +5,8 @@ const email = "irpa-browser-fixture-admin@example.test";
 const password = "FixtureOnly-Password-2026!";
 const primaryAdminEmail = "irpa-primary-admin-fixture@example.test";
 const primaryAdminPassword = "FixtureOnly-Primary-Admin-2026!";
+const designatedPrimaryAdminEmail = "irpa2412@gmail.com";
+const designatedPrimaryAdminPassword = "FixtureOnly-Designated-Primary-Admin-2026!";
 
 async function main() {
   if (!process.env.FIREBASE_AUTH_EMULATOR_HOST || !process.env.FIRESTORE_EMULATOR_HOST) {
@@ -26,6 +28,19 @@ async function main() {
   });
   const primaryAdmin = await auth.createUser({ email: primaryAdminEmail, password: primaryAdminPassword, emailVerified: true, displayName: "IRPA Primary Administrator Claim Fixture" });
   await auth.setCustomUserClaims(primaryAdmin.uid, { admin: true });
+  // Exact designated email is safe here because both Auth and Firestore emulators
+  // are mandatory above. The stale non-authority claim reproduces the refresh
+  // timeout condition without creating any production account or record.
+  const designatedPrimaryAdmin = await auth.createUser({
+    email: designatedPrimaryAdminEmail,
+    password: designatedPrimaryAdminPassword,
+    emailVerified: true,
+    displayName: "IRPA Designated Primary Administrator Fixture"
+  });
+  await auth.setCustomUserClaims(designatedPrimaryAdmin.uid, {
+    admin: true,
+    irpaRoles: ["Authenticated User"]
+  });
   const createMemberFixture = async ({ email: fixtureEmail, displayName, roles, employeeRoles = [], boardPosition, administrator = false }) => {
     const fixturePassword = "FixtureOnly-Authority-2026!";
     const fixtureUser = await auth.createUser({ email: fixtureEmail, password: fixturePassword, emailVerified: true, displayName });

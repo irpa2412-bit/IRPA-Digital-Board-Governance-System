@@ -31,7 +31,7 @@ test("owner queue is paginated and lists all non-completed owner envelopes",()=>
 });
 test("recovery UI does not expose automatic retry, reassignment, repair or completion mutations",()=>{
  for(const forbidden of ["updateDoc(","deleteDoc(","addDoc(","writeBatch(","runTransaction(","signDocument(","reassignSigner(","retryFinalisation(","finalizeEnvelope(","completeEnvelope("])assert.equal(source.includes(forbidden),false,forbidden);
- assert.doesNotMatch(source,/\/stamps\/reassign|\/retry(?:\/|["'])|\/complete(?:\/|["'])|\/repair(?:\/|["'])|\/send-link/i);
+ assert.doesNotMatch(source,/\/stamps\/reassign|\/api\/envelopes\/[^"']+\/retry(?:-completion)?(?:["'])|\/complete(?:\/|["'])|\/repair(?:\/|["'])|\/send-link/i);
 });
 test("diagnostic UI explicitly confirms dry-run does not write or modify original evidence",()=>{
  assert.match(source,/No envelope, signer, field, signature, hash, certificate, archive, Drive or email writes were performed/);
@@ -85,4 +85,29 @@ test("authentication diagnostics preserve the four required stable error codes a
   assert.match(formatRecoveryRouteError({status:403,body:{code,error:"Access denied",requestId:"req-fixture"},button:"Refresh recovery queue",route}),new RegExp(code));
   assert.match(formatRecoveryRouteError({status:403,body:{code,error:"Access denied",requestId:"req-fixture"},button:"Refresh recovery queue",route}),/Request ID: req-fixture/);
  }
+});
+
+
+test("completed recovery plan exposes an owner-only My Documents copy action through the personal-copy-only route",()=>{
+ assert.ok(source.includes('"/api/envelopes/"+encodeURIComponent(envelopeId)+"/personal-copies/retry"'));
+ assert.match(source,/button:"Recover to My Documents"/);
+ assert.match(source,/onClick=\{recoverToMyDocuments\}/);
+ assert.match(source,/finalised\|\|evidence\?\.status==="Completed"/);
+ assert.match(source,/copies\.files\.some\(file=>file\?\.kind==="owner-copy"&&file\?\.id\)/);
+ assert.match(source,/distributionSummary\.ownerCopyStored\?"STORED":"NOT CONFIRMED"/);
+});
+
+test("My Documents recovery is hash-verified by the Gateway and reports delivery outcomes without claiming unconfirmed storage",()=>{
+ assert.ok(source.includes('personal-copies/retry",{method:"POST"'));
+ assert.match(source,/MY_DOCUMENTS_RESULT_INVALID/);
+ assert.match(source,/distributionSummary\.stored/);
+ assert.match(source,/distributionSummary\.failed/);
+ assert.match(source,/distributionSummary\.pending/);
+ assert.match(source,/no successful recovery is claimed/);
+});
+
+
+test("Recover to My Documents does not call the email distribution retry route",()=>{
+ assert.ok(source.includes("personal-copies/retry"));
+ assert.equal(source.includes("distribution/retry"),false);
 });

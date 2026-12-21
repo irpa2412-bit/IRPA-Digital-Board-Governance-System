@@ -99,5 +99,63 @@
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
       "prNumber": null
     }
+  ],
+  "activeAmendment": {
+    "id": "SHARED-EMPLOYEE-PAYMENTS-2026-12-19",
+    "createdAt": "2026-12-19T11:45:00Z",
+    "affectedPortals": [
+      "GIS Mapping"
+    ],
+    "reason": "Owner-authorized shared employee payment workflow migration. GIS Mapping is an independent co-owner of firestore.rules and src/App.jsx; the rules change is limited to the employee payment collections and the shell change exposes the Employee Payments Portal to current Employee Register identities. No GIS-specific collection, map data, GIS permission, Worker route or runtime behavior changes.",
+    "files": [
+      "src/App.jsx",
+      "firestore.rules",
+      "firestore.staging.rules",
+      "docs/portal-protection/windows/gis-mapping.json",
+      "docs/portal-protection/records/gis-mapping.json"
+    ],
+    "expectedEffect": "Retire direct browser writes to legacy staffPaymentRequests and deny direct browser read/write to staffFormWorkflowConfigs, staffFormWorkflowRequests and staffFormWorkflowAudit. New applications, approvals and settlement remain server-authorized through the employee payment Gateway. The shared app shell exposes Employee Payments to current Employee Register identities. GIS Mapping data, permissions, maps and routes remain unchanged.",
+    "prohibitedChanges": [
+      "Do not change any GIS collection rules or GIS data.",
+      "Do not change GIS permissions, map data, Worker routes or GIS-specific runtime source.",
+      "Do not alter any unrelated Firestore collection, role, authorization, retention, audit or deployment rule.",
+      "Do not weaken any portal lock test, security gate or production deployment control."
+    ],
+    "lockTests": [
+      "tests/gis-mapping-portal.test.mjs",
+      "tests/gis-plot-extractor.test.mjs",
+      "tests/gis-plot-extractor-files.test.mjs",
+      "tests/gis-workspace-integration.test.mjs"
+    ]
+  },
+  "amendmentHistory": [
+    {
+      "id": "SHARED-EMPLOYEE-PAYMENTS-2026-12-19",
+      "createdAt": "2026-12-19T11:45:00Z",
+      "affectedPortals": [
+        "GIS Mapping"
+      ],
+      "reason": "Owner-authorized shared employee payment workflow migration. GIS Mapping is an independent co-owner of firestore.rules and src/App.jsx; the rules change is limited to the employee payment collections and the shell change exposes the Employee Payments Portal to current Employee Register identities. No GIS-specific collection, map data, GIS permission, Worker route or runtime behavior changes.",
+      "files": [
+        "src/App.jsx",
+        "firestore.rules",
+        "firestore.staging.rules",
+        "docs/portal-protection/windows/gis-mapping.json",
+        "docs/portal-protection/records/gis-mapping.json"
+      ],
+      "expectedEffect": "Retire direct browser writes to legacy staffPaymentRequests and deny direct browser read/write to staffFormWorkflowConfigs, staffFormWorkflowRequests and staffFormWorkflowAudit. New applications, approvals and settlement remain server-authorized through the employee payment Gateway. The shared app shell exposes Employee Payments to current Employee Register identities. GIS Mapping data, permissions, maps and routes remain unchanged.",
+      "prohibitedChanges": [
+        "Do not change any GIS collection rules or GIS data.",
+        "Do not change GIS permissions, map data, Worker routes or GIS-specific runtime source.",
+        "Do not alter any unrelated Firestore collection, role, authorization, retention, audit or deployment rule.",
+        "Do not weaken any portal lock test, security gate or production deployment control."
+      ],
+      "lockTests": [
+        "tests/gis-mapping-portal.test.mjs",
+        "tests/gis-plot-extractor.test.mjs",
+        "tests/gis-plot-extractor-files.test.mjs",
+        "tests/gis-workspace-integration.test.mjs"
+      ]
+    }
   ]
 }

@@ -81,20 +81,48 @@ function makeDeps(state){
 const env={DOCUMENT_ISSUANCE_MODULE_ENABLED:"true",DOCUMENT_GOVERNANCE_ENFORCED:"false"};
 function req(path,body){return new Request("https://example.test"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})}
 
-test("delegated initiators cannot issue INVOICE or Cash Receipt until approved even while global governance enforcement is OFF",async()=>{
- for(const type of ["INVOICE","CASH_RECEIPT"]){
+test("delegated initiators cannot issue INVOICE before approval and cannot issue Cash Receipt at all",async()=>{
+ for(const [type,expectedStatus,expectedCode] of [["INVOICE",409,"DOCUMENT_REQUEST_APPROVAL_REQUIRED"],["CASH_RECEIPT",403,"CASH_RECEIPT_DIRECTORATE_REQUIRED"]]){
   const state={docs:{},writes:[],deletedFiles:[],initiatorGrant:true};
   const router=createDocumentLifecycleRouter(makeDeps(state));
   const response=await router(req("/api/document-lifecycle/issue",{documentType:type,fields:{}}),env);
-  assert.equal(response.status,409,type+" initiator must be blocked before approval");
+  assert.equal(response.status,expectedStatus,type+" initiator restriction");
   const result=await response.json();
-  assert.equal(result.code,"DOCUMENT_REQUEST_APPROVAL_REQUIRED");
-  assert.match(result.error,/Finance Officer profile emp-1/);
-  assert.match(result.error,/DOCUMENT_REQUEST_APPROVAL_REQUIRED/);
+  assert.equal(result.code,expectedCode);
+  if(type==="INVOICE")assert.match(result.error,/Finance Officer profile emp-1/);
+  else assert.match(result.error,/Initiator grant cannot issue them/);
   assert.equal(state.issueInput,undefined);
   assert.equal(state.writes.length,0);
  }
 });
+
+test("Cash Receipt direct issue bypasses approval even when governance is ON and is limited to ED, DIO and DFA",async()=>{
+ const roles=["Executive Director","Director of Internal Oversight","Director Finance & Administration"];
+ for(const authorityRole of roles){
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"IRPA programme partner",amount:"1250.50",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"BANK-REF-2026-001"}}),{...env,DOCUMENT_GOVERNANCE_ENFORCED:"true"});
+  assert.equal(response.status,201,authorityRole+" direct Cash Receipt issue");
+  const result=await response.json();
+  assert.equal(result.authorisation,null);
+  assert.ok(state.issueInput);
+  assert.equal(state.issueInput.fields.issuerAuthorityRole,authorityRole);
+  assert.equal(state.issueInput.fields.issuerSignatureVerified,true);
+  assert.equal(state.issueInput.fields.reconciliationStatus,"PENDING");
+ }
+});
+
+test("Cash Receipt cannot be issued by Finance Officer or Board Secretary",async()=>{
+ for(const authorityRole of ["Finance Officer","Board Secretary"]){
+  const state={docs:{},writes:[],deletedFiles:[],authorityRole};
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/issue",{documentType:"CASH_RECEIPT",fields:{date:"2026-12-14",payer:"IRPA programme partner",amount:"1250.50",currency:"TZS",paymentMethod:"BANK_TRANSFER",sourceReference:"BANK-REF-2026-001"}}),env);
+  assert.equal(response.status,403,authorityRole);
+  assert.equal((await response.json()).code,"DOCUMENT_ISSUE_FORBIDDEN");
+  assert.equal(state.issueInput,undefined);
+ }
+});
+
 test("public QR route serves a PDF verification report built from the verified record",async()=>{
  const state={docs:{},writes:[],deletedFiles:[],authorityRole:"Executive Director"};
  const deps=makeDeps(state),router=createDocumentLifecycleRouter(deps);
@@ -180,55 +208,16 @@ test("unknown identity is refused by shared resolver",async()=>{
   const router=createDocumentLifecycleRouter(deps);
   await assert.rejects(router(req("/api/document-lifecycle/list",{}),env),/active IRPA identity profile/);
 });
-test("PDF owner profile removal hides only the owner listing and preserves the verified archive file",async()=>{
+test("owner profile removal is suspended during recovery and does not alter the archive record",async()=>{
   const doc={documentId:"LIFE-test",fileId:"drive-1",fileName:"test.pdf",contentType:"application/pdf",sha256:"a".repeat(40),classification:"Internal",ownerUid:"emp-1",status:"WORKING"};
   const state={docs:{"LIFE-test":{plain:doc}},writes:[],deletedFiles:[]};
   const router=createDocumentLifecycleRouter(makeDeps(state));
   const response=await router(req("/api/document-lifecycle/profile-hide",{documentId:"LIFE-test"}),env);
-  assert.equal(response.status,200);
+  assert.equal(response.status,423);
   const result=await response.json();
-  assert.equal(result.profileRemoved,true);
-  assert.equal(result.systemRecordPreserved,true);
-  assert.equal(result.driveFileDeleted,false);
-  assert.equal(state.docs["LIFE-test"].plain.ownerProfileHiddenByUid,"emp-1");
+  assert.equal(result.code,"DOCUMENT_PROFILE_REMOVAL_SUSPENDED");
+  assert.equal(state.docs["LIFE-test"].plain.ownerProfileHiddenAt,undefined);
   assert.equal(state.deletedFiles.length,0);
-  assert.equal(state.writes.length,2);
-  assert.equal(state.writes[1].fields.action.stringValue,"DOCUMENT_LIFECYCLE_OWNER_PROFILE_HIDDEN");
-  assert.equal(state.writes[1].fields.details.mapValue.fields.systemRecordPreserved.booleanValue,true);
-});
-test("PDF owner profile removal is denied to a non-owner",async()=>{
-  const state={docs:{"LIFE-test":{plain:{documentId:"LIFE-test",fileId:"drive-1",fileName:"test.pdf",contentType:"application/pdf",ownerUid:"another-user"}}},writes:[],deletedFiles:[]};
-  const router=createDocumentLifecycleRouter(makeDeps(state));
-  const response=await router(req("/api/document-lifecycle/profile-hide",{documentId:"LIFE-test"}),env);
-  assert.equal(response.status,403);
-  assert.equal(state.writes.length,0);
-  assert.equal(state.deletedFiles.length,0);
-});
-test("PDF owner profile removal is blocked when the archive copy cannot be verified",async()=>{
-  const state={docs:{"LIFE-test":{plain:{documentId:"LIFE-test",fileId:"drive-1",fileName:"test.pdf",contentType:"application/pdf",ownerUid:"emp-1"}}},writes:[],deletedFiles:[]};
-  const deps=makeDeps(state);
-  deps.driveFetch=async()=>({id:"wrong-file",name:"test.pdf",mimeType:"application/pdf",description:JSON.stringify({irpaGovernance:true,documentId:"other-document"})});
-  const router=createDocumentLifecycleRouter(deps);
-  const response=await router(req("/api/document-lifecycle/profile-hide",{documentId:"LIFE-test"}),env);
-  assert.equal(response.status,409);
-  assert.match((await response.json()).error,/archive PDF could be verified/);
-  assert.equal(state.writes.length,0);
-  assert.equal(state.deletedFiles.length,0);
-});
-test("completed PDF profile removal requires a signed or final archive copy",async()=>{
-  const state={docs:{"LIFE-test":{plain:{documentId:"LIFE-test",fileId:"drive-1",fileName:"test.pdf",contentType:"application/pdf",ownerUid:"emp-1",status:"SIGNED"}}},writes:[],deletedFiles:[]};
-  const router=createDocumentLifecycleRouter(makeDeps(state));
-  const response=await router(req("/api/document-lifecycle/profile-hide",{documentId:"LIFE-test"}),env);
-  assert.equal(response.status,409);
-  assert.match((await response.json()).error,/archive copy is available/);
-  assert.equal(state.writes.length,0);
-  assert.equal(state.deletedFiles.length,0);
-});
-test("PDF owner profile removal rejects non-PDF documents",async()=>{
-  const state={docs:{"LIFE-test":{plain:{documentId:"LIFE-test",fileId:"drive-1",fileName:"notes.txt",contentType:"text/plain",ownerUid:"emp-1"}}},writes:[],deletedFiles:[]};
-  const router=createDocumentLifecycleRouter(makeDeps(state));
-  const response=await router(req("/api/document-lifecycle/profile-hide",{documentId:"LIFE-test"}),env);
-  assert.equal(response.status,415);
   assert.equal(state.writes.length,0);
 });
 test("verified Executive Director authority can review a restricted issued document",async()=>{

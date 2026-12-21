@@ -2,7 +2,7 @@ name: Authenticated Cross-Portal Browser Fixture
 
 on:
   push:
-    branches: [main, fix/ed-stamp-on-screen-diagnostics-20261210]
+    branches: [main, fix/ed-stamp-on-screen-diagnostics-20261210, migration/authorization-portal-clean-20261220]
     paths:
       - "tests/browser/**"
       - ".github/workflows/authenticated-governance-browser-fixture.yml"
@@ -103,6 +103,8 @@ jobs:
           --global crypto:readonly --global URL:readonly
           --rule 'no-shadow: error' --rule 'no-undef: error'
           "src/**/*.{js,jsx,mjs,cjs}"
+      - name: Run Primary Administrator authority-selection regression
+        run: node --test tests/authority-selection-gate.test.mjs
       - name: Install isolated Playwright test runner without resolving application dependencies
         run: |
           set -euo pipefail

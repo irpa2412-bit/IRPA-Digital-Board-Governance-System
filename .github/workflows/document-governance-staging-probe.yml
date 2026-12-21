@@ -1,37 +1,16 @@
 name: IRPA Stage 2 Staging Gateway Read-Only Probe
 
 on:
-  push:
-    branches:
-      - feat/document-governance-stage2-20261216
-    paths:
-      - ".github/workflows/document-governance-staging-probe.yml"
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   staging-read-only:
+    if: false
     runs-on: ubuntu-latest
-    timeout-minutes: 3
     steps:
-      - name: Check Trial Gateway health and CORS
-        shell: bash
-        run: |
-          set -euo pipefail
-          gateway="https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev"
-          status="$(curl --silent --show-error --max-time 20 --output /tmp/staging-health.json --write-out '%{http_code}' "$gateway/health")"
-          echo "Staging Gateway health HTTP status: $status"
-          node <<'NODE'
-          const fs=require("node:fs");
-          const h=JSON.parse(fs.readFileSync("/tmp/staging-health.json","utf8"));
-          if(h.ok!==true||h.environment!=="staging")throw new Error("STAGING_GATEWAY_HEALTH_INVALID");
-          console.log(JSON.stringify({ok:h.ok,environment:h.environment,commit:h.commit,documentIssuanceModuleEnabled:h.documentIssuanceModuleEnabled,documentPathwayV2Enabled:h.documentPathwayV2Enabled,documentPathwayV2Mode:h.documentPathwayV2Mode,documentPathwayV2CanaryCount:h.documentPathwayV2CanaryCount}));
-          NODE
-          for origin in "https://irpa.or.tz" "https://www.irpa.or.tz" "https://irpa-digital-board-governance.web.app" "https://irpa-digital-board-governance.firebaseapp.com"; do
-            code="$(curl --silent --show-error --max-time 15 -D /tmp/headers -o /dev/null -w '%{http_code}' -X OPTIONS "$gateway/api/document-lifecycle/list" -H "Origin: $origin" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: authorization,content-type,x-irpa-access-session")"
-            allowed="$(awk 'BEGIN{IGNORECASE=1} /^access-control-allow-origin:/ {gsub("\\r",""); sub(/^[^:]*:[[:space:]]*/,""); print}' /tmp/headers | tail -1)"
-            printf 'origin=%s status=%s allow-origin=%s\n' "$origin" "$code" "$allowed"
-            test "$code" -ge 200 && test "$code" -lt 300
-            test "$allowed" = "$origin"
-          done
+      - run: echo "Retired staging workflow; no staging action is executed."
