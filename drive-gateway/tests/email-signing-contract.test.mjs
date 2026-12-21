@@ -21,7 +21,7 @@ test("new email-link envelopes select the existing reusable v2 pathway without c
   const page=fs.readFileSync(new URL("../../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
   const app=fs.readFileSync(new URL("../../src/App.jsx",import.meta.url),"utf8");
   const platform=fs.readFileSync(new URL("../../src/pages/SignaturePlatform.jsx",import.meta.url),"utf8");
-  assert.match(signing,/emailSigningModule=EMAIL_SIGNING_REBUILD_ENABLED\?\\"v2\\":\\"legacy\\"/);
+  assert.match(signing,/emailSigningModule=EMAIL_SIGNING_REBUILD_ENABLED\?"v2":"legacy"/);
   assert.match(signing,/if\(uid&&seenUids\.has\(uid\)\)throw new HttpError\(400,"Duplicate signer UID\."/);
   assert.match(signing,/\/\?emailSignToken=/,"external signer invitation links retain the emailSignToken route");
   assert.match(gateway,/emailRouteUrl\.pathname==="\/api\/sign\/email\/open"/);
