@@ -392,7 +392,7 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
       storageDeletionReason:reason,storageDeletionAuthorizationStatus:"AWAITING_DIO_SIGNATURE",
       storageDeletionTargetSha256:targetHash,storageDeletionTargetSizeBytes:targetItem.sizeBytes,updatedAt:now
     },"PROFILE_STORAGE_AUTHORIZATION_LINKED",{requestId,authorizationDocumentId,fileId});
-    return deps.json({ok:true,authorizationDocumentId,reference,fileId:uploaded.id,status:"AWAITING_DIO_SIGNATURE"},201,deps.corsHeaders(request));
+    return deps.json({ok:true,authorizationDocumentId,reference,fileId:uploaded.id,targetSha256:targetHash,status:"AWAITING_DIO_SIGNATURE"},201,deps.corsHeaders(request));
   }
   if(path==="/api/document-lifecycle/storage/delete"&&method==="POST"){
     const data=await request.json(),reason=clean(data.reason),selected=Array.isArray(data.items)?data.items:[];
@@ -415,7 +415,7 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
         const keepFileId=clean(selection.keepFileId);
         if(!keepFileId||selectedFiles.has(keepFileId)){blocked.push({documentId,fileId,reason:"Keep one verified copy; the retained duplicate cannot also be selected."});continue;}
         keep=itemByFile.get(keepFileId);
-        if(!keep||keep.fileId===fileId||keep.sizeBytes!==item.sizeBytes){blocked.push({documentId,fileId,reason:"The retained copy must be another profile file of the same size."});continue;}
+        if(!keep||keep.fileId===fileId||keep.missing||!keep.ownerVerified||keep.sizeBytes!==item.sizeBytes){blocked.push({documentId,fileId,reason:"The retained copy must be another profile file of the same size."});continue;}
         let a=item.sha256,b=keep.sha256;
         try{if(!a)a=await sha256DriveFile(deps,driveToken,fileId,helpers);if(!b)b=await sha256DriveFile(deps,driveToken,keepFileId,helpers);}catch{blocked.push({documentId,fileId,reason:"Duplicate SHA-256 verification failed."});continue;}
         if(!a||a!==b){blocked.push({documentId,fileId,reason:"The selected file and retained file are not exact SHA-256 duplicates."});continue;}
@@ -432,7 +432,7 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
     for(const entry of validated){
       const {item,authorization}=entry,now=new Date().toISOString();
       const auditDetails={documentId:item.documentId,fileId:item.fileId,fileName:item.fileName,sizeBytes:item.sizeBytes,
-        sha256:item.sha256||null,reason,recordOrigin:item.recordOrigin,copyRole:item.copyRole,
+        sha256:authorization?.targetSha256||item.sha256||null,reason,recordOrigin:item.recordOrigin,copyRole:item.copyRole,
         authorizationRequestId:authorization?.requestId||null,authorizationDocumentId:authorization?.authorizationDocumentId||null,
         permanentDriveDelete:true};
       await helpers.commitDocumentAndAudit(deps,env,claims,item.documentId,{
