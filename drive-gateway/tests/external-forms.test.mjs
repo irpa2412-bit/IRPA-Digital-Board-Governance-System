@@ -150,6 +150,39 @@ test("delivery-only external categories bind to compatible existing archive docu
   }
 });
 
+test("Board Secretary authority cannot resend or revoke an existing delivery", async () => {
+  const f = externalFormFixture();
+  const created = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "rfq-bs-action", documentType: "REQUEST_FOR_QUOTATION", assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  const delivery = await created.json();
+  const blockedRouter = createExternalFormsRouter({
+    authenticateFirebaseRequest: async () => ({ uid: "owner-uid", email: "initiator@irpa.or.tz" }),
+    verifyExternalFormInitiator: async () => { throw Object.assign(new Error("Board Secretary authority cannot initiate external signature deliveries."), { status: 403 }); }
+  });
+  const response = await blockedRouter(routeRequest("/external-forms/deliveries/" + delivery.delivery.id + "/revoke", "POST", {}), f.env);
+  assert.equal(response.status, 403);
+  assert.equal(f.records.get(delivery.delivery.id).status, "Pending authorisation");
+});
+
+test("external PDF loader receives the Gateway environment and source file identifier", async () => {
+  let receivedEnv = null, receivedRecord = null;
+  const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE", {
+    loadDocumentPdf: async (env, record) => {
+      receivedEnv = env;
+      receivedRecord = record;
+      const pdf = await PDFDocument.create(); pdf.addPage([300, 400]);
+      return new Uint8Array(await pdf.save());
+    }
+  });
+  const response = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "grn-loader-contract", documentType: "GOODS_SERVICES_RECEIVED_NOTE", assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  assert.equal(response.status, 201);
+  assert.equal(receivedEnv, f.env);
+  assert.equal(receivedRecord.sourceFileId, "source-drive-file");
+});
+
 test("external invitation links use the configured HTTPS origin, not the request host", async () => {
   const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE");
   const response = await f.router(new Request("https://attacker.example/external-forms/deliveries", {
