@@ -88,7 +88,7 @@ export async function resumeDailyAttendanceSigning({meeting,date,dispatch}={}){
   throw error;
  }
  await callMeetingService("/api/meeting-attendance/daily/dispatch",{meetingId:meeting.id,date,phase:"SENT",envelopeId:dispatch.envelopeId,documentId:dispatch.documentId,ownerUid:owner.uid,gatewayEnvelopeId:started.gatewayEnvelopeId||null,gatewayInvitationStatus:started.gatewayInvitationStatus||"Sent"});
- if(started.ownerSigningToken)window.location.assign("/?emailSignToken="+encodeURIComponent(started.ownerSigningToken));
+ if(started.ownerSigningToken)window.location.assign("/?gatewayToken="+encodeURIComponent(started.ownerSigningToken));
  return {envelopeId:dispatch.envelopeId,documentId:dispatch.documentId,signerCount:(dispatch.gatewaySignerMap||[]).length,status:started.gatewayInvitationStatus||"Sent"};
 }
 
