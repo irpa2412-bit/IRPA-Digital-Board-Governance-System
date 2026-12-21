@@ -66,6 +66,8 @@ test("completed personal-copy deletion retains an immutable audit event with the
   const fn = worker.slice(start, end);
   assert.match(fn, /personalCopyDeleted:true/);
   assert.match(fn, /Owner Personal My Documents Copy Deleted/);
+  assert.match(fn, /Owner Personal My Documents Copy Deletion Requested/);
+  assert.ok(fn.indexOf("Owner Personal My Documents Copy Deletion Requested") < fn.indexOf("https:\/\/www.googleapis.com\/drive\/v3\/files"), "the deletion intent must be durably recorded before Drive removal");
   assert.match(fn, /signatureEvents\//);
   assert.match(fn, /documents:commit/);
   assert.match(fn, /currentDocument:\{exists:true\}/);
