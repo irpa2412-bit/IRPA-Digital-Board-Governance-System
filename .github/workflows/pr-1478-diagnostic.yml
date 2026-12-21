@@ -3,6 +3,9 @@ name: PR 1478 Complete Diagnostic Report
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  push:
+    branches:
+      - chore/retire-staging-assertions-20261221
   workflow_dispatch:
 
 permissions: {}
