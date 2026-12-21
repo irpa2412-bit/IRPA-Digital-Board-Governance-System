@@ -3,11 +3,10 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
-const excluded = new Set(["node_modules", ".git", "dist", "build", "coverage"]);
 const packages = ["", "drive-gateway", "functions"].filter(dir => fs.existsSync(path.join(root, dir, "package.json")));
 const suites = [];
 const results = [];
-const timeoutMs = 15 * 60 * 1000;
+const timeoutMs = 20 * 60 * 1000;
 
 for (const dir of packages) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, dir, "package.json"), "utf8"));
