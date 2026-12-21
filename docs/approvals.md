@@ -116,6 +116,7 @@ draft/renew-communication-and-media-portal-20261208
 - 2026-12-21T10:57:45.416Z — Meeting Portal — RENEW Meeting Portal narrow shared client helper scope for owner-controlled personal signing-portal deletion; no Meeting Portal runtime behavior change; preserve existing Meeting Portal lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285 — expires 2026-12-24T10:57:45.416Z
 
 - 2026-12-21: Renewal branch refreshed against main after PR #1478 retired-staging assertion repairs merged. No portal isolation guard, workflow protection, or deployment control was changed.
+ fix/email-link-v2-release-current-main-20261221
 - 2026-12-21T21:02:22.416Z — Board Members Portal — RENEW Board Members Portal Owner-authorised 72-hour repair-window renewal for PR #1490's shared readability and collapsed-pane responsive correction; preserve existing scope, required checks, portal authority, data and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1490#issuecomment-7926450181 — expires 2026-12-24T21:02:22.416Z
 
 - 2026-12-21T21:02:37.093Z — Members and Employees Portal — RENEW Members and Employees Portal Owner-authorised 72-hour repair-window renewal for PR #1490's shared readability and collapsed-pane responsive correction; preserve existing scope, required checks, portal authority, data and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1490#issuecomment-7926453532 — expires 2026-12-24T21:02:37.093Z
@@ -125,3 +126,6 @@ draft/renew-communication-and-media-portal-20261208
 - 2026-12-21T21:03:33.687Z — Grants Intelligence and Funding Opportunities Portal — RENEW Grants Intelligence and Funding Opportunities Portal Owner-authorised 72-hour repair-window renewal for PR #1490's shared readability and collapsed-pane responsive correction; preserve existing scope, required checks, portal authority, data and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1490#issuecomment-7926482264 — expires 2026-12-24T21:03:33.687Z
 
 - 2026-12-21T21:04:01.514Z — Invitation Portal — RENEW Invitation Portal Owner-authorised 72-hour repair-window renewal for PR #1490's shared readability and collapsed-pane responsive correction; preserve existing scope, required checks, portal authority, data and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1490#issuecomment-7926495893 — expires 2026-12-24T21:04:01.514Z
+
+- 2026-12-21T18:51:40.734Z — Members and Employees Portal — RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1494 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559 — expires 2026-12-24T18:51:40.734Z
+ main
