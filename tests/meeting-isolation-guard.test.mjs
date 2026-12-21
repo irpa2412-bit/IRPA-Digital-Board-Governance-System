@@ -609,3 +609,26 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
   assert.match(guard, /path\.startsWith\("src\/pages\/Meetings"\)/);
   assert.match(guard, /path\.startsWith\("drive-gateway\/src\/meeting"\)/);
 });
+
+guardTest("controlled document upload Documents-category binding requires exact seven-owner repair scope", () => {
+  assert.match(guard, /const controlledUploadCategoryRepair =/);
+  assert.match(guard, /controlledUploadCategoryRequired\.every\(path => changed\.includes\(path\)\)/);
+  assert.match(guard, /controlledUploadCategoryRepair && controlledUploadCategoryPaths\.has\(path\)/);
+  assert.match(guard, /!controlledUploadCategoryRepair/);
+  for (const path of [
+    "src/components/ControlledDocumentUpload.jsx",
+    "tests/field-entry-data-gate-portal-scope.test.mjs"
+  ]) assert.ok(guard.includes(`"${path}"`), `missing controlled upload category path: ${path}`);
+  for (const slug of [
+    "board-members-portal",
+    "communication-and-media-portal",
+    "grants-intelligence-and-funding-opportunities-portal",
+    "invitation-portal",
+    "meeting-portal",
+    "members-and-employees-portal",
+    "signature-portal"
+  ]) {
+    assert.ok(guard.includes(`docs/portal-protection/records/${slug}.json`));
+    assert.ok(guard.includes(`docs/portal-protection/windows/${slug}.json`));
+  }
+});
