@@ -71,18 +71,20 @@ async function signInAsExecutiveDirector(page) {
   // The portal contains several headings with the module name; the stamp panel is the unique readiness target.
   await expect(page.getByRole("heading", { name: "Executive Director electronic stamp", exact: true })).toBeVisible({ timeout: 45000 });
   // Resolve the portal's required environment modal before any stamp or directory interaction.
-  await confirmPersonnelTrialGate(page);
+  await confirmSystemActualGate(page);
   await expandAllWorkspacePanes(page);
 }
 
-async function confirmPersonnelTrialGate(page) {
-  // The gate's stable contract is its data attribute, not its accessible-name computation.
-  // A fresh isolated browser session intentionally opens it before stamp and directory actions.
+async function confirmSystemActualGate(page) {
+  // Administrative Profiles is a protected system/identity portal. The mock-only stamp tests
+  // confirm its ACTUAL-only declaration; all Gateway endpoints remain intercepted by fixtures.
   const gate = page.locator("[data-irpa-field-gate]");
   if (await gate.count() === 0) return;
   await expect(gate).toBeVisible();
-  await gate.locator('input[name="irpa-data-type"][value="personnel"]').check();
-  await gate.locator('input[name="irpa-data-environment"][value="TRIAL"]').check();
+  await gate.locator('input[name="irpa-data-category"][value="system"]').check();
+  await gate.locator('input[name="irpa-data-environment"][value="ACTUAL"]').check();
+  await gate.getByRole("checkbox").check();
+  await expect(gate.getByRole("button", { name: "Confirm environment and continue" })).toBeEnabled({ timeout: 15000 });
   await gate.getByRole("button", { name: "Confirm environment and continue" }).click();
   await expect(gate).toHaveCount(0);
 }
@@ -142,7 +144,7 @@ test("MOCKED UI STATE ONLY: ED stamp upload progress and preview state", async (
   await upload.click();
   // Upload is the first data-entry action in this sub-portal; confirm its gate
   // after the click so the gate can replay the pending upload action.
-  await confirmPersonnelTrialGate(page);
+  await confirmSystemActualGate(page);
   await expect(page.getByText("Uploading stamp image…", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Uploading…" })).toBeVisible();
   await expect(page.getByText("Stamp image uploaded, stored and enabled. Preview refreshed.", { exact: true })).toBeVisible({ timeout: 15000 });
@@ -174,7 +176,7 @@ test("MOCKED UI STATE ONLY: ED stamp upload displays a refusal message", async (
   await selectStampFile(page);
   await page.getByRole("button", { name: "Upload / Replace" }).click();
   // Confirm and replay the gated first upload action before asserting its response.
-  await confirmPersonnelTrialGate(page);
+  await confirmSystemActualGate(page);
   await expect(page.getByText("Stamp image request failed (HTTP 403).", { exact: true })).toBeVisible({ timeout: 15000 });
   expect(postCalls).toBe(1);
 });

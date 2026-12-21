@@ -118,9 +118,10 @@ export default function FieldEntryDataGate({portal}){
         &&window.sessionStorage.getItem("irpaDataEnvironmentTarget")===name;
     }catch{return false}
   },[]);
-  const openGate=useCallback((name,attempt)=>{
+  const openGate=useCallback((name,attempt,categoryOverride)=>{
     pending.current=attempt||null;
-    setStorageError("");setDataType(portalDataCategoryFor(name));setEnvironment("");setConfirmed(false);
+    const category=Object.prototype.hasOwnProperty.call(PORTAL_DATA_TYPE_LABELS,categoryOverride)?categoryOverride:portalDataCategoryFor(name);
+    setStorageError("");setDataType(category);setEnvironment("");setConfirmed(false);
     openRef.current=true;
     setField({portal:name});
   },[]);
@@ -181,7 +182,8 @@ export default function FieldEntryDataGate({portal}){
       if(isVerified(name))return false;
       event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
       if(kind==="field"&&typeof el.blur==="function")el.blur();
-      openGate(name,{el,kind,key:event.type==="keydown"?event.key:null,inputType:event.inputType||"",data:event.data??null,selectionStart:Number.isInteger(el.selectionStart)?el.selectionStart:null,selectionEnd:Number.isInteger(el.selectionEnd)?el.selectionEnd:null});
+      const categoryOverride=String(el.closest("[data-irpa-data-category]")?.getAttribute("data-irpa-data-category")||"");
+      openGate(name,{el,kind,key:event.type==="keydown"?event.key:null,inputType:event.inputType||"",data:event.data??null,selectionStart:Number.isInteger(el.selectionStart)?el.selectionStart:null,selectionEnd:Number.isInteger(el.selectionEnd)?el.selectionEnd:null},categoryOverride);
       return true;
     };
     const onMouseDown=e=>{const el=e.target&&e.target.closest?e.target.closest("select"):null;if(el&&isEntryField(el))attempt(e,el,"field")};
