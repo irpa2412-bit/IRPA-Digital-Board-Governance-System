@@ -167,8 +167,12 @@ function classify(f, base) {
 const cell = x => String(x ?? "—").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").slice(0, 450) || "—";
 
 async function main() {
-  const suites = discoverSuites(ROOT);
-  if (!suites.length) throw new Error("No test, lint or check suites discovered.");
+  const discoveredSuites = discoverSuites(ROOT);
+  const scope = String(process.env.IRPA_TEST_REGISTER_SCOPE || "all").toLowerCase();
+  const signatureScope = suite => /signature|email-signing|mail-invitation/i.test(suite.name) || suite.name === "drive-gateway/test";
+  const suites = scope === "signature" ? discoveredSuites.filter(signatureScope) : discoveredSuites;
+  const skippedSuites = discoveredSuites.filter(suite => !suites.includes(suite));
+  if (!suites.length) throw new Error("No test, lint or check suites discovered for scope: " + scope);
   install(ROOT, suites);
   const results = [];
   for (let i = 0; i < suites.length; i++) {
@@ -209,7 +213,10 @@ async function main() {
     "- Run: [" + runId + "](" + runUrl + ")",
     "- Commit: " + (process.env.GITHUB_SHA || "unknown"),
     "- Base SHA: " + (baseSha || "not supplied"),
+    "- Register scope: **" + scope + "**",
+    "- Suites discovered: **" + discoveredSuites.length + "**",
     "- Suites executed: **" + results.length + "**",
+    "- Suites skipped (out of scope): **" + skippedSuites.length + "**",
     "- Passed suites: **" + results.filter(x => x.status === 0).length + "**",
     "- Failed suites: **" + results.filter(x => x.status !== 0).length + "**",
     "- Register count: **" + failures.length + "**",
@@ -226,13 +233,20 @@ async function main() {
   }
   md.push("", "## Suite results", "", "| Suite | Type | Result | Seconds | Failures |", "|---|---|---:|---:|---:|");
   for (const r of results) md.push("| " + [r.name, r.kind, r.status === 0 ? "PASS" : "FAIL", r.seconds, r.failures.length].map(cell).join(" | ") + " |");
-  md.push("", "Every discovered package test, lint and check script was invoked independently. Aggregator scripts test:all and test:all:* are excluded to ensure one failure cannot stop later suites. Suite-level runner failures are retained.", "");
+  md.push("", "Every in-scope package test, lint and check script was invoked independently. Aggregator scripts test:all and test:all:* are excluded to ensure one failure cannot stop later suites. Suite-level runner failures are retained.");
+  if (skippedSuites.length) {
+    md.push("", "## Skipped suites (not evaluated)", "", "| Suite | Reason |", "|---|---|");
+    for (const suite of skippedSuites) md.push("| " + cell(suite.name) + " | Outside the explicitly selected " + cell(scope) + " register scope; not counted as passed. |");
+  }
+  md.push("");
   const report = md.join("\n");
   fs.mkdirSync(path.join(ROOT, "reports"), { recursive: true });
   fs.writeFileSync(path.join(ROOT, "reports/test-failure-register.md"), report);
   fs.writeFileSync(path.join(ROOT, "reports/test-failure-register.json"), JSON.stringify({
     runId, runUrl, headSha: process.env.GITHUB_SHA || "unknown", baseSha,
-    suiteCount: results.length, passedSuites: results.filter(x => x.status === 0).length,
+    scope, discoveredSuiteCount: discoveredSuites.length, suiteCount: results.length,
+    skippedSuiteCount: skippedSuites.length, skippedSuites: skippedSuites.map(x => ({ name: x.name, reason: "outside selected " + scope + " scope; not evaluated" })),
+    passedSuites: results.filter(x => x.status === 0).length,
     failedSuites: results.filter(x => x.status !== 0).length, failureCount: failures.length,
     causeCounts: counts, failures, suites: results.map(({ output, ...x }) => x)
   }, null, 2) + "\n");
