@@ -5,12 +5,12 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-18T06:15:28.749Z",
-  "expiresAt": "2026-12-21T06:15:28.749Z",
-  "lastActivityAt": "2026-12-19T06:40:37.617Z",
+  "openedAt": "2026-12-21T17:20:29.198Z",
+  "expiresAt": "2026-12-24T17:20:29.198Z",
+  "lastActivityAt": "2026-12-21T17:20:29.198Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; this shared component is separately validated by every owning portal's existing lock tests. No portal authority or archive data policy changes. Board Members Portal supervision display is assigned to the Board Secretary, not the Executive Director; profile disclosure is read-only.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; this shared component is separately validated by every owning portal's existing lock tests. No portal authority or archive data policy changes. Board Members Portal supervision display is assigned to the Board Secretary, not the Executive Director; profile disclosure is read-only.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised shared controlled-document upload data-category integration. The upload subpanel declares the Documents data category explicitly so the Field Entry Data Gate resolves the correct portal data scope; no signing, document authority, Firestore rules, retention or data-write policy changes are included.",
   "scope": [
     "src/pages/BoardMembers.jsx",
     "src/App.jsx",
@@ -33,7 +33,9 @@
     "tests/board-secretary-supervision-link.test.mjs",
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
-    "src/components/DonorFunderRelations.jsx"
+    "src/components/DonorFunderRelations.jsx",
+    "src/components/ControlledDocumentUpload.jsx",
+    "tests/field-entry-data-gate-portal-scope.test.mjs"
   ],
   "activityLog": [
     {
@@ -149,6 +151,15 @@
       "at": "2026-12-19T06:40:37.617Z",
       "action": "owner-authorised-finance-shared-approval-extension",
       "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
+    },
+    {
+      "at": "2026-12-21T17:20:29.198Z",
+      "expiresAt": "2026-12-24T17:20:29.198Z",
+      "actor": "irpa2412-bit",
+      "command": "owner-authorised-in-chat",
+      "quotedApproval": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope.",
+      "action": "renew shared ControlledDocumentUpload scope for 72 hours",
+      "reason": "Apply and test explicit Documents data category binding across all seven registered portal owners; all portal lock tests remain mandatory."
     }
   ],
   "emergencyExpiresAt": null,
