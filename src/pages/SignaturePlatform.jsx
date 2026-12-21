@@ -884,7 +884,8 @@ export default function SignaturePlatform({signerOnly=false,signingEnvelopeId=nu
       setMessage("The owner signature is required. Opening the owner’s secure signing portal now; no other signer invitations will be released before the owner signs…");
       const started=await startSignatureWorkflow(env);
       if(!started.ownerSigningToken)throw new Error("The owner-first signing portal token was not returned. Other signer invitations must remain blocked; reopen the draft and retry the owner portal step.");
-      window.location.assign("/?emailSignToken="+encodeURIComponent(started.ownerSigningToken));
+      // Owner-first Gateway token is not an external email-link invitation.
+      window.location.assign("/?gatewayToken="+encodeURIComponent(started.ownerSigningToken));
       return;
     }
     setDraftEnvelopeId(null);setTitle("");setDocumentId("");setDocumentUrl("");setRecipients([]);setFields([]);setActiveAssigneeUid("");setSelectedField(null);setOwnerSigningEnabled(false);setTab("Envelopes");
