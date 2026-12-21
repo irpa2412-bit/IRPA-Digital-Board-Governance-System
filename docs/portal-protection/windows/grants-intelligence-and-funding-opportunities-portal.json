@@ -116,8 +116,9 @@
       "quotedApproval": "RENEW Grants Intelligence and Funding Opportunities Portal I am authorizing the extension of 72 more hours for PR #1494",
       "command": "renew",
       "reason": "Owner-authorised renewal for the shared portal readability and collapsed-pane responsive correction. Preserve portal-specific workflows, authority, data, roles and all existing behavior.",
-      "prNumber": null,
-      "action": "owner-approved 72-hour renewal"
+      "prNumber": 1494,
+      "action": "owner-approved 72-hour renewal",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922983285"
     }
   ],
   "emergencyExpiresAt": null,
