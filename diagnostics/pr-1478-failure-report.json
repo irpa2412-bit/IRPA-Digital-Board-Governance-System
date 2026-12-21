@@ -9,7 +9,7 @@
     {
       "name": "test:meeting-category",
       "status": 0,
-      "seconds": 15.1,
+      "seconds": 16.9,
       "failures": []
     },
     {
@@ -21,13 +21,13 @@
     {
       "name": "test:finance-policy",
       "status": 0,
-      "seconds": 9.6,
+      "seconds": 9.9,
       "failures": []
     },
     {
       "name": "test:security-rules",
       "status": 0,
-      "seconds": 28.5,
+      "seconds": 29.6,
       "failures": []
     },
     {
@@ -159,13 +159,13 @@
     {
       "name": "test:signature-coordinate-system",
       "status": 0,
-      "seconds": 0.7,
+      "seconds": 0.8,
       "failures": []
     },
     {
       "name": "test:signature-coordinate-browser",
       "status": 1,
-      "seconds": 1.3,
+      "seconds": 1.4,
       "failures": [
         {
           "suite": "test:signature-coordinate-browser",
@@ -187,7 +187,7 @@
     {
       "name": "test:protected-portals",
       "status": 0,
-      "seconds": 2.1,
+      "seconds": 1.3,
       "failures": []
     },
     {
@@ -253,7 +253,7 @@
     {
       "name": "test:irpa-letterhead-assets",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
@@ -265,7 +265,7 @@
     {
       "name": "test:finance-dfa-acceptance",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
@@ -295,7 +295,7 @@
     {
       "name": "drive-gateway:test (complete Gateway suite)",
       "status": 0,
-      "seconds": 12.8,
+      "seconds": 14.1,
       "failures": []
     }
   ],
