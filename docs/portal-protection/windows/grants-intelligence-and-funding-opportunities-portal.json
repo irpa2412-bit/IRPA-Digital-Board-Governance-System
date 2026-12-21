@@ -5,15 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
- fix/email-link-v2-release-current-main-20261221
   "openedAt": "2026-12-21T21:03:33.687Z",
   "expiresAt": "2026-12-24T21:03:33.687Z",
   "lastActivityAt": "2026-12-21T21:03:33.687Z",
-
-  "openedAt": "2026-12-18T06:18:02.571Z",
-  "expiresAt": "2026-12-24T18:51:00Z",
-  "lastActivityAt": "2026-12-21T18:51:00Z",
- main
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
@@ -116,7 +110,6 @@
       "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
     },
     {
- fix/email-link-v2-release-current-main-20261221
       "at": "2026-12-21T21:03:33.687Z",
       "expiresAt": "2026-12-24T21:03:33.687Z",
       "actor": "irpa2412-bit",
@@ -126,7 +119,8 @@
       "reason": "Owner-authorised 72-hour repair-window renewal for PR #1490's shared readability and collapsed-pane responsive correction; preserve existing scope, required checks, portal authority, data and prohibited-change boundaries.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
-
+    },
+    {
       "at": "2026-12-21T18:51:00Z",
       "expiresAt": "2026-12-24T18:51:00Z",
       "actor": "irpa2412-bit",
@@ -136,7 +130,6 @@
       "prNumber": 1494,
       "action": "owner-approved 72-hour renewal",
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922983285"
- main
     }
   ],
   "emergencyExpiresAt": null,
