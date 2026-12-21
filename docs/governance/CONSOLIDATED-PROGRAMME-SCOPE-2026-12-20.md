@@ -75,7 +75,7 @@ Status meanings: **DONE** means supported by merged change or passing evidence; 
 
 ## Owner-controlled actions and limitations
 
-The owner alone presses **Merge**, **Run workflow** and applies `firestore-rules-approved**`. No assistant merge, production publication or retry is performed. Main head is `0cc385f`; the live Web build ID was not re-verified here. No rules publication has occurred.
+The owner alone presses **Merge**, **Run workflow** and applies `firestore-rules-approved``. No assistant merge, production publication or retry is performed. Main head is `0cc385f`; the live Web build ID was not re-verified here. No rules publication has occurred.
 
 The audit is currently running on #1454; do not publish or merge rules from this run. After baseline audit evidence is complete, the #1462 candidate needs a separate measurement against the same compiled-size target and cleanup proof. The default production release must remain unchanged.
 
