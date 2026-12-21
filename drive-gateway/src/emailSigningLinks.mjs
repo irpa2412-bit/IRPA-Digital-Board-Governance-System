@@ -12,6 +12,8 @@ export async function hashNormalizedEmail(email){
   return sha256Hex(normalized);
 }
 
+// Legacy token helpers stay available for envelopes persisted with emailSigningModule=legacy.
+// New envelopes use the reusable invitation/session lifecycle in ./emailSigning/index.mjs.
 export async function createEmailSigningToken({envelopeId,signerId,email,now=new Date(),randomBytes}){
   const bytes=randomBytes?new Uint8Array(randomBytes):crypto.getRandomValues(new Uint8Array(32));
   if(bytes.byteLength<32)throw new Error("Email signing tokens require at least 32 random bytes.");
