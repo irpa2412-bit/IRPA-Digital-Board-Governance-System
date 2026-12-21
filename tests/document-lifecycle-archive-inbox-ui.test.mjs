@@ -28,3 +28,10 @@ test("owner-facing My Documents interfaces expose no delete action while deletio
  assert.doesNotMatch(lifecycle,/Delete from My Profile|hideLifecyclePdfFromProfile/);
  assert.doesNotMatch(signature,/Delete My Copy|deleteMySignedDocumentCopy/);
 });
+
+
+test("Documents Storage Manager is read-only while recovery-safe deletion is repaired",async()=>{
+ const manager=await readFile(new URL("../src/pages/DocumentsStorageManager.jsx",import.meta.url),"utf8");
+ assert.match(manager,/Deletion controls/);
+ assert.doesNotMatch(manager,/deleteDocumentsStorageItems|previewDocumentsStorageDeletion|Permanently delete|Review selected deletion|type="checkbox"/);
+});
