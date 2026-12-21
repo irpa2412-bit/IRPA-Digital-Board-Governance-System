@@ -299,6 +299,7 @@ export async function getSignatureEnvelopes(){
     .map(envelope=>({...envelope,fields:(envelope.fields||[]).map(field=>signatureFieldToPercent(field,{warn:(event,details)=>console.warn(event,details)}))}))
     .sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
 }
+// Removes only the authenticated original owner's personal portal view; the institutional envelope and workflow evidence remain retained.
 export async function deleteMyOwnedSignatureEnvelope(envelopeId){
   const u=user();
   if(!auth.currentUser||!u?.uid)throw new Error("Authentication is required to remove a personal signing-portal item.");
