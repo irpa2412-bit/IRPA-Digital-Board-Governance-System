@@ -69,7 +69,7 @@ export default function DocumentsStorageManager({onBack}){
  const percent=quota?.available&&quota.total>0?Math.min(100,Math.round(quota.used/quota.total*100)):0;
  return <section className="panel documents-storage-manager" aria-label="Manage Documents Portal storage">
   <div className="panel-header" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12,flexWrap:"wrap"}}>
-   <div><span className="eyebrow">DOCUMENTS PORTAL · PROFILE STORAGE</span><h2>Manage storage</h2><p className="panel-description">Review the files owned by your profile. Protected records remain blocked; non-TRIAL disposal requires the existing ED authorisation workflow and a prior DIO signature.</p></div>
+   <div><span className="eyebrow">DOCUMENTS PORTAL · PROFILE STORAGE</span><h2>Manage storage</h2><p className="panel-description">Review the files owned by your profile. Protected records remain blocked; non-TRIAL disposal requires the existing ED authorisation workflow and a prior DIO signature.</p><small>For each non-TRIAL file, use Authorisation & Approval: Asset / Property → Action Requested: Disposal. Assign the DIO as reviewer and the ED as approver; attach the separate authorisation document signed by the DIO before ED approval; link the target document in the workflow and include its exact ID and reference in the Asset / Property description.</small></div>
    <button type="button" className="secondary-button" onClick={onBack}>Back to Documents</button>
   </div>
   <div className="dashboard-grid" style={{marginBottom:14}}>
