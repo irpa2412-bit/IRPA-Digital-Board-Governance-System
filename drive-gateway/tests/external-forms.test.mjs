@@ -258,3 +258,19 @@ test("recipient endpoints enforce per-delivery request rate limits", async () =>
   }
   assert.equal(last.status, 429);
 });
+
+test("Tier 3 draft delivery can be retried after an SMTP send failure", async () => {
+  const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE");
+  const response = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "grn-retry-send", documentType: "GOODS_SERVICES_RECEIVED_NOTE",
+    assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  const created = await response.json();
+  f.records.set(created.delivery.id, { ...f.records.get(created.delivery.id), status: "Draft" });
+  const retried = await f.router(routeRequest("/external-forms/deliveries/" + created.delivery.id + "/send", "POST", {}), f.env);
+  assert.equal(retried.status, 200);
+  const result = await retried.json();
+  assert.equal(result.delivery.status, "Sent");
+  assert.ok(result.shareUrl);
+  assert.equal(f.messages.length, 2);
+});
