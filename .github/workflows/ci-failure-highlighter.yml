@@ -23,7 +23,7 @@ jobs:
         run: node --check scripts/ci-failure-highlighter.mjs
 
   collect:
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.name != 'CI Failure Highlighter' }}
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.name != 'CI Failure Highlighter' && github.event.workflow_run.name != 'Consolidated Test Failure Register' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
