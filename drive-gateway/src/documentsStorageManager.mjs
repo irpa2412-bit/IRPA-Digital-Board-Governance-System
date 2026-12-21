@@ -145,7 +145,8 @@ export function createDocumentsStorageManagerRouter(deps){
     if(typeof deps.getFirestoreDocumentsByField!=="function")return {blocked:true,reason:"Approval-link verification is unavailable; disposal is blocked."};
     const token=await deps.getFirestoreAdminAccessToken(env);
     for(const field of ["sourceRecordId","supportingDocumentId","documentId","relatedId"]){
-      const rawRows=await deps.getFirestoreDocumentsByField(env,"workflowActions",field,documentId,token,50);
+      let rawRows=[];
+      try{rawRows=await deps.getFirestoreDocumentsByField(env,"workflowActions",field,documentId,token,50);}catch{return {blocked:true,reason:"Approval-link verification failed; disposal is blocked."};}
       for(const raw of rawRows||[]){
         const record=deps.firestoreDocumentToPlain(raw)||{};
         const recordId=id(String(raw?.name||"").split("/").pop()||record.id);
