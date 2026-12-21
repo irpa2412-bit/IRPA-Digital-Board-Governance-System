@@ -51,7 +51,7 @@ The current `src/documents/irpaDocumentTypes.mjs` defines all 13 document types,
 | GRN (Goods/Services Received Note) | Procurement Portal | Procurement authority |
 | Delivery Note | Procurement Portal | Procurement authority |
 | Payment Voucher | Finance Portfolio | Finance authority |
-| Donor Invoice / Fund Request | Finance Portfolio | Finance authority |
+| INVOICE | Finance Portfolio | Finance authority |
 | Cash Receipt | Finance Portfolio | Finance authority |
 | Invoice | Finance Portfolio | Finance authority |
 | Expense Claim / Travel Authorisation | Finance Portfolio | Finance authority |
@@ -83,7 +83,7 @@ Status definitions:
 | GRN | Procurement Portal; procurement authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real issuance acceptance; placeholder artwork |
 | Delivery Note | Procurement Portal; procurement authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real issuance acceptance; placeholder artwork |
 | Payment Voucher | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
-| Donor Invoice / Fund Request | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
+| INVOICE | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
 | Cash Receipt | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
 | Invoice | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
 | Expense Claim / Travel Authorisation | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
