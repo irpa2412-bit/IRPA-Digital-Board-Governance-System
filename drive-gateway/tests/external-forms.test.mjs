@@ -18,6 +18,10 @@ test("external form delivery maps the existing document governance tiers without
   assert.equal(externalFormTier("MOU"), 2);
   assert.equal(externalFormTier("AGREEMENT"), 2);
   assert.equal(externalFormTier("DECLARATION"), 2);
+  assert.equal(externalFormTier("SUPPLIER_ACKNOWLEDGEMENT"), 2);
+  assert.equal(externalFormTier("DONOR_ACKNOWLEDGEMENT"), 2);
+  assert.equal(externalFormTier("CONSULTANT_DECLARATION"), 2);
+  assert.equal(externalFormTier("PARTNER_DECLARATION"), 2);
   assert.equal(externalFormTier("DOCUMENT_REGISTER"), null);
   assert.equal(externalFormTier("INVOICE"), 2);
   assert.equal(externalFormTier("DONOR_INVOICE_FUND_REQUEST"), 2);
@@ -85,7 +89,7 @@ function externalFormFixture(documentType = "REQUEST_FOR_QUOTATION", options = {
     verifyExecutiveDirector: async () => {},
     verifyExternalFormInitiator: options.verifyExternalFormInitiator,
     getDocument: options.getDocument || (async (_env, id) => ({ id, documentId: id, documentType, initiatorUid: "owner-uid", fileId: "source-drive-file", sha256: "a".repeat(64) })),
-    loadDocumentPdf: async () => new Uint8Array(await sourcePdfPromise),
+    loadDocumentPdf: options.loadDocumentPdf || (async () => new Uint8Array(await sourcePdfPromise)),
     smtpSend: async (_env, message) => { messages.push(message); },
     archiveSignedPdf: async (_env, record) => { archived.push(record); return { fileId: "signed-drive-file", webViewLink: "https://drive.example/signed" }; },
     getArchivedSignedPdf: async (_env, record) => Uint8Array.from(atob(archived.find(item => item.id === record.id).signedPdfBase64), char => char.charCodeAt(0)),
@@ -379,11 +383,15 @@ test("external delivery cannot be created when the issued source PDF is missing"
   assert.match((await response.json()).error, /archived source PDF/);
 });
 
-test("signature submission is rejected if the issued PDF version changed after invitation", async () => {
+test("signature submission is rejected if the archived PDF bytes changed after invitation", async () => {
+  const firstPdf = await PDFDocument.create(); firstPdf.addPage([300, 400]);
+  const changedPdf = await PDFDocument.create(); changedPdf.addPage([301, 400]);
+  const firstBytes = new Uint8Array(await firstPdf.save());
+  const changedBytes = new Uint8Array(await changedPdf.save());
   let reads = 0;
   const f = externalFormFixture("REQUEST_FOR_QUOTATION", {
-    getDocument: async (_env, id) => ({ id, documentType: "REQUEST_FOR_QUOTATION", initiatorUid: "owner-uid",
-      fileId: "source-drive-file", sha256: (++reads === 1 ? "a" : "b").repeat(64) })
+    getDocument: async (_env, id) => ({ id, documentType: "REQUEST_FOR_QUOTATION", initiatorUid: "owner-uid", fileId: "source-drive-file" }),
+    loadDocumentPdf: async () => new Uint8Array(reads++ === 0 ? firstBytes : changedBytes)
   });
   const created = await f.router(routeRequest("/external-forms/deliveries", "POST", {
     documentId: "rfq-version-change", documentType: "REQUEST_FOR_QUOTATION",
