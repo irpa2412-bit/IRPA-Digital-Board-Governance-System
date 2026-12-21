@@ -60,7 +60,9 @@ async function documentAuthoriserCandidates(type,env,deps,requesterUid,context={
   const profile={uid:candidate.uid,name:candidate.displayName,email:candidate.email,emailAddress:candidate.email,role:candidate.authorityRole,position:candidate.appointmentTitle};
   out.push({...candidate,profile,active:true,authorised:true,seniorityRank:candidate.seniorityRank});
  }
- return out;
+ return type==="PROFILE_STORAGE_DELETION_AUTHORIZATION"
+   ?out.filter(candidate=>String(candidate.authorityRole||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector")
+   :out;
 }
 async function sendNotice(env,deps,record,profile,subject,text){
  const to=profile?.emailAddress||profile?.email;
