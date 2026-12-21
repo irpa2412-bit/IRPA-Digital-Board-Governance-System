@@ -421,66 +421,117 @@ export default function SignaturePathwaySelfTest() {
     }
   }
 
-  async function reconcile() {
+  async function reconcile(options = {}) {
+    const startAfter = Object.prototype.hasOwnProperty.call(options, "startAfter") ? options.startAfter : pageStartAfter;
+    const targetPage = Number(options.targetPage || pageNumber || 1);
+    const controller = new AbortController();
+    selfTestControllerRef.current = controller;
+    const pageTimeout = setTimeout(() => {
+      const failure = new Error("The page reached its 60-second self-test limit.");
+      failure.code = "SELF_TEST_PAGE_TIMEOUT";
+      controller.abort(failure);
+    }, SELF_TEST_PAGE_TIMEOUT_MS);
+
     setBusy(true);
     setResults([]);
     setProgress({ completed: 0, total: 0, active: 0 });
-    setMessage("Read-only diagnostic: discovering document metadata in the browser, then checking one document per authenticated Worker request. Maximum concurrency 3; transient failures retry up to 3 times (4 total attempts). No changes will be made.");
+    setMessage("Read-only diagnostic: loading at most 20 controlled-document records, then checking one document at a time. Each document is limited to 15 seconds and the page to 60 seconds. Only PDF page 1 is rendered at reduced scale. No changes will be made.");
     try {
       await requireAdministrator();
-      const snapshot = await getDocs(collection(db, "documents"));
+      const constraints = [
+        firestoreOrderBy(firestoreDocumentId()),
+        firestoreLimit(SELF_TEST_PAGE_SIZE)
+      ];
+      if (startAfter) constraints.push(firestoreStartAfter(startAfter));
+      const snapshot = await getDocs(firestoreQuery(collection(db, "documents"), ...constraints));
+      if (controller.signal.aborted) throw controller.signal.reason || abortError();
+
       const rows = snapshot.docs.map(item => ({ documentId: item.id, ...item.data() }));
       const documentRows = rows.filter(item => classifySelfTestRecord(item) !== "NON_FILE_RECORD");
+      const endCursor = snapshot.docs.length ? snapshot.docs[snapshot.docs.length - 1] : startAfter;
+      setPageStartAfter(startAfter || null);
+      setPageEndCursor(endCursor || null);
+      setPageNumber(targetPage);
+      setHasMoreDocuments(snapshot.docs.length === SELF_TEST_PAGE_SIZE);
       setProgress({ completed: 0, total: documentRows.length, active: 0 });
-      const diagnostics = await runControlledDocumentDiagnosticBatch(
-        documentRows,
-        async (oneDocument, options) => {
-          const response = await selfTestReconcileDocument(oneDocument[0], options);
-          const item = oneDocument[0];
-          const result = response.results[0];
-          let pdfPageCheck;
-          try {
-            const fileId = result.fileId || driveFileId(item);
-            if (!fileId || !item.documentId) throw new Error("Controlled document file ID or canonical Firestore document ID is missing.");
-            const bytes = await selfTestDownloadControlledDocument(fileId, item.documentId);
-            const pdf = await pdfjsLib.getDocument({ data: bytes.slice() }).promise;
-            const pages = [];
-            try {
-              for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-                const canvas = document.createElement("canvas");
-                try {
-                  const metrics = await renderPdfPageToCanvas(pdf, pageNumber, canvas, { maxWidth: 640, maxPixels: 2500000 });
-                  pages.push({ pageNumber, textCharacters: metrics.textCharacters, nonBlankPixelRatio: metrics.nonBlankPixelRatio, rendered: true, error: null });
-                } catch (error) {
-                  console.error("Signature Pathway Self-Test PDF page check failed", { documentId: item.documentId, pageNumber, error });
-                  let textCharacters = 0;
-                  try { const page = await pdf.getPage(pageNumber); const content = await page.getTextContent(); textCharacters = (content.items || []).reduce((sum, entry) => sum + String(entry.str || "").length, 0); } catch {}
-                  pages.push({ pageNumber, textCharacters, nonBlankPixelRatio: 0, rendered: false, error: describePdfPageError(error) });
-                } finally { canvas.width = 1; canvas.height = 1; }
-              }
-            } finally { await pdf.destroy(); }
-            const last = pages[pages.length - 1];
-            const lastPageFlag = !last ? "FAIL: no pages parsed" : last.textCharacters === 0 ? "FLAG: last page has zero extractable text" : !last.rendered ? "FLAG: last page failed to render" : "PASS";
-            pdfPageCheck = { status: last && last.textCharacters > 0 && pages.length === pdf.numPages && pages.every(page => page.rendered) ? "PASS" : "FAIL", pageCount: pages.length, pages, lastPageFlag };
-          } catch (error) {
-            console.error("Signature Pathway Self-Test controlled PDF check failed", { documentId: item.documentId, error });
-            pdfPageCheck = { status: "FAIL", pageCount: 0, pages: [], lastPageFlag: "FAIL: " + (error?.name || "Error") + ": " + (error?.message || String(error)), error: describePdfPageError(error) };
+
+      const documentResults = new Map();
+      let completed = 0;
+      let cancelled = false;
+      let stopReason = "";
+
+      for (let index = 0; index < documentRows.length; index += 1) {
+        const item = documentRows[index];
+        if (controller.signal.aborted) {
+          cancelled = true;
+          stopReason = safeSelfTestError(controller.signal.reason);
+          break;
+        }
+        setProgress({ completed, total: documentRows.length, active: 1 });
+        try {
+          const result = await runSelfTestDocumentWithinLimit(
+            item,
+            controller.signal,
+            (selected, signal) => diagnoseOneControlledDocument(selected, signal)
+          );
+          documentResults.set(item.documentId, result);
+        } catch (failure) {
+          if (controller.signal.aborted) {
+            cancelled = true;
+            stopReason = safeSelfTestError(controller.signal.reason || failure);
+            break;
           }
-          return { ...response, results: [{ ...result, pdfPageCheck }] };
-        },
-        { concurrency: 3, maxRetries: 3, onProgress: setProgress }
-      );
-      const documentResults = new Map(documentRows.map((item, index) => [item.documentId, diagnostics[index]]));
+          documentResults.set(item.documentId, makeSelfTestFailureResult(item, failure));
+        }
+        completed += 1;
+        setProgress({ completed, total: documentRows.length, active: 0 });
+      }
+
+      if (cancelled) {
+        for (const item of documentRows) {
+          if (!documentResults.has(item.documentId)) {
+            documentResults.set(item.documentId, {
+              documentId: item.documentId,
+              title: item.title || item.fileName || item.reference || item.documentId,
+              classification: "NOT_RUN",
+              status: "NOT RUN",
+              reason: stopReason || "The current page ended before this document was checked."
+            });
+          }
+        }
+      }
+
       const output = rows.map(item => diagnosticRow(item, documentResults.get(item.documentId)));
       setResults(output);
       const totals = summarizeSelfTestResults(output);
       const review = output.filter(row => row.classification !== "NON_FILE_RECORD" && row.checks[0]?.status === "NEEDS REVIEW" && !row.checks.some(check => check.status === "FAIL")).length;
-      setMessage("Read-only diagnostics completed. " + documentRows.length + " document(s) checked using exactly one document per Worker request (maximum concurrency 3; up to 3 retries (4 total attempts) per document); " + totals.documentsReadable + " readable, " + totals.documentsUnreadable + " unreadable, " + totals.nonFileRecords + " non-file record(s)" + (review ? "; " + review + " need review" : "") + ". No metadata or document was changed.");
-    } catch (error) {
-      setMessage("Read-only diagnostic failed: " + (error?.message || "Unknown gateway error. No success is assumed."));
+      const prefix = "Page " + targetPage + " read-only diagnostics";
+      if (cancelled) {
+        setMessage(prefix + " stopped. " + completed + " of " + documentRows.length + " document(s) checked; " +
+          totals.documentsReadable + " readable, " + totals.documentsUnreadable + " unreadable, " +
+          (totals.documentsNotRun || 0) + " not run, " + totals.nonFileRecords + " non-file record(s). " +
+          "Use Run Self-Test again to retry this same page. No metadata or document was changed.");
+      } else {
+        setMessage(prefix + " completed. " + documentRows.length + " document(s) checked sequentially; " +
+          totals.documentsReadable + " readable, " + totals.documentsUnreadable + " unreadable, " +
+          (totals.documentsNotRun || 0) + " not run, " + totals.nonFileRecords + " non-file record(s)" +
+          (review ? "; " + review + " need review" : "") +
+          ". Page size " + SELF_TEST_PAGE_SIZE + "; PDF page 1 only; no metadata or document was changed.");
+      }
+    } catch (failure) {
+      const reason = safeSelfTestError(failure, "The read-only self-test could not complete. Sensitive response details were suppressed.");
+      setMessage("Read-only diagnostic failed: " + reason + " No success is assumed and no metadata or document was changed.");
     } finally {
+      clearTimeout(pageTimeout);
+      if (selfTestControllerRef.current === controller) selfTestControllerRef.current = null;
       setBusy(false);
+      setProgress(previous => ({ ...previous, active: 0 }));
     }
+  }
+
+  function runNextSelfTestPage() {
+    if (!pageEndCursor || !hasMoreDocuments || busy) return;
+    void reconcile({ startAfter: pageEndCursor, targetPage: pageNumber + 1 });
   }
 
   return <section className="panel">
