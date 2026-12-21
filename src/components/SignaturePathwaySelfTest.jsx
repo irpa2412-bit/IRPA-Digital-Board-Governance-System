@@ -199,9 +199,11 @@ export function summarizeSelfTestResults(rows = []) {
   const nonFileRecords = rows.filter(row => row.classification === "NON_FILE_RECORD").length;
   const documents = rows.filter(row => row.classification !== "NON_FILE_RECORD");
   const documentsUnreadable = documents.filter(row => row.checks?.some(check => check.status === "FAIL")).length;
+  const documentsNotRun = documents.filter(row => row.checks?.some(check => check.status === "NOT RUN")).length;
   return {
-    documentsReadable: documents.length - documentsUnreadable,
+    documentsReadable: Math.max(0, documents.length - documentsUnreadable - documentsNotRun),
     documentsUnreadable,
+    documentsNotRun,
     nonFileRecords
   };
 }
@@ -214,6 +216,16 @@ function diagnosticRow(item, result) {
       classification: "NON_FILE_RECORD",
       status: "NOT A DOCUMENT",
       checks: [],
+      diagnostic: null
+    };
+  }
+  if (!result || result.classification === "NOT_RUN") {
+    return {
+      documentId: item.documentId,
+      title: item.title || item.fileName || item.reference || item.documentId,
+      classification: "NOT_RUN",
+      status: "NOT RUN",
+      checks: [{ name: "Self-test", status: "NOT RUN", reason: safeSelfTestError(result?.reason || "This document was not checked during the current run.") }],
       diagnostic: null
     };
   }
@@ -267,6 +279,20 @@ export default function SignaturePathwaySelfTest() {
   const [discovery, setDiscovery] = useState(null);
   const [discoveryError, setDiscoveryError] = useState("");
   const [driveHealth, setDriveHealth] = useState({ statusClass: "not_run", classification: "not_run" });
+  const [pageNumber, setPageNumber] = useState(1);
+  const [pageStartAfter, setPageStartAfter] = useState(null);
+  const [pageEndCursor, setPageEndCursor] = useState(null);
+  const [hasMoreDocuments, setHasMoreDocuments] = useState(false);
+  const selfTestControllerRef = useRef(null);
+
+  useEffect(() => () => {
+    selfTestControllerRef.current?.abort(abortError());
+  }, []);
+
+  function cancelSelfTest() {
+    selfTestControllerRef.current?.abort(abortError("Cancellation requested by the administrator."));
+    setMessage("Cancellation requested. The active Gateway request or PDF render is being stopped; unstarted documents will remain marked NOT RUN.");
+  }
 
   async function requireAdministrator() {
     const user = auth.currentUser;
