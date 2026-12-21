@@ -691,6 +691,8 @@ const adminStampAndSelfTestPaths = new Set([
   "src/utils/signatureSelfTestSafety.mjs",
   "tests/admin-profile-completed-stamp-pathway.test.mjs",
   "tests/admin-stamp-upload-ui.test.mjs",
+  "drive-gateway/tests/email-signing-links.release-contract.test.mjs",
+  "drive-gateway/tests/signature-workflow-draft-route.test.mjs",
   "tests/browser/helpers/expand-workspace-panes.mjs",
   "tests/signature-self-test-resource-safety.test.mjs",
   "tests/signature-self-test-session-safety.test.mjs"
