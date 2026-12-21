@@ -16,7 +16,7 @@ import { runSignatureFirestore } from "../firebase/signatureFirestoreDiagnostics
 import { auth, db } from "../firebase/config";
 import * as pdfjsLib from "pdfjs-dist";
 import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
-import { renderPdfPageToCanvas, describePdfPageError } from "../utils/pdfPageRendering.mjs";
+import { renderPdfPageToCanvas } from "../utils/pdfPageRendering.mjs";
 import {
   SELF_TEST_DOCUMENT_TIMEOUT_MS,
   SELF_TEST_DOWNLOAD_MAX_BASE64_CHARS,
@@ -91,6 +91,16 @@ async function selfTestDownloadControlledDocument(fileId, documentId, { signal }
 
 function abortError(message = "The self-test was cancelled.") {
   return new DOMException(message, "AbortError");
+}
+
+function awaitSelfTestTask(task, signal) {
+  if (signal?.aborted) return Promise.reject(signal.reason || abortError());
+  return Promise.race([
+    Promise.resolve(task),
+    new Promise((resolve, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason || abortError()), { once: true });
+    })
+  ]);
 }
 
 async function runSelfTestDocumentWithinLimit(item, pageSignal, diagnose) {
@@ -437,7 +447,7 @@ export default function SignaturePathwaySelfTest() {
     setProgress({ completed: 0, total: 0, active: 0 });
     setMessage("Read-only diagnostic: loading at most 20 controlled-document records, then checking one document at a time. Each document is limited to 15 seconds and the page to 60 seconds. Only PDF page 1 is rendered at reduced scale. No changes will be made.");
     try {
-      await requireAdministrator();
+      await awaitSelfTestTask(requireAdministrator(), controller.signal);
       const constraints = [
         firestoreOrderBy(firestoreDocumentId()),
         firestoreLimit(SELF_TEST_PAGE_SIZE)
