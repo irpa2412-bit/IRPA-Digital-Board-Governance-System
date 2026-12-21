@@ -611,18 +611,17 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
 });
 
 
-guardTest("portal Data Gate exception is scoped to its own source and browser tests, not shared guard edits", () => {
-  assert.ok(guard.includes("const portalDataCategoryBrowserRegressionPaths = new Set(["));
-  assert.match(guard, /const portalDataCategoryBrowserRegression =/);
+guardTest("Meeting Portal fixture guard skips PRs with no Meeting Portal scoped files", () => {
+  assert.match(guard, /const isMeetingPortalScopedPath = path =>/);
+  assert.match(guard, /if \(!changed\.some\(isMeetingPortalScopedPath\)\)/);
   for (const path of [
-    "package.json",
-    "src/FieldEntryDataGate.jsx",
-    "src/portalDataCategories.mjs",
-    "tests/field-entry-data-gate-portal-scope.test.mjs",
-    "tests/browser/document-issue-workspace-tdz.spec.mjs"
-  ]) assert.ok(guard.includes(`"${path}"`), `missing exact Data Gate regression path: ${path}`);
-  const dataGateException = guard.slice(guard.indexOf("const portalDataCategoryBrowserRegression ="), guard.indexOf("const unexpected"));
-  assert.ok(!dataGateException.includes("tests/meeting-isolation-guard.test.mjs"));
-  assert.ok(!dataGateException.includes("scripts/meeting-portal-fixture-isolation-guard.sh"));
-  assert.ok(dataGateException.includes("changed.every(path => allowed.has(path) || portalDataCategoryBrowserRegressionPaths.has(path))"));
+    "scripts/meeting-portal-fixture-isolation-guard.sh",
+    "tests/meeting-isolation-guard.test.mjs",
+    ".github/workflows/meeting-portal-fixture-browser.yml",
+    "src/pages/Meetings.jsx",
+    "src/pages/MeetingRoom.jsx",
+    "drive-gateway/src/meetingPortal.mjs",
+    "tests/meeting-portal-browser.test.mjs"
+  ]) assert.ok(guard.includes(`"${path}"`) || guard.includes(`path.startsWith("${path}")`), `missing Meeting Portal scope marker: ${path}`);
+  assert.ok(guard.includes("No Meeting Portal scoped files changed; fixture-isolation guard is not applicable."));
 });

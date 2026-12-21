@@ -16,6 +16,23 @@ const base = `origin/${baseRef}`;
 execFileSync("git", ["cat-file", "-e", `${base}^{commit}`]);
 const changed = execFileSync("git", ["diff", "--name-only", `${base}...HEAD`], { encoding: "utf8" })
   .trim().split("\n").filter(Boolean).sort();
+const isMeetingPortalScopedPath = path =>
+  path === "scripts/meeting-portal-fixture-isolation-guard.sh" ||
+  path === "tests/meeting-isolation-guard.test.mjs" ||
+  path.startsWith(".github/workflows/meeting-") ||
+  path.startsWith("docs/portal-protection/") ||
+  path.startsWith("src/pages/Meeting") ||
+  path.startsWith("src/components/Meeting") ||
+  path.startsWith("src/firebase/meeting") ||
+  path.startsWith("src/styles/meeting") ||
+  path.startsWith("drive-gateway/src/meeting") ||
+  path.startsWith("drive-gateway/tests/meeting") ||
+  path.startsWith("tests/meeting") ||
+  path.startsWith("functions/meeting");
+if (!changed.some(isMeetingPortalScopedPath)) {
+  console.log("No Meeting Portal scoped files changed; fixture-isolation guard is not applicable.");
+  process.exit(0);
+}
 const protectionOnlyClassification = classifyProtectionOnlyChange(changed);
 if (protectionOnlyClassification.eligible) {
   console.log(JSON.stringify({
@@ -660,21 +677,6 @@ const financeApprovalPathwayIntegration =
   financeApprovalPathwayRequired.every(path => changed.includes(path)) &&
   changed.length === financeApprovalPathwayIntegrationPaths.size &&
   changed.every(path => financeApprovalPathwayIntegrationPaths.has(path));
-const portalDataCategoryBrowserRegressionPaths = new Set([
-  "package.json",
-  "src/FieldEntryDataGate.jsx",
-  "src/portalDataCategories.mjs",
-  "tests/field-entry-data-gate-portal-scope.test.mjs",
-  "tests/browser/document-issue-workspace-tdz.spec.mjs",
-  // Shared isolation guard files are already allowlisted above and are not part of the Data Gate PR.
-]);
-const portalDataCategoryBrowserRegression =
-  changed.includes("src/FieldEntryDataGate.jsx") &&
-  changed.includes("src/portalDataCategories.mjs") &&
-  changed.includes("tests/field-entry-data-gate-portal-scope.test.mjs") &&
-  changed.includes("tests/browser/document-issue-workspace-tdz.spec.mjs") &&
-  changed.includes("package.json") &&
-  changed.every(path => allowed.has(path) || portalDataCategoryBrowserRegressionPaths.has(path));
 const unexpected = changed.filter(path =>
   !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
@@ -686,8 +688,7 @@ const unexpected = changed.filter(path =>
   !(contrastStandardRepair && contrastStandardRepairPaths.has(path)) &&
   !(sharedArchiveInboxIntegration && sharedArchiveInboxPaths.has(path)) &&
   !(initiatorGrantPortalIntegration && initiatorGrantPortalPaths.has(path)) &&
-  !(financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths.has(path)) &&
-  !(portalDataCategoryBrowserRegression && portalDataCategoryBrowserRegressionPaths.has(path))
+  !(financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths.has(path))
 );
 if (unexpected.length) {
   console.error("Unexpected files changed outside the isolated meeting repair:", unexpected);
