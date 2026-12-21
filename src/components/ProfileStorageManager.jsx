@@ -1,4 +1,4 @@
-import React,{useEffect,useMemo,useState}from"react";
+import React,{useCallback,useEffect,useMemo,useState}from"react";
 import{
  getProfileStorageOverview,deleteProfileStorageFiles,requestProfileStorageDeletionAuthorization,
  uploadProfileStorageAuthorizationDocument
@@ -29,10 +29,9 @@ export default function ProfileStorageManager({profile,employee}){
  const[error,setError]=useState(""),[message,setMessage]=useState(""),[reason,setReason]=useState("");
  const[selected,setSelected]=useState({}),[keep,setKeep]=useState({}),[authorizationFiles,setAuthorizationFiles]=useState({});
  const[requestBusy,setRequestBusy]=useState(""),[deleteBusy,setDeleteBusy]=useState(false);
- const exactGroups=useMemo(()=>groupItems(items),[items]);
  const selectedItems=useMemo(()=>items.filter(item=>selected[item.fileId]&&item.canDelete),[items,selected]);
  const selectedBytes=selectedItems.reduce((sum,item)=>sum+(Number(item.sizeBytes)||0),0);
- const load=async()=>{
+ const load=useCallback(async()=>{
   setLoading(true);setError("");
   try{
    const result=await getProfileStorageOverview();
@@ -47,8 +46,8 @@ export default function ProfileStorageManager({profile,employee}){
    });
   }catch(e){setError(e.message||"Unable to load profile storage.");}
   finally{setLoading(false);}
- };
- useEffect(()=>{if(open&&uid)load();},[open,uid]);
+ },[uid]);
+ useEffect(()=>{if(open&&uid)load();},[open,uid,load]);
  const requestAuthorization=async item=>{
   if(!reason.trim()){setError("Enter a reason before requesting ED authorization.");return;}
   setRequestBusy(item.fileId);setError("");setMessage("");
