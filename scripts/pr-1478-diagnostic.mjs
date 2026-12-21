@@ -1,0 +1,92 @@
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+
+const root = process.cwd();
+const excluded = new Set(["node_modules", ".git", "dist", "build", "coverage"]);
+const packages = ["", "drive-gateway", "functions"].filter(dir => fs.existsSync(path.join(root, dir, "package.json")));
+const suites = [];
+const results = [];
+const timeoutMs = 15 * 60 * 1000;
+
+for (const dir of packages) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, dir, "package.json"), "utf8"));
+  for (const [name] of Object.entries(pkg.scripts || {})) {
+    if (!name.startsWith("test:") || name === "test:all" || name.startsWith("test:all:")) continue;
+    suites.push({ name: (dir ? dir + "/" : "") + name, dir, command: ["run", name, "--silent"] });
+  }
+  if (dir === "drive-gateway" && pkg.scripts?.test) suites.push({ name: "drive-gateway:test (complete Gateway suite)", dir, command: ["test", "--silent"] });
+}
+
+const redact = value => String(value ?? "")
+  .replace(/(authorization\s*[:=]\s*bearer\s+)[^\s,;]+/gi, "$1[REDACTED]")
+  .replace(/((?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|private_key)\s*[:=]\s*)[^\s,;]+/gi, "$1[REDACTED]")
+  .replace(/\bAIza[0-9A-Za-z_-]{25,}\b/g, "[REDACTED_API_KEY]")
+  .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g, "[REDACTED_GITHUB_TOKEN]")
+  .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[REDACTED_EMAIL]")
+  .replace(/\b(?:\+?\d[\d ()-]{7,}\d)\b/g, "[REDACTED_PHONE]");
+
+const parseFailures = (output, suite, status) => {
+  const lines = output.split(/\r?\n/);
+  const failures = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*not ok\s+\d+\s+-\s+/.test(lines[i])) continue;
+    const context = lines.slice(i, Math.min(lines.length, i + 80));
+    const joined = context.join("\n");
+    const location = joined.match(/location:\s*['"]?([^\r\n'"]+\.(?:mjs|cjs|js|jsx|ts|tsx)):(\d+)(?::\d+)?/i)
+      || joined.match(/(?:at\s+)?((?:tests|drive-gateway|functions|src)\/[^\s:]+\.(?:mjs|cjs|js|jsx|ts|tsx)):(\d+)(?::\d+)?/i);
+    const title = lines[i].replace(/^\s*not ok\s+\d+\s+-\s+/, "").trim();
+    const error = (joined.match(/error:\s*([^\n]+)/i) || [])[1] || (context.find(x => /AssertionError|Error:|ERR_/.test(x)) || "").trim() || "Assertion failed; inspect captured diagnostic context.";
+    const expected = (joined.match(/expected:\s*([^\n]+)/i) || [])[1] || (joined.match(/Expected:\s*([^\n]+)/) || [])[1] || "not reported";
+    const actual = (joined.match(/actual:\s*([^\n]+)/i) || [])[1] || (joined.match(/Actual:\s*([^\n]+)/) || [])[1] || (joined.match(/Received:\s*([^\n]+)/) || [])[1] || "not reported";
+    failures.push({ suite, file: location?.[1] || "", line: location ? Number(location[2]) : null, assertion: title, error: redact(error.trim()), expected: redact(expected.trim()), actual: redact(actual.trim()) });
+  }
+  if (status !== 0 && failures.length === 0) {
+    const error = lines.find(x => /Error:|error|failed|failure|not found|Cannot find/i.test(x)) || "Suite exited non-zero without a parsed TAP assertion.";
+    failures.push({ suite, file: "", line: null, assertion: "Suite-level failure", error: redact(error.trim()), expected: "exit code 0", actual: "exit code " + status });
+  }
+  return failures;
+};
+
+for (let index = 0; index < suites.length; index++) {
+  const suite = suites[index];
+  const started = Date.now();
+  const run = spawnSync("npm", [...suite.command, "--prefix", suite.dir || "."], {
+    cwd: root, encoding: "utf8", timeout: timeoutMs, maxBuffer: 40 * 1024 * 1024, env: { ...process.env, CI: "true" }
+  });
+  const output = (run.stdout || "") + "\n" + (run.stderr || "");
+  const status = run.error ? (run.error.code === "ETIMEDOUT" ? 124 : 1) : (run.status ?? 1);
+  const failures = parseFailures(output, suite.name, status);
+  results.push({ name: suite.name, status, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), failures });
+  process.stdout.write("[" + (index + 1) + "/" + suites.length + "] " + suite.name + ": " + (status === 0 ? "PASS" : "FAIL") + " (" + failures.length + " reported)\n");
+}
+
+const failureRows = results.flatMap(result => result.failures);
+const lines = [
+  "# PR #1478 consolidated diagnostic report",
+  "",
+  "- Branch: `chore/retire-staging-assertions-20261221`",
+  "- Commit: " + (process.env.GITHUB_SHA || "unknown"),
+  "- Generated: " + new Date().toISOString(),
+  "- Suites attempted: " + suites.length,
+  "- Suites passed: " + results.filter(x => x.status === 0).length,
+  "- Suites failed: " + results.filter(x => x.status !== 0).length,
+  "- Failure count (assertions or suite-level failures): **" + failureRows.length + "**",
+  "",
+  "## Failure details",
+  "",
+  "| Suite | Test file:line | Assertion | Error | Expected | Actual |",
+  "|---|---|---|---|---|---|"
+];
+for (const failure of failureRows) {
+  const cell = value => String(value ?? "").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").slice(0, 300);
+  lines.push("| " + [failure.suite, failure.file + (failure.line ? ":" + failure.line : ""), failure.assertion, failure.error, failure.expected, failure.actual].map(cell).join(" | ") + " |");
+}
+if (!failureRows.length) lines.push("| — | — | No failing assertions or suite-level failures | — | — | — |");
+lines.push("", "## Suite results", "", "| Suite | Result | Seconds | Reported failures |", "|---|---:|---:|---:|");
+for (const result of results) lines.push("| " + result.name.replace(/\|/g, "/") + " | " + (result.status === 0 ? "PASS" : "FAIL") + " | " + result.seconds + " | " + result.failures.length + " |");
+lines.push("", "A PASS is recorded only when the command returned exit code 0. The runner executes each discovered `test:*` script independently so one failure does not suppress later suites. It also runs the complete Gateway package test script. It does not change workflow protection or isolation rules.");
+const reportPath = path.join(root, "diagnostics", "pr-1478-failure-report.md");
+fs.mkdirSync(path.dirname(reportPath), { recursive: true });
+fs.writeFileSync(reportPath, lines.join("\n") + "\n");
+fs.writeFileSync(path.join(path.dirname(reportPath), "pr-1478-failure-report.json"), JSON.stringify({ suites: results, failureCount: failureRows.length }, null, 2) + "\n");

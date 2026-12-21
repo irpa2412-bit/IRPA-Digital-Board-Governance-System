@@ -1,0 +1,77 @@
+name: PR 1478 Complete Diagnostic Report
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  diagnostic:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.number == 1478 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Gateway dependencies
+        if: ${{ hashFiles('drive-gateway/package-lock.json') != '' }}
+        run: npm ci --prefix drive-gateway --no-audit --no-fund
+      - name: Install Functions dependencies
+        if: ${{ hashFiles('functions/package-lock.json') != '' }}
+        run: npm ci --prefix functions --no-audit --no-fund
+      - name: Run every discovered test script independently
+        env:
+          GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/pr-1478-diagnostic.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pr-1478-diagnostic-report
+          path: diagnostics/pr-1478-failure-report.*
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish-report:
+    needs: diagnostic
+    if: ${{ always() && needs.diagnostic.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.number == 1478 }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pr-1478-diagnostic-report
+          path: diagnostics
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref }}
+          path: source
+          persist-credentials: true
+      - name: Commit the generated report to the PR branch
+        working-directory: source
+        env:
+          REPORT_BRANCH: ${{ github.head_ref }}
+        run: |
+          mkdir -p diagnostics
+          cp ../diagnostics/pr-1478-failure-report.* diagnostics/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add diagnostics/pr-1478-failure-report.md diagnostics/pr-1478-failure-report.json
+          if git diff --cached --quiet; then
+            echo "Diagnostic report unchanged; no commit required."
+          else
+            git commit -m "ci: publish consolidated PR 1478 diagnostic report"
+            git push origin "HEAD:${REPORT_BRANCH}"
+          fi
