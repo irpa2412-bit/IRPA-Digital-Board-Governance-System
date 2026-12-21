@@ -63,6 +63,8 @@ export function protectedSignatureChangeHasRecord({ changedPaths, changeRecord }
 }
 
 
+// Email-link pathway replacement is a bounded Signature Portal repair; the existing v2
+// invitation/session contract is selected without broadening signer or document semantics.
 export function evaluateSignatureWindowRepair({
   changedPaths, repairWindow, changeRecord, baselineChangeRecord,
   currentChangeRecord, now = new Date()
