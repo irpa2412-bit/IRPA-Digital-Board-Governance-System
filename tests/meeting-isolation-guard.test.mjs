@@ -325,6 +325,7 @@ const signatureRepairFixture = () => {
       status: "open",
       operation: "restore-pre-11-eat-baseline",
       files: [
+        "drive-gateway/tests/e2e.test.mjs",
         "drive-gateway/src/emailSigning/index.mjs", "drive-gateway/src/signing.mjs",
         "drive-gateway/src/router.mjs", "drive-gateway/src/index.js",
         "src/pages/EmailSigningReadOnlyPage.jsx", "src/pages/SignaturePlatform.jsx",
