@@ -276,7 +276,6 @@ jobs:
             ${{ runner.temp }}/published-production.firestore.rules
             ${{ runner.temp }}/published-production.readback.txt
             ${{ runner.temp }}/rules-blocks-prod/manifest.tsv
-            ${{ runner.temp }}/candidate-staging.compiled-bytes.txt
             ${{ runner.temp }}/main-current-production.compiled-bytes.txt
             ${{ runner.temp }}/candidate-1462-production.compiled-bytes.txt
             ${{ runner.temp }}/revision-47f9c1b-production.compiled-bytes.txt
