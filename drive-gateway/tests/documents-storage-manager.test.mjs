@@ -45,6 +45,7 @@ function fixture({documents=null,deleteStatus=204,trashAfterDelete=false,mediaBy
   },
   getFirestoreAdminAccessToken:async()=>"firestore-token",
   getFirestoreDocument:async(_env,path)=>fsRecords[path]||null,
+  getFirestoreDocumentsByField:async(_env,collectionName,fieldName,value)=>Object.entries(fsRecords).filter(([path,record])=>path.startsWith(collectionName+"/")&&record?.[fieldName]===value).map(([path,record])=>({name:"projects/demo/databases/(default)/documents/"+path,...record})),
   firestoreDocumentToPlain:value=>value,
   recordLifecycleFailure:async()=>{}
  };
@@ -71,7 +72,7 @@ function workflowRecords(target){
   "employees/dio":null,
   "members/ed":{status:"Active",role:"Executive Director"},
   "employees/ed":null,
-  "documents/authdoc":{documentId:"authdoc",title:"DIO-signed disposal authorisation",status:"SIGNED",signatureStatus:"COMPLETED",signatureEnvelopeId:"env1"},
+  "documents/authdoc":{documentId:"authdoc",ownerUid:"owner",title:"DIO-signed disposal authorisation",status:"SIGNED",signatureStatus:"COMPLETED",signatureEnvelopeId:"env1"},
   "signatureEnvelopes/env1":{documentId:"authdoc",status:"Completed",completion:{finalHash:"b".repeat(64)},signers:[{uid:"dio",status:"Signed",signedAt:"2026-12-01T10:00:00.000Z"}],completedAt:"2026-12-01T10:00:00.000Z"}
  };
 }
@@ -126,6 +127,15 @@ test("documents linked to Finance or approvals are blocked even when marked TRIA
  const result=await f.call("/api/document-lifecycle/storage/preview-delete",{items:[{documentId:"doc1",fileId:"file1"}],reason:"Remove trial"});
  assert.equal(result.body.count,0);
  assert.match(result.body.blocked[0].reason,/approval, Finance or Procurement/);
+});
+
+test("a separate active approval workflow link blocks disposal",async()=>{
+ const target={...oldDocument({recordOrigin:"TRIAL"})};
+ const records={"workflowActions/other":{id:"other",status:"Under Review",sourceRecordId:target.documentId}};
+ const f=fixture({documents:{doc1:target},firestore:records});
+ const result=await f.call("/api/document-lifecycle/storage/preview-delete",{items:[{documentId:"doc1",fileId:"file1"}],reason:"Remove test"});
+ assert.equal(result.body.count,0);
+ assert.match(result.body.blocked[0].reason,/linked to an active authorisation\/approval workflow/);
 });
 
 test("non-TRIAL disposal requires a completed DIO signature before ED approval",async()=>{
