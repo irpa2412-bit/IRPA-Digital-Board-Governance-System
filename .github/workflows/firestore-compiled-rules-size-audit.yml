@@ -126,7 +126,8 @@ jobs:
             jq -c '{message:(.error.message // .message // "No API message"),details:(.error.details // [])}' <<< "${body}" || true
             local bytes
             bytes="$(grep -Eo 'actual: [0-9]+' <<< "${body}" | grep -Eo '[0-9]+' | tail -1 || true)"
-            if [[ -n "${bytes}" ]]; then printf '%s\n' "${bytes}" > "${RUNNER_TEMP}/${label}.compiled-bytes.txt"; fi
+            local output_label="${label%% *}"
+            if [[ -n "${bytes}" ]]; then printf '%s\n' "${bytes}" > "${RUNNER_TEMP}/${output_label}.compiled-bytes.txt"; fi
             {
               echo "### ${label}: compiled-size rejection"
               jq -c '{message:(.error.message // .message // "No API message"),details:(.error.details // [])}' <<< "${body}" || true
