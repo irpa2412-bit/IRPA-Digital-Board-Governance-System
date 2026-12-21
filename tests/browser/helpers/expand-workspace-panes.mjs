@@ -160,6 +160,7 @@ export async function expandAllWorkspacePanes(page) {
       if (finalRect.top < 0) window.scrollBy(0, finalRect.top - 12);
       else if (finalRect.bottom > window.innerHeight) window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
     });
+    await toggle.scrollIntoViewIfNeeded();
     await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
