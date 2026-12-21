@@ -9,6 +9,7 @@ import {
 } from "../src/externalForms/index.mjs";
 import { renderExternalSignerPage } from "../src/externalForms/signerPage.mjs";
 import { PDFDocument } from "pdf-lib";
+import { IRPA_DOCUMENT_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
 
 test("external form delivery maps the existing document governance tiers without changing registry keys", () => {
   assert.equal(externalFormTier("PURCHASE_ORDER"), 1);
@@ -25,6 +26,12 @@ test("external form delivery maps the existing document governance tiers without
   assert.equal(externalFormTier("DOCUMENT_REGISTER"), null);
   assert.equal(externalFormTier("INVOICE"), 2);
   assert.equal(externalFormTier("DONOR_INVOICE_FUND_REQUEST"), 2);
+});
+
+test("delivery-only MOU, agreement and acknowledgement categories do not create issuance registry keys", async () => {
+  for (const key of ["MOU", "AGREEMENT", "DECLARATION", "SUPPLIER_ACKNOWLEDGEMENT", "DONOR_ACKNOWLEDGEMENT", "CONSULTANT_DECLARATION", "PARTNER_DECLARATION"]) {
+    assert.equal(IRPA_DOCUMENT_TYPES[key], undefined, key + " must remain outside the issuance registry");
+  }
 });
 
 test("external form token primitives produce high-entropy URL-safe secrets and SHA-256 digests", async () => {
@@ -118,6 +125,29 @@ test("Board Secretary authority cannot initiate external delivery or read the ta
   assert.equal(documentReads, 0);
   assert.equal(f.records.size, 0);
   assert.equal(f.messages.length, 0);
+});
+
+test("delivery-only external categories bind to compatible existing archive document types", async () => {
+  const cases = [
+    ["MOU", "Governance"], ["AGREEMENT", "Administrative"], ["DECLARATION", "Governance"],
+    ["SUPPLIER_ACKNOWLEDGEMENT", "Procurement"], ["DONOR_ACKNOWLEDGEMENT", "Finance"],
+    ["CONSULTANT_DECLARATION", "Administrative"], ["PARTNER_DECLARATION", "Governance"]
+  ];
+  for (const [externalType, sourceType] of cases) {
+    const f = externalFormFixture(externalType, {
+      getDocument: async (_env, id) => ({ id, documentType: sourceType, uploadedByUid: "owner-uid", fileId: "source-drive-file", archiveFolderId: "archive-folder", reference: "DOC-" + externalType })
+    });
+    const response = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+      documentId: "archive-" + externalType, documentType: externalType,
+      assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+    }), f.env);
+    assert.equal(response.status, 201, externalType);
+    const result = await response.json();
+    assert.equal(result.delivery.documentType, externalType);
+    assert.equal(result.delivery.sourceDocumentType, sourceType);
+    assert.equal(result.delivery.status, "Pending authorisation");
+    assert.equal(f.messages.length, 0);
+  }
 });
 
 test("external invitation links use the configured HTTPS origin, not the request host", async () => {
