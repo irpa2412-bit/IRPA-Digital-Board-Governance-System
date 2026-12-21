@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-18T06:19:54.123Z",
-  "expiresAt": "2026-12-21T06:19:54.123Z",
-  "lastActivityAt": "2026-12-19T06:40:03.105Z",
+  "openedAt": "2026-12-21T09:56:22.172Z",
+  "expiresAt": "2026-12-24T09:56:22.172Z",
+  "lastActivityAt": "2026-12-21T09:56:22.172Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
@@ -222,6 +222,17 @@
       "at": "2026-12-19T06:40:03.105Z",
       "action": "owner-authorised-finance-shared-approval-extension",
       "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
+    },
+    {
+      "at": "2026-12-21T09:56:22.172Z",
+      "expiresAt": "2026-12-24T09:56:22.172Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Owner-authorized renewal for the owner-first and assigned-signer Gateway signing-session entry repair. Acceptance includes active Signature Profile holders opening their authenticated Gateway, loading their assigned document and profile, confirming their saved specimen, completing assigned fields and finalizing in configured order. Preserve ordinary external email-link signers and all signing, identity, invitation, PDF, certificate, hash, archive, Firestore and deployment protections; no unrelated Signature Portal changes.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1473#issuecomment-7908308703",
+      "command": "renew",
+      "reason": "Owner-authorized renewal for the owner-first and assigned-signer Gateway signing-session entry repair. Acceptance includes active Signature Profile holders opening their authenticated Gateway, loading their assigned document and profile, confirming their saved specimen, completing assigned fields and finalizing in configured order. Preserve ordinary external email-link signers and all signing, identity, invitation, PDF, certificate, hash, archive, Firestore and deployment protections; no unrelated Signature Portal changes.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "emergencyExpiresAt": null,
