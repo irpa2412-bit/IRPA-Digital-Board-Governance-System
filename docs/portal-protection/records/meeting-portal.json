@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Meeting Portal"
     ],
-    "reason": "Owner-authorised shared-file PDF.js worker bootstrap repair for Signature Portal. Meeting Portal independently validates the shared file as a co-owner; no Meeting Portal runtime behavior, authorization, data, routes or governance is changed. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+    "reason": "Owner-authorised shared-file PDF.js worker bootstrap repair for Signature Portal. Meeting Portal independently validates the shared file as a co-owner; no Meeting Portal runtime behavior, authorization, data, routes or governance is changed. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner approval received in ChatGPT on 2026-12-21: “Approval is granted. CONTINUE WITHIN THE AGREED SCOPE”. This renews both shared-file owner repair windows for PR #1475 for 72 hours and adds src/firebase/signaturePlatform.js to the exact scope. Scope: owner-controlled personal-portal copy removal at every workflow stage, including the owner-facing client data/list integration and associated tests. Preserve authoritative institutional documents, workflow history, invitations, signer assignments, signing tokens/sessions, other participants’ copies, audit evidence and all existing authorization boundaries. All lock tests, CI, branch protection and production release gates remain mandatory; no bypass or deployment is authorized by this renewal.",
     "files": [
       ".github/workflows/meeting-portal-fixture-browser.yml",
       "docs/portal-protection/records/meeting-portal.json",
@@ -55,9 +55,10 @@
       "src/components/DocumentRetrievalAccessPoint.jsx",
       "src/components/FinanceAccountingEngine.jsx",
       "src/components/FinanceDonorControlCockpit.jsx",
-      "src/components/DonorFunderRelations.jsx"
+      "src/components/DonorFunderRelations.jsx",
+      "src/firebase/signaturePlatform.js"
     ],
-    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The Signature Portal PDF.js worker bootstrap is bundled inline to eliminate a separate hashed worker-asset fetch. Meeting Portal remains unchanged and its registered lock tests continue to run. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
+    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The Signature Portal PDF.js worker bootstrap is bundled inline to eliminate a separate hashed worker-asset fetch. Meeting Portal remains unchanged and its registered lock tests continue to run. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nOwner-authorised personal portal deletion across all workflow stages; only the owner's personal portal visibility and eligible personal copy are removed. Institutional source records, workflow and audit evidence remain retained.",
     "prohibitedChanges": [
       "Do not create portal-wide meeting leadership roles.",
       "Do not allow Meeting Administrator to chair, vote, establish quorum, approve resolutions or approve minutes by virtue of that role.",
@@ -87,6 +88,12 @@
     "lockTests": [
       "tests/meeting-portal-protection.test.mjs",
       "tests/meeting-isolation-guard.test.mjs"
+    ],
+    "fileEffects": [
+      {
+        "path": "src/firebase/signaturePlatform.js",
+        "expectedEffect": "Adds owner-personal-portal deletion actions and owner-created envelope visibility to the Signature Portal client; backend ownership checks and tombstone/audit controls remain authoritative. Signing tokens, sessions, invitations and signer completion paths remain unchanged."
+      }
     ]
   },
   "repairWindow": {
@@ -515,5 +522,19 @@
     "proposedDurationHours": 72,
     "status": "pending owner confirmation",
     "applyOnlyAfterChatConfirmation": true
-  }
+  },
+  "activityLog": [
+    {
+      "at": "2026-12-21T10:55:27.455Z",
+      "action": "owner-approved-72-hour-renewal-and-shared-client-scope-amendment",
+      "description": "Owner approval received in ChatGPT on 2026-12-21: “Approval is granted. CONTINUE WITHIN THE AGREED SCOPE”. This renews both shared-file owner repair windows for PR #1475 for 72 hours and adds src/firebase/signaturePlatform.js to the exact scope. Scope: owner-controlled personal-portal copy removal at every workflow stage, including the owner-facing client data/list integration and associated tests. Preserve authoritative institutional documents, workflow history, invitations, signer assignments, signing tokens/sessions, other participants’ copies, audit evidence and all existing authorization boundaries. All lock tests, CI, branch protection and production release gates remain mandatory; no bypass or deployment is authorized by this renewal.",
+      "prNumber": 1475,
+      "files": [
+        "src/firebase/signaturePlatform.js",
+        "src/pages/SignaturePlatform.jsx",
+        "drive-gateway/src/index.js",
+        "drive-gateway/tests/owner-portal-personal-copy-deletion.test.mjs"
+      ]
+    }
+  ]
 }
