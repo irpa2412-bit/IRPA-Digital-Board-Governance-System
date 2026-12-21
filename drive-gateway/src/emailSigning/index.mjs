@@ -1,6 +1,8 @@
 import { HttpError, randomHex, safeEqual, sha256Hex } from "../util.mjs";
 
-export const EMAIL_SIGNING_REBUILD_ENABLED = false;
+// Release the existing reusable envelope/signer-bound email-link pathway for new envelopes only.
+// Existing envelopes retain their persisted emailSigningModule and legacy tokens remain verifiable.
+export const EMAIL_SIGNING_REBUILD_ENABLED = true;
 export const EMAIL_SIGNING_ALREADY_SIGNED = "This document is already signed.";
 export const EMAIL_SIGNING_RESEND_STATUSES = Object.freeze([
   "invited", "opened", "expired", "replaced", "revoked", "send failed", "signing interrupted"
