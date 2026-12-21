@@ -1,4 +1,4 @@
-name: Authorized IRPA Gateway and Stamp Rollback
+name: Authorized Gateway-Only Rollback to 13:00 EAT
 
 on:
   push:
@@ -16,44 +16,58 @@ concurrency:
 
 jobs:
   rollback:
-    name: Restore recorded pre-change Worker versions
+    name: Restore Gateway version active at 13:00 EAT
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 15
     steps:
-      - name: Verify production is still at the authorized rollback source
+      - name: Resolve the Gateway version deployed at the requested time
+        id: target
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          EXPECTED_CURRENT_VERSION: bdd69638-803c-43f8-8e17-f8167322774f
-          EXPECTED_CURRENT_COMMIT: 8163d7a818a24f0e19bc26f91cf31cbe7cd3fe4b
+          TARGET_TIME_UTC: "2026-12-18T10:00:00Z"
         shell: bash
         run: |
           set -euo pipefail
           test -n "$CF_API_TOKEN"
           test -n "$CF_ACCOUNT_ID"
           url="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments"
-          curl --fail --silent --show-error -H "Authorization: Bearer $CF_API_TOKEN" "$url" > /tmp/deployments-before.json
+          curl --fail --silent --show-error -H "Authorization: Bearer $CF_API_TOKEN" "$url" > /tmp/gateway-deployments.json
           node <<'NODE'
           const fs = require("node:fs");
-          const x = JSON.parse(fs.readFileSync("/tmp/deployments-before.json", "utf8"));
-          const d = x?.result?.deployments?.[0];
-          const active = d?.versions?.filter(v => Number(v.percentage) === 100) || [];
-          if (x.success !== true || active.length !== 1 || active[0].version_id !== process.env.EXPECTED_CURRENT_VERSION) {
-            throw new Error("ROLLBACK_SOURCE_VERSION_MISMATCH; production was not modified.");
-          }
-          console.log(JSON.stringify({ preflight: "PASS", activeVersion: active[0].version_id }));
-          NODE
-          curl --fail --silent --show-error --max-time 15 https://irpa-google-drive-gateway.irpa-governance.workers.dev/health > /tmp/health-before.json
-          node <<'NODE'
-          const h = JSON.parse(require("node:fs").readFileSync("/tmp/health-before.json", "utf8"));
-          if (h.ok !== true || h.environment !== "production" || h.commit !== process.env.EXPECTED_CURRENT_COMMIT) {
-            throw new Error("ROLLBACK_SOURCE_HEALTH_MISMATCH; production was not modified.");
-          }
-          console.log(JSON.stringify({ health: "PASS", commit: h.commit, V2: h.documentPathwayV2Enabled }));
+          const response = JSON.parse(fs.readFileSync("/tmp/gateway-deployments.json", "utf8"));
+          if (response.success !== true) throw new Error("CLOUDFLARE_DEPLOYMENT_HISTORY_READ_FAILED");
+          const cutoff = Date.parse(process.env.TARGET_TIME_UTC);
+          const history = (response.result?.deployments || [])
+            .filter(d => Number.isFinite(Date.parse(d.created_on)) && Date.parse(d.created_on) <= cutoff)
+            .sort((a, b) => Date.parse(b.created_on) - Date.parse(a.created_on));
+          const targetDeployment = history.find(d => {
+            const active = (d.versions || []).filter(v => Number(v.percentage) === 100);
+            return active.length === 1 && active[0].version_id;
+          });
+          if (!targetDeployment) throw new Error("NO_UNAMBIGUOUS_GATEWAY_DEPLOYMENT_AT_OR_BEFORE_13_00_EAT");
+          const active = targetDeployment.versions.find(v => Number(v.percentage) === 100);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, [
+            "version_id=" + active.version_id,
+            "deployment_id=" + targetDeployment.id,
+            "deployed_at=" + targetDeployment.created_on,
+            ""
+          ].join("\n"));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, [
+            "### Gateway-only rollback target",
+            "- Requested time: 18 December 2026, 13:00 EAT",
+            "- Resolved deployment time: " + targetDeployment.created_on,
+            "- Deployment ID: " + targetDeployment.id,
+            "- Worker version ID: " + active.version_id,
+            "- Worker: irpa-google-drive-gateway",
+            "- Frontend and stamp Worker: untouched",
+            ""
+          ].join("\n"));
+          console.log(JSON.stringify({targetTime:process.env.TARGET_TIME_UTC,selectedDeployment:targetDeployment.id,deployedAt:targetDeployment.created_on,versionId:active.version_id}));
           NODE
 
-      - name: Verify both authorized rollback versions are present in deployment history
+      - name: Capture current Gateway production version
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -61,99 +75,64 @@ jobs:
         run: |
           set -euo pipefail
           url="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments"
-          curl --fail --silent --show-error -H "Authorization: Bearer $CF_API_TOKEN" "$url" > /tmp/deployments-history.json
+          curl --fail --silent --show-error -H "Authorization: Bearer $CF_API_TOKEN" "$url" > /tmp/gateway-before.json
           node <<'NODE'
-          const x = JSON.parse(require("node:fs").readFileSync("/tmp/deployments-history.json", "utf8"));
-          if (x.success !== true) throw new Error("CLOUDFLARE_DEPLOYMENT_HISTORY_READ_FAILED");
-          const all = (x.result?.deployments || []).flatMap(d => (d.versions || []).map(v => v.version_id));
-          const targets = [
-            "635a8a4e-ac99-494b-b75c-1c3a44da9102",
-            "440e5ef5-f418-49b5-a0cf-32b66d1231cb"
-          ];
-          for (const target of targets) if (!all.includes(target)) throw new Error("AUTHORIZED_ROLLBACK_VERSION_NOT_FOUND_" + target);
-          console.log(JSON.stringify({ history: "PASS", gatewayVersion: targets[0], preStampVersion: targets[1] }));
+          const x=JSON.parse(require("node:fs").readFileSync("/tmp/gateway-before.json","utf8"));
+          const d=x?.result?.deployments?.[0]; const active=(d?.versions||[]).filter(v=>Number(v.percentage)===100);
+          if(x.success!==true||active.length!==1||!active[0].version_id) throw new Error("CURRENT_GATEWAY_VERSION_NOT_UNAMBIGUOUS; production was not modified.");
+          console.log(JSON.stringify({currentDeployment:d.id,currentVersion:active[0].version_id}));
+          NODE
+          curl --fail --silent --show-error --max-time 15 https://irpa-google-drive-gateway.irpa-governance.workers.dev/health > /tmp/gateway-health-before.json
+          node <<'NODE'
+          const h=JSON.parse(require("node:fs").readFileSync("/tmp/gateway-health-before.json","utf8"));
+          if(h.ok!==true||h.environment!=="production") throw new Error("CURRENT_GATEWAY_HEALTH_INVALID; production was not modified.");
+          console.log(JSON.stringify({currentHealth:"PASS",commit:h.commit}));
           NODE
 
-      - name: Roll Gateway back to the recorded c9e1fca Worker version
+      - name: Roll back only irpa-google-drive-gateway
         env:
           CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET_VERSION: ${{ steps.target.outputs.version_id }}
+          TARGET_DEPLOYMENT: ${{ steps.target.outputs.deployment_id }}
+          TARGET_TIME: ${{ steps.target.outputs.deployed_at }}
         shell: bash
         run: |
           set -euo pipefail
           url="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments"
-          body='{"strategy":"percentage","versions":[{"version_id":"635a8a4e-ac99-494b-b75c-1c3a44da9102","percentage":100}],"annotations":{"workers/message":"Authorized rollback to recorded Gateway baseline c9e1fca18260ed20218f04dcfcd93b45f124e2c4","workers/triggered_by":"authorized-production-rollback"}}'
-          curl --fail --silent --show-error -X POST "$url" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data "$body" > /tmp/gateway-rollback.json
+          body="$(node -e 'process.stdout.write(JSON.stringify({strategy:"percentage",versions:[{version_id:process.env.TARGET_VERSION,percentage:100}],annotations:{"workers/message":"Owner-authorized Gateway-only rollback to version active at 2026-12-18 13:00 EAT ("+process.env.TARGET_TIME+"); source deployment "+process.env.TARGET_DEPLOYMENT,"workers/triggered_by":"authorized-gateway-only-rollback"}}))')"
+          curl --fail --silent --show-error -X POST "$url" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data "$body" > /tmp/gateway-rollback-created.json
           node <<'NODE'
-          const x = JSON.parse(require("node:fs").readFileSync("/tmp/gateway-rollback.json", "utf8"));
-          if (x.success !== true || !x.result?.id) throw new Error("GATEWAY_ROLLBACK_DEPLOYMENT_CREATE_FAILED");
-          console.log(JSON.stringify({ gatewayRollback: "CREATED", deploymentId: x.result.id, versions: x.result.versions }));
+          const x=JSON.parse(require("node:fs").readFileSync("/tmp/gateway-rollback-created.json","utf8"));
+          if(x.success!==true||!x.result?.id) throw new Error("GATEWAY_ROLLBACK_DEPLOYMENT_CREATE_FAILED");
+          console.log(JSON.stringify({rollbackDeployment:x.result.id,versions:x.result.versions}));
           NODE
-          deadline=$((SECONDS + 180))
+
+      - name: Verify active Gateway version and production health
+        env:
+          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EXPECTED_VERSION: ${{ steps.target.outputs.version_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments"
+          deadline=$((SECONDS + 180)); verified=0
           while (( SECONDS < deadline )); do
-            code="$(curl --silent --show-error --max-time 10 -o /tmp/gateway-health.json -w '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health || true)"
-            if [[ "$code" == "200" ]] && node <<'NODE'
-          const h = JSON.parse(require("node:fs").readFileSync("/tmp/gateway-health.json", "utf8"));
-          if (h.ok === true && h.environment === "production" && h.commit === "c9e1fca18260ed20218f04dcfcd93b45f124e2c4") process.exit(0);
-          process.exit(1);
-          NODE
-            then
-              echo "Gateway baseline health verified."
-              break
-            fi
-            sleep 5
-          done
-          if [[ ! -f /tmp/gateway-health.json ]] || ! node -e 'const h=require("/tmp/gateway-health.json");process.exit(h.ok===true&&h.environment==="production"&&h.commit==="c9e1fca18260ed20218f04dcfcd93b45f124e2c4"?0:1)' 2>/dev/null; then
-            echo "GATEWAY_BASELINE_HEALTH_NOT_VERIFIED"
-            exit 1
-          fi
-
-      - name: Roll back the stamp to the recorded pre-stamp Worker version
-        env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          url="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments"
-          body='{"strategy":"percentage","versions":[{"version_id":"440e5ef5-f418-49b5-a0cf-32b66d1231cb","percentage":100}],"annotations":{"workers/message":"Authorized pre-stamp rollback to recorded Worker version 440e5ef5-f418-49b5-a0cf-32b66d1231cb","workers/triggered_by":"authorized-stamp-rollback"}}'
-          curl --fail --silent --show-error -X POST "$url" -H "Authorization: Bearer $CF_API_TOKEN" -H "Content-Type: application/json" --data "$body" > /tmp/stamp-rollback.json
-          node <<'NODE'
-          const x = JSON.parse(require("node:fs").readFileSync("/tmp/stamp-rollback.json", "utf8"));
-          if (x.success !== true || !x.result?.id) throw new Error("STAMP_ROLLBACK_DEPLOYMENT_CREATE_FAILED");
-          console.log(JSON.stringify({ stampRollback: "CREATED", deploymentId: x.result.id, versions: x.result.versions }));
-          NODE
-
-      - name: Verify final active Worker version and production health
-        env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          EXPECTED_FINAL_VERSION: 440e5ef5-f418-49b5-a0cf-32b66d1231cb
-        shell: bash
-        run: |
-          set -euo pipefail
-          url="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments"
-          deadline=$((SECONDS + 180))
-          verified=0
-          while (( SECONDS < deadline )); do
-            curl --fail --silent --show-error -H "Authorization: Bearer $CF_API_TOKEN" "$url" > /tmp/deployments-after.json
+            curl --fail --silent --show-error -H "Authorization: Bearer $CF_API_TOKEN" "$url" > /tmp/gateway-after.json
             if node <<'NODE'
-          const x = JSON.parse(require("node:fs").readFileSync("/tmp/deployments-after.json", "utf8"));
-          const d = x?.result?.deployments?.[0];
-          const active = d?.versions?.filter(v => Number(v.percentage) === 100) || [];
-          if (x.success === true && active.length === 1 && active[0].version_id === process.env.EXPECTED_FINAL_VERSION) process.exit(0);
-          process.exit(1);
+          const x=JSON.parse(require("node:fs").readFileSync("/tmp/gateway-after.json","utf8"));
+          const d=x?.result?.deployments?.[0]; const active=(d?.versions||[]).filter(v=>Number(v.percentage)===100);
+          process.exit(x.success===true&&active.length===1&&active[0].version_id===process.env.EXPECTED_VERSION?0:1);
           NODE
             then verified=1; break; fi
             sleep 5
           done
           test "$verified" = "1"
-          curl --fail --silent --show-error --max-time 15 https://irpa-google-drive-gateway.irpa-governance.workers.dev/health > /tmp/health-after.json
+          curl --fail --silent --show-error --max-time 15 https://irpa-google-drive-gateway.irpa-governance.workers.dev/health > /tmp/gateway-health-after.json
           node <<'NODE'
-          const h = JSON.parse(require("node:fs").readFileSync("/tmp/health-after.json", "utf8"));
-          if (h.ok !== true || h.environment !== "production" || !h.commit || h.commit === "8163d7a818a24f0e19bc26f91cf31cbe7cd3fe4b") {
-            throw new Error("FINAL_PRODUCTION_HEALTH_NOT_VERIFIED");
-          }
-          console.log(JSON.stringify({ rollback: "VERIFIED", health: "ok", environment: h.environment, commit: h.commit, activeWorkerVersion: process.env.EXPECTED_FINAL_VERSION }));
+          const h=JSON.parse(require("node:fs").readFileSync("/tmp/gateway-health-after.json","utf8"));
+          if(h.ok!==true||h.environment!=="production") throw new Error("GATEWAY_ROLLBACK_HEALTH_NOT_VERIFIED");
+          console.log(JSON.stringify({result:"VERIFIED",worker:"irpa-google-drive-gateway",activeVersion:process.env.EXPECTED_VERSION,health:"PASS",commit:h.commit}));
           NODE
-          echo "WARNING: Cloudflare Worker version rollback restores code/configuration, not external KV, R2, Durable Object, or Firebase data."
+          echo "Gateway-only rollback verified. Frontend and all other Workers were not modified."

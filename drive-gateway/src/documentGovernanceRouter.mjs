@@ -1,7 +1,7 @@
 import {createCloudflareGovernanceStore} from "./cloudflareGovernanceStore.mjs";
 import {createDocumentRequest,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued} from "./documentGovernance.mjs";
-import {IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,documentGovernanceTier} from "../../src/documents/irpaDocumentTypes.mjs";
-import {resolveApprovers,assertApproverEligible,APPROVER_RULE_VERSION} from "./employeeRegisterApproverResolver.mjs";
+import {IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,documentGovernanceTier,documentDestinationPortalFor} from "../../src/documents/irpaDocumentTypes.mjs";
+import {resolveApprovers,assertApproverEligible,APPROVER_RULE_VERSION,canInitiate} from "./employeeRegisterApproverResolver.mjs";
 
 const json=(status,body)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 const clean=v=>String(v??"").trim();
@@ -145,16 +145,23 @@ export function createDocumentGovernanceRouter(deps){
     const rights=await store.get("documentRequestRights",actor.uid);
     if(testRunId&&rights?.testRunId!==testRunId)fail(403,"No request rights are configured for this canary run.","DOCUMENT_REQUEST_FORBIDDEN");
     const requestedType=clean(body.documentType);
+    if(IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(requestedType))fail(400,"This document type is direct issue only and cannot enter the request/approval workflow.","DOCUMENT_AUTHORIZATION_NOT_REQUIRED");
     if(!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1.includes(requestedType)&&!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2.includes(requestedType))fail(400,"This document type does not require a separate authorisation request.","DOCUMENT_AUTHORIZATION_NOT_REQUIRED");
-    const profile={active:true,documentRequestRights:rights?.rights||{}};
+    const legacyRequestRight=rights?.rights?.[requestedType]===true;
+    const portalName=documentDestinationPortalFor(requestedType);const portal=portalName==="Documents Portal"?"DOCUMENTS":(portalName==="Procurement Portal"||portalName==="Authorization & Approvals")?"PROCUREMENT":"FINANCE";
+    const initiation=legacyRequestRight?{allowed:false}:await canInitiate({portal,docType:requestedType,employeeId:actor.uid,deps,env,now:new Date(routeClock(deps)())});
+    if(!legacyRequestRight&&!initiation.allowed){
+     const rule=initiation.reason||"ACTIVE_INITIATOR_GRANT_REQUIRED";
+     fail(403,"Document request denied for "+actor.authorityRole+" profile "+actor.uid+": "+rule+". An active Employee Register appointment and an ED-issued INITIATOR grant covering "+requestedType+" are required.",rule);
+    }
+    const profile={active:true,documentRequestRights:{...(rights?.rights||{}),[requestedType]:true}};
     const selectedOfficerUid=clean(body.authorisingOfficerUid);
     if(!selectedOfficerUid&&!edRole(actor.authorityRole))fail(400,"Select the authorising officer before submitting this document request.","DOCUMENT_AUTHORISER_REQUIRED");
     let selectedOfficer=null;
     if(selectedOfficerUid){
-     const allowed=await documentAuthoriserCandidates(clean(body.documentType),env,deps,actor.uid);
-     const match=allowed.find(candidate=>candidate.uid===selectedOfficerUid);
-     if(!match)fail(403,"The selected officer is not an eligible authoriser for this document type.","INVALID_DOCUMENT_AUTHORISER");
-     selectedOfficer=match;
+     const allowed=await documentAuthoriserCandidates(requestedType,env,deps,actor.uid);
+     selectedOfficer=allowed.find(candidate=>candidate.uid===selectedOfficerUid)||null;
+     if(!selectedOfficer)fail(403,"The selected officer is not an eligible authoriser for this document type.","INVALID_DOCUMENT_AUTHORISER");
     }
     let selectedDirector=null;
     if(edRole(actor.authorityRole)&&!selectedOfficer){
@@ -178,8 +185,8 @@ export function createDocumentGovernanceRouter(deps){
      return json(201,{ok:true,request:assigned,autoAssigned:true,notificationSent});
     }
     return json(201,{ok:true,request:record,autoAssigned:false});
-   }
-   if(pathname==="/api/document-governance/canary-cleanup"&&request.method==="POST"){
+    }
+    if(pathname==="/api/document-governance/canary-cleanup"&&request.method==="POST"){
     if(!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Executive Director authority is required for canary cleanup.","CANARY_CLEANUP_FORBIDDEN");
     const runId=clean(body.testRunId);if(!/^\d{1,20}$/.test(runId))fail(400,"A valid run identifier is required.","INVALID_CANARY_RUN");
     const fixture=await profileForUid(actor.uid,env,deps);if(fixture?.profile?.fixtureRunId!==runId||fixture?.profile?.fixture!==true)fail(403,"Canary cleanup is restricted to the creating test run.","CANARY_CLEANUP_FORBIDDEN");

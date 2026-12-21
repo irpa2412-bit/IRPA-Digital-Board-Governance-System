@@ -51,6 +51,9 @@ export async function getDocumentAuthorisationRequest(requestId){
 export async function listDocumentAuthorisationTasks(){
  return getGovernance("/api/document-governance/my-tasks");
 }
+export async function listMyDocumentAuthorisationRequests(){
+ return getGovernance("/api/document-governance/my-requests");
+}
 export async function decideDocumentAuthorisationRequest(requestId,decision,reason=""){
  const action=decision==="REJECTED"?"reject":"approve";
  return post("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/"+action,{reason});
@@ -86,4 +89,17 @@ export async function getDocumentIssuanceModuleStatus(){
  if(!response.ok)return false;
  const health=await response.json().catch(()=>({}));
  return health.documentIssuanceModuleEnabled===true;
+}
+
+export async function getDocumentsStorageManagerStatus(){
+ return getGovernance("/api/document-lifecycle/storage/status");
+}
+export async function listDocumentsStorage(){
+ return post("/api/document-lifecycle/storage/list",{});
+}
+export async function previewDocumentsStorageDeletion({items,reason,authorizationWorkflowId=""}={}){
+ return post("/api/document-lifecycle/storage/preview-delete",{items,reason,authorizationWorkflowId});
+}
+export async function deleteDocumentsStorageItems({items,reason,authorizationWorkflowId=""}={}){
+ return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId});
 }

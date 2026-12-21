@@ -1,3 +1,4 @@
+/* global sessionStorage, location, Image */
 import { test, expect } from "@playwright/test";
 import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
 
@@ -7,10 +8,28 @@ const fixture = {
 };
 const issued = [];
 let healthRequests = 0;
+let cashReceiptApprovalAttempts = 0;
 const pdfBytes = Buffer.from("%PDF-1.4\nIRPA isolated fixture PDF\n%%EOF", "utf8");
 
 async function signInAsExecutiveDirector(page) {
   await mockAccessAuthoritySession(page);
+  await page.route("**/api/auth/login-context", async route => {
+    const authorization=route.request().headers()["authorization"]||"";
+    const token=authorization.replace(/^Bearer\\s+/i,"");
+    let uid="";
+    try{uid=JSON.parse(Buffer.from(token.split(".")[1]||"","base64url").toString("utf8")).user_id||"";}catch{}
+    const authorityId="IRPA-AUTH-EXECUTIVE-DIRECTOR";
+    return route.fulfill({
+      status:200,contentType:"application/json",
+      body:JSON.stringify({
+        ok:true,uid,email:fixture.email,roles:["Executive Director"],
+        authorities:[{id:authorityId,authorityId,role:"Executive Director",pathway:"Executive Office Department",source:"Isolated Employee Register fixture",active:true}],
+        member:{id:uid,uid,email:fixture.email,role:"Executive Director",roles:["Executive Director"],status:"Active",registrationStatus:"Activated"},
+        employee:{id:uid,uid,email:fixture.email,role:"Executive Director",roles:["Executive Director"],status:"Active",employmentStatus:"Active",registrationStatus:"Activated",department:"Executive Office"},
+        administrator:null,auditor:null,identityResolution:"ISOLATED_AUTH_FIXTURE"
+      })
+    });
+  });
   await page.route("**/api/my/initiator-portals", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, portals: [], documentTypes: [] }) }));
   await page.addInitScript(() => {
     sessionStorage.setItem("irpaDataEnvironment", "TRIAL");
@@ -43,6 +62,9 @@ async function signInAsExecutiveDirector(page) {
 }
 
 async function mockDocumentGateway(page) {
+  const requests = new Map();
+  let requestSequence = 0;
+  cashReceiptApprovalAttempts = 0;
   await page.route("**/health", route => { healthRequests++; return route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -51,8 +73,43 @@ async function mockDocumentGateway(page) {
   await page.route("**/api/document-governance/my-tasks", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, tasks: [] })
   }));
+  await page.route("**/api/document-governance/authorisers*", route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({ ok: true, authorisers: [{ uid: "director-1", name: "Director Internal Oversight", authorityRole: "Director of Internal Oversight" }] })
+  }));
+  await page.route("**/api/document-governance/my-requests", route => route.fulfill({
+    status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, requests: [...requests.values()] })
+  }));
+  await page.route("**/api/document-governance/requests", async route => {
+    if (route.request().method() !== "POST") return route.fulfill({ status: 405, body: "Method not allowed" });
+    const body = route.request().postDataJSON();
+    if (body.documentType === "CASH_RECEIPT") {
+      cashReceiptApprovalAttempts++;
+      return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ ok: false, code: "DOCUMENT_AUTHORIZATION_NOT_REQUIRED", error: "Cash Receipt is direct issue only." }) });
+    }
+    const id = "fixture-request-" + (++requestSequence);
+    const request = { id, type: body.documentType, status: "ASSIGNED", requesterUid: "ed-fixture", assigneeUid: "director-1", assigneeRole: "Director of Internal Oversight", details: body.details, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    requests.set(id, request);
+    return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ ok: true, request }) });
+  });
+  await page.route("**/api/document-governance/requests/*/timeline", async route => {
+    if (route.request().method() !== "GET") return route.fulfill({ status: 405, body: "Method not allowed" });
+    const id = new URL(route.request().url()).pathname.split("/").at(-2);
+    const request = requests.get(id);
+    if (!request) return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ ok: false, error: "Request not found" }) });
+    request.status = "APPROVED";
+    request.decisionByUid = "director-1";
+    request.updatedAt = new Date().toISOString();
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, request }) });
+  });
   await page.route("**/api/document-lifecycle/issue", async route => {
     const body = route.request().postDataJSON();
+    if (body.documentType === "CASH_RECEIPT") {
+      expect(body.requestId || "").toBe("");
+      expect(requests.size).toBe(1);
+    } else {
+      expect(requests.get(body.requestId)?.status).toBe("APPROVED");
+    }
     const record = {
       documentId: "fixture-" + body.documentType.toLowerCase(),
       reference: "IRPA-" + (body.documentType === "INVOICE" ? "INV" : "CR") + "-2026-000001",
@@ -60,7 +117,7 @@ async function mockDocumentGateway(page) {
       issuedAt: "2026-12-17T08:00:00.000Z",
       status: "PENDING"
     };
-    issued.push({ type: body.documentType, fields: body.fields, record });
+    issued.push({ type: body.documentType, fields: body.fields, requestId: body.requestId, record });
     await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, ...record }) });
   });
   await page.route("**/api/document-lifecycle/attach-issued-pdf", async route => {
@@ -79,16 +136,19 @@ async function mockDocumentGateway(page) {
       fileName: "fixture-issued-document.pdf"
     })
   }));
+  return requests;
 }
 
 test("Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs", async ({ page }) => {
-  await mockDocumentGateway(page);
+  const requests = await mockDocumentGateway(page);
   await signInAsExecutiveDirector(page);
 
   // This fixture enters through Finance Portfolio, where the shared gate opens
   // on the first data-entry attempt (not on portal selection).
   const form = page.locator("form");
   const documentTypeSelect = form.locator("select").first();
+  await page.getByRole("button", { name: "Expand Issue an IRPA Document" }).click();
+  await expect(documentTypeSelect).toBeVisible();
   await documentTypeSelect.click();
   const fieldGate = page.locator("[data-irpa-field-gate]");
   await expect(fieldGate).toBeVisible({ timeout: 15000 });
@@ -113,8 +173,12 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Currency").selectOption("USD");
   await field("Agreed Funding Tranche / Milestone").fill("Fixture milestone");
   await field("Payment Due Date").fill("2027-01-15");
+  await form.getByRole("button", { name: "Submit for authorisation" }).click();
+  await expect(page.getByText(/ASSIGNED/)).toBeVisible();
+  await form.getByRole("button", { name: "Refresh authorisation status" }).click();
+  await expect(page.getByText("Authorisation status refreshed: APPROVED.", { exact: true })).toBeVisible();
   const invoiceDownload = page.waitForEvent("download");
-  await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
+  await form.getByRole("button", { name: "Issue approved document" }).click();
   await invoiceDownload;
   await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
 
@@ -124,12 +188,22 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Amount").fill("500");
   await field("Payment Method").fill("Bank transfer");
   await field("Source Reference").fill("FIXTURE-RECEIPT-001");
+  await expect(form.getByRole("button", { name: "Submit for authorisation" })).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Refresh authorisation status" })).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Issue document and generate PDF" })).toBeVisible();
   const receiptDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
   await receiptDownload;
   await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
+  expect(cashReceiptApprovalAttempts).toBe(0);
+  expect(requests.size).toBe(1);
 
   expect(issued.map(item => item.type)).toEqual(["INVOICE", "CASH_RECEIPT"]);
+  expect(Boolean(issued[0].requestId)).toBe(true);
+  expect(issued[1].type).toBe("CASH_RECEIPT");
+  expect(issued[1].record.documentId).toBe("fixture-cash_receipt");
+  expect(issued[1].requestId).toBeUndefined();
+  expect([...requests.values()].some(request => request.type === "CASH_RECEIPT")).toBe(false);
   expect(issued[0].fields.currency).toBe("USD");
   expect(issued[1].fields.payer).toBe("Fixture Payer");
 });

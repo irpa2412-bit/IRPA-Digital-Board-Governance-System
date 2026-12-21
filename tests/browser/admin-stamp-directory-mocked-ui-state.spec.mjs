@@ -1,10 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
+import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
 
 const fixture = {
   email: "irpa-browser-fixture-multi-role@example.test",
   password: "FixtureOnly-Authority-2026!"
 };
+
+test.setTimeout(90000);
 
 test.beforeEach(async ({ page }) => {
   page.on("request", request => {
@@ -69,6 +72,7 @@ async function signInAsExecutiveDirector(page) {
   await expect(page.getByRole("heading", { name: "Executive Director electronic stamp", exact: true })).toBeVisible({ timeout: 45000 });
   // Resolve the portal's required environment modal before any stamp or directory interaction.
   await confirmPersonnelTrialGate(page);
+  await expandAllWorkspacePanes(page);
 }
 
 async function confirmPersonnelTrialGate(page) {

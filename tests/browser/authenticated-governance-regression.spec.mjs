@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
+import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
 
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
@@ -57,6 +59,17 @@ async function navigateModule(page, viewportName, module) {
       await expect(entryGate).toHaveCount(0);
     }
   }
+  // A portal selection from the mobile Portals/Navigation sheet can leave the
+  // sheet mounted for one render cycle. Close it explicitly before clicking
+  // workspace EXPAND controls, which must not be covered by the navigation UI.
+  if (viewportName === "mobile") {
+    const mobileDialog = page.getByRole("dialog", { name: "Mobile navigation" });
+    if (await mobileDialog.isVisible()) {
+      await mobileDialog.getByRole("button", { name: "Close", exact: true }).click();
+      await expect(mobileDialog).toBeHidden();
+    }
+  }
+  await expandAllWorkspacePanes(page);
 }
 
 async function evaluateVisibleWorkflowControls(page, expectedText) {
@@ -191,6 +204,7 @@ for (const viewport of [
   { name: "desktop", width: 1440, height: 900 }
 ]) {
   test(`authenticated fundraising and governance portal regression at ${viewport.name} size`, async ({ page }) => {
+    test.setTimeout(90000);
     page.setDefaultTimeout(10000);
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
 
@@ -217,6 +231,7 @@ for (const viewport of [
         {id:"fixture-pending",title:"Unverified news lead",description:"Pending verification",url:"https://news.example/lead",source_url:"https://news.example",deadline_at:null,call_status:"open",verification_status:"Pending official-call verification"}
       ],hasMore:false,engineRuns:[],engineProvision:[]})});
     });
+    await mockLoginContext(page);
     await page.goto("/?adminModule=Grant%20Intelligence%20%26%20Funding%20Opportunities");
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
@@ -224,6 +239,7 @@ for (const viewport of [
     // A sole-authority emulator administrator should retain the existing direct Administrator pathway;
     // this workflow performs no data-entry writes except confirming Trial for Documents.
     await expect(page.locator(".topbar h2")).toContainText(/Grant Intelligence.*Funding Opportunities/, { timeout: 45000 });
+    await expandAllWorkspacePanes(page);
 
     await assertPortalAndNoOverflow(page, /Grant Intelligence.*Funding Opportunities/, viewport.width);
     await expect(page.getByText("Grant Application Pipeline", { exact: false })).toHaveCount(0);
@@ -281,6 +297,9 @@ for (const viewport of [
     await timePad.getByRole("button", { name: "Close international time pad" }).click();
     await expect(timePad).toHaveCount(0);
     await expect(pageNavigation.getByRole("button", { name: "World time" })).toHaveAttribute("aria-expanded", "false");
+    // The source registry lives inside a workspace pane; open the actual pane
+    // controls before asserting on its nested interactive content.
+    await expandAllWorkspacePanes(page);
     await expect(page.getByRole("heading", { name: "Corporate, climate and partnership sources" })).toBeVisible();
     const registryToggle = page.getByRole("button", { name: /Browse source registry/ });
     await expect(registryToggle).toHaveAttribute("aria-expanded", "false");
@@ -455,6 +474,7 @@ for (const viewport of [
       return route.abort();
     });
 
+    await mockLoginContext(page);
     await page.goto("/?adminModule=" + encodeURIComponent("Grant Intelligence & Funding Opportunities"));
     await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
     await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
@@ -465,6 +485,7 @@ for (const viewport of [
       await page.goto("/?adminModule=" + encodeURIComponent(module));
       await expect(page.locator(".topbar h2")).toBeVisible({ timeout: 30000 });
       await expect(page.locator("[data-active-portal-content]:visible").first()).toBeVisible({ timeout: 30000 });
+      await expandAllWorkspacePanes(page);
       await assertSharedReadability(page, module, viewport.width);
     }
 
@@ -525,6 +546,7 @@ async function signInDocumentsFixture(page) {
     globalThis.sessionStorage.setItem("irpaDataEnvironmentTarget","Documents");
     globalThis.sessionStorage.setItem("irpaActualDataAccessVerified","false");
   });
+  await mockLoginContext(page);
   await page.goto("/?adminModule=Documents");
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
@@ -561,6 +583,7 @@ async function exerciseDocumentsV2Fallback(page, scenario) {
       body:JSON.stringify({ok:true,documentId:"LIFE-BROWSER-FIXTURE",reference:"IRPA-DOC-BROWSER",status:"WORKING",requestId:"browser-fixture-request"})});
   });
   await signInDocumentsFixture(page);
+  await expandAllWorkspacePanes(page);
   const moduleHeader=page.locator(".document-lifecycle-module > .panel");
   await moduleHeader.getByRole("button",{name:"Upload Document",exact:true}).click();
   const fieldGate=page.locator("[data-irpa-field-gate]");
@@ -615,6 +638,7 @@ test("Policies and Strategic Plans portal uses its actual legacy controlled-uplo
   await signInDocumentsFixture(page);
   await page.getByRole("button",{name:"Policies and Strategic Plan Portal",exact:true}).click();
   await expect(page.locator(".policies-strategic-plan-portal h2")).toHaveText("Policies and Strategic Plan Portal",{timeout:30000});
+  await expandAllWorkspacePanes(page);
   const header=page.locator(".policies-strategic-plan-portal > .panel").first();
   await header.getByRole("button",{name:"Upload Document",exact:true}).click();
   const policyGate=page.locator("[data-irpa-field-gate]");
@@ -626,6 +650,9 @@ test("Policies and Strategic Plans portal uses its actual legacy controlled-uplo
   }
   const form=page.locator(".policies-strategic-plan-portal form");
   await expect(form.getByRole("heading",{name:"Upload a Policy or Strategic Plan"})).toBeVisible();
+  // Opening Upload Document mounts a new nested form pane after the portal's
+  // initial expansion pass. Expand that new pane before interacting with it.
+  await expandAllWorkspacePanes(page);
   await form.locator("#irpa-policy-kind").selectOption("Strategic Plan");
   await form.locator("#irpa-policy-title").selectOption("IRPA Strategic Plan");
   await form.locator("#irpa-policy-file").setInputFiles({

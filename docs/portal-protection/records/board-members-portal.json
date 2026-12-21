@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Board Members Portal"
     ],
-    "reason": "Owner-authorised Board Members Portal controlled archive inbox presentation change. The archive retrieval workspace is organized into in-progress and completed views with pagination and secure PDF preview, while registered-profile authorization, classification and lifecycle policies remain unchanged. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.",
+    "reason": "Owner-authorised Board Members Portal controlled archive inbox presentation change. The archive retrieval workspace is organized into in-progress and completed views with pagination and secure PDF preview, while registered-profile authorization, classification and lifecycle policies remain unchanged. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -15,9 +15,13 @@
       "src/styles/portal-readability-standard.css",
       "src/firebase/auth.js",
       "src/styles/tokens.css",
-      "src/components/DocumentRetrievalAccessPoint.jsx"
+      "src/components/DocumentRetrievalAccessPoint.jsx",
+      "firestore.rules",
+      "src/components/FinanceAccountingEngine.jsx",
+      "src/components/FinanceDonorControlCockpit.jsx",
+      "src/components/DonorFunderRelations.jsx"
     ],
-    "expectedEffect": "Controlled archive records are presented in separate in-progress and completed inboxes, with an all-stages view, ten-record pagination and secure inline PDF review. Existing server-side registered-profile, classification, ownership, role and SHA-256 checks remain authoritative; no archive record or underlying file is changed. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.",
+    "expectedEffect": "Controlled archive records are presented in separate in-progress and completed inboxes, with an all-stages view, ten-record pagination and secure inline PDF review. Existing server-side registered-profile, classification, ownership, role and SHA-256 checks remain authoritative; no archive record or underlying file is changed. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
     "prohibitedChanges": [
       "Do not change another portal's internals.",
       "Do not weaken authentication, signing, invitation, deletion or deployment controls.",
@@ -34,7 +38,12 @@
       "Do not alter portal-specific authorization, permissions, data models or business workflows.",
       "Do not introduce a synthetic identity or audit fixture into production builds.",
       "Do not change Firestore rules, role grants, archive classifications, document lifecycle transitions, stored records or Drive objects.",
-      "Do not change Firestore rules, role grants, archive classifications, lifecycle transitions, stored records or Drive objects."
+      "Do not change Firestore rules, role grants, archive classifications, lifecycle transitions, stored records or Drive objects.",
+      "Do not modify any non-Finance collection rules, schema, or permissions.",
+      "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
+      "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
+      "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
     ],
     "lockTests": [
       "tests/org-structure-portal-alignment.test.mjs",
@@ -64,7 +73,8 @@
       "Presentation-only readability stylesheet will be loaded for registered non-GIS portal pages; no workflow or data behaviour is changed.",
       "Shared light-theme and blue-theme semantic token values improve text and placeholder contrast.",
       "Sign-in email and password controls receive explicit programmatic labels without changing authentication decisions.",
-      "Synthetic Administrator identity is enabled only in the contrast audit workflow build, never in production."
+      "Synthetic Administrator identity is enabled only in the contrast audit workflow build, never in production.",
+      "Finance-only shared rules/components changed; this portal's registered behavior and lock-test expectations remain unchanged."
     ]
   },
   "renewals": [
@@ -151,7 +161,7 @@
     "affectedPortals": [
       "Board Members Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Owner-authorised archive inbox extension: src/components/DocumentRetrievalAccessPoint.jsx; no portal authority or record policy changes. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes. Board Secretary is the designated supervisor of the Board Members Portal; the Executive Director is not assigned supervision of this portal. The displayed Board Secretary profile is read-only and grants no additional permissions.",
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Owner-authorised archive inbox extension: src/components/DocumentRetrievalAccessPoint.jsx; no portal authority or record policy changes. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes. Board Secretary is the designated supervisor of the Board Members Portal; the Executive Director is not assigned supervision of this portal. The displayed Board Secretary profile is read-only and grants no additional permissions.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -168,14 +178,22 @@
       "src/pages/BoardMembers.jsx",
       "docs/portal-protection/records/board-members-portal.json",
       "docs/portal-protection/windows/board-members-portal.json",
-      "tests/board-secretary-supervision-link.test.mjs"
+      "tests/board-secretary-supervision-link.test.mjs",
+      "src/components/FinanceAccountingEngine.jsx",
+      "src/components/FinanceDonorControlCockpit.jsx",
+      "src/components/DonorFunderRelations.jsx"
     ],
-    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback. Within the Board Members Portal, the Board Secretary is the designated supervisor; the Executive Director is not assigned supervision of this portal. The disclosed Board Secretary profile is read-only and does not grant additional permissions.",
+    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback. Within the Board Members Portal, the Board Secretary is the designated supervisor; the Executive Director is not assigned supervision of this portal. The disclosed Board Secretary profile is read-only and does not grant additional permissions.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
     "prohibitedChanges": [
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
       "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
-      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests."
+      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
+      "Do not modify any non-Finance collection rules, schema, or permissions.",
+      "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
+      "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
+      "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
     ],
     "lockTests": [
       "tests/org-structure-portal-alignment.test.mjs",
@@ -234,6 +252,32 @@
       "reason": "Owner-authorised shared controlled archive inbox and secure PDF preview presentation update. Existing authority, classification, audit and retention policies remain unchanged.",
       "files": [
         "src/components/DocumentRetrievalAccessPoint.jsx"
+      ]
+    },
+    {
+      "id": "FINANCE-SHARED-APPROVAL-2026-12-19",
+      "createdAt": "2026-12-19T06:40:37.617Z",
+      "affectedPortals": [
+        "Board Members Portal"
+      ],
+      "reason": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+      "files": [
+        "firestore.rules",
+        "src/components/FinanceAccountingEngine.jsx",
+        "src/components/FinanceDonorControlCockpit.jsx",
+        "src/components/DonorFunderRelations.jsx"
+      ],
+      "expectedEffect": "Finance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
+      "prohibitedChanges": [
+        "Do not modify any non-Finance collection rules, schema, or permissions.",
+        "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
+        "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
+        "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
+        "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+      ],
+      "lockTests": [
+        "tests/org-structure-portal-alignment.test.mjs",
+        "tests/signature-authority-matrix.test.mjs"
       ]
     }
   ],

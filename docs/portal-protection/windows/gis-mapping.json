@@ -7,14 +7,16 @@
   "warningHours": 12,
   "openedAt": "2026-12-18T06:17:20.640Z",
   "expiresAt": "2026-12-21T06:17:20.640Z",
-  "lastActivityAt": "2026-12-18T06:17:20.640Z",
+  "lastActivityAt": "2026-12-19T11:45:00Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised platform-wide contrast remediation covering the shared application shell, authentication controls and shared design tokens; GIS Mapping is an eighth independent owner and its existing lock tests remain mandatory.",
   "scope": [
     "docs/portal-protection/portal-register.json",
-    "docs/portal-protection/windows/gis-mapping.json",
     "docs/portal-protection/records/gis-mapping.json",
+    "docs/portal-protection/windows/gis-mapping.json",
+    "firestore.rules",
+    "firestore.staging.rules",
     "src/App.jsx",
     "src/firebase/auth.js",
     "src/styles/tokens.css"
@@ -68,6 +70,11 @@
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-19T11:45:00Z",
+      "action": "owner-authorized shared employee payment workflow rules scope extension",
+      "description": "Owner-authorized employee payment migration: shared Firestore rules may retire direct client writes to legacy staffPaymentRequests and explicitly deny browser access to the new Gateway-managed staffFormWorkflow collections. No GIS collections, GIS data, GIS permissions, Worker routes or map behavior change."
     }
   ],
   "emergencyExpiresAt": null

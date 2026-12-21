@@ -6,11 +6,11 @@
   "inactivityCloseHours": 72,
   "warningHours": 12,
   "openedAt": "2026-12-18T06:15:28.749Z",
-  "expiresAt": "2026-12-21T06:15:28.749Z",
-  "lastActivityAt": "2026-12-18T06:15:28.749Z",
+  "expiresAt": "2026-12-24T18:51:00Z",
+  "lastActivityAt": "2026-12-21T18:51:00Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; this shared component is separately validated by every owning portal's existing lock tests. No portal authority or archive data policy changes. Board Members Portal supervision display is assigned to the Board Secretary, not the Executive Director; profile disclosure is read-only.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; this shared component is separately validated by every owning portal's existing lock tests. No portal authority or archive data policy changes. Board Members Portal supervision display is assigned to the Board Secretary, not the Executive Director; profile disclosure is read-only.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
   "scope": [
     "src/pages/BoardMembers.jsx",
     "src/App.jsx",
@@ -30,7 +30,10 @@
     "src/components/DocumentRetrievalAccessPoint.jsx",
     "docs/portal-protection/records/board-members-portal.json",
     "docs/portal-protection/windows/board-members-portal.json",
-    "tests/board-secretary-supervision-link.test.mjs"
+    "tests/board-secretary-supervision-link.test.mjs",
+    "src/components/FinanceAccountingEngine.jsx",
+    "src/components/FinanceDonorControlCockpit.jsx",
+    "src/components/DonorFunderRelations.jsx"
   ],
   "activityLog": [
     {
@@ -141,6 +144,22 @@
       "at": "2026-12-18T12:00:00Z",
       "action": "owner-instructed Board Members Portal supervision correction",
       "description": "Remove Executive Director supervision from the Board Members Portal and designate the Board Secretary as its supervisor. Other portals' supervisory arrangements remain unchanged; no role, approval or permission changes."
+    },
+    {
+      "at": "2026-12-19T06:40:37.617Z",
+      "action": "owner-authorised-finance-shared-approval-extension",
+      "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
+    },
+    {
+      "at": "2026-12-21T18:51:00Z",
+      "expiresAt": "2026-12-24T18:51:00Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1494",
+      "command": "renew",
+      "reason": "Owner-authorised renewal for the shared portal readability and collapsed-pane responsive correction. Preserve portal-specific workflows, authority, data, roles and all existing behavior.",
+      "prNumber": 1494,
+      "action": "owner-approved 72-hour renewal",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922981854"
     }
   ],
   "emergencyExpiresAt": null,

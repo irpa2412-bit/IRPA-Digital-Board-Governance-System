@@ -71,8 +71,8 @@ test("administrative profiles and personnel archives require the registered Fire
 test("employee payroll and payment trace preserve the employee register UID",async()=>{
  const payments=await read("../src/pages/EmployeePayments.jsx");
  const finance=await read("../src/pages/FinancePortfolio.jsx");
- assert.match(payments,/employeeUid:registeredUid/);
- assert.match(payments,/registeredUid!==authenticatedUid/);
+ assert.match(payments,/api\("\/api\/staff-form-workflow\/requests","POST"/);
+ assert.match(payments,/auth\.currentUser/);
  assert.match(finance,/employeeUid:r\.employeeUid\|\|null/);
  assert.match(finance,/employeeEmail:r\.employeeEmail\|\|null/);
  assert.match(finance,/Payroll and staff payments cannot be posted until the originating employee register UID is verified/);
@@ -99,4 +99,17 @@ test("administrator register workspace automatically reconciles existing UIDs fo
  const employees=await read("../src/pages/Employees.jsx");
  assert.match(employees,/if\(await isCurrentAdministrator\(\)\)await syncUids\(\)/);
  assert.match(employees,/Automatic registered UID reconciliation failed/);
+});
+
+test("personnel archive profile, Drive, register and audit stages have bounded timeouts and visible evidence",async()=>{
+ const page=await read("../src/pages/AdministrativeProfiles.jsx");
+ const timeout=await read("../src/pages/personnelArchiveTimeout.mjs");
+ assert.match(page,/runPersonnelArchiveStage/);
+ assert.match(page,/PERSONNEL ARCHIVE STAGE EVIDENCE/);
+ assert.match(page,/archiveUncertain/);
+ assert.match(page,/RETRY BLOCKED/);
+ for(const stage of ["PROFILE_CREATE_IF_MISSING","PROFILE_READ_AFTER_CREATE","REGISTERED_UID_RECONCILIATION","PROFILE_READ_AFTER_RECONCILIATION","ARCHIVE_INBOX_READ","DRIVE_ARCHIVE_FOLDER_PROVISION","ARCHIVE_FOLDER_PROFILE_UPDATE","DRIVE_FILE_UPLOAD","DOCUMENT_REGISTER_WRITE","UPLOAD_AUDIT_WRITE","DRIVE_DOCUMENT_DOWNLOAD","DOWNLOAD_AUDIT_WRITE"])assert.ok(page.includes(stage),stage);
+ assert.match(timeout,/PERSONNEL_ARCHIVE_STAGE_TIMEOUT/);
+ assert.match(timeout,/remote operation may still complete/);
+ assert.match(timeout,/clearTimeout\(timer\)/);
 });

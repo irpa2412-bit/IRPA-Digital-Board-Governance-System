@@ -93,6 +93,7 @@ import { maskEmailForConfirmation, formatEmailLinkExpiryEAT } from "./emailSigni
 import { buildEsignContext, EsignRecordDurableObject } from "./esignContext.mjs";
 import { verifyCanonicalSignatureEnvelope as verifyCanonicalSignatureEnvelopeRecord } from "./canonicalSignatureVerification.mjs";
 import { isCurrentSigningAuthorityRecord } from "./signingAuthorityPolicy.mjs";
+import { createGatewaySigningAuthorityVerifier } from "./signingAuthorityVerification.mjs";
 import { assertActiveVerifiedFirebaseIdentity } from "./stampIdentityAuthorization.mjs";
 import { normalizeGatewayAuthority, gatewayAuthorityCandidates, resolveGatewayAuthorityLabel } from "./signatureAuthority.mjs";
 import { signatureDraftOwnershipAllowed, validateSignatureDraftRecipients } from "./signatureDraftPolicy.mjs";
@@ -143,6 +144,8 @@ import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAda
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRouter.mjs";
 import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
+import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
+import { createStaffFormWorkflowRouter } from "./staffFormWorkflowRouter.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 
 function getFirebaseProjectId(env) {
@@ -170,6 +173,8 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
 }
 
 const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
+const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
+const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 
 const documentGovernanceRouter = createDocumentGovernanceRouter({
@@ -509,64 +514,12 @@ const passwordRecoveryRouter = createPasswordRecoveryRouter({
 });
 
 
-async function verifyGatewaySigningAuthority(env,user,manualAuthorityIdentification) {
-  const input=normalizeGatewayAuthority(manualAuthorityIdentification);
-  if(!input||!user?.uid||!user?.token)throw Object.assign(new Error("Authenticated signing authority is required."),{status:403});
-  const adminToken=await getFirestoreAdminAccessToken(env);
-  const records=[];
-  const add=(document,sourceCollection,fallbackId,matchedByEmail=false)=>{
-    if(!document?.fields)return;
-    const record=firestoreDocumentToPlain(document)||{};
-    const id=String(document.name||"").split("/").pop()||fallbackId||user.uid;
-    const existing=records.find(item=>item.sourceCollection===sourceCollection&&item.id===id);
-    if(existing){if(!matchedByEmail)existing.matchedByEmail=false;return;}
-    records.push({id,...record,sourceCollection,matchedByEmail});
-  };
-  const readById=async(collection)=>{
-    try { add(await getFirestoreDocument(env,collection+"/"+user.uid,adminToken),collection,user.uid); }
-    catch(error) { console.error("Signing authority register lookup failed", {collection,code:String(error?.code||error?.status||"UNKNOWN")}); throw error; }
-  };
-  await readById("members");
-  await readById("employees");
-  const getRows=async(collection,field,value)=>{
-    try { return await getFirestoreDocumentsByField(env,collection,field,value,adminToken); }
-    catch(error) { console.error("Signing authority register lookup failed", {collection,code:String(error?.code||error?.status||"UNKNOWN")}); throw error; }
-  };
-  for(const collection of ["members","employees"]){
-    for(const row of await getRows(collection,"uid",user.uid))add(row,collection,user.uid,false);
-  }
-  const originalEmail=String(user.email||"");
-  const normalizedEmail=originalEmail.trim().toLowerCase();
-  const emailValues=[...new Set([normalizedEmail,originalEmail].filter(Boolean))];
-  for(const collection of ["members","employees"]){
-    for(const email of emailValues){
-      for(const row of await getRows(collection,"email",email))add(row,collection,user.uid,true);
-    }
-  }
-  const uniqueRecords=[...new Map(records.map(record=>[record.sourceCollection+":"+record.id,record])).values()];
-  const candidates=record=>gatewayAuthorityCandidates(record);
-  const active=record=>isCurrentSigningAuthorityRecord(record,user.uid);
-  const match=uniqueRecords.find(record=>active(record)&&candidates(record).includes(input));
-  if(!match){
-    const inactive=uniqueRecords.find(record=>!active(record));
-    const activeRecord=uniqueRecords.find(record=>active(record));
-    let reason,detailRecord;
-    if(!uniqueRecords.length){reason="no register record found for this account";detailRecord=null;}
-    else if(!activeRecord&&inactive){reason="record found but status is inactive";detailRecord=inactive;}
-    else {reason="record found but role does not match";detailRecord=activeRecord||inactive;}
-    const roleFields=detailRecord?["role","boardPosition","designation","jobTitle","position","title","authorityRole","unit","unitName","roles","assignedRoles","selectedRoles","roleAssignments"].filter(field=>Object.prototype.hasOwnProperty.call(detailRecord,field)).join(", "):"none";
-    throw Object.assign(new Error("SYSTEM VERIFICATION FAILED: "+reason+" (collection: "+(detailRecord?.sourceCollection||"members/employees")+"; record ID: "+(detailRecord?.id||"none")+"; role fields present: "+(roleFields||"none") + ")."),{status:403});
-  }
-  return{
-    verified:true,
-    authorityRole:String(resolveGatewayAuthorityLabel(match,input)||match.role||match.boardPosition||match.designation||match.jobTitle||match.position||match.title||manualAuthorityIdentification).trim(),
-    authorityDepartment:String(match.department||"").trim(),
-    authorityUnit:String(match.unit||match.unitName||"").trim(),
-    authoritySourceCollection:match.sourceCollection,
-    authoritySourceRecordId:match.id,
-    verificationMethod:"Authenticated Gateway Member/Employee Register Match"
-  };
-}
+const verifyGatewaySigningAuthority=createGatewaySigningAuthorityVerifier({
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
+  firestoreDocumentToPlain
+});
 
 async function verifyGatewayEmailSignerAuthority(env,email,requestedAuthorityRole="") {
   const normalized=String(email||"").trim().toLowerCase();
@@ -1085,7 +1038,11 @@ export default {
       const signatureRecoveryResponse = await signatureRecoveryRouter(request, env, pathname);
       if (signatureRecoveryResponse) return signatureRecoveryResponse;
 
+      const authorizationOptionsResponse = request.url.includes("/api/authorization/approver-options") ? await approverAuthorisationRouter(request,env,"/api/authorization/approver-options") : null;
+      if(authorizationOptionsResponse) return authorizationOptionsResponse;
       if(pathname === "/api/admin-profile/approver-authorisations" || pathname === "/api/my/initiator-portals") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }
+      if(pathname === "/api/admin-profile/form-template-authorisations") { const response = await formTemplateAuthorisationRouter(request,env,pathname); if(response) return response; }
+      if(pathname.startsWith("/api/staff-form-workflow")) { const response = await staffFormWorkflowRouter(request,env,pathname); if(response) return response; }
       if(pathname === "/api/finance/approval" || pathname === "/api/procurement/po/approval" || pathname === "/api/procurement/po/initiate" || pathname === "/api/procurement/po/approvers" || pathname === "/api/procurement/po/tasks" || pathname === "/api/finance/approval/tasks") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }
 
       const meetingPortalResponse = await meetingPortalRouter(request, env, pathname);
@@ -1201,13 +1158,13 @@ export default {
       }
 
       if (url.pathname === "/api/delete" && request.method === "POST") {
-        return await deleteDriveFile(request, env);
+        return json({ok:false,error:"Document deletion is suspended during the IRPA recovery window. No Drive file or register record was changed.",code:"DOCUMENT_DELETION_SUSPENDED"},423,corsHeaders(request));
       }
       if (url.pathname === "/api/signature/distribution/download-copy" && request.method === "POST") {
         return await downloadMySignatureCopy(request, env);
       }
       if (url.pathname === "/api/signature/distribution/delete-copy" && request.method === "POST") {
-        return await deleteMySignatureCopy(request, env);
+        return json({ok:false,error:"Personal signed-copy deletion is suspended during the IRPA recovery window. No signed PDF or audit record was changed.",code:"PERSONAL_COPY_DELETION_SUSPENDED"},423,corsHeaders(request));
       }
 
       if (url.pathname === "/api/invitations/redeem" && request.method === "POST") {

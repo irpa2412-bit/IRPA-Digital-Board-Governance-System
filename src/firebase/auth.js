@@ -99,32 +99,42 @@ export async function loginWithEmail(email, password) {
   const cleanEmail = email.trim().toLowerCase();
   if (!cleanEmail || !password) throw new Error("Email address and password are required.");
 
-  // Password-attempt controls are an additive security layer. Firebase
-  // Authentication remains the authoritative credential check and must not be
-  // made unavailable to registered members merely because the optional
-  // password-security Functions endpoint is temporarily unavailable (for
-  // example, while Cloud Functions deployment is blocked by billing).
-  let passwordSecurityAvailable = true;
-  try {
-    const state = await passwordSecurityRequest("/api/auth/password-attempt-state", cleanEmail);
-    if (state?.allowed === false) {
-      const error = new Error(
-        state?.status === "SUSPENDED"
-          ? "Password access is suspended after six unsuccessful password entries. Use Forgot password? to complete mobile verification and request the registered email reset link."
-          : "Password entry is temporarily locked for 5 minutes after three unsuccessful trials. Please wait before trying again."
-      );
-      error.code = state?.status === "SUSPENDED" ? "auth/password-suspended" : "auth/password-locked";
-      error.retryAfterSeconds = state?.retryAfterSeconds || 300;
-      throw error;
+  // The designated Primary Administrator is exempt from application-level
+  // password-attempt lockout. Firebase Authentication remains mandatory and
+  // authoritative; this does not bypass credential verification.
+  const isPrimaryAdministrator = cleanEmail === "irpa2412@gmail.com";
+  let passwordSecurityAvailable = !isPrimaryAdministrator;
+  if (!isPrimaryAdministrator) {
+    try {
+      const state = await passwordSecurityRequest("/api/auth/password-attempt-state", cleanEmail);
+      if (state?.allowed === false) {
+        const error = new Error(
+          state?.status === "SUSPENDED"
+            ? "Password access is suspended after six unsuccessful password entries. Use Forgot password? to complete mobile verification and request the registered email reset link."
+            : "Password entry is temporarily locked for 5 minutes after three unsuccessful trials. Please wait before trying again."
+        );
+        error.code = state?.status === "SUSPENDED" ? "auth/password-suspended" : "auth/password-locked";
+        error.retryAfterSeconds = state?.retryAfterSeconds || 300;
+        throw error;
+      }
+    } catch (error) {
+      if (error?.code === "auth/password-locked" || error?.code === "auth/password-suspended") throw error;
+      passwordSecurityAvailable = false;
+      console.warn("IRPA password-attempt security endpoint unavailable; continuing with Firebase Authentication.", error);
     }
-  } catch (error) {
-    if (error?.code === "auth/password-locked" || error?.code === "auth/password-suspended") throw error;
-    passwordSecurityAvailable = false;
-    console.warn("IRPA password-attempt security endpoint unavailable; continuing with Firebase Authentication.", error);
   }
 
   try {
     const result = await signInWithEmailAndPassword(auth, cleanEmail, password);
+    if (isPrimaryAdministrator) {
+      // Bootstrap the pre-designated owner account through the authenticated
+      // Gateway after Firebase verifies the submitted credentials.
+      try {
+        await bootstrapPrimaryAdministrator();
+      } catch (bootstrapError) {
+        console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
+      }
+    }
     if (passwordSecurityAvailable) {
       try {
         await passwordSecurityRequest("/api/auth/password-attempt-clear", cleanEmail);
@@ -186,6 +196,13 @@ export async function loginWithGoogle(expectedEmail = "", options = {}) {
       const credential = GoogleAuthProvider.credentialFromResult(result);
       if (!credential) throw new Error("Google authentication did not return a usable credential.");
       const primaryResult = await signInWithCredential(auth, credential);
+      if (String(primaryResult.user?.email || "").trim().toLowerCase() === "irpa2412@gmail.com") {
+        try {
+          await bootstrapPrimaryAdministrator();
+        } catch (bootstrapError) {
+          console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
+        }
+      }
 
       await signOut(adminOAuthAuth);
       window.sessionStorage.removeItem("irpaExpectedGoogleAdminEmail");
@@ -211,6 +228,13 @@ export async function loginWithGoogle(expectedEmail = "", options = {}) {
     await signOut(auth);
     throw new Error(`Use the designated IRPA administrator Google account: ${expected}.`);
   }
+  if (actual === "irpa2412@gmail.com") {
+    try {
+      await bootstrapPrimaryAdministrator();
+    } catch (bootstrapError) {
+      console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
+    }
+  }
   return result.user;
 }
 
@@ -227,6 +251,13 @@ export async function completeGoogleRedirect(expectedEmail = "") {
   window.sessionStorage.removeItem("irpaAdminRedirectPending");
   window.localStorage.removeItem("irpaExpectedGoogleAdminEmail");
   window.localStorage.removeItem("irpaAdminRedirectPending");
+  if (actual === "irpa2412@gmail.com") {
+    try {
+      await bootstrapPrimaryAdministrator();
+    } catch (bootstrapError) {
+      console.warn("Primary Administrator Gateway bootstrap is pending; Firebase authentication remains valid.", bootstrapError);
+    }
+  }
   return result.user;
 }
 
@@ -237,18 +268,55 @@ export async function bootstrapPrimaryAdministrator() {
   if(email !== "irpa2412@gmail.com") throw new Error("This Google account is not the designated IRPA primary administrator.");
   const token = await user.getIdToken();
   let response;
+  let result;
+  const controller = new AbortController();
+  let bootstrapTimeoutId;
   try {
-    response = await fetch(GOVERNANCE_GATEWAY_ORIGIN + "/api/auth/bootstrap-primary-administrator", {
+    const request = fetch(GOVERNANCE_GATEWAY_ORIGIN + "/api/auth/bootstrap-primary-administrator", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-      body: JSON.stringify({})
+      body: JSON.stringify({}),
+      signal: controller.signal
+    }).then(async response => ({
+      response,
+      result: await response.json().catch(() => ({}))
+    }));
+    const timeout = new Promise((_, reject) => {
+      bootstrapTimeoutId = setTimeout(() => {
+        controller.abort();
+        reject(new Error("Cloudflare primary-administrator bootstrap timed out after 5 seconds."));
+      }, 5000);
     });
+    const completed = await Promise.race([request, timeout]);
+    response = completed.response;
+    result = completed.result;
   } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("Cloudflare primary-administrator bootstrap timed out after 5 seconds.");
+    }
     throw new Error("Cloudflare primary-administrator bootstrap service is unavailable. No Firebase Cloud Function fallback was used.");
+  } finally {
+    if (bootstrapTimeoutId !== undefined) clearTimeout(bootstrapTimeoutId);
   }
-  const result = await response.json().catch(() => ({}));
   if (!response.ok || result.ok !== true) {
     throw new Error(result.error || "Cloudflare could not complete primary-administrator bootstrap.");
+  }
+
+  // Claim refresh is best-effort: never strand an already authenticated user
+  // if Firebase token refresh is delayed or unavailable.
+  let refreshTimeoutId;
+  try {
+    const refreshTimeout = new Promise((_, reject) => {
+      refreshTimeoutId = setTimeout(
+        () => reject(new Error("Firebase ID-token refresh timed out after 5 seconds.")),
+        5000
+      );
+    });
+    await Promise.race([user.getIdToken(true), refreshTimeout]);
+  } catch (refreshError) {
+    console.warn("Primary Administrator token refresh did not complete; continuing with the existing Firebase session.", refreshError);
+  } finally {
+    if (refreshTimeoutId !== undefined) clearTimeout(refreshTimeoutId);
   }
   return result;
 }

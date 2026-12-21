@@ -1,12 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,documentGovernanceTier} from "../../src/documents/irpaDocumentTypes.mjs";
-import {assertCashReceiptIssueAllowed,canAccessOfficialDocumentStamp,createDocumentRequest,employeeCanRequest,selectDocumentAuthoriser,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued,WITHDRAWAL_DELAY_MS} from "../src/documentGovernance.mjs";
+import {assertCashReceiptIssueAllowed,canAccessOfficialDocumentStamp,createDocumentRequest,employeeCanRequest,selectDocumentAuthoriser,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued,documentGovernanceRequiredForIssue,WITHDRAWAL_DELAY_MS} from "../src/documentGovernance.mjs";
 const T=Date.parse("2026-12-01T00:00:00Z");const clock=()=>T;
 const requester={uid:"employee-1",role:"Employee"},ed={uid:"ed-1",authorityRole:"Executive Director",active:true,authorised:true,seniorityRank:1},director={uid:"director-2",authorityRole:"Director Livestock",active:true,authorised:true,seniorityRank:2},board={uid:"board-1",authorityRole:"Board Secretary",active:true,authorised:true};
-const profile={active:true,documentRequestRights:{PAYMENT_VOUCHER:true,GOODS_SERVICES_RECEIVED_NOTE:true}};
+const profile={active:true,documentRequestRights:{PAYMENT_VOUCHER:true,GOODS_SERVICES_RECEIVED_NOTE:true,INVOICE:true,CASH_RECEIPT:true}};
 function requested(type="PAYMENT_VOUCHER"){return createDocumentRequest({id:"req-1",type,requester,profile,clock});}
-test("single shared tier map classifies every requested type and register",()=>{assert.deepEqual(IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PROCUREMENT_REQUEST"]);assert.equal(documentGovernanceTier("CASH_RECEIPT"),null);assert.deepEqual(IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,["CASH_RECEIPT","INVOICE"]);assert.equal(documentGovernanceTier("DOCUMENT_REGISTER"),"readOnly");assert.equal(documentGovernanceTier("GOODS_SERVICES_RECEIVED_NOTE"),"tier3");});
+test("single shared tier map classifies every requested type and register",()=>{assert.deepEqual(IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1,["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PROCUREMENT_REQUEST"]);assert.equal(documentGovernanceTier("CASH_RECEIPT"),"tier2");assert.deepEqual(IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,["CASH_RECEIPT"]);assert.equal(documentGovernanceTier("DOCUMENT_REGISTER"),"readOnly");assert.equal(documentGovernanceTier("GOODS_SERVICES_RECEIVED_NOTE"),"tier3");});
+test("delegated initiators require approved Tier 1 and Tier 2 requests while global enforcement stays OFF",()=>{
+ const off={DOCUMENT_GOVERNANCE_ENFORCED:"false"};
+ for(const type of ["PAYMENT_VOUCHER","INVOICE"])assert.equal(documentGovernanceRequiredForIssue(off,type,{allowed:true}),true,type+" initiator must require approval");
+ assert.equal(documentGovernanceRequiredForIssue(off,"CASH_RECEIPT",{allowed:true}),false,"Cash Receipt never enters the request/approval workflow");
+ assert.equal(documentGovernanceRequiredForIssue({DOCUMENT_GOVERNANCE_ENFORCED:"true"},"CASH_RECEIPT",{allowed:false}),false,"Cash Receipt remains direct issue when global governance is ON");
+ assert.equal(documentGovernanceRequiredForIssue(off,"GOODS_SERVICES_RECEIVED_NOTE",{allowed:true}),false);
+ assert.equal(documentGovernanceRequiredForIssue(off,"INVOICE",{allowed:false}),false);
+ assert.equal(documentGovernanceRequiredForIssue({DOCUMENT_GOVERNANCE_ENFORCED:"true"},"INVOICE",{allowed:false}),true);
+});
 test("per-employee profile rights control request creation; positions do not grant rights",()=>{assert.equal(employeeCanRequest(profile,"PAYMENT_VOUCHER"),true);assert.equal(employeeCanRequest({active:true},"PAYMENT_VOUCHER"),false);assert.throws(()=>createDocumentRequest({id:"x",type:"PAYMENT_VOUCHER",requester,profile:{active:true},clock}),{code:"DOCUMENT_REQUEST_FORBIDDEN"});});
 test("Board Secretary cannot request, assign, approve or appeal",()=>{assert.throws(()=>createDocumentRequest({id:"x",type:"PAYMENT_VOUCHER",requester:board,profile:{active:true,documentRequestRights:{PAYMENT_VOUCHER:true}},clock}),{status:403});});
 test("ED requester is routed to the most senior available director other than the requester",()=>{const director1={uid:"director-1",authorityRole:"Director Internal Oversight",active:true,authorised:true,seniorityRank:1};const director3={uid:"director-3",authorityRole:"Director Finance",active:true,authorised:true,seniorityRank:3};assert.equal(selectDocumentAuthoriser({requester:{uid:"ed-1",authorityRole:"Executive Director"},candidates:[ed,director3,director1,director]}).uid,"director-1");});
@@ -16,24 +25,26 @@ test("reminder and emergency appeal are separately audited and preserve original
 test("withdrawal is blocked before 14 days and preserves withdrawn assignment on expiry",()=>{let r=assignDocumentRequest(requested(),{actor:requester,assignee:ed,clock});assert.throws(()=>withdrawAndReassignDocumentRequest(r,{actor:requester,nextAssignee:director,clock:()=>T+WITHDRAWAL_DELAY_MS-1}),{code:"WITHDRAWAL_TOO_EARLY"});r=withdrawAndReassignDocumentRequest(r,{actor:requester,nextAssignee:director,clock:()=>T+WITHDRAWAL_DELAY_MS});assert.equal(r.assignments[0].status,"WITHDRAWN_NO_RESPONSE");assert.equal(r.assignments[1].assigneeUid,"director-2");});
 test("Tier 1/2 require approved request; Tier 3 direct issue; register is forbidden",()=>{assert.throws(()=>assertDocumentIssueAllowed("PAYMENT_VOUCHER",null),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});assert.equal(assertDocumentIssueAllowed("GOODS_SERVICES_RECEIVED_NOTE",null),true);assert.throws(()=>assertDocumentIssueAllowed("DOCUMENT_REGISTER",null),{code:"DOCUMENT_REGISTER_NOT_ISSUABLE"});let r=assignDocumentRequest(requested(),{actor:requester,assignee:ed,clock});r=decideDocumentRequest(r,{actor:ed,decision:"APPROVED",clock});assert.equal(assertDocumentIssueAllowed("PAYMENT_VOUCHER",r),true);r=markDocumentRequestIssued(r,{actor:ed,documentId:"doc-1",reference:"IRPA-PV-2026-000001",clock});assert.equal(r.status,"ISSUED");});
 
-test("INVOICE bypasses request workflow only for an authorised IRPA director",()=>{
- const edActor={uid:"ed-1",authorityRole:"Executive Director",active:true};
- const dioActor={uid:"dio-1",authorityRole:"Director of Internal Oversight",active:true};
- const dfaActor={uid:"dfa-1",authorityRole:"Director of Finance and Administration",active:true};
- assert.equal(assertDocumentIssueAllowed("INVOICE",null,{actor:edActor}),true);
- assert.equal(assertDocumentIssueAllowed("INVOICE",null,{actor:dioActor}),true);
- assert.equal(assertDocumentIssueAllowed("INVOICE",null,{actor:dfaActor}),true);
- assert.throws(()=>assertDocumentIssueAllowed("INVOICE",null,{actor:{uid:"staff-1",authorityRole:"Finance Officer",active:true}}),{code:"INVOICE_DIRECTORATE_REQUIRED"});
- assert.throws(()=>assertDocumentIssueAllowed("INVOICE",null,{actor:{uid:"board-1",authorityRole:"Board Secretary",active:true}}),{code:"INVOICE_DIRECTORATE_REQUIRED"});
+test("INVOICE is requestable and requires an approved Tier 2 request before issue",()=>{
+ assert.equal(employeeCanRequest(profile,"INVOICE"),true);
+ assert.throws(()=>assertDocumentIssueAllowed("INVOICE",null),{code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
+ let r=assignDocumentRequest(requested("INVOICE"),{actor:requester,assignee:ed,clock});
+ r=decideDocumentRequest(r,{actor:ed,decision:"APPROVED",clock});
+ assert.equal(assertDocumentIssueAllowed("INVOICE",r),true);
 });
-test("Cash Receipt bypasses request workflow but requires one authorised director signature and verified official stamp",()=>{
- assert.equal(employeeCanRequest({active:true,documentRequestRights:{CASH_RECEIPT:true}},"CASH_RECEIPT"),false);
- assert.throws(()=>createDocumentRequest({id:"cash-1",type:"CASH_RECEIPT",requester,profile:{active:true,documentRequestRights:{CASH_RECEIPT:true}},clock}),{code:"DOCUMENT_REQUEST_FORBIDDEN"});
- const issuing={uid:"dio-1",authorityRole:"Director of Internal Oversight",active:true};
- assert.throws(()=>assertDocumentIssueAllowed("CASH_RECEIPT",null,{actor:issuing}),{code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"});
- assert.equal(assertDocumentIssueAllowed("CASH_RECEIPT",null,{actor:issuing,signature:{verified:true,signerUid:"dio-1"}}),true);
- assert.equal(assertDocumentIssueAllowed("CASH_RECEIPT",null,{actor:issuing,signature:{verified:true,signerUid:"dio-1"},officialStamp:{verified:false}}),true);
- assert.throws(()=>assertDocumentIssueAllowed("CASH_RECEIPT",null,{actor:{uid:"staff-1",authorityRole:"Finance Officer",active:true},signature:{verified:true,signerUid:"staff-1"},officialStamp:{verified:true,stampId:"irpa-official"}}),{code:"CASH_RECEIPT_DIRECTORATE_REQUIRED"});
+test("Cash Receipt is direct issue only for the three authorised directors and never requestable",()=>{
+  assert.equal(employeeCanRequest(profile,"CASH_RECEIPT"),false);
+  assert.throws(()=>createDocumentRequest({id:"cash-1",type:"CASH_RECEIPT",requester,profile,clock}),{code:"DOCUMENT_REQUEST_FORBIDDEN"});
+  assert.equal(assertDocumentIssueAllowed("CASH_RECEIPT",null),true);
+  const roles=["Executive Director","Director of Internal Oversight","Director Finance & Administration"];
+  for(const [index,authorityRole] of roles.entries()){
+   const actor={uid:"cash-issuer-"+index,authorityRole,active:true};
+   assert.throws(()=>assertCashReceiptIssueAllowed({actor}),{code:"CASH_RECEIPT_DIRECTOR_SIGNATURE_REQUIRED"},authorityRole+" requires its own verified signature");
+   assert.equal(assertCashReceiptIssueAllowed({actor,signature:{verified:true,signerUid:actor.uid}}),true,authorityRole+" may issue");
+  }
+  for(const authorityRole of ["Finance Officer","Board Secretary","Director Livestock"]){
+   assert.throws(()=>assertCashReceiptIssueAllowed({actor:{uid:"non-issuer",authorityRole,active:true},signature:{verified:true,signerUid:"non-issuer"}}),{code:"CASH_RECEIPT_DIRECTORATE_REQUIRED"});
+  }
 });
 test("official stamp access is limited to Executive Director and Administrative Secretary, not Board Secretary",()=>{
  assert.equal(canAccessOfficialDocumentStamp({uid:"ed-1",authorityRole:"Executive Director"}),true);

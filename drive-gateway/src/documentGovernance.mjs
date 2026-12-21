@@ -1,4 +1,4 @@
-import { IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, IRPA_INVOICE_SIGNATORY_ROLES, documentGovernanceTier } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, documentGovernanceTier } from "../../src/documents/irpaDocumentTypes.mjs";
 
 export const WITHDRAWAL_DELAY_MS=14*24*60*60*1000;
 export const CASH_RECEIPT_DIRECTORATE_ROLES=Object.freeze(["Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]);
@@ -40,6 +40,12 @@ function assertActor(actor){
 function append(record,actor,action,details,clock){
   const item=event(record,actor.uid,action,details,clock);
   return {...record,audit:[...(record.audit||[]),item],updatedAt:item.createdAt};
+}
+export function documentGovernanceRequiredForIssue(env,type,initiatorAuthority={}){
+  const tier=documentGovernanceTier(type);
+  return (String(env?.DOCUMENT_GOVERNANCE_ENFORCED||"").toLowerCase()==="true"||initiatorAuthority?.allowed===true)
+    &&(tier==="tier1"||tier==="tier2")
+    &&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type);
 }
 export function employeeCanRequest(profile,type){
   return Boolean(profile?.active!==false&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)&&profile?.documentRequestRights?.[type]===true&&documentGovernanceTier(type)&&documentGovernanceTier(type)!=="readOnly");
@@ -112,18 +118,10 @@ export function withdrawAndReassignDocumentRequest(record,{actor,nextAssignee,cl
   const withdrawn=append(next,actor,"WITHDRAWN_NO_RESPONSE",{assignmentId:assignments[last].id,previousAssigneeUid:assignments[last].assigneeUid},clock);
   return assignDocumentRequest(withdrawn,{actor,assignee:nextAssignee,clock});
 }
-export function assertDocumentIssueAllowed(type,request,context={}){
-  if(type==="CASH_RECEIPT")return assertCashReceiptIssueAllowed(context);
-  if(type==="INVOICE"){
-    const actor=context?.actor||{};
-    const role=normalRole(actor.authorityRole||actor.role);
-    if(!uid(actor.uid)||actor.active===false||!IRPA_INVOICE_SIGNATORY_ROLES.some(value=>normalRole(value)===role))
-      throw Object.assign(new Error("INVOICE may be issued directly only by an authorised IRPA director."),{status:403,code:"INVOICE_DIRECTORATE_REQUIRED"});
-    return true;
-  }
+export function assertDocumentIssueAllowed(type,request){
   const tier=documentGovernanceTier(type);
   if(!tier||tier==="readOnly")throw Object.assign(new Error("Document Register is read-only and cannot be issued."),{status:400,code:"DOCUMENT_REGISTER_NOT_ISSUABLE"});
-  if(tier==="tier3")return true;
+  if(tier==="tier3"||IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type))return true;
   if(request?.type!==type||request?.status!=="APPROVED"||!request?.decisionByUid||request.decisionByUid===request.requesterUid||!request?.assigneeUid||request.decisionByUid!==request.assigneeUid||!documentAuthoriserRoleAllowed(type,request.assigneeRole))throw Object.assign(new Error("Tier 1 and Tier 2 documents require approval from the assigned, eligible, non-requesting authorising officer before issue."),{status:409,code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"});
   return true;
 }
