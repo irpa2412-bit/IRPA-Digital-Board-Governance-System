@@ -7,6 +7,7 @@ const packages = ["", "drive-gateway", "functions"].filter(dir => fs.existsSync(
 const suites = [];
 const results = [];
 const timeoutMs = 20 * 60 * 1000;
+const emulatorSuites = new Set(["test:meeting-category", "test:finance-policy", "test:security-rules"]);
 
 for (const dir of packages) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, dir, "package.json"), "utf8"));
@@ -38,7 +39,8 @@ const parseFailures = (output, suite, status) => {
     const error = (joined.match(/error:\s*([^\n]+)/i) || [])[1] || (context.find(x => /AssertionError|Error:|ERR_/.test(x)) || "").trim() || "Assertion failed; inspect captured diagnostic context.";
     const expected = (joined.match(/expected:\s*([^\n]+)/i) || [])[1] || (joined.match(/Expected:\s*([^\n]+)/) || [])[1] || "not reported";
     const actual = (joined.match(/actual:\s*([^\n]+)/i) || [])[1] || (joined.match(/Actual:\s*([^\n]+)/) || [])[1] || (joined.match(/Received:\s*([^\n]+)/) || [])[1] || "not reported";
-    failures.push({ suite, file: location?.[1] || "", line: location ? Number(location[2]) : null, assertion: title, error: redact(error.trim()), expected: redact(expected.trim()), actual: redact(actual.trim()) });
+    const sourceFile = location?.[1] ? location[1].replace(root + path.sep, "") : "";
+    failures.push({ suite, file: sourceFile, line: location ? Number(location[2]) : null, assertion: title, error: redact(error.trim()), expected: redact(expected.trim()), actual: redact(actual.trim()) });
   }
   if (status !== 0 && failures.length === 0) {
     const error = lines.find(x => /Error:|error|failed|failure|not found|Cannot find/i.test(x)) || "Suite exited non-zero without a parsed TAP assertion.";
@@ -50,9 +52,15 @@ const parseFailures = (output, suite, status) => {
 for (let index = 0; index < suites.length; index++) {
   const suite = suites[index];
   const started = Date.now();
-  const run = spawnSync("npm", [...suite.command, "--prefix", suite.dir || "."], {
-    cwd: root, encoding: "utf8", timeout: timeoutMs, maxBuffer: 40 * 1024 * 1024, env: { ...process.env, CI: "true" }
-  });
+  const npmArgs = [...suite.command, "--prefix", suite.dir || "."];
+  const useEmulator = !suite.dir && emulatorSuites.has(suite.name);
+  const run = useEmulator
+    ? spawnSync("npx", ["firebase", "emulators:exec", "--config", "firebase.emulator.test.json", "--only", "auth,firestore", "--project", "demo-irpa-dgbs", "npm " + npmArgs.join(" ")], {
+        cwd: root, encoding: "utf8", timeout: timeoutMs, maxBuffer: 40 * 1024 * 1024, env: { ...process.env, CI: "true" }
+      })
+    : spawnSync("npm", npmArgs, {
+        cwd: root, encoding: "utf8", timeout: timeoutMs, maxBuffer: 40 * 1024 * 1024, env: { ...process.env, CI: "true" }
+      });
   const output = (run.stdout || "") + "\n" + (run.stderr || "");
   const status = run.error ? (run.error.code === "ETIMEDOUT" ? 124 : 1) : (run.status ?? 1);
   const failures = parseFailures(output, suite.name, status);
