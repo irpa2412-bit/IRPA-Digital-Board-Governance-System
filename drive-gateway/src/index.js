@@ -3,6 +3,7 @@
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
+import { selectCompletedStampDocuments } from "./electronic-stamp/completedDocuments.mjs";
 import { stampPdf as stampCashReceiptPdf, sha256 as hashCashReceiptBytes } from "./stampCore.mjs";
 import {IRPA_DOCUMENT_TYPES} from "../../src/documents/irpaDocumentTypes.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -732,34 +733,8 @@ async function createFeatureModuleContext(moduleName, env) {
     },
     async listCompleted({ limit = 50, offset = 0 } = {}, user) {
       await verifyExecutiveDirector(user);
-      const safeLimit = Math.max(1, Math.min(50, Number.isInteger(Number(limit)) ? Number(limit) : 50));
-      const safeOffset = Math.max(0, Math.min(10000, Number.isInteger(Number(offset)) ? Number(offset) : 0));
       const rows = await esignContext.meta.list("envelopes");
-      const eligible = (Array.isArray(rows) ? rows : []).filter(envelope => {
-        const status = String(envelope?.status || "").trim();
-        const signers = Array.isArray(envelope?.signers) ? envelope.signers : [];
-        const completion = envelope?.completion || {};
-        const ownerUid = String(envelope?.createdBy || envelope?.createdByUid || envelope?.ownerUid || "").trim();
-        const origin = String(envelope?.recordOrigin || envelope?.dataEnvironment || "ACTUAL").toUpperCase();
-        return status === "Completed" && signers.length > 0 &&
-          signers.every(signer => String(signer?.status || "") === "Signed") &&
-          Boolean(ownerUid && completion.primaryStorageId && completion.finalHash && completion.completedAt) &&
-          envelope?.trialData !== true && envelope?.fixture !== true &&
-          origin !== "TRIAL" && origin !== "TEST";
-      }).sort((left, right) => {
-        const leftAt = Date.parse(String(left?.completion?.completedAt || "")) || 0;
-        const rightAt = Date.parse(String(right?.completion?.completedAt || "")) || 0;
-        return rightAt - leftAt;
-      });
-      const documents = eligible.slice(safeOffset, safeOffset + safeLimit).map(envelope => ({
-        envelopeId: String(envelope.id || envelope.envelopeId || ""),
-        documentId: String(envelope.documentId || ""),
-        reference: String(envelope.externalReference || envelope.documentReference || envelope.documentId || ""),
-        title: String(envelope.title || envelope.documentTitle || envelope.completion?.fileName || "Completed signed document"),
-        fileName: String(envelope.completion?.fileName || ""),
-        completedAt: String(envelope.completion?.completedAt || "")
-      })).filter(item => item.envelopeId);
-      return { documents, total: eligible.length, limit: safeLimit, offset: safeOffset };
+      return selectCompletedStampDocuments(rows, { limit, offset });
     }
   }) : null;
   const stampImages = moduleName === "electronic-stamp" ? Object.freeze({
