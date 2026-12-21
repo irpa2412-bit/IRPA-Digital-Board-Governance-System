@@ -1,0 +1,256 @@
+const clean=value=>String(value??"").trim();
+const id=value=>clean(value).replace(/[^A-Za-z0-9_-]/g,"");
+const norm=value=>clean(value).toLowerCase().replace(/[^a-z0-9]/g,"");
+const bytes=value=>Number.isFinite(Number(value))?Math.max(0,Number(value)):0;
+const dateValue=value=>{
+  if(value&&typeof value.toDate==="function")return value.toDate();
+  if(value&&typeof value==="object"&&Number.isFinite(Number(value.seconds)))return new Date(Number(value.seconds)*1000);
+  const date=new Date(value);return Number.isNaN(date.getTime())?null:date;
+};
+const iso=value=>{const date=dateValue(value);return date?date.toISOString():null;};
+const plusTenYears=value=>{const date=dateValue(value);if(!date)return null;const next=new Date(date);next.setUTCFullYear(next.getUTCFullYear()+10);return next;};
+const isTrial=record=>{
+  const origin=clean(record?.recordOrigin).toUpperCase();
+  if(origin==="PRODUCTION"||origin==="REAL")return false;
+  return origin==="TRIAL"||origin==="TEST"||record?.trialData===true||record?.isTrial===true||clean(record?.environment).toUpperCase()==="TRIAL"||Boolean(record?.testRunId);
+};
+const meetingLinked=record=>Boolean(
+  record?.meetingId||record?.meetingRecordId||record?.sourceMeetingId||record?.meetingReference||
+  /meeting|proceedings|attendance|resolution|minutes|vote/i.test([record?.documentType,record?.recordType,record?.archiveCategory,record?.title].filter(Boolean).join(" "))
+);
+const financeOrApprovalLinked=record=>{
+  const refs=["approvalRequestId","authorizationRequestId","authorisationRequestId","approvalId","workflowActionId","workflowId","financeRecordId","financeTransactionId","paymentVoucherId","invoiceId","cashReceiptId","procurementRequestId","purchaseOrderId","evidenceDocumentId","relatedDocumentId","linkedDocumentId","sourceFinanceRecordId"];
+  return refs.some(key=>record?.[key]!==undefined&&record?.[key]!==null&&clean(record[key])!=="")||
+    ["Finance Documents","Procurement Documents"].includes(clean(record?.archiveCategory))||
+    ["APPROVED","PENDING_APPROVAL","UNDER_REVIEW"].includes(clean(record?.approvalStatus).toUpperCase());
+};
+const governanceRecord=record=>record?.isGovernanceRecord===true||/governance|board|policy|resolution/i.test([record?.archiveCategory,record?.documentType,record?.classification,record?.title].filter(Boolean).join(" "));
+const recordDate=record=>record?.proceedingsDate||record?.meetingFinalDate||record?.meetingDate||record?.documentDate||record?.date||record?.issuedAt||record?.createdAt||record?.uploadedAt;
+const driveIds=record=>{
+  const fields=["fileId","driveFileId","archiveFileId","archiveFileIdLink","archiveFileId","governanceArchiveFileId","signedArchiveFileId","finalArchiveFileId","primaryStorageId","workbookFileId"];
+  const values=fields.map(key=>({key,fileId:id(record?.[key])})).filter(item=>item.fileId);
+  const reference=record?.storageReference;
+  if(reference&&typeof reference==="object"&&reference.provider==="drive"&&id(reference.fileId))values.push({key:"storageReference",fileId:id(reference.fileId)});
+  if(typeof reference==="string"&&reference.startsWith("drive://"))values.push({key:"storageReference",fileId:id(reference.slice(8))});
+  return [...new Map(values.map(item=>[item.fileId,item])).values()].filter(item=>!(Array.isArray(record?.storageDeletedFileIds)&&record.storageDeletedFileIds.includes(item.fileId)));
+};
+function parseDescription(value){try{return typeof value==="string"?JSON.parse(value||"{}"):(value||{});}catch{return{};}}
+async function firestoreRecord(deps,env,collection,recordId){
+  const token=await deps.getFirestoreAdminAccessToken(env);
+  const raw=await deps.getFirestoreDocument(env,collection+"/"+id(recordId),token);
+  return raw?deps.firestoreDocumentToPlain(raw):null;
+}
+async function profileRole(deps,env,uid){
+  const [member,employee]=await Promise.all([
+    firestoreRecord(deps,env,"members",uid).catch(()=>null),
+    firestoreRecord(deps,env,"employees",uid).catch(()=>null)
+  ]);
+  const records=[member,employee].filter(Boolean);
+  const active=records.some(record=>[record.status,record.employmentStatus,record.registrationStatus].some(value=>["active","activated","registered"].includes(clean(value).toLowerCase())));
+  const roles=records.flatMap(record=>[record.role,record.institutionalDesignation,record.position,...(Array.isArray(record.roles)?record.roles:[])]).filter(Boolean).map(norm);
+  return {active,roles};
+}
+function signedDioEvidence(envelope,reviewerUid,authorizationDocumentId){
+  const signers=[...(Array.isArray(envelope?.signers)?envelope.signers:[]),...(Array.isArray(envelope?.recipients)?envelope.recipients:[])];
+  const signer=signers.find(item=>clean(item.uid||item.signerUid||item.userUid||item.recipientUid)===reviewerUid&&(
+    clean(item.status).toLowerCase()==="signed"||item.signedAt||item.completedAt
+  ));
+  const finalHash=clean(envelope?.completion?.finalHash||envelope?.finalHash||envelope?.gatewayFinalHash);
+  return Boolean(
+    signer&&clean(envelope?.documentId)===authorizationDocumentId&&
+    clean(envelope?.status).toLowerCase()==="completed"&&
+    /^[a-f0-9]{64}$/i.test(finalHash)&&
+    (signer.signedAt||signer.completedAt||envelope?.completedAt)
+  )?iso(signer.signedAt||signer.completedAt||envelope.completedAt):null;
+}
+export function classifyStorageDocument(record,{now=new Date(),hasVerifiedKeepCopy=false}={}){
+  const trial=isTrial(record);
+  if(financeOrApprovalLinked(record))return {allowed:false,reason:"Blocked: this document is linked to an approval, Finance or Procurement record."};
+  if(!trial&&meetingLinked(record))return {allowed:false,reason:"Blocked: real meeting and proceedings records are not deletable."};
+  if(governanceRecord(record)&&!hasVerifiedKeepCopy)return {allowed:false,reason:"Blocked: no independently verified duplicate copy will remain for this governance record."};
+  if(trial)return {allowed:true,reason:"Explicit TRIAL/test record; direct disposal is permitted after ownership and Drive checks."};
+  const sourceDate=recordDate(record),date= dateValue(sourceDate);
+  if(!date)return {allowed:false,reason:"Blocked: the document/proceedings date is missing, so the ten-year retention period cannot be verified."};
+  const retainUntil=plusTenYears(date);
+  if(!retainUntil||retainUntil>now)return {allowed:false,reason:"Blocked: the document is still within its ten-year retention period (retain until "+(retainUntil?.toISOString().slice(0,10)||"unknown")+")."};
+  return {allowed:true,reason:"Retention period elapsed; ED authorisation and a DIO-signed authorisation document are still required."};
+}
+export function findStorageDuplicates(items){
+  const groups=[],seen=new Set();
+  const byHash=new Map(),bySize=new Map();
+  for(const item of items){
+    if(item.provider!=="drive"||!item.fileId||!item.size)continue;
+    if(item.sha256){const key="sha256:"+item.sha256.toLowerCase();byHash.set(key,[...(byHash.get(key)||[]),item]);}
+    const key="size:"+item.size;bySize.set(key,[...(bySize.get(key)||[]),item]);
+  }
+  for(const [key,rows] of byHash)if(rows.length>1){groups.push({id:key,matchType:"SHA256",verified:true,size:rows[0].size,sha256:rows[0].sha256,items:rows.map(x=>({documentId:x.documentId,fileId:x.fileId,title:x.title}))});for(const row of rows)seen.add(row.documentId+":"+row.fileId);}
+  for(const [key,rows] of bySize)if(rows.length>1){const remaining=rows.filter(row=>!seen.has(row.documentId+":"+row.fileId));if(remaining.length>1)groups.push({id:key,matchType:"SIZE",verified:false,size:rows[0].size,items:remaining.map(x=>({documentId:x.documentId,fileId:x.fileId,title:x.title}))});}
+  return groups;
+}
+export function createDocumentsStorageManagerRouter(deps){
+  const json=(request,body,status=200)=>deps.json(body,status,deps.corsHeaders(request));
+  const featureEnabled=env=>String(env?.DOCUMENTS_STORAGE_MANAGER_ENABLED||"").toLowerCase()==="true";
+  async function driveMetadata(env,token,fileId){
+    return deps.driveFetch(env,token,"/drive/v3/files/"+encodeURIComponent(fileId)+"?fields=id,name,mimeType,size,createdTime,modifiedTime,trashed,description");
+  }
+  async function listItems(env,identity,documents){
+    const token=await deps.getDriveAccessToken(env),items=[];
+    for(const record of documents.filter(row=>clean(row.ownerUid)===clean(identity.uid))){
+      const ids=driveIds(record),deleted=Array.isArray(record.storageDeletedFileIds)?record.storageDeletedFileIds:[];
+      for(const entry of ids){
+        let metadata=null,description={},error="";
+        try{metadata=await driveMetadata(env,token,entry.fileId);description=parseDescription(metadata.description);}catch(e){error=e?.message||"Drive metadata could not be read.";}
+        const verified=Boolean(metadata&&clean(metadata.id)===entry.fileId&&metadata.trashed!==true&&description.irpaGovernance===true&&clean(description.documentId)===clean(record.documentId||record.id));
+        const size=bytes(metadata?.size||record[entry.key==="workbookFileId"?"workbookFileSize":"fileSize"]);
+        items.push({
+          key:clean(record.documentId||record.id)+":"+entry.fileId,documentId:clean(record.documentId||record.id),fileId:entry.fileId,
+          title:clean(record.title||record.fileName||metadata?.name||"Untitled document"),fileName:clean(metadata?.name||record.fileName||record.title),
+          size,createdAt:iso(metadata?.createdTime||record.createdAt||record.uploadedAt),documentDate:iso(recordDate(record)),
+          documentType:clean(record.documentType||record.type||"Document"),status:clean(record.status||"WORKING"),
+          archiveCategory:clean(record.archiveCategory),recordOrigin:clean(record.recordOrigin||"UNCLASSIFIED"),
+          provider:"drive",sha256:clean(description.sha256||record[entry.key==="workbookFileId"?"workbookSha256":"sha256"]),
+          verified,trashed:metadata?.trashed===true,available:Boolean(metadata&&!metadata.trashed),alreadyDeleted:deleted.includes(entry.fileId),
+          blockReason:verified?"":(metadata?.trashed?"Drive object is in Trash; this manager will not treat it as permanently deleted.":error||"Drive object does not match the registered IRPA document."),
+          isTrial:isTrial(record),ownerUid:clean(record.ownerUid)
+        });
+      }
+      const ref=record.storageReference||record.storageUri||record.storagePath;
+      const nonDrive=ref&&(typeof ref==="string"?!ref.startsWith("drive://"):ref.provider!=="drive");
+      if(nonDrive)items.push({
+        key:clean(record.documentId||record.id)+":non-drive",documentId:clean(record.documentId||record.id),fileId:"",title:clean(record.title||record.fileName||"Untitled document"),
+        fileName:clean(record.fileName||record.title),size:bytes(record.fileSize||record.size),createdAt:iso(record.createdAt||record.uploadedAt),
+        documentDate:iso(recordDate(record)),documentType:clean(record.documentType||record.type||"Document"),status:clean(record.status||"WORKING"),
+        archiveCategory:clean(record.archiveCategory),recordOrigin:clean(record.recordOrigin||"UNCLASSIFIED"),provider:typeof ref==="string"&&ref.startsWith("firestore-emergency://")?"firestore-emergency":"non-drive",
+        sha256:clean(record.sha256),verified:false,available:true,alreadyDeleted:false,isTrial:isTrial(record),ownerUid:clean(record.ownerUid),
+        blockReason:"This object is not stored as a Google Drive file; permanent Drive deletion cannot release its storage."
+      });
+    }
+    return items;
+  }
+  async function getWorkflowAuthorization(env,identity,workflowId,target){
+    const workflow=await firestoreRecord(deps,env,"workflowActions",workflowId);
+    if(!workflow||workflow.workflowType!=="Authorization"||workflow.module!=="Authorization & Approvals"||!["Approved","Completed"].includes(clean(workflow.status)))
+      return {ok:false,reason:"An approved Authorization & Approvals workflow is required."};
+    if(clean(workflow.requestedByUid)!==clean(identity.uid)||clean(workflow.sourceRecordType)!=="Document"||clean(workflow.sourceRecordId)!==clean(target.documentId)||clean(workflow.sourceRecordReference)!==clean(target.reference))
+      return {ok:false,reason:"The authorisation workflow must be requested by this document owner and linked to this exact document."};
+    if(clean(workflow.requestCategory)!=="Asset / Property")return {ok:false,reason:"The authorisation workflow must use the existing Asset / Property request category for records disposal."};
+    const [reviewer,approver]=await Promise.all([profileRole(deps,env,clean(workflow.reviewerUid)),profileRole(deps,env,clean(workflow.approverUid))]);
+    if(!reviewer.active||!reviewer.roles.some(role=>["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(role)))
+      return {ok:false,reason:"The assigned Director of Internal Oversight is not an active registered reviewer."};
+    if(!approver.active||!approver.roles.includes("executivedirector"))return {ok:false,reason:"The assigned Executive Director is not an active registered approver."};
+    const authDocumentId=id(workflow.supportingDocumentId||workflow.documentId);
+    if(!authDocumentId||authDocumentId===clean(target.documentId))return {ok:false,reason:"The workflow must link a separate DIO-signed authorisation document."};
+    const authDocument=await firestoreRecord(deps,env,"documents",authDocumentId);
+    const envelopeId=id(authDocument?.signatureEnvelopeId);
+    if(!authDocument||!envelopeId)return {ok:false,reason:"The DIO-signed authorisation document or its signature envelope is missing."};
+    const envelope=await firestoreRecord(deps,env,"signatureEnvelopes",envelopeId);
+    const signedAt=signedDioEvidence(envelope,clean(workflow.reviewerUid),authDocumentId);
+    const approvedAt=dateValue(workflow.approvedAt)||dateValue((workflow.history||[]).findLast?.(event=>event.status==="Approved"&&clean(event.actorUid)===clean(workflow.approverUid))?.at);
+    if(!signedAt||!approvedAt||new Date(signedAt)>=approvedAt)return {ok:false,reason:"The authorisation document must be cryptographically completed by the assigned DIO before the ED approval."};
+    const approvedEvent=(workflow.history||[]).some(event=>event.status==="Approved"&&clean(event.actorUid)===clean(workflow.approverUid));
+    if(!approvedEvent||clean(workflow.decisionRecord?.recordedByUid)!==clean(workflow.approverUid))return {ok:false,reason:"The Executive Director's approval event is not verifiable in the workflow audit history."};
+    return {ok:true,workflowId,authDocumentId,signatureEnvelopeId:envelopeId,dioSignedAt:signedAt,edApprovedAt:approvedAt.toISOString()};
+  }
+  async function validateItem(env,identity,selection,reason,authorizationWorkflowId,now=new Date()){
+    const documentId=id(selection?.documentId),fileId=id(selection?.fileId);
+    if(!documentId||!fileId)return {ok:false,reason:"A document ID and Drive file ID are required."};
+    const document=await deps.getDocument(env,identity,documentId);
+    if(!document)return {ok:false,reason:"The document register record was not found."};
+    if(clean(document.ownerUid)!==clean(identity.uid))return {ok:false,reason:"Only the authenticated owner may delete documents in their own profile."};
+    if(!clean(reason))return {ok:false,reason:"A disposal reason is required."};
+    const deleted=Array.isArray(document.storageDeletedFileIds)?document.storageDeletedFileIds:[];
+    if(deleted.includes(fileId))return {ok:false,reason:"This Drive file has already been permanently deleted."};
+    const item=(await listItems(env,identity,[document])).find(row=>row.fileId===fileId);
+    if(!item||!item.verified||item.trashed)return {ok:false,reason:item?.blockReason||"The Drive file could not be verified as the registered IRPA file."};
+    const protection=classifyStorageDocument(document,{now});
+    if(!protection.allowed)return {ok:false,reason:protection.reason};
+    let keep=null;
+    if(selection.keepDocumentId){
+      const keepDocument=await deps.getDocument(env,identity,id(selection.keepDocumentId));
+      if(!keepDocument||clean(keepDocument.ownerUid)!==clean(identity.uid))return {ok:false,reason:"The retained duplicate must also belong to the authenticated owner."};
+      const keepItem=(await listItems(env,identity,[keepDocument])).find(row=>row.fileId===id(selection.keepFileId));
+      if(!keepItem?.verified)return {ok:false,reason:"The retained duplicate file could not be verified."};
+      const [targetHash,keepHash]=await Promise.all([hashDriveFile(env,item),hashDriveFile(env,keepItem)]);
+      if(!targetHash||targetHash!==keepHash)return {ok:false,reason:"Same-size candidates are not duplicates: their verified SHA-256 hashes differ."};
+      keep={documentId:keepDocument.documentId||keepDocument.id,fileId:keepItem.fileId,sha256:keepHash};
+    }
+    if(governanceRecord(document)&&!keep)return {ok:false,reason:"A governance record can be disposed of only when a separate verified identical copy is retained."};
+    let authorization=null;
+    if(!isTrial(document)){
+      if(!authorizationWorkflowId)return {ok:false,reason:"Non-TRIAL documents require ED authorisation after the DIO has signed the authorisation document."};
+      authorization=await getWorkflowAuthorization(env,identity,authorizationWorkflowId,document);
+      if(!authorization.ok)return authorization;
+    }
+    return {ok:true,document,item,keep,authorization,trial:isTrial(document)};
+  }
+  async function hashDriveFile(env,item){
+    const token=await deps.getDriveAccessToken(env),fetchImpl=deps.fetch||fetch;
+    const response=await fetchImpl("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(item.fileId)+"?alt=media",{headers:{Authorization:"Bearer "+token}});
+    if(!response.ok)return "";
+    const buffer=await response.arrayBuffer(),hash=await crypto.subtle.digest("SHA-256",buffer);
+    return Array.from(new Uint8Array(hash)).map(value=>value.toString(16).padStart(2,"0")).join("");
+  }
+  async function list(request,env,identity){
+    const documents=await deps.listDocuments(env,identity),items=await listItems(env,identity,documents);
+    let quota=null;
+    try{const token=await deps.getDriveAccessToken(env),about=await deps.driveFetch(env,token,"/drive/v3/about?fields=storageQuota");const storage=about.storageQuota||{};quota={used:bytes(storage.usage),total:bytes(storage.limit),usedInDrive:bytes(storage.usageInDrive),available:storage.limit!==undefined};}catch{quota={used:null,total:null,usedInDrive:null,available:false};}
+    return json(request,{ok:true,items,driveQuota:quota,duplicateGroups:findStorageDuplicates(items),summary:{items:items.length,totalBytes:items.reduce((sum,item)=>sum+bytes(item.size),0),deletable:items.filter(item=>item.verified&&!item.blockReason&&!item.alreadyDeleted).length}});
+  }
+  return async function route(request,env,context){
+    const pathname=context?.pathname||new URL(request.url).pathname;
+    const method=context?.method||request.method;
+    if(!pathname.startsWith("/api/document-lifecycle/storage/"))return null;
+    const identity=context?.identity,claims=context?.claims;
+    if(!identity?.uid||!claims?.user_id)return json(request,{ok:false,error:"Authentication is required.",code:"AUTH_REQUIRED"},401);
+    if(pathname==="/api/document-lifecycle/storage/status"&&method==="GET")return json(request,{ok:true,enabled:featureEnabled(env)},200);
+    if(!featureEnabled(env))return json(request,{ok:false,error:"Documents Portal storage management is disabled.",code:"DOCUMENTS_STORAGE_MANAGER_DISABLED"},404);
+    if(pathname==="/api/document-lifecycle/storage/list"&&method==="POST")return list(request,env,identity);
+    if(pathname==="/api/document-lifecycle/storage/preview-delete"&&method==="POST"){
+      const body=await request.json().catch(()=>({})),reason=clean(body.reason),workflowId=id(body.authorizationWorkflowId);
+      const selections=Array.isArray(body.items)?body.items:[];
+      if(!selections.length)return json(request,{ok:false,error:"Select at least one Drive file."},400);
+      const validated=[];for(const selection of selections)validated.push(await validateItem(env,identity,selection,reason,workflowId));
+      const eligible=validated.filter(item=>item.ok),blocked=validated.filter(item=>!item.ok);
+      return json(request,{ok:true,eligible:eligible.map(item=>({documentId:item.document.documentId||item.document.id,fileId:item.item.fileId,size:item.item.size,title:item.item.title,sha256:item.item.sha256,trial:item.trial})),blocked:blocked.map((item,index)=>({selection:selections[validated.indexOf(item)],reason:item.reason})),count:eligible.length,totalBytes:eligible.reduce((sum,item)=>sum+bytes(item.item.size),0),cannotBeUndone:true});
+    }
+    if(pathname==="/api/document-lifecycle/storage/delete"&&method==="POST"){
+      const body=await request.json().catch(()=>({})),reason=clean(body.reason),workflowId=id(body.authorizationWorkflowId);
+      const selections=Array.isArray(body.items)?body.items:[];
+      if(!selections.length||!reason)return json(request,{ok:false,error:"Select at least one file and provide a disposal reason."},400);
+      const validated=[];for(const selection of selections)validated.push(await validateItem(env,identity,selection,reason,workflowId));
+      const blocked=validated.filter(item=>!item.ok);
+      if(blocked.length)return json(request,{ok:false,error:"One or more selected files are blocked; no deletion was started.",blocked:blocked.map(item=>({documentId:item.document?.documentId||item.document?.id||null,fileId:item.item?.fileId||null,reason:item.reason}))},409);
+      const token=await deps.getDriveAccessToken(env),fetchImpl=deps.fetch||fetch,results=[];
+      for(const entry of validated){
+        const {document,item,keep,authorization,trial}=entry,documentId=clean(document.documentId||document.id),fileId=item.fileId,at=new Date().toISOString();
+        const pendingPatch={storageDeletionAttemptStatus:"PENDING",storageDeletionAttemptAt:at,storageDeletionAttemptByUid:identity.uid,storageDeletionAttemptFileId:fileId,storageDeletionAttemptReason:reason,updatedAt:at};
+        await deps.commitDocumentAndAudit(env,documentId,pendingPatch,"STORAGE_DELETE_REQUESTED",{fileId,sizeBytes:item.size,sha256:item.sha256||null,reason,trial,authorizationWorkflowId:authorization?.workflowId||null,dioSignedAt:authorization?.dioSignedAt||null,edApprovedAt:authorization?.edApprovedAt||null,keepCopy:keep||null});
+        try{
+          const deleted=await fetchImpl("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?supportsAllDrives=true",{method:"DELETE",headers:{Authorization:"Bearer "+token}});
+          if(!deleted.ok)throw Object.assign(new Error("Google Drive permanent deletion failed with HTTP "+deleted.status+"."),{status:deleted.status});
+          const verify=await fetchImpl("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?supportsAllDrives=true&fields=id,trashed",{headers:{Authorization:"Bearer "+token}});
+          if(verify.status!==404){
+            const remaining=verify.ok?await verify.json().catch(()=>({})):null;
+            if(remaining?.trashed===true)throw new Error("Drive file is still in Trash; permanent deletion was not verified.");
+            throw new Error("Drive file remains accessible after files.delete; metadata was not tombstoned.");
+          }
+          const deletedAt=new Date().toISOString(),deletedIds=[...new Set([...(Array.isArray(document.storageDeletedFileIds)?document.storageDeletedFileIds:[]),fileId])];
+          const patch={storageDeletedFileIds:deletedIds,storageDeletionStatus:"DELETED",storageDeletionAttemptStatus:"SUCCEEDED",storageDeletionFileId:fileId,storageDeletionFileSizeBytes:item.size,storageDeletionSha256:item.sha256||null,storageDeletionReason:reason,storageDeletedByUid:identity.uid,storageDeletedAt:deletedAt,storageDeletionDriveVerified:true,updatedAt:deletedAt};
+          try{
+            await deps.commitDocumentAndAudit(env,documentId,patch,"STORAGE_FILE_PERMANENTLY_DELETED",{fileId,sizeBytes:item.size,sha256:item.sha256||null,reason,driveDeleteStatus:deleted.status,driveGetAfterDeleteStatus:verify.status,verifiedAbsentFromDriveAndTrash:true,trial,authorizationWorkflowId:authorization?.workflowId||null,dioSignedAt:authorization?.dioSignedAt||null,edApprovedAt:authorization?.edApprovedAt||null,keepCopy:keep||null});
+            results.push({documentId,fileId,deleted:true,sizeBytes:item.size,verifiedAbsentFromDriveAndTrash:true});
+          }catch(error){
+            if(typeof deps.recordLifecycleFailure==="function")await deps.recordLifecycleFailure(env,claims,documentId,"STORAGE_DELETE_METADATA_COMMIT",{fileId,driveDeleteSucceeded:true,driveGetAfterDeleteStatus:verify.status,error:error?.message||String(error)}).catch(()=>{});
+            results.push({documentId,fileId,deleted:true,metadataReconciled:false,sizeBytes:item.size,error:"Drive deletion succeeded, but metadata/audit reconciliation failed; the request audit remains for recovery."});
+          }
+        }catch(error){
+          const failedAt=new Date().toISOString();
+          await deps.commitDocumentAndAudit(env,documentId,{storageDeletionAttemptStatus:"FAILED",storageDeletionFailure:clean(error?.message||error),storageDeletionFailedAt:failedAt,updatedAt:failedAt},"STORAGE_DELETE_FAILED",{fileId,sizeBytes:item.size,sha256:item.sha256||null,reason,driveDeletionConfirmed:false,error:clean(error?.message||error)});
+          results.push({documentId,fileId,deleted:false,sizeBytes:item.size,error:clean(error?.message||error)});
+        }
+      }
+      return json(request,{ok:results.every(item=>item.deleted&&item.metadataReconciled!==false),results,deletedCount:results.filter(item=>item.deleted).length,freedBytes:results.filter(item=>item.deleted).reduce((sum,item)=>sum+bytes(item.sizeBytes),0)},200);
+    }
+    return json(request,{ok:false,error:"Storage management route not found."},404);
+  };
+}
