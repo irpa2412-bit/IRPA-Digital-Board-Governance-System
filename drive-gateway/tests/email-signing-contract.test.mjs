@@ -5,7 +5,7 @@ import {
   issueEmailSigningLink, inspectEmailSigningLink, createFreshSigningSession,
   canResendEmailSigningLink, reserveEmailSigningResend, rollbackEmailSigningResend,
   commitEmailSigningResend, updateEmailSignerContact, markEmailSignerSigned, maskEmailForConfirmation,
-  formatEmailLinkExpiryEAT, EMAIL_SIGNING_ALREADY_SIGNED, EMAIL_SIGNING_RESEND_STATUSES
+  formatEmailLinkExpiryEAT, EMAIL_SIGNING_ALREADY_SIGNED, EMAIL_SIGNING_RESEND_STATUSES, EMAIL_SIGNING_REBUILD_ENABLED
 } from "../src/emailSigning/index.mjs";
 import { inspectEmailSigningToken } from "../src/emailSigningLinks.mjs";
 import { resendAllUnsignedInvitations, resendInvitation, updateSignerContact, chainEvents } from "../src/signing.mjs";
@@ -13,6 +13,28 @@ import { sha256Hex } from "../src/util.mjs";
 
 const NOW = new Date("2026-11-20T17:00:00.000Z");
 const EXPIRY = "2026-11-27T17:00:00.000Z";
+
+test("new email-link envelopes select the existing reusable v2 pathway without changing signer semantics",()=>{
+  assert.equal(EMAIL_SIGNING_REBUILD_ENABLED,true);
+  const signing=fs.readFileSync(new URL("../src/signing.mjs",import.meta.url),"utf8");
+  const gateway=fs.readFileSync(new URL("../src/index.js",import.meta.url),"utf8");
+  const page=fs.readFileSync(new URL("../../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
+  const app=fs.readFileSync(new URL("../../src/App.jsx",import.meta.url),"utf8");
+  const platform=fs.readFileSync(new URL("../../src/pages/SignaturePlatform.jsx",import.meta.url),"utf8");
+  assert.match(signing,/emailSigningModule=EMAIL_SIGNING_REBUILD_ENABLED\?\\"v2\\":\\"legacy\\"/);
+  assert.match(signing,/if\(uid&&seenUids\.has\(uid\)\)throw new HttpError\(400,"Duplicate signer UID\."/);
+  assert.match(signing,/\/\?emailSignToken=/,"external signer invitation links retain the emailSignToken route");
+  assert.match(gateway,/emailRouteUrl\.pathname==="\/api\/sign\/email\/open"/);
+  assert.match(gateway,/emailRouteUrl\.pathname==="\/api\/sign\/email\/session"/);
+  assert.match(gateway,/emailRouteUrl\.pathname==="\/api\/sign\/email\/pdf"/);
+  assert.match(page,/\/api\/sign\/email\/open/);
+  assert.match(page,/\/api\/sign\/email\/pdf/);
+  assert.match(page,/\/api\/sign\/email\/session/);
+  assert.match(app,/params\.get\("emailSignToken"\)/);
+  assert.match(platform,/window\.location\.assign\("\/?gatewayToken="/,"owner-first Gateway sessions remain distinct from external email-link invitations");
+});
+
+
 
 async function fixture() {
   const issued = await issueEmailSigningLink({
