@@ -64,7 +64,7 @@ test("token, IP and envelope mutations use hashes and compare-and-set",()=>{
   assert.match(signing,/\["issued","opened","expired"\]\.includes\(signer\.emailLinkStatus\)/);
   assert.match(signing,/emailLinkStatus="revoked"/);
   assert.match(signing,/assignmentStatus:"Pending"/);
-  assert.match(page,/window\.confirm\("Revoke the email signing link for /);
+  assert.match(page,/window\.confirm\("Revoke this signing request\?/);\n  assert.match(portal,/window\.confirm\("Revoke the email signing link for /);
   assert.doesNotMatch(signing,/logger\.(?:info|debug|error)\([^\n]*token\b/i);
 });
 
