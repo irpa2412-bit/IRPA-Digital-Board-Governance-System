@@ -16,7 +16,7 @@ test("owner portal deletion is an authenticated, original-owner-only Gateway ope
   assert.match(route, /authenticateFirebaseRequest\(request, env\)/);
   assert.match(route, /getFirestoreDocument\(env,"signatureEnvelopes\/" \+ envelopeId,token\)/);
   assert.match(route, /getFirestoreDocument\(env,"envelopes\/" \+ envelopeId,token\)/);
-  assert.match(route, /String\(envelope\.ownerUid \|\| envelope\.senderUid \|\| ""\) !== uid/);
+  assert.match(route, /ownerRecords\.some\(record=>String\(record\.ownerUid \|\| record\.senderUid \|\| ""\) !== uid\)/);
   assert.doesNotMatch(route, /isAdmin|adminProfile|participantUids/);
 });
 
