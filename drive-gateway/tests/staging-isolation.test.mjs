@@ -31,16 +31,17 @@ test("Wrangler staging project and application URLs are isolated from production
   assert.match(staging, /IRPA_PRODUCTION_CUTOVER = "false"/);
 });
 
-test("staging workflow enforces the approved Firebase project, app origin, scoped credentials, and dedicated KV namespace", () => {
+test("retired staging Gateway workflow is inert and cannot run deployment or data mutations", () => {
   const workflow = readFileSync(new URL("../../.github/workflows/staging-gateway-e2e.yml", import.meta.url), "utf8");
-  const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
-  const stagingKv = toml.split("[[env.staging.kv_namespaces]]")[1] || "";
-  assert.ok(stagingKv.includes('id = "5ea76010553049a2b98c8493c37fbbc4"'));
-  assert.ok(workflow.includes('test "$PROJECT" = "irpa-dbg-staging-a73ec"'));
-  assert.ok(workflow.includes('test "$APP_URL" = "https://irpa-dbg-staging-a73ec.web.app"'));
-  assert.ok(workflow.includes('test "$id" = "5ea76010553049a2b98c8493c37fbbc4"'));
-  assert.ok(workflow.includes("secrets.STAGING_CLOUDFLARE_API_TOKEN"));
-  assert.ok(workflow.includes("secrets.STAGING_CLOUDFLARE_ACCOUNT_ID"));
-  assert.ok(!workflow.includes("secrets.CLOUDFLARE_API_TOKEN"));
-  assert.ok(!workflow.includes("secrets.CLOUDFLARE_ACCOUNT_ID"));
+  const lines = workflow.split(String.fromCharCode(10));
+  const jobsStart = lines.indexOf("jobs:");
+  const jobLines = lines.slice(jobsStart + 1);
+  const jobStarts = jobLines.map((line,index)=>/^  [a-z0-9-]+:$/.test(line)?index:-1).filter(index=>index>=0);
+  const blocks = jobStarts.map((start,index)=>jobLines.slice(start,jobStarts[index+1]??jobLines.length));
+  assert.equal(blocks.length, 9, "all retired staging jobs remain explicitly represented");
+  assert.ok(blocks.every(block=>block.some(line=>line.trim()==="if: false")), "every staging job must remain disabled");
+  assert.ok(blocks.every(block=>block.some(line=>line.trim()==='- run: echo "Retired staging workflow; no staging action is executed."')), "every disabled job must remain an inert stub");
+  assert.ok(workflow.includes("workflow_dispatch:"), "the retired workflow remains discoverable for audit");
+  assert.doesNotMatch(workflow, /secrets\.|wrangler deploy|firebase deploy|rules_api_request|\bcurl\b|uses:/i);
+  assert.ok(workflow.includes("Retired staging workflow; no staging action is executed."));
 });
