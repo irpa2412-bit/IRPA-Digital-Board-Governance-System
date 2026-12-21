@@ -111,6 +111,35 @@ function makeDeps(state){
 }
 const env={DOCUMENT_ISSUANCE_MODULE_ENABLED:"true",DOCUMENT_GOVERNANCE_ENFORCED:"false"};
 function req(path,body){return new Request("https://example.test"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)})}
+function governanceBinding(initial={}){
+ const values=new Map(Object.entries(initial));
+ return {
+  idFromName:name=>name,
+  get:()=>({fetch:async(_url,init={})=>{
+   const body=JSON.parse(init.body||"{}"),key=body.key;
+   if(body.op==="get")return new Response(JSON.stringify({value:values.get(key)||null}),{status:200,headers:{"content-type":"application/json"}});
+   if(body.op==="create"){if(values.has(key))return new Response(JSON.stringify({error:"exists"}),{status:409});values.set(key,body.value);return new Response(JSON.stringify({value:body.value}),{status:200});}
+   if(body.op==="update"){const next={...(values.get(key)||{}),...(body.value||{})};values.set(key,next);return new Response(JSON.stringify({value:next}),{status:200});}
+   if(body.op==="delete"){values.delete(key);return new Response(JSON.stringify({deleted:true}),{status:200});}
+   if(body.op==="list")return new Response(JSON.stringify({items:[...values.entries()].filter(([k])=>k.startsWith(body.prefix||"")).map(([key,value])=>({key,value}))}),{status:200});
+   return new Response(JSON.stringify({ok:true}),{status:200});
+  }}),
+  values
+ };
+}
+function storageEnv(requests={}){
+ return {...env,PROFILE_STORAGE_MANAGEMENT_ENABLED:"true",ESIGN_DO:governanceBinding(requests)};
+}
+async function storageDocument(overrides={}){
+ const hash=await sha256(new TextEncoder().encode("test"));
+ return {documentId:"DOC-TRIAL-1",reference:"IRPA-TEST-001",title:"Test personal upload",documentType:"OTHER",
+  ownerUid:"profile-owner-1",uploadedByUid:"profile-owner-1",fileId:"drive-1",fileName:"trial.pdf",fileSize:4,
+  sha256:hash,archiveCategory:"Administrative Documents",status:"WORKING",recordOrigin:"TRIAL",fixture:true,
+  createdAt:"2026-01-01T00:00:00.000Z",...overrides};
+}
+function putDocument(state,document){
+ state.docs[document.documentId]={fields:{},plain:{...document}};
+}
 
 test("delegated initiators cannot issue INVOICE before approval and cannot issue Cash Receipt at all",async()=>{
  for(const [type,expectedStatus,expectedCode] of [["INVOICE",409,"DOCUMENT_REQUEST_APPROVAL_REQUIRED"],["CASH_RECEIPT",403,"CASH_RECEIPT_DIRECTORATE_REQUIRED"]]){
@@ -892,4 +921,167 @@ test("non-ED authority cannot create DOC-*-CANARY-* lifecycle upload fixtures",a
  const response=await router(req("/api/document-lifecycle/upload",{canaryDocumentId:"DOC-STAMP-CANARY-TEST-DOCX",fileName:"ZZ-STAMP-CANARY-TEST.docx",contentType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document",base64:btoa("docx-fixture"),title:"Stamp canary DOCX",documentType:"Administrative",archiveCategory:"Administrative Documents",classification:"Internal"}),env);
  assert.equal(response.status,403);
  assert.deepEqual(state.writes,[]);
+});
+
+test("profile storage feature remains disabled unless the explicit flag is enabled",async()=>{
+ const state={docs:{},writes:[],deletedFiles:[],profileOwner:true};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/storage/overview",{}),env);
+ assert.equal(response.status,404);
+ assert.equal((await response.json()).code,"PROFILE_STORAGE_MANAGEMENT_DISABLED");
+ assert.equal(state.deletedFiles.length,0);
+});
+
+test("profile owner permanently deletes multiple TRIAL uploads, verifies absence from Drive and Trash, audits and refreshes quota",async()=>{
+ const first=await storageDocument({documentId:"DOC-TRIAL-1",fileId:"drive-1"});
+ const second=await storageDocument({documentId:"DOC-TRIAL-2",fileId:"drive-2",fileName:"trial-two.pdf"});
+ const state={docs:{},writes:[],deletedFiles:[],profileOwner:true,
+  quota:{storageQuota:{usage:"100",usageInDrive:"100",usageInDriveTrash:"0",limit:"1000"}}};
+ putDocument(state,first);putDocument(state,second);
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/storage/delete",{reason:"Approved TRIAL fixture cleanup",
+  items:[{documentId:first.documentId,fileId:first.fileId},{documentId:second.documentId,fileId:second.fileId}]}),storageEnv());
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(result.complete,true);
+ assert.equal(result.results.length,2);
+ assert.ok(result.results.every(item=>item.deleted&&item.verifiedNotInTrash));
+ assert.deepEqual(new Set(state.deletedFiles),new Set(["drive-1","drive-2"]));
+ assert.equal(state.docs[first.documentId].plain.fileId,null);
+ assert.equal(state.docs[second.documentId].plain.fileId,null);
+ assert.equal(result.quota.usedBytes,92);
+ assert.ok(state.writes.some(write=>write.path==="audit/"+first.documentId&&write.fields.action==="PROFILE_STORAGE_FILE_DELETED"));
+ assert.ok(state.writes.some(write=>write.path==="audit/"+second.documentId&&write.fields.action==="PROFILE_STORAGE_FILE_DELETED"));
+ assert.ok(state.driveFiles["drive-1"].exists===false&&state.driveFiles["drive-2"].exists===false);
+});
+
+test("profile storage refuses another user's Drive document",async()=>{
+ const document=await storageDocument({ownerUid:"other-user",uploadedByUid:"other-user"});
+ const state={docs:{},writes:[],deletedFiles:[],profileOwner:true};
+ putDocument(state,document);
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/storage/delete",{reason:"test",items:[{documentId:document.documentId,fileId:document.fileId}]}),storageEnv());
+ assert.equal(response.status,409);
+ assert.equal((await response.json()).code,"PROFILE_STORAGE_DELETE_BLOCKED");
+ assert.equal(state.deletedFiles.length,0);
+ assert.equal(state.docs[document.documentId].plain.fileId,"drive-1");
+});
+
+test("profile storage blocks real meetings, ten-year retention, finance/approval links and the only governance copy",async()=>{
+ const cases=[
+  ["meeting",{recordOrigin:"PRODUCTION",fixture:false,meetingId:"meeting-1",createdAt:"2010-01-01T00:00:00.000Z"},"Real meeting records are protected."],
+  ["retention",{recordOrigin:"PRODUCTION",fixture:false,createdAt:"2020-01-01T00:00:00.000Z"},"ten-year retention"],
+  ["finance",{recordOrigin:"PRODUCTION",fixture:false,createdAt:"2010-01-01T00:00:00.000Z",archiveCategory:"Finance Documents"},"approval, finance"],
+  ["approval",{recordOrigin:"PRODUCTION",fixture:false,createdAt:"2010-01-01T00:00:00.000Z",approvalRequestId:"approval-1"},"approval, finance"],
+  ["governance",{recordOrigin:"PRODUCTION",fixture:false,createdAt:"2010-01-01T00:00:00.000Z",archiveCategory:"Governance Documents",documentType:"BOARD_RESOLUTION"},"only verified copy"]
+ ];
+ for(const [name,overrides,expected] of cases){
+  const document=await storageDocument({documentId:"DOC-"+name,fileId:"drive-"+name,...overrides});
+  const state={docs:{},writes:[],deletedFiles:[],profileOwner:true};putDocument(state,document);
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const response=await router(req("/api/document-lifecycle/storage/overview",{}),storageEnv());
+  assert.equal(response.status,200,name);
+  const result=await response.json();
+  assert.equal(result.items.length,1,name);
+  assert.match(result.items[0].blockedReason,new RegExp(expected,"i"),name);
+  assert.equal(result.items[0].canDelete,false,name);
+ }
+});
+
+test("profile storage lists firestore-emergency references as non-Drive and blocks deletion",async()=>{
+ const document=await storageDocument({fileId:"firestore-emergency://documents/emergency-1"});
+ const state={docs:{},writes:[],deletedFiles:[],profileOwner:true};putDocument(state,document);
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/storage/overview",{}),storageEnv());
+ assert.equal(response.status,200);
+ const item=(await response.json()).items[0];
+ assert.equal(item.storageProvider,"FIRESTORE_EMERGENCY");
+ assert.match(item.blockedReason,/not a Google Drive file/i);
+ assert.equal(item.canDelete,false);
+});
+
+test("profile storage duplicate cleanup keeps one exact SHA-256 copy",async()=>{
+ const first=await storageDocument({documentId:"DOC-DUP-1",fileId:"drive-dup-1"});
+ const second=await storageDocument({documentId:"DOC-DUP-2",fileId:"drive-dup-2",fileName:"copy.pdf"});
+ const state={docs:{},writes:[],deletedFiles:[],profileOwner:true};putDocument(state,first);putDocument(state,second);
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const overview=await router(req("/api/document-lifecycle/storage/overview",{}),storageEnv());
+ const items=(await overview.json()).items;
+ assert.equal(items.length,2);
+ assert.ok(items.every(item=>item.duplicateKind==="SHA256"));
+ const response=await router(req("/api/document-lifecycle/storage/delete",{reason:"Remove verified duplicate",
+  items:[{documentId:first.documentId,fileId:first.fileId,keepFileId:second.fileId}]}),storageEnv());
+ assert.equal(response.status,200);
+ const result=await response.json();
+ assert.equal(result.results[0].deleted,true);
+ assert.deepEqual(state.deletedFiles,["drive-dup-1"]);
+ assert.equal(state.docs[second.documentId].plain.fileId,"drive-dup-2");
+});
+
+test("Drive permanent-delete failure leaves the document file reference intact and records failure",async()=>{
+ const document=await storageDocument();
+ const state={docs:{},writes:[],deletedFiles:[],profileOwner:true,failDelete:true};putDocument(state,document);
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const response=await router(req("/api/document-lifecycle/storage/delete",{reason:"Trial cleanup",
+  items:[{documentId:document.documentId,fileId:document.fileId}]}),storageEnv());
+ assert.equal(response.status,207);
+ const result=await response.json();
+ assert.equal(result.complete,false);
+ assert.equal(result.results[0].deleted,false);
+ assert.equal(state.docs[document.documentId].plain.fileId,"drive-1");
+ assert.equal(state.docs[document.documentId].plain.storageDeletionStatus,"DELETE_FAILED");
+ assert.ok(state.writes.some(write=>write.path==="audit/"+document.documentId&&write.fields.action==="PROFILE_STORAGE_DELETE_FAILED"));
+});
+
+test("non-TRIAL deletion requires ED approval plus a cryptographically verified active DIO signature",async()=>{
+ const document=await storageDocument({recordOrigin:"PRODUCTION",fixture:false,createdAt:"2010-01-01T00:00:00.000Z"});
+ const hash=await sha256(new TextEncoder().encode("test"));
+ const requestId="storage-request-1",reason="Remove obsolete personal duplicate after retention review";
+ const approval={id:requestId,type:"PROFILE_STORAGE_DELETION_AUTHORIZATION",status:"APPROVED",
+  requesterUid:"profile-owner-1",assigneeUid:"ed-1",assigneeRole:"Executive Director",decisionByUid:"ed-1",
+  details:{documentId:document.documentId,fileId:document.fileId,fileName:document.fileName,sizeBytes:4,sha256:hash,reason,recordOrigin:"PRODUCTION"},
+  audit:[{action:"APPROVED",actorUid:"ed-1"}]};
+ const requestKey="documentGovernanceRequests/"+requestId;
+ const state={docs:{},writes:[],deletedFiles:[],profileOwner:true,downloadBytes:new TextEncoder().encode("test"),
+  profiles:{
+   "ed-1":{status:"Active",role:"Executive Director"},
+   "dio-1":{status:"Active",role:"Director of Internal Oversight"}
+  },
+  envelopes:{"firebase-envelope-1":{gatewayEnvelopeId:"gateway-envelope-1"}},
+  verifyCanonicalSignatureEnvelope:async()=>({ok:true,lastSignedByUid:"dio-1",envelope:{
+   externalReference:"firebase-envelope-1",documentId:"LIFE-STORAGE-AUTH-test",status:"Completed",
+   signers:[{uid:"dio-1",status:"Signed"}]
+  }})
+ };
+ putDocument(state,document);
+ const binding=governanceBinding({[requestKey]:approval});
+ const testEnv={...storageEnv(),ESIGN_DO:binding};
+ const router=createDocumentLifecycleRouter(makeDeps(state));
+ const link=await router(req("/api/document-lifecycle/storage/link-request",{requestId,documentId:document.documentId,fileId:document.fileId,reason}),testEnv);
+ assert.equal(link.status,200);
+ const pdfBytes=new TextEncoder().encode("%PDF-1.7\nDIO authorisation");
+ const uploaded=await router(req("/api/document-lifecycle/storage/authorization-upload",{
+  requestId,documentId:document.documentId,fileId:document.fileId,reason,fileName:"DIO-authorisation.pdf",
+  contentType:"application/pdf",base64:Buffer.from(pdfBytes).toString("base64")
+ }),testEnv);
+ assert.equal(uploaded.status,201);
+ const uploadResult=await uploaded.json();
+ const authId=uploadResult.authorizationDocumentId;
+ assert.ok(authId);
+ const authDoc=state.docs[authId].plain;
+ authDoc.status="SIGNED";authDoc.signatureStatus="COMPLETED";authDoc.signatureAssurance="CRYPTOGRAPHICALLY_VERIFIED";
+ authDoc.signatureEnvelopeId="firebase-envelope-1";authDoc.signedByUid="dio-1";
+ state.verifyCanonicalSignatureEnvelope=async()=>({ok:true,lastSignedByUid:"dio-1",envelope:{
+  externalReference:"firebase-envelope-1",documentId:authId,status:"Completed",signers:[{uid:"dio-1",status:"Signed"}]
+ }});
+ const overview=await router(req("/api/document-lifecycle/storage/overview",{}),testEnv);
+ const item=(await overview.json()).items[0];
+ assert.equal(item.authorizationReady,true);
+ assert.equal(item.canDelete,true);
+ const deleted=await router(req("/api/document-lifecycle/storage/delete",{reason,items:[{documentId:document.documentId,fileId:document.fileId,authorizationDocumentId:authId}]}),testEnv);
+ assert.equal(deleted.status,200);
+ const deletion=await deleted.json();
+ assert.equal(deletion.results[0].deleted,true);
+ assert.equal(deletion.results[0].verifiedNotInTrash,true);
+ assert.equal(state.docs[document.documentId].plain.fileId,null);
 });
