@@ -145,7 +145,9 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [externalAssigneeEmail,setExternalAssigneeEmail]=useState("");
  const [externalDeliveryNote,setExternalDeliveryNote]=useState("");
  const [externalClosingDate,setExternalClosingDate]=useState(()=>new Date(Date.now()+14*86400000).toISOString().slice(0,10));
- const [externalDelivery,setExternalDelivery]=useState(null);\n const [externalShareUrl,setExternalShareUrl]=useState("");\n const [externalWhatsappUrl,setExternalWhatsappUrl]=useState("");
+ const [externalDelivery,setExternalDelivery]=useState(null);
+ const [externalShareUrl,setExternalShareUrl]=useState("");
+ const [externalWhatsappUrl,setExternalWhatsappUrl]=useState("");
  const [externalDeliveries,setExternalDeliveries]=useState([]);
  const [pendingExternalAuthorisations,setPendingExternalAuthorisations]=useState([]);
  const [externalDeliveryBusy,setExternalDeliveryBusy]=useState(false);
