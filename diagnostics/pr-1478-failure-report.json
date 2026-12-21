@@ -9,7 +9,7 @@
     {
       "name": "test:meeting-category",
       "status": 1,
-      "seconds": 0.3,
+      "seconds": 0.4,
       "failures": [
         {
           "suite": "test:meeting-category",
@@ -299,7 +299,7 @@
     {
       "name": "test:security-rules",
       "status": 1,
-      "seconds": 1.2,
+      "seconds": 1.3,
       "failures": [
         {
           "suite": "test:security-rules",
@@ -1392,7 +1392,7 @@
     {
       "name": "test:communication-media",
       "status": 0,
-      "seconds": 0.8,
+      "seconds": 0.9,
       "failures": []
     },
     {
@@ -1428,13 +1428,13 @@
     {
       "name": "test:email-service-auth",
       "status": 0,
-      "seconds": 1.4,
+      "seconds": 1.5,
       "failures": []
     },
     {
       "name": "test:org-structure-authority",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.3,
       "failures": []
     },
     {
@@ -1476,7 +1476,7 @@
     {
       "name": "test:signature-coordinate-system",
       "status": 0,
-      "seconds": 1,
+      "seconds": 1.1,
       "failures": []
     },
     {
@@ -1504,7 +1504,7 @@
     {
       "name": "test:protected-portals",
       "status": 0,
-      "seconds": 2.4,
+      "seconds": 2.6,
       "failures": []
     },
     {
@@ -1534,7 +1534,7 @@
     {
       "name": "test:gis-portal",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.3,
       "failures": []
     },
     {
@@ -1546,7 +1546,7 @@
     {
       "name": "test:role-separation",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.3,
       "failures": []
     },
     {
@@ -1606,13 +1606,13 @@
     {
       "name": "test:document-governance-authority",
       "status": 0,
-      "seconds": 0.5,
+      "seconds": 0.6,
       "failures": []
     },
     {
       "name": "drive-gateway:test (complete Gateway suite)",
       "status": 0,
-      "seconds": 16.3,
+      "seconds": 17.6,
       "failures": []
     }
   ],

@@ -1,8 +1,8 @@
 # PR #1478 consolidated diagnostic report
 
 - Branch: `chore/retire-staging-assertions-20261221`
-- Commit: 5d66bf98fe7eeaa5dbaeb5f0f3460c4c947a8914
-- Generated: 2026-12-21T13:09:09.790Z
+- Commit: a094647b8d7f79caf25086458e9547d442e90a8a
+- Generated: 2026-12-21T13:10:27.483Z
 - Suites attempted: 48
 - Suites passed: 44
 - Suites failed: 4
@@ -165,10 +165,10 @@
 | Suite | Result | Seconds | Reported failures |
 |---|---:|---:|---:|
 | test:pcu-engine | PASS | 0.2 | 0 |
-| test:meeting-category | FAIL | 0.3 | 24 |
+| test:meeting-category | FAIL | 0.4 | 24 |
 | test:administrative-personnel-archive | PASS | 0.2 | 0 |
 | test:finance-policy | FAIL | 0.3 | 6 |
-| test:security-rules | FAIL | 1.2 | 116 |
+| test:security-rules | FAIL | 1.3 | 116 |
 | test:fundraising-registry | PASS | 0.2 | 0 |
 | test:portal-navigation | PASS | 0.2 | 0 |
 | test:ed-system-wide-supervision | PASS | 0.2 | 0 |
@@ -176,31 +176,31 @@
 | test:meeting-entry-policy | PASS | 0.2 | 0 |
 | test:meeting-invitation-resend | PASS | 0.2 | 0 |
 | test:meeting-quorum | PASS | 0.2 | 0 |
-| test:communication-media | PASS | 0.8 | 0 |
+| test:communication-media | PASS | 0.9 | 0 |
 | test:meta-oauth | PASS | 0.2 | 0 |
 | test:pdf-page-rendering | PASS | 0.2 | 0 |
 | test:social-studio | PASS | 0.2 | 0 |
 | test:no-billing-deps | PASS | 0.2 | 0 |
 | test:workflow-deployment-policy | PASS | 0.2 | 0 |
-| test:email-service-auth | PASS | 1.4 | 0 |
-| test:org-structure-authority | PASS | 0.2 | 0 |
+| test:email-service-auth | PASS | 1.5 | 0 |
+| test:org-structure-authority | PASS | 0.3 | 0 |
 | test:policies-strategic-plan-portal | PASS | 0.2 | 0 |
 | test:org-structure-portal-alignment | PASS | 0.2 | 0 |
 | test:signature-authority-matrix | PASS | 0.2 | 0 |
 | test:job-description-intranet | PASS | 0.2 | 0 |
 | test:signature-firestore-diagnostics | PASS | 0.2 | 0 |
 | test:controlled-upload-auth | PASS | 0.2 | 0 |
-| test:signature-coordinate-system | PASS | 1 | 0 |
+| test:signature-coordinate-system | PASS | 1.1 | 0 |
 | test:signature-coordinate-browser | FAIL | 2.1 | 1 |
 | test:signature-field-assignment | PASS | 0.3 | 0 |
-| test:protected-portals | PASS | 2.4 | 0 |
+| test:protected-portals | PASS | 2.6 | 0 |
 | test:organisational-relationships | PASS | 0.2 | 0 |
 | test:working-relationship-portal-integration | PASS | 0.2 | 0 |
 | test:signature-self-test | PASS | 0.2 | 0 |
 | test:global-workspace-search | PASS | 0.2 | 0 |
-| test:gis-portal | PASS | 0.2 | 0 |
+| test:gis-portal | PASS | 0.3 | 0 |
 | test:spreadsheet-interop | PASS | 0.2 | 0 |
-| test:role-separation | PASS | 0.2 | 0 |
+| test:role-separation | PASS | 0.3 | 0 |
 | test:irpa-documents | PASS | 0.2 | 0 |
 | test:inboxes | PASS | 0.2 | 0 |
 | test:irpa-document-release | PASS | 0.3 | 0 |
@@ -210,7 +210,7 @@
 | test:authorization-approvals-pane-sizing | PASS | 0.2 | 0 |
 | test:organizational-authorisation | PASS | 0.2 | 0 |
 | test:security-violation-baseline | PASS | 0.2 | 0 |
-| test:document-governance-authority | PASS | 0.5 | 0 |
-| drive-gateway:test (complete Gateway suite) | PASS | 16.3 | 0 |
+| test:document-governance-authority | PASS | 0.6 | 0 |
+| drive-gateway:test (complete Gateway suite) | PASS | 17.6 | 0 |
 
 A PASS is recorded only when the command returned exit code 0. The runner executes each discovered `test:*` script independently so one failure does not suppress later suites. It also runs the complete Gateway package test script. It does not change workflow protection or isolation rules.
