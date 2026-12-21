@@ -46,14 +46,31 @@ test("persistent Web build footer uses the static principles file on both hosts"
  assert.ok(index.includes('id="irpa-principles-footer-link" href="/principles.html"'));
  assert.ok(!index.includes('href="/principles"'));
 });
+function contrastRatio(foreground,background){
+ const luminance=value=>{
+  const channels=value.match(/[0-9a-f]{2}/gi).map(channel=>parseInt(channel,16)/255).map(channel=>channel<=0.04045?channel/12.92:((channel+0.055)/1.055)**2);
+  return 0.2126*channels[0]+0.7152*channels[1]+0.0722*channels[2];
+ };
+ const values=[luminance(foreground),luminance(background)].sort((a,b)=>b-a);
+ return (values[0]+0.05)/(values[1]+0.05);
+}
 test("public page is keyboard navigable, print-ready and makes no network requests",()=>{
  assert.ok(page.includes(":focus-visible"));
  assert.ok(page.includes("@media print"));
  assert.doesNotMatch(page,/(?:src|href)\s*=\s*["']https?:\/\//i);
  assert.doesNotMatch(page,/\b(?:fetch|XMLHttpRequest|WebSocket)\s*\(/);
  for(const match of page.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)){
-  assert.ok(Number(match[1])>=12,\`Principles text size below 12px: ${match[1]}px\`);
+  assert.ok(Number(match[1])>=12,"Principles text size below 12px: "+match[1]+"px");
  }
+});
+test("light and dark text states meet the 4.5:1 contrast floor",()=>{
+ const pairs=[
+  ["#18382b","#ffffff"],["#52695f","#ffffff"],["#176b46","#ffffff"],["#ffffff","#176b46"],
+  ["#5e4818","#fff7df"],["#4d3b17","#fff5d9"],["#eef7f2","#10271e"],
+  ["#c0d1c9","#10271e"],["#f0f7f3","#193a2c"],["#d0ded7","#10271e"],
+  ["#fff0c5","#3a3018"],["#071713","#8ed0a8"],["#071713","#e3b64d"]
+ ];
+ for(const [foreground,background] of pairs)assert.ok(contrastRatio(foreground,background)>=4.5,foreground+" on "+background+" contrast below 4.5:1");
 });
 test("Kiswahili is an explicit untranslated placeholder and dark mode is readable",()=>{
  assert.ok(page.includes("Kiswahili translation is not yet available. The approved English text remains displayed."));
