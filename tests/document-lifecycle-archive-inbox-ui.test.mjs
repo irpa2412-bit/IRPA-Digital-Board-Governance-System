@@ -35,3 +35,12 @@ test("Documents Storage Manager is read-only while recovery-safe deletion is rep
  assert.match(manager,/Deletion controls/);
  assert.doesNotMatch(manager,/deleteDocumentsStorageItems|previewDocumentsStorageDeletion|Permanently delete|Review selected deletion|type="checkbox"/);
 });
+
+
+test("Gateway blocks every remaining legacy deletion entry point before Drive mutation",async()=>{
+ const gateway=await readFile(new URL("../drive-gateway/src/index.js",import.meta.url),"utf8");
+ assert.match(gateway,/url\.pathname === "\/api\/delete"[\s\S]{0,350}DOCUMENT_DELETION_SUSPENDED/);
+ assert.doesNotMatch(gateway,/url\.pathname === "\/api\/delete"[\s\S]{0,350}deleteDriveFile\(request, env\)/);
+ assert.match(gateway,/url\.pathname === "\/api\/signature\/distribution\/delete-copy"[\s\S]{0,350}PERSONAL_COPY_DELETION_SUSPENDED/);
+ assert.doesNotMatch(gateway,/url\.pathname === "\/api\/signature\/distribution\/delete-copy"[\s\S]{0,350}deleteMySignatureCopy\(request, env\)/);
+});
