@@ -246,6 +246,10 @@ async function buildItems(deps, env, identity, helpers, driveToken) {
       staticBlockReason(doc,item,byHash.get(item.sha256)?.length||0);
     item.isTrial=trialRecord(doc);
     item.requiresAuthorization=!item.blockedReason&&!item.isTrial;
+    if(item.storageDeletionRequestId){
+      const requestRecord=await helpers.createCloudflareGovernanceStore(env).get("documentGovernanceRequests",item.storageDeletionRequestId).catch(()=>null);
+      item.storageDeletionRequestStatus=clean(requestRecord?.status)||"REQUEST_NOT_FOUND";
+    }
     item.canDeleteDirectly=!item.blockedReason&&item.isTrial;
     item.canDelete=item.canDeleteDirectly;
     item.authorizationReady=false;
@@ -288,6 +292,26 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
   if(path==="/api/document-lifecycle/storage/overview"&&method==="POST"){
     const [{items},quota]=await Promise.all([buildItems(deps,env,identity,helpers,driveToken),quotaOf(deps,env,driveToken)]);
     return deps.json({ok:true,items,quota,featureEnabled:true},200,deps.corsHeaders(request));
+  }
+  if(path==="/api/document-lifecycle/storage/link-request"&&method==="POST"){
+    const data=await request.json();
+    const requestId=clean(data.requestId),documentId=clean(data.documentId),fileId=clean(data.fileId),reason=clean(data.reason);
+    if(!requestId||!documentId||!fileId||!reason)return deps.json({ok:false,error:"Request, document, file and reason are required."},400,deps.corsHeaders(request));
+    const approval=await helpers.createCloudflareGovernanceStore(env).get("documentGovernanceRequests",requestId);
+    if(!approval||approval.type!==AUTH_TYPE||!["REQUESTED","ASSIGNED","APPROVED"].includes(approval.status)||
+      clean(approval.requesterUid)!==clean(identity.uid)||clean(approval.details?.documentId)!==documentId||
+      clean(approval.details?.fileId)!==fileId||clean(approval.details?.reason)!==reason)
+      return deps.json({ok:false,error:"The storage authorisation request does not match this profile document and file."},403,deps.corsHeaders(request));
+    const target=await helpers.getPlainDocument(deps,env,claims,documentId);
+    if(!target||clean(target.ownerUid)!==clean(identity.uid)||clean(target.uploadedByUid)!==clean(identity.uid)||
+      ![clean(target.fileId),clean(target.workbookFileId)].includes(fileId))
+      return deps.json({ok:false,error:"Only the registered owner may link a deletion request to their own upload."},403,deps.corsHeaders(request));
+    await helpers.commitDocumentAndAudit(deps,env,claims,documentId,{
+      storageDeletionRequestId:requestId,storageDeletionReason:reason,
+      storageDeletionAuthorizationStatus:approval.status==="APPROVED"?"ED_APPROVED":"PENDING_ED_APPROVAL",
+      updatedAt:new Date().toISOString()
+    },"PROFILE_STORAGE_AUTHORIZATION_REQUESTED",{requestId,fileId,reason,requestStatus:approval.status});
+    return deps.json({ok:true,requestId,status:approval.status},200,deps.corsHeaders(request));
   }
   if(path==="/api/document-lifecycle/storage/authorization-upload"&&method==="POST"){
     const data=await request.json();
