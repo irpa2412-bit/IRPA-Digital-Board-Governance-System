@@ -196,9 +196,11 @@ async function buildItems(deps, env, identity, helpers, driveToken) {
     if (clean(doc.documentType)===AUTH_TYPE) continue;
     for (const ref of refsOf(doc)) {
       let meta = null, missing = false;
-      try { meta = await driveMeta(deps,env,driveToken,ref.fileId); } catch { missing = true; }
+      const emergencyReference = ref.fileId.startsWith("firestore-emergency://");
+      if(!emergencyReference){try { meta = await driveMeta(deps,env,driveToken,ref.fileId); } catch { missing = true; }}
       const description = descriptionOf(meta?.description);
       items.push({
+        storageProvider: emergencyReference ? "FIRESTORE_EMERGENCY" : "GOOGLE_DRIVE",
         documentId: clean(doc.documentId), reference: clean(doc.reference), title: clean(doc.title||doc.fileName||doc.reference),
         documentType: clean(doc.documentType), archiveCategory: clean(doc.archiveCategory),
         status: clean(doc.status||doc.issuanceStatus), recordOrigin: clean(doc.recordOrigin||"PRODUCTION").toUpperCase(),
@@ -412,7 +414,7 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
       results.push({documentId:item.documentId,fileId:item.fileId,deleted:true,sizeBytes:item.sizeBytes,verifiedNotInTrash:true});
     }
     const [refreshed,quota]=await Promise.all([buildItems(deps,env,identity,helpers,driveToken),quotaOf(deps,env,driveToken)]);
-    return deps.json({ok:results.every(result=>result.deleted),results,quota,remainingItems:refreshed.items},
+    return deps.json({ok:true,complete:results.every(result=>result.deleted),results,quota,remainingItems:refreshed.items},
       results.every(result=>result.deleted)?200:207,deps.corsHeaders(request));
   }
   return deps.json({ok:false,error:"Unknown profile storage operation."},404,deps.corsHeaders(request));
