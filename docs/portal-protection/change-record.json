@@ -81,11 +81,11 @@
   },
   "activeAmendment": {
     "status": "open",
-    "operation": "shared-mailbox-signing-invitation-delivery",
+    "operation": "email-link-esignature-pathway-rebuild",
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner-authorised 24-hour repair of typed signer-address routing for envelope creation, parallel invitations, signer-specific resend and resend-all, SMTP delivery recording, privacy-safe audit email and per-signer delivery visibility.",
+    "reason": "Owner-authorised replacement of the broken Email-link E-signature route with the reusable email-link implementation already present in IRPA-DBGS. The release selects the existing v2 pathway for new email-link envelopes and preserves all existing signer-facing features and semantics; legacy envelopes remain on their recorded pathway.",
     "files": [
       "drive-gateway/src/index.js",
       "drive-gateway/src/invitationEmail.mjs",
@@ -97,23 +97,30 @@
       "tests/signature-workflow-policy.test.mjs",
       "scripts/portal-protection-check.mjs",
       "tests/portal-protection-policy.test.mjs",
-      "docs/portal-protection/repair-window.json"
+      "docs/portal-protection/repair-window.json",
+      "drive-gateway/src/emailSigning/",
+      "drive-gateway/src/emailSigningLinks.mjs",
+      "src/pages/EmailSigningReadOnlyPage.jsx",
+      ".github/workflows/email-signing-contract.yml",
+      "docs/portal-protection/change-record.json"
     ],
-    "expectedEffect": "The typed signer-row address, trimmed and lower-cased, is the sole recipient source. SMTP RCPT TO and the single-recipient To header are identical. Parallel mode sends independently to every signer position; resend and resend-all use each signer record's own address. Every invitation has a unique Message-ID, text and HTML parts, the IRPA Digital Signing From name and a position-specific subject. One best-effort audit email per final SMTP outcome records EAT time, envelope, position, Message-ID, creation/resend, reply category or stage code, and only the first three local-part characters plus full recipient domain. The per-signer panel displays Not sent, Sent, Accepted by the mail server with category/time, or Failed with stage code; no Delivered label.",
+    "expectedEffect": "New email-link envelopes use the existing reusable v2 invitation/session implementation. Invitation URLs remain envelope- and signer-bound; GET preview/PDF routes remain read-only; POST explicitly opens a signing session; successful SMTP acceptance rotates the invitation token atomically; failure preserves the prior usable token; forwarded invitations support independent active device sessions; signer fields, identity, signing order, PDF/stamp/hash/certificate/archive completion and delivery audit remain unchanged. Existing envelopes retain their stored emailSigningModule and are not rewritten.",
     "repairWindow": {
-      "openedAt": "2026-11-21T09:57:28Z",
-      "closesAt": "2026-11-22T09:57:28Z",
-      "durationHours": 24,
-      "rollbackCommit": "eb04405e4ec2d64e45d016b6ed3adbc2e8136fbd"
+      "openedAt": "2026-12-21T18:02:04.710Z",
+      "closesAt": "2026-12-24T18:02:04.710Z",
+      "durationHours": 72,
+      "rollbackCommit": "eb04405e4ec2d64e45d016b6ed3adbc2e8136fbd",
+      "frontendRollbackCommit": "eb68a06fdd04454b0e73d2dc9c010eae5519f458"
     },
     "prohibitedChanges": [
-      "Signing rules, token format/hash custody, link format, sessions, signer identity, resend eligibility/rules or field assignment.",
-      "PDF stamping, document hash, certificate, archive logic or completed PDFs.",
-      "Firestore rules, secrets, environment variables, SMTP settings, credentials or Worker bindings.",
-      "Authentication/authorization rules, GitHub branch protection, or any policy bypass.",
-      "Self-test crash handling, Meeting Portal behavior, hash verification, rebuild or unrelated portals."
+      "Do not change the signer-facing feature set, signing rules, signer identity, field assignment, sequential/parallel signing modes or approval authority.",
+      "Do not alter token format, envelope/signer binding, token hashing, session lifecycle, link status transitions, resend eligibility, or token invalidation semantics except for selecting the already-implemented v2 path for newly created email-link envelopes.",
+      "Do not alter PDF construction, signature placement, stamping, document/source hashes, cryptographic certificates, archive writes, completed PDFs or personal-copy distribution.",
+      "Do not change SMTP settings, secrets, environment variables, Worker bindings, credentials or mail transport; reuse the existing invitation wrapper.",
+      "Do not change Firestore rules or mutate existing envelopes, signer records, tokens, audit history or completed signing records.",
+      "Do not weaken duplicate UID protection, authentication, authorization, rate limits, security checks, required CI, portal lock tests or production canary/deployment controls."
     ],
-    "ownerInstruction": "Complete PR #836 only. Always use the typed signer-row address after trimming and lower-casing. Never substitute a Signature Profile, registered-account, owner or previous-signer email. Preserve signer identity and all signing/token/session/resend semantics. Keep existing branch-protection and portal-protection enforcement; no policy bypass.",
+    "ownerInstruction": "Replace the disabled legacy email-link creation pathway with the already implemented reusable email-link v2 pathway for newly created envelopes. Preserve every existing signer-facing feature and all token, identity, session, resend, ordering, field, signature, PDF, stamp, hash, certificate, archive and audit semantics. Do not alter existing envelopes or bypass any CI, portal or deployment gate.",
     "supersededAmendment": {
       "status": "open",
       "operation": "signature-self-test-crash-safety-and-email-signer-delivery",
