@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
-const diagnosticVersion = 8;
+const diagnosticVersion = 9;
 const packages = ["", "drive-gateway", "functions"].filter(dir => fs.existsSync(path.join(root, dir, "package.json")));
 const suites = [];
 const results = [];
@@ -84,7 +84,7 @@ for (let index = 0; index < suites.length; index++) {
       const sourceLines = fs.readFileSync(sourcePath, "utf8").split(/\\r?\\n/);
       const detailed = (detail.checks || []).filter(check => check.status === "FAIL").map(check => {
         const line = sourceLines.findIndex(sourceLine => sourceLine.includes(JSON.stringify(check.name))) + 1;
-        return { suite: suite.name, file: "scripts/check-meeting-media-governance.mjs", line: line || null, assertion: check.name, error: "Pre-existing meeting-media governance source assertion failed.", expected: "PASS", actual: "FAIL" };
+        return { suite: suite.name, file: "scripts/check-meeting-media-governance.mjs", line: line || null, assertion: (sourceLines[line - 1] || check.name).trim(), error: "Pre-existing meeting-media governance source assertion failed.", expected: "PASS", actual: "FAIL" };
       });
       if (detailed.length) failures = detailed;
     }
