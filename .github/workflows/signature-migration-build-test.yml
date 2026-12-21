@@ -61,7 +61,7 @@ jobs:
           npm test
 
       - name: Run Signature Portal routing and pathway contract tests
-        run: node --test tests/signature-workflow-policy.test.mjs tests/signature-pathway-contract.test.mjs tests/signature-email-link-unification.test.mjs
+        run: node --test tests/signature-workflow-policy.test.mjs tests/signature-pathway-contract.test.mjs tests/signature-email-link-unification.test.mjs tests/signature-self-test-session-safety.test.mjs
 
       - name: Build web application
         env:
@@ -71,8 +71,7 @@ jobs:
 
 
   staging-isolation-preflight:
-    if: false
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -119,8 +118,7 @@ jobs:
           NODE
 
   deploy-cloudflare-staging:
-    if: false
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_staging == true }}
+    if: ${{ false }}
     needs: [build, staging-isolation-preflight]
     runs-on: ubuntu-latest
     timeout-minutes: 20
