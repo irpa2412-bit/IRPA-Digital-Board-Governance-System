@@ -176,8 +176,9 @@ export function createDocumentsStorageManagerRouter(deps){
     if(!protection.allowed)return {ok:false,reason:protection.reason};
     let authorization=null;
     if(!isTrial(document)){
-      if(!authorizationWorkflowId)return {ok:false,reason:"Non-TRIAL documents require ED authorisation after the DIO has signed the authorisation document."};
-      authorization=await getWorkflowAuthorization(env,identity,authorizationWorkflowId,document);
+      const itemWorkflowId=id(selection.authorizationWorkflowId||authorizationWorkflowId);
+      if(!itemWorkflowId)return {ok:false,reason:"Non-TRIAL documents require ED authorisation after the DIO has signed the authorisation document."};
+      authorization=await getWorkflowAuthorization(env,identity,itemWorkflowId,document);
       if(!authorization.ok)return authorization;
     }
     return {ok:true,document,item,keep,authorization,trial:isTrial(document)};
@@ -210,7 +211,7 @@ export function createDocumentsStorageManagerRouter(deps){
       if(!selections.length)return json(request,{ok:false,error:"Select at least one Drive file."},400);
       const validated=[];for(const selection of selections)validated.push(await validateItem(env,identity,selection,reason,workflowId,claims));
       const eligible=validated.filter(item=>item.ok),blocked=validated.filter(item=>!item.ok);
-      return json(request,{ok:true,eligible:eligible.map(item=>({documentId:item.document.documentId||item.document.id,fileId:item.item.fileId,size:item.item.size,title:item.item.title,sha256:item.item.sha256,trial:item.trial})),blocked:blocked.map((item,index)=>({selection:selections[validated.indexOf(item)],reason:item.reason})),count:eligible.length,totalBytes:eligible.reduce((sum,item)=>sum+bytes(item.item.size),0),cannotBeUndone:true});
+      return json(request,{ok:true,eligible:eligible.map(item=>({documentId:item.document.documentId||item.document.id,fileId:item.item.fileId,size:item.item.size,title:item.item.title,sha256:item.item.sha256,trial:item.trial,keepDocumentId:selections[validated.indexOf(item)]?.keepDocumentId||null,keepFileId:selections[validated.indexOf(item)]?.keepFileId||null,authorizationWorkflowId:selections[validated.indexOf(item)]?.authorizationWorkflowId||workflowId||null})),blocked:blocked.map((item,index)=>({selection:selections[validated.indexOf(item)],reason:item.reason})),count:eligible.length,totalBytes:eligible.reduce((sum,item)=>sum+bytes(item.item.size),0),cannotBeUndone:true});
     }
     if(pathname==="/api/document-lifecycle/storage/delete"&&method==="POST"){
       const body=await request.json().catch(()=>({})),reason=clean(body.reason),workflowId=id(body.authorizationWorkflowId);
