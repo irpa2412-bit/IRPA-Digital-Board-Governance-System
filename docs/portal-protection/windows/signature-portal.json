@@ -7,7 +7,7 @@
   "warningHours": 12,
   "openedAt": "2026-12-21T18:03:49.170Z",
   "expiresAt": "2026-12-24T18:03:49.170Z",
-  "lastActivityAt": "2026-12-21T18:03:49.170Z",
+  "lastActivityAt": "2026-12-21T18:07:10.362Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916. The 72-hour repair window opened 2026-12-21T10:57:56.431Z and expires 2026-12-24T10:57:56.431Z. The helper does not change signing tokens, sessions, invitations, signer authority, signatures, hashes, certificates or authoritative archives. Existing Signature Portal lock tests remain mandatory. Owner-authorised, time-bounded email-link signing pathway replacement. New envelopes use the existing reusable V2 invitation/session implementation; existing legacy envelopes remain readable and are not rewritten. Shared UI client files are limited to Signature Platform and Meeting attendance owner-session redirects. All signer identity, token hashing, independent browser sessions, sequential/parallel order, field assignments, PDF preview, submit, audit, revocation, resend and completed-document distribution contracts remain mandatory.",
@@ -259,6 +259,13 @@
       "quotedApproval": "Owner expressly authorized the email-link e-signature pathway replacement in the current conversation.",
       "action": "owner-authorised-72-hour-email-link-pathway-repair-renewal",
       "reason": "The exact 72-hour interval is measured from the same openedAt timestamp. Preserve signer, token, audit and portal controls."
+    },
+    {
+      "at": "2026-12-21T18:07:10.362Z",
+      "expiresAt": "2026-12-24T18:03:49.170Z",
+      "actor": "irpa2412-bit",
+      "action": "email-link-pathway-replacement-validation-activity",
+      "reason": "Validated the exact 72-hour shared email-link pathway replacement scope; current tests and portal lock checks are being executed without changing portal permissions."
     }
   ],
   "emergencyExpiresAt": null,
