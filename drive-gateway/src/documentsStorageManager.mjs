@@ -131,9 +131,13 @@ export function createDocumentsStorageManagerRouter(deps){
     const workflow=await firestoreRecord(deps,env,"workflowActions",workflowId);
     if(!workflow||workflow.workflowType!=="Authorization"||workflow.module!=="Authorization & Approvals"||!["Approved","Completed"].includes(clean(workflow.status)))
       return {ok:false,reason:"An approved Authorization & Approvals workflow is required."};
-    if(clean(workflow.requestedByUid)!==clean(identity.uid)||clean(workflow.sourceRecordType)!=="Document"||clean(workflow.sourceRecordId)!==clean(target.documentId)||clean(workflow.sourceRecordReference)!==clean(target.reference))
-      return {ok:false,reason:"The authorisation workflow must be requested by this document owner and linked to this exact document."};
-    if(clean(workflow.requestCategory)!=="Asset / Property")return {ok:false,reason:"The authorisation workflow must use the existing Asset / Property request category for records disposal."};
+    if(clean(workflow.requestedByUid)!==clean(identity.uid)||clean(workflow.sourceRecordType)!=="Document")
+      return {ok:false,reason:"The authorisation workflow must be requested by this document owner and linked to a signed authorisation document."};
+    if(clean(workflow.requestCategory)!=="Asset / Property"||clean(workflow.applicationDetails?.assetAction)!=="Disposal")
+      return {ok:false,reason:"The existing Asset / Property workflow must record the Action Requested as Disposal."};
+    const disposalDescription=clean(workflow.applicationDetails?.assetDescription).toLowerCase();
+    if(!disposalDescription.includes(clean(target.documentId).toLowerCase())||(clean(target.reference)&&!disposalDescription.includes(clean(target.reference).toLowerCase())))
+      return {ok:false,reason:"The authorisation workflow must identify this exact target document ID and reference in its Asset / Property description."};
     const [reviewer,approver]=await Promise.all([profileRole(deps,env,clean(workflow.reviewerUid)),profileRole(deps,env,clean(workflow.approverUid))]);
     if(!reviewer.active||!reviewer.roles.some(role=>["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(role)))
       return {ok:false,reason:"The assigned Director of Internal Oversight is not an active registered reviewer."};
