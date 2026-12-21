@@ -3,6 +3,7 @@ import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_OTHE
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { assertDocumentIssueAllowed, markDocumentRequestIssued, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
 import { canInitiate } from "./employeeRegisterApproverResolver.mjs";
+import { createDocumentsStorageManagerRouter } from "./documentsStorageManager.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -220,6 +221,20 @@ async function listIssuedRegisterRecords(deps,env) {
 }
 
 export function createDocumentLifecycleRouter(deps) {
+  const storageManagerRoute=createDocumentsStorageManagerRouter({
+    getDocument:(env,identity,documentId,claims)=>getPlainDocument(deps,env,claims,documentId),
+    listDocuments:(env,identity,claims)=>listVisibleDocuments(deps,env,claims,identity),
+    commitDocumentAndAudit:(env,claims,documentId,patch,event,details)=>commitDocumentAndAudit(deps,env,claims,documentId,patch,event,details),
+    getDriveAccessToken:deps.getDriveAccessToken,
+    driveFetch:deps.driveFetch,
+    fetch:deps.fetch,
+    getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,
+    getFirestoreDocument:deps.getFirestoreDocument,
+    firestoreDocumentToPlain:deps.firestoreDocumentToPlain,
+    recordLifecycleFailure:deps.recordLifecycleFailure,
+    json:deps.json,
+    corsHeaders:deps.corsHeaders
+  });
   return async function routeDocumentLifecycle(request,env) {
     const url=new URL(request.url);
     const pathname=url.pathname.replace(/\/+$/,"")||"/";
@@ -240,6 +255,8 @@ export function createDocumentLifecycleRouter(deps) {
     }
     const claims=await deps.authenticateFirebaseRequest(request,env);
     const identity=await getIdentity(deps,env,claims);
+    const storageResponse=await storageManagerRoute(request,env,{pathname,method,claims,identity});
+    if(storageResponse)return storageResponse;
     const profileLabel=identity.authorityRole||identity.roles?.[0]||identity.actorType||"Active IRPA identity";
     let lastVerifiedAuthority=null;
     const requireDocumentAuthority=async(expectedRole,action,type)=>{
