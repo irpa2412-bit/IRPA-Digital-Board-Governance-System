@@ -139,6 +139,32 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
  const [moduleEnabled,setModuleEnabled]=useState(false);
  const [environmentDeclared,setEnvironmentDeclared]=useState(()=>{try{return ["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment"))}catch{return false}});
+ const [externalDeliveryEnabled,setExternalDeliveryEnabled]=useState(false);
+ const [deliveryMode,setDeliveryMode]=useState("internal");
+ const [externalAssigneeName,setExternalAssigneeName]=useState("");
+ const [externalAssigneeEmail,setExternalAssigneeEmail]=useState("");
+ const [externalDeliveryNote,setExternalDeliveryNote]=useState("");
+ const [externalClosingDate,setExternalClosingDate]=useState(()=>new Date(Date.now()+14*86400000).toISOString().slice(0,10));
+ const [externalDelivery,setExternalDelivery]=useState(null);
+ const [externalDeliveries,setExternalDeliveries]=useState([]);
+ const [pendingExternalAuthorisations,setPendingExternalAuthorisations]=useState([]);
+ const [externalDeliveryBusy,setExternalDeliveryBusy]=useState(false);
+ const externalDeliveryTypes=new Set(["REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","INVOICE","DONOR_INVOICE","DONOR_INVOICE_FUND_REQUEST","PAYMENT_VOUCHER","CASH_RECEIPT","DONOR_FINANCIAL_REPORT"]);
+ const canRequestExternalSignature=externalDeliveryEnabled&&externalDeliveryTypes.has(type);
+ useEffect(()=>{
+  if(!moduleEnabled||!environmentDeclared)return;
+  let active=true;
+  getExternalFormDeliveryStatus().then(enabled=>{if(active)setExternalDeliveryEnabled(enabled)}).catch(()=>{if(active)setExternalDeliveryEnabled(false)});
+  return()=>{active=false};
+ },[moduleEnabled,environmentDeclared]);
+ useEffect(()=>{
+  if(!externalDeliveryEnabled||!environmentDeclared)return;
+  let active=true;
+  listExternalFormDeliveries().then(result=>{if(active)setExternalDeliveries(result.deliveries||[])}).catch(()=>{});
+  if(isExecutiveDirector)listPendingExternalFormAuthorisations().then(result=>{if(active)setPendingExternalAuthorisations(result.deliveries||[])}).catch(()=>{});
+  return()=>{active=false};
+ },[externalDeliveryEnabled,environmentDeclared,isExecutiveDirector]);
+
  useEffect(()=>{
   if(!moduleEnabled||!environmentDeclared||!requiresAuthorisation||!type)return;
   let active=true;
