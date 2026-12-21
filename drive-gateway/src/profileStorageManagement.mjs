@@ -295,15 +295,12 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
     if(contentType!=="application/pdf")return deps.json({ok:false,error:"The DIO authorization document must be a PDF."},400,deps.corsHeaders(request));
     const bytes=helpers.bytesFromBase64(data.base64);
     if(!bytes.length||bytes.length>helpers.MAX_BYTES)return deps.json({ok:false,error:"The authorization PDF must be non-empty and no larger than 10 MB."},400,deps.corsHeaders(request));
-    if(typeof deps.verifyDocumentAuthority!=="function")return deps.json({ok:false,error:"ED authority verification is not configured."},503,deps.corsHeaders(request));
-    let authority;
-    try{authority=await deps.verifyDocumentAuthority({request,env,claims,identity,expectedRole:"Executive Director"});}catch{return deps.json({ok:false,error:"Only the active Executive Director may upload the DIO authorization document."},403,deps.corsHeaders(request));}
-    if(!authority?.verified)return deps.json({ok:false,error:"Only the active Executive Director may upload the DIO authorization document."},403,deps.corsHeaders(request));
     const store=helpers.createCloudflareGovernanceStore(env);
     const approval=await store.get("documentGovernanceRequests",requestId);
     if(!approval||approval.type!==AUTH_TYPE||approval.status!=="APPROVED"||
-      clean(approval.requesterUid)===clean(identity.uid)||clean(approval.assigneeUid)!==clean(identity.uid)||
-      clean(approval.assigneeRole)!=="Executive Director"||clean(approval.decisionByUid)!==clean(approval.assigneeUid)||
+      clean(approval.requesterUid)!==clean(identity.uid)||
+      clean(approval.assigneeRole)!=="Executive Director"||
+      clean(approval.decisionByUid)!==clean(approval.assigneeUid)||
       clean(approval.details?.documentId)!==documentId||clean(approval.details?.fileId)!==fileId||
       clean(approval.details?.reason)!==reason)
       return deps.json({ok:false,error:"A matching ED-approved request is required for this exact document, file and reason."},403,deps.corsHeaders(request));
@@ -326,18 +323,18 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
     const uploaded=await helpers.uploadToDrive(deps,env,driveToken,{
       folderId:archive.folderId,fileName,contentType,bytes,
       description:{irpaGovernance:true,irpaDocumentLifecycle:true,documentId:authorizationDocumentId,reference,documentType:AUTH_TYPE,stage:"WORKING",
-        ownerUid:identity.uid,uploadedByUid:identity.uid,storageDeletionOwnerUid:target.ownerUid,storageDeletionRequestId:requestId,
+        ownerUid:target.ownerUid,uploadedByUid:identity.uid,storageDeletionOwnerUid:target.ownerUid,storageDeletionRequestId:requestId,
         storageDeletionTargetDocumentId:documentId,storageDeletionTargetFileId:fileId,storageDeletionReason:reason,
         sha256:hash,classification:"Confidential",archiveCategory:"Administrative Documents"}
     });
     const now=new Date().toISOString();
     const record={
       documentId:authorizationDocumentId,reference,title:"Personal Storage Deletion Authorization",documentType:AUTH_TYPE,
-      ownerUid:identity.uid,uploadedByUid:identity.uid,storageDeletionOwnerUid:target.ownerUid,ownerType:identity.actorType||"employee",
+      ownerUid:target.ownerUid,uploadedByUid:identity.uid,storageDeletionOwnerUid:target.ownerUid,ownerType:target.ownerType||"employee",
       fileId:uploaded.id,fileName,fileSize:bytes.length,contentType,sha256:hash,archiveFolderId:archive.folderId,
       archivePath:archive.archivePath,archiveFileWebViewLink:uploaded.webViewLink||null,webViewLink:uploaded.webViewLink||null,
       fileUrl:"drive://"+uploaded.id,archiveCategory:"Administrative Documents",classification:"Confidential",
-      accessPolicy:"CONTROLLED",authorizedUids:[target.ownerUid,identity.uid],authorizedRoles:["Director of Internal Oversight"],
+      accessPolicy:"CONTROLLED",authorizedUids:[target.ownerUid],authorizedRoles:["Director of Internal Oversight"],
       status:"WORKING",issuanceStatus:"ISSUED",signatureStatus:"PENDING",signatureAssurance:null,
       recordOrigin:"PRODUCTION",createdAt:now,uploadedAt:now,storageDeletionRequestId:requestId,
       storageDeletionTargetDocumentId:documentId,storageDeletionTargetFileId:fileId,storageDeletionReason:reason
