@@ -3,7 +3,10 @@ import path from "node:path";
 import os from "node:os";
 import { spawnSync, execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
+ci/test-failure-register-20261221
+
 ci/ci-failure-highlighter-v2-20261221
+main
 
 const ROOT = process.cwd();
 const TIMEOUT = 25 * 60 * 1000;
@@ -90,8 +93,13 @@ function runSuite(root, suite) {
   return { name: suite.name, kind: suite.kind, status: code, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), failures: parseFailures(output, suite, code), output: redact(output).slice(-12000) };
 }
 
+ ci/test-failure-register-20261221
+function install(root) {
+  for (const rel of ["", "drive-gateway", "functions"]) {
+
 function install(root, suites = []) {
   for (const rel of ["", "drive-gateway", "functions", "electron", "desktop"]) {
+ main
     const dir = path.join(root, rel);
     if (!fs.existsSync(path.join(dir, "package-lock.json"))) continue;
     const r = spawnSync("npm", ["ci", "--prefix", dir, "--no-audit", "--no-fund"], { cwd: root, encoding: "utf8", timeout: 30 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
@@ -99,10 +107,13 @@ function install(root, suites = []) {
   }
   const b = spawnSync("npm", ["install", "--no-save", "--package-lock=false", "--legacy-peer-deps", "playwright@1.56.1"], { cwd: root, encoding: "utf8", timeout: 15 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
   if (b.status !== 0) throw new Error("Playwright install failed: " + redact((b.stderr || b.stdout || "").slice(-1000)));
+ ci/test-failure-register-20261221
+
   if (suites.some(suite => /playwright test/.test(suite.command || ""))) {
     const browser = spawnSync("npx", ["playwright", "install", "--with-deps", "chromium"], { cwd: root, encoding: "utf8", timeout: 20 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
     if (browser.status !== 0) throw new Error("Chromium install failed: " + redact((browser.stderr || browser.stdout || "").slice(-1000)));
   }
+main
 }
 
 const norm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").replace(/[^a-z0-9 _:/.-]/g, "").trim();
@@ -133,7 +144,10 @@ const cell = x => String(x ?? "—").replace(/\|/g, "\\|").replace(/\r?\n/g, " "
 async function main() {
   const suites = discoverSuites(ROOT);
   if (!suites.length) throw new Error("No test, lint or check suites discovered.");
+ ci/test-failure-register-20261221
+
   install(ROOT, suites);
+ main
   const results = [];
   for (let i = 0; i < suites.length; i++) {
     const r = runSuite(ROOT, suites[i]); results.push(r);
@@ -146,7 +160,11 @@ async function main() {
     baseDir = path.join(os.tmpdir(), "irpa-test-register-base-" + process.pid);
     try {
       execFileSync("git", ["worktree", "add", "--detach", baseDir, baseSha], { cwd: ROOT, stdio: "pipe" });
+ ci/test-failure-register-20261221
+      install(baseDir);
+
       install(baseDir, suites);
+ main
       const baseline = new Map();
       for (const f of failures) {
         if (baseline.has(f.suite)) continue;
@@ -203,7 +221,10 @@ async function main() {
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, "failure_count=" + failures.length + "\nfailed_suites=" + results.filter(x => x.status !== 0).length + "\n");
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + "\n");
   process.stdout.write("Register written: reports/test-failure-register.md; count=" + failures.length + ".\n");
+ ci/test-failure-register-20261221
+
   process.exitCode = failures.length ? 1 : 0;
+ main
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main().catch(e => {
@@ -212,6 +233,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     process.exitCode = 1;
   });
 }
+ ci/test-failure-register-20261221
+
 
 const root=process.cwd(), timeoutMs=20*60*1000;
 const emulatorSuites=new Set(["test:meeting-category","test:finance-policy","test:security-rules"]);
@@ -291,3 +314,4 @@ async function main(){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)main().catch(e=>{process.stderr.write("Test failure register runner error: "+redact(e.stack||e.message)+"\n");if(process.env.GITHUB_OUTPUT)fs.appendFileSync(process.env.GITHUB_OUTPUT,"runner_error=true\n");process.exitCode=1;});
 main
+ main
