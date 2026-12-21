@@ -103,3 +103,4 @@ export async function resendExternalFormDelivery(id){return post("/external-form
 export async function revokeExternalFormDelivery(id){return post("/external-forms/deliveries/"+encodeURIComponent(id)+"/revoke",{});}
 export async function listPendingExternalFormAuthorisations(){return getGovernance("/external-forms/pending-authorisation");}
 export async function authoriseExternalFormDelivery(id){return post("/external-forms/deliveries/"+encodeURIComponent(id)+"/authorise",{});}
+export async function sendExternalFormDelivery(id){return post("/external-forms/deliveries/"+encodeURIComponent(id)+"/send",{});}
