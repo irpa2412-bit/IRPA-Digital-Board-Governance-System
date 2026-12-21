@@ -130,3 +130,14 @@ test("all organisational documents route to Authorization and Approval Portal wh
  assert.match(registry,/documentDestinationPortalFor\(type\)\{return IRPA_DOCUMENT_TYPES\[type\]\?AUTHORIZATION_APPROVAL_PORTAL:null;\}/);
  assert.match(registry,/staffFormDestinationPortalFor\(formType\)/);
 });
+
+
+test("organisational document issuance is mounted in Authorization and Approval Portal; Documents Portal remains the register/archive surface",async()=>{
+ const auth=await readFile(new URL("../../src/pages/AuthorizationApprovals.jsx",import.meta.url),"utf8");
+ const docs=await readFile(new URL("../../src/pages/DocumentLifecycleModule.jsx",import.meta.url),"utf8");
+ const workspace=await readFile(new URL("../../src/documents/IrpaDocumentIssueWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(auth,/IrpaDocumentIssueWorkspace portal="Authorization and Approval Portal"/);
+ assert.match(auth,/organisational-document-issuance/);
+ assert.match(docs,/IrpaDocumentIssueWorkspace portal="Documents Portal"/);
+ assert.match(workspace,/documentDestinationPortalFor\(key\)===portal/);
+});
