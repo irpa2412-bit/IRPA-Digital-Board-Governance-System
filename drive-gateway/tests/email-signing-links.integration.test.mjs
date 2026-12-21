@@ -138,7 +138,10 @@ test("invalid token failures are rate-limited by token and IP with one neutral r
 test("signer-list mutations retain Firestore-style compare-and-set and UID duplicate protection",()=>{
   const source=fs.readFileSync(new URL("../src/signing.mjs",import.meta.url),"utf8");
   assert.match(source,/ctx\.meta\.update\("envelopes",id,patch,\{ifVersion:c\._v\}\)/);
-  assert.match(source,/if\(uid&&seenUids\.has\(uid\)\)throw new HttpError\(400,"Duplicate signer UID\."/);
+  assert.match(source,/if\(uid&&seenUids\.has\(uid\)\)\{/);
+  assert.match(source,/emailSigningModule!=="v2"\|\|!emailLink\|\|previous\?\.identityType!=="email-link"/);
+  assert.match(source,/Duplicate signer UID\./);
+  assert.match(source,/Repeated account identities are forbidden/);
   assert.doesNotMatch(source,/Duplicate signer email/);
 });
 
