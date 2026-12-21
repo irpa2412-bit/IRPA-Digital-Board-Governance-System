@@ -176,7 +176,7 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
       setArchiveCategory("");
       setClassification("Public");
       fileInputRef.current?.form?.reset?.();
-      onUploaded?.(doc);
+      onUploaded?.({...doc,externalDelivery:externalResult?.delivery||null});
     } catch (x) {
       setUploadReport({documentId:pendingDocument.documentId||"Unavailable",driveFileId:pendingDocument.driveFileId||pendingDocument.doc.fileId||"Unavailable",destination:pendingDocument.doc.archivePath||pendingDocument.doc.archiveCategory||"Unavailable",origin:persistedOrigin(pendingDocument.documentPayload),steps:[["Drive file created","PASS"],["Archive destination assigned","PASS"],["Firestore documents record created and verified","FAIL: "+(x.message||"unknown error")],["Archive registry link stored","FAIL: Firestore record not verified"]]});
       setError(x.message || "Unable to save document.");
@@ -191,6 +191,9 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
     if (busy || pendingDocument) return;
     setGeneratedReference("");
     setUploadReport(null);
+    setExternalDeliveryResult(null);
+    setExternalDeliveryRetry(null);
+    setExternalDeliveryError("");
     let uploadProgress = {documentId:"Not allocated",driveFileId:"Not created",destination:"Not assigned",origin:"Determined by active data mode",steps:[["Allocate document ID","PENDING"],["Create Drive file","PENDING"],["Assign archive destination","PENDING"],["Create Firestore documents record","PENDING"],["Store archive registry link","PENDING"]]};
     const contentType = file ? resolveContentType(file) : "";
     const validationError = validateControlledDocumentUpload({
