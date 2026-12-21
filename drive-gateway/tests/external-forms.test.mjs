@@ -83,7 +83,8 @@ function externalFormFixture(documentType = "REQUEST_FOR_QUOTATION") {
     getDocument: async (_env, id) => ({ id, documentId: id, documentType, initiatorUid: "owner-uid", fileId: "source-drive-file", sha256: "a".repeat(64) }),
     loadDocumentPdf: async () => new Uint8Array(await sourcePdfPromise),
     smtpSend: async (_env, message) => { messages.push(message); },
-    archiveSignedPdf: async (_env, record) => { archived.push(record); },
+    archiveSignedPdf: async (_env, record) => { archived.push(record); return { fileId: "signed-drive-file", webViewLink: "https://drive.example/signed" }; },
+    getArchivedSignedPdf: async (_env, record) => Uint8Array.from(atob(archived.find(item => item.id === record.id).signedPdfBase64), char => char.charCodeAt(0)),
     notifyInitiator: async (_env, record) => { notified.push(record); }
   });
   return { env, router, records, messages, archived, notified };
