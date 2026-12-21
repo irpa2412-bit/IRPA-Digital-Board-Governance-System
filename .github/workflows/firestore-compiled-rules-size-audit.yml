@@ -43,6 +43,13 @@ jobs:
           release="$(curl --fail --silent --show-error -H "Authorization: Bearer ${token}" "${api}/projects/${project}/releases/cloud.firestore")"
           actual="$(jq -r '.rulesetName // empty' <<< "${release}")"
           test -n "${actual}"
+          expected_previous_ruleset_id="2e97b587-5e1b-4987-b670-edf0fcb3f0a8"
+          actual_previous_ruleset_id="${actual##*/}"
+          if [[ "${actual_previous_ruleset_id}" == "${expected_previous_ruleset_id}" ]]; then
+            previous_ruleset_identity="VERIFIED"
+          else
+            previous_ruleset_identity="MISMATCH"
+          fi
           ruleset="$(curl --fail --silent --show-error -H "Authorization: Bearer ${token}" "${api}/${actual}")"
           executable="$(curl --fail --silent --show-error -H "Authorization: Bearer ${token}" "${api}/projects/${project}/releases/cloud.firestore:getExecutable")"
           printf '%s' "$(jq -r '.executable' <<< "${executable}")" | base64 --decode > "${RUNNER_TEMP}/published-production.executable.bin"
@@ -57,6 +64,9 @@ jobs:
           baseline_blob="$(git rev-parse 17b363738c967d15c68a185bfcbb01b11e9f801f:firestore.rules)"
           {
             echo "ruleset=${actual}"
+            echo "actual_previous_ruleset_id=${actual_previous_ruleset_id}"
+            echo "expected_previous_ruleset_id=${expected_previous_ruleset_id}"
+            echo "previous_ruleset_identity=${previous_ruleset_identity}"
             echo "source_bytes=${source_bytes}"
             echo "compiled_bytes=${compiled_bytes}"
             echo "live_source_git_blob=${live_blob}"
@@ -66,6 +76,7 @@ jobs:
             echo "## Published production ruleset (read-only)"
             echo "- Release: ${project}/releases/cloud.firestore"
             echo "- Ruleset: ${actual}"
+            echo "- Previous ruleset ID: ${actual_previous_ruleset_id} (documented baseline ${expected_previous_ruleset_id}: ${previous_ruleset_identity})"
             echo "- Source UTF-8 bytes: ${source_bytes}"
             echo "- Compiled executable bytes: ${compiled_bytes}"
             echo "::notice title=${label} compiled bytes::${compiled_bytes}"
