@@ -52,6 +52,7 @@ test("owner UI exposes deletion on owned signing transactions and document track
   assert.match(client, /export async function deleteMyOwnedSignatureEnvelope\(envelopeId\)/);
   assert.match(client, /\/api\/signature-workflow\/delete-owner-copy/);
   assert.match(page, /deleteMyOwnedSignatureEnvelope\(e\.id\)/);
+  assert.match(page, /envelopes\.filter\(e=>e\.ownerUid===auth\.currentUser\?\.uid\|\|e\.senderUid===auth\.currentUser\?\.uid/);
   assert.match(page, /deleteMyOwnedSignatureEnvelope\(envelope\.id\)/);
   assert.match(page, /personalCopies\.find\(copy=>copy\.envelopeId===e\.id/);
   assert.match(page, /deleteMySignedDocumentCopy\(completedCopy\.id\)/);
