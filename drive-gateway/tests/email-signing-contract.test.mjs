@@ -3,7 +3,7 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 import {
   issueEmailSigningLink, inspectEmailSigningLink, createFreshSigningSession,
-  canResendEmailSigningLink, reserveEmailSigningResend, rollbackEmailSigningResend,
+  canResendEmailSigningLink, assertCanResendEmailSigningLink, reserveEmailSigningResend, rollbackEmailSigningResend,
   commitEmailSigningResend, updateEmailSignerContact, markEmailSignerSigned, maskEmailForConfirmation,
   formatEmailLinkExpiryEAT, EMAIL_SIGNING_ALREADY_SIGNED, EMAIL_SIGNING_RESEND_STATUSES, EMAIL_SIGNING_REBUILD_ENABLED
 } from "../src/emailSigning/index.mjs";
@@ -36,6 +36,16 @@ async function fixture() {
   };
   return { issued, envelope, signer };
 }
+
+test("reusable-link resend preserves sequential order while parallel envelopes allow any unsigned signer",()=>{
+  const first={id:"S1",order:1,status:"Pending"},later={id:"S2",order:2,status:"Pending"};
+  const sequential={id:"ENV-ORDER01",status:"Sent",signingMode:"Sequential",signers:[first,later]};
+  assert.equal(canResendEmailSigningLink(sequential,later),false);
+  assert.throws(()=>assertCanResendEmailSigningLink(sequential,later),/not yet at the current signing position/i);
+  assert.equal(canResendEmailSigningLink(sequential,first),true);
+  const parallel={...sequential,signingMode:"Parallel"};
+  assert.equal(canResendEmailSigningLink(parallel,later),true);
+});
 
 test("one forwarded invitation supports independent active sessions on multiple devices", async () => {
   const f = await fixture();
