@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "portal": "Meeting Portal",
   "status": "open",
-  "openedAt": "2026-12-21T10:57:45.416Z",
-  "lastActivityAt": "2026-12-21T10:57:45.416Z",
+  "openedAt": "2026-12-21T17:56:53.232Z",
+  "lastActivityAt": "2026-12-21T17:56:53.232Z",
   "inactivityCloseHours": 72,
   "emergency": false,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285. The 72-hour repair window opened 2026-12-21T10:57:45.416Z and expires 2026-12-24T10:57:45.416Z. This helper is used by the Signature Portal; no Meeting Portal workflow, authority, data, signing or runtime behavior is changed. Meeting Portal lock tests remain mandatory.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285. The 72-hour repair window opened 2026-12-21T10:57:45.416Z and expires 2026-12-24T10:57:45.416Z. This helper is used by the Signature Portal; no Meeting Portal workflow, authority, data, signing or runtime behavior is changed. Meeting Portal lock tests remain mandatory. Owner-authorised, time-bounded email-link signing pathway replacement. New envelopes use the existing reusable V2 invitation/session implementation; existing legacy envelopes remain readable and are not rewritten. Shared UI client files are limited to Signature Platform and Meeting attendance owner-session redirects. All signer identity, token hashing, independent browser sessions, sequential/parallel order, field assignments, PDF preview, submit, audit, revocation, resend and completed-document distribution contracts remain mandatory.",
   "scope": [
     ".github/workflows/meeting-portal-fixture-browser.yml",
     "docs/portal-protection/records/meeting-portal.json",
@@ -59,7 +59,16 @@
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
     "src/components/DonorFunderRelations.jsx",
-    "src/firebase/signaturePlatform.js"
+    "src/firebase/signaturePlatform.js",
+    "drive-gateway/src/emailSigning/index.mjs",
+    "drive-gateway/src/signing.mjs",
+    "drive-gateway/tests/e2e.test.mjs",
+    "drive-gateway/tests/email-signing-contract.test.mjs",
+    "drive-gateway/tests/email-signing-links.integration.test.mjs",
+    "drive-gateway/tests/email-signing-links.release-contract.test.mjs",
+    "src/pages/EmailSigningReadOnlyPage.jsx",
+    "src/firebase/meetingAttendanceSigning.js",
+    "tests/signature-workflow-policy.test.mjs"
   ],
   "activityLog": [
     {
@@ -237,6 +246,15 @@
       "reason": "narrow shared client helper scope for owner-controlled personal signing-portal deletion; no Meeting Portal runtime behavior change; preserve existing Meeting Portal lock tests.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-21T17:56:53.232Z",
+      "expiresAt": "2026-12-24T17:56:53.236Z",
+      "actor": "irpa2412-bit",
+      "command": "owner-authorised-in-chat",
+      "quotedApproval": "Please build the same version of email-link e-signature and imitate in the IRPA-DBGS. Replace the broken with the new one. Do not change the features, just replace the pathway. Keep this rebuilding in the same release scope on progress. You are authorized to change rules and code to accomplish this task. The task is urgent!",
+      "action": "renew 72-hour email-link signing pathway replacement scope",
+      "reason": "Replace only the disabled legacy path for new envelopes with the existing V2 reusable invitation/session lifecycle. Preserve legacy envelope compatibility and both portals' lock tests."
     }
   ],
   "baseline": {
@@ -245,7 +263,7 @@
   },
   "durationHours": 72,
   "warningHours": 12,
-  "expiresAt": "2026-12-24T10:57:45.416Z",
+  "expiresAt": "2026-12-24T17:56:53.236Z",
   "emergencyExpiresAt": null,
   "pendingRenewalProposal": {
     "preparedAt": "2026-12-08T04:18:30Z",
