@@ -162,9 +162,13 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  useEffect(()=>{
   if(!externalDeliveryEnabled||!environmentDeclared)return;
   let active=true;
-  listExternalFormDeliveries().then(result=>{if(active)setExternalDeliveries(result.deliveries||[])}).catch(()=>{});
-  if(isExecutiveDirector)listPendingExternalFormAuthorisations().then(result=>{if(active)setPendingExternalAuthorisations(result.deliveries||[])}).catch(()=>{});
-  return()=>{active=false};
+  const refresh=()=>{
+   listExternalFormDeliveries().then(result=>{if(active)setExternalDeliveries(result.deliveries||[])}).catch(()=>{});
+   if(isExecutiveDirector)listPendingExternalFormAuthorisations().then(result=>{if(active)setPendingExternalAuthorisations(result.deliveries||[])}).catch(()=>{});
+  };
+  refresh();
+  window.addEventListener("irpa:external-form-delivery-changed",refresh);
+  return()=>{active=false;window.removeEventListener("irpa:external-form-delivery-changed",refresh)};
  },[externalDeliveryEnabled,environmentDeclared,isExecutiveDirector]);
 
  useEffect(()=>{
