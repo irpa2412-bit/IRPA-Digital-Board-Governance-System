@@ -1,0 +1,136 @@
+name: CI Failure Highlighter
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_run:
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  validate:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate highlighter JavaScript syntax
+        run: node --check scripts/ci-failure-highlighter.mjs
+
+  collect:
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.name != 'CI Failure Highlighter' && github.event.workflow_run.name != 'Consolidated Test Failure Register' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      failure_count: ${{ steps.collect.outputs.failure_count }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Collect and redact every job log
+        id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_PATH: ${{ github.event_path }}
+        run: node scripts/ci-failure-highlighter.mjs collect
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-highlighter-${{ github.event.workflow_run.id }}
+          path: ci-failure-artifacts/
+          if-no-files-found: error
+          retention-days: 30
+  rerun:
+    needs: collect
+    if: ${{ needs.collect.outputs.failure_count != '0' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: reporter
+      - uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: ${{ github.event.workflow_run.head_repository.full_name || github.repository }}
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: source
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: ci-highlighter-${{ github.event.workflow_run.id }}
+          path: report
+      - name: Install locked dependencies for isolated test reruns
+        run: |
+          if [ -f source/package-lock.json ]; then npm ci --prefix source --no-audit --no-fund; fi
+          if [ -f source/drive-gateway/package-lock.json ]; then npm ci --prefix source/drive-gateway --no-audit --no-fund; fi
+          if [ -f source/functions/package-lock.json ]; then npm ci --prefix source/functions --no-audit --no-fund; fi
+      - name: Install Chromium only when a Playwright test needs a rerun
+        run: |
+          if node -e "const x=require('./report/rerun-inputs.json');process.exit(x.some(t=>t.runner==='playwright')?0:1)"; then
+            npx --prefix source playwright install --with-deps chromium
+          fi
+      - name: Run each supported failed test once on the original SHA
+        env:
+          SOURCE_DIR: ${{ github.workspace }}/source
+          CI_REPORT_DIR: ${{ github.workspace }}/report
+        run: node reporter/scripts/ci-failure-highlighter.mjs rerun
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ci-highlighter-reruns-${{ github.event.workflow_run.id }}
+          path: report/rerun-results.json
+          if-no-files-found: warn
+          retention-days: 30
+  publish:
+    needs: [collect, rerun]
+    if: ${{ always() && needs.collect.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      checks: write
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: ci-highlighter-${{ github.event.workflow_run.id }}
+          path: report
+      - uses: actions/download-artifact@v4
+        if: ${{ needs.rerun.result == 'success' }}
+        continue-on-error: true
+        with:
+          name: ci-highlighter-reruns-${{ github.event.workflow_run.id }}
+          path: report
+      - name: Publish summary, annotations and one edited-in-place PR comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_PATH: ${{ github.event_path }}
+          CI_REPORT_DIR: ${{ github.workspace }}/report
+          RERUN_JOB_RESULT: ${{ needs.rerun.result }}
+        run: node scripts/ci-failure-highlighter.mjs publish

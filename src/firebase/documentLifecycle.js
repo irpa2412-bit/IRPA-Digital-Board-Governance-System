@@ -109,6 +109,7 @@ export async function getDocumentIssuanceModuleStatus(){
  return health.documentIssuanceModuleEnabled===true;
 }
 
+feat/profile-storage-manager-documents-20261221
 export async function getProfileStorageOverview(){return postProduction("/api/document-lifecycle/storage/overview",{});}
 export async function deleteProfileStorageFiles(items,reason){return postProduction("/api/document-lifecycle/storage/delete",{items,reason});}
 export async function requestProfileStorageDeletionAuthorization({documentId,fileId,fileName,sizeBytes,sha256,reason,recordOrigin}){
@@ -129,4 +130,17 @@ export async function uploadProfileStorageAuthorizationDocument({requestId,docum
  if(!file)throw new Error("Select the authorization PDF signed by the Director of Internal Oversight.");
  const bytes=new Uint8Array(await file.arrayBuffer());
  return postProduction("/api/document-lifecycle/storage/authorization-upload",{requestId,documentId,fileId,reason,fileName:file.name,contentType:file.type||"application/pdf",base64:base64(bytes)});
+
+export async function getDocumentsStorageManagerStatus(){
+ return getGovernance("/api/document-lifecycle/storage/status");
+}
+export async function listDocumentsStorage(){
+ return post("/api/document-lifecycle/storage/list",{});
+}
+export async function previewDocumentsStorageDeletion({items,reason,authorizationWorkflowId=""}={}){
+ return post("/api/document-lifecycle/storage/preview-delete",{items,reason,authorizationWorkflowId});
+}
+export async function deleteDocumentsStorageItems({items,reason,authorizationWorkflowId=""}={}){
+ return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId});
+main
 }
