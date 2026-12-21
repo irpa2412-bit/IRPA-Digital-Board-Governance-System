@@ -202,13 +202,12 @@ export async function createEnvelope(ctx,user,body){
   const dataEnvironment=resolvedDataEnvironment||(["test"].includes(String(ctx.env?.IRPA_ENVIRONMENT||"").toLowerCase())||ctx.env?.DRIVE_MOCK==="true"?"TEST":null);
   if(!["TRIAL","ACTUAL","TEST"].includes(String(dataEnvironment||"")))throw new HttpError(409,"The source signing draft environment could not be verified safely.");
   if(ctx.env?.IRPA_ENVIRONMENT==="staging"&&dataEnvironment!=="TRIAL"&&dataEnvironment!=="TEST")throw new HttpError(409,"The staging Gateway cannot create an ACTUAL-data envelope.");
+  // New envelopes select the reusable email-link module; existing envelopes keep their stored module.
   const id=`ENV-${randomHex(8)}`,emailSigningModule=EMAIL_SIGNING_REBUILD_ENABLED?"v2":"legacy",seenUids=new Set(),signers=[],secrets=[];
   for(let i=0;i<input.length;i++){
     const s=input[i],email=validateEmail(s?.email).trim().toLowerCase(),uid=s?.uid?cleanSegment(s.uid,128):null;
-    // Delivery email may be shared. Signers remain isolated by signerId and token hash.
-    if(emailSigningModule!=="v2"){
-      if(uid&&seenUids.has(uid))throw new HttpError(400,"Duplicate signer UID.");
-    }
+    // Delivery email may be shared. Signer identity must still be unique; positions remain signerId-bound.
+    if(uid&&seenUids.has(uid))throw new HttpError(400,"Duplicate signer UID.");
     if(uid)seenUids.add(uid);
     const signerId=`S${i+1}`,secret=randomHex(32),emailLink=s?.identityType==="email-link",authority=null;
     const profileUid=emailLink?await resolveOptionalEmailLinkProfileUid(ctx.resolveEmailLinkProfileUid,email,s?.name,3000):null;
