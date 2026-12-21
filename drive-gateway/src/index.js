@@ -185,6 +185,20 @@ const externalFormsRouter = createExternalFormsRouter({
     const raw = await getFirestoreDocument(env, "documents/" + encodeURIComponent(documentId), token);
     return raw ? firestoreDocumentToPlain(raw) : null;
   },
+  loadDocumentPdf: async (env, record) => {
+    const fileId = String(record.sourceFileId || "");
+    if (!fileId) throw Object.assign(new Error("The issued document has no archived source PDF."), { status: 409 });
+    const accessToken = await getDriveAccessToken(env);
+    const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId) + "?alt=media", {
+      headers: { Authorization: "Bearer " + accessToken }
+    });
+    if (!response.ok) throw Object.assign(new Error("Unable to retrieve the issued source PDF from Drive."), { status: 502 });
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length < 8 || bytes.length > 10 * 1024 * 1024 || new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") {
+      throw Object.assign(new Error("The archived source document is not a valid PDF within the 10 MB limit."), { status: 409 });
+    }
+    return bytes;
+  },
   verifyExecutiveDirector: async (request, env, claims) => {
     const user = { uid: String(claims.user_id || claims.uid || ""), email: String(claims.email || ""), token: claims.token };
     const sessionId = String(request.headers.get("x-irpa-access-session") || "").trim();
