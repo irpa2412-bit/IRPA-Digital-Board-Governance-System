@@ -14,6 +14,7 @@ const ARCHIVE_CATEGORIES = { Governance: "Governance Documents", Administrative:
 const DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.csv,.tsv,.md,.html,.epub,.json,.xml,.jpg,.jpeg,.png,.webp,.svg";
 const MIME_BY_EXTENSION = { pdf:"application/pdf", doc:"application/msword", docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document", xls:"application/vnd.ms-excel", xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ppt:"application/vnd.ms-powerpoint", pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation", odt:"application/vnd.oasis.opendocument.text", ods:"application/vnd.oasis.opendocument.spreadsheet", odp:"application/vnd.oasis.opendocument.presentation", rtf:"application/rtf", txt:"text/plain", csv:"text/csv", tsv:"text/tab-separated-values", md:"text/markdown", html:"text/html", epub:"application/epub+zip", json:"application/json", xml:"application/xml", jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp", svg:"image/svg+xml" };
 const EXTERNAL_TYPES_BY_CATEGORY = { Governance:["MOU","AGREEMENT","DECLARATION","CONSULTANT_DECLARATION","PARTNER_DECLARATION"], Administrative:["MOU","AGREEMENT","DECLARATION","CONSULTANT_DECLARATION","PARTNER_DECLARATION"], Procurement:["SUPPLIER_ACKNOWLEDGEMENT"], Finance:["DONOR_ACKNOWLEDGEMENT"] };
+const EXTERNAL_TYPE_LABELS = { MOU:"Memorandum of Understanding", AGREEMENT:"Agreement", DECLARATION:"Declaration", CONSULTANT_DECLARATION:"Consultant Declaration", PARTNER_DECLARATION:"Partner Declaration", SUPPLIER_ACKNOWLEDGEMENT:"Supplier Acknowledgement", DONOR_ACKNOWLEDGEMENT:"Donor Acknowledgement" };
 const EXTERNAL_DELIVERY_PURPOSES = new Set(["Documents Portal","Procurement — Controlled Document Upload","Finance & Administration — Controlled Document Upload"]);
 
 function persistedOrigin(payload) { try { const environment=String(window.sessionStorage.getItem("irpaDataEnvironment")||"TRIAL").toUpperCase(); const authority=String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").toUpperCase(); const verified=window.sessionStorage.getItem("irpaActualDataAccessVerified")==="true"; return environment!=="ACTUAL"||(authority==="ADMINISTRATOR"&&!verified)?"TRIAL":String(payload?.recordOrigin||"PRODUCTION"); } catch { return "TRIAL"; } }
@@ -431,12 +432,29 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
           <div className="form-field"><label>Document Reference / Identification No.</label><div className="auth-message" role="status" aria-live="polite"><strong>{generatedReference || "Assigned automatically at upload"}</strong><small style={{display:"block",marginTop:6}}>The identifier is generated transactionally by IRPA-DBGS. There is no manual reference-entry field.</small></div></div>
           <div className="form-field">
             <label>Document Type</label>
-            <select value={documentType} onChange={e => { const value=e.target.value; setDocumentType(value); setArchiveCategory(ARCHIVE_CATEGORIES[value] || value); if(value === "Research Archive") setClassification("Confidential"); }} aria-label="Document Type">
+            <select value={documentType} onChange={e => { const value=e.target.value; setDocumentType(value); setArchiveCategory(ARCHIVE_CATEGORIES[value] || value); setCompletionMode("internal"); setExternalFormType(""); setExternalDeliveryResult(null); setExternalDeliveryError(""); if(value === "Research Archive") setClassification("Confidential"); }} aria-label="Document Type">
               <option value="">Select document type</option>
               {DOCUMENT_TYPES.map(type => <option key={type} value={type} disabled={type === "Research Archive" && !allowResearchArchiveUpload}>{type}{type === "Governance" ? " — Sensitive" : type === "Administrator" ? " — Restricted" : type === "Research Archive" ? " — Research personnel only" : ""}</option>)}
             </select>
             <small className="muted" style={{display:"block",marginTop:6}}>Six canonical document types. Governance is sensitive; Administrator is restricted; Research Archive is limited to authorised Research personnel.</small>
           </div>
+          {canRequestExternalSignature && <div className="form-field form-field-wide">
+            <label>Completion method</label>
+            <div className="form-grid" style={{marginTop:6}}>
+              <label><input type="radio" name="controlled-upload-completion" value="internal" checked={completionMode === "internal"} onChange={() => setCompletionMode("internal")} /> Internal completion</label>
+              <label><input type="radio" name="controlled-upload-completion" value="external" checked={completionMode === "external"} onChange={() => setCompletionMode("external")} /> Requires external signature</label>
+            </div>
+            {completionMode === "external" && <div className="form-grid" style={{marginTop:10}}>
+              <label className="form-field">External form type<select value={externalFormType} onChange={e => setExternalFormType(e.target.value)} required><option value="">Select external form type</option>{externalTypeOptions.map(value => <option key={value} value={value}>{EXTERNAL_TYPE_LABELS[value] || value}</option>)}</select></label>
+              <label className="form-field">Assignee full name *<input value={externalAssigneeName} onChange={e => setExternalAssigneeName(e.target.value)} maxLength={100} required /></label>
+              <label className="form-field">Assignee email *<input type="email" value={externalAssigneeEmail} onChange={e => setExternalAssigneeEmail(e.target.value)} maxLength={254} required /></label>
+              <label className="form-field">Closing date *<input type="date" value={externalClosingDate} min={new Date().toISOString().slice(0,10)} onChange={e => setExternalClosingDate(e.target.value)} required /></label>
+              <label className="form-field form-field-wide">Optional note<textarea value={externalDeliveryNote} onChange={e => setExternalDeliveryNote(e.target.value)} maxLength={1000} rows={2} /></label>
+              <small className="muted">External delivery requires a PDF source. Tier 2 forms remain pending until the Executive Director authorises them. No new issuance-registry type is created.</small>
+            </div>}
+          </div>}
+          {externalDeliveryResult && <div className="success-message action-feedback form-field-wide" role="status">External signature delivery: <strong>{externalDeliveryResult.status || "Pending"}</strong>. The invitation is visible in the External Form Tracker.</div>}
+          {externalDeliveryError && <div className="error-message action-feedback form-field-wide" role="alert">{externalDeliveryError} {externalDeliveryRetry && <button type="button" className="secondary-button" onClick={retryExternalDelivery} disabled={externalDeliveryBusy}>Retry external invitation</button>}</div>}
 <div className="form-field"><label>Version</label><input value={version} onChange={e => setVersion(e.target.value)} placeholder="e.g. 1.0" />
           </div>
           <div className="form-field">
