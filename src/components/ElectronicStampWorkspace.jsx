@@ -235,12 +235,12 @@ function ElectronicStampWorkspace({ envelopeId, title = "Completed signed docume
             onChange={event => setPlacement(previous => ({ ...previous, [key]: Number(event.target.value) }))} />
         </label>)}
       </div>
-      {originalPdfDocument && pageMetrics && <div style={{ marginTop: 14 }}>
+      {originalPdfDocument && <div style={{ marginTop: 14 }}>
         <strong>Original completed signed PDF · page {placement.page} of {pageCount}</strong>
         <p className="muted">Drag the stamp on the page to choose its placement, or fine-tune the horizontal and vertical coordinates above. Coordinates are PDF points. This is a non-persistent view of the verified original.</p>
-        <div style={{ position: "relative", width: pageMetrics.displayWidth, maxWidth: "100%", margin: "10px auto", border: "1px solid var(--border-color, #cbd5e1)", background: "#fff", overflow: "hidden" }}>
+        <div style={{ position: "relative", width: pageMetrics?.displayWidth || "100%", maxWidth: "100%", margin: "10px auto", border: "1px solid var(--border-color, #cbd5e1)", background: "#fff", overflow: "hidden" }}>
           <canvas ref={canvasRef} aria-label="Verified completed signed PDF page" style={{ display: "block", maxWidth: "100%" }} />
-          {stampImageUrl && <img
+          {stampImageUrl && pageMetrics && <img
             src={stampImageUrl}
             alt="Executive Director stamp placement"
             draggable="false"
