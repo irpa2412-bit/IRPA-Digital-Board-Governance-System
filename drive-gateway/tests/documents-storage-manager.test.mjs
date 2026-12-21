@@ -255,10 +255,11 @@ test("storage manager rejects bulk selection in preview and delete without touch
  assert.equal(f.deleted.size,0);
 });
 
-test("Documents Storage Manager has no select-all control and requires one exact selected file at confirmation",()=>{
+test("Documents Storage Manager exposes read-only inventory while recovery-safe selection is unresolved",()=>{
  const page=fs.readFileSync(new URL("../../src/pages/DocumentsStorageManager.jsx",import.meta.url),"utf8");
- assert.doesNotMatch(page,/selectAllVerified|Select verified Drive files/);
- assert.match(page,/selectedItems\.length!==1/);
- assert.match(page,/preview\.eligible\[0\]\.documentId!==selectedItems\[0\]\.documentId/);
- assert.match(page,/Permanently delete this selected file/);
+ assert.doesNotMatch(page,/selectAllVerified|Select verified Drive files|selectedItems|preview-delete|Permanently delete|Confirm permanent deletion/);
+ assert.match(page,/All deletion and duplicate-cleanup actions are suspended while document recovery and selection safeguards are repaired/);
+ assert.match(page,/No stored file, institutional record, or archive item can be deleted from this screen/);
+ assert.match(page,/Deletion controls/);
+ assert.match(page,/>Disabled</);
 });
