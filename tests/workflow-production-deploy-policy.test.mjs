@@ -7,6 +7,20 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const ROOT = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const readWorkflow = path => readFileSync(resolve(ROOT, path), "utf8");
+const assertRetiredStagingWorkflow = (path) => {
+  const source = readWorkflow(path);
+  const lines = source.split(String.fromCharCode(10));
+  const jobsStart = lines.indexOf("jobs:");
+  const jobLines = lines.slice(jobsStart + 1);
+  const jobStarts = jobLines.map((line,index)=>/^  [a-z0-9-]+:$/.test(line)?index:-1).filter(index=>index>=0);
+  const blocks = jobStarts.map((start,index)=>jobLines.slice(start,jobStarts[index+1]??jobLines.length));
+  assert.ok(blocks.length > 0, path + " must retain an auditable job inventory");
+  assert.ok(blocks.every(block=>block.some(line=>line.trim()==="if: false")), path + " must keep every retired staging job disabled");
+  assert.ok(blocks.every(block=>block.some(line=>line.trim()==='- run: echo "Retired staging workflow; no staging action is executed."')), path + " must keep every job inert");
+  assert.match(source, /^  workflow_dispatch:/m, path + " must retain an explicit manual entry point only as an inert stub");
+  assert.doesNotMatch(source, /secrets\.|wrangler deploy|firebase deploy|rules_api_request|\bcurl\b|uses:/i, path + " must not retain an executable staging action");
+  assert.ok(source.includes("Retired staging workflow; no staging action is executed."), path + " must explain the retirement state");
+};
 const productionDeployWorkflows = [
   ".github/workflows/cloudflare-production-gateway.yml",
   ".github/workflows/cloudflare-production-gateway-no-secret-sync.yml",
@@ -19,6 +33,7 @@ const productionDeployWorkflows = [
   ".github/workflows/cloudflare-interpreter-deploy.yml",
   ".github/workflows/cloudflare-livekit-secrets.yml"
 ];
+
 test("production Firebase data mutations and Functions deployments require explicit owner dispatch approval", () => {
   const source = readWorkflow(".github/workflows/firebase-deploy.yml");
   assert.match(source, /authorize_production_data_migration:[\s\S]*?default: "no"/);
@@ -73,27 +88,14 @@ test("crawler Worker deployment retains its separate approval while Firestore pu
   assert.ok(source.includes("wrangler --config cloudflare/grant-crawler/wrangler.toml secret put FIREBASE_SERVICE_ACCOUNT_JSON"));
   assert.ok(!source.includes("working-directory: cloudflare/grant-crawler"));
 });
-test("isolated staging Firestore rules publisher requires manual DEPLOY RULES confirmation", () => {
-  const source = readWorkflow(".github/workflows/publish-staging-firestore-rules-only.yml");
-  assert.match(source, /^\s{2}workflow_dispatch:/m);
-  assert.doesNotMatch(source, /^\s{2}push:/m);
-  assert.match(source, /inputs\.confirm_staging_firestore_rules_deployment == 'DEPLOY RULES'/);
+test("retired staging Firestore rules publisher remains inert", () => {
+  assertRetiredStagingWorkflow(".github/workflows/publish-staging-firestore-rules-only.yml");
 });
-test("staging Gateway E2E rules publisher requires exact manual DEPLOY RULES confirmation", () => {
-  const source = readWorkflow(".github/workflows/staging-gateway-e2e.yml");
-  assert.match(source, /confirm_staging_firestore_rules_deployment:[\s\S]*?default: "no"/);
-  const start = source.indexOf("- name: Deploy approved Firestore rules to isolated staging only");
-  assert.ok(start >= 0);
-  const next = source.indexOf("\n      - name:", start + 1);
-  assert.match(source.slice(start, next < 0 ? source.length : next), /github\.event_name == 'workflow_dispatch'.*inputs\.confirm_staging_firestore_rules_deployment == 'DEPLOY RULES'/);
+test("retired staging Gateway E2E workflow remains inert", () => {
+  assertRetiredStagingWorkflow(".github/workflows/staging-gateway-e2e.yml");
 });
-test("LiveKit staging frontend rules publisher requires exact manual DEPLOY RULES confirmation", () => {
-  const source = readWorkflow(".github/workflows/cloudflare-livekit-staging-frontend.yml");
-  assert.match(source, /confirm_staging_firestore_rules_deployment:[\s\S]*?default: "no"/);
-  const start = source.indexOf("- name: Deploy committed Firestore rules to the isolated staging project only");
-  assert.ok(start >= 0);
-  const next = source.indexOf("\n      - name:", start + 1);
-  assert.match(source.slice(start, next < 0 ? source.length : next), /github\.event_name == 'workflow_dispatch'.*inputs\.confirm_staging_firestore_rules_deployment == 'DEPLOY RULES'/);
+test("retired LiveKit staging frontend workflow remains inert", () => {
+  assertRetiredStagingWorkflow(".github/workflows/cloudflare-livekit-staging-frontend.yml");
 });
 test("Firebase deployment workflow does not assert Cloudflare build identity", () => {
   const source = readWorkflow(".github/workflows/firebase-deploy.yml");
@@ -110,23 +112,11 @@ test("production deployment workflows are not triggered by pull requests", () =>
     assert.match(source, /environment:\s*(?:production|irpa-grant-crawler-production)/, path + " must retain its protected production environment");
   }
 });
-test("grant crawler PR deployment is restricted to the isolated staging Worker", () => {
-  const source = readWorkflow(".github/workflows/grant-crawler-parallel-staging.yml");
-  assert.match(source, /^\s{2}pull_request:/m);
-  assert.match(source, /github\.event\.pull_request\.head\.repo\.full_name\s*={2,3}\s*github\.repository/);
-  assert.match(source, /feature\/grant-scanners-mainline/);
-  assert.match(source, /feature\/grant-engine-provision-panel/);
-  assert.match(source, /wrangler deploy --config wrangler\.toml --env staging/);
-  assert.match(source, /name = "irpa-grant-crawler-staging"/);
-  assert.match(source, /config\.includes\(\x27irpa-google-drive-gateway\x27\)/, "staging config rejects the production gateway target");
+test("retired grant crawler staging workflow remains inert", () => {
+  assertRetiredStagingWorkflow(".github/workflows/grant-crawler-parallel-staging.yml");
 });
-test("gateway PR workflow runs local emulator tests; deployment is opt-in and staging-only", () => {
-  const source = readWorkflow(".github/workflows/staging-gateway-e2e.yml");
-  assert.match(source, /^\s{2}pull_request:/m);
-  assert.match(source, /github\.event_name == 'workflow_dispatch' && inputs\.deploy_staging == true/);
-  assert.match(source, /environment: staging-repair/);
-  assert.match(source, /irpa-google-drive-gateway-staging/);
-  assert.doesNotMatch(source, /environment:\s*production/);
+test("retired Gateway PR workflow remains inert", () => {
+  assertRetiredStagingWorkflow(".github/workflows/staging-gateway-e2e.yml");
 });
 test("production promotion pull-request gate explicitly remains non-deploying", () => {
   const source = readWorkflow(".github/workflows/production-promotion-gate.yml");

@@ -135,23 +135,32 @@ export async function expandAllWorkspacePanes(page) {
       let ancestor = element.parentElement;
       while (ancestor) {
         const style = window.getComputedStyle(ancestor);
-        if (/(auto|scroll|overlay)/.test(style.overflowY)
+        if (/(auto|scroll|overlay|hidden)/.test(style.overflowY)
           && ancestor.scrollHeight > ancestor.clientHeight + 1) {
           scrollableAncestors.push(ancestor);
         }
         ancestor = ancestor.parentElement;
       }
-      scrollableAncestors.reverse().forEach((container) => {
+      // Scroll the nearest clipping container first. Scrolling outer containers
+      // before inner containers can move the target back underneath an ancestor
+      // clip (especially in the nested mobile/tablet workspaces).
+      scrollableAncestors.forEach((container) => {
         const targetRect = element.getBoundingClientRect();
         const containerRect = container.getBoundingClientRect();
-        if (targetRect.top < containerRect.top) {
-          container.scrollTop -= containerRect.top - targetRect.top;
-        } else if (targetRect.bottom > containerRect.bottom) {
-          container.scrollTop += targetRect.bottom - containerRect.bottom;
+        const top = containerRect.top + 4;
+        const bottom = containerRect.bottom - 4;
+        if (targetRect.top < top) {
+          container.scrollTop -= top - targetRect.top;
+        } else if (targetRect.bottom > bottom) {
+          container.scrollTop += targetRect.bottom - bottom;
         }
       });
       element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      const finalRect = element.getBoundingClientRect();
+      if (finalRect.top < 0) window.scrollBy(0, finalRect.top - 12);
+      else if (finalRect.bottom > window.innerHeight) window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
     });
+    await toggle.scrollIntoViewIfNeeded();
     await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");

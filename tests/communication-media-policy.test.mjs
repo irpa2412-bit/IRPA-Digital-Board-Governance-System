@@ -300,7 +300,7 @@ test("social-account enrolment always displays accessible success and failure fe
  assert.ok(social.includes("Unable to save the account record."));
 });
 
-test("Meta API uses the existing staging-only OAuth router, minimal read permissions, encrypted tokens and no publishing",()=>{
+test("Meta API remains fail-closed and its retired staging workflow cannot configure or deploy it",()=>{
  assert.ok(social.includes("metaStagingEnabled"));
  assert.ok(social.includes("/api/communications/meta/connect"));
  assert.ok(social.includes("/api/communications/meta/status"));
@@ -321,15 +321,11 @@ test("Meta API uses the existing staging-only OAuth router, minimal read permiss
  assert.ok(gateway.includes('const metaOAuthRouter = createMetaOAuthRouter'));
  assert.ok(gateway.includes('const metaResponse = await metaOAuthRouter(request, env)'));
  assert.ok(docs.includes("Meta (Facebook and Instagram) API — staging-only connection and access verification"));
- assert.ok(stagingWorkflow.includes("STAGING_META_APP_ID"));
- assert.ok(stagingWorkflow.includes("STAGING_META_APP_SECRET"));
- assert.ok(stagingWorkflow.includes("STAGING_META_TOKEN_ENCRYPTION_KEY"));
- assert.ok(stagingWorkflow.includes("META_OAUTH_CONFIGURATION_SHAPE=VALID"));
- assert.ok(stagingWorkflow.includes('IRPA_PRODUCTION_CUTOVER:"false"'));
- assert.ok(stagingWorkflow.includes("STAGING_COMMUNICATION_MEDIA_ARCHIVE_PROVISION=PASS"));
- assert.ok(stagingWorkflow.includes("STAGING_CONTROLLED_PDF_UPLOAD=PASS"));
- assert.ok(stagingWorkflow.includes("firestore-rules-approved"));
- assert.ok(stagingWorkflow.includes("refusing to configure Worker secrets"));
+ assert.match(stagingWorkflow,/^jobs:\s*$/m);
+ assert.match(stagingWorkflow,/^    if: false\s*$/m);
+ assert.match(stagingWorkflow,/Retired staging workflow; no staging action is executed\./);
+ assert.doesNotMatch(stagingWorkflow,/secrets\.|wrangler deploy|firebase deploy|\bcurl\b|uses:/i);
+ assert.doesNotMatch(stagingWorkflow,/STAGING_META_APP_ID|STAGING_META_APP_SECRET|STAGING_META_TOKEN_ENCRYPTION_KEY/);
 });
 
 test("communication portal light cards and secondary controls retain readable foreground contrast",()=>{
