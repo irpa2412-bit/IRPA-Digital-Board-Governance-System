@@ -2,7 +2,7 @@ name: Firestore Rules Change Approval
 
 on:
   push:
-    branches: [main, fix/firestore-approval-workflow-dispatch-20261114]
+    branches: [main, fix/firestore-approval-workflow-dispatch-20261114, migration/authorization-portal-clean-20261220]
     paths:
       - ".github/workflows/firestore-rules-approval.yml"
       - ".github/workflows/firestore-rules-approval-comment.yml"

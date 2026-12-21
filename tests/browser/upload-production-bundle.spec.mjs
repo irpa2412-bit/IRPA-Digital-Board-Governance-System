@@ -1,7 +1,12 @@
 import { test, expect } from "@playwright/test";
 
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+fix/authenticated-browser-gateway-fixtures-20261219
 import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
+
+import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
+import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
+main
 
 const fixtureEmail = "irpa-browser-fixture-admin@example.test";
 const fixturePassword = "FixtureOnly-Password-2026!";
@@ -108,11 +113,13 @@ test("production minified bundle completes authenticated Create Drive file with 
     globalThis.sessionStorage.setItem("irpaDataEnvironmentTarget", "Authorization & Approvals");
     globalThis.sessionStorage.setItem("irpaActualDataAccessVerified", "false");
   });
+  await mockLoginContext(page);
   await page.goto("/?adminModule=Authorization%20%26%20Approvals");
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
   await page.getByRole("button", { name: "Sign In Securely" }).click();
   await expect(page.locator(".topbar h2")).toContainText("Authorization", { timeout: 45000 });
+  await expandAllWorkspacePanes(page);
   await expect(page.getByText("CONTROLLED DOCUMENT UPLOAD")).toBeVisible({ timeout: 30000 });
   await page.getByPlaceholder("Enter document title").fill("Upload Runtime Browser Fixture");
   await page.getByLabel("Document Type").selectOption("Governance");

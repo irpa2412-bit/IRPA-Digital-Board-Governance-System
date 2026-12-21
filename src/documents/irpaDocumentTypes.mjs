@@ -1,6 +1,6 @@
 export const IRPA_DOCUMENT_TYPES = Object.freeze({
   PROCUREMENT_REQUEST:{label:"Procurement Request",code:"PRQ",portal:"Documents Portal",department:"Procurement",issueScope:"ALL_IRPA_USERS",fields:["date","requester","department","unit","title","description","estimatedAmount","currency","procurementMethod","requiredByDate"],registration:true},
-  REQUEST_FOR_QUOTATION:{label:"Request for Quotation",code:"RFQ",portal:"Documents Portal",department:"Procurement",issueScope:"ALL_IRPA_USERS",fields:["date","procurementRequestReference","supplier","items","closingDate","deliveryTerms","issuedBy"],registration:true},
+  REQUEST_FOR_QUOTATION:{label:"Request for Quotation",code:"RFQ",portal:"Documents Portal",destinationPortal:"Procurement Portal",initiationMode:"PROCUREMENT_PORTAL_ONLY",department:"Procurement",issueScope:"ALL_IRPA_USERS",fields:["date","procurementRequestReference","supplier","items","closingDate","deliveryTerms","issuedBy"],registration:true},
   PURCHASE_ORDER:{label:"Purchase Order",code:"PO",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT_APPROVER",fields:["date","supplier","items","amount","currency","deliveryTerms","approvedBy","requestForQuotationReference"],registration:true},
   GOODS_SERVICES_RECEIVED_NOTE:{label:"Goods/Services Received Note",code:"GRN",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT",fields:["date","purchaseOrderReference","supplier","items","receivedBy","inspection"],registration:true},
   DELIVERY_NOTE:{label:"Delivery Note",code:"DN",portal:"Procurement Portal",department:"Procurement",issueScope:"PROCUREMENT",fields:["date","deliveryNoteNumber","purchaseOrderReference","supplier","items","deliveredBy","receivedBy","condition","inspection"],registration:true},
@@ -21,7 +21,7 @@ export const IRPA_DOCUMENT_GOVERNANCE_TIERS=Object.freeze({
   tier3:Object.freeze(["GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE"]),
   readOnly:Object.freeze(["DOCUMENT_REGISTER"])
 });
-export const IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES=Object.freeze([]);
+export const IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES=Object.freeze(["CASH_RECEIPT"]);
 export const IRPA_OTHER_INCOME_CATEGORIES=Object.freeze([
  {value:"MEMBERSHIP",label:"Membership"},
  {value:"TRAINING_EVENT_FEES",label:"Training and event fees"},
@@ -35,7 +35,7 @@ export const IRPA_OTHER_INCOME_CATEGORIES=Object.freeze([
 export const IRPA_INVOICE_SIGNATORY_ROLES=Object.freeze(["Executive Director","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]);
 export const IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES=Object.freeze(["Executive Director","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director"]);
 export const IRPA_CASH_RECEIPT_ISSUER_ROLES=Object.freeze([
- "Executive Director","Director Internal Oversight","Director of Internal Oversight",
+ "Executive Director","Director Internal Oversight","Director of Internal Oversight","Internal Oversight Director",
  "Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration"
 ]);
 export const IRPA_CASH_RECEIPT_RECONCILER_ROLES=Object.freeze([
@@ -72,6 +72,7 @@ export function amountInWords(value,currency="TZS"){
  return (parts.join(" ")||"zero")+" "+major+(minor?" and "+underThousand(minor)+" "+minorName:"")+" only";
 }
 export function documentPortalFor(type){return IRPA_DOCUMENT_TYPES[type]?.portal||null;}
+export function documentDestinationPortalFor(type){const spec=IRPA_DOCUMENT_TYPES[type];return spec?.destinationPortal||spec?.portal||null;}
 const FINANCE_AUTHORITY_ROLES=Object.freeze(["Finance Personnel","Finance Manager","Accountant","Finance Officer","Executive Director","Director Finance & Administration","Director of Finance and Administration","Director Finance and Administration"]);
 const PROCUREMENT_AUTHORITY_ROLES=Object.freeze(["Procurement Officer","Procurement Manager","Procurement Team Member","Executive Director"]);
 const PROCUREMENT_APPROVER_ROLES=Object.freeze(["Procurement Manager","Executive Director","Director Livestock","Livestock Director","Director Internal Oversight","Internal Oversight Director","Director Finance & Administration","Director Human Resources","Director Outreach","Director Community Development","Director Environment","Director Operations","Outreach Director","Community Development Director","Environment Director"]);
@@ -79,7 +80,7 @@ export const PURCHASE_ORDER_RELEASE_ROLES=Object.freeze(["Procurement Officer","
 const GOVERNANCE_AUTHORITY_ROLES=Object.freeze(["Executive Director","Board Secretary"]);
 export function documentAuthorizedRolesForType(type){
  const scope=IRPA_DOCUMENT_TYPES[type]?.issueScope;
- if(scope==="ALL_IRPA_USERS")return [];
+ if(scope==="ALL_IRPA_USERS"||scope==="CENTRAL_AUTHORIZATION_ONLY")return [];
  if(scope==="FINANCE")return [...FINANCE_AUTHORITY_ROLES];
  if(scope==="FINANCE_DIRECTORS")return [...IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES];
  if(scope==="DONOR_INVOICE_SIGNATORY")return [...IRPA_INVOICE_SIGNATORY_ROLES];
@@ -103,14 +104,21 @@ export function purchaseOrderReleaseAllowed(identity,authoritySession){
 }
 export function documentIssueAllowed(identity,authoritySession,type){
  const spec=IRPA_DOCUMENT_TYPES[type];if(!spec||!identity?.uid)return false;
+ if(spec.issueScope==="CENTRAL_AUTHORIZATION_ONLY")return false;
  if(spec.issueScope==="ALL_IRPA_USERS")return ["EMPLOYEE","MEMBER","ADMINISTRATOR"].includes(identity.actorType);
  const authority=String(authoritySession?.authorityRole||"").trim();
  return Boolean(authority)&&documentAuthorizedRolesForType(type).includes(authority);
 }
+export function documentDirectIssueAllowed(identity,authoritySession,type){
+ const spec=IRPA_DOCUMENT_TYPES[type];if(!spec||!identity?.uid)return false;
+ if(spec.initiationMode==="CENTRAL_AUTHORIZATION_ONLY")return false;
+ if(spec.initiationMode==="PROCUREMENT_PORTAL_ONLY"){const authority=String(authoritySession?.authorityRole||"").trim();return Boolean(authority)&&PROCUREMENT_AUTHORITY_ROLES.includes(authority);}
+ return documentIssueAllowed(identity,authoritySession,type);
+}
 export function documentAuthorityAllows(actor,action,type){
  const spec=IRPA_DOCUMENT_TYPES[type];if(!spec)return false;
  const office=String(actor?.activeAuthority||"").toUpperCase();
- if(action==="ISSUE")return actor?.active===true&&documentIssueAllowed(actor?.identity,actor?.session,type);
+ if(action==="ISSUE")return actor?.active===true&&documentDirectIssueAllowed(actor?.identity,actor?.session,type);
  if(action==="VOID"||action==="APPROVE")return office==="EXECUTIVE_DIRECTOR"&&actor?.active===true;
  if(action==="GOVERNANCE_REGISTER")return ["EXECUTIVE_DIRECTOR","BOARD_SECRETARY"].includes(office)&&actor?.active===true;
  if(action==="BOARD_RECORD")return office==="BOARD_SECRETARY"&&actor?.active===true;

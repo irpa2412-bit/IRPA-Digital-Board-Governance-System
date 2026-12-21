@@ -1,5 +1,10 @@
 import { test, expect } from "@playwright/test";
+ fix/authenticated-browser-gateway-fixtures-20261219
 import { mockAccessAuthoritySession } from "./helpers/mock-access-authority-session.mjs";
+
+import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
+import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
+ main
 
 
 test.use({ serviceWorkers: "allow" });
@@ -37,12 +42,17 @@ test("Signature Recovery refresh makes two fresh authenticated requests on a mob
     return route.abort();
   });
 
+ fix/authenticated-browser-gateway-fixtures-20261219
   await mockAccessAuthoritySession(page);
+
+  await mockLoginContext(page);
+  main
   await page.goto("/?adminModule=Signature%20Platform");
   await page.locator('.auth-card input[type="email"]').fill(fixtureEmail);
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
   await page.getByRole("button", { name: "Sign In Securely" }).click();
   await expect(page.getByRole("heading", { name: /Signature Recovery Assessment/ })).toBeVisible({ timeout: 45000 });
+  await expandAllWorkspacePanes(page);
   await expect(page.getByText("Read-only refresh fixture")).toBeVisible({ timeout: 20000 });
   const pwaState = await page.evaluate(async () => {
     const manifestLink = document.querySelector('link[rel="manifest"]');

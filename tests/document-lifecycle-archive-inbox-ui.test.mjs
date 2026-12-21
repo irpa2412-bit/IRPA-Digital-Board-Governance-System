@@ -20,3 +20,27 @@ test("PDF archive documents can be reviewed inline after Gateway retrieval and h
  assert.match(page,/<iframe title=\{preview\.title\}/);
  assert.match(page,/Close preview/);
 });
+
+
+test("owner-facing My Documents interfaces expose no delete action while deletion is under repair",async()=>{
+ const lifecycle=await readFile(new URL("../src/pages/DocumentLifecycleModule.jsx",import.meta.url),"utf8");
+ const signature=await readFile(new URL("../src/pages/SignaturePlatform.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(lifecycle,/Delete from My Profile|hideLifecyclePdfFromProfile/);
+ assert.doesNotMatch(signature,/Delete My Copy|deleteMySignedDocumentCopy/);
+});
+
+
+test("Documents Storage Manager is read-only while recovery-safe deletion is repaired",async()=>{
+ const manager=await readFile(new URL("../src/pages/DocumentsStorageManager.jsx",import.meta.url),"utf8");
+ assert.match(manager,/Deletion controls/);
+ assert.doesNotMatch(manager,/deleteDocumentsStorageItems|previewDocumentsStorageDeletion|Permanently delete|Review selected deletion|type="checkbox"/);
+});
+
+
+test("Gateway blocks every remaining legacy deletion entry point before Drive mutation",async()=>{
+ const gateway=await readFile(new URL("../drive-gateway/src/index.js",import.meta.url),"utf8");
+ assert.match(gateway,/url\.pathname === "\/api\/delete"[\s\S]{0,350}DOCUMENT_DELETION_SUSPENDED/);
+ assert.doesNotMatch(gateway,/url\.pathname === "\/api\/delete"[\s\S]{0,350}deleteDriveFile\(request, env\)/);
+ assert.match(gateway,/url\.pathname === "\/api\/signature\/distribution\/delete-copy"[\s\S]{0,350}PERSONAL_COPY_DELETION_SUSPENDED/);
+ assert.doesNotMatch(gateway,/url\.pathname === "\/api\/signature\/distribution\/delete-copy"[\s\S]{0,350}deleteMySignatureCopy\(request, env\)/);
+});
