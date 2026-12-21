@@ -1105,7 +1105,10 @@ export default {
 
       // Normalize trailing slashes so portal upload/archive actions cannot be blocked by URL formatting.
       const pathname = url.pathname.replace(/\/+$/, "") || "/";
-      const externalFormsResponse = await externalFormsRouter(request, env, pathname);\n      if (externalFormsResponse) return new Response(externalFormsResponse.body, { status: externalFormsResponse.status, headers: { ...corsHeaders(request), ...Object.fromEntries(externalFormsResponse.headers) } });\n\n      const accountBackupResponse = await accountBackupRouter(request, env, pathname);
+      const externalFormsResponse = await externalFormsRouter(request, env, pathname);
+      if (externalFormsResponse) return new Response(externalFormsResponse.body, { status: externalFormsResponse.status, headers: { ...corsHeaders(request), ...Object.fromEntries(externalFormsResponse.headers) } });
+
+      const accountBackupResponse = await accountBackupRouter(request, env, pathname);
       if (accountBackupResponse) return accountBackupResponse;
       const gisUnitResponse = await gisUnitRouter(request, env, pathname);
       if (gisUnitResponse) return gisUnitResponse;
