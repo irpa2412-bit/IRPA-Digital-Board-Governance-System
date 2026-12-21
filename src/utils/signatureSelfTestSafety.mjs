@@ -13,6 +13,7 @@ const safeString = (value, max = 240) => String(value ?? "")
   .slice(0, max);
 
 export function safeSelfTestError(error, fallback = "The diagnostic could not complete. Sensitive response details were suppressed.") {
+  if (typeof error === "string") return safeString(error, 220) || fallback;
   if (error?.name === "AbortError") return "The diagnostic was cancelled.";
   if (error?.code === "SELF_TEST_DOCUMENT_TIMEOUT") return "This document exceeded the 15-second diagnostic limit.";
   if (error?.code === "SELF_TEST_PAGE_TIMEOUT") return "The page reached its 60-second diagnostic limit; remaining documents were not checked.";
