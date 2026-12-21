@@ -4,8 +4,11 @@ const DRIVE_FIELDS = "id,name,mimeType,size,createdTime,modifiedTime,description
 
 const clean = value => String(value ?? "").trim();
 const normal = value => clean(value).toLowerCase().replace(/[^a-z0-9]/g, "");
-const trialRecord = doc => clean(doc?.recordOrigin).toUpperCase() === "TRIAL" ||
-  doc?.fixture === true || doc?.isTrial === true || Boolean(doc?.testRunId || doc?.canaryDocumentId);
+const trialRecord = doc => {
+  const origin = clean(doc?.recordOrigin).toUpperCase();
+  if (origin === "PRODUCTION" || origin === "REAL" || doc?.isTrial === false || doc?.trialData === false) return false;
+  return origin === "TRIAL" || doc?.fixture === true || doc?.isTrial === true || doc?.trialData === true;
+};
 
 function descriptionOf(value) {
   if (value && typeof value === "object") return value;
