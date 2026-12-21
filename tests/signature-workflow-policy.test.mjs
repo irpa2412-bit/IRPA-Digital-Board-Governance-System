@@ -329,9 +329,9 @@ test("owner-first portal signing survives both direct envelope creation and draf
   assert.match(platform,/ownerSigningEnabled\?u\.uid:/);
   assert.match(storage,/ownerPreSignEmail:String\(ownerSigner\.email\|\|""\)\.trim\(\)\.toLowerCase\(\)/);
   assert.match(storage,/ownerSigningToken/);
-  assert.match(portal,/if\(updated\.ownerSigningToken\)\{window\.location\.assign\("\/\?gatewayToken="/);
+  assert.match(portal,/if\(updated\.ownerSigningToken\)\{window\.location\.assign\("\/\?emailSignToken="/);
   assert.match(portal,/Owner Sign in Portal & Release Signers/);
-  assert.match(portal,/if\(ownerSigningEnabled\)\{[\s\S]*?startSignatureWorkflow\(env\)[\s\S]*?window\.location\.assign\("\/\?gatewayToken="/);
+  assert.match(portal,/if\(ownerSigningEnabled\)\{[\s\S]*?startSignatureWorkflow\(env\)[\s\S]*?window\.location\.assign\("\/\?emailSignToken="/);
   assert.match(portal,/Save & Open Owner Signature Portal/);
   assert.ok(portal.includes('window.location.assign("/?emailSignToken="+encodeURIComponent(updated.ownerSigningToken))'));
   const app=fs.readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
