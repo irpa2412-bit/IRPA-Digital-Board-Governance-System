@@ -116,6 +116,30 @@ test("Board Secretary authority cannot initiate external delivery or read the ta
   assert.equal(f.messages.length, 0);
 });
 
+test("external invitation links use the configured HTTPS origin, not the request host", async () => {
+  const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE");
+  const response = await f.router(new Request("https://attacker.example/external-forms/deliveries", {
+    method: "POST", headers: { "content-type": "application/json", "CF-Connecting-IP": "192.0.2.11" },
+    body: JSON.stringify({ documentId: "grn-1", documentType: "GOODS_SERVICES_RECEIVED_NOTE", assigneeName: "External Signer", assigneeEmail: "signer@example.org" })
+  }), f.env);
+  assert.equal(response.status, 201);
+  const result = await response.json();
+  assert.match(result.shareUrl, /^https:\/\/gateway\.example\/external-forms\/sign\//);
+  assert.match(f.messages[0].text, /https:\/\/gateway\.example\/external-forms\/sign\//);
+  assert.doesNotMatch(f.messages[0].text, /attacker\.example/);
+});
+
+test("external delivery fails closed when the canonical public URL is absent", async () => {
+  const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE");
+  f.env.EXTERNAL_FORM_PUBLIC_URL = "";
+  const response = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "grn-2", documentType: "GOODS_SERVICES_RECEIVED_NOTE", assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  assert.equal(response.status, 503);
+  assert.equal(f.records.size, 0);
+  assert.equal(f.messages.length, 0);
+});
+
 test("Tier 2 delivery requires ED authorisation, sends a one-time link, signs, archives and downloads the PDF", async () => {
   const f = externalFormFixture();
   const createdResponse = await f.router(routeRequest("/external-forms/deliveries", "POST", {
