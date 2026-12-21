@@ -116,6 +116,8 @@ test("Tier 2 delivery requires ED authorisation, sends a one-time link, signs, a
   assert.equal(authorised.status, 200);
   assert.ok((await authorised.clone().json()).shareUrl);
   assert.equal(f.messages.length, 1);
+  assert.match(f.messages[0].text, /Pastoral Prosperity\n\nDear External Signer/);
+  assert.match(f.messages[0].html, /href="https:\/\/gateway\.example\/external-forms\/sign\//);
   const link = new URL(f.messages[0].text.match(/https:\/\/[^\s]+/)[0]);
   const [, , , deliveryId, secret] = link.pathname.split("/");
   const opened = await f.router(routeRequest("/external-forms/open/" + deliveryId + "/" + secret), f.env);
