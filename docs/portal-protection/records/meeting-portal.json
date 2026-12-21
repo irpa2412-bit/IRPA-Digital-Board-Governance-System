@@ -237,6 +237,16 @@
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-21T10:57:45.416Z",
+      "expiresAt": "2026-12-24T10:57:45.416Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal narrow shared client helper scope for owner-controlled personal signing-portal deletion; no Meeting Portal runtime behavior change; preserve existing Meeting Portal lock tests.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285",
+      "command": "renew",
+      "reason": "narrow shared client helper scope for owner-controlled personal signing-portal deletion; no Meeting Portal runtime behavior change; preserve existing Meeting Portal lock tests.",
+      "prNumber": null
     }
   ],
   "attendanceCallableAudit": {
