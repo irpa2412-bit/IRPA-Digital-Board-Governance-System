@@ -177,7 +177,7 @@ export function createDocumentsStorageManagerRouter(deps){
     const authDocumentId=id(workflow.supportingDocumentId||workflow.documentId);
     if(!authDocumentId||authDocumentId===clean(target.documentId))return {ok:false,reason:"The workflow must link a separate DIO-signed authorisation document."};
     const authDocument=await firestoreRecord(deps,env,"documents",authDocumentId);
-    if(!authDocument||clean(authDocument.ownerUid)!==clean(identity.uid))return {ok:false,reason:"The separate supporting authorisation document must be owned by the requesting profile."};
+    if(!authDocument||![clean(identity.uid),clean(workflow.reviewerUid)].includes(clean(authDocument.ownerUid)))return {ok:false,reason:"The separate supporting authorisation document must be owned by the requesting profile or assigned DIO reviewer."};
     const envelopeId=id(authDocument?.signatureEnvelopeId);
     if(!authDocument||!envelopeId||!["COMPLETED","SIGNED","FINAL_ARCHIVE"].includes(clean(authDocument.signatureStatus||authDocument.status).toUpperCase()))return {ok:false,reason:"The DIO-signed authorisation document or its completed signature envelope is missing."};
     const envelope=await firestoreRecord(deps,env,"signatureEnvelopes",envelopeId);
