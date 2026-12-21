@@ -270,7 +270,8 @@ export function createDocumentsStorageManagerRouter(deps){
             if(remaining?.trashed===true)throw new Error("Drive file is still in Trash; permanent deletion was not verified.");
             throw new Error("Drive file remains accessible after files.delete; metadata was not tombstoned.");
           }
-          const deletedAt=new Date().toISOString(),deletedIds=[...new Set([...(Array.isArray(document.storageDeletedFileIds)?document.storageDeletedFileIds:[]),fileId])];
+          const latestDocument=await deps.getDocument(env,identity,documentId,claims)||document;
+          const deletedAt=new Date().toISOString(),deletedIds=[...new Set([...(Array.isArray(latestDocument.storageDeletedFileIds)?latestDocument.storageDeletedFileIds:[]),fileId])];
           const patch={storageDeletedFileIds:deletedIds,storageDeletionStatus:"DELETED",storageDeletionAttemptStatus:"SUCCEEDED",storageDeletionFileId:fileId,storageDeletionFileSizeBytes:item.size,storageDeletionSha256:item.sha256||null,storageDeletionReason:reason,storageDeletedByUid:identity.uid,storageDeletedAt:deletedAt,storageDeletionDriveVerified:true,updatedAt:deletedAt};
           try{
             await deps.commitDocumentAndAudit(env,claims,documentId,patch,"STORAGE_FILE_PERMANENTLY_DELETED",{fileId,sizeBytes:item.size,sha256:item.sha256||null,reason,driveDeleteStatus:deleted.status,driveGetAfterDeleteStatus:verify.status,verifiedAbsentFromDriveAndTrash:true,trial,authorizationWorkflowId:authorization?.workflowId||null,dioSignedAt:authorization?.dioSignedAt||null,edApprovedAt:authorization?.edApprovedAt||null,keepCopy:keep||null});
