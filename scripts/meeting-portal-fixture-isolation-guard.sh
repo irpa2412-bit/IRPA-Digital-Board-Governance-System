@@ -408,6 +408,7 @@ const signatureEmailLinkIdentityRepair =
   changed.includes("tests/signature-email-link-unification.test.mjs") &&
   changed.every(path => signatureEmailLinkIdentityPaths.has(path) ||
     path === ".github/workflows/meeting-portal-fixture-browser.yml");
+// Owner-authorised pathway replacement: select the existing reusable email-link implementation.
 const emailSigningRebuildPaths = new Set([
   "drive-gateway/src/emailSigningLinks.mjs", "drive-gateway/src/signing.mjs", "drive-gateway/src/index.js",
   "src/pages/EmailSigningReadOnlyPage.jsx", "src/pages/SignaturePlatform.jsx",
