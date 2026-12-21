@@ -8,6 +8,7 @@ import {
   externalFormRateLimit
 } from "../src/externalForms/index.mjs";
 import { renderExternalSignerPage } from "../src/externalForms/signerPage.mjs";
+import { PDFDocument } from "pdf-lib";
 
 test("external form delivery maps the existing document governance tiers without changing registry keys", () => {
   assert.equal(externalFormTier("PURCHASE_ORDER"), 1);
@@ -54,6 +55,7 @@ function externalFormFixture(documentType = "REQUEST_FOR_QUOTATION") {
   const messages = [];
   const archived = [];
   const notified = [];
+  const sourcePdfPromise = PDFDocument.create().then(async pdf => { pdf.addPage([300, 400]); return new Uint8Array(await pdf.save()); });
   const store = {
     idFromName: () => "external-form-test",
     get: () => ({ fetch: async (_url, options) => {
@@ -78,7 +80,8 @@ function externalFormFixture(documentType = "REQUEST_FOR_QUOTATION") {
   const router = createExternalFormsRouter({
     authenticateFirebaseRequest: async () => ({ uid: "owner-uid", email: "initiator@irpa.or.tz" }),
     verifyExecutiveDirector: async () => {},
-    getDocument: async (_env, id) => ({ id, documentId: id, documentType, initiatorUid: "owner-uid", sha256: "a".repeat(64) }),
+    getDocument: async (_env, id) => ({ id, documentId: id, documentType, initiatorUid: "owner-uid", fileId: "source-drive-file", sha256: "a".repeat(64) }),
+    loadDocumentPdf: async () => new Uint8Array(await sourcePdfPromise),
     smtpSend: async (_env, message) => { messages.push(message); },
     archiveSignedPdf: async (_env, record) => { archived.push(record); },
     notifyInitiator: async (_env, record) => { notified.push(record); }
@@ -123,7 +126,8 @@ test("Tier 2 delivery requires ED authorisation, sends a one-time link, signs, a
   const download = await f.router(routeRequest("/external-forms/download/" + deliveryId + "/" + secret), f.env);
   assert.equal(download.status, 200);
   assert.equal(download.headers.get("content-type"), "application/pdf");
-  assert.ok((await download.arrayBuffer()).byteLength > 500);
+  const signedPdf = await PDFDocument.load(await download.arrayBuffer());
+  assert.equal(signedPdf.getPageCount(), 3, "the source PDF page must be preserved before signature and audit pages");
   assert.equal(f.records.get(deliveryId).status, "Signed");
   const replay = await f.router(routeRequest("/external-forms/submit/" + deliveryId + "/" + secret, "POST", {
     fullName: "External Signer", declarationAccepted: true, signatureDataUrl: png1x1
