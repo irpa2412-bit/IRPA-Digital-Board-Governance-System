@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised Email-link E-signature pathway replacement. New envelopes select the already implemented reusable v2 module; existing envelope module values and historical invitations remain unchanged.\nOwner-authorised co-owner scope for the shared daily-attendance owner-first signing handoff: src/firebase/meetingAttendanceSigning.js routes the authenticated owner to GatewaySigningPortal via gatewayToken. This shared file is independently covered by the Meeting Portal owner-first signing scope and both portals' lock tests.",
     "files": [
       "docs/portal-protection/records/signature-portal.json",
       "docs/portal-protection/windows/signature-portal.json",
@@ -42,9 +42,18 @@
       "firestore.rules",
       "src/components/FinanceAccountingEngine.jsx",
       "src/components/FinanceDonorControlCockpit.jsx",
-      "src/components/DonorFunderRelations.jsx"
+      "src/components/DonorFunderRelations.jsx",
+      "drive-gateway/src/emailSigning/",
+      "drive-gateway/src/emailSigningLinks.mjs",
+      "drive-gateway/tests/email-signing-contract.test.mjs",
+      "drive-gateway/tests/email-signing-links.test.mjs",
+      "drive-gateway/tests/email-signing-links.integration.test.mjs",
+      "drive-gateway/tests/e2e.test.mjs",
+      "src/pages/EmailSigningReadOnlyPage.jsx",
+      ".github/workflows/email-signing-contract.yml",
+      "src/firebase/meetingAttendanceSigning.js"
     ],
-    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
+    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared daily-attendance owner-first signing handoff uses GatewaySigningPortal via gatewayToken for the authenticated owner; external invited signers continue through EmailSigningReadOnlyPage via emailSignToken.",
     "prohibitedChanges": [
       "Do not touch, redo, reassign, overwrite or delete any existing signature, signer record, signature stamp, signing audit event or stored source hash.",
       "Do not change signing rules, tokens, link format, sessions, signer identity, field assignment or stamping/PDF-building logic.",
@@ -70,7 +79,10 @@
       "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
       "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
       "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
-      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls.",
+      "Do not change the existing signer-facing feature set, signing rules, signing order, signer identity, field assignment, stamps, signatures, PDF, hashes, certificates, archive writes or audit records.",
+      "Do not change token format/hash custody, envelope/signer binding, session lifecycle, resend rules/eligibility or SMTP settings; enable only the already implemented reusable email-link pathway for new envelopes.",
+      "Do not migrate, rewrite, revoke, delete or otherwise mutate existing envelopes, signer records, invitations, signatures, audit history or completed PDFs."
     ],
     "lockTests": [
       "tests/signature-field-assignment-setup.test.mjs",
@@ -141,6 +153,30 @@
       {
         "path": "docs/signature-recovery/finalisation-recovery-change-record-2026-11-22.md",
         "expectedEffect": "Appends the owner-authorised automatic email-link distribution repair decision and records that existing manual backup and recovery controls remain unchanged."
+      },
+      {
+        "path": "drive-gateway/src/emailSigning/",
+        "expectedEffect": "Uses the already implemented reusable email-link token and session lifecycle for newly created email-link envelopes; existing envelopes retain their recorded module."
+      },
+      {
+        "path": "drive-gateway/src/emailSigningLinks.mjs",
+        "expectedEffect": "Retains legacy token helpers for compatibility with envelopes already issued before the pathway switch."
+      },
+      {
+        "path": "drive-gateway/src/signing.mjs",
+        "expectedEffect": "Selects v2 for new email-link envelopes and preserves unconditional duplicate UID protection, signer positions and existing resend semantics."
+      },
+      {
+        "path": "drive-gateway/src/index.js",
+        "expectedEffect": "Maintains read-only invitation preview/PDF routes and explicit POST session creation on the existing Gateway."
+      },
+      {
+        "path": "src/pages/EmailSigningReadOnlyPage.jsx",
+        "expectedEffect": "Preserves external signer invitation preview, explicit Open Document to Sign session creation, field completion and submission."
+      },
+      {
+        "path": "drive-gateway/tests/e2e.test.mjs",
+        "expectedEffect": "Confirms new Gateway envelopes persist the reusable v2 module and existing signing flow tests still pass."
       }
     ]
   },
@@ -619,7 +655,11 @@
     "affectedPortals": [
       "Signature Portal"
     ],
+ feat/admin-profile-completed-document-stamp-20261221
     "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nProposed owner-controlled personal signing-portal deletion client helper scope addition: src/firebase/signaturePlatform.js. Signing tokens, sessions, invitations, signer authority, signatures, hashes, certificates and authoritative archives remain unchanged. Existing Signature Portal lock tests remain mandatory. This scope addition is pending explicit owner renewal approval. Owner-authorised shared Signature Pathway Self-Test resource-safety repair: cap each page at 20 records; process one document at a time; enforce 15-second document and 60-second page limits; render PDF page 1 only at reduced scale; support cancellation; strictly validate and sanitise Gateway responses. No signature, signer, invitation, token, archive, stamp, hash, Firestore-rule, or portal authority behavior is changed.",
+
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nProposed owner-controlled personal signing-portal deletion client helper scope addition: src/firebase/signaturePlatform.js. Signing tokens, sessions, invitations, signer authority, signatures, hashes, certificates and authoritative archives remain unchanged. Existing Signature Portal lock tests remain mandatory. This scope addition is pending explicit owner renewal approval.\nOwner-authorised co-owner scope for src/firebase/meetingAttendanceSigning.js: the authenticated daily-attendance owner is routed to GatewaySigningPortal via gatewayToken. External guest invitations and all signing semantics remain unchanged.",
+ main
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -637,6 +677,7 @@
       "src/components/FinanceDonorControlCockpit.jsx",
       "src/components/DonorFunderRelations.jsx",
       "src/firebase/signaturePlatform.js",
+      "feat/admin-profile-completed-document-stamp-20261221
       "src/components/SignaturePathwaySelfTest.jsx",
       "src/utils/signatureSelfTestSafety.mjs",
       "tests/signature-self-test-session-safety.test.mjs",
@@ -646,6 +687,11 @@
       "drive-gateway/tests/signature-workflow-draft-route.test.mjs"
     ],
     "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared signaturePlatform client module adds an authenticated request helper for removing only an owner's personal Signature Portal item; authoritative documents, signing workflow and cryptographic evidence remain unchanged. The shared administrator self-test now reads at most 20 documents per cursor page, checks sequentially, aborts on cancellation/time limits, releases PDF resources after rendering only the first page, and reports skipped records explicitly. It performs read-only diagnostics only.",
+
+      "src/firebase/meetingAttendanceSigning.js"
+    ],
+    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared signaturePlatform client module adds an authenticated request helper for removing only an owner's personal Signature Portal item; authoritative documents, signing workflow and cryptographic evidence remain unchanged.\nThe shared meeting-attendance owner-first route hands authenticated owners to GatewaySigningPortal using gatewayToken, while external invited signers remain on emailSignToken.",
+ main
     "prohibitedChanges": [
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
@@ -737,6 +783,26 @@
         "tests/signature-field-assignment-setup.test.mjs",
         "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
         "tests/signature-firestore-diagnostics.test.mjs"
+      ]
+    },
+    {
+      "id": "SIGNATURE-MEETING-OWNER-FIRST-GATEWAY-HANDOFF-2026-12-21",
+      "createdAt": "2026-12-21T18:34:00Z",
+      "affectedPortals": [
+        "Signature Portal"
+      ],
+      "reason": "Owner-authorised co-owner scope for the shared Meeting Portal daily-attendance owner-first signing handoff. The shared client route uses GatewaySigningPortal via gatewayToken for the authenticated owner.",
+      "files": [
+        "src/firebase/meetingAttendanceSigning.js"
+      ],
+      "expectedEffect": "Owner-first authenticated meeting attendance signing opens GatewaySigningPortal; external guest signing remains on EmailSigningReadOnlyPage.",
+      "prohibitedChanges": [
+        "Do not change signer identity, assigned fields, signing order, token hashing, session lifecycle, SMTP, audit, PDF, signature, hashes, certificates or archive semantics.",
+        "Do not change Firestore rules, existing records, secrets, Worker bindings or production configuration."
+      ],
+      "lockTests": [
+        "tests/signature-workflow-policy.test.mjs",
+        "tests/meeting-portal-protection.test.mjs"
       ]
     }
   ],

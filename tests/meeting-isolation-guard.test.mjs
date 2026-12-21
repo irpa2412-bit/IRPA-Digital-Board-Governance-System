@@ -308,6 +308,7 @@ const signatureRepairFixture = () => {
     "drive-gateway/src/emailSigning/index.mjs", "drive-gateway/src/signing.mjs",
     "drive-gateway/src/router.mjs", "drive-gateway/src/index.js",
     "src/pages/EmailSigningReadOnlyPage.jsx", "src/pages/SignaturePlatform.jsx",
+    "drive-gateway/tests/e2e.test.mjs",
     "drive-gateway/tests/email-signing-contract.test.mjs", ".github/workflows/email-signing-contract.yml",
     "drive-gateway/tests/email-signing-links.integration.test.mjs",
     "drive-gateway/tests/email-signing-links.release-contract.test.mjs",
@@ -324,6 +325,7 @@ const signatureRepairFixture = () => {
       status: "open",
       operation: "restore-pre-11-eat-baseline",
       files: [
+        "drive-gateway/tests/e2e.test.mjs",
         "drive-gateway/src/emailSigning/index.mjs", "drive-gateway/src/signing.mjs",
         "drive-gateway/src/router.mjs", "drive-gateway/src/index.js",
         "src/pages/EmailSigningReadOnlyPage.jsx", "src/pages/SignaturePlatform.jsx",
@@ -610,6 +612,7 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
   assert.match(guard, /path\.startsWith\("drive-gateway\/src\/meeting"\)/);
 });
 
+feat/admin-profile-completed-document-stamp-20261221
 guardTest("ED completed-document stamping and Signature Pathway Self-Test repair require the exact paired repair bundle", () => {
   assert.match(guard, /const adminStampAndSelfTestRepair =/);
   for (const path of [
@@ -627,4 +630,22 @@ guardTest("ED completed-document stamping and Signature Pathway Self-Test repair
   }
   assert.match(guard, /adminStampAndSelfTestRepair && adminStampAndSelfTestPaths\.has\(path\)/);
   assert.match(guard, /!adminStampAndSelfTestRepair/);
+
+
+guardTest("email-link pathway rebuild is a complete paired Signature Portal integration",()=>{
+  for(const path of [
+    "drive-gateway/src/emailSigning/",
+    "drive-gateway/src/emailSigningLinks.mjs",
+    "drive-gateway/src/signing.mjs",
+    "drive-gateway/src/index.js",
+    "drive-gateway/tests/email-signing-contract.test.mjs",
+    "drive-gateway/tests/email-signing-links.test.mjs",
+    "drive-gateway/tests/email-signing-links.integration.test.mjs",
+    "src/pages/EmailSigningReadOnlyPage.jsx",
+    "src/pages/SignaturePlatform.jsx",
+    ".github/workflows/email-signing-contract.yml"
+  ])assert.ok(guard.includes("\""+path+"\"")||guard.includes(path),"missing email-signing scope path: "+path);
+  assert.match(guard,/changed\.some\(path => path\.startsWith\("drive-gateway\/src\/emailSigning\/"\)\)/);
+  assert.match(guard,/const emailSigningRebuildIntegration =/);
+ main
 });
