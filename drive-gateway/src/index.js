@@ -204,9 +204,10 @@ const externalFormsRouter = createExternalFormsRouter({
   },
   notifyInitiator: async (env, record) => {
     if (!record.initiatorEmail) return;
-    await smtpSend(env, { to: record.initiatorEmail, subject: "IRPA external signature completed: " + record.documentType,
-      text: "The external signature for " + record.documentType + " has been completed. Delivery reference: " + record.id + ".",
-      html: "<p>The external signature for " + record.documentType + " has been completed.</p><p>Delivery reference: " + record.id + ".</p>" });
+    const displayType = ["INVOICE", "DONOR_INVOICE", "DONOR_INVOICE_FUND_REQUEST"].includes(record.documentType) ? "INVOICE" : record.documentType;
+    await smtpSend(env, { to: record.initiatorEmail, subject: "IRPA external signature completed: " + displayType,
+      text: "The external signature for " + displayType + " has been completed. Delivery reference: " + record.id + ".",
+      html: "<p>The external signature for " + displayType + " has been completed.</p><p>Delivery reference: " + record.id + ".</p>" });
   }
 });
 
