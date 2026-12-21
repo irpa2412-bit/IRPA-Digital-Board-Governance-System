@@ -37,7 +37,7 @@ def main():
         ("Cached reviewer/implementer profile reads", [r"\bfunction\s+authorizationReviewerRole\s*\(", r"\bfunction\s+authorizationImplementerRole\s*\("]),
         ("Cheap-first delegation validation", [r"\bfunction\s+authorizationApproverDelegationMatches\s*\("]),
         ("Skip delegation when approval fields are untouched", [r"\bfunction\s+authorizationApprovalFieldsChanged\s*\(", r"\bfunction\s+authorizationTransitionAllowed\s*\("]),
-        ("Active, non-trial self-member read", [r"\bmatch\s+/members/\{id\}\s*\{"]),
+        ("Active, non-trial self-member read", [r"\bmatch\s+/members/\{id\}\s*(?=\{)"]),
     ]
     rows = []
     for label, patterns in techniques:
