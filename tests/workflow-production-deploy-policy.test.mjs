@@ -11,12 +11,12 @@ const assertRetiredStagingWorkflow = (path) => {
   const source = readWorkflow(path);
   const jobs = source.split(/^jobs:\s*$/m)[1] || "";
   const jobNames = [...jobs.matchAll(/^  ([a-z0-9-]+):\s*$/gm)].map(match => match[1]);
-  const disabledJobs = [...jobs.matchAll(/^  [a-z0-9-]+:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo "Retired staging workflow; no staging action is executed\\."\n/gm)];
+  const disabledJobs = [...jobs.matchAll(/^  [a-z0-9-]+:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo "Retired staging workflow; no staging action is executed[.]\\n/gm)];
   assert.ok(jobNames.length > 0, path + " must retain an auditable job inventory");
   assert.equal(disabledJobs.length, jobNames.length, path + " must keep every retired staging job disabled");
   assert.match(source, /^  workflow_dispatch:/m, path + " must retain an explicit manual entry point only as an inert stub");
   assert.doesNotMatch(source, /secrets\.|wrangler deploy|firebase deploy|rules_api_request|\bcurl\b|uses:/i, path + " must not retain an executable staging action");
-  assert.match(source, /Retired staging workflow; no staging action is executed\./, path + " must explain the retirement state");
+  assert.match(source, /Retired staging workflow; no staging action is executed[.]/, path + " must explain the retirement state");
 };
 
 test("production Firebase data mutations and Functions deployments require explicit owner dispatch approval", () => {
