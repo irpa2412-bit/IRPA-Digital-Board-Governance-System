@@ -19,6 +19,7 @@ const forbiddenRole=value=>String(value||"").toLowerCase().replace(/[^a-z]/g,"")
 const isED=value=>String(value||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector";
 const documentAuthoriserRoleKey=(type,role)=>{
   const normalized=normalRole(role);
+  if(type==="PROFILE_STORAGE_DELETION_AUTHORIZATION")return normalized==="executivedirector"?"executivedirector":"";
   if(type==="PURCHASE_ORDER"){
     if(normalized==="procurementofficer")return "procurementofficer";
     if(normalized==="financeofficer")return "financeofficer";
@@ -48,6 +49,8 @@ export function documentGovernanceRequiredForIssue(env,type,initiatorAuthority={
     &&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type);
 }
 export function employeeCanRequest(profile,type){
+  if(type==="PROFILE_STORAGE_DELETION_AUTHORIZATION")
+    return Boolean(profile?.active===true&&documentGovernanceTier(type)==="tier1");
   return Boolean(profile?.active!==false&&!IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)&&profile?.documentRequestRights?.[type]===true&&documentGovernanceTier(type)&&documentGovernanceTier(type)!=="readOnly");
 }
 export function createDocumentRequest({id,type,requester,profile,details={},clock=Date.now}){
