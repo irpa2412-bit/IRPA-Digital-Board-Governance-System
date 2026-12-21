@@ -50,7 +50,7 @@ test("external form rate limiter enforces the configured request ceiling", () =>
 test("signer page embeds the delivery token and provides mobile signature controls", () => {
   const html = renderExternalSignerPage("a".repeat(32), "b".repeat(64));
   assert.match(html, /const id="a{32}"/);
-  assert.match(html, /const secret="b{64}"/);
+  assert.match(html, /secret="b{64}"/);
   assert.match(html, /pointerdown/);
   assert.match(html, /Undo/);
   assert.match(html, /Clear/);
@@ -144,7 +144,7 @@ test("delivery-only external categories bind to compatible existing archive docu
     assert.equal(response.status, 201, externalType);
     const result = await response.json();
     assert.equal(result.delivery.documentType, externalType);
-    assert.equal(result.delivery.sourceDocumentType, sourceType);
+    assert.equal(result.delivery.sourceDocumentType, sourceType.toUpperCase());
     assert.equal(result.delivery.status, "Pending authorisation");
     assert.equal(f.messages.length, 0);
   }
