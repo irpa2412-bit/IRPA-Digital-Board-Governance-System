@@ -69,6 +69,13 @@ jobs:
           printf 'Published production source UTF-8 bytes: %s\n' "${source_bytes}"
           printf 'Published production compiled executable bytes: %s\n' "${compiled_bytes}"
           printf 'Published production source Git blob: %s\n' "${live_blob}"
+          {
+            echo "ruleset=${actual}"
+            echo "source_bytes=${source_bytes}"
+            echo "compiled_bytes=${compiled_bytes}"
+            echo "live_source_git_blob=${live_blob}"
+            echo "baseline_25nov_git_blob=${baseline_blob}"
+          } > "${RUNNER_TEMP}/published-production.readback.txt"
           baseline_blob="$(git rev-parse 17b363738c967d15c68a185bfcbb01b11e9f801f:firestore.rules)"
           {
             echo "## Published production ruleset (read-only)"
@@ -104,6 +111,7 @@ jobs:
             if [[ "${release_created}" == "1" && -n "${release_name}" ]]; then
               if curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${release_name}" >/dev/null; then
                 echo "- Deleted temporary release: ${release_name}" >> "${GITHUB_STEP_SUMMARY}"
+                echo "Deleted temporary release: ${release_name}"
                 release_created=0
               else
                 echo "::error::Failed to delete temporary release: ${release_name}"
@@ -113,6 +121,7 @@ jobs:
             if [[ -n "${ruleset_name}" ]]; then
               if curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${ruleset_name}" >/dev/null; then
                 echo "- Deleted temporary ruleset: ${ruleset_name}" >> "${GITHUB_STEP_SUMMARY}"
+                echo "Deleted temporary ruleset: ${ruleset_name}"
                 ruleset_name=""
               else
                 echo "::error::Failed to delete temporary ruleset: ${ruleset_name}"
@@ -277,3 +286,16 @@ jobs:
             echo "- Each temporary non-default release and ruleset was deleted after measurement."
             echo "- Current main measured at commit: ${current_main}"
           } >> "${GITHUB_STEP_SUMMARY}"
+      - name: Upload read-only production and attribution evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firestore-rules-audit-${{ github.run_id }}
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/published-production.firestore.rules
+            ${{ runner.temp }}/published-production.readback.txt
+            ${{ runner.temp }}/rules-block-attribution-prod.tsv
+            ${{ runner.temp }}/rules-block-attribution-staging.tsv
+            ${{ runner.temp }}/main-current-production.compiled-bytes.txt
+            ${{ runner.temp }}/main-current-staging.compiled-bytes.txt
