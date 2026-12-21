@@ -74,7 +74,7 @@ export function classifyStorageDocument(record,{now=new Date(),hasVerifiedKeepCo
   const trial=isTrial(record);
   if(financeOrApprovalLinked(record))return {allowed:false,reason:"Blocked: this document is linked to an approval, Finance or Procurement record."};
   if(!trial&&meetingLinked(record))return {allowed:false,reason:"Blocked: real meeting and proceedings records are not deletable."};
-  if(governanceRecord(record)&&!hasVerifiedKeepCopy)return {allowed:false,reason:"Blocked: no independently verified duplicate copy will remain for this governance record."};
+  if(governanceRecord(record)&&!hasVerifiedKeepCopy)return {allowed:false,reason:"Blocked: deletion requires an independently verified identical copy to be retained for this governance record."};
   if(trial)return {allowed:true,reason:"Explicit TRIAL/test record; direct disposal is permitted after ownership and Drive checks."};
   const sourceDate=recordDate(record),date= dateValue(sourceDate);
   if(!date)return {allowed:false,reason:"Blocked: the document/proceedings date is missing, so the ten-year retention period cannot be verified."};
@@ -208,7 +208,7 @@ export function createDocumentsStorageManagerRouter(deps){
       const keepItem=(await listItems(env,identity,[keepDocument])).find(row=>row.fileId===id(selection.keepFileId));
       if(!keepItem?.verified)return {ok:false,reason:"The retained duplicate file could not be verified."};
       const [targetHash,keepHash]=await Promise.all([hashDriveFile(env,item),hashDriveFile(env,keepItem)]);
-      if(!targetHash||targetHash!==keepHash||(clean(selection.keepDocumentId)===documentId&&clean(selection.keepFileId)===fileId))return {ok:false,reason:"The retained file must be a separate, independently verified identical copy."};
+      if(!targetHash||!keepHash||targetHash!==keepHash)return {ok:false,reason:"Blocked: retained copy hashes differ; an identical copy is required."};\n       if(clean(selection.keepDocumentId)===documentId&&clean(selection.keepFileId)===fileId)return {ok:false,reason:"The retained file must be a separate, independently verified identical copy."};
       keep={documentId:keepDocument.documentId||keepDocument.id,fileId:keepItem.fileId,sha256:keepHash};
     }
     const protection=classifyStorageDocument(document,{now,hasVerifiedKeepCopy:Boolean(keep)});
