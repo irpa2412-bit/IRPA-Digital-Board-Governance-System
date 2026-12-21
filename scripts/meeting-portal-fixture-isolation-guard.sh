@@ -412,6 +412,7 @@ const signatureEmailLinkIdentityRepair =
 const emailSigningRebuildPaths = new Set([
   "drive-gateway/src/emailSigningLinks.mjs", "drive-gateway/src/signing.mjs", "drive-gateway/src/index.js",
   "src/pages/EmailSigningReadOnlyPage.jsx", "src/pages/SignaturePlatform.jsx",
+  "drive-gateway/tests/e2e.test.mjs",
   "drive-gateway/tests/email-signing-contract.test.mjs", "drive-gateway/tests/email-signing-links.test.mjs",
   "drive-gateway/tests/email-signing-links.integration.test.mjs", "tests/email-signing-contract.test.mjs",
   ".github/workflows/email-signing-contract.yml"
@@ -421,6 +422,7 @@ const emailSigningRebuildIntegration = changed.includes("drive-gateway/src/signi
   changed.includes("drive-gateway/src/index.js") &&
   changed.includes("src/pages/EmailSigningReadOnlyPage.jsx") &&
   changed.includes("src/pages/SignaturePlatform.jsx") &&
+  changed.includes("drive-gateway/tests/e2e.test.mjs") &&
   changed.includes("drive-gateway/tests/email-signing-contract.test.mjs") &&
   changed.some(path => path.startsWith("drive-gateway/src/emailSigning/")) &&
   changed.every(path => emailSigningRebuildPaths.has(path) || path.startsWith("drive-gateway/src/emailSigning/"));
