@@ -68,7 +68,7 @@ export default function CompletedDocumentStampingPanel({stampEnabled=false,activ
       <button type="button" className="secondary-button" onClick={()=>load(0)} disabled={busy}>{busy?"Loading…":"Refresh completed documents"}</button>
     </div>
     <p className="muted">The Gateway only lists ACTUAL completed envelopes with all required signers recorded as signed and completion references present. Opening a document re-verifies its signature chain and canonical PDF SHA-256.</p>
-    {!stampEnabled&&<div className="auth-message" role="status">The stamp image is not currently enabled. Upload or enable the saved stamp above before applying a stamp. You may still review the completed-document list.</div>}
+    {!stampEnabled&&<div className="auth-message" role="note">The stamp image is not currently enabled. Upload or enable the saved stamp above before applying a stamp. You may still review the completed-document list.</div>}
     {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
     {message&&<p className="muted" role="status">{message}</p>}
     {loaded&&documents.length>0&&<>
