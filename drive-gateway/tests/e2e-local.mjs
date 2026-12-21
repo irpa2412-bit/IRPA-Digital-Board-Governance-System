@@ -92,6 +92,7 @@ worker.stderr.on("data", chunk => process.stderr.write(`[wrangler] ${chunk}`));
 try {
   await waitFor(`${WORKER}/health`);
   log("worker-ready", { status: 200 });
+  log("staging-member-self-read-fixture", { path: "staging_members/authorized-user", uid: "authorized-user", tokenClaims: ["sub", "user_id", "email", "email_verified"] });
 
   await fetch(`${FIRESTORE}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: "DELETE" });
   await setDoc("staging_members", "authorized-user", {
