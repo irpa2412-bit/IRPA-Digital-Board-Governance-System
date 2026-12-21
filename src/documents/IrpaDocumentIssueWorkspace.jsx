@@ -151,7 +151,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [externalDeliveries,setExternalDeliveries]=useState([]);
  const [pendingExternalAuthorisations,setPendingExternalAuthorisations]=useState([]);
  const [externalDeliveryBusy,setExternalDeliveryBusy]=useState(false);
- const externalDeliveryTypes=new Set(["REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","INVOICE","DONOR_INVOICE","DONOR_INVOICE_FUND_REQUEST","PAYMENT_VOUCHER","CASH_RECEIPT","DONOR_FINANCIAL_REPORT"]);
+ const externalDeliveryTypes=new Set(["REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","INVOICE","DONOR_INVOICE","DONOR_INVOICE_FUND_REQUEST","PAYMENT_VOUCHER","CASH_RECEIPT","DONOR_FINANCIAL_REPORT","MOU","AGREEMENT","DECLARATION"]);
  const canRequestExternalSignature=externalDeliveryEnabled&&externalDeliveryTypes.has(type);
  useEffect(()=>{
   if(!moduleEnabled||!environmentDeclared)return;
