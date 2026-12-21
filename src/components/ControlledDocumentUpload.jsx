@@ -117,6 +117,32 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
     fileInputRef.current?.click();
   }
 
+  async function startExternalDelivery(documentId, details) {
+    if (!details) return null;
+    setExternalDeliveryBusy(true);
+    setExternalDeliveryError("");
+    try {
+      const result = await createExternalFormDelivery({ documentId, ...details });
+      setExternalDeliveryResult(result.delivery || null);
+      setExternalDeliveryRetry(null);
+      setExternalDeliveryError("");
+      return result;
+    } catch (error) {
+      setExternalDeliveryRetry({ documentId, ...details });
+      setExternalDeliveryError(error?.message || "The document was saved, but the external invitation could not be created.");
+      return null;
+    } finally {
+      setExternalDeliveryBusy(false);
+    }
+  }
+
+  async function retryExternalDelivery() {
+    if (!externalDeliveryRetry) return;
+    const retry = externalDeliveryRetry;
+    const result = await startExternalDelivery(retry.documentId, retry);
+    if (result) setMessage(`External signature delivery created: ${result.delivery?.status || "Pending"}.`);
+  }
+
   async function savePendingDocument() {
     if (!pendingDocument) return;
     setBusy(true);
@@ -137,9 +163,10 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
         }
       }
       const doc = {...pendingDocument.doc, id: documentId};
+      const externalResult = pendingDocument.externalDelivery ? await startExternalDelivery(documentId, pendingDocument.externalDelivery) : null;
       setUploadReport({documentId,driveFileId:pendingDocument.driveFileId||pendingDocument.doc.fileId||"Unavailable",destination:pendingDocument.doc.archivePath||pendingDocument.doc.archiveCategory||"Unavailable",origin:persistedRecordOrigin,steps:[["Drive file created","PASS"],["Archive destination assigned","PASS"],["Firestore documents record created and verified","PASS"],["Archive registry link stored","PASS"]]});
       setGeneratedReference(pendingDocument.documentReference);
-      setMessage(`Document saved successfully. System reference ${pendingDocument.documentReference} is now registered in the IRPA controlled-document register.`);
+      setMessage(`Document saved successfully. System reference ${pendingDocument.documentReference} is now registered in the IRPA controlled-document register.` + (externalResult ? ` External signature delivery: ${externalResult.delivery?.status || "Pending"}.` : pendingDocument.externalDelivery ? " Document saved; external invitation needs retry." : ""));
       setPendingDocument(null);
       setFile(null);
       setTitle("");
@@ -178,6 +205,18 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
       setError(validationError);
       setMessage("");
       return;
+    }
+    if (completionMode === "external" && canRequestExternalSignature) {
+      if (!externalFormType || !externalAssigneeName.trim() || !externalAssigneeEmail.trim() || !externalAssigneeEmail.includes("@") || !externalAssigneeEmail.includes(".")) {
+        setError("External signature requires a document category, assignee full name and valid email address.");
+        setMessage("");
+        return;
+      }
+      if (contentType !== "application/pdf") {
+        setError("External signature delivery requires an archived PDF. Upload the signed source document as PDF; no file conversion is performed.");
+        setMessage("");
+        return;
+      }
     }
 
     setBusy(true);
@@ -300,7 +339,7 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
         authorizedUids: [auth.currentUser.uid]
       };
       if (deferSave) {
-        setPendingDocument({documentPayload,doc:documentRecord,documentReference,documentId,driveFileId:archive.file?.fileId||null});
+        setPendingDocument({documentPayload,doc:documentRecord,documentReference,documentId,driveFileId:archive.file?.fileId||null,externalDelivery:completionMode==="external"&&canRequestExternalSignature?{documentType:externalFormType,assigneeName:externalAssigneeName.trim(),assigneeEmail:externalAssigneeEmail.trim(),note:externalDeliveryNote,closingDate:externalClosingDate}:null});
         setUploadReport({...uploadProgress,origin:persistedOrigin(documentPayload),steps:[["Allocate document ID","PASS"],["Create Drive file","PASS"],["Assign archive destination","PASS"],["Create Firestore documents record","PENDING: click Save Document"],["Store archive registry link","PENDING: click Save Document"]]});
         setGeneratedReference(documentReference);
         setMessage(`Document uploaded successfully to Google Drive: ${name}. Click “Save Document” to register it in the IRPA controlled-document archive.`);
@@ -317,11 +356,12 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
             if (attempt === 2) throw new Error(`Document archive upload completed, but the document could not be saved to the IRPA controlled-document register: ${error?.message || "Firestore registration failed."}`);
           }
         }
+        const externalResult = completionMode==="external"&&canRequestExternalSignature ? await startExternalDelivery(savedDocumentId,{documentType:externalFormType,assigneeName:externalAssigneeName.trim(),assigneeEmail:externalAssigneeEmail.trim(),note:externalDeliveryNote,closingDate:externalClosingDate}) : null;
         uploadProgress.origin=persistedRecordOrigin;
         uploadProgress.steps=[["Allocate document ID","PASS"],["Create Drive file","PASS"],["Assign archive destination","PASS"],["Create Firestore documents record","PASS"],["Store archive registry link","PASS"]];
         setUploadReport({...uploadProgress});
         setGeneratedReference(documentReference);
-        setMessage(`Document uploaded successfully to Google Drive: ${name}. System reference ${documentReference} assigned. Archive routing completed.`);
+        setMessage(`Document uploaded successfully to Google Drive: ${name}. System reference ${documentReference} assigned. Archive routing completed.` + (externalResult ? ` External signature delivery: ${externalResult.delivery?.status || "Pending"}.` : completionMode==="external"&&canRequestExternalSignature ? " Document saved; external invitation needs retry." : ""));
         setFile(null);
         setTitle("");
         setDocumentType("");
@@ -329,7 +369,7 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
         setArchiveCategory("");
         setClassification("Public");
         e.target.reset();
-        onUploaded?.({...documentRecord,id:savedDocumentId});
+        onUploaded?.({...documentRecord,id:savedDocumentId,externalDelivery:externalResult?.delivery||null});
       }
     } catch (x) {
       const {message:detail,stack}=describeUploadFailure(x);
