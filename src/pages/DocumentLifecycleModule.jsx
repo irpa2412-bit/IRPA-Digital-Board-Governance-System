@@ -6,7 +6,7 @@ import{createRecord,COLLECTIONS}from"../firebase/data";
 import SignaturePlatform from "./SignaturePlatform";
 import DocumentReader from "../components/DocumentReader";
 import DocumentTranslationWorkspace from "../components/DocumentTranslationWorkspace";
-import { listLifecycleDocuments,uploadLifecycleDocument,downloadLifecycleDocument,transitionLifecycleDocument,completeLifecycleSignature,shareLifecycleDocument,hideLifecyclePdfFromProfile,getDocumentsStorageManagerStatus } from "../firebase/documentLifecycle";
+import { listLifecycleDocuments,uploadLifecycleDocument,downloadLifecycleDocument,transitionLifecycleDocument,completeLifecycleSignature,shareLifecycleDocument,getDocumentsStorageManagerStatus } from "../firebase/documentLifecycle";
 import DocumentsStorageManager from "./DocumentsStorageManager";
 import SharedDocumentUpload from "../components/SharedDocumentUpload";
 import IrpaDocumentIssueWorkspace from "../documents/IrpaDocumentIssueWorkspace";
