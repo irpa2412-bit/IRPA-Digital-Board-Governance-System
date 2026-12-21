@@ -1316,7 +1316,9 @@ test("authenticated members can read only their own member record; trial profile
   await assertFails(active.doc("members/other-user").get());
   await assertFails(otherActive.doc("members/reader-user").get());
   await assertFails(trial.doc("members/reader-user").get());
-  await assertFails(trial.doc("members/trial-user").get());
+  await assertSucceeds(trial.doc("members/trial-user").get());
+  const admin = testEnv.authenticatedContext("admin-user", { email: "admin@example.test" }).firestore();
+  await assertFails(admin.doc("members/trial-user").get());
   await assertFails(trial.collection("members").get());
   await assertFails(unauthorised.doc("members/reader-user").get());
   await assertFails(unauthorised.collection("members").get());
