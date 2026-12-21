@@ -50,7 +50,7 @@ function makeDeps(state){
     },
     firestoreDocumentToPlain:doc=>doc?.plain||plain(doc?.fields),
     updateFirestoreDocument:async(_env,path,_token,fields)=>{const id=path.split("/").pop();if(path.startsWith("signatureEnvelopes/"))state.envelopes[id]={...(state.envelopes[id]||{}),...plain(fields)};return {ok:true};},
-    verifyCanonicalSignatureEnvelope:state.verifyCanonicalSignatureEnvelope|| (async()=>({ok:false,error:"Canonical verification fixture not configured"})),
+    verifyCanonicalSignatureEnvelope:async(...args)=>state.verifyCanonicalSignatureEnvelope?state.verifyCanonicalSignatureEnvelope(...args):({ok:false,error:"Canonical verification fixture not configured"}),
     getDriveAccessToken:async()=> "drive-token",
     driveFetch:async(_env,_token,path,options={})=>{
        if(options.method==="DELETE"){state.deletedFiles.push(path);if(state.failDelete)throw new Error("simulated Drive rollback failure");return {};}
