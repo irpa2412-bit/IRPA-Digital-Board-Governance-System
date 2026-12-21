@@ -207,14 +207,49 @@ const externalFormsRouter = createExternalFormsRouter({
   },
   smtpSend: (env, message) => smtpSend(env, message),
   archiveSignedPdf: async (env, record) => {
-    const token = await getFirestoreAdminAccessToken(env);
-    await updateFirestoreDocument(env, "documents/" + encodeURIComponent(record.documentId), token, {
+    const firestoreToken = await getFirestoreAdminAccessToken(env);
+    const raw = await getFirestoreDocument(env, "documents/" + encodeURIComponent(record.documentId), firestoreToken);
+    const source = firestoreDocumentToPlain(raw) || {};
+    let parents = source.archiveFolderId ? [String(source.archiveFolderId)] : [];
+    const driveToken = await getDriveAccessToken(env);
+    if (!parents.length && record.sourceFileId) {
+      const sourceMeta = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(record.sourceFileId) + "?fields=parents", {
+        headers: { Authorization: "Bearer " + driveToken }
+      });
+      if (sourceMeta.ok) parents = (await sourceMeta.json()).parents || [];
+    }
+    if (!parents.length) throw new Error("The issued document archive folder could not be resolved.");
+    const boundary = "irpa-external-signed-" + crypto.randomUUID();
+    const metadata = { name: "IRPA-EXTERNAL-SIGNED-" + record.documentId + ".pdf", mimeType: "application/pdf", parents };
+    const pdfBytes = Uint8Array.from(atob(record.signedPdfBase64), char => char.charCodeAt(0));
+    const prefix = new TextEncoder().encode("--" + boundary + "\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n" + JSON.stringify(metadata) + "\\r\\n--" + boundary + "\\r\\nContent-Type: application/pdf\\r\\n\\r\\n");
+    const suffix = new TextEncoder().encode("\\r\\n--" + boundary + "--");
+    const body = new Uint8Array(prefix.length + pdfBytes.length + suffix.length);
+    body.set(prefix); body.set(pdfBytes, prefix.length); body.set(suffix, prefix.length + pdfBytes.length);
+    const uploaded = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink", {
+      method: "POST", headers: { Authorization: "Bearer " + driveToken, "Content-Type": "multipart/related; boundary=" + boundary }, body
+    });
+    if (!uploaded.ok) throw new Error("Google Drive could not archive the signed external PDF.");
+    const file = await uploaded.json();
+    if (!file.id) throw new Error("Google Drive did not return an archived signed PDF ID.");
+    await updateFirestoreDocument(env, "documents/" + encodeURIComponent(record.documentId), firestoreToken, {
       externalSignatureDeliveryId: { stringValue: record.id },
       externalSignatureStatus: { stringValue: "SIGNED" },
-      externalSignedPdfBase64: { stringValue: record.signedPdfBase64 },
+      externalSignedPdfFileId: { stringValue: file.id },
+      externalSignedPdfWebViewLink: { stringValue: String(file.webViewLink || "") },
       externalSignedPdfSha256: { stringValue: record.signedPdfHash },
       externalSignedAt: { stringValue: record.signedAt }
     });
+    return { fileId: file.id, webViewLink: file.webViewLink || null };
+  },
+  getArchivedSignedPdf: async (env, record) => {
+    if (!record.signedPdfFileId) return null;
+    const driveToken = await getDriveAccessToken(env);
+    const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(record.signedPdfFileId) + "?alt=media", {
+      headers: { Authorization: "Bearer " + driveToken }
+    });
+    if (!response.ok) return null;
+    return new Uint8Array(await response.arrayBuffer());
   },
   notifyInitiator: async (env, record) => {
     if (!record.initiatorEmail) return;
