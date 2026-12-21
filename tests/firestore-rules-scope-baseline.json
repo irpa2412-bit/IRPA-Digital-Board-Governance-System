@@ -1,11 +1,11 @@
 {
   "firestore.rules": {
-    "functions": 148,
-    "matches": 118,
+    "functions": 149,
+    "matches": 117,
     "allowStatements": 398,
-    "functionInventory": "a1b3594a0513ce30",
-    "allowInventory": "17b33286ac276006",
-    "matchInventory": "e03a0b275390592a",
+    "functionInventory": "a9a625373a6c238f",
+    "allowInventory": "483ee7f982e14df8",
+    "matchInventory": "387d89c58f85bab4",
     "baselineAllowStatements": [
       "allow create, update: if admin() || anyInstitutionalRole([\"Executive Director\",\"Director Outreach\",\"Director Finance & Administration\",\"Director Research\",\"Research Director\",\"Research Manager\",\"Research Officer\",\"Fundraising Officer\"]);",
       "allow create,update,delete:if false;",
@@ -411,7 +411,7 @@
         "allow read:if signedIn();"
       ],
       "add": [
-        "allow get:if self(id);",
+        "allow get:if self(id)&&(resource.data.get(\"status\",\"\") in [\"Active\",\"Activated\"]||resource.data.get(\"registrationStatus\",\"\")==\"Activated\")&&!trialDataRecord(resource.data);",
         "allow list:if ((admin()&&(!memberProfileExists()||!trialDataRecord(get(/databases/$(database)/documents/members/$(request.auth.uid)).data)))||(activeMember()&&!trialDataRecord(get(/databases/$(database)/documents/members/$(request.auth.uid)).data)&&recordHasRole(get(/databases/$(database)/documents/members/$(request.auth.uid)).data,[\"Board Member\",\"Board Chairperson\",\"Executive Director\",\"Director Human Resources\",\"Director Finance & Administration\",\"Director Internal Oversight\",\"HR Manager\"])))&&!trialDataRecord(resource.data);"
       ]
     }

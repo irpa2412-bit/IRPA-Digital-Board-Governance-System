@@ -1218,7 +1218,7 @@ test("Authorization workflow denies unauthorized updates, direct approval-state 
 
 test("Firestore helper scoping preserves every rule function, allow statement and match path", () => {
   const rulesFs = require("node:fs");
-  const baseline = require("./fixtures/firestore-rules-scope-baseline.json");
+  const baseline = require("./firestore-rules-scope-baseline.json");
   const hash = value => {
     let state = 14695981039346656037n;
     for (let index = 0; index < value.length; index += 1) {
@@ -1329,7 +1329,7 @@ test("authenticated members can read only their own member record; trial profile
 
 test("member-read scope changes only the members read/list clauses and leaves every write clause unchanged", () => {
   const fs = require("node:fs");
-  const fixture = JSON.parse(fs.readFileSync("tests/fixtures/firestore-rules-scope-baseline.json", "utf8"));
+  const fixture = JSON.parse(fs.readFileSync("tests/firestore-rules-scope-baseline.json", "utf8"));
   const normalizeAllowStatements = source =>
     (source.match(/\ballow\s+[^;]+;/g) || []).map(statement => statement.replace(/\s+/g, " ")).sort();
   const isWriteClause = statement => {
