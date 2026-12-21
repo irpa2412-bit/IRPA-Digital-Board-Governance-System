@@ -15,6 +15,9 @@ test("external form delivery maps the existing document governance tiers without
   assert.equal(externalFormTier("REQUEST_FOR_QUOTATION"), 2);
   assert.equal(externalFormTier("GOODS_SERVICES_RECEIVED_NOTE"), 3);
   assert.equal(externalFormTier("DELIVERY_NOTE"), 3);
+  assert.equal(externalFormTier("MOU"), 2);
+  assert.equal(externalFormTier("AGREEMENT"), 2);
+  assert.equal(externalFormTier("DECLARATION"), 2);
   assert.equal(externalFormTier("DOCUMENT_REGISTER"), null);
   assert.equal(externalFormTier("INVOICE"), 2);
   assert.equal(externalFormTier("DONOR_INVOICE_FUND_REQUEST"), 2);
