@@ -95,7 +95,7 @@ export default function CompletedDocumentStampingPanel({stampEnabled=false,activ
         <span style={{display:"block"}}>{selected.reference||selected.documentId||selected.envelopeId} · Completed {formatDate(selected.completedAt)}</span>
         <span style={{display:"block"}}>The stamp will be stored as a separate immutable version in the document owner's My Documents. The original signing record, signature values, audit chain and original PDF remain unchanged.</span>
       </div>}
-      {selected&&<ElectronicStampWorkspace key={selected.envelopeId} envelopeId={selected.envelopeId} title={selected.title||selected.fileName||"Completed signed document"}/>}
+      {selected&&<ElectronicStampWorkspace key={selected.envelopeId} envelopeId={selected.envelopeId} title={selected.title||selected.fileName||"Completed signed document"} stampImageUrl={stampImageUrl}/>}
     </>}
     {loaded&&documents.length===0&&<p className="muted">No completed documents are currently eligible for stamp placement.</p>}
   </section>;
