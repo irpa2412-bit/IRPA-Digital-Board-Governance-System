@@ -971,6 +971,7 @@ test("profile storage blocks real meetings, ten-year retention, finance/approval
  const cases=[
   ["meeting",{recordOrigin:"PRODUCTION",fixture:false,meetingId:"meeting-1",createdAt:"2010-01-01T00:00:00.000Z"},"Real meeting records are protected."],
   ["retention",{recordOrigin:"PRODUCTION",fixture:false,createdAt:"2020-01-01T00:00:00.000Z"},"ten-year retention"],
+  ["production-test-ids",{recordOrigin:"PRODUCTION",fixture:false,testRunId:"run-123",canaryDocumentId:"canary-123",createdAt:"2020-01-01T00:00:00.000Z"},"ten-year retention"],
   ["finance",{recordOrigin:"PRODUCTION",fixture:false,createdAt:"2010-01-01T00:00:00.000Z",archiveCategory:"Finance Documents"},"approval, finance"],
   ["approval",{recordOrigin:"PRODUCTION",fixture:false,createdAt:"2010-01-01T00:00:00.000Z",approvalRequestId:"approval-1"},"approval, finance"],
   ["governance",{recordOrigin:"PRODUCTION",fixture:false,createdAt:"2010-01-01T00:00:00.000Z",archiveCategory:"Governance Documents",documentType:"BOARD_RESOLUTION"},"only verified copy"]
