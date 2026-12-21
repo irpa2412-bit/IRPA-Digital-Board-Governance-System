@@ -291,3 +291,21 @@ test("initiator delivery listing is isolated to the authenticated owner", async 
   assert.equal(response.status, 200);
   assert.deepEqual((await response.json()).deliveries, []);
 });
+
+test("legacy donor invoice keys remain internal while all external delivery surfaces show INVOICE", async () => {
+  const f = externalFormFixture("DONOR_INVOICE_FUND_REQUEST");
+  const createdResponse = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "invoice-display", documentType: "DONOR_INVOICE_FUND_REQUEST",
+    assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  const created = await createdResponse.json();
+  assert.equal(created.delivery.documentType, "DONOR_INVOICE_FUND_REQUEST");
+  assert.equal(created.delivery.documentTypeLabel, "INVOICE");
+  const authorised = await f.router(routeRequest("/external-forms/deliveries/" + created.delivery.id + "/authorise", "POST", {}), f.env);
+  assert.equal(authorised.status, 200);
+  assert.match(f.messages[0].subject, /INVOICE/);
+  assert.doesNotMatch(f.messages[0].subject, /DONOR|FUND_REQUEST/);
+  assert.match(f.messages[0].text, /signature for INVOICE/);
+  const opened = await f.router(routeRequest("/external-forms/open/" + created.delivery.id + "/" + f.messages[0].text.match(/https:\/\/[^\s]+/)[0].split("/").at(-1)), f.env);
+  assert.equal((await opened.json()).delivery.documentType, "INVOICE");
+});
