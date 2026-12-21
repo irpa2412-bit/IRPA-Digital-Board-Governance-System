@@ -243,3 +243,18 @@ test("authenticated email dry-run previews the branded message without sending o
   assert.equal(f.messages.length, 0);
   assert.equal(f.records.size, 0);
 });
+
+test("recipient endpoints enforce per-delivery request rate limits", async () => {
+  const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE");
+  const response = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "grn-rate-limit", documentType: "GOODS_SERVICES_RECEIVED_NOTE",
+    assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  const created = await response.json();
+  const wrongSecret = "0".repeat(64);
+  let last;
+  for (let attempt = 0; attempt < 31; attempt++) {
+    last = await f.router(routeRequest("/external-forms/open/" + created.delivery.id + "/" + wrongSecret), f.env);
+  }
+  assert.equal(last.status, 429);
+});
