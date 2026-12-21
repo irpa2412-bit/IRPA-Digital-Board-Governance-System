@@ -146,8 +146,10 @@ test("organisational document issuance is mounted in Authorization and Approval 
 test("loan forms insert a mandatory Finance declaration stage before authorisation and expose the recorded declaration",async()=>{
  const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
  const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
- assert.match(source,/LOAN_FORM_TYPES\.has\(formType\)\)routeStages=\[/);
+ assert.match(source,/if\(LOAN_FORM_TYPES\.has\(formType\)\)\{/);
  assert.match(source,/stageName:"Finance outstanding-loan declaration"/);
+ assert.match(source,/LOAN_FINANCE_PROFILE_UNAVAILABLE/);
+ assert.match(source,/stage\.assigneeUid===record\.routeSnapshot\?\.financeAssigneeUid/);
  assert.match(source,/decisionType:"VERIFY"/);
  assert.match(source,/LOAN_OUTSTANDING_DECLARATION_REQUIRED/);
  assert.match(source,/loanOutstandingDeclarationRequired:LOAN_FORM_TYPES\.has\(formType\)/);
