@@ -1,10 +1,11 @@
 import React,{useCallback,useEffect,useRef,useState} from "react";
 import * as pdfjsLib from "pdfjs-dist";
 import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
-pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker();
 import {getAccessAuthoritySession} from "../firebase/data";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
+
+pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker();
 
 const clean = value => String(value ?? "").trim();
 const requestId = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
