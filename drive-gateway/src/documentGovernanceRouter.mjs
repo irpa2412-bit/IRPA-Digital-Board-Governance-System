@@ -60,7 +60,9 @@ async function documentAuthoriserCandidates(type,env,deps,requesterUid,context={
   const profile={uid:candidate.uid,name:candidate.displayName,email:candidate.email,emailAddress:candidate.email,role:candidate.authorityRole,position:candidate.appointmentTitle};
   out.push({...candidate,profile,active:true,authorised:true,seniorityRank:candidate.seniorityRank});
  }
- return out;
+ return type==="PROFILE_STORAGE_DELETION_AUTHORIZATION"
+   ?out.filter(candidate=>String(candidate.authorityRole||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector")
+   :out;
 }
 async function sendNotice(env,deps,record,profile,subject,text){
  const to=profile?.emailAddress||profile?.email;
@@ -147,7 +149,7 @@ export function createDocumentGovernanceRouter(deps){
     const requestedType=clean(body.documentType);
     if(IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(requestedType))fail(400,"This document type is direct issue only and cannot enter the request/approval workflow.","DOCUMENT_AUTHORIZATION_NOT_REQUIRED");
     if(!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier1.includes(requestedType)&&!IRPA_DOCUMENT_GOVERNANCE_TIERS.tier2.includes(requestedType))fail(400,"This document type does not require a separate authorisation request.","DOCUMENT_AUTHORIZATION_NOT_REQUIRED");
-    const legacyRequestRight=rights?.rights?.[requestedType]===true;
+    const legacyRequestRight=requestedType==="PROFILE_STORAGE_DELETION_AUTHORIZATION"||rights?.rights?.[requestedType]===true;
     const portalName=documentDestinationPortalFor(requestedType);const portal=portalName==="Documents Portal"?"DOCUMENTS":(portalName==="Procurement Portal"||portalName==="Authorization & Approvals")?"PROCUREMENT":"FINANCE";
     const initiation=legacyRequestRight?{allowed:false}:await canInitiate({portal,docType:requestedType,employeeId:actor.uid,deps,env,now:new Date(routeClock(deps)())});
     if(!legacyRequestRight&&!initiation.allowed){
