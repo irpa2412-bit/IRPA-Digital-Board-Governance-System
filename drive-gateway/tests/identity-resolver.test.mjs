@@ -135,14 +135,14 @@ test("identity profile lookup retries transient Firestore capacity and then reso
   let attempts=0;
   const delays=[];
   deps.getFirestoreDocument=async(...args)=>{
-    if(args[1]==="adminProfiles/u-capacity-retry" && attempts++===0){
+    if(args[1]==="adminProfiles/u1" && attempts++===0){
       throw Object.assign(new Error("RESOURCE_EXHAUSTED"),{code:8});
     }
     return original(...args);
   };
   const resolved=await resolveActivatedIdentity({
     env:{FIREBASE_PROJECT_ID:"identity-capacity-retry-success"},
-    claims:{user_id:"u-capacity-retry"},
+    claims:{user_id:"u1"},
     ...deps,
     sleep:async delay=>delays.push(delay)
   });
@@ -156,7 +156,7 @@ test("identity profile lookup stops after bounded capacity retries and does not 
   let attempts=0;
   const delays=[];
   deps.getFirestoreDocument=async(_env,path)=>{
-    if(path==="adminProfiles/u-capacity-exhausted"){
+    if(path==="adminProfiles/u1"){
       attempts+=1;
       throw Object.assign(new Error("Firestore RESOURCE_EXHAUSTED"),{status:429});
     }
@@ -164,7 +164,7 @@ test("identity profile lookup stops after bounded capacity retries and does not 
   };
   const input={
     env:{FIREBASE_PROJECT_ID:"identity-capacity-retry-exhausted"},
-    claims:{user_id:"u-capacity-exhausted"},
+    claims:{user_id:"u1"},
     ...deps,
     sleep:async delay=>delays.push(delay)
   };
@@ -191,7 +191,7 @@ test("identity profile lookup does not retry non-capacity errors or activate an 
   const original=inactive.getFirestoreDocument;
   let capacityOnce=true;
   inactive.getFirestoreDocument=async(...args)=>{
-    if(args[1]==="adminProfiles/u-inactive-after-retry"&&capacityOnce){
+    if(args[1]==="adminProfiles/u1"&&capacityOnce){
       capacityOnce=false;
       throw Object.assign(new Error("RESOURCE_EXHAUSTED"),{status:429});
     }
@@ -199,7 +199,7 @@ test("identity profile lookup does not retry non-capacity errors or activate an 
   };
   const resolved=await resolveActivatedIdentity({
     env:{FIREBASE_PROJECT_ID:"identity-inactive-after-retry"},
-    claims:{user_id:"u-inactive-after-retry"},
+    claims:{user_id:"u1"},
     ...inactive,
     sleep:async()=>{}
   });
