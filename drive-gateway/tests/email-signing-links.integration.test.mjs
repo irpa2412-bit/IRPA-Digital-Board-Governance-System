@@ -174,6 +174,7 @@ test("two distinct participants may share one delivery email and retain isolated
 
 test("email-link signer is stored with token hash and email hash but no calendar expiry; mail is sent once",async()=>{
   const f=await fixture();
+  assert.equal(f.envelope.emailSigningModule,"legacy","new envelopes use the rollback-baseline module");
   const signer=f.envelope.signers[0];
   assert.equal(signer.identityType,"email-link");
   assert.equal(signer.emailLinkStatus,"issued");
