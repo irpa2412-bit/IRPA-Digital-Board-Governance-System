@@ -125,6 +125,10 @@ test("Tier 2 delivery requires ED authorisation, sends a one-time link, signs, a
   assert.equal(download.headers.get("content-type"), "application/pdf");
   assert.ok((await download.arrayBuffer()).byteLength > 500);
   assert.equal(f.records.get(deliveryId).status, "Signed");
+  const replay = await f.router(routeRequest("/external-forms/submit/" + deliveryId + "/" + secret, "POST", {
+    fullName: "External Signer", declarationAccepted: true, signatureDataUrl: png1x1
+  }), f.env);
+  assert.equal(replay.status, 410, "a signed bearer link must not accept a second signature");
 });
 
 test("Tier 3 delivery sends directly and initiator can revoke its tracked recipient link", async () => {
@@ -273,4 +277,17 @@ test("Tier 3 draft delivery can be retried after an SMTP send failure", async ()
   assert.equal(result.delivery.status, "Sent");
   assert.ok(result.shareUrl);
   assert.equal(f.messages.length, 2);
+});
+
+test("initiator delivery listing is isolated to the authenticated owner", async () => {
+  const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE");
+  f.records.set("e".repeat(32), {
+    id: "e".repeat(32), documentId: "other-owner-document",
+    documentType: "GOODS_SERVICES_RECEIVED_NOTE", initiatorUid: "different-owner",
+    assigneeName: "Other Signer", assigneeEmail: "other@example.org",
+    closingDate: "2027-01-15", status: "Sent", version: 1, tokenHash: "f".repeat(64), auditEvents: []
+  });
+  const response = await f.router(routeRequest("/external-forms/deliveries"), f.env);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).deliveries, []);
 });
