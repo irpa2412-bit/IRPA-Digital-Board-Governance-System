@@ -245,6 +245,7 @@ export function createDocumentsStorageManagerRouter(deps){
     if(pathname==="/api/document-lifecycle/storage/status"&&method==="GET")return json(request,{ok:true,enabled:featureEnabled(env)},200);
     if(!featureEnabled(env))return json(request,{ok:false,error:"Documents Portal storage management is disabled.",code:"DOCUMENTS_STORAGE_MANAGER_DISABLED"},404);
     if(pathname==="/api/document-lifecycle/storage/list"&&method==="POST")return list(request,env,identity,claims);
+    if((pathname==="/api/document-lifecycle/storage/preview-delete"||pathname==="/api/document-lifecycle/storage/delete")&&method==="POST")return json(request,{ok:false,error:"Document deletion is suspended while the selection and recovery defect is investigated. No Drive file or institutional record was changed.",code:"DOCUMENT_DELETION_SUSPENDED"},423);
     if(pathname==="/api/document-lifecycle/storage/preview-delete"&&method==="POST"){
       const body=await request.json().catch(()=>({})),reason=clean(body.reason),workflowId=id(body.authorizationWorkflowId);
       const selections=Array.isArray(body.items)?body.items:[];
