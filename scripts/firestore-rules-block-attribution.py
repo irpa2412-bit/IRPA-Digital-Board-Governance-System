@@ -49,8 +49,24 @@ def main():
         start = m.start()
         line_end = source.find("\n", m.end())
         if line_end < 0: line_end = len(source)
-        opening = source.rfind("{", m.start(), line_end)
-        if opening < m.end(): raise ValueError("Match block has no same-line opening brace: " + m.group(1))
+        # Skip Firestore wildcard placeholders such as /{id}; the first
+        # non-wildcard brace is the match block opener. This avoids mistaking
+        # regex quantifiers like {8} in one-line rule bodies for that opener.
+        cursor = m.end()
+        opening = -1
+        while cursor < line_end:
+            candidate = source.find("{", cursor, line_end)
+            if candidate < 0:
+                break
+            if candidate > 0 and source[candidate - 1] == "/":
+                close = source.find("}", candidate + 1, line_end)
+                if close < 0:
+                    break
+                cursor = close + 1
+                continue
+            opening = candidate
+            break
+        if opening < 0: raise ValueError("Match block has no same-line opening brace: " + m.group(1))
         end = block_end(source, opening)
         matches.append((len(source[start:end].encode("utf-8")), m.group(1), start, end))
     if not matches: raise SystemExit("No direct child match blocks found")

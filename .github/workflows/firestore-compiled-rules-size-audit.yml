@@ -103,15 +103,19 @@ jobs:
             local failed=0
             if [[ "${release_created}" == "1" && -n "${release_name}" ]]; then
               if curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${release_name}" >/dev/null; then
+                echo "- Deleted temporary release: ${release_name}" >> "${GITHUB_STEP_SUMMARY}"
                 release_created=0
               else
+                echo "::error::Failed to delete temporary release: ${release_name}"
                 failed=1
               fi
             fi
             if [[ -n "${ruleset_name}" ]]; then
               if curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${ruleset_name}" >/dev/null; then
+                echo "- Deleted temporary ruleset: ${ruleset_name}" >> "${GITHUB_STEP_SUMMARY}"
                 ruleset_name=""
               else
+                echo "::error::Failed to delete temporary ruleset: ${ruleset_name}"
                 failed=1
               fi
             fi
