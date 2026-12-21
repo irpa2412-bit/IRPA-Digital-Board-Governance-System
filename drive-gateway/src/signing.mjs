@@ -6,7 +6,7 @@ import {
   createFreshSigningSession, assertCanResendEmailSigningLink, reserveEmailSigningResend,
   rollbackEmailSigningResend, commitEmailSigningResend, updateEmailSignerContact, markEmailSignerSigned
 } from "./emailSigning/index.mjs";
-import {distributeCompletedSignatureDocument,distributeCompletedPersonalCopies,getSignatureDistributionSummary,retryFailedSignatureDistributions} from "./signatureDistribution.mjs";
+import {distributeCompletedSignatureDocument,distributeCompletedPersonalCopies,getSignatureDistributionSummary,retryFailedSignatureDistributions,retryFailedPersonalCopies} from "./signatureDistribution.mjs";
 import {recordFinalisationStage} from "./finalisationStages.mjs";
 import {SIGNATURE_FIELD_COORDINATE_SPACE,normalizeSignatureField} from "../../src/utils/signatureFieldCoordinates.mjs";
 export async function chainEvents(events,e){const body={...e,prevHash:events.length?events.at(-1).hash:"GENESIS"};return[...events,{...body,hash:await sha256Hex(canonicalJson(body))}]}
@@ -510,6 +510,17 @@ export async function finalizeEnvelope(ctx,id){const e=await ctx.meta.get("envel
 const owner=(e,u)=>e.createdBy===u.uid||u.isAdmin===true;
 export async function retryCompletion(ctx,user,id){const e=await ctx.meta.get("envelopes",id);const authorisedOwner=Boolean(user?.uid)&&(e?.createdBy===user.uid||e?.createdByUid===user.uid||e?.ownerUid===user.uid||user?.isAdmin===true);if(!e||!authorisedOwner)throw new HttpError(403,"Not authorized.");if(e.status==="CompletionFailed"){if(!Array.isArray(e.signers)||!e.signers.length||e.signers.some(signer=>signer?.status!=="Signed"))throw new HttpError(409,"Owner finalisation is available only after every required signer has signed.");if(!await verifyChain(e.events))throw new HttpError(409,"Signing audit chain failed verification; owner finalisation was stopped.");}else if(e.status!=="Completed")throw new HttpError(409,"Owner finalisation retry is available only for a failed completion after all required signers have signed.");return finalizeEnvelope(ctx,id)}
 export async function retryCompletedDocumentDistribution(ctx,user,id){const envelope=await ctx.meta.get("envelopes",id);if(!envelope||!owner(envelope,user))throw new HttpError(403,"Not authorized.");await resolveEnvelopeFinalisationEnvironment(ctx,envelope);const result=await retryFailedSignatureDistributions(ctx,user,id);const latest=await ctx.meta.get("envelopes",id)||envelope;if(latest.externalReference&&typeof ctx.persistCompletedSignatureEnvelope==="function"){await persistMirrorWithStatus(ctx,latest,latest.completion||envelope.completion,{force:true})}return result}
+export async function retryCompletedPersonalCopies(ctx,user,id){
+ const envelope=await ctx.meta.get("envelopes",id);
+ if(!envelope||!owner(envelope,user))throw new HttpError(403,"Not authorized.");
+ await resolveEnvelopeFinalisationEnvironment(ctx,envelope);
+ const result=await retryFailedPersonalCopies(ctx,user,id);
+ const latest=await ctx.meta.get("envelopes",id)||envelope;
+ if(latest.externalReference&&typeof ctx.persistCompletedSignatureEnvelope==="function"){
+  await persistMirrorWithStatus(ctx,latest,latest.completion||envelope.completion,{force:true});
+ }
+ return result;
+}
 export async function voidEnvelope(ctx,user,id,reason){const e=await ctx.meta.get("envelopes",id);if(!e||!owner(e,user))throw new HttpError(403,"Not authorized.");if(e.status==="Completed")throw new HttpError(409,"A completed envelope cannot be voided.");await mutate(ctx,id,async c=>{if(c.status==="Completed")throw new HttpError(409,"A completed envelope cannot be voided.");for(const signer of c.signers||[])if(signer.identityType==="email-link"&&signer.emailLinkStatus!=="used"){signer.emailLinkTokenHistory=[...(signer.emailLinkTokenHistory||[]),{tokenHash:signer.tokenHash,status:"revoked",revokedAt:ctx.now().toISOString()}].slice(-10);signer.emailLinkStatus="revoked";signer.emailLinkSessionStatus="revoked";signer.emailLinkSessionHash=null;signer.emailLinkSessions=(Array.isArray(signer.emailLinkSessions)?signer.emailLinkSessions:[]).map(session=>({...session,status:"revoked",revokedAt:ctx.now().toISOString()}));}return{patch:{status:"Voided",signers:c.signers,events:await chainEvents(c.events,{type:"envelope.voided",at:ctx.now().toISOString(),actor:user.uid,reason:cleanText(reason||"",300)})}}});return{ok:true,status:"Voided"}}
 
 export async function resendInvitation(ctx,user,id,signerId,options={}){
