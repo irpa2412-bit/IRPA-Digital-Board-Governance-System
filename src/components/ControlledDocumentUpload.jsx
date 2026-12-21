@@ -6,7 +6,7 @@ import { readWorkflowContext, withWorkflowLinks } from "../firebase/workflowLink
 import { uploadControlledDocumentRouted, buildDocumentArchiveDestination, registerControlledDocumentRecord } from "../firebase/signatureStorage";
 import { validateControlledDocumentUpload } from "./controlledDocumentUploadValidation.mjs";
 import { describeUploadFailure } from "./uploadRuntimeDiagnostics.mjs";
-import { getExternalFormDeliveryStatus, createExternalFormDelivery } from "../firebase/documentLifecycle";
+import { getExternalFormDeliveryStatus, createExternalFormDelivery, listExternalFormDeliveries, listPendingExternalFormAuthorisations, authoriseExternalFormDelivery, resendExternalFormDelivery, revokeExternalFormDelivery } from "../firebase/documentLifecycle";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const DOCUMENT_TYPES = ["Governance", "Administrative", "Finance", "Procurement", "Administrator", "Research Archive"];
@@ -49,6 +49,9 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
   const [externalDeliveryNote, setExternalDeliveryNote] = useState("");
   const [externalClosingDate, setExternalClosingDate] = useState(() => new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
   const [externalDeliveryResult, setExternalDeliveryResult] = useState(null);
+  const [externalShareUrl, setExternalShareUrl] = useState("");
+  const [externalDeliveries, setExternalDeliveries] = useState([]);
+  const [pendingExternalAuthorisations, setPendingExternalAuthorisations] = useState([]);
   const [externalDeliveryRetry, setExternalDeliveryRetry] = useState(null);
   const [externalDeliveryError, setExternalDeliveryError] = useState("");
   const [externalDeliveryBusy, setExternalDeliveryBusy] = useState(false);
@@ -57,6 +60,8 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
   const activeAuthority = (() => { try { return String(window.sessionStorage.getItem("irpaActiveAccessAuthority") || "").trim().toUpperCase(); } catch { return ""; } })();
   const externalTypeOptions = EXTERNAL_TYPES_BY_CATEGORY[documentType] || [];
   const canRequestExternalSignature = externalDeliveryEnabled && externalDeliveryPurpose && externalTypeOptions.length > 0 && activeAuthority !== "BOARD SECRETARY";
+  const showExternalTracker = externalDeliveryEnabled && purpose === "Documents Portal";
+  const canAuthoriseExternalDelivery = showExternalTracker && activeAuthority === "EXECUTIVE DIRECTOR";
 
   useEffect(() => {
     if (!externalDeliveryPurpose) return undefined;
@@ -64,6 +69,10 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
     getExternalFormDeliveryStatus().then(enabled => { if (active) setExternalDeliveryEnabled(enabled); }).catch(() => { if (active) setExternalDeliveryEnabled(false); });
     return () => { active = false; };
   }, [externalDeliveryPurpose]);
+
+  useEffect(() => {
+    if (showExternalTracker) refreshExternalDeliveryTracker();
+  }, [showExternalTracker, activeAuthority]);
 
   useEffect(() => {
     let cancelled = false;
@@ -111,6 +120,63 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
     })();
     return () => { cancelled = true; };
   }, []);
+
+  async function refreshExternalDeliveryTracker() {
+    if (!externalDeliveryEnabled) return;
+    try {
+      const result = await listExternalFormDeliveries();
+      setExternalDeliveries(result.deliveries || []);
+    } catch (error) {
+      setExternalDeliveryError(error?.message || "Unable to refresh external signature deliveries.");
+    }
+    if (activeAuthority === "EXECUTIVE DIRECTOR") {
+      try {
+        const result = await listPendingExternalFormAuthorisations();
+        setPendingExternalAuthorisations(result.deliveries || []);
+      } catch (error) {
+        setExternalDeliveryError(error?.message || "Unable to refresh pending external authorisations.");
+      }
+    } else setPendingExternalAuthorisations([]);
+  }
+
+  async function authoriseExternalDelivery(id) {
+    setExternalDeliveryBusy(true);
+    setExternalDeliveryError("");
+    try {
+      const result = await authoriseExternalFormDelivery(id);
+      setExternalDeliveryResult(result.delivery || null);
+      setExternalShareUrl(result.shareUrl || "");
+      await refreshExternalDeliveryTracker();
+    } catch (error) {
+      setExternalDeliveryError(error?.message || "External delivery authorisation failed.");
+    } finally { setExternalDeliveryBusy(false); }
+  }
+
+  async function resendExternalDelivery(id) {
+    setExternalDeliveryBusy(true);
+    setExternalDeliveryError("");
+    try {
+      const result = await resendExternalFormDelivery(id);
+      setExternalDeliveryResult(result.delivery || null);
+      setExternalShareUrl(result.shareUrl || "");
+      await refreshExternalDeliveryTracker();
+    } catch (error) {
+      setExternalDeliveryError(error?.message || "External delivery resend failed.");
+    } finally { setExternalDeliveryBusy(false); }
+  }
+
+  async function revokeExternalDelivery(id) {
+    setExternalDeliveryBusy(true);
+    setExternalDeliveryError("");
+    try {
+      const result = await revokeExternalFormDelivery(id);
+      setExternalDeliveryResult(result.delivery || null);
+      setExternalShareUrl("");
+      await refreshExternalDeliveryTracker();
+    } catch (error) {
+      setExternalDeliveryError(error?.message || "External delivery revocation failed.");
+    } finally { setExternalDeliveryBusy(false); }
+  }
 
   function chooseFile() {
     setError("");
