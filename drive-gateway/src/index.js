@@ -2242,7 +2242,11 @@ async function deleteOwnerPortalEnvelopeCopyRoute(request, env) {
     if (!/^[A-Za-z0-9_-]{6,150}$/.test(envelopeId)) return json({ok:false,error:"A valid signing envelope ID is required."},400,corsHeaders(request));
     step = "Verify original envelope ownership";
     const token = await getFirestoreAdminAccessToken(env);
-    const raw = await getFirestoreDocument(env,"signatureEnvelopes/" + envelopeId,token);
+    const [signatureRaw,legacyRaw] = await Promise.all([
+      getFirestoreDocument(env,"signatureEnvelopes/" + envelopeId,token),
+      getFirestoreDocument(env,"envelopes/" + envelopeId,token)
+    ]);
+    const raw = signatureRaw?.fields ? signatureRaw : legacyRaw;
     if (!raw?.fields) return json({ok:false,error:"Signing envelope not found."},404,corsHeaders(request));
     const envelope = firestoreDocumentToPlain(raw) || {};
     if (String(envelope.ownerUid || envelope.senderUid || "") !== uid) return json({ok:false,error:"Only the original owner may remove this item from their personal portal."},403,corsHeaders(request));
@@ -2268,8 +2272,11 @@ async function deleteOwnerPortalEnvelopeCopyRoute(request, env) {
     };
     const base = "projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents";
     const fields = Object.fromEntries(Object.entries(patch).map(([key,value])=>[key,signatureDraftFirestoreValue(value,key)]));
+    const envelopeWrites = [];
+    if (signatureRaw?.fields) envelopeWrites.push({update:{name:base+"/signatureEnvelopes/"+envelopeId,fields},updateMask:{fieldPaths:Object.keys(fields)},currentDocument:{exists:true}});
+    if (legacyRaw?.fields) envelopeWrites.push({update:{name:base+"/envelopes/"+envelopeId,fields},updateMask:{fieldPaths:Object.keys(fields)},currentDocument:{exists:true}});
     const writes = [
-      {update:{name:base+"/signatureEnvelopes/"+envelopeId,fields},updateMask:{fieldPaths:Object.keys(fields)},currentDocument:{exists:true}},
+      ...envelopeWrites,
       {update:{name:base+"/signatureEvents/"+eventId,fields:signatureDraftFirestoreValue(event).mapValue.fields},currentDocument:{exists:false}}
     ];
     const response = await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents:commit",{
