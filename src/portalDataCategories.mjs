@@ -6,7 +6,7 @@ export const PORTAL_DATA_TYPE_LABELS = {
   invitations: "Invitation and onboarding records",
   signatures: "Signing and approval records",
   system: "System and security records",
-  documents: "Documents and correspondence",
+  documents: "Documents, correspondence and files",
   operations: "Field operations and programme records",
   other: "Other portal records"
 };
@@ -19,7 +19,7 @@ const PORTAL_DATA_TYPE_RULES = [
   [/\b(signatures?|signing|authorizations?|authorisations?|approvals?)\b/i, "signatures"],
   [/\b(invitations?|induction)\b/i, "invitations"],
   [/\b(members?|personnel|employees?|human resources|hr)\b/i, "personnel"],
-  [/\b(meetings?|resolutions?|voting|decisions?|actions?|boards?|governance|oversight|reports?|audit trail|risk register|policies|policy|strategic plans?|role descriptions|job descriptions?)\b/i, "governance"],
+  [/\b(meetings?|resolutions?|voting|decisions?|actions?|boards?|governance|oversight|reports?|audit trail|risk register|role descriptions|job descriptions?)\b/i, "governance"],
   [/\b(grants?|funding opportunities|programmes?|projects?|gis|rangeland|livestock|field operations|operations|environment|outreach|community|research)\b/i, "operations"]
 ];
 
