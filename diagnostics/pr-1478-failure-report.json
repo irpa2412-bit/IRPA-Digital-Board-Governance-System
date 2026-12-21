@@ -3,13 +3,41 @@
     {
       "name": "test:pcu-engine",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.3,
       "failures": []
+    },
+    {
+      "name": "check:token-contrast",
+      "status": 0,
+      "seconds": 0.1,
+      "failures": []
+    },
+    {
+      "name": "check:readability-policy",
+      "status": 0,
+      "seconds": 0.1,
+      "failures": []
+    },
+    {
+      "name": "check:meeting-media",
+      "status": 1,
+      "seconds": 0.2,
+      "failures": [
+        {
+          "suite": "check:meeting-media",
+          "file": "",
+          "line": null,
+          "assertion": "Suite-level failure",
+          "error": "Result: 89/92 software checks passed; 3 failed.",
+          "expected": "exit code 0",
+          "actual": "exit code 1"
+        }
+      ]
     },
     {
       "name": "test:meeting-category",
       "status": 0,
-      "seconds": 15,
+      "seconds": 19.9,
       "failures": []
     },
     {
@@ -19,21 +47,27 @@
       "failures": []
     },
     {
+      "name": "check:production-readability",
+      "status": 0,
+      "seconds": 0.3,
+      "failures": []
+    },
+    {
       "name": "test:finance-policy",
       "status": 0,
-      "seconds": 10.1,
+      "seconds": 14.4,
       "failures": []
     },
     {
       "name": "test:security-rules",
       "status": 0,
-      "seconds": 30.3,
+      "seconds": 43.8,
       "failures": []
     },
     {
       "name": "test:fundraising-registry",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
@@ -57,13 +91,13 @@
     {
       "name": "test:meeting-entry-policy",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:meeting-invitation-resend",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
@@ -75,7 +109,7 @@
     {
       "name": "test:communication-media",
       "status": 0,
-      "seconds": 0.6,
+      "seconds": 1.7,
       "failures": []
     },
     {
@@ -85,27 +119,49 @@
       "failures": []
     },
     {
+      "name": "check:staging-gateway-bundle",
+      "status": 1,
+      "seconds": 0.1,
+      "failures": [
+        {
+          "suite": "check:staging-gateway-bundle",
+          "file": "",
+          "line": null,
+          "assertion": "Suite-level failure",
+          "error": "throw new Error(\"Staging bundle check requires VITE_IRPA_ENVIRONMENT=staging.\");",
+          "expected": "exit code 0",
+          "actual": "exit code 1"
+        }
+      ]
+    },
+    {
       "name": "test:pdf-page-rendering",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:social-studio",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "check:no-billing-deps",
+      "status": 0,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:no-billing-deps",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:workflow-deployment-policy",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
@@ -117,19 +173,19 @@
     {
       "name": "test:org-structure-authority",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.3,
       "failures": []
     },
     {
       "name": "test:policies-strategic-plan-portal",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:org-structure-portal-alignment",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
@@ -141,31 +197,31 @@
     {
       "name": "test:job-description-intranet",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:signature-firestore-diagnostics",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:controlled-upload-auth",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:signature-coordinate-system",
       "status": 0,
-      "seconds": 0.9,
+      "seconds": 1.3,
       "failures": []
     },
     {
       "name": "test:signature-coordinate-browser",
       "status": 1,
-      "seconds": 1.4,
+      "seconds": 2.1,
       "failures": [
         {
           "suite": "test:signature-coordinate-browser",
@@ -181,19 +237,19 @@
     {
       "name": "test:signature-field-assignment",
       "status": 0,
-      "seconds": 0.3,
+      "seconds": 0.4,
       "failures": []
     },
     {
       "name": "test:protected-portals",
       "status": 0,
-      "seconds": 1.4,
+      "seconds": 2.1,
       "failures": []
     },
     {
       "name": "test:organisational-relationships",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
@@ -205,49 +261,49 @@
     {
       "name": "test:signature-self-test",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:global-workspace-search",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:gis-portal",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.3,
       "failures": []
     },
     {
       "name": "test:spreadsheet-interop",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.3,
       "failures": []
     },
     {
       "name": "test:role-separation",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.3,
       "failures": []
     },
     {
       "name": "test:irpa-documents",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.3,
       "failures": []
     },
     {
       "name": "test:inboxes",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:irpa-document-release",
       "status": 0,
-      "seconds": 0.3,
+      "seconds": 0.4,
       "failures": []
     },
     {
@@ -259,19 +315,19 @@
     {
       "name": "test:irpa-unified-document-form-standard",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:finance-dfa-acceptance",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:authorization-approvals-pane-sizing",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
@@ -283,21 +339,33 @@
     {
       "name": "test:security-violation-baseline",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:document-governance-authority",
       "status": 0,
-      "seconds": 0.4,
+      "seconds": 0.6,
+      "failures": []
+    },
+    {
+      "name": "build:web (complete production web build)",
+      "status": 0,
+      "seconds": 14,
       "failures": []
     },
     {
       "name": "drive-gateway:test (complete Gateway suite)",
       "status": 0,
-      "seconds": 13.4,
+      "seconds": 20.5,
+      "failures": []
+    },
+    {
+      "name": "signature-portal-routing-and-pathway-contracts",
+      "status": 0,
+      "seconds": 0.2,
       "failures": []
     }
   ],
-  "failureCount": 1
+  "failureCount": 3
 }
