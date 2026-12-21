@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
-const diagnosticVersion = 3;
+const diagnosticVersion = 4;
 const packages = ["", "drive-gateway", "functions"].filter(dir => fs.existsSync(path.join(root, dir, "package.json")));
 const suites = [];
 const results = [];
