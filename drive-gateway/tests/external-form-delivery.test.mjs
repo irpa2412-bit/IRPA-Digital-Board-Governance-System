@@ -25,7 +25,7 @@ function setup({type="INVOICE",owner="initiator-1",closingDate=null}={}){
  });
  const call=async(path,{method="GET",body,uid="initiator-1",session="",headers={}}={})=>{
   const response=await router(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-uid":uid,...(session?{"x-irpa-access-session":session}:{}),...headers},body:body===undefined?undefined:JSON.stringify(body)}),env,path);
-  return {status:response.status,body:response.headers.get("content-type")?.includes("application/json")?await response.json():await response.text(),response};
+  const copy=response.clone();return {status:response.status,body:copy.headers.get("content-type")?.includes("application/json")?await copy.json():await copy.text(),response};
  };
  return {env,binding,call,sent,archived,notified};
 }
