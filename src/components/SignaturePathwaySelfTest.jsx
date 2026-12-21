@@ -443,7 +443,7 @@ export default function SignaturePathwaySelfTest() {
         firestoreLimit(SELF_TEST_PAGE_SIZE)
       ];
       if (startAfter) constraints.push(firestoreStartAfter(startAfter));
-      const snapshot = await getDocs(firestoreQuery(collection(db, "documents"), ...constraints));
+      const snapshot = await awaitSelfTestTask(getDocs(firestoreQuery(collection(db, "documents"), ...constraints)), controller.signal);
       if (controller.signal.aborted) throw controller.signal.reason || abortError();
 
       const rows = snapshot.docs.map(item => ({ documentId: item.id, ...item.data() }));
