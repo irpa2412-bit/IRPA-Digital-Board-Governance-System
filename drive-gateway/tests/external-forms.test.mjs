@@ -144,3 +144,21 @@ test("Tier 3 delivery sends directly and initiator can revoke its tracked recipi
   assert.equal(opened.status, 401);
   assert.equal(f.records.get(result.delivery.id).status, "Revoked");
 });
+
+test("Durable Object storage rejects mutation of previously written audit events", async () => {
+  const values = new Map();
+  const state = { storage: { transaction: async callback => callback({
+    get: async key => values.get(key),
+    put: async (key, value) => values.set(key, value),
+    list: async ({ prefix }) => new Map([...values].filter(([key]) => key.startsWith(prefix)))
+  }) } };
+  const { ExternalFormDeliveryDurableObject } = await import("../src/externalForms/durableObject.mjs");
+  const object = new ExternalFormDeliveryDurableObject(state, {});
+  const event = { sequence: 1, action: "CREATED", previousHash: "GENESIS", hash: "a".repeat(64) };
+  const record = { id: "d".repeat(32), version: 1, auditEvents: [event] };
+  const created = await object.fetch(new Request("https://store.internal/", { method: "POST", body: JSON.stringify({ op: "create", id: record.id, record }) }));
+  assert.equal(created.status, 200);
+  const tampered = { ...record, version: 2, auditEvents: [{ ...event, action: "ALTERED" }, { sequence: 2, action: "REVOKED", previousHash: event.hash, hash: "b".repeat(64) }] };
+  const rejected = await object.fetch(new Request("https://store.internal/", { method: "POST", body: JSON.stringify({ op: "update", id: record.id, expectedVersion: 1, record: tampered }) }));
+  assert.equal(rejected.status, 409);
+});
