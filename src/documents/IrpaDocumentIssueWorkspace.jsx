@@ -389,6 +389,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const submit=async event=>{
   event.preventDefault();
   if(pendingIssue){setError("Complete the pending PDF archive before issuing another document.");return;}
+  if(canRequestExternalSignature&&deliveryMode==="external"&&(!externalAssigneeName.trim()||!/^[^\\s@<>"\x27,;\\\\]+@[^\\s@<>"\x27,;\\\\]+\\.[^\\s@<>"\x27,;\\\\]+$/.test(externalAssigneeEmail.trim()))){setError("External signature requires the assignee full name and a valid email address.");return;}
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
    const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
