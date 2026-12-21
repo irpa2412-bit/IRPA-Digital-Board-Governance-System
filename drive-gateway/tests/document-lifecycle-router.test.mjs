@@ -51,25 +51,54 @@ function makeDeps(state){
     verifyCanonicalSignatureEnvelope:state.verifyCanonicalSignatureEnvelope|| (async()=>({ok:false,error:"Canonical verification fixture not configured"})),
     getDriveAccessToken:async()=> "drive-token",
     driveFetch:async(_env,_token,path,options={})=>{
-      if(options.method==="DELETE"){state.deletedFiles.push(path);if(state.failDelete)throw new Error("simulated Drive rollback failure");return {};}
-      if(path.includes("/copy"))return {id:"copied-"+Math.random().toString(16).slice(2)};
-      if(path.includes("?fields=id,name,mimeType,")&&path.includes("description,trashed")){
-        const registered=Object.values(state.docs).find(row=>(row.plain?.fileId&&path.includes(encodeURIComponent(row.plain.fileId)))||(row.plain?.workbookFileId&&path.includes(encodeURIComponent(row.plain.workbookFileId))));
-        const workbook=Boolean(registered?.plain?.workbookFileId&&path.includes(encodeURIComponent(registered.plain.workbookFileId)));
-        return {id:workbook?registered.plain.workbookFileId:registered?.plain.fileId||"drive-1",name:workbook?registered.plain.workbookFileName:registered?.plain.fileName||"test.pdf",mimeType:workbook?registered.plain.workbookContentType:"application/pdf",size:"4",description:JSON.stringify({irpaGovernance:true,irpaDocumentLifecycle:true,documentId:registered?.plain.documentId||"LIFE-test"})};
-      }
-      return {id:"drive-1",name:"test.pdf",mimeType:"application/pdf",size:"4"};
-    },
-    findOrCreateFolder:async(_env,_token,name)=>{state.folderCalls??=[];state.folderCalls.push(name);return "folder-"+name.replace(/\s+/g,"-");},
-    fetch:async(url)=>{if(String(url).includes("documents:runQuery"))return new Response(JSON.stringify(Object.entries(state.docs||{}).map(([id,row])=>({document:{name:"projects/demo-project/databases/(default)/documents/documents/"+id,plain:row.plain||plain(row.fields)}}))),{status:200,headers:{"content-type":"application/json"}});if(String(url).includes("alt=media"))return new Response(state.downloadBytes||new TextEncoder().encode("test"),{status:200,headers:{"content-type":"application/pdf"}});state.uploadCount=(state.uploadCount||0)+1;const workbook=state.uploadCount>1;return new Response(JSON.stringify({id:"drive-upload-"+state.uploadCount,name:workbook?"IRPA-CR-2026-000007.xlsx":"test.pdf",mimeType:workbook?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/pdf",size:"4",webViewLink:"https://drive.example/test"}),{status:200,headers:{"content-type":"application/json"}});},
-    recordLifecycleFailure:async(_env,claims,documentId,action,details)=>{state.failureEvents??=[];state.failureEvents.push({documentId,actorUid:claims.user_id,action,details});return {auditId:"failure-audit-1"};},
+       if(options.method==="DELETE"){state.deletedFiles.push(path);if(state.failDelete)throw new Error("simulated Drive rollback failure");return {};}
+       if(path.includes("/drive/v3/about"))return state.quota||{storageQuota:{usage:"100",usageInDrive:"100",usageInDriveTrash:"0",limit:"1000"}};
+       if(path.includes("/copy"))return {id:"copied-"+Math.random().toString(16).slice(2)};
+       if(path.includes("/drive/v3/files/")&&path.includes("fields=")){
+         const fileId=decodeURIComponent(path.split("/drive/v3/files/")[1].split("?")[0]);
+         const explicit=state.driveFiles?.[fileId];if(explicit)return {...explicit,id:fileId};
+         const registered=Object.values(state.docs||{}).map(row=>row.plain||{}).find(doc=>[doc.fileId,doc.workbookFileId,doc.archiveFileId,doc.signedArchiveFileId,doc.finalArchiveFileId,doc.governanceArchiveFileId,doc.evidenceFileId].includes(fileId));
+         const workbook=registered?.workbookFileId===fileId;
+         return {id:fileId,name:workbook?registered?.workbookFileName:registered?.fileName||"test.pdf",mimeType:"application/pdf",
+          size:String(workbook?registered?.workbookFileSize||4:registered?.fileSize||4),trashed:false,
+          description:JSON.stringify({irpaGovernance:true,irpaDocumentLifecycle:true,documentId:registered?.documentId||"LIFE-test",
+           ownerUid:registered?.ownerUid||"profile-owner-1",sha256:workbook?registered?.workbookSha256:registered?.sha256})};
+       }
+       return {id:"drive-1",name:"test.pdf",mimeType:"application/pdf",size:"4"};
+     },
+     findOrCreateFolder:async(_env,_token,name)=>{state.folderCalls??=[];state.folderCalls.push(name);return "folder-"+name.replace(/\s+/g,"-");},
+    fetch:async(url,init={})=>{
+       const value=String(url),method=String(init.method||"GET").toUpperCase();
+       if(value.includes("documents:runQuery"))return new Response(JSON.stringify(Object.entries(state.docs||{}).map(([id,row])=>({document:{name:"projects/demo-project/databases/(default)/documents/documents/"+id,plain:row.plain||plain(row.fields)}}))),{status:200,headers:{"content-type":"application/json"}});
+       if(value.includes("alt=media")){
+        const fileId=decodeURIComponent(value.split("/drive/v3/files/")[1]?.split("?")[0]||"");
+        return new Response(state.driveBytes?.[fileId]||state.downloadBytes||new TextEncoder().encode("test"),{status:200,headers:{"content-type":"application/pdf"}});
+       }
+       if(value.includes("www.googleapis.com/drive/v3/files/")){
+        const fileId=decodeURIComponent(value.split("/drive/v3/files/")[1]?.split("?")[0]||"");
+        state.driveFiles??={};state.driveFiles[fileId]??={id:fileId,trashed:false,exists:true,size:"4"};
+        if(method==="DELETE"){
+         if(state.failDelete)return new Response("simulated Drive failure",{status:500});
+         state.driveFiles[fileId].exists=false;state.deletedFiles.push(fileId);
+         if(state.quota?.storageQuota){const next=Math.max(0,Number(state.quota.storageQuota.usage||0)-Number(state.driveFiles[fileId].size||4));state.quota.storageQuota.usage=String(next);state.quota.storageQuota.usageInDrive=String(next);}
+         return new Response(null,{status:204});
+        }
+        if(state.driveFiles[fileId].exists===false)return new Response("",{status:404});
+        return new Response(JSON.stringify({id:fileId,trashed:state.driveFiles[fileId].trashed===true}),{status:200,headers:{"content-type":"application/json"}});
+       }
+       state.uploadCount=(state.uploadCount||0)+1;const workbook=state.uploadCount>1;
+       return new Response(JSON.stringify({id:"drive-upload-"+state.uploadCount,name:workbook?"IRPA-CR-2026-000007.xlsx":"test.pdf",
+        mimeType:workbook?"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":"application/pdf",size:"4",webViewLink:"https://drive.example/test"}),
+        {status:200,headers:{"content-type":"application/json"}});
+     },
+     recordLifecycleFailure:async(_env,claims,documentId,action,details)=>{state.failureEvents??=[];state.failureEvents.push({documentId,actorUid:claims.user_id,action,details});return {auditId:"failure-audit-1"};},
     commitDocumentAndAudit:async(_env,documentId,_token,documentFields,documentMask,auditFields,{createOnly=false}={})=>{
       if(state.failAudit)throw new Error("simulated atomic document/audit commit failure");
       if(createOnly&&state.docs[documentId])throw new Error("document already exists");
       const current=state.docs[documentId]?.fields||{};
       const next={...current};
       for(const key of documentMask){if(Object.hasOwn(documentFields,key))next[key]=documentFields[key];else delete next[key];}
-      state.docs[documentId]={fields:next,plain:{...(state.docs[documentId]?.plain||{}),...plain(documentFields)}};
+      state.docs[documentId]={fields:next,plain:{...(state.docs[documentId]?.plain||{}),...documentFields}};
       state.writes.push({path:"documents/"+documentId,fields:documentFields});
       state.writes.push({path:"audit/"+documentId,fields:auditFields});
       return {ok:true};
