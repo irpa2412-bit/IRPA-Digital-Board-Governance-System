@@ -258,7 +258,7 @@
     {
       "at": "2026-12-22",
       "action": "owner-authorised-email-link-legacy-rollback",
-      "description": "Owner instruction in ChatGPT on 2026-12-22: “Please go ahead with the authorized rollback email-link e-signature only to the described time and report provided as evidence of functionality.” Approved exception is limited to selecting the legacy module for newly created email-link envelopes and restoring the legacy emailSignToken owner handoff to match source commit dcbc8fe74d75ddd77544c64c861f3d4798f5f25c at 2026-12-21 12:28:12 EAT. Existing V2 envelopes and all existing signing records remain untouched."
+      "description": "Owner instruction in ChatGPT on 2026-12-22: “Please go ahead with the authorized rollback email-link e-signature only to the described time and report provided as evidence of functionality.” Approved exception is limited to selecting the legacy module for newly created external email-link envelopes to match source commit dcbc8fe74d75ddd77544c64c861f3d4798f5f25c at 2026-12-21 12:28:12 EAT. The authenticated owner-first Gateway handoff remains unchanged; existing V2 envelopes and all existing signing records remain untouched."
     }
   ],
   "emergencyExpiresAt": null,
@@ -283,14 +283,14 @@
       "targetSourceCommit": "dcbc8fe74d75ddd77544c64c861f3d4798f5f25c",
       "targetTimestampEAT": "2026-12-21T12:28:12+03:00",
       "scope": [
-        "drive-gateway/src/emailSigning/index.mjs",
-        "src/pages/SignaturePlatform.jsx"
+        "drive-gateway/src/emailSigning/index.mjs"
       ],
-      "exception": "Select legacy email-link module for newly created envelopes and restore the legacy emailSignToken owner handoff.",
+      "exception": "Select legacy email-link module for newly created external email-link envelopes; preserve the authenticated owner-first Gateway handoff.",
       "invariants": [
         "Existing envelopes retain their stored emailSigningModule.",
         "No existing invitation, signer, signature, audit, hash, PDF, archive or completed document is mutated.",
-        "No SMTP settings, secrets, bindings, Firestore rules or unrelated portal code changes."
+        "No SMTP settings, secrets, bindings, Firestore rules or unrelated portal code changes.",
+        "Do not change the authenticated owner-first Gateway handoff in SignaturePlatform.jsx."
       ]
     }
   ]
