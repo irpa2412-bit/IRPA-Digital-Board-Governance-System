@@ -224,7 +224,7 @@ export function createDocumentsStorageManagerRouter(deps){
   }
   async function hashDriveFile(env,item){
     const token=await deps.getDriveAccessToken(env),fetchImpl=deps.fetch||fetch;
-    const response=await fetchImpl("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(item.fileId)+"?alt=media",{headers:{Authorization:"Bearer "+token}});
+    const response=await fetchImpl("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(item.fileId)+"?alt=media&supportsAllDrives=true",{headers:{Authorization:"Bearer "+token}});
     if(!response.ok)return "";
     const buffer=await response.arrayBuffer(),hash=await crypto.subtle.digest("SHA-256",buffer);
     return Array.from(new Uint8Array(hash)).map(value=>value.toString(16).padStart(2,"0")).join("");
