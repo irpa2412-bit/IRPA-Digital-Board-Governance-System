@@ -55,7 +55,7 @@ function SignatureRecoveryOwnerPanelInner({envelopeId,item}){
  async function recoverToMyDocuments(){
   setDistributionBusy(true);setDistributionSummary(null);setError("");setNotice("");
   try{
-   const result=await recoveryRequest("/api/envelopes/"+encodeURIComponent(envelopeId)+"/distribution/retry",{method:"POST",button:"Recover to My Documents"});
+   const result=await recoveryRequest("/api/envelopes/"+encodeURIComponent(envelopeId)+"/personal-copies/retry",{method:"POST",button:"Recover to My Documents"});
    const copies=result?.personalCopies;
    if(!copies||!Array.isArray(copies.files))throw new Error("The Gateway did not return a verified personal-copy delivery result. (MY_DOCUMENTS_RESULT_INVALID)");
    const ownerCopyStored=copies.files.some(file=>file?.kind==="owner-copy"&&file?.id);
