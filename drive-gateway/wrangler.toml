@@ -29,6 +29,9 @@ IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS = "true"
 IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS = ""
 DOCUMENT_ISSUANCE_MODULE_ENABLED = "true"
 DOCUMENT_GOVERNANCE_ENFORCED = "false"
+EXTERNAL_FORM_DELIVERY_ENABLED = "false"
+EXTERNAL_FORM_REMINDERS_ENABLED = "false"
+EXTERNAL_FORM_PUBLIC_URL = "https://irpa.or.tz"
 ELECTRONIC_STAMP_MODULE_ENABLED = "false"
 
 [[kv_namespaces]]
@@ -44,9 +47,17 @@ secret_name = "FIREBASE_SERVICE_ACCOUNT"
 name = "ESIGN_DO"
 class_name = "EsignRecordDurableObject"
 
+[[durable_objects.bindings]]
+name = "EXTERNAL_FORM_DO"
+class_name = "ExternalFormDeliveryDurableObject"
+
 [[migrations]]
 tag = "esign-do-v1"
 new_sqlite_classes = ["EsignRecordDurableObject"]
+
+[[migrations]]
+tag = "external-forms-do-v1"
+new_sqlite_classes = ["ExternalFormDeliveryDurableObject"]
 
 [env.staging]
 name = "irpa-google-drive-gateway-staging"
@@ -58,6 +69,9 @@ IRPA_WORKER_ENVIRONMENT = "staging"
 IRPA_ENVIRONMENT = "staging"
 DOCUMENT_ISSUANCE_MODULE_ENABLED = "false"
 DOCUMENT_GOVERNANCE_ENFORCED = "false"
+EXTERNAL_FORM_DELIVERY_ENABLED = "false"
+EXTERNAL_FORM_REMINDERS_ENABLED = "false"
+EXTERNAL_FORM_PUBLIC_URL = "https://irpa-dbg-staging-a73ec.web.app"
 ELECTRONIC_STAMP_MODULE_ENABLED = "false"
 FIREBASE_PROJECT_ID = "irpa-dbg-staging-a73ec"
 AUTHORIZED_DRIVE_EMAIL = "irpa2412@gmail.com"
@@ -83,6 +97,14 @@ id = "5ea76010553049a2b98c8493c37fbbc4"
 name = "ESIGN_DO"
 class_name = "EsignRecordDurableObject"
 
+[[env.staging.durable_objects.bindings]]
+name = "EXTERNAL_FORM_DO"
+class_name = "ExternalFormDeliveryDurableObject"
+
 [[env.staging.migrations]]
 tag = "esign-do-staging-v1"
 new_sqlite_classes = ["EsignRecordDurableObject"]
+
+[[env.staging.migrations]]
+tag = "external-forms-do-staging-v1"
+new_sqlite_classes = ["ExternalFormDeliveryDurableObject"]
