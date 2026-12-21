@@ -329,10 +329,14 @@ test("owner-first portal signing survives both direct envelope creation and draf
   assert.match(platform,/ownerSigningEnabled\?u\.uid:/);
   assert.match(storage,/ownerPreSignEmail:String\(ownerSigner\.email\|\|""\)\.trim\(\)\.toLowerCase\(\)/);
   assert.match(storage,/ownerSigningToken/);
-  assert.match(portal,/if\(updated\.ownerSigningToken\)\{window\.location\.assign\("\/\?emailSignToken="/);
+  assert.match(portal,/if\(updated\.ownerSigningToken\)\{window\.location\.assign\("\/\?gatewayToken="/);
   assert.match(portal,/Owner Sign in Portal & Release Signers/);
-  assert.match(portal,/if\(ownerSigningEnabled\)\{[\s\S]*?startSignatureWorkflow\(env\)[\s\S]*?window\.location\.assign\("\/\?emailSignToken="/);
+  assert.match(portal,/if\(ownerSigningEnabled\)\{[\s\S]*?startSignatureWorkflow\(env\)[\s\S]*?window\.location\.assign\("\/\?gatewayToken="/);
   assert.match(portal,/Save & Open Owner Signature Portal/);
+  assert.match(portal,/ownerSigningToken\)\)\);/);
+  const app=fs.readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
+  assert.match(app,/const emailSigningToken=params\.get\("emailSignToken"\);if\(emailSigningToken\)return <EmailSigningReadOnlyPage token=\{emailSigningToken\}\/>/);
+  assert.match(app,/const\[gatewaySigningToken,setGatewaySigningToken\]=useState\(\(\)=>\{const token=params\.get\("gatewayToken"\)/);
 });
 
 test("Title is a real signer-assigned PDF field and Document Tracking shows holder and last action",()=>{
