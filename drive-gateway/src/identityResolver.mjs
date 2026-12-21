@@ -19,7 +19,7 @@ export function isFirestoreCapacityFailure(error) {
   for (let depth = 0; current && depth < 6; depth += 1) {
     const status = Number(current.status || current.statusCode || 0);
     const detail = [current.code, current.message, current.details].filter(Boolean).join(" ");
-    if (status === 429 || /RESOURCE_EXHAUSTED|quota.{0,30}exceed|HTTP\s*429|\b429\b|TOO_MANY_REQUESTS/i.test(detail)) return true;
+    if (status === 429 || Number(current.code) === 8 || /RESOURCE_EXHAUSTED|quota.{0,30}exceed|HTTP\s*429|\b429\b|TOO_MANY_REQUESTS/i.test(detail)) return true;
     current = current.cause;
   }
   return false;
