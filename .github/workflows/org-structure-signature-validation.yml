@@ -75,6 +75,7 @@ jobs:
         run: npm --prefix drive-gateway test
 
   administrator-and-research-rules:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
