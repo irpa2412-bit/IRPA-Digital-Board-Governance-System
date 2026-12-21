@@ -404,6 +404,7 @@
   font-weight: 850;
   line-height: 1.2;
   letter-spacing: 0.06em;
+  transition: none !important;
   white-space: nowrap;
   text-align: center;
 }
@@ -431,6 +432,9 @@
   border-width: 0 !important;
   overflow: hidden !important;
   opacity: 0 !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed > .irpa-workspace-pane-collapse-bar {
   display: flex;
