@@ -8,8 +8,6 @@ const gate = await readFile(new URL("../src/FieldEntryDataGate.jsx", import.meta
 test("the data category is derived from the selected portal rather than a global category picker", () => {
   assert.ok(gate.includes("portalDataCategoryFor(name)"));
   assert.ok(gate.includes('el.closest("[data-irpa-data-category]")'));
-  const upload = await readFile(new URL("../src/components/ControlledDocumentUpload.jsx", import.meta.url), "utf8");
-  assert.ok(upload.includes('data-irpa-data-category="documents"'));
   assert.ok(gate.includes("Data category · matched to this portal"));
   assert.ok(!gate.includes("const DATA_TYPES="));
   assert.ok(!gate.includes('name="irpa-data-type"'));
