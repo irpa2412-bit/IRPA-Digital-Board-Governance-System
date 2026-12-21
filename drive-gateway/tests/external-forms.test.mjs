@@ -162,3 +162,45 @@ test("Durable Object storage rejects mutation of previously written audit events
   const rejected = await object.fetch(new Request("https://store.internal/", { method: "POST", body: JSON.stringify({ op: "update", id: record.id, expectedVersion: 1, record: tampered }) }));
   assert.equal(rejected.status, 409);
 });
+
+test("resend rotates the bearer token and invalidates the previous recipient link", async () => {
+  const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE");
+  const response = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "grn-resend", documentType: "GOODS_SERVICES_RECEIVED_NOTE",
+    assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  const first = await response.json();
+  const oldSecret = first.shareUrl.split("/").at(-1);
+  const resentResponse = await f.router(routeRequest("/external-forms/deliveries/" + first.delivery.id + "/resend", "POST", {}), f.env);
+  assert.equal(resentResponse.status, 200);
+  const resent = await resentResponse.json();
+  const newSecret = resent.shareUrl.split("/").at(-1);
+  assert.notEqual(newSecret, oldSecret);
+  assert.equal(f.messages.length, 2);
+  const oldLink = await f.router(routeRequest("/external-forms/open/" + first.delivery.id + "/" + oldSecret), f.env);
+  const newLink = await f.router(routeRequest("/external-forms/open/" + first.delivery.id + "/" + newSecret), f.env);
+  assert.equal(oldLink.status, 401);
+  assert.equal(newLink.status, 200);
+});
+
+test("expired recipient links are marked Expired and reminder kill switch performs zero storage reads", async () => {
+  const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE");
+  const secret = externalFormRandomToken(32);
+  const id = externalFormRandomToken(16);
+  f.records.set(id, {
+    id, documentId: "grn-expired", documentType: "GOODS_SERVICES_RECEIVED_NOTE",
+    initiatorUid: "owner-uid", assigneeName: "External Signer", assigneeEmail: "signer@example.org",
+    closingDate: "2020-01-01", status: "Sent", version: 1,
+    tokenHash: await externalFormSha256(secret), sentVersionHash: "a".repeat(64),
+    auditEvents: [{ sequence: 1, action: "CREATED", previousHash: "GENESIS", hash: "b".repeat(64) }]
+  });
+  const expired = await f.router(routeRequest("/external-forms/open/" + id + "/" + secret), f.env);
+  assert.equal(expired.status, 410);
+  assert.equal(f.records.get(id).status, "Expired");
+  let storageReads = 0;
+  const disabledEnv = { EXTERNAL_FORM_DELIVERY_ENABLED: "false", EXTERNAL_FORM_REMINDERS_ENABLED: "true",
+    EXTERNAL_FORM_DO: { idFromName: () => "unused", get: () => { storageReads++; throw new Error("should not read"); } } };
+  const { runExternalFormReminders } = await import("../src/externalForms/index.mjs");
+  assert.deepEqual(await runExternalFormReminders(disabledEnv, async () => {}), { checked: 0, sent: 0 });
+  assert.equal(storageReads, 0);
+});
