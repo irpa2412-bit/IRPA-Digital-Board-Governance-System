@@ -786,8 +786,7 @@
         "drive-gateway/src/emailSigning/index.mjs",
         "drive-gateway/tests/email-signing-contract.test.mjs",
         "drive-gateway/tests/email-signing-links.integration.test.mjs",
-        "drive-gateway/tests/e2e.test.mjs",
-        "tests/signature-workflow-policy.test.mjs"
+        "drive-gateway/tests/e2e.test.mjs"
       ],
       "expectedEffect": "New external email-link envelopes select the legacy module. The authenticated owner-first Gateway handoff remains unchanged. Existing V2 envelopes retain their recorded module; no existing signing records or artifacts are modified.",
       "prohibitedChanges": [
@@ -800,7 +799,6 @@
         "tests/signature-field-assignment-setup.test.mjs",
         "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
         "tests/signature-firestore-diagnostics.test.mjs",
-        "tests/signature-workflow-policy.test.mjs",
         "drive-gateway/tests/e2e.test.mjs",
         "drive-gateway/tests/email-signing-links.integration.test.mjs"
       ]
