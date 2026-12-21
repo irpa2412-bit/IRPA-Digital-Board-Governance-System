@@ -4288,11 +4288,11 @@ async function deleteMySignatureCopy(request, env) {
     },
     createdAt:requestedAt
   };
-  const base = "projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents";
+  const requestBase = "projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents";
   const requestAudit = await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents:commit",{
     method:"POST",
     headers:{Authorization:"Bearer "+access.adminToken,"Content-Type":"application/json"},
-    body:JSON.stringify({writes:[{update:{name:base+"/signatureEvents/"+requestEventId,fields:signatureDraftFirestoreValue(requestEvent).mapValue.fields},currentDocument:{exists:false}}]})
+    body:JSON.stringify({writes:[{update:{name:requestBase+"/signatureEvents/"+requestEventId,fields:signatureDraftFirestoreValue(requestEvent).mapValue.fields},currentDocument:{exists:false}}]})
   });
   if (!requestAudit.ok) {
     console.error("Personal My Documents deletion request audit failed",{httpStatus:requestAudit.status,recordId:access.recordId});
