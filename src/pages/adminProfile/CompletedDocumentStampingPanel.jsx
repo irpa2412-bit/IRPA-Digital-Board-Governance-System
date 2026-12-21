@@ -11,7 +11,7 @@ const formatDate=value=>{
   return Number.isNaN(date.getTime())?"Date not recorded":new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Dar_es_Salaam",dateStyle:"medium",timeStyle:"short"}).format(date)+" EAT";
 };
 
-export default function CompletedDocumentStampingPanel({stampEnabled=false,activeAuthority=""}){
+export default function CompletedDocumentStampingPanel({stampEnabled=false,activeAuthority="",stampImageUrl=""}){
   const [documents,setDocuments]=useState([]);
   const [selectedId,setSelectedId]=useState("");
   const [busy,setBusy]=useState(false);
