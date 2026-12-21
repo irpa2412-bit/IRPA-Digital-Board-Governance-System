@@ -141,3 +141,17 @@ test("organisational document issuance is mounted in Authorization and Approval 
  assert.match(docs,/IrpaDocumentIssueWorkspace portal="Documents Portal"/);
  assert.match(workspace,/documentDestinationPortalFor\(key\)===portal/);
 });
+
+
+test("loan forms insert a mandatory Finance declaration stage before authorisation and expose the recorded declaration",async()=>{
+ const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
+ const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
+ assert.match(source,/LOAN_FORM_TYPES\.has\(formType\)\)routeStages=\[/);
+ assert.match(source,/stageName:"Finance outstanding-loan declaration"/);
+ assert.match(source,/decisionType:"VERIFY"/);
+ assert.match(source,/LOAN_OUTSTANDING_DECLARATION_REQUIRED/);
+ assert.match(source,/loanOutstandingDeclarationRequired:LOAN_FORM_TYPES\.has\(formType\)/);
+ assert.match(source,/LOAN_OUTSTANDING_DECLARATION_PENDING/);
+ assert.match(ui,/FINANCE DECLARATION/);
+ assert.match(ui,/Finance loan declaration:/);
+});
