@@ -666,8 +666,7 @@ const portalDataCategoryBrowserRegressionPaths = new Set([
   "src/portalDataCategories.mjs",
   "tests/field-entry-data-gate-portal-scope.test.mjs",
   "tests/browser/document-issue-workspace-tdz.spec.mjs",
-  "scripts/meeting-portal-fixture-isolation-guard.sh",
-  "tests/meeting-isolation-guard.test.mjs",
+  // Shared isolation guard files are already allowlisted above and are not part of the Data Gate PR.
 ]);
 const portalDataCategoryBrowserRegression =
   changed.includes("src/FieldEntryDataGate.jsx") &&
@@ -675,7 +674,6 @@ const portalDataCategoryBrowserRegression =
   changed.includes("tests/field-entry-data-gate-portal-scope.test.mjs") &&
   changed.includes("tests/browser/document-issue-workspace-tdz.spec.mjs") &&
   changed.includes("package.json") &&
-  changed.includes("tests/meeting-isolation-guard.test.mjs") &&
   changed.every(path => allowed.has(path) || portalDataCategoryBrowserRegressionPaths.has(path));
 const unexpected = changed.filter(path =>
   !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&

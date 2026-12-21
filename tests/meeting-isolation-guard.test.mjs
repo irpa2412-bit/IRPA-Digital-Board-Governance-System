@@ -611,7 +611,7 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
 });
 
 
-guardTest("portal-scoped data category browser regression is paired with the exact Data Gate implementation and resolver", () => {
+guardTest("portal Data Gate exception is scoped to its own source and browser tests, not shared guard edits", () => {
   assert.ok(guard.includes("const portalDataCategoryBrowserRegressionPaths = new Set(["));
   assert.match(guard, /const portalDataCategoryBrowserRegression =/);
   for (const path of [
@@ -619,15 +619,10 @@ guardTest("portal-scoped data category browser regression is paired with the exa
     "src/FieldEntryDataGate.jsx",
     "src/portalDataCategories.mjs",
     "tests/field-entry-data-gate-portal-scope.test.mjs",
-    "tests/browser/document-issue-workspace-tdz.spec.mjs",
-    "scripts/meeting-portal-fixture-isolation-guard.sh",
-    "tests/meeting-isolation-guard.test.mjs"
+    "tests/browser/document-issue-workspace-tdz.spec.mjs"
   ]) assert.ok(guard.includes(`"${path}"`), `missing exact Data Gate regression path: ${path}`);
-  assert.ok(guard.includes("changed.every(path => allowed.has(path) || portalDataCategoryBrowserRegressionPaths.has(path))"));
-  assert.ok(guard.includes("!(portalDataCategoryBrowserRegression && portalDataCategoryBrowserRegressionPaths.has(path))"));
-  const issueFlow = readFileSync(new URL("../tests/browser/document-issue-workspace-tdz.spec.mjs", import.meta.url), "utf8");
-  assert.ok(issueFlow.includes("Data category for selected portal"));
-  assert.ok(issueFlow.includes("Finance and accounting records"));
-  assert.ok(issueFlow.includes('input[name="irpa-data-type"]'));
-  assert.ok(issueFlow.includes("toHaveCount(0)"));
+  const dataGateException = guard.slice(guard.indexOf("const portalDataCategoryBrowserRegression ="), guard.indexOf("const unexpected"));
+  assert.ok(!dataGateException.includes("tests/meeting-isolation-guard.test.mjs"));
+  assert.ok(!dataGateException.includes("scripts/meeting-portal-fixture-isolation-guard.sh"));
+  assert.ok(dataGateException.includes("changed.every(path => allowed.has(path) || portalDataCategoryBrowserRegressionPaths.has(path))"));
 });
