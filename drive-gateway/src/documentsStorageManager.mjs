@@ -74,7 +74,7 @@ export function classifyStorageDocument(record,{now=new Date(),hasVerifiedKeepCo
   const trial=isTrial(record);
   if(financeOrApprovalLinked(record))return {allowed:false,reason:"Blocked: this document is linked to an approval, Finance or Procurement record."};
   if(!trial&&meetingLinked(record))return {allowed:false,reason:"Blocked: real meeting and proceedings records are not deletable."};
-  if(governanceRecord(record)&&!hasVerifiedKeepCopy)return {allowed:false,reason:"Blocked: deletion requires an independently verified identical copy to be retained for this governance record."};
+  if(governanceRecord(record)&&!hasVerifiedKeepCopy)return {allowed:false,reason:"Blocked: deletion is allowed only when an independently verified identical copy is retained for this governance record."};
   if(trial)return {allowed:true,reason:"Explicit TRIAL/test record; direct disposal is permitted after ownership and Drive checks."};
   const sourceDate=recordDate(record),date= dateValue(sourceDate);
   if(!date)return {allowed:false,reason:"Blocked: the document/proceedings date is missing, so the ten-year retention period cannot be verified."};
