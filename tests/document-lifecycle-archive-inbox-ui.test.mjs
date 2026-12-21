@@ -20,3 +20,11 @@ test("PDF archive documents can be reviewed inline after Gateway retrieval and h
  assert.match(page,/<iframe title=\{preview\.title\}/);
  assert.match(page,/Close preview/);
 });
+
+
+test("owner-facing My Documents interfaces expose no delete action while deletion is under repair",async()=>{
+ const lifecycle=await readFile(new URL("../src/pages/DocumentLifecycleModule.jsx",import.meta.url),"utf8");
+ const signature=await readFile(new URL("../src/pages/SignaturePlatform.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(lifecycle,/Delete from My Profile|hideLifecyclePdfFromProfile/);
+ assert.doesNotMatch(signature,/Delete My Copy|deleteMySignedDocumentCopy/);
+});
