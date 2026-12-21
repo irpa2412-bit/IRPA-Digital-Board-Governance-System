@@ -297,6 +297,9 @@ for (const viewport of [
     await timePad.getByRole("button", { name: "Close international time pad" }).click();
     await expect(timePad).toHaveCount(0);
     await expect(pageNavigation.getByRole("button", { name: "World time" })).toHaveAttribute("aria-expanded", "false");
+    // The source registry lives inside a workspace pane; open the actual pane
+    // controls before asserting on its nested interactive content.
+    await expandAllWorkspacePanes(page);
     await expect(page.getByRole("heading", { name: "Corporate, climate and partnership sources" })).toBeVisible();
     const registryToggle = page.getByRole("button", { name: /Browse source registry/ });
     await expect(registryToggle).toHaveAttribute("aria-expanded", "false");

@@ -117,3 +117,19 @@ test("collapsed pane content is hidden from assistive technology while its EXPAN
   assert.match(entry, /title\.setAttribute\("role", "heading"\)/);
   assert.match(entry, /title\.setAttribute\("aria-hidden", String\(!collapsed\)\)/);
 });
+ fix/workspace-panes-start-collapsed-expand-default-20261220
+
+
+
+test("expanded COLLAPSE buttons retain WCAG AA contrast in portal and dashboard workspaces", () => {
+  assert.ok(contrast("#ffffff", "#155b3b") >= 4.5, "white COLLAPSE text on dark green must meet WCAG AA");
+  assert.match(css,
+    /button\.irpa-workspace-pane-collapse-toggle\s*\{[^}]*background-color:\s*#155b3b !important;[^}]*background-image:\s*none !important;[^}]*color:\s*#ffffff !important;/s
+  );
+});
+
+test("tablet pane controls are not displaced by the desktop sidebar gutter", () => {
+  assert.match(css, /@media screen and \(min-width: 761px\) and \(max-width: 1100px\)/);
+  assert.match(css, /margin-left:\s*0 !important;/);
+});
+ main

@@ -3,6 +3,7 @@ import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_OTHE
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { assertDocumentIssueAllowed, markDocumentRequestIssued, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
 import { canInitiate } from "./employeeRegisterApproverResolver.mjs";
+import { createDocumentsStorageManagerRouter } from "./documentsStorageManager.mjs";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -220,6 +221,21 @@ async function listIssuedRegisterRecords(deps,env) {
 }
 
 export function createDocumentLifecycleRouter(deps) {
+  const storageManagerRoute=createDocumentsStorageManagerRouter({
+    getDocument:(env,identity,documentId,claims)=>getPlainDocument(deps,env,claims,documentId),
+    listDocuments:(env,identity,claims)=>listVisibleDocuments(deps,env,claims,identity),
+    commitDocumentAndAudit:(env,claims,documentId,patch,event,details)=>commitDocumentAndAudit(deps,env,claims,documentId,patch,event,details),
+    getDriveAccessToken:deps.getDriveAccessToken,
+    driveFetch:deps.driveFetch,
+    fetch:deps.fetch,
+    getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,
+    getFirestoreDocument:deps.getFirestoreDocument,
+    getFirestoreDocumentsByField:deps.getFirestoreDocumentsByField,
+    firestoreDocumentToPlain:deps.firestoreDocumentToPlain,
+    recordLifecycleFailure:deps.recordLifecycleFailure,
+    json:deps.json,
+    corsHeaders:deps.corsHeaders
+  });
   return async function routeDocumentLifecycle(request,env) {
     const url=new URL(request.url);
     const pathname=url.pathname.replace(/\/+$/,"")||"/";
@@ -240,6 +256,8 @@ export function createDocumentLifecycleRouter(deps) {
     }
     const claims=await deps.authenticateFirebaseRequest(request,env);
     const identity=await getIdentity(deps,env,claims);
+    const storageResponse=await storageManagerRoute(request,env,{pathname,method,claims,identity});
+    if(storageResponse)return storageResponse;
     const profileLabel=identity.authorityRole||identity.roles?.[0]||identity.actorType||"Active IRPA identity";
     let lastVerifiedAuthority=null;
     const requireDocumentAuthority=async(expectedRole,action,type)=>{
@@ -269,6 +287,7 @@ export function createDocumentLifecycleRouter(deps) {
         return deps.json({ok:false,error:"DOCUMENT_ISSUE_FORBIDDEN: "+profileLabel+" profile "+identity.uid+" has no selected access authority, active issue authority, or ED-issued Initiator grant for "+type+".",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       }
       if(type==="DOCUMENT_REGISTER"||spec.registration===false)return deps.json({ok:false,error:"The Document Register is a read-only register, not an issuable document type.",code:"DOCUMENT_REGISTER_NOT_ISSUABLE"},400,deps.corsHeaders(request));
+      if(type==="CASH_RECEIPT"&&initiatorAuthority.allowed)return deps.json({ok:false,error:"CASH_RECEIPT_DIRECTORATE_REQUIRED: Cash Receipts are direct-issue documents reserved to the Executive Director, Director of Finance and Administration, and Director of Internal Oversight; an Initiator grant cannot issue them.",code:"CASH_RECEIPT_DIRECTORATE_REQUIRED"},403,deps.corsHeaders(request));
       let governanceRequest=null;
       if(documentGovernanceRequiredForIssue(env,type,initiatorAuthority)){
         const requestId=clean(data.requestId);
@@ -659,32 +678,7 @@ export function createDocumentLifecycleRouter(deps) {
     }
 
     if(pathname==="/api/document-lifecycle/profile-hide"&&method==="POST"){
-      const data=await request.json();const documentId=cleanId(data.documentId);
-      if(!documentId)return deps.json({ok:false,error:"Document ID is required."},400,deps.corsHeaders(request));
-      const document=await getPlainDocument(deps,env,claims,documentId);
-      if(!document)return deps.json({ok:false,error:"Document registry record was not found."},404,deps.corsHeaders(request));
-      if(clean(document.ownerUid)!==clean(identity.uid))return deps.json({ok:false,error:"Only the authenticated document owner may remove this PDF from their profile."},403,deps.corsHeaders(request));
-      if(document.ownerProfileHiddenAt)return deps.json({ok:false,error:"This PDF has already been removed from the owner's profile."},409,deps.corsHeaders(request));
-      const isPdf=clean(document.contentType).toLowerCase()==="application/pdf"||clean(document.fileName||document.title).toLowerCase().endsWith(".pdf");
-      if(!isPdf)return deps.json({ok:false,error:"Profile removal is available only for PDF documents."},415,deps.corsHeaders(request));
-      const completedStage=["SIGNED","POST_SIGNATURE","FINAL_ARCHIVE"].includes(clean(document.status).toUpperCase());
-      const archiveCandidates=(completedStage?[document.finalArchiveFileId,document.signedArchiveFileId]:[document.fileId]).map(cleanId).filter((id,index,all)=>id&&all.indexOf(id)===index);
-      if(!archiveCandidates.length)return deps.json({ok:false,error:"No registered archive copy is available; profile removal is blocked."},409,deps.corsHeaders(request));
-      const accessToken=await deps.getDriveAccessToken(env);
-      let verifiedArchive=null;
-      for(const fileId of archiveCandidates){
-        try{
-          const metadata=await deps.driveFetch(env,accessToken,"/drive/v3/files/"+encodeURIComponent(fileId)+"?fields=id,name,mimeType,description,trashed");
-          const description=JSON.parse(metadata.description||"{}");
-          const matches=clean(metadata.id)===fileId&&metadata.trashed!==true&&description.irpaGovernance===true&&clean(description.documentId)===documentId;
-          const pdf=clean(metadata.mimeType).toLowerCase()==="application/pdf"||clean(metadata.name).toLowerCase().endsWith(".pdf");
-          if(matches&&pdf){verifiedArchive={fileId,name:metadata.name||document.fileName||"",mimeType:metadata.mimeType||"application/pdf"};break;}
-        }catch(_error){/* Fail closed unless another registered archive copy verifies. */}
-      }
-      if(!verifiedArchive)return deps.json({ok:false,error:"No matching, retrievable institutional archive PDF could be verified. The profile copy was not removed."},409,deps.corsHeaders(request));
-      const hiddenAt=nowIso();
-      await commitDocumentAndAudit(deps,env,claims,documentId,{ownerProfileHiddenAt:hiddenAt,ownerProfileHiddenByUid:identity.uid,ownerProfileArchiveFileId:verifiedArchive.fileId,updatedAt:hiddenAt},"OWNER_PROFILE_HIDDEN",{sha256:document.sha256||null,archiveFileId:verifiedArchive.fileId,archiveFileName:verifiedArchive.name,documentStatus:document.status||"WORKING",systemRecordPreserved:true,driveFileDeleted:false});
-      return deps.json({ok:true,documentId,profileRemoved:true,systemRecordPreserved:true,archiveFileId:verifiedArchive.fileId,driveFileDeleted:false},200,deps.corsHeaders(request));
+      return deps.json({ok:false,error:"Profile removal is suspended while document recovery and selection safeguards are investigated. No archive file or document record was changed.",code:"DOCUMENT_PROFILE_REMOVAL_SUSPENDED"},423,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/download"&&method==="POST"){

@@ -132,6 +132,16 @@
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-21T18:51:40.734Z",
+      "expiresAt": "2026-12-24T18:51:40.734Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1494",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1494",
+      "prNumber": null
     }
   ],
   "activeAmendment": {

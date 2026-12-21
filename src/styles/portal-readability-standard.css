@@ -395,7 +395,9 @@
   padding: 10px 15px;
   border: 1px solid #0d462c;
   border-radius: 8px;
-  background: #155b3b;
+  background: #155b3b !important;
+  background-color: #155b3b !important;
+  background-image: none !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
   font-size: 12px;
@@ -406,7 +408,15 @@
   text-align: center;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle:hover {
+ fix/workspace-panes-start-collapsed-expand-default-20261220
   background: #0f4a30;
+
+  background: #0f4a30 !important;
+  background-color: #0f4a30 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+ main
   border-color: #0b3d28;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle:focus-visible {
@@ -451,7 +461,15 @@
   -webkit-text-fill-color: #123d2c !important;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed button.irpa-workspace-pane-collapse-toggle:hover {
+ fix/workspace-panes-start-collapsed-expand-default-20261220
   background: #e8f3ed;
+
+  background: #e8f3ed !important;
+  background-color: #e8f3ed !important;
+  background-image: none !important;
+  color: #123d2c !important;
+  -webkit-text-fill-color: #123d2c !important;
+ main
   border-color: #e8f3ed;
 }
 @media (max-width: 600px) {
@@ -471,5 +489,24 @@
     min-width: 104px;
     min-height: 44px;
     padding: 10px 12px;
+  }
+}
+
+
+/* Tablet shell layout: keep the in-flow sidebar from reserving the desktop gutter. */
+@media screen and (min-width: 761px) and (max-width: 1100px) {
+  html body #root .app-shell > .sidebar {
+    position: static !important;
+    inset: auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  html body #root .app-shell > .main-area {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
   }
 }
