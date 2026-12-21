@@ -10,10 +10,10 @@ const clean=(v,n=200)=>String(v??"").replace(/[\u0000-\u001f\u007f]/g," ").trim(
 const random=(n=32)=>{const b=new Uint8Array(n);crypto.getRandomValues(b);return [...b].map(x=>x.toString(16).padStart(2,"0")).join("")};
 const digest=async v=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",typeof v==="string"?new TextEncoder().encode(v):v))].map(x=>x.toString(16).padStart(2,"0")).join("");
 const base64=bytes=>{let binary="";for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));return btoa(binary)};
-const eq=(a,b)=>typeof a==="string"&&typeof b==="string"&&a.length===b.length&&[...a].every((x,i)=>x===b[i]);
+const eq=(a,b)=>{if(typeof a!=="string"||typeof b!=="string"||a.length!==b.length)return false;let difference=0;for(let i=0;i<a.length;i++)difference|=a.charCodeAt(i)^b.charCodeAt(i);return difference===0};
 const tier=type=>({tier1:1,tier2:2,tier3:3}[documentGovernanceTier(type)]||(["MOU","AGREEMENT","DECLARATION"].includes(type)?2:null));
 const ip=r=>String(r.headers.get("CF-Connecting-IP")||"unknown").slice(0,80);
-function rate(k,n,ms){const t=Date.now(),a=(limits.get(k)||[]).filter(x=>t-x<ms);if(a.length>=n)return false;a.push(t);limits.set(k,a);return true}
+function rate(k,n,ms){const t=Date.now(),a=(limits.get(k)||[]).filter(x=>t-x<ms);if(a.length>=n)return false;a.push(t);limits.set(k,a);if(limits.size>10000){for(const[key,entries]of limits){if(!entries.some(x=>t-x<60000))limits.delete(key);if(limits.size<=8000)break}}return true}
 async function db(env,b){const ns=env.EXTERNAL_FORM_DO;if(!ns)throw Object.assign(Error("External form storage is not configured."),{status:503});const r=await ns.get(ns.idFromName("external-form-delivery-registry-v1")).fetch("https://store.internal/",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(b)}),d=await r.json();if(!r.ok||!d.ok)throw Object.assign(Error(d.error||"Storage error"),{status:r.status});return d}
 async function audit(r,action,actor,extra={}){const e={sequence:r.auditEvents.length+1,action,actor,at:new Date().toISOString(),...extra,previousHash:r.auditEvents.at(-1)?.hash||"GENESIS"};e.hash=await digest(JSON.stringify(e));r.auditEvents.push(e)}
 const pub=r=>{const{tokenHash,tokenUsedAt,signedPdfBase64,...safe}=r;return safe};
