@@ -239,7 +239,8 @@
         "drive-gateway/src/emailSigning/",
         "drive-gateway/src/emailSigningLinks.mjs",
         "src/pages/EmailSigningReadOnlyPage.jsx",
-        ".github/workflows/email-signing-contract.yml"
+        ".github/workflows/email-signing-contract.yml",
+        "drive-gateway/tests/e2e.test.mjs"
       ],
       "prohibitions": [
         "Do not change signing rules, token format/hash custody, link format, sessions, signer identity, resend rules or field assignment.",
@@ -300,6 +301,13 @@
           "actor": "irpa2412-bit",
           "action": "owner-authorised-email-link-pathway-rebuild",
           "description": "Owner instruction: rebuild and replace the broken email-link e-signature pathway with the existing reusable email-link implementation, without changing its features. Scope includes the v2 signing module, existing link/session Worker routes, EmailSigningReadOnlyPage, SignaturePlatform link handoff and required regressions. New envelope creation switches to the existing v2 module; legacy envelopes remain on their recorded module. Preserve token/hash custody, signer identity, session rules, resend eligibility, signing order, field assignment, signatures, stamping, PDF, certificate, archive, SMTP settings, Firestore rules and production data."
+        },
+        {
+          "at": "2026-12-21T18:09:44.952Z",
+          "expiresAt": "2026-12-24T18:02:04.710Z",
+          "actor": "irpa2412-bit",
+          "action": "rebuild-regression-scope-extended",
+          "description": "Included drive-gateway/tests/e2e.test.mjs as the end-to-end proof that new envelopes select the reusable v2 email-link pathway; no runtime behaviour beyond the declared pathway selector changes."
         }
       ],
       "rollbackCommitEvidence": "Worker rollback baseline: production Gateway deploy run 44690520757 verified eb04405e4ec2d64e45d016b6ed3adbc2e8136fbd. Frontend rollback baseline: owner identified deployed web build eb68a06fdd04454b0e73d2dc9c010eae5519f458.",
