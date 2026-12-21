@@ -126,33 +126,34 @@ async function sha256DriveFile(deps, token, fileId, helpers) {
   return helpers.sha256(new Uint8Array(await response.arrayBuffer()));
 }
 
-async function isActiveDio(deps, env, uid) {
-  if (!uid) return false;
-  const token = await deps.getFirestoreAdminAccessToken(env);
-  const [employee,member,admin] = await Promise.all([
+async function activeAuthorityRole(deps,env,uid,expectedRole) {
+  if(!uid)return false;
+  const token=await deps.getFirestoreAdminAccessToken(env);
+  const records=await Promise.all([
     deps.getFirestoreDocument(env,"employees/"+uid,token),
     deps.getFirestoreDocument(env,"members/"+uid,token),
     deps.getFirestoreDocument(env,"administrativeProfiles/"+uid,token)
   ]);
-  const e = deps.firestoreDocumentToPlain(employee) || null;
-  const m = deps.firestoreDocumentToPlain(member) || null;
-  const a = deps.firestoreDocumentToPlain(admin) || null;
-  const profile = e || m;
-  if (!profile) return false;
-  const active = [profile.status,profile.employmentStatus,profile.registrationStatus]
-    .some(value => ["active","activated","registered"].includes(clean(value).toLowerCase()));
-  const roles = [profile.role,profile.institutionalDesignation,profile.position,a?.role,a?.institutionalDesignation,a?.position,
-    ...(Array.isArray(profile.roles)?profile.roles:[]),...(Array.isArray(profile.assignedRoles)?profile.assignedRoles:[]),
-    ...(Array.isArray(a?.roles)?a.roles:[])].filter(Boolean);
-  return active && roles.some(role => ["dio","directorofinternaloversight"].includes(normal(role)) || normal(role).includes("directorofinternaloversight"));
+  const profiles=records.map(record=>deps.firestoreDocumentToPlain(record)).filter(Boolean);
+  const active=profiles.some(profile=>[profile.status,profile.employmentStatus,profile.registrationStatus]
+    .some(value=>["active","activated","registered"].includes(clean(value).toLowerCase())));
+  const roles=profiles.flatMap(profile=>[
+    profile.role,profile.authorityRole,profile.institutionalDesignation,profile.position,profile.directorate,
+    ...(Array.isArray(profile.roles)?profile.roles:[]),...(Array.isArray(profile.assignedRoles)?profile.assignedRoles:[])
+  ]).filter(Boolean).map(normal);
+  return active&&roles.some(role=>expectedRole==="DIO"
+    ?role==="dio"||role==="directorofinternaloversight"||role.includes("directorofinternaloversight")
+    :role==="executivedirector");
 }
+async function isActiveDio(deps,env,uid){return activeAuthorityRole(deps,env,uid,"DIO");}
+async function isActiveEd(deps,env,uid){return activeAuthorityRole(deps,env,uid,"ED");}
 
 async function authorizationFor(deps, env, ownerUid, document, fileId, authorizationDocumentId, helpers) {
   const authId = clean(authorizationDocumentId || document.storageDeletionAuthorizationDocumentId);
   const requestId = clean(document.storageDeletionRequestId);
   if (!authId || !requestId) return { ok: false, reason: "ED approval and a DIO-signed authorization document are required." };
   const authDoc = await helpers.getPlainDocument(deps,env,{user_id:ownerUid},authId);
-  if (!authDoc || clean(authDoc.documentType)!==AUTH_TYPE || clean(authDoc.storageDeletionOwnerUid)!==ownerUid ||
+  if (!authDoc || clean(authDoc.documentType)!==AUTH_TYPE || clean(authDoc.ownerUid)!==ownerUid || clean(authDoc.uploadedByUid)!==ownerUid || clean(authDoc.storageDeletionOwnerUid)!==ownerUid ||
       clean(authDoc.storageDeletionRequestId)!==requestId ||
       clean(authDoc.storageDeletionTargetDocumentId)!==clean(document.documentId) ||
       clean(authDoc.storageDeletionTargetFileId)!==fileId ||
@@ -166,7 +167,9 @@ async function authorizationFor(deps, env, ownerUid, document, fileId, authoriza
       clean(approval.decisionByUid)!==clean(approval.assigneeUid) ||
       clean(approval.details?.documentId)!==clean(document.documentId) ||
       clean(approval.details?.fileId)!==fileId ||
-      clean(approval.details?.reason)!==clean(authDoc.storageDeletionReason)) {
+      clean(approval.details?.reason)!==clean(authDoc.storageDeletionReason) ||
+      !Array.isArray(approval.audit) || !approval.audit.some(event=>event.action==="APPROVED"&&clean(event.actorUid)===clean(approval.assigneeUid)) ||
+      !await isActiveEd(deps,env,approval.assigneeUid)) {
     return { ok: false, reason: "The matching ED approval request is missing or does not cover this exact file and reason." };
   }
   const adminToken = await deps.getFirestoreAdminAccessToken(env);
