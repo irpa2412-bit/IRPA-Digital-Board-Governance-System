@@ -29,7 +29,9 @@ const recordDate=record=>record?.proceedingsDate||record?.meetingFinalDate||reco
 const driveIds=record=>{
   const fields=["fileId","driveFileId","archiveFileId","governanceArchiveFileId","signedArchiveFileId","finalArchiveFileId","workbookFileId"];
   const values=fields.map(key=>({key,fileId:id(record?.[key])})).filter(item=>item.fileId);
-  if(record?.primaryStorageId&&clean(record.storageProvider||"drive").toLowerCase()==="drive")values.push({key:"primaryStorageId",fileId:id(record.primaryStorageId)});
+  const storageProvider=clean(record?.storageProvider).toLowerCase();
+  const driveReference=record?.storageReference?.provider==="drive"||(typeof record?.storageReference==="string"&&record.storageReference.startsWith("drive://"))||(typeof record?.storageUri==="string"&&record.storageUri.startsWith("drive://"));
+  if(record?.primaryStorageId&&(storageProvider==="drive"||driveReference))values.push({key:"primaryStorageId",fileId:id(record.primaryStorageId)});
   for(const [key,reference] of [["storageReference",record?.storageReference],["storageUri",record?.storageUri],["fileUrl",record?.fileUrl]]){
     if(reference&&typeof reference==="object"&&reference.provider==="drive"&&id(reference.fileId))values.push({key,fileId:id(reference.fileId)});
     if(typeof reference==="string"&&reference.startsWith("drive://"))values.push({key,fileId:id(reference.slice(8))});
@@ -119,7 +121,7 @@ export function createDocumentsStorageManagerRouter(deps){
       const nonDriveRefs=[
         ["storageReference",record.storageReference],["storageUri",record.storageUri],["storagePath",record.storagePath],
         ["emergencyArchiveRef",record.emergencyArchiveRef],["emergencyStorageUri",record.emergencyStorageUri],
-        ["primaryStorageId",clean(record.storageProvider).toLowerCase()==="r2"&&record.primaryStorageId?{provider:"r2",primaryStorageId:record.primaryStorageId}:null]
+        ["primaryStorageId",record.primaryStorageId&&!driveIds(record).some(item=>item.fileId===id(record.primaryStorageId))?{provider:clean(record.storageProvider).toLowerCase()||"unknown",primaryStorageId:record.primaryStorageId}:null]
       ].filter(([,ref])=>ref);
       const seenNonDrive=new Set();
       for(const [field,ref] of nonDriveRefs){
@@ -139,6 +141,20 @@ export function createDocumentsStorageManagerRouter(deps){
     }
     return items;
   }
+  async function hasActiveApprovalLink(env,documentId,excludeWorkflowId){
+    if(typeof deps.getFirestoreDocumentsByField!=="function")return {blocked:true,reason:"Approval-link verification is unavailable; disposal is blocked."};
+    const token=await deps.getFirestoreAdminAccessToken(env);
+    for(const field of ["sourceRecordId","supportingDocumentId","documentId","relatedId"]){
+      const rawRows=await deps.getFirestoreDocumentsByField(env,"workflowActions",field,documentId,token,50);
+      for(const raw of rawRows||[]){
+        const record=deps.firestoreDocumentToPlain(raw)||{};
+        const recordId=id(String(raw?.name||"").split("/").pop()||record.id);
+        if(recordId&&recordId===excludeWorkflowId)continue;
+        if(!["Rejected","Cancelled","Voided"].includes(clean(record.status)))return {blocked:true,reason:"Blocked: this document is linked to an active authorisation/approval workflow."};
+      }
+    }
+    return {blocked:false};
+  }
   async function getWorkflowAuthorization(env,identity,workflowId,target){
     const workflow=await firestoreRecord(deps,env,"workflowActions",workflowId);
     if(!workflow||workflow.workflowType!=="Authorization"||workflow.module!=="Authorization & Approvals"||!["Approved","Completed"].includes(clean(workflow.status)))
@@ -151,12 +167,13 @@ export function createDocumentsStorageManagerRouter(deps){
     if(!disposalDescription.includes(clean(target.documentId).toLowerCase())||(clean(target.reference)&&!disposalDescription.includes(clean(target.reference).toLowerCase())))
       return {ok:false,reason:"The authorisation workflow must identify this exact target document ID and reference in its Asset / Property description."};
     const [reviewer,approver]=await Promise.all([profileRole(deps,env,clean(workflow.reviewerUid)),profileRole(deps,env,clean(workflow.approverUid))]);
-    if(!reviewer.active||!reviewer.roles.some(role=>["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(role)))
+    if(!reviewer.active||!reviewer.roles.some(role=>["dio","directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(role)))
       return {ok:false,reason:"The assigned Director of Internal Oversight is not an active registered reviewer."};
-    if(!approver.active||!approver.roles.includes("executivedirector"))return {ok:false,reason:"The assigned Executive Director is not an active registered approver."};
+    if(clean(workflow.requestedByUid)===clean(workflow.approverUid)||!approver.active||!approver.roles.some(role=>["executivedirector","executivedirectored","ed"].includes(role))||(clean(workflow.approverAuthorityRole)&&clean(workflow.approverAuthorityRole)!=="Executive Director")||(clean(workflow.approverEdUid)&&clean(workflow.approverEdUid)!==clean(workflow.approverUid)))return {ok:false,reason:"The assigned Executive Director is not the active, non-self approving authority."};
     const authDocumentId=id(workflow.supportingDocumentId||workflow.documentId);
     if(!authDocumentId||authDocumentId===clean(target.documentId))return {ok:false,reason:"The workflow must link a separate DIO-signed authorisation document."};
     const authDocument=await firestoreRecord(deps,env,"documents",authDocumentId);
+    if(!authDocument||clean(authDocument.ownerUid)!==clean(identity.uid))return {ok:false,reason:"The separate supporting authorisation document must be owned by the requesting profile."};
     const envelopeId=id(authDocument?.signatureEnvelopeId);
     if(!authDocument||!envelopeId||!["COMPLETED","SIGNED","FINAL_ARCHIVE"].includes(clean(authDocument.signatureStatus||authDocument.status).toUpperCase()))return {ok:false,reason:"The DIO-signed authorisation document or its completed signature envelope is missing."};
     const envelope=await firestoreRecord(deps,env,"signatureEnvelopes",envelopeId);
@@ -178,6 +195,8 @@ export function createDocumentsStorageManagerRouter(deps){
     if(deleted.includes(fileId))return {ok:false,reason:"This Drive file has already been permanently deleted."};
     const item=(await listItems(env,identity,[document])).find(row=>row.fileId===fileId);
     if(!item||!item.verified)return {ok:false,reason:item?.blockReason||"The Drive file could not be verified as the registered IRPA file."};
+    const linkedWorkflow=await hasActiveApprovalLink(env,documentId,id(selection.authorizationWorkflowId||authorizationWorkflowId));
+    if(linkedWorkflow.blocked)return {ok:false,reason:linkedWorkflow.reason};
     let keep=null;
     if(selection.keepDocumentId){
       const keepDocument=await deps.getDocument(env,identity,id(selection.keepDocumentId),claims);
@@ -233,7 +252,7 @@ export function createDocumentsStorageManagerRouter(deps){
       const body=await request.json().catch(()=>({})),reason=clean(body.reason),workflowId=id(body.authorizationWorkflowId);
       const selections=Array.isArray(body.items)?body.items:[];
       if(!selections.length||!reason)return json(request,{ok:false,error:"Select at least one file and provide a disposal reason."},400);
-      const validated=[];for(const selection of selections)validated.push(await validateItem(env,identity,selection,reason,workflowId));
+      const validated=[];for(const selection of selections)validated.push(await validateItem(env,identity,selection,reason,workflowId,claims));
       const blocked=validated.filter(item=>!item.ok);
       if(blocked.length)return json(request,{ok:false,error:"One or more selected files are blocked; no deletion was started.",blocked:blocked.map(item=>({documentId:item.document?.documentId||item.document?.id||null,fileId:item.item?.fileId||null,reason:item.reason}))},409);
       const token=await deps.getDriveAccessToken(env),fetchImpl=deps.fetch||fetch,results=[];
