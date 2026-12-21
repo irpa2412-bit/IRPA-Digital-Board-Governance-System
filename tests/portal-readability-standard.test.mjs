@@ -91,6 +91,9 @@ test("collapsed pane headers remain high-contrast, wrapping and mobile-readable"
     "min-height: 44px",
     "color: #ffffff",
     "background: #123d2c",
+    "width: 0 !important",
+    "min-width: 0 !important",
+    "max-width: 0 !important",
     "@media (max-width: 600px)"
   ]) assert.ok(css.includes(fragment), "Missing pane readability style: " + fragment);
 });
@@ -129,4 +132,10 @@ test("expanded COLLAPSE buttons retain WCAG AA contrast in portal and dashboard 
 test("tablet pane controls are not displaced by the desktop sidebar gutter", () => {
   assert.match(css, /@media screen and \(min-width: 761px\) and \(max-width: 1100px\)/);
   assert.match(css, /margin-left:\s*0 !important;/);
+});
+
+
+test("collapsed pane contents do not impose hidden min-content width and collapse color changes are immediate", () => {
+  for (const fragment of ["width: 0 !important", "min-width: 0 !important", "max-width: 0 !important"]) assert.ok(css.includes(fragment), "Missing collapsed-content width constraint: " + fragment);
+  assert.match(css, /button\\.irpa-workspace-pane-collapse-toggle\\s*\\{[^}]*transition:\\s*none !important;/s);
 });
