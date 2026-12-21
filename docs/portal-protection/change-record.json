@@ -102,7 +102,8 @@
       "drive-gateway/src/emailSigningLinks.mjs",
       "src/pages/EmailSigningReadOnlyPage.jsx",
       ".github/workflows/email-signing-contract.yml",
-      "docs/portal-protection/change-record.json"
+      "docs/portal-protection/change-record.json",
+      "drive-gateway/tests/e2e.test.mjs"
     ],
     "expectedEffect": "New email-link envelopes use the existing reusable v2 invitation/session implementation. Invitation URLs remain envelope- and signer-bound; GET preview/PDF routes remain read-only; POST explicitly opens a signing session; successful SMTP acceptance rotates the invitation token atomically; failure preserves the prior usable token; forwarded invitations support independent active device sessions; signer fields, identity, signing order, PDF/stamp/hash/certificate/archive completion and delivery audit remain unchanged. Existing envelopes retain their stored emailSigningModule and are not rewritten.",
     "repairWindow": {
