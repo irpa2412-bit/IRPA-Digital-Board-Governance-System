@@ -26,12 +26,12 @@ test("controlled-document, signed-document, personnel, profile and institutional
   const requiredArchiveEntrypoints = [
     "async function uploadControlledDocument",
     "async function ensureDocumentArchiveFolder",
-    "async function archiveSignedDocument",
-    "async function provisionPersonnelArchive",
+    "async function ensureSignedDocumentArchive",
+    "async function provisionAdministrativePersonnelArchive",
     "async function provisionCommunicationMediaArchive",
     "async function provisionResearchKnowledgeArchive",
-    "async function ensureSignatureProfileArchive",
-    "async function provisionMeetingArchive"
+    "async function ensureSignatureProfileFolder",
+    "async function provisionMeetingCategoryArchive"
   ];
 
   for (const entrypoint of requiredArchiveEntrypoints) {
