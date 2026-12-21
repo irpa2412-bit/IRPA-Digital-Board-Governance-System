@@ -9,7 +9,7 @@
     {
       "name": "test:meeting-category",
       "status": 0,
-      "seconds": 17.1,
+      "seconds": 15,
       "failures": []
     },
     {
@@ -21,19 +21,19 @@
     {
       "name": "test:finance-policy",
       "status": 0,
-      "seconds": 11.4,
+      "seconds": 10.1,
       "failures": []
     },
     {
       "name": "test:security-rules",
       "status": 0,
-      "seconds": 34,
+      "seconds": 30.3,
       "failures": []
     },
     {
       "name": "test:fundraising-registry",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
@@ -57,13 +57,13 @@
     {
       "name": "test:meeting-entry-policy",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "test:meeting-invitation-resend",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
@@ -75,7 +75,7 @@
     {
       "name": "test:communication-media",
       "status": 0,
-      "seconds": 0.7,
+      "seconds": 0.6,
       "failures": []
     },
     {
@@ -87,25 +87,25 @@
     {
       "name": "test:pdf-page-rendering",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "test:social-studio",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "test:no-billing-deps",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "test:workflow-deployment-policy",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
@@ -123,13 +123,13 @@
     {
       "name": "test:policies-strategic-plan-portal",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "test:org-structure-portal-alignment",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
@@ -141,31 +141,31 @@
     {
       "name": "test:job-description-intranet",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "test:signature-firestore-diagnostics",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "test:controlled-upload-auth",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "test:signature-coordinate-system",
       "status": 0,
-      "seconds": 1,
+      "seconds": 0.9,
       "failures": []
     },
     {
       "name": "test:signature-coordinate-browser",
       "status": 1,
-      "seconds": 1.5,
+      "seconds": 1.4,
       "failures": [
         {
           "suite": "test:signature-coordinate-browser",
@@ -187,13 +187,13 @@
     {
       "name": "test:protected-portals",
       "status": 0,
-      "seconds": 2.3,
+      "seconds": 1.4,
       "failures": []
     },
     {
       "name": "test:organisational-relationships",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
@@ -211,7 +211,7 @@
     {
       "name": "test:global-workspace-search",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
@@ -241,7 +241,7 @@
     {
       "name": "test:inboxes",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
@@ -259,13 +259,13 @@
     {
       "name": "test:irpa-unified-document-form-standard",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "test:finance-dfa-acceptance",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
@@ -283,19 +283,19 @@
     {
       "name": "test:security-violation-baseline",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "test:document-governance-authority",
       "status": 0,
-      "seconds": 0.5,
+      "seconds": 0.4,
       "failures": []
     },
     {
       "name": "drive-gateway:test (complete Gateway suite)",
       "status": 0,
-      "seconds": 15.2,
+      "seconds": 13.4,
       "failures": []
     }
   ],
