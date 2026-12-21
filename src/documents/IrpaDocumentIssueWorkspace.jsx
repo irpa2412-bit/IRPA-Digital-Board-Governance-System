@@ -145,7 +145,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [externalAssigneeEmail,setExternalAssigneeEmail]=useState("");
  const [externalDeliveryNote,setExternalDeliveryNote]=useState("");
  const [externalClosingDate,setExternalClosingDate]=useState(()=>new Date(Date.now()+14*86400000).toISOString().slice(0,10));
- const [externalDelivery,setExternalDelivery]=useState(null);
+ const [externalDelivery,setExternalDelivery]=useState(null);\n const [externalShareUrl,setExternalShareUrl]=useState("");\n const [externalWhatsappUrl,setExternalWhatsappUrl]=useState("");
  const [externalDeliveries,setExternalDeliveries]=useState([]);
  const [pendingExternalAuthorisations,setPendingExternalAuthorisations]=useState([]);
  const [externalDeliveryBusy,setExternalDeliveryBusy]=useState(false);
@@ -306,7 +306,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes,financeWorkbook);
    let deliveryRecord=null,deliveryError="";
-   if(pending.externalDelivery){try{const created=await createExternalFormDelivery({documentId:pending.result.documentId,documentType:type,...pending.externalDelivery});deliveryRecord=created.delivery;}catch(deliveryFailure){deliveryError="Document issued and archived, but external delivery could not be created: "+(deliveryFailure?.message||String(deliveryFailure));}}
+   if(pending.externalDelivery){try{const created=await createExternalFormDelivery({documentId:pending.result.documentId,documentType:type,...pending.externalDelivery});deliveryRecord=created.delivery;setExternalShareUrl(created.shareUrl||"");setExternalWhatsappUrl(created.whatsappUrl||"");}catch(deliveryFailure){deliveryError="Document issued and archived, but external delivery could not be created: "+(deliveryFailure?.message||String(deliveryFailure));}}
    const archived=await downloadLifecycleDocument(pending.result.documentId,attachment.fileId);downloadIssuedPdf(archived.bytes,pending.result.reference);
    if(financeWorkbook)downloadIssuedWorkbook(financeWorkbook,pending.result.reference);
    setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING",fileId:attachment.fileId||null,workbookFileId:attachment.workbookFileId||null,reconciliationStatus:pending.result.reconciliationStatus||null});
@@ -487,6 +487,19 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
   <form onSubmit={submit}>
    <div className="form-field"><label>Document form</label><select value={type} disabled={busy||Boolean(pendingIssue)} onChange={event=>updateType(event.target.value)}>{availableEntries.map(([key,value])=><option key={key} value={key}>{value.label}</option>)}</select></div>
+   {canRequestExternalSignature&&<section className="auth-message" style={{marginTop:12}}>
+    <strong>Completion method</strong>
+    <div className="form-grid" style={{marginTop:8}}>
+     <label><input type="radio" name="external-delivery-mode" value="internal" checked={deliveryMode==="internal"} onChange={()=>setDeliveryMode("internal")}/> Internal completion</label>
+     <label><input type="radio" name="external-delivery-mode" value="external" checked={deliveryMode==="external"} onChange={()=>setDeliveryMode("external")}/> Requires external signature</label>
+    </div>
+    {deliveryMode==="external"&&<div className="form-grid" style={{marginTop:10}}>
+     <div className="form-field"><label htmlFor="external-assignee-name">Assignee full name *</label><input id="external-assignee-name" value={externalAssigneeName} onChange={event=>setExternalAssigneeName(event.target.value)} required maxLength={100} disabled={busy}/></div>
+     <div className="form-field"><label htmlFor="external-assignee-email">Assignee email *</label><input id="external-assignee-email" type="email" value={externalAssigneeEmail} onChange={event=>setExternalAssigneeEmail(event.target.value)} required maxLength={254} disabled={busy}/></div>
+     <div className="form-field form-field-wide"><label htmlFor="external-delivery-note">Optional note</label><textarea id="external-delivery-note" rows={2} value={externalDeliveryNote} onChange={event=>setExternalDeliveryNote(event.target.value)} maxLength={1000} disabled={busy}/></div>
+     <div className="form-field"><label htmlFor="external-closing-date">Closing date</label><input id="external-closing-date" type="date" value={externalClosingDate} min={new Date().toISOString().slice(0,10)} onChange={event=>setExternalClosingDate(event.target.value)} disabled={busy}/></div>
+    </div>}
+   </section>}
    {requiresAuthorisation&&<section className="auth-message" style={{marginTop:12}}>
     <strong>Independent authorisation required</strong>
     <p>Select the officer authorised for {spec?.label}. The system will send the officer the enquiry details and a tracked review link. This document will not be issued until approval is recorded.</p>
