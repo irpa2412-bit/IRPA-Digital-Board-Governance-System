@@ -6,11 +6,11 @@
   "inactivityCloseHours": 72,
   "warningHours": 12,
   "openedAt": "2026-12-21T17:21:10.368Z",
-  "expiresAt": "2026-12-24T17:21:10.368Z",
-  "lastActivityAt": "2026-12-21T17:21:10.368Z",
+  "expiresAt": "2026-12-24T17:46:18.155Z",
+  "lastActivityAt": "2026-12-21T17:46:18.155Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised 72-hour shared controlled-document upload data-category integration. The upload subpanel declares the Documents data category explicitly so the Field Entry Data Gate resolves the correct portal data scope; no signing, document authority, Firestore rules, retention or data-write policy changes are included.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised 72-hour shared controlled-document upload data-category integration. The upload subpanel declares the Documents data category explicitly so the Field Entry Data Gate resolves the correct portal data scope; no signing, document authority, Firestore rules, retention or data-write policy changes are included. Owner-authorised shared repair: horizontal and vertical pane-control scrolling plus contrast-safe collapse controls across all protected portals. No permission or Firestore rules changes.",
   "scope": [
     "src/pages/Members.jsx",
     "src/pages/Employees.jsx",
@@ -37,7 +37,8 @@
     "src/components/FinanceDonorControlCockpit.jsx",
     "src/components/DonorFunderRelations.jsx",
     "src/components/ControlledDocumentUpload.jsx",
-    "tests/field-entry-data-gate-portal-scope.test.mjs"
+    "tests/field-entry-data-gate-portal-scope.test.mjs",
+    "tests/browser/helpers/expand-workspace-panes.mjs"
   ],
   "activityLog": [
     {
@@ -122,6 +123,14 @@
       "quotedApproval": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope.",
       "action": "renew shared ControlledDocumentUpload scope for 72 hours",
       "reason": "Apply and test explicit Documents data category binding across all seven registered portal owners; all portal lock tests remain mandatory."
+    },
+    {
+      "at": "2026-12-21T17:46:18.155Z",
+      "expiresAt": "2026-12-24T17:46:18.155Z",
+      "actor": "irpa2412-bit",
+      "command": "owner-authorised-in-chat",
+      "action": "extend the shared pane viewport/readability repair scope",
+      "quotedApproval": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope."
     }
   ],
   "emergencyExpiresAt": null,
