@@ -44,6 +44,8 @@ function makeDeps(state){
       if(path==="employees/research-1")return {fields:{status:{stringValue:"Active"},department:{stringValue:"Research, Statistics and Knowledge"},roles:{arrayValue:{values:[{stringValue:"Research Officer"}]}}}};
       if(path.startsWith("documents/"))return state.docs[path.split("/").pop()]||null;
       if(path.startsWith("signatureEnvelopes/"))return state.envelopes?.[path.split("/").pop()]?{plain:state.envelopes[path.split("/").pop()]}:null;
+       const profileMatch=path.match(/^(employees|members|administrativeProfiles)\\/(.+)$/);
+       if(profileMatch&&state.profiles?.[profileMatch[2]])return {plain:state.profiles[profileMatch[2]]};
       return null;
     },
     firestoreDocumentToPlain:doc=>doc?.plain||plain(doc?.fields),
