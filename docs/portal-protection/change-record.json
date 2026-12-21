@@ -85,10 +85,9 @@
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner-authorised rollback of the new-envelope email-link pathway to the source configuration present at 2026-12-21 12:28:12 EAT. New envelopes return to the legacy email-link module and owner handoff; existing envelopes retain their stored emailSigningModule and are not migrated.",
+    "reason": "Owner-authorised rollback of the external invited-signer email-link pathway to the source configuration present at 2026-12-21 12:28:12 EAT. Newly created email-link envelopes return to the legacy module. The authenticated owner-first Gateway handoff remains unchanged because it is a separate owner-authenticated path and the shared SignaturePlatform source is co-protected with Meeting Portal.",
     "files": [
       "drive-gateway/src/emailSigning/index.mjs",
-      "src/pages/SignaturePlatform.jsx",
       "drive-gateway/tests/email-signing-contract.test.mjs",
       "drive-gateway/tests/email-signing-links.integration.test.mjs",
       "drive-gateway/tests/e2e.test.mjs",
@@ -97,7 +96,7 @@
       "docs/portal-protection/records/signature-portal.json",
       "docs/portal-protection/windows/signature-portal.json"
     ],
-    "expectedEffect": "Newly created email-link envelopes select emailSigningModule=legacy and use the legacy emailSignToken handoff, matching the source selector at commit dcbc8fe74d75ddd77544c64c861f3d4798f5f25c (main source state before 2026-12-21 12:28:12 EAT). Existing V2 envelopes continue to use their recorded V2 module. No existing envelope, signer, token, signature, audit event, source hash, completed PDF or archive object is modified.",
+    "expectedEffect": "Newly created external email-link envelopes select emailSigningModule=legacy, matching the selector at source commit dcbc8fe74d75ddd77544c64c861f3d4798f5f25c. The authenticated owner-first signing handoff remains on gatewayToken/GatewaySigningPortal. Existing V2 envelopes continue to use their recorded V2 module. No existing envelope, signer, token, signature, audit event, source hash, completed PDF or archive object is modified.",
     "repairWindow": {
       "openedAt": "2026-12-21T18:02:04.710Z",
       "closesAt": "2026-12-24T18:02:04.710Z",
@@ -110,7 +109,7 @@
       "Do not touch, redo, reassign, overwrite or delete any existing signature, signer record, signature stamp, signing audit event or stored source hash.",
       "Do not migrate, rewrite, revoke, delete or otherwise mutate existing envelopes, signer records, invitations, signatures, audit history or completed PDFs.",
       "Do not change signing rules, signer identity, field assignment, sequential/parallel signing modes, approval authority, token hashing, envelope/signer binding, resend eligibility, rate limits or token invalidation semantics.",
-      "The only approved exception to the prior V2-selection amendment is to select the legacy module for newly created email-link envelopes and restore the legacy emailSignToken owner handoff. Existing V2 envelopes remain on their stored module.",
+      "The only approved exception to the prior V2-selection amendment is to select the legacy module for newly created external email-link envelopes. Keep the authenticated owner-first Gateway handoff unchanged. Existing V2 envelopes remain on their stored module.",
       "Do not alter PDF construction, signature placement, stamping, document/source hashes, cryptographic certificates, archive writes, completed PDFs or personal-copy distribution.",
       "Do not change SMTP settings, secrets, environment variables, Worker bindings, credentials or mail transport.",
       "Do not change Firestore rules or weaken authentication, authorization, required CI, portal lock tests, security checks or production deployment controls."
@@ -120,7 +119,8 @@
       "sourceCommit": "dcbc8fe74d75ddd77544c64c861f3d4798f5f25c",
       "timestampEAT": "2026-12-21T12:28:12+03:00",
       "timestampUTC": "2026-12-21T09:28:12Z",
-      "evidence": "The baseline source has EMAIL_SIGNING_REBUILD_ENABLED=false; it is a source-history baseline, not independent proof of the production Worker deployment at that instant."
+      "evidence": "The baseline source has EMAIL_SIGNING_REBUILD_ENABLED=false; it is a source-history baseline, not independent proof of the production Worker deployment at that instant.",
+      "note": "The authenticated owner-first Gateway handoff is intentionally retained; the rollback applies only to the external invited-signer email-link module."
     },
     "supersededAmendment": {
       "status": "open",
