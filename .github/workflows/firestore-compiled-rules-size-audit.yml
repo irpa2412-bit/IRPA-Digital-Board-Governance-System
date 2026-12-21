@@ -1,25 +1,12 @@
 name: Firestore compiled rules size audit (production readback, throwaway non-default release probes)
 
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - ".github/workflows/firestore-compiled-rules-size-audit.yml"
-      - "firestore.rules"
-  push:
-    branches:
-      - audit/firestore-compiled-size-nonprod-probe-20261220
-      - rules/compiled-size-scope-refactor-20261220
-    paths:
-      - ".github/workflows/firestore-compiled-rules-size-audit.yml"
-      - "firestore.rules"
   workflow_dispatch:
     inputs:
       confirm_measure_only:
         description: "Type exactly MEASURE ONLY. Production calls are GET-only; compilation uses temporary non-default throwaway releases."
         required: true
         type: string
-
 permissions:
   contents: read
 
