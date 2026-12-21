@@ -49,8 +49,8 @@ test("owner portal tombstones hide the item only from its owner, not other parti
 });
 
 test("owner-facing deletion controls remain suspended pending recovery-safe selection", () => {
-  assert.match(client, /export async function deleteMyOwnedSignatureEnvelope\\(envelopeId\\)/);
-  assert.match(client, /\\/api\\/signature-workflow\\/delete-owner-copy/);
+  assert.match(client, /export async function deleteMyOwnedSignatureEnvelope\(envelopeId\)/);
+  assert.match(client, /\/api\/signature-workflow\/delete-owner-copy/);
   assert.doesNotMatch(page, /deleteMyOwnedSignatureEnvelope|deleteMySignedDocumentCopy|Delete My Copy/);
 });
 
@@ -72,6 +72,6 @@ test("completed personal-copy deletion retains an immutable audit event with the
 
 test("completed personal My Documents deletion backend remains separate while owner UI controls are suspended", () => {
   assert.doesNotMatch(page, /deleteMySignedDocumentCopy|Delete My Copy/);
-  assert.match(client, /\\/api\\/signature\\/distribution\\/delete-copy/);
-  assert.match(worker, /async function deleteMySignatureCopy\\(request, env\\)/);
+  assert.match(client, /\/api\/signature\/distribution\/delete-copy/);
+  assert.match(worker, /async function deleteMySignatureCopy\(request, env\)/);
 });
