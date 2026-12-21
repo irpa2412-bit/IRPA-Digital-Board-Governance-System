@@ -103,7 +103,19 @@ export function createStaffFormWorkflowRouter(deps){
      const independent=await mostSeniorDirector(env,who.token,who.uid);if(!independent)fail(409,"INDEPENDENT_ED_APPROVER_UNAVAILABLE","An ED-originated request requires an active independent director; no eligible director is available.");
      routeStages=[{sequence:1,stageName:"Independent authorisation for ED-originated request",assigneeUid:String(independent.uid),assigneeName:String(independent.fullName||independent.name||independent.uid),appointmentTitle:currentTitle(independent),decisionType:"AUTHORISE",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[formType]},...routeStages.filter(s=>String(s.assigneeUid)!==String(independent.uid))].map((s,i)=>({...s,sequence:i+1}));
     }
-    if(LOAN_FORM_TYPES.has(formType)){const financeProfile=(await staff(env,who.token)).find(p=>String(p.uid)===String(config.financeAssigneeUid));if(!financeProfile||!/(finance|accountant)/i.test(currentTitle(financeProfile)))fail(409,"LOAN_FINANCE_PROFILE_UNAVAILABLE","The configured Finance declaration officer must have a current active Finance/Accountancy appointment.");routeStages=[{sequence:1,stageName:"Finance outstanding-loan declaration",assigneeUid:String(financeProfile.uid),assigneeName:String(financeProfile.fullName||financeProfile.name||financeProfile.uid),appointmentTitle:currentTitle(financeProfile),decisionType:"VERIFY",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[formType]},...routeStages].map((s,i)=>({...s,sequence:i+1}));}
+    if(LOAN_FORM_TYPES.has(formType)){
+     const financeProfile=(await staff(env,who.token)).find(p=>String(p.uid)===String(config.financeAssigneeUid));
+     if(!financeProfile||!/(finance|accountant)/i.test(currentTitle(financeProfile)))fail(409,"LOAN_FINANCE_PROFILE_UNAVAILABLE","The configured Finance declaration officer must have a current active Finance/Accountancy appointment.");
+     const financeDeclarationStage={stageName:"Finance outstanding-loan declaration",assigneeUid:String(financeProfile.uid),assigneeName:String(financeProfile.fullName||financeProfile.name||financeProfile.uid),appointmentTitle:currentTitle(financeProfile),decisionType:"VERIFY",mandatory:true,effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:null,formTypes:[formType]};
+     // ED-originated requests must first go to the highest-ranked independent
+     // director. Finance's mandatory declaration follows that independent
+     // authorisation. For all other requesters, Finance declares first.
+     const edOrigin=norm(currentTitle(who.profile))==="executivedirector";
+     routeStages=edOrigin
+       ? [routeStages[0],financeDeclarationStage,...routeStages.slice(1)]
+       : [financeDeclarationStage,...routeStages];
+     routeStages=routeStages.map((stage,index)=>({...stage,sequence:index+1}));
+    }
     if(routeStages.some(s=>String(s.assigneeUid)===who.uid)||(FINANCIAL_FORM_TYPES.has(formType)&&String(config.financeAssigneeUid)===who.uid))fail(403,"SELF_APPROVAL_FORBIDDEN","A requester cannot be assigned to any approval or Finance stage in their own request.");
     const id=crypto.randomUUID(),now=new Date().toISOString(),firstStageIndex=nextRequiredStage(routeStages),stage=routeStages[firstStageIndex];
     const payload=body.payload&&typeof body.payload==="object"&&!Array.isArray(body.payload)?body.payload:{};
