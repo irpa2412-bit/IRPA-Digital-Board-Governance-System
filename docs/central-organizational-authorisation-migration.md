@@ -21,6 +21,10 @@ The central registry at `src/authorization/organizationalApplicationRegistry.mjs
 
 The registry is a scope catalogue, not a grant of access. Existing role, appointment, delegation, approval-scope, identity and separation-of-duties checks continue to control each action. The current generic Authorization workflow still has an Executive Director-only approver rule in its Firestore policy; it is not yet a general delegated-approver engine. No additional approving roles are enabled by this registry.
 
+## Procurement initiation boundary
+
+Procurement Request is initiated only in Authorisation & Approval under the Procurement Request category. It is not an issuable form in Documents Portal. Request for Quotation (RFQ) and subsequent procurement execution documents belong to the Procurement Portal and may be initiated there only as downstream operational work linked to an approved central authorisation. The Procurement Portal must consume the authorised request as its delivery/inbox item; it must not create a second independent Procurement Request. Historical issued records and references remain readable and are not deleted.
+
 ## Workflow contract
 
 1. The requester submits an organisational request in Authorisation & Approval; the source module and linked source record/reference are retained.

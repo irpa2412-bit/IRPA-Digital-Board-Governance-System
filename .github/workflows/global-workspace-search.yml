@@ -62,6 +62,8 @@ jobs:
           cache-dependency-path: functions/package-lock.json
       - name: Install locked Functions dependencies
         run: npm ci --prefix functions --no-audit --no-fund
+      - name: Install locked Drive Gateway dependencies for Gateway contract tests
+        run: npm ci --prefix drive-gateway --no-audit --no-fund
       - name: Verify locked Functions dependency tree
         run: npm ls --prefix functions --depth=0
       - name: Restore Node.js 22 for application and Firebase CLI checks
