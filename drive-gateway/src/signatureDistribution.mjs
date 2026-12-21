@@ -221,6 +221,14 @@ export async function distributeCompletedSignatureDocument(ctx,envelope,completi
   await persistEnvelopeDistribution(ctx,envelope.id,summary);
   return summary;
 }
+export async function retryFailedPersonalCopies(ctx,user,envelopeId){
+  const envelope=await ctx.meta.get("envelopes",envelopeId);
+  const authorised=Boolean(user?.uid)&&(envelope?.createdBy===user.uid||envelope?.createdByUid===user.uid||envelope?.ownerUid===user.uid||user?.isAdmin===true);
+  if(!envelope||!authorised){const error=new Error("Not authorized.");error.status=403;throw error;}
+  if(envelope.status!=="Completed"||!envelope.completion){const error=new Error("Only completed documents can be recovered to My Documents.");error.status=409;throw error;}
+  const personalCopies=await distributeCompletedPersonalCopies(ctx,envelope,envelope.completion,{retryFailed:true});
+  return{ok:true,envelopeId,personalCopies};
+}
 export async function retryFailedSignatureDistributions(ctx,user,envelopeId){
   const envelope=await ctx.meta.get("envelopes",envelopeId);
   if(!envelope||(envelope.createdBy!==user?.uid&&user?.isAdmin!==true)){const error=new Error("Not authorized.");error.status=403;throw error;}
