@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
+import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
 
 
 test.use({ serviceWorkers: "allow" });
@@ -43,6 +44,7 @@ test("Signature Recovery refresh makes two fresh authenticated requests on a mob
   await page.locator('.auth-card input[type="password"]').fill(fixturePassword);
   await page.getByRole("button", { name: "Sign In Securely" }).click();
   await expect(page.getByRole("heading", { name: /Signature Recovery Assessment/ })).toBeVisible({ timeout: 45000 });
+  await expandAllWorkspacePanes(page);
   await expect(page.getByText("Read-only refresh fixture")).toBeVisible({ timeout: 20000 });
   const pwaState = await page.evaluate(async () => {
     const manifestLink = document.querySelector('link[rel="manifest"]');

@@ -385,3 +385,17 @@ test("Primary Administrator bootstrap remains downstream of Firebase credential 
   assert.ok(!bootstrapBody.includes("admin: true"));
   assert.ok(!bootstrapBody.includes("setCustomUserClaims"));
 });
+
+test("direct portal entry and Board Portal navigation cannot bypass the integrated authority-selection gate",()=>{
+  const gate=app.indexOf("if(authoritySelectionRequired)return <AuthorityCapacityGate");
+  const firstPortalContent=app.indexOf("return <><FieldEntryDataGate");
+  const boardPortal=app.indexOf('active==="Board Members Registration"');
+  const employeePortal=app.indexOf('active==="Members & Personnel"');
+  const approvalPortal=app.indexOf('active==="Authorization & Approvals"');
+  assert.ok(gate>=0&&firstPortalContent>gate,"the authority gate must return before rendering the authenticated portal shell");
+  assert.ok(boardPortal>gate&&employeePortal>gate&&approvalPortal>gate,"Board, personnel and approval portals must all remain behind the same gate");
+  assert.ok(app.includes("const authoritySelectionRequired=!meetingInviteSession&&!sessionAdministrator&&authorityCategories.length>0&&!selectedAuthority;"));
+  assert.ok(!app.includes('(authorityCategories.length===1?authorityCategories[0]:"")'),"a single available capacity must not be auto-selected");
+  assert.ok(app.includes('setStoredAuthority(role);')&&app.includes("const session=await selectAccessAuthoritySession(role);"),"the selected authority must be server-verified before the gate is released");
+  assert.ok(app.includes('session?.uid!==user?.uid||session?.authorityRole!==role'),"a session for another UID or authority must not unlock the portal");
+});
