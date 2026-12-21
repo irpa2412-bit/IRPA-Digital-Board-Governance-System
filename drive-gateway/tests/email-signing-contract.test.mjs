@@ -3,9 +3,9 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 import {
   issueEmailSigningLink, inspectEmailSigningLink, createFreshSigningSession,
-  canResendEmailSigningLink, reserveEmailSigningResend, rollbackEmailSigningResend,
+  canResendEmailSigningLink, assertCanResendEmailSigningLink, reserveEmailSigningResend, rollbackEmailSigningResend,
   commitEmailSigningResend, updateEmailSignerContact, markEmailSignerSigned, maskEmailForConfirmation,
-  formatEmailLinkExpiryEAT, EMAIL_SIGNING_ALREADY_SIGNED, EMAIL_SIGNING_RESEND_STATUSES
+  formatEmailLinkExpiryEAT, EMAIL_SIGNING_ALREADY_SIGNED, EMAIL_SIGNING_RESEND_STATUSES, EMAIL_SIGNING_REBUILD_ENABLED
 } from "../src/emailSigning/index.mjs";
 import { inspectEmailSigningToken } from "../src/emailSigningLinks.mjs";
 import { resendAllUnsignedInvitations, resendInvitation, updateSignerContact, chainEvents } from "../src/signing.mjs";
@@ -13,6 +13,13 @@ import { sha256Hex } from "../src/util.mjs";
 
 const NOW = new Date("2026-11-20T17:00:00.000Z");
 const EXPIRY = "2026-11-27T17:00:00.000Z";
+
+test("the released email-link signing path is the reusable v2 lifecycle, not the legacy single-use token path",()=>{
+  assert.equal(EMAIL_SIGNING_REBUILD_ENABLED,true);
+  const signing=fs.readFileSync(new URL("../src/signing.mjs",import.meta.url),"utf8");
+  assert.match(signing,/emailSigningModule=EMAIL_SIGNING_REBUILD_ENABLED\?\"v2\":\"legacy\"/);
+  assert.match(signing,/emailSigningModule===\"v2\"\s*\?await issueEmailSigningLink/);
+});
 
 async function fixture() {
   const issued = await issueEmailSigningLink({
@@ -29,6 +36,16 @@ async function fixture() {
   };
   return { issued, envelope, signer };
 }
+
+test("reusable-link resend preserves sequential order while parallel envelopes allow any unsigned signer",()=>{
+  const first={id:"S1",order:1,status:"Pending"},later={id:"S2",order:2,status:"Pending"};
+  const sequential={id:"ENV-ORDER01",status:"Sent",signingMode:"Sequential",signers:[first,later]};
+  assert.equal(canResendEmailSigningLink(sequential,later),false);
+  assert.throws(()=>assertCanResendEmailSigningLink(sequential,later),/not yet at the current signing position/i);
+  assert.equal(canResendEmailSigningLink(sequential,first),true);
+  const parallel={...sequential,signingMode:"Parallel"};
+  assert.equal(canResendEmailSigningLink(parallel,later),true);
+});
 
 test("one forwarded invitation supports independent active sessions on multiple devices", async () => {
   const f = await fixture();
