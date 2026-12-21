@@ -48,3 +48,99 @@ test("external form router is independently disabled by default", async () => {
   assert.equal(response.status, 404);
   assert.deepEqual(await response.json(), { ok: false, error: "External form delivery is disabled." });
 });
+
+function externalFormFixture(documentType = "REQUEST_FOR_QUOTATION") {
+  const records = new Map();
+  const messages = [];
+  const archived = [];
+  const notified = [];
+  const store = {
+    idFromName: () => "external-form-test",
+    get: () => ({ fetch: async (_url, options) => {
+      const input = JSON.parse(options.body || "{}");
+      let result = {};
+      if (input.op === "create") {
+        if (records.has(input.id)) return Response.json({ ok: false, error: "duplicate" }, { status: 409 });
+        records.set(input.id, input.record); result = { record: input.record };
+      } else if (input.op === "get") result = { record: records.get(input.id) || null };
+      else if (input.op === "list" || input.op === "active") {
+        const values = [...records.values()];
+        result = { records: input.op === "active" ? values.filter(x => ["Sent", "Opened"].includes(x.status)) : values.filter(x => !input.ownerUid || x.initiatorUid === input.ownerUid) };
+      } else if (input.op === "update") {
+        const current = records.get(input.id);
+        if (!current || current.version !== input.expectedVersion || input.record.version !== current.version + 1) return Response.json({ ok: false, error: "conflict" }, { status: 409 });
+        records.set(input.id, input.record); result = { record: input.record };
+      } else return Response.json({ ok: false, error: "unsupported" }, { status: 400 });
+      return Response.json({ ok: true, ...result });
+    } })
+  };
+  const env = { EXTERNAL_FORM_DELIVERY_ENABLED: "true", EXTERNAL_FORM_DO: store, EXTERNAL_FORM_PUBLIC_URL: "https://gateway.example" };
+  const router = createExternalFormsRouter({
+    authenticateFirebaseRequest: async () => ({ uid: "owner-uid", email: "initiator@irpa.or.tz" }),
+    verifyExecutiveDirector: async () => {},
+    getDocument: async (_env, id) => ({ id, documentId: id, documentType, initiatorUid: "owner-uid", sha256: "a".repeat(64) }),
+    smtpSend: async (_env, message) => { messages.push(message); },
+    archiveSignedPdf: async (_env, record) => { archived.push(record); },
+    notifyInitiator: async (_env, record) => { notified.push(record); }
+  });
+  return { env, router, records, messages, archived, notified };
+}
+
+const png1x1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=";
+const routeRequest = (path, method = "GET", body) => new Request("https://gateway.example" + path, {
+  method, headers: { "content-type": "application/json", "CF-Connecting-IP": "192.0.2.10" },
+  ...(body === undefined ? {} : { body: JSON.stringify(body) })
+});
+
+test("Tier 2 delivery requires ED authorisation, sends a one-time link, signs, archives and downloads the PDF", async () => {
+  const f = externalFormFixture();
+  const createdResponse = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "rfq-123", documentType: "REQUEST_FOR_QUOTATION",
+    assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  assert.equal(createdResponse.status, 201);
+  const created = await createdResponse.json();
+  assert.equal(created.delivery.status, "Pending authorisation");
+  assert.equal(created.requiresAuthorisation, true);
+  assert.equal(Object.hasOwn(created.delivery, "tokenHash"), false);
+  const premature = await f.router(routeRequest("/external-forms/open/" + created.delivery.id + "/" + created.shareUrl.split("/").at(-1)), f.env);
+  assert.equal(premature.status, 403);
+
+  const authorised = await f.router(routeRequest("/external-forms/deliveries/" + created.delivery.id + "/authorise", "POST", {}), f.env);
+  assert.equal(authorised.status, 200);
+  assert.equal(f.messages.length, 1);
+  const link = new URL(f.messages[0].text.match(/https:\/\/[^\s]+/)[0]);
+  const [, , , deliveryId, secret] = link.pathname.split("/");
+  const opened = await f.router(routeRequest("/external-forms/open/" + deliveryId + "/" + secret), f.env);
+  assert.equal(opened.status, 200);
+  const submitted = await f.router(routeRequest("/external-forms/submit/" + deliveryId + "/" + secret, "POST", {
+    fullName: "External Signer", declarationAccepted: true, signatureDataUrl: png1x1
+  }), f.env);
+  assert.equal(submitted.status, 200);
+  assert.equal((await submitted.json()).status, "Signed");
+  assert.equal(f.archived.length, 1);
+  assert.equal(f.notified.length, 1);
+  const download = await f.router(routeRequest("/external-forms/download/" + deliveryId + "/" + secret), f.env);
+  assert.equal(download.status, 200);
+  assert.equal(download.headers.get("content-type"), "application/pdf");
+  assert.ok((await download.arrayBuffer()).byteLength > 500);
+  assert.equal(f.records.get(deliveryId).status, "Signed");
+});
+
+test("Tier 3 delivery sends directly and initiator can revoke its tracked recipient link", async () => {
+  const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE");
+  const response = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "grn-123", documentType: "GOODS_SERVICES_RECEIVED_NOTE",
+    assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  assert.equal(response.status, 201);
+  const result = await response.json();
+  assert.equal(result.delivery.status, "Sent");
+  assert.equal(f.messages.length, 1);
+  const revoke = await f.router(routeRequest("/external-forms/deliveries/" + result.delivery.id + "/revoke", "POST", {}), f.env);
+  assert.equal(revoke.status, 200);
+  const secret = result.shareUrl.split("/").at(-1);
+  const opened = await f.router(routeRequest("/external-forms/open/" + result.delivery.id + "/" + secret), f.env);
+  assert.equal(opened.status, 401);
+  assert.equal(f.records.get(result.delivery.id).status, "Revoked");
+});
