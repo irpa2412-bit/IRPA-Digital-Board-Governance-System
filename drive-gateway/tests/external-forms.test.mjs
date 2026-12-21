@@ -50,7 +50,7 @@ test("external form router is independently disabled by default", async () => {
   assert.deepEqual(await response.json(), { ok: false, error: "External form delivery is disabled." });
 });
 
-function externalFormFixture(documentType = "REQUEST_FOR_QUOTATION") {
+function externalFormFixture(documentType = "REQUEST_FOR_QUOTATION", options = {}) {
   const records = new Map();
   const messages = [];
   const archived = [];
@@ -80,7 +80,7 @@ function externalFormFixture(documentType = "REQUEST_FOR_QUOTATION") {
   const router = createExternalFormsRouter({
     authenticateFirebaseRequest: async () => ({ uid: "owner-uid", email: "initiator@irpa.or.tz" }),
     verifyExecutiveDirector: async () => {},
-    getDocument: async (_env, id) => ({ id, documentId: id, documentType, initiatorUid: "owner-uid", fileId: "source-drive-file", sha256: "a".repeat(64) }),
+    getDocument: options.getDocument || (async (_env, id) => ({ id, documentId: id, documentType, initiatorUid: "owner-uid", fileId: "source-drive-file", sha256: "a".repeat(64) })),
     loadDocumentPdf: async () => new Uint8Array(await sourcePdfPromise),
     smtpSend: async (_env, message) => { messages.push(message); },
     archiveSignedPdf: async (_env, record) => { archived.push(record); return { fileId: "signed-drive-file", webViewLink: "https://drive.example/signed" }; },
@@ -328,4 +328,26 @@ test("external delivery cannot be created when the issued source PDF is missing"
   }), f.env);
   assert.equal(response.status, 409);
   assert.match((await response.json()).error, /archived source PDF/);
+});
+
+test("signature submission is rejected if the issued PDF version changed after invitation", async () => {
+  let reads = 0;
+  const f = externalFormFixture("REQUEST_FOR_QUOTATION", {
+    getDocument: async (_env, id) => ({ id, documentType: "REQUEST_FOR_QUOTATION", initiatorUid: "owner-uid",
+      fileId: "source-drive-file", sha256: (++reads === 1 ? "a" : "b").repeat(64) })
+  });
+  const created = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "rfq-version-change", documentType: "REQUEST_FOR_QUOTATION",
+    assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  const delivery = await created.json();
+  const authorised = await f.router(routeRequest("/external-forms/deliveries/" + delivery.delivery.id + "/authorise", "POST", {}), f.env);
+  const secret = (await authorised.json()).shareUrl.split("/").at(-1);
+  await f.router(routeRequest("/external-forms/open/" + delivery.delivery.id + "/" + secret), f.env);
+  const submitted = await f.router(routeRequest("/external-forms/submit/" + delivery.delivery.id + "/" + secret, "POST", {
+    fullName: "External Signer", declarationAccepted: true, signatureDataUrl: png1x1
+  }), f.env);
+  assert.equal(submitted.status, 409);
+  assert.match((await submitted.json()).error, /changed after the invitation/);
+  assert.equal(f.archived.length, 0);
 });
