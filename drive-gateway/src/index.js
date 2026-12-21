@@ -4416,12 +4416,15 @@ async function ensureSignatureFolderPermission(env, accessToken, folderId, email
 
 async function findOrCreateFolder(env, accessToken, name, parentId = null, descriptionData = null) {
   const safeName = name.replace(/'/g, "\\'");
+  // A missing parent means the IRPA root must be a direct child of My Drive.
+  // Omitting the parent filter matches folders at any depth and can select a
+  // legacy nested root, causing later archive creation to exceed Drive's limit.
   const q = [
     `name='${safeName}'`,
     "mimeType='application/vnd.google-apps.folder'",
     "trashed=false",
-    parentId ? `'${parentId}' in parents` : null
-  ].filter(Boolean).join(" and ");
+    parentId ? `'${parentId}' in parents` : "'root' in parents"
+  ].join(" and ");
   const listed = await driveFetch(env, accessToken, `/drive/v3/files?q=${encodeURIComponent(q)}&spaces=drive&pageSize=10&fields=files(id,name,parents)`);
   if (listed.files?.[0]?.id) return listed.files[0].id;
 
