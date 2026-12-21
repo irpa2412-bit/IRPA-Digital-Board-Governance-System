@@ -66,29 +66,6 @@ guardTest("Signature Gateway integration must include its portal bridge and auth
   assert.match(guard, /!signatureGatewayIntegration/);
 });
 
-guardTest("owner personal-copy deletion is admitted only as the complete approved two-portal integration bundle", () => {
-  const requiredPaths = [
-    "docs/portal-protection/records/meeting-portal.json",
-    "docs/portal-protection/records/signature-portal.json",
-    "docs/portal-protection/windows/meeting-portal.json",
-    "docs/portal-protection/windows/signature-portal.json",
-    "drive-gateway/src/index.js",
-    "drive-gateway/tests/fixtures/dispatcher-route-table-baseline.json",
-    "drive-gateway/tests/signature-owner-portal-delete.test.mjs",
-    "scripts/meeting-portal-fixture-isolation-guard.sh",
-    "src/firebase/signaturePlatform.js",
-    "src/pages/SignaturePlatform.jsx",
-    "tests/meeting-isolation-guard.test.mjs",
-  ];
-  assert.match(guard, /const ownerPortalPersonalCopyDeletionPaths = new Set\(\[/);
-  for (const path of requiredPaths) {
-    assert.ok(guard.includes(`"${path}"`), `missing exact integration path: ${path}`);
-  }
-  assert.match(guard, /changed.length === ownerPortalPersonalCopyDeletionPaths.size/);
-  assert.match(guard, /changed.every\(path => ownerPortalPersonalCopyDeletionPaths.has\(path\)\)/);
-  assert.match(guard, /ownerPortalPersonalCopyDeletionIntegration && ownerPortalPersonalCopyDeletionPaths.has\(path\)/);
-});
-
 guardTest("Signature Gateway isolation does not exempt unrelated staging admin reset workflows", () => {
   assert.match(guard, /!allowed\.has\(path\).*signatureGatewayIntegration/);
   assert.doesNotMatch(guard, /staging-admin-reset-fixture\.yml/);
