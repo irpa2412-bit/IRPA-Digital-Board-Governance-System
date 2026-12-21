@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
-const diagnosticVersion = 5;
+const diagnosticVersion = 6;
 const packages = ["", "drive-gateway", "functions"].filter(dir => fs.existsSync(path.join(root, dir, "package.json")));
 const suites = [];
 const results = [];
@@ -13,7 +13,7 @@ const emulatorSuites = new Set(["test:meeting-category", "test:finance-policy", 
 for (const dir of packages) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, dir, "package.json"), "utf8"));
   for (const [name] of Object.entries(pkg.scripts || {})) {
-    if ((!name.startsWith("test:") && !name.startsWith("check:")) || name === "test:all" || name.startsWith("test:all:")) continue;
+    if ((!name.startsWith("test:") && !name.startsWith("check:")) || name === "check:staging-gateway-bundle" || name === "test:all" || name.startsWith("test:all:")) continue;
     suites.push({ name: (dir ? dir + "/" : "") + name, dir, command: ["run", name, "--silent"] });
   }
   if (dir === "drive-gateway" && pkg.scripts?.test) suites.push({ name: "drive-gateway:test (complete Gateway suite)", dir, command: ["test", "--silent"] });
@@ -75,7 +75,20 @@ for (let index = 0; index < suites.length; index++) {
         });
   const output = (run.stdout || "") + "\n" + (run.stderr || "");
   const status = run.error ? (run.error.code === "ETIMEDOUT" ? 124 : 1) : (run.status ?? 1);
-  const failures = parseFailures(output, suite.name, status);
+  let failures = parseFailures(output, suite.name, status);
+  if (suite.name === "check:meeting-media" && status !== 0) {
+    const detailPath = path.join(root, "reports", "meeting-media-governance-verification.json");
+    const sourcePath = path.join(root, "scripts", "check-meeting-media-governance.mjs");
+    if (fs.existsSync(detailPath) && fs.existsSync(sourcePath)) {
+      const detail = JSON.parse(fs.readFileSync(detailPath, "utf8"));
+      const sourceLines = fs.readFileSync(sourcePath, "utf8").split(/\\r?\\n/);
+      const detailed = (detail.checks || []).filter(check => check.status === "FAIL").map(check => {
+        const line = sourceLines.findIndex(sourceLine => sourceLine.includes(JSON.stringify(check.name))) + 1;
+        return { suite: suite.name, file: "scripts/check-meeting-media-governance.mjs", line: line || null, assertion: check.name, error: "Pre-existing meeting-media governance source assertion failed.", expected: "PASS", actual: "FAIL" };
+      });
+      if (detailed.length) failures = detailed;
+    }
+  }
   results.push({ name: suite.name, status, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), failures });
   process.stdout.write("[" + (index + 1) + "/" + suites.length + "] " + suite.name + ": " + (status === 0 ? "PASS" : "FAIL") + " (" + failures.length + " reported)\n");
 }
@@ -105,7 +118,7 @@ for (const failure of failureRows) {
 if (!failureRows.length) lines.push("| — | — | No failing assertions or suite-level failures | — | — | — |");
 lines.push("", "## Suite results", "", "| Suite | Result | Seconds | Reported failures |", "|---|---:|---:|---:|");
 for (const result of results) lines.push("| " + result.name.replace(/\|/g, "/") + " | " + (result.status === 0 ? "PASS" : "FAIL") + " | " + result.seconds + " | " + result.failures.length + " |");
-lines.push("", "A PASS is recorded only when the command returned exit code 0. The runner executes each discovered `test:*` script independently so one failure does not suppress later suites. It also runs the complete Gateway package test script. It does not change workflow protection or isolation rules.");
+lines.push("", "## Excluded checks", "", "- `check:staging-gateway-bundle`: intentionally excluded from this test diagnostic because it is a staging-only isolation check; staging is retired, and its guard/isolation logic must not be altered.", "", "A PASS is recorded only when the command returned exit code 0. The runner executes each discovered `test:*` and non-staging `check:*` script independently, the complete Gateway package test script, the production web build, and the signature pathway contract tests. It does not change workflow protection or isolation rules.");
 const reportPath = path.join(root, "diagnostics", "pr-1478-failure-report.md");
 fs.mkdirSync(path.dirname(reportPath), { recursive: true });
 fs.writeFileSync(reportPath, lines.join("\n") + "\n");
