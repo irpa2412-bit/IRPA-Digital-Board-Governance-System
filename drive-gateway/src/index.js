@@ -147,6 +147,8 @@ import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes
 import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
 import { createStaffFormWorkflowRouter } from "./staffFormWorkflowRouter.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
+import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
+import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -176,6 +178,37 @@ const approverAuthorisationRouter = createApproverAuthorisationRouter({authentic
 const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
+const externalFormsRouter = createExternalFormsRouter({
+  authenticateFirebaseRequest,
+  getDocument: async (env, documentId) => {
+    const token = await getFirestoreAdminAccessToken(env);
+    const raw = await getFirestoreDocument(env, "documents/" + encodeURIComponent(documentId), token);
+    return raw ? firestoreDocumentToPlain(raw) : null;
+  },
+  verifyExecutiveDirector: async (request, env, claims) => {
+    const user = { uid: String(claims.user_id || claims.uid || ""), email: String(claims.email || ""), token: claims.token };
+    const sessionId = String(request.headers.get("x-irpa-access-session") || "").trim();
+    await requireSessionAuthority({ env, user, expectedRole: "Executive Director", sessionId });
+    await verifyGatewaySigningAuthority(env, user, "Executive Director");
+  },
+  smtpSend: (env, message) => smtpSend(env, message),
+  archiveSignedPdf: async (env, record) => {
+    const token = await getFirestoreAdminAccessToken(env);
+    await updateFirestoreDocument(env, "documents/" + encodeURIComponent(record.documentId), token, {
+      externalSignatureDeliveryId: { stringValue: record.id },
+      externalSignatureStatus: { stringValue: "SIGNED" },
+      externalSignedPdfBase64: { stringValue: record.signedPdfBase64 },
+      externalSignedPdfSha256: { stringValue: record.signedPdfHash },
+      externalSignedAt: { stringValue: record.signedAt }
+    });
+  },
+  notifyInitiator: async (env, record) => {
+    if (!record.initiatorEmail) return;
+    await smtpSend(env, { to: record.initiatorEmail, subject: "IRPA external signature completed: " + record.documentType,
+      text: "The external signature for " + record.documentType + " has been completed. Delivery reference: " + record.id + ".",
+      html: "<p>The external signature for " + record.documentType + " has been completed.</p><p>Delivery reference: " + record.id + ".</p>" });
+  }
+});
 
 const documentGovernanceRouter = createDocumentGovernanceRouter({
   authenticateFirebaseRequest,
@@ -1021,7 +1054,7 @@ export default {
 
       // Normalize trailing slashes so portal upload/archive actions cannot be blocked by URL formatting.
       const pathname = url.pathname.replace(/\/+$/, "") || "/";
-      const accountBackupResponse = await accountBackupRouter(request, env, pathname);
+      const externalFormsResponse = await externalFormsRouter(request, env, pathname);\n      if (externalFormsResponse) return new Response(externalFormsResponse.body, { status: externalFormsResponse.status, headers: { ...corsHeaders(request), ...Object.fromEntries(externalFormsResponse.headers) } });\n\n      const accountBackupResponse = await accountBackupRouter(request, env, pathname);
       if (accountBackupResponse) return accountBackupResponse;
       const gisUnitResponse = await gisUnitRouter(request, env, pathname);
       if (gisUnitResponse) return gisUnitResponse;
@@ -5113,4 +5146,4 @@ function corsHeaders(request) {
   };
 }
 
-export { EsignRecordDurableObject };
+export { EsignRecordDurableObject, ExternalFormDeliveryDurableObject };
