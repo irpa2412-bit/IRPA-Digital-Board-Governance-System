@@ -1,0 +1,1620 @@
+{
+  "suites": [
+    {
+      "name": "test:pcu-engine",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:meeting-category",
+      "status": 1,
+      "seconds": 0.3,
+      "failures": [
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 54,
+          "assertion": "inactive IRPA identities can read scheduled meetings but not ongoing meetings without invitation",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 69,
+          "assertion": "active designated departmental director can create a categorized meeting",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 75,
+          "assertion": "designated initiator can complete initial registration release exactly once",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 87,
+          "assertion": "departmental registrar cannot edit a released meeting",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 99,
+          "assertion": "meeting records cannot be deleted by registrars or technical administrators",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 118,
+          "assertion": "meeting creation rejects missing or invalid category metadata",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 129,
+          "assertion": "active members and employees can read non-ongoing meetings; ongoing meetings require explicit participation",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 159,
+          "assertion": "meeting register queries expose non-live records to all IRPA identities while live records remain participant-only",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 178,
+          "assertion": "category metadata never overrides ongoing meeting participation restrictions",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 196,
+          "assertion": "explicitly listed external participant can read only the meeting they are listed on",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 210,
+          "assertion": "meeting invitee can read only the invited meeting and its participant register",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 222,
+          "assertion": "invitee can check in only their own participant record",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 238,
+          "assertion": "meeting initiator can register an invitee and create the linked invitation",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 246,
+          "assertion": "participant and invitation registers remain visible to all IRPA identities outside live proceedings",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 281,
+          "assertion": "administrator-only identities have no Meeting Portal read or create rights",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 294,
+          "assertion": "meeting creation is independent of the global actual-data switch",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 307,
+          "assertion": "non-ongoing meeting room records are visible to active IRPA identities; ongoing records require invitation",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 333,
+          "assertion": "voting participant self-read follows the parent meeting's live access window",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 370,
+          "assertion": "public meeting outcomes are readable by active members and employees, not admin-only or external identities",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 391,
+          "assertion": "active institutional users can read the organisation-wide member and employee directories",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 420,
+          "assertion": "ordinary governance ballots are restricted to listed Board Members and Board Chairpersons",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 438,
+          "assertion": "active listed members and employees can vote in a Transition Committee election; direct client ballot closure is denied",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 465,
+          "assertion": "Transition Committee authority and election voting expire when formal proceedings begin",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:meeting-category",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 14,
+          "assertion": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "error": "\"Cannot read properties of undefined (reading 'cleanup')\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        }
+      ]
+    },
+    {
+      "name": "test:administrative-personnel-archive",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:finance-policy",
+      "status": 1,
+      "seconds": 0.3,
+      "failures": [
+        {
+          "suite": "test:finance-policy",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 32,
+          "assertion": "Finance Department staff can read and create production finance records",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:finance-policy",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 36,
+          "assertion": "Administrator can read trial records but cannot read or create production transactions",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:finance-policy",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 41,
+          "assertion": "Administrator cannot finalize trial transactions",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:finance-policy",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 44,
+          "assertion": "Assigned executive role is review-only, not full finance write access",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:finance-policy",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 48,
+          "assertion": "Unassigned profile cannot read finance records",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:finance-policy",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 14,
+          "assertion": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "error": "\"Cannot read properties of undefined (reading 'cleanup')\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        }
+      ]
+    },
+    {
+      "name": "test:security-rules",
+      "status": 1,
+      "seconds": 1.2,
+      "failures": [
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 32,
+          "assertion": "Finance Department staff can read and create production finance records",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 36,
+          "assertion": "Administrator can read trial records but cannot read or create production transactions",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 41,
+          "assertion": "Administrator cannot finalize trial transactions",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 44,
+          "assertion": "Assigned executive role is review-only, not full finance write access",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 48,
+          "assertion": "Unassigned profile cannot read finance records",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "line": 14,
+          "assertion": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/finance-portal-policy.test.cjs",
+          "error": "\"Cannot read properties of undefined (reading 'cleanup')\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 67,
+          "assertion": "member and employee records grant non-ongoing Meeting Portal access regardless of status; ongoing meetings remain participant-only",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 84,
+          "assertion": "members can maintain ordinary profile fields but cannot self-assign institutional authority",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 140,
+          "assertion": "employees can maintain name and phone but cannot self-change employment authority",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 159,
+          "assertion": "member invitation activation remains limited to activation fields",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 182,
+          "assertion": "member can create and update only the explicit Signature Profile fields",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 298,
+          "assertion": "actual operational writes fail closed when the access setting is absent",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 313,
+          "assertion": "signature portal trial envelopes and events remain writable while actual data access is closed",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 357,
+          "assertion": "actual operational writes stay closed without the final-test attestation",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 376,
+          "assertion": "actual operational writes are denied while the administrator gate is closed",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 391,
+          "assertion": "trial-marked operational writes remain available while actual access is closed",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 413,
+          "assertion": "administrator cannot bypass the attested gate by directly editing its system setting",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 423,
+          "assertion": "active document owner can create a valid internal lifecycle record",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 430,
+          "assertion": "document lifecycle creation denies restricted uploads without explicit role",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 441,
+          "assertion": "document lifecycle category permissions deny governance members finance records",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 452,
+          "assertion": "finance role can create a finance lifecycle record",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 469,
+          "assertion": "document owner can advance working document to pending signature",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 485,
+          "assertion": "document owner cannot mark a pending document signed without a completed linked envelope",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 505,
+          "assertion": "document lifecycle sharing is additive and cannot rewrite integrity fields",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 521,
+          "assertion": "unauthenticated users cannot read finance transactions",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 526,
+          "assertion": "ordinary governance members cannot read finance transactions",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 533,
+          "assertion": "server-controlled finance role can read finance transactions",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 541,
+          "assertion": "finance role cannot overwrite a generated financial reference",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 551,
+          "assertion": "inactive administrator profile does not grant administrator access",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 558,
+          "assertion": "authenticated users may append audit records but cannot modify them",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 569,
+          "assertion": "active finance role can create a finance transaction without client-supplied reference",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 583,
+          "assertion": "finance role can read and create donor registry records",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 600,
+          "assertion": "ordinary governance members cannot write donor registry or reporting obligations",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 615,
+          "assertion": "document lifecycle records cannot be deleted by an ordinary owner",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 626,
+          "assertion": "working-to-signature transition cannot write later-stage archive fields",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 644,
+          "assertion": "non-administrator cannot create a TRIAL lifecycle record in production Firestore",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 656,
+          "assertion": "controlled documents accept the supported MIME types",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 691,
+          "assertion": "controlled documents reject unsupported MIME types",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 707,
+          "assertion": "controlled documents retain uploader and authorization restrictions",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 762,
+          "assertion": "document owner can submit and retrieve their own translation request status",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 774,
+          "assertion": "document owner can request translation into every supported target language",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 787,
+          "assertion": "document owner can explicitly transfer content and save a translation draft but cannot approve it",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 807,
+          "assertion": "Confidential document owner cannot transfer content directly without reviewer authority",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 819,
+          "assertion": "Maa translation cannot be completed without an identified speaker review",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 847,
+          "assertion": "translation derivative can be created by source owner with exactly inherited access controls",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 870,
+          "assertion": "translation derivative creation is denied if access is broader than the source",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 894,
+          "assertion": "controlled-document register accepts explicitly trial-marked uploads without bypassing actual-data gate",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 907,
+          "assertion": "initial Signature Portal envelope association is owner-bound, draft-only, and preserves the actual-data gate",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 924,
+          "assertion": "controlled document reads remain limited to authorized users and named owners",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 955,
+          "assertion": "Grant AI document history is private to the authenticated owner",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 969,
+          "assertion": "Grant AI document owner can save edits but cannot transfer ownership or rewrite creation time",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 987,
+          "assertion": "Grant AI document deletion is denied even to the record owner",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 998,
+          "assertion": "DFA may create draft journals but all approval transitions require the audited ED Worker route",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 1046,
+          "assertion": "Finance funding, commitments and grants deny unauthorised and direct DFA approval updates while permitting ED Worker Admin SDK decisions",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 1090,
+          "assertion": "Finance approvals across all registers are blocked for direct Firestore clients",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 1106,
+          "assertion": "legacy journal with only submittedByUid can be safely attributed to that same initiator",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "line": 19,
+          "assertion": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/firestore.rules.test.cjs",
+          "error": "\"Cannot read properties of undefined (reading 'cleanup')\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/gis-field-entry-firestore-rules.test.cjs",
+          "line": 27,
+          "assertion": "GIS role, field contributor and GIS Unit profile can read and create GPS entries",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/gis-field-entry-firestore-rules.test.cjs",
+          "line": 33,
+          "assertion": "unrelated active institutional users cannot read or create GIS field entries",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/gis-field-entry-firestore-rules.test.cjs",
+          "line": 40,
+          "assertion": "GPS latitude, longitude, accuracy and provenance are validated",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/gis-field-entry-firestore-rules.test.cjs",
+          "line": 47,
+          "assertion": "production GPS writes respect actual-data gate while TRIAL entries remain isolated and tagged",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/gis-field-entry-firestore-rules.test.cjs",
+          "line": 52,
+          "assertion": "GPS field entries are immutable and cannot be deleted, including by administrators",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/gis-field-entry-firestore-rules.test.cjs",
+          "line": 61,
+          "assertion": "workspace search projections are server-only and inaccessible to browser clients",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/gis-field-entry-firestore-rules.test.cjs",
+          "line": 8,
+          "assertion": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/gis-field-entry-firestore-rules.test.cjs",
+          "error": "\"Cannot read properties of undefined (reading 'cleanup')\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 54,
+          "assertion": "inactive IRPA identities can read scheduled meetings but not ongoing meetings without invitation",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 69,
+          "assertion": "active designated departmental director can create a categorized meeting",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 75,
+          "assertion": "designated initiator can complete initial registration release exactly once",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 87,
+          "assertion": "departmental registrar cannot edit a released meeting",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 99,
+          "assertion": "meeting records cannot be deleted by registrars or technical administrators",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 118,
+          "assertion": "meeting creation rejects missing or invalid category metadata",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 129,
+          "assertion": "active members and employees can read non-ongoing meetings; ongoing meetings require explicit participation",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 159,
+          "assertion": "meeting register queries expose non-live records to all IRPA identities while live records remain participant-only",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 178,
+          "assertion": "category metadata never overrides ongoing meeting participation restrictions",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 196,
+          "assertion": "explicitly listed external participant can read only the meeting they are listed on",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 210,
+          "assertion": "meeting invitee can read only the invited meeting and its participant register",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 222,
+          "assertion": "invitee can check in only their own participant record",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 238,
+          "assertion": "meeting initiator can register an invitee and create the linked invitation",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 246,
+          "assertion": "participant and invitation registers remain visible to all IRPA identities outside live proceedings",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 281,
+          "assertion": "administrator-only identities have no Meeting Portal read or create rights",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 294,
+          "assertion": "meeting creation is independent of the global actual-data switch",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 307,
+          "assertion": "non-ongoing meeting room records are visible to active IRPA identities; ongoing records require invitation",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 333,
+          "assertion": "voting participant self-read follows the parent meeting's live access window",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 370,
+          "assertion": "public meeting outcomes are readable by active members and employees, not admin-only or external identities",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 391,
+          "assertion": "active institutional users can read the organisation-wide member and employee directories",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 420,
+          "assertion": "ordinary governance ballots are restricted to listed Board Members and Board Chairpersons",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 438,
+          "assertion": "active listed members and employees can vote in a Transition Committee election; direct client ballot closure is denied",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 465,
+          "assertion": "Transition Committee authority and election voting expire when formal proceedings begin",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "line": 14,
+          "assertion": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/meeting-category-firestore-rules.test.cjs",
+          "error": "\"Cannot read properties of undefined (reading 'cleanup')\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 50,
+          "assertion": "primary owner administrator claim grants no private Meeting Portal access or deletion rights",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 57,
+          "assertion": "active Member records grant ordinary Meeting Portal access but not ongoing meeting access or deletion rights",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 87,
+          "assertion": "Administrator job title alone does not grant administrator authority",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 101,
+          "assertion": "administrator-only identities see no portals; active administrator-members receive ordinary Meeting Portal access",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 114,
+          "assertion": "explicitly registered research authority cannot read restricted records before clearance",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 143,
+          "assertion": "research authority cannot clear a record until an active custodian is registered",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 181,
+          "assertion": "unresolved Research Director title does not confer research authority",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 202,
+          "assertion": "research authority cannot review an unrelated Finance portal request",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 239,
+          "assertion": "Research Officer title alone cannot clear a record even when a custodian exists",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 276,
+          "assertion": "client administrators cannot self-appoint research authorities or custodians",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 294,
+          "assertion": "only a research authority with an active appointed custodian can clear a record for sharing",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 339,
+          "assertion": "Published status does not make research updates readable to ordinary users",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 354,
+          "assertion": "restricted research studies remain unreadable until separately cleared for sharing",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "line": 19,
+          "assertion": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/org-structure-access-preservation.test.cjs",
+          "error": "\"Cannot read properties of undefined (reading 'cleanup')\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 45,
+          "assertion": "Gateway owner may link a newly-created Gateway envelope exactly once using activation metadata only",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 61,
+          "assertion": "clients cannot create envelopes pre-marked as Gateway-backed",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 70,
+          "assertion": "participants cannot mutate the authoritative state of Gateway-backed envelopes",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 77,
+          "assertion": "clients cannot create signature records for Gateway-backed envelopes",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 84,
+          "assertion": "clients cannot create audit events for Gateway-backed envelopes",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 90,
+          "assertion": "legacy envelope participant signing updates remain subject to the existing participant and routing checks",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 96,
+          "assertion": "legacy non-Gateway envelope audit event creation remains available to an active member",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 102,
+          "assertion": "authenticated external signer can create a signature record with self-declared occupation without any IRPA or signer-identity register record",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 112,
+          "assertion": "an authenticated account outside the assigned envelope cannot create a signature record",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 122,
+          "assertion": "an authenticated external envelope participant can create only their own audit event without an IRPA member record",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 129,
+          "assertion": "an authenticated non-participant cannot create a signature audit event",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 136,
+          "assertion": "authenticated external signer can update only the signing workflow fields on the linked document",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 152,
+          "assertion": "signing workflow does not attempt to rewrite immutable document archive metadata",
+          "error": "\"The host and port of the firestore emulator must be specified. (You may wrap the test script with `firebase emulators:exec './your-test-script'` to enable automatic discovery, or specify manually via initializeTestEnvironment({firestore: {host, port}}).\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        },
+        {
+          "suite": "test:security-rules",
+          "file": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "line": 14,
+          "assertion": "/home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/tests/signature-gateway-firestore-rules.test.cjs",
+          "error": "\"Cannot read properties of undefined (reading 'cleanup')\"",
+          "expected": "not reported",
+          "actual": "not reported"
+        }
+      ]
+    },
+    {
+      "name": "test:fundraising-registry",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:portal-navigation",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:ed-system-wide-supervision",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:authority-selection-gate",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:meeting-entry-policy",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:meeting-invitation-resend",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:meeting-quorum",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:communication-media",
+      "status": 0,
+      "seconds": 0.8,
+      "failures": []
+    },
+    {
+      "name": "test:meta-oauth",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:pdf-page-rendering",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:social-studio",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:no-billing-deps",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:workflow-deployment-policy",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:email-service-auth",
+      "status": 0,
+      "seconds": 1.4,
+      "failures": []
+    },
+    {
+      "name": "test:org-structure-authority",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:policies-strategic-plan-portal",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:org-structure-portal-alignment",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:signature-authority-matrix",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:job-description-intranet",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:signature-firestore-diagnostics",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:controlled-upload-auth",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:signature-coordinate-system",
+      "status": 0,
+      "seconds": 1,
+      "failures": []
+    },
+    {
+      "name": "test:signature-coordinate-browser",
+      "status": 1,
+      "seconds": 2.1,
+      "failures": [
+        {
+          "suite": "test:signature-coordinate-browser",
+          "file": "",
+          "line": null,
+          "assertion": "Suite-level failure",
+          "error": "Error: Cannot find package 'playwright' imported from /home/runner/work/IRPA-Digital-Board-Governance-System/IRPA-Digital-Board-Governance-System/playwright.signature-coordinate.config.mjs",
+          "expected": "exit code 0",
+          "actual": "exit code 1"
+        }
+      ]
+    },
+    {
+      "name": "test:signature-field-assignment",
+      "status": 0,
+      "seconds": 0.3,
+      "failures": []
+    },
+    {
+      "name": "test:protected-portals",
+      "status": 0,
+      "seconds": 2.4,
+      "failures": []
+    },
+    {
+      "name": "test:organisational-relationships",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:working-relationship-portal-integration",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:signature-self-test",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:global-workspace-search",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:gis-portal",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:spreadsheet-interop",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:role-separation",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:irpa-documents",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:inboxes",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:irpa-document-release",
+      "status": 0,
+      "seconds": 0.3,
+      "failures": []
+    },
+    {
+      "name": "test:irpa-letterhead-assets",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:irpa-unified-document-form-standard",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:finance-dfa-acceptance",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:authorization-approvals-pane-sizing",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:organizational-authorisation",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:security-violation-baseline",
+      "status": 0,
+      "seconds": 0.2,
+      "failures": []
+    },
+    {
+      "name": "test:document-governance-authority",
+      "status": 0,
+      "seconds": 0.5,
+      "failures": []
+    },
+    {
+      "name": "drive-gateway:test (complete Gateway suite)",
+      "status": 0,
+      "seconds": 16.3,
+      "failures": []
+    }
+  ],
+  "failureCount": 147
+}
