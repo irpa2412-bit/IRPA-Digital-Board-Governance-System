@@ -1,3 +1,4 @@
+/* global sessionStorage, location, Image */
 import { test, expect } from "@playwright/test";
 import { mkdirSync,writeFileSync } from "node:fs";
 import crypto from "node:crypto";

@@ -135,7 +135,7 @@ export async function expandAllWorkspacePanes(page) {
       let ancestor = element.parentElement;
       while (ancestor) {
         const style = window.getComputedStyle(ancestor);
-        if (/(auto|scroll|overlay)/.test(style.overflowY)
+        if (/(auto|scroll|overlay|hidden)/.test(style.overflowY)
           && ancestor.scrollHeight > ancestor.clientHeight + 1) {
           scrollableAncestors.push(ancestor);
         }
