@@ -6,7 +6,6 @@ on:
     paths:
       - ".github/workflows/firestore-compiled-rules-size-audit.yml"
       - "firestore.rules"
-      - "firestore.staging.rules"
   push:
     branches:
       - audit/firestore-compiled-size-nonprod-probe-20261220
@@ -14,7 +13,6 @@ on:
     paths:
       - ".github/workflows/firestore-compiled-rules-size-audit.yml"
       - "firestore.rules"
-      - "firestore.staging.rules"
   workflow_dispatch:
     inputs:
       confirm_measure_only:
@@ -173,11 +171,11 @@ jobs:
             if [[ ! "${status}" =~ ^2[0-9][0-9]$ ]]; then
               if report_api_error "${label} ruleset creation" "${status}" "${body}"; then
                 return 0
-              elif [[ "${label}" == main-current || "${label}" == staging-current ]] && jq -e '.error.message | strings | test("does not compile|too complex to compile"; "i")' <<< "${body}" >/dev/null; then
+              elif [[ "${label}" == main-current ]] && jq -e '.error.message | strings | test("does not compile|too complex to compile"; "i")' <<< "${body}" >/dev/null; then
                 {
                   echo "### ${label}: source did not compile"
                   echo "- Rules API rejected ruleset creation before a temporary release existed."
-                  if [[ "${label}" == main-current || "${label}" == staging-current ]]; then
+                  if [[ "${label}" == main-current ]]; then
                     echo "- Baseline compile-complexity failure recorded; candidate probes continue. No compiled byte count is claimed."
                   else
                     echo "- Historical non-compiling revision recorded; audit continues to the next revision."
@@ -271,6 +269,4 @@ jobs:
             ${{ runner.temp }}/published-production.firestore.rules
             ${{ runner.temp }}/published-production.readback.txt
             ${{ runner.temp }}/rules-block-attribution-prod.tsv
-            ${{ runner.temp }}/rules-block-attribution-staging.tsv
             ${{ runner.temp }}/main-current-production.compiled-bytes.txt
-            ${{ runner.temp }}/main-current-staging.compiled-bytes.txt
