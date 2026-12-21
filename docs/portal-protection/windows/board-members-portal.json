@@ -38,7 +38,9 @@
     "src/utils/signatureSelfTestSafety.mjs",
     "tests/signature-self-test-session-safety.test.mjs",
     "tests/signature-self-test-resource-safety.test.mjs",
-    "package.json"
+    "package.json",
+    "drive-gateway/tests/email-signing-links.release-contract.test.mjs",
+    "drive-gateway/tests/signature-workflow-draft-route.test.mjs"
   ],
   "activityLog": [
     {
