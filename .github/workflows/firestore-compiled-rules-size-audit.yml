@@ -65,6 +65,7 @@ jobs:
           source_bytes="$(wc -c < "${RUNNER_TEMP}/published-production.firestore.rules" | tr -d ' ')"
           compiled_bytes="$(wc -c < "${RUNNER_TEMP}/published-production.executable.bin" | tr -d ' ')"
           live_blob="$(git hash-object "${RUNNER_TEMP}/published-production.firestore.rules")"
+          baseline_blob="$(git rev-parse 17b363738c967d15c68a185bfcbb01b11e9f801f:firestore.rules)"
           label="live-production"
           printf 'Published production source UTF-8 bytes: %s\n' "${source_bytes}"
           printf 'Published production compiled executable bytes: %s\n' "${compiled_bytes}"
@@ -76,7 +77,6 @@ jobs:
             echo "live_source_git_blob=${live_blob}"
             echo "baseline_25nov_git_blob=${baseline_blob}"
           } > "${RUNNER_TEMP}/published-production.readback.txt"
-          baseline_blob="$(git rev-parse 17b363738c967d15c68a185bfcbb01b11e9f801f:firestore.rules)"
           {
             echo "## Published production ruleset (read-only)"
             echo "- Release: ${project}/releases/cloud.firestore"
@@ -232,9 +232,12 @@ jobs:
           # 47f9c1b, current main, and the current #1462 rules head. Live production above is GET-only.
           measure_source "revision-47f9c1b-production" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.rules"
           measure_source "main-current-production" "${current_main}" "firestore.rules"
+          measure_source "revision-47f9c1b-staging" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.staging.rules"
+          measure_source "staging-current" "${current_main}" "firestore.staging.rules"
           git fetch origin refs/heads/rules/compiled-size-scope-refactor-20261220:refs/remotes/origin/rules/compiled-size-scope-refactor-20261220
           candidate_sha="$(git rev-parse origin/rules/compiled-size-scope-refactor-20261220)"
           measure_source "candidate-1462-production" "${candidate_sha}" "firestore.rules"
+          measure_source "candidate-staging" "${candidate_sha}" "firestore.staging.rules"
 
           # Report the 15 largest source match blocks without compiling any additional revisions.
           python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/main-current-production.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-prod" --prefix prod --limit 15
@@ -247,12 +250,14 @@ jobs:
           main_bytes="$(cat "$RUNNER_TEMP/main-current-production.compiled-bytes.txt")"
           candidate_bytes="$(cat "$RUNNER_TEMP/candidate-1462-production.compiled-bytes.txt")"
           saved_bytes=$((main_bytes - candidate_bytes))
+          main_staging_bytes="$(cat "$RUNNER_TEMP/staging-current.compiled-bytes.txt")"
+          candidate_staging_bytes="$(cat "$RUNNER_TEMP/candidate-staging.compiled-bytes.txt")"
+          staging_saved_bytes=$((main_staging_bytes - candidate_staging_bytes))
           {
             echo "### Rules reduction"
-            echo "- Compiled bytes saved against current main: ${saved_bytes}"
-            echo "- Main compiled bytes: ${main_bytes}"
-            echo "- #1462 compiled bytes: ${candidate_bytes}"
-            if (( candidate_bytes <= 245000 )); then echo "- 245000-byte target: MET"; else echo "- 245000-byte target: NOT MET"; fi
+            echo "- Production: main ${main_bytes}; #1462 ${candidate_bytes}; saved ${saved_bytes} bytes."
+            echo "- Staging: main ${main_staging_bytes}; #1462 ${candidate_staging_bytes}; saved ${staging_saved_bytes} bytes."
+            if (( candidate_bytes <= 245000 && candidate_staging_bytes <= 245000 )); then echo "- 245000-byte target for production and staging: MET"; else echo "- 245000-byte target for production and staging: NOT MET"; fi
           } >> "$GITHUB_STEP_SUMMARY"
           {
             echo "## Isolation guarantees"
@@ -270,7 +275,11 @@ jobs:
           path: |
             ${{ runner.temp }}/published-production.firestore.rules
             ${{ runner.temp }}/published-production.readback.txt
-            ${{ runner.temp }}/rules-block-attribution-prod.tsv
-            ${{ runner.temp }}/rules-block-attribution-staging.tsv
+            ${{ runner.temp }}/rules-blocks-prod/manifest.tsv
+            ${{ runner.temp }}/candidate-staging.compiled-bytes.txt
             ${{ runner.temp }}/main-current-production.compiled-bytes.txt
-            ${{ runner.temp }}/main-current-staging.compiled-bytes.txt
+            ${{ runner.temp }}/candidate-1462-production.compiled-bytes.txt
+            ${{ runner.temp }}/revision-47f9c1b-production.compiled-bytes.txt
+            ${{ runner.temp }}/revision-47f9c1b-staging.compiled-bytes.txt
+            ${{ runner.temp }}/candidate-staging.compiled-bytes.txt
+            ${{ runner.temp }}/staging-current.compiled-bytes.txt
