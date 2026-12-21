@@ -152,7 +152,7 @@ async function authorizationFor(deps, env, ownerUid, document, fileId, authoriza
   const requestId = clean(document.storageDeletionRequestId);
   if (!authId || !requestId) return { ok: false, reason: "ED approval and a DIO-signed authorization document are required." };
   const authDoc = await helpers.getPlainDocument(deps,env,{user_id:ownerUid},authId);
-  if (!authDoc || clean(authDoc.documentType)!==AUTH_TYPE || clean(authDoc.ownerUid)!==ownerUid ||
+  if (!authDoc || clean(authDoc.documentType)!==AUTH_TYPE || clean(authDoc.storageDeletionOwnerUid)!==ownerUid ||
       clean(authDoc.storageDeletionRequestId)!==requestId ||
       clean(authDoc.storageDeletionTargetDocumentId)!==clean(document.documentId) ||
       clean(authDoc.storageDeletionTargetFileId)!==fileId ||
@@ -326,18 +326,18 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
     const uploaded=await helpers.uploadToDrive(deps,env,driveToken,{
       folderId:archive.folderId,fileName,contentType,bytes,
       description:{irpaGovernance:true,irpaDocumentLifecycle:true,documentId:authorizationDocumentId,reference,documentType:AUTH_TYPE,stage:"WORKING",
-        ownerUid:target.ownerUid,uploadedByUid:identity.uid,storageDeletionRequestId:requestId,
+        ownerUid:identity.uid,uploadedByUid:identity.uid,storageDeletionOwnerUid:target.ownerUid,storageDeletionRequestId:requestId,
         storageDeletionTargetDocumentId:documentId,storageDeletionTargetFileId:fileId,storageDeletionReason:reason,
         sha256:hash,classification:"Confidential",archiveCategory:"Administrative Documents"}
     });
     const now=new Date().toISOString();
     const record={
       documentId:authorizationDocumentId,reference,title:"Personal Storage Deletion Authorization",documentType:AUTH_TYPE,
-      ownerUid:target.ownerUid,uploadedByUid:identity.uid,ownerType:target.ownerType||"employee",
+      ownerUid:identity.uid,uploadedByUid:identity.uid,storageDeletionOwnerUid:target.ownerUid,ownerType:identity.actorType||"employee",
       fileId:uploaded.id,fileName,fileSize:bytes.length,contentType,sha256:hash,archiveFolderId:archive.folderId,
       archivePath:archive.archivePath,archiveFileWebViewLink:uploaded.webViewLink||null,webViewLink:uploaded.webViewLink||null,
       fileUrl:"drive://"+uploaded.id,archiveCategory:"Administrative Documents",classification:"Confidential",
-      accessPolicy:"CONTROLLED",authorizedUids:[target.ownerUid,identity.uid],authorizedRoles:["Executive Director","Director of Internal Oversight"],
+      accessPolicy:"CONTROLLED",authorizedUids:[target.ownerUid,identity.uid],authorizedRoles:["Director of Internal Oversight"],
       status:"WORKING",issuanceStatus:"ISSUED",signatureStatus:"PENDING",signatureAssurance:null,
       recordOrigin:"PRODUCTION",createdAt:now,uploadedAt:now,storageDeletionRequestId:requestId,
       storageDeletionTargetDocumentId:documentId,storageDeletionTargetFileId:fileId,storageDeletionReason:reason
