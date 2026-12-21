@@ -40,10 +40,15 @@ export class ExternalFormDeliveryDurableObject {
           if (!next || next.id !== id || next.version !== current.version + 1) throw Object.assign(new Error("Invalid delivery update."), { status: 400 });
           const priorEvents = current.auditEvents || [];
           const nextEvents = next.auditEvents || [];
-          if (nextEvents.length !== priorEvents.length + 1 ||
-              JSON.stringify(nextEvents.slice(0, priorEvents.length)) !== JSON.stringify(priorEvents) ||
-              nextEvents.at(-1)?.sequence !== priorEvents.length + 1 ||
-              nextEvents.at(-1)?.previousHash !== (priorEvents.at(-1)?.hash || "GENESIS")) {
+          const appendedEvents = nextEvents.slice(priorEvents.length);
+          let previousHash = priorEvents.at(-1)?.hash || "GENESIS";
+          const validAppend = appendedEvents.length >= 1 && appendedEvents.length <= 2 &&
+            appendedEvents.every((event, index) => {
+              const valid = event?.sequence === priorEvents.length + index + 1 && event?.previousHash === previousHash && typeof event.hash === "string" && /^[a-f0-9]{64}$/.test(event.hash);
+              previousHash = event?.hash || "";
+              return valid;
+            });
+          if (!validAppend || JSON.stringify(nextEvents.slice(0, priorEvents.length)) !== JSON.stringify(priorEvents)) {
             throw Object.assign(new Error("Audit history must be append-only and hash-linked."), { status: 409 });
           }
           await tx.put(DELIVERY_PREFIX + id, next);
