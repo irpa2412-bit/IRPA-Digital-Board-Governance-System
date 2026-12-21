@@ -23,7 +23,7 @@ export default function EmailSigningReadOnlyPage({token}){
  const [declarations,setDeclarations]=useState({name:"",occupation:"",capacity:""}),[fieldValues,setFieldValues]=useState({});
  const [selectedFieldId,setSelectedFieldId]=useState(""),[fieldApplications,setFieldApplications]=useState([]),[signatureMarks,setSignatureMarks]=useState({}),[savedProfile,setSavedProfile]=useState(null),[signaturePadField,setSignaturePadField]=useState(null);
  const [showSigningPane,setShowSigningPane]=useState(false);
- const [typedSignature,setTypedSignature]=useState(""),[consent,setConsent]=useState(false),[reviewMode,setReviewMode]=useState(false);
+ const [typedSignature,setTypedSignature]=useState(""),[consent,setConsent]=useState(false);
  const [signingClosed,setSigningClosed]=useState(false),[revoked,setRevoked]=useState(false),[finalizationFailed,setFinalizationFailed]=useState(false),[completedDocument,setCompletedDocument]=useState(false),[leftSession,setLeftSession]=useState(false),[copySent,setCopySent]=useState(false);
  const pageCanvasRef=useRef(null),pageHostRef=useRef(null),signatureCanvasRef=useRef(null),drawingRef=useRef(false);
 
@@ -126,7 +126,8 @@ export default function EmailSigningReadOnlyPage({token}){
  const incomplete=fields.filter(field=>field.required&&!complete(field));
  const requiredFields=fields.filter(field=>field.required);
  const completedRequiredCount=requiredFields.length-incomplete.length;
- const canReview=Boolean(record)&&Boolean(pdfDocument);
+ const missingRequirements=[...incomplete.map((field,index)=>`${field.type} field ${index+1} of ${incomplete.length} not completed`),...(!declarations.name.trim()?["Signer name not entered"]:[]),...(!consent?["Signing consent not given"]:[]),...(!signatureFields.length&&typedSignature.trim().length<2?["Typed signature not entered"]:[])];
+ const canSubmit=Boolean(sessionActive&&signingToken)&&missingRequirements.length===0&&!submitting;
  const setDeclaration=(key,value)=>setDeclarations(current=>({...current,[key]:value}));
  function focusRequiredField(field){if(!field)return;setActiveRoleAssignmentIndex(Number(field.roleAssignmentIndex||0));setSelectedFieldId(field.fieldId);setError("");const targetPage=Number(field.page||1);if(targetPage!==pageNum){setPageRendered(false);setPageNum(targetPage);}else pageHostRef.current?.querySelector(`[data-signing-field-id="${CSS.escape(field.fieldId)}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});}
 
@@ -146,14 +147,9 @@ export default function EmailSigningReadOnlyPage({token}){
   if(nextInAssignment){setSelectedFieldId(nextInAssignment.fieldId);const targetPage=Number(nextInAssignment.page||1);if(targetPage!==pageNum){setPageRendered(false);setPageNum(targetPage);}return;}
   const nextAssignmentIndex=roleAssignments.findIndex((assignment,index)=>index>activeRoleAssignmentIndex&&fields.some(field=>Number(field.roleAssignmentIndex||0)===index&&!complete(field)));
   if(nextAssignmentIndex>=0){const nextAssignmentField=fields.find(field=>Number(field.roleAssignmentIndex||0)===nextAssignmentIndex&&!complete(field));setActiveRoleAssignmentIndex(nextAssignmentIndex);setSelectedFieldId(nextAssignmentField.fieldId);const targetPage=Number(nextAssignmentField.page||1);if(targetPage!==pageNum){setPageRendered(false);setPageNum(targetPage);}setSuccess("Responsibility completed. Moving to the next signature assignment: "+[roleAssignments[nextAssignmentIndex].role,roleAssignments[nextAssignmentIndex].capacity].filter(Boolean).join(" — ")+".");return;}
-  setSelectedFieldId("");setSuccess("All assigned responsibilities are complete. Review the document and submit the complete set of signatures.");
+  setSelectedFieldId("");setSuccess("All assigned responsibilities are complete. You can submit the complete set of signatures.");
  }
  function clearPad(){const canvas=signatureCanvasRef.current;if(canvas)canvas.getContext("2d").clearRect(0,0,canvas.width,canvas.height);setSignatureMarks(current=>{const next={...current};delete next[selectedFieldId];return next;});setFieldApplications(current=>current.filter(item=>item.fieldId!==selectedFieldId));}
- function enterReview(){
-  if(!record){setError("The signing assignment is unavailable.");return;}
-  if(!pdfDocument){setError("The controlled document is not ready for review.");return;}
-  setError("");setReviewMode(true);if(pageNum!==1){setPageRendered(false);setPageNum(1);}
- }
  async function openDocumentToSign(){
   if(!record||sessionActive||sessionOpening)return;
   setSessionOpening(true);setError("");setSuccess("");
@@ -163,17 +159,14 @@ export default function EmailSigningReadOnlyPage({token}){
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok!==true||!result.sessionToken)throw Object.assign(new Error(result.error||"Signing session could not be opened. (SESSION_CREATE)"),{code:result.code||"SESSION_CREATE"});
    setSigningToken(result.sessionToken);setSessionActive(true);
-   setShowSigningPane(true);setSuccess("Signing session opened. Complete the assigned fields and review before submitting.");
+   setShowSigningPane(true);setSuccess("Signing session opened. Complete the assigned fields and submit when ready.");
   }catch(error){setError(error?.message||"Signing session could not be opened. (SESSION_CREATE)");}
   finally{setSessionOpening(false);}
  }
  async function submit(){
   if(!sessionActive||!signingToken){setError("Open the document to sign before submitting. (SESSION_REQUIRED)");return;}
-  if(!reviewMode){setError("Review the complete document and signature placement before submitting.");return;}
-  if(!pageRendered){setError("Wait for the current document page to finish rendering.");return;}
-  if(!record?.canSign){setError("This assignment is not yet available for signing.");return;}
   if(!declarations.name.trim()){setError("Enter your name for this document.");return;}
-  if(!consent){setError("Confirm your consent only after reviewing the document and signature placement.");return;}
+  if(!consent){setError("Confirm your consent before submitting your electronic signature.");return;}
   if(incomplete.length){setError("Complete all required assigned fields before submitting: "+incomplete.map(field=>field.placeholder||field.type+" · Page "+field.page).join(", ")+".");return;}
   if(!signatureFields.length&&typedSignature.trim().length<2){setError("Enter your typed signature before submitting.");return;}
   setSubmitting(true);setError("");setSuccess("");
@@ -208,7 +201,8 @@ export default function EmailSigningReadOnlyPage({token}){
   setLeftSession(true);
  }
  async function revoke(){
-  if(!reviewMode||!record||record.signer?.status!=="Pending"||signingClosed)return;
+  if(!record)return;
+  if(signingClosed||record.signer?.status==="Signed"){setError("The Gateway does not permit revoking a signing action after your signature has been recorded. Contact the document owner; the signed record cannot be revoked from this invitation.");return;}
   if(!window.confirm("Revoke this signing request? Your signature will not be submitted, and the envelope will be marked declined."))return;
   setRevoking(true);setError("");setSuccess("");
   try{
@@ -222,8 +216,8 @@ export default function EmailSigningReadOnlyPage({token}){
  }
 
  if(leftSession)return <main style={{minHeight:"100vh",background:"#f3f4f6",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}><section style={{maxWidth:620,margin:"8vh auto",background:"#fff",border:"1px solid #d1d5db",borderRadius:12,padding:24,textAlign:"center"}}><h1>IRPA — Signing session closed</h1><p role="status">This signing session has ended. The signing form, temporary signature marks and invitation token have been cleared from this page.</p><p>{copySent?"The completed signed copy has been sent to the document owner and signing participants.":"Your signing action was recorded. The document owner will receive the final signed copy after all required signing actions are complete."}</p><button type="button" onClick={()=>{try{window.close();}catch{}}} style={{...buttonStyle,marginTop:12}}>Close this tab</button></section></main>;
- return <main style={{minHeight:"100vh",background:"#f3f4f6",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}>
-  <section style={{maxWidth:1100,margin:"0 auto",background:"#fff",border:"1px solid #d1d5db",borderRadius:12,padding:16}}>
+ return <main data-testid="email-signing-root" data-page-rendered={String(pageRendered)} data-page-count={pageCount} data-page-number={pageNum} data-session-active={String(sessionActive)} data-signature-pad-open={String(Boolean(signaturePadField))} style={{minHeight:"100vh",background:"#f3f4f6",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}>
+  <section style={{maxWidth:1100,margin:"0 auto",background:"#fff",border:"1px solid #d1d5db",borderRadius:12,padding:16,paddingBottom:96}}>
    <h1 style={{fontSize:20,margin:"0 0 10px"}}>IRPA — Secure document signing</h1>
    {loading&&<p role="status">Verifying the secure invitation and loading the complete controlled document…</p>}
    {error&&<p role="alert" style={{color:"#991b1b",background:"#fee2e2",padding:10,borderRadius:7}}>{error}</p>}
@@ -232,7 +226,7 @@ export default function EmailSigningReadOnlyPage({token}){
     <h2 style={{fontSize:17,margin:"8px 0"}}>{record.title}</h2><p style={{fontSize:13,margin:"4px 0"}}>Invited by: {record.ownerName}</p>
     <p style={{fontSize:13,margin:"4px 0 14px"}}>Invitation link: no time-based expiry. It remains available until signing is completed or the owner revokes, replaces, or cancels it.</p>
     <section style={{border:"1px solid #9ca3af",borderRadius:8,padding:12,marginTop:12}}>
-     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><div><h2 style={{fontSize:18,margin:"0 0 4px"}}>Complete document review</h2><p style={{fontSize:13,color:"#4b5563",margin:0}}>Read every page before deciding. Assigned signature and initials locations are marked directly on the document.</p></div><strong>Page {pageNum} of {pageCount||"…"}</strong></div>
+     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}><div><h2 style={{fontSize:18,margin:"0 0 4px"}}>Document viewer</h2><p style={{fontSize:13,color:"#4b5563",margin:0}}>Open and scroll the PDF whenever you wish. Assigned signature and initials locations are marked directly on the document.</p></div><strong>Page {pageNum} of {pageCount||"…"}</strong></div>
      <div style={{display:"flex",gap:8,justifyContent:"center",margin:"12px 0",flexWrap:"wrap"}}>
       <button type="button" disabled={!pdfDocument||pageNum<=1} onClick={()=>{setPageRendered(false);setPageNum(n=>n-1);}} style={{...buttonStyle,opacity:(!pdfDocument||pageNum<=1)?0.45:1}}>Previous page</button>
       <span style={{fontSize:13,padding:10}}>Page {pageNum} / {pageCount}</span>
@@ -250,8 +244,8 @@ export default function EmailSigningReadOnlyPage({token}){
        })}
       </div>
      </div>
-     {pageError&&<p role="alert" style={{color:"#991b1b",background:"#fee2e2",padding:10,borderRadius:6}}>This page could not be rendered: {pageError}. Do not submit until it is visible.</p>}
-     {!pdfDocument&&!loading&&<p role="alert">The complete document is not available for review. Signing is disabled.</p>}
+     {pageError&&<p role="alert" style={{color:"#991b1b",background:"#fee2e2",padding:10,borderRadius:6}}>This page could not be rendered: {pageError}. You may retry rendering; required field completion is tracked independently.</p>}
+     {!pdfDocument&&!loading&&<p role="alert">The document preview is not currently available. You may retry loading it; signing fields remain separately tracked.</p>}
      <p style={{fontSize:12,color:"#4b5563",margin:"10px 0 0"}}>The PDF is delivered through the invited signer’s controlled Gateway session and is not published as a public file. The final signed PDF appends an IRPA signature-evidence certificate after the source document.</p>
     </section>
     <section aria-live="polite" style={{margin:"14px 0",padding:12,border:"1px solid #b91c1c",borderRadius:8,background:"#fff7f7"}}><strong style={{color:"#991b1b"}}>MANDATORY FIELDS: {completedRequiredCount} of {requiredFields.length} completed</strong><p style={{fontSize:13,margin:"6px 0"}}>{incomplete.length?incomplete.length+" mandatory field(s) remain. The PDF marks each one REQUIRED.":"All mandatory fields are complete."}</p>{incomplete.length>0&&<ul style={{margin:"4px 0",paddingLeft:20}}>{incomplete.map(field=><li key={field.fieldId}><button type="button" onClick={()=>focusRequiredField(field)} style={{border:0,padding:"3px 0",background:"transparent",color:"#991b1b",textDecoration:"underline",fontWeight:700,cursor:"pointer"}}>{field.placeholder||field.type} — Page {field.page} · Go to field</button></li>)}</ul>}</section>
@@ -270,23 +264,21 @@ export default function EmailSigningReadOnlyPage({token}){
      <div style={{display:"flex",flexWrap:"wrap",gap:8}}>{assignmentFields.map(field=><button key={field.fieldId} type="button" disabled={signingClosed} onClick={()=>{setSelectedFieldId(field.fieldId);const targetPage=Number(field.page||1);if(targetPage!==pageNum){setPageRendered(false);setPageNum(targetPage);}setError("");}} style={{...buttonStyle,background:selectedFieldId===field.fieldId?"#174a78":"#4b5563",opacity:signingClosed?0.7:1}}>{field.required?"★ REQUIRED · ":""}{field.type} · Page {field.page}{complete(field)?" ✓":""}</button>)}</div>
      {selectedField&&<div style={{marginTop:14,padding:12,border:"1px solid #9ca3af",borderRadius:8}}>
       <h3 style={{fontSize:16,marginTop:0}}>Complete: {selectedField.placeholder||selectedField.type} · Page {selectedField.page}</h3>
-      {["Signature","Initials"].includes(selectedField.type)?<SignatureFieldConfirmationPad key={(signaturePadField||selectedField).fieldId} field={signaturePadField||selectedField} savedSignatureUrl={savedProfile?.signatureUrl||""} savedInitialsUrl={savedProfile?.initialsUrl||""} allowTyped={false} onCancel={()=>{setSignaturePadField(null);setSelectedFieldId("");}} onConfirm={async value=>{const field=signaturePadField||selectedField;if(!field?.fieldId)throw new Error("The assigned signature field is no longer available.");const application={fieldId:field.fieldId,page:Number(field.page||1),x:Number(field.x??0),y:Number(field.y??0),width:Number(field.width??24),height:Number(field.height??9),confirmed:true,value};setSignatureMarks(current=>({...current,[field.fieldId]:value}));setFieldApplications(current=>[...current.filter(item=>item.fieldId!==field.fieldId),application]);setSignaturePadField(null);setSelectedFieldId("");setError("");setSuccess(savedProfile?.signatureUrl||savedProfile?.initialsUrl?"Your own saved Signature Profile specimen has been confirmed for this assigned field. It will be stamped only after you review and submit.":"Your hand-drawn specimen has been confirmed for this assigned field. It will be stamped only after you review and submit.");}}/>:<><label style={{display:"block",margin:"8px 0"}}>{selectedField.type}{selectedField.required?" (required)":""}{selectedField.type==="Checkbox"?<input type="checkbox" disabled={signingClosed} checked={fieldValues[selectedField.fieldId]==="true"} onChange={e=>setFieldValues(v=>({...v,[selectedField.fieldId]:e.target.checked?"true":"false"}))}/>:<input style={inputStyle} disabled={signingClosed} type={selectedField.type==="Date"?"date":"text"} value={fieldValues[selectedField.fieldId]||""} onChange={e=>setFieldValues(v=>({...v,[selectedField.fieldId]:e.target.value}))} placeholder={selectedField.placeholder||"Enter your response"}/>}</label><button type="button" disabled={signingClosed} onClick={confirmField} style={buttonStyle}>Confirm field value</button></>}
+      {["Signature","Initials"].includes(selectedField.type)?<SignatureFieldConfirmationPad key={(signaturePadField||selectedField).fieldId} field={signaturePadField||selectedField} savedSignatureUrl={savedProfile?.signatureUrl||""} savedInitialsUrl={savedProfile?.initialsUrl||""} allowTyped={false} onCancel={()=>{setSignaturePadField(null);setSelectedFieldId("");}} onConfirm={async value=>{const field=signaturePadField||selectedField;if(!field?.fieldId)throw new Error("The assigned signature field is no longer available.");const application={fieldId:field.fieldId,page:Number(field.page||1),x:Number(field.x??0),y:Number(field.y??0),width:Number(field.width??24),height:Number(field.height??9),confirmed:true,value};setSignatureMarks(current=>({...current,[field.fieldId]:value}));setFieldApplications(current=>[...current.filter(item=>item.fieldId!==field.fieldId),application]);setSignaturePadField(null);setSelectedFieldId("");setError("");setSuccess(savedProfile?.signatureUrl||savedProfile?.initialsUrl?"Your own saved Signature Profile specimen has been confirmed for this assigned field. It will be stamped after you submit.":"Your hand-drawn specimen has been confirmed for this assigned field. It will be stamped after you submit.");}}/>:<><label style={{display:"block",margin:"8px 0"}}>{selectedField.type}{selectedField.required?" (required)":""}{selectedField.type==="Checkbox"?<input type="checkbox" disabled={signingClosed} checked={fieldValues[selectedField.fieldId]==="true"} onChange={e=>setFieldValues(v=>({...v,[selectedField.fieldId]:e.target.checked?"true":"false"}))}/>:<input style={inputStyle} disabled={signingClosed} type={selectedField.type==="Date"?"date":"text"} value={fieldValues[selectedField.fieldId]||""} onChange={e=>setFieldValues(v=>({...v,[selectedField.fieldId]:e.target.value}))} placeholder={selectedField.placeholder||"Enter your response"}/>}</label><button type="button" disabled={signingClosed} onClick={confirmField} style={buttonStyle}>Confirm field value</button></>}
      </div>}
     </section>}
     {!signatureFields.length&&(savedProfile||showSigningPane)&&<label style={{display:"block",margin:"14px 0"}}>Typed signature<input style={inputStyle} disabled={signingClosed} value={typedSignature} onChange={e=>setTypedSignature(e.target.value)} placeholder="Type your full name as your signature"/></label>}
-    <label style={{display:"flex",gap:9,alignItems:"flex-start",margin:"18px 0"}}><input type="checkbox" checked={consent} disabled={signingClosed} onChange={e=>setConsent(e.target.checked)}/><span>I have reviewed the complete document, understand its contents and the marked signature location(s), and consent to apply my electronic signature.</span></label>
-    {!record.canSign&&<p role="status">Your assignment is waiting for the preceding action. You may review the document, but cannot submit yet.</p>}
-    {!reviewMode&&!signingClosed&&<button type="button" disabled={!canReview||!pdfDocument||Boolean(pageError)} onClick={enterReview} style={{...buttonStyle,opacity:(!canReview||!pdfDocument||Boolean(pageError))?0.5:1}}>Review complete document and signature placement</button>}
-    {reviewMode&&!signingClosed&&<section style={{marginTop:16,padding:12,border:"2px solid #174a78",borderRadius:8}}>
-     <h2 style={{fontSize:18,marginTop:0}}>Final review — signature not yet submitted</h2>
-     <p style={{fontSize:13}}>Navigate through every page above. Confirm that the complete document is correct and that each stamp appears at the intended location. Changes to assigned fields update this preview. Your signature has not been submitted yet.</p>
-     {<div role="status" aria-live="polite" style={{fontSize:13,color:incomplete.length?"#991b1b":"#166534",background:incomplete.length?"#fff1f2":"#f0fdf4",border:"1px solid "+(incomplete.length?"#fda4af":"#86efac"),padding:10,borderRadius:7,margin:"10px 0"}}><strong>Mandatory fields: {completedRequiredCount} / {requiredFields.length} completed</strong>{incomplete.length>0?<><p style={{margin:"6px 0"}}>{incomplete.length} required field(s) remain. Select a field below to jump directly to it. Submit will be rejected until all are completed. You may still revoke this request.</p><ul style={{margin:"4px 0",paddingLeft:20}}>{incomplete.map(field=><li key={field.fieldId}><button type="button" onClick={()=>focusRequiredField(field)} style={{border:0,padding:"3px 0",background:"transparent",color:"#991b1b",textDecoration:"underline",fontWeight:700,cursor:"pointer"}}>{field.placeholder||field.type} — Page {field.page}</button></li>)}</ul></>:<p style={{margin:"6px 0"}}>All mandatory fields are complete. You can proceed when the other signing requirements are satisfied.</p>}</div>}
-     <button type="button" disabled={submitting||!record.canSign||!pageRendered||(!signatureFields.length&&typedSignature.trim().length<2)||!declarations.name.trim()||!consent||Boolean(pageError)} onClick={submit} style={{...buttonStyle,background:"#166534",opacity:(submitting||!record.canSign||!pageRendered||(!signatureFields.length&&typedSignature.trim().length<2)||!declarations.name.trim()||!consent||Boolean(pageError))?0.5:1}}>{submitting?"Submitting…":"Submit"}</button>
-     <button type="button" disabled={revoking||submitting||record.signer?.status!=="Pending"} onClick={revoke} style={{...buttonStyle,background:"#991b1b",marginLeft:8,opacity:(revoking||submitting)?0.5:1}}>{revoking?"Revoking…":"Revoke"}</button>
-    </section>}
+    <label style={{display:"flex",gap:9,alignItems:"flex-start",margin:"18px 0"}}><input type="checkbox" checked={consent} disabled={signingClosed} onChange={e=>setConsent(e.target.checked)}/><span>I consent to apply my electronic signature to this document and the fields assigned to me.</span></label>
+    <section aria-live="polite" style={{marginTop:16,padding:12,border:"1px solid #9ca3af",borderRadius:8}}>
+     <strong>Ready-to-submit requirements</strong>
+     {missingRequirements.length>0?<ul style={{margin:"8px 0",paddingLeft:20}}>{missingRequirements.map((item,index)=><li key={index}>{item}</li>)}</ul>:<p style={{margin:"8px 0"}}>All required fields, signer name and consent are complete.</p>}
+     <button type="button" disabled={!canSubmit} onClick={submit} style={{...buttonStyle,background:"#166534",opacity:canSubmit?1:0.5}}>{submitting?"Submitting…":"Submit"}</button>
+     <button type="button" disabled={revoking||submitting} onClick={revoke} style={{...buttonStyle,background:"#991b1b",marginLeft:8,opacity:(revoking||submitting)?0.5:1}}>{revoking?"Revoking…":"Revoke"}</button>
+    </section>
     {signingClosed&&!revoked&&<div role="status" style={{marginTop:14,padding:12,background:"#dcfce7",borderRadius:8}}><p>This signing action is closed. No further submission is available through this invitation.</p><p>{copySent?"The completed signed copy has been sent to the document owner and signing participants.":"Your signature was recorded. The final signed copy will be distributed after all required signing actions are complete."}</p><button type="button" onClick={leaveSigningSession} style={buttonStyle}>Leave</button></div>}
     {revoked&&<p role="status" style={{marginTop:14}}>The invitation is revoked and cannot be used again.</p>}
    </>}
+  <footer style={{marginTop:24,paddingTop:10,borderTop:"1px solid #d1d5db",fontSize:11,color:"#64748b"}}>IRPA signing view · Build {import.meta.env.VITE_BUILD_STAMP||"local"}</footer>
   </section>
  </main>;
 }
