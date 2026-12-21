@@ -216,7 +216,7 @@ export default function EmailSigningReadOnlyPage({token}){
    const response=await fetch(gateway+"/api/sign/decline",{method:"POST",headers:{"content-type":"application/json","x-signing-token":activeToken},credentials:"omit",cache:"no-store",body:JSON.stringify({token:activeToken,reason:"Signer revoked the email-link signing request before submission."})});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok===false)throw new Error(result.error||"The signing request could not be revoked.");
-   setRevoked(true);setSigningClosed(true);setSuccess("Signing request revoked. No signature was submitted; this invitation can no longer be used.");
+   setRevoked(true);setSigningClosed(true);setSuccess("Signing link revoked. No signature was submitted. Your signer assignment remains pending; contact the document owner to receive a replacement email link.");
   }catch(e){setError(e?.message||"The signing request could not be revoked.");}
   finally{setRevoking(false);}
  }
