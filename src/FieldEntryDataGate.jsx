@@ -263,11 +263,14 @@ export default function FieldEntryDataGate({portal}){
       <div style={{padding:12,borderRadius:10,background:"var(--surface-muted, #f1f5f3)",marginBottom:18}}>
         <strong>Selected portal / sub-portal:</strong> {field.portal}
       </div>
-      <div aria-label="Data category for selected portal" style={{padding:14,border:"1px solid var(--border, #cbd5d1)",borderRadius:10,background:"var(--surface-muted, #f1f5f3)",marginBottom:18}}>
-        <div style={{fontSize:12,fontWeight:750,letterSpacing:.5,textTransform:"uppercase",opacity:.75,marginBottom:5}}>Data category · matched to this portal</div>
-        <strong>{PORTAL_DATA_TYPE_LABELS[dataType]||PORTAL_DATA_TYPE_LABELS.other}</strong>
+      <fieldset aria-label="Data category for selected portal" style={{border:"1px solid var(--border, #cbd5d1)",borderRadius:10,background:"var(--surface-muted, #f1f5f3)",padding:14,margin:"0 0 18px"}}>
+        <legend style={{fontSize:12,fontWeight:750,letterSpacing:.5,textTransform:"uppercase",opacity:.75}}>Data category · matched to this portal</legend>
+        <label style={{display:"flex",alignItems:"flex-start",gap:9,padding:"8px 0",cursor:"default"}}>
+          <input type="radio" name="irpa-data-category" value={dataType} checked={true} onChange={()=>setDataType(dataType)} style={{marginTop:3}}/>
+          <span>{PORTAL_DATA_TYPE_LABELS[dataType]||PORTAL_DATA_TYPE_LABELS.other}</span>
+        </label>
         <div style={{fontSize:13,lineHeight:1.45,marginTop:4}}>This category is selected automatically. The Data Gate will not show unrelated portal categories.</div>
-      </div>
+      </fieldset>
       <fieldset style={{border:0,padding:0,margin:"0 0 16px"}}>
         <legend style={{fontWeight:750,marginBottom:10}}>Choose the data environment (Required)</legend>
         {ENVIRONMENTS.map(([value,label])=><label key={value} style={{display:"flex",alignItems:"flex-start",gap:9,padding:"10px 0",cursor:actualOnly&&value==="TRIAL"?"not-allowed":"pointer",opacity:actualOnly&&value==="TRIAL"?.5:1}}>

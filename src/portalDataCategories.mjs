@@ -1,6 +1,6 @@
 export const PORTAL_DATA_TYPE_LABELS = {
   governance: "Governance and Board records",
-  finance: "Finance and accounting records",
+  finance: "Finance, payments and accounting",
   procurement: "Procurement and supplier records",
   personnel: "Staff and membership records",
   invitations: "Invitation and onboarding records",
