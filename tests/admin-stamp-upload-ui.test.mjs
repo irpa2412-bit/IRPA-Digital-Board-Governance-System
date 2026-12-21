@@ -17,7 +17,7 @@ test("Executive Director stamp upload uses the registered Gateway route and repo
 
 test("successful stamp upload never references an undefined upload variable", () => {
   const start = page.indexOf("async function manageStamp(action)");
-  const end = page.indexOf("\n useEffect(()=>{if(isExecutive)loadStampImage()", start);
+  const end = page.indexOf("\n useEffect(()=>{if(isExecutive&&stampSessionVerified)loadStampImage()", start);
   assert.ok(start >= 0 && end > start, "manageStamp upload handler is present");
   const handler = page.slice(start, end);
   assert.ok(handler.includes("const refreshed=await loadStampImage()"));
