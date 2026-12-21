@@ -1515,6 +1515,9 @@ export default {
         ...(error?.googleMessage ? {googleMessage:error.googleMessage} : {})
       }, Number(error?.status || 0) || (isAuthError ? 401 : 500), corsHeaders(request));
     }
+  },
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runExternalFormReminders(env, (targetEnv, message) => smtpSend(targetEnv, message)));
   }
 };
 
