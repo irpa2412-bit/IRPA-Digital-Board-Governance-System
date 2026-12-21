@@ -230,6 +230,7 @@ export function createDocumentLifecycleRouter(deps) {
     fetch:deps.fetch,
     getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,
     getFirestoreDocument:deps.getFirestoreDocument,
+    getFirestoreDocumentsByField:deps.getFirestoreDocumentsByField,
     firestoreDocumentToPlain:deps.firestoreDocumentToPlain,
     recordLifecycleFailure:deps.recordLifecycleFailure,
     json:deps.json,
