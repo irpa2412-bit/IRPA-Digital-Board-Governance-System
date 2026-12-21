@@ -117,3 +117,5 @@ draft/renew-communication-and-media-portal-20261208
 
 - 2026-12-21: Renewal branch refreshed against main after PR #1478 retired-staging assertion repairs merged. No portal isolation guard, workflow protection, or deployment control was changed.
 - 2026-12-21T21:02:22.416Z — Board Members Portal — RENEW Board Members Portal Owner-authorised 72-hour repair-window renewal for PR #1490's shared readability and collapsed-pane responsive correction; preserve existing scope, required checks, portal authority, data and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1490#issuecomment-7926450181 — expires 2026-12-24T21:02:22.416Z
+
+- 2026-12-21T21:02:37.093Z — Members and Employees Portal — RENEW Members and Employees Portal Owner-authorised 72-hour repair-window renewal for PR #1490's shared readability and collapsed-pane responsive correction; preserve existing scope, required checks, portal authority, data and prohibited-change boundaries. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1490#issuecomment-7926453532 — expires 2026-12-24T21:02:37.093Z
