@@ -1003,6 +1003,9 @@ function signerDeliveryLabel(item={}) {
  }
  async function revokeEmailLink(signerId){
   if(!selected?.gatewayEnvelopeId)return;
+  const signer=(gatewayEmailStatus?.signers||[]).find(item=>item.id===signerId);
+  const recipient=signer?.name||signer?.email||"this signer";
+  if(!window.confirm("Revoke the email signing link for "+recipient+"? The current link and any open signing sessions will stop working immediately. The signer assignment and audit history will remain intact, and you can send a new link afterwards. This does not cancel the document or delete a completed signature. Select OK only if you intend to revoke this link."))return;
   setGatewayEmailStatusBusy(true);
   try{await revokeGatewayEmailInvitation(selected.gatewayEnvelopeId,signerId);const status=await getGatewaySignatureEnvelopeStatus(selected.gatewayEnvelopeId);setGatewayEmailStatus({...status,envelopeId:selected.gatewayEnvelopeId});setMessage("The email signing link has been revoked.");}
   catch(error){setMessage(error.message||"Unable to revoke the email-link invitation.");}
