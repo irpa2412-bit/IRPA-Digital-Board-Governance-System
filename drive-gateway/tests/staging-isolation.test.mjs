@@ -31,16 +31,14 @@ test("Wrangler staging project and application URLs are isolated from production
   assert.match(staging, /IRPA_PRODUCTION_CUTOVER = "false"/);
 });
 
-test("staging workflow enforces the approved Firebase project, app origin, scoped credentials, and dedicated KV namespace", () => {
+test("retired staging Gateway workflow is inert and cannot run deployment or data mutations", () => {
   const workflow = readFileSync(new URL("../../.github/workflows/staging-gateway-e2e.yml", import.meta.url), "utf8");
-  const toml = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
-  const stagingKv = toml.split("[[env.staging.kv_namespaces]]")[1] || "";
-  assert.ok(stagingKv.includes('id = "5ea76010553049a2b98c8493c37fbbc4"'));
-  assert.ok(workflow.includes('test "$PROJECT" = "irpa-dbg-staging-a73ec"'));
-  assert.ok(workflow.includes('test "$APP_URL" = "https://irpa-dbg-staging-a73ec.web.app"'));
-  assert.ok(workflow.includes('test "$id" = "5ea76010553049a2b98c8493c37fbbc4"'));
-  assert.ok(workflow.includes("secrets.STAGING_CLOUDFLARE_API_TOKEN"));
-  assert.ok(workflow.includes("secrets.STAGING_CLOUDFLARE_ACCOUNT_ID"));
-  assert.ok(!workflow.includes("secrets.CLOUDFLARE_API_TOKEN"));
-  assert.ok(!workflow.includes("secrets.CLOUDFLARE_ACCOUNT_ID"));
+  const jobs = workflow.split(/^jobs:\s*$/m)[1] || "";
+  const jobNames = [...jobs.matchAll(/^  ([a-z0-9-]+):\s*$/gm)].map(match => match[1]);
+  const disabledJobs = [...jobs.matchAll(/^  [a-z0-9-]+:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo "Retired staging workflow; no staging action is executed\."\n/gm)];
+  assert.equal(jobNames.length, 9, "all retired staging jobs remain explicitly represented");
+  assert.equal(disabledJobs.length, jobNames.length, "every staging job must remain disabled");
+  assert.match(workflow, /^  workflow_dispatch:/m, "the retired workflow remains discoverable for audit");
+  assert.doesNotMatch(workflow, /secrets\.|wrangler deploy|firebase deploy|rules_api_request|\bcurl\b|uses:/i);
+  assert.match(workflow, /Retired staging workflow; no staging action is executed\./);
 });
