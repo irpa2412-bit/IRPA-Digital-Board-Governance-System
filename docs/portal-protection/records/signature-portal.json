@@ -402,6 +402,14 @@
       "quotedApproval": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope.",
       "authorizationSource": "Owner instruction in ChatGPT conversation on 2026-12-21.",
       "reason": "Renew shared controlled upload category binding across all seven protected portal owners for 72 hours; their portal lock tests remain mandatory."
+    },
+    {
+      "at": "2026-12-21T17:46:25.621Z",
+      "expiresAt": "2026-12-24T17:46:25.621Z",
+      "actor": "irpa2412-bit",
+      "command": "owner-authorised-in-chat",
+      "authorizationSource": "Owner instruction in ChatGPT conversation on 2026-12-21.",
+      "reason": "Extend shared pane viewport/readability repair scope for 72 hours."
     }
   ],
   "repairWindow": {
@@ -609,7 +617,7 @@
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised 72-hour shared controlled-document upload category binding. The upload panel marks itself as Documents so the data gate resolves the correct portal-specific category without a global picker. No portal authority or Firestore rules are changed.",
+    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised 72-hour shared controlled-document upload category binding. The upload panel marks itself as Documents so the data gate resolves the correct portal-specific category without a global picker. No portal authority or Firestore rules are changed. Owner-authorised shared shell repair: horizontal/vertical pane viewport clipping and contrast-safe pane controls.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -627,9 +635,11 @@
       "src/components/FinanceDonorControlCockpit.jsx",
       "src/components/DonorFunderRelations.jsx",
       "src/components/ControlledDocumentUpload.jsx",
-      "tests/field-entry-data-gate-portal-scope.test.mjs"
+      "tests/field-entry-data-gate-portal-scope.test.mjs",
+      "src/styles/portal-readability-standard.css",
+      "tests/browser/helpers/expand-workspace-panes.mjs"
     ],
-    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged. ControlledDocumentUpload explicitly exposes data-irpa-data-category=documents and a regression test proves that FieldEntryDataGate resolves the Documents category from the upload panel.",
+    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged. ControlledDocumentUpload explicitly exposes data-irpa-data-category=documents and a regression test proves that FieldEntryDataGate resolves the Documents category from the upload panel. Shared pane controls remain reachable through nested horizontal and vertical clipping containers and maintain WCAG AA text contrast.",
     "prohibitedChanges": [
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
@@ -640,7 +650,8 @@
       "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
       "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
       "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls.",
-      "Do not alter signing authority, document issue/approval authority, signer identity, Firestore rules, document persistence, retention, audit, SMTP, secrets or Worker bindings."
+      "Do not alter signing authority, document issue/approval authority, signer identity, Firestore rules, document persistence, retention, audit, SMTP, secrets or Worker bindings.",
+      "Do not change signing authority, document issue/approval authority, Firestore rules, persistence, retention, audit, SMTP, secrets or Worker bindings."
     ],
     "lockTests": [
       "tests/signature-field-assignment-setup.test.mjs",
