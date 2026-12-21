@@ -79,7 +79,7 @@ function workflowRecords(target){
 test("feature flag is OFF by default and blocks storage mutation",async()=>{
  const f=fixture();const status=await f.call("/api/document-lifecycle/storage/status",{}, "GET",{env:{}});
  assert.equal(status.body.enabled,false);
- const blocked=await f.call("/api/document-lifecycle/storage/delete",{items:[{documentId:"doc1",fileId:"file1"}],reason:"test"},{}, {env:{}});
+ const blocked=await f.call("/api/document-lifecycle/storage/delete",{items:[{documentId:"doc1",fileId:"file1"}],reason:"test"},"POST",{env:{}});
  assert.equal(blocked.status,404);
  assert.equal(f.calls.length,0);
 });
