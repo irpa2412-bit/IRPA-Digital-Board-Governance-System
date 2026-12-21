@@ -1033,7 +1033,8 @@ export default {
           documentPathwayV2CanaryCount: documentPathwayFlags(env).canaryCount,
           documentPathwayV2Mode: documentPathwayFlags(env).mode,
           documentIssuanceModuleEnabled: env.DOCUMENT_ISSUANCE_MODULE_ENABLED === "true",
-          documentGovernanceEnforced: env.DOCUMENT_GOVERNANCE_ENFORCED === "true"
+          documentGovernanceEnforced: env.DOCUMENT_GOVERNANCE_ENFORCED === "true",
+          externalFormDeliveryEnabled: env.EXTERNAL_FORM_DELIVERY_ENABLED === "true"
         };
         if (env.IRPA_ENVIRONMENT === "staging") {
           health.environment = "staging";
