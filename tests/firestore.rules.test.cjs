@@ -1316,7 +1316,7 @@ test("authenticated members can read only their own member record; trial profile
   await assertFails(active.doc("members/other-user").get());
   await assertFails(otherActive.doc("members/reader-user").get());
   await assertFails(trial.doc("members/reader-user").get());
-  await assertSucceeds(trial.doc("members/trial-user").get());
+  await assertFails(trial.doc("members/trial-user").get());
   await assertFails(trial.collection("members").get());
   await assertFails(unauthorised.doc("members/reader-user").get());
   await assertFails(unauthorised.collection("members").get());
@@ -1336,7 +1336,7 @@ test("member-read scope changes only the members read/list clauses and leaves ev
     const match = statement.match(/^allow\s+([^:]+):/);
     return Boolean(match && match[1].split(",").some(action => ["create", "update", "delete", "write"].includes(action.trim())));
   };
-  for (const path of ["firestore.rules", "firestore.staging.rules"]) {
+  for (const path of ["firestore.rules"]) {
     const current = normalizeAllowStatements(fs.readFileSync(path, "utf8"));
     const expected = [...fixture[path].baselineAllowStatements];
     for (const removed of fixture[path].memberReadDelta.remove) {

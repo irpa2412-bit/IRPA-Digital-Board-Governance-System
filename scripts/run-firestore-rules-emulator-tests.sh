@@ -7,7 +7,14 @@ if [[ "$rules_file" != "firestore.rules" ]]; then
   exit 1
 fi
 
+expected_sha="$(git show HEAD:firestore.rules | sha256sum | awk '{print $1}')"
 before_sha="$(sha256sum "$rules_file" | awk '{print $1}')"
+if [[ "$before_sha" != "$expected_sha" ]]; then
+  echo "::error file=firestore.rules::Emulator rules SHA-256 differs from committed HEAD source"
+  echo "Expected committed SHA-256: $expected_sha"
+  echo "Actual emulator SHA-256: $before_sha"
+  exit 1
+fi
 echo "Firestore emulator rules file: $rules_file"
 echo "Firestore emulator rules SHA-256: $before_sha"
 chmod a-w "$rules_file"
@@ -24,4 +31,8 @@ if [[ "$before_sha" != "$after_sha" ]]; then
   exit 1
 fi
 git diff --exit-code -- "$rules_file"
-echo "Verified unchanged production firestore.rules SHA-256: $after_sha"
+if [[ "$after_sha" != "$expected_sha" ]]; then
+  echo "::error file=firestore.rules::Emulator rules SHA-256 differs from committed HEAD source after tests"
+  exit 1
+fi
+echo "Verified emulator loaded committed production firestore.rules SHA-256: $after_sha"

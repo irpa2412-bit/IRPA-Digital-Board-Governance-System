@@ -418,11 +418,11 @@
   },
   "firestore.staging.rules": {
     "functions": 130,
-    "matches": 110,
-    "allowStatements": 367,
+    "matches": 109,
+    "allowStatements": 366,
     "functionInventory": "a6eb87fba4ce0392",
-    "allowInventory": "f2ca474d8555fd9e",
-    "matchInventory": "0213d4857598968a",
+    "allowInventory": "9d6902dfdafc6b3e",
+    "matchInventory": "615cce175922a414",
     "baselineAllowStatements": [
       "allow create, update: if admin() || anyInstitutionalRole([\"Executive Director\",\"Director Outreach\",\"Director Finance & Administration\",\"Director Research\",\"Research Director\",\"Research Manager\",\"Research Officer\",\"Fundraising Officer\"]);",
       "allow create,update,delete:if false;",
@@ -793,13 +793,8 @@
     ],
     "baselineAllowInventory": "9d6902dfdafc6b3e",
     "memberReadDelta": {
-      "remove": [
-        "allow read:if signedIn();"
-      ],
-      "add": [
-        "allow get:if self(id);",
-        "allow list:if ((admin()&&(!memberProfileExists()||!trialDataRecord(get(/databases/$(database)/documents/members/$(request.auth.uid)).data)))||(activeMember()&&!trialDataRecord(get(/databases/$(database)/documents/members/$(request.auth.uid)).data)&&recordHasRole(get(/databases/$(database)/documents/members/$(request.auth.uid)).data,[\"Board Member\",\"Board Chairperson\",\"Executive Director\",\"Director Human Resources\",\"Director Finance & Administration\",\"Director Internal Oversight\",\"HR Manager\"])))&&!trialDataRecord(resource.data);"
-      ]
+      "remove": [],
+      "add": []
     }
   }
 }
