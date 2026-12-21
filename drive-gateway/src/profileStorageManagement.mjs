@@ -148,7 +148,7 @@ async function activeAuthorityRole(deps,env,uid,expectedRole) {
 async function isActiveDio(deps,env,uid){return activeAuthorityRole(deps,env,uid,"DIO");}
 async function isActiveEd(deps,env,uid){return activeAuthorityRole(deps,env,uid,"ED");}
 
-async function authorizationFor(deps, env, ownerUid, document, fileId, authorizationDocumentId, helpers) {
+async function authorizationFor(deps, env, ownerUid, document, fileId, authorizationDocumentId, helpers, driveToken) {
   const authId = clean(authorizationDocumentId || document.storageDeletionAuthorizationDocumentId);
   const requestId = clean(document.storageDeletionRequestId);
   if (!authId || !requestId) return { ok: false, reason: "ED approval and a DIO-signed authorization document are required." };
@@ -172,6 +172,17 @@ async function authorizationFor(deps, env, ownerUid, document, fileId, authoriza
       !await isActiveEd(deps,env,approval.assigneeUid)) {
     return { ok: false, reason: "The matching ED approval request is missing or does not cover this exact file and reason." };
   }
+  if(!Array.isArray(approval.audit)||!approval.audit.some(event=>event.action==="APPROVED"&&clean(event.actorUid)===clean(approval.assigneeUid))||
+      !await isActiveEd(deps,env,approval.assigneeUid))
+    return { ok: false, reason: "The ED approval is not supported by an active Executive Director audit event." };
+  const currentFile=await driveMeta(deps,env,driveToken,fileId).catch(()=>null);
+  if(!currentFile)return {ok:false,reason:"The approved Drive file is no longer available."};
+  const currentHash=await sha256DriveFile(deps,driveToken,fileId,helpers).catch(()=> "");
+  if(!currentHash||currentHash!==clean(authDoc.storageDeletionTargetSha256)||
+      Number(currentFile.size||0)!==Number(authDoc.storageDeletionTargetSizeBytes||0)||
+      (clean(approval.details?.sha256)&&clean(approval.details.sha256)!==currentHash)||
+      (Number(approval.details?.sizeBytes||0)&&Number(approval.details.sizeBytes)!==Number(currentFile.size||0)))
+    return {ok:false,reason:"The Drive file's size or SHA-256 no longer matches the ED-approved and DIO-signed authorization."};
   const adminToken = await deps.getFirestoreAdminAccessToken(env);
   const firebaseEnvelopeRaw = await deps.getFirestoreDocument(env,"signatureEnvelopes/"+authDoc.signatureEnvelopeId,adminToken);
   const firebaseEnvelope = deps.firestoreDocumentToPlain(firebaseEnvelopeRaw);
@@ -189,7 +200,7 @@ async function authorizationFor(deps, env, ownerUid, document, fileId, authoriza
       !await isActiveDio(deps,env,authDoc.signedByUid)) {
     return { ok: false, reason: "The authorization document is not signed solely by an active Director of Internal Oversight." };
   }
-  return { ok: true, requestId, authorizationDocumentId: authId, authorizationDocument: authDoc };
+  return { ok: true, requestId, authorizationDocumentId: authId, authorizationDocument: authDoc, targetSha256: currentHash, targetSizeBytes: Number(currentFile.size||0) };
 }
 
 async function buildItems(deps, env, identity, helpers, driveToken) {
@@ -257,7 +268,7 @@ async function buildItems(deps, env, identity, helpers, driveToken) {
     item.canDelete=item.canDeleteDirectly;
     item.authorizationReady=false;
     if(!item.blockedReason&&!item.isTrial&&item.storageDeletionAuthorizationDocumentId){
-      const authorization=await authorizationFor(deps,env,clean(identity.uid),doc,item.fileId,item.storageDeletionAuthorizationDocumentId,helpers).catch(()=>({ok:false}));
+      const authorization=await authorizationFor(deps,env,clean(identity.uid),doc,item.fileId,item.storageDeletionAuthorizationDocumentId,helpers,driveToken).catch(()=>({ok:false}));
       item.authorizationReady=authorization.ok===true;
       item.authorizationStatus=item.authorizationReady?"DIO SIGNED":"AWAITING VALID AUTHORIZATION";
       item.canDelete=item.authorizationReady;
@@ -335,8 +346,10 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
       return deps.json({ok:false,error:"A matching ED-approved request is required for this exact document, file and reason."},403,deps.corsHeaders(request));
     const target=await helpers.getPlainDocument(deps,env,claims,documentId);
     if(!target||clean(target.ownerUid)!==clean(approval.requesterUid)||clean(target.uploadedByUid)!==clean(approval.requesterUid)||
-      ![clean(target.fileId),clean(target.workbookFileId)].includes(fileId))
-      return deps.json({ok:false,error:"The target file is not an owner-uploaded file in the approved profile."},403,deps.corsHeaders(request));
+      ![clean(target.fileId),clean(target.workbookFileId)].includes(fileId)||
+      clean(target.storageDeletionRequestId)!==requestId||clean(target.storageDeletionReason)!==reason||
+      clean(target.storageDeletionAuthorizationDocumentId))
+      return deps.json({ok:false,error:"The target file is not an owner-uploaded file linked to this exact approved request, or an authorization document is already attached."},403,deps.corsHeaders(request));
     const targetMeta=await driveMeta(deps,env,driveToken,fileId).catch(()=>null);
     const description=descriptionOf(targetMeta?.description);
     if(!targetMeta||clean(description.ownerUid)!==clean(target.ownerUid)||clean(description.documentId)!==clean(target.documentId))
@@ -345,6 +358,11 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
     const targetItem=overview.items.find(item=>item.documentId===documentId&&item.fileId===fileId);
     if(!targetItem||targetItem.blockedReason||targetItem.isTrial)
       return deps.json({ok:false,error:targetItem?.blockedReason||"TRIAL records do not require ED authorization."},409,deps.corsHeaders(request));
+    if(Number(approval.details?.sizeBytes||0)&&Number(approval.details.sizeBytes)!==targetItem.sizeBytes)
+      return deps.json({ok:false,error:"The Drive file size changed after the ED approval request."},409,deps.corsHeaders(request));
+    const targetHash=await sha256DriveFile(deps,driveToken,fileId,helpers).catch(()=> "");
+    if(!targetHash||(clean(approval.details?.sha256)&&clean(approval.details.sha256)!==targetHash))
+      return deps.json({ok:false,error:"The Drive file SHA-256 does not match the ED-approved request."},409,deps.corsHeaders(request));
     const authorizationDocumentId="LIFE-STORAGE-AUTH-"+crypto.randomUUID().replace(/-/g,"").slice(0,20);
     const reference="IRPA-STORAGE-AUTH-"+new Date().getUTCFullYear()+"-"+authorizationDocumentId.slice(-8).toUpperCase();
     const hash=await helpers.sha256(bytes);
@@ -366,13 +384,14 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
       accessPolicy:"CONTROLLED",authorizedUids:[target.ownerUid],authorizedRoles:["Director of Internal Oversight"],
       status:"WORKING",issuanceStatus:"ISSUED",signatureStatus:"PENDING",signatureAssurance:null,
       recordOrigin:"PRODUCTION",createdAt:now,uploadedAt:now,storageDeletionRequestId:requestId,
-      storageDeletionTargetDocumentId:documentId,storageDeletionTargetFileId:fileId,storageDeletionReason:reason
+      storageDeletionTargetDocumentId:documentId,storageDeletionTargetFileId:fileId,storageDeletionTargetSha256:targetHash,storageDeletionTargetSizeBytes:targetItem.sizeBytes,storageDeletionReason:reason
     };
     await helpers.commitDocumentAndAudit(deps,env,claims,authorizationDocumentId,record,"PROFILE_STORAGE_AUTHORIZATION_UPLOADED",
       {requestId,targetDocumentId:documentId,targetFileId:fileId,authorizationDocumentId,sizeBytes:bytes.length,sha256:hash},{createOnly:true});
     await helpers.commitDocumentAndAudit(deps,env,claims,documentId,{
       storageDeletionRequestId:requestId,storageDeletionAuthorizationDocumentId:authorizationDocumentId,
-      storageDeletionReason:reason,storageDeletionAuthorizationStatus:"AWAITING_DIO_SIGNATURE",updatedAt:now
+      storageDeletionReason:reason,storageDeletionAuthorizationStatus:"AWAITING_DIO_SIGNATURE",
+      storageDeletionTargetSha256:targetHash,storageDeletionTargetSizeBytes:targetItem.sizeBytes,updatedAt:now
     },"PROFILE_STORAGE_AUTHORIZATION_LINKED",{requestId,authorizationDocumentId,fileId});
     return deps.json({ok:true,authorizationDocumentId,reference,fileId:uploaded.id,status:"AWAITING_DIO_SIGNATURE"},201,deps.corsHeaders(request));
   }
@@ -404,7 +423,7 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
       }
       let authorization=null;
       if(!item.isTrial){
-        authorization=await authorizationFor(deps,env,identity.uid,doc,fileId,selection.authorizationDocumentId,helpers);
+        authorization=await authorizationFor(deps,env,identity.uid,doc,fileId,selection.authorizationDocumentId,helpers,driveToken);
         if(!authorization.ok){blocked.push({documentId,fileId,reason:authorization.reason});continue;}
       }
       validated.push({item,doc,authorization});
