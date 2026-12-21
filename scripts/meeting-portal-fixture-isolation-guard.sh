@@ -660,8 +660,38 @@ const financeApprovalPathwayIntegration =
   financeApprovalPathwayRequired.every(path => changed.includes(path)) &&
   changed.length === financeApprovalPathwayIntegrationPaths.size &&
   changed.every(path => financeApprovalPathwayIntegrationPaths.has(path));
+// Owner-approved Signature Portal personal-copy deletion is a paired shared-file integration.
+// Accept only the complete two-portal renewal + Gateway/UI/test bundle; any extra or missing
+// path remains subject to the ordinary Meeting Portal isolation rejection.
+const ownerPortalPersonalCopyDeletionPaths = new Set([
+  "docs/portal-protection/records/meeting-portal.json",
+  "docs/portal-protection/records/signature-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/signature-portal.json",
+  "drive-gateway/src/index.js",
+  "drive-gateway/tests/fixtures/dispatcher-route-table-baseline.json",
+  "drive-gateway/tests/signature-owner-portal-delete.test.mjs",
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+  "src/firebase/signaturePlatform.js",
+  "src/pages/SignaturePlatform.jsx",
+  "tests/meeting-isolation-guard.test.mjs",
+]);
+const ownerPortalPersonalCopyDeletionIntegration =
+  changed.includes("drive-gateway/src/index.js") &&
+  changed.includes("src/firebase/signaturePlatform.js") &&
+  changed.includes("src/pages/SignaturePlatform.jsx") &&
+  changed.includes("drive-gateway/tests/signature-owner-portal-delete.test.mjs") &&
+  changed.includes("drive-gateway/tests/fixtures/dispatcher-route-table-baseline.json") &&
+  changed.includes("docs/portal-protection/records/meeting-portal.json") &&
+  changed.includes("docs/portal-protection/windows/meeting-portal.json") &&
+  changed.includes("docs/portal-protection/records/signature-portal.json") &&
+  changed.includes("docs/portal-protection/windows/signature-portal.json") &&
+  changed.includes("scripts/meeting-portal-fixture-isolation-guard.sh") &&
+  changed.includes("tests/meeting-isolation-guard.test.mjs") &&
+  changed.length === ownerPortalPersonalCopyDeletionPaths.size &&
+  changed.every(path => ownerPortalPersonalCopyDeletionPaths.has(path));
 const unexpected = changed.filter(path =>
-  !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
+  !allowed.has(path) && !(ownerPortalPersonalCopyDeletionIntegration && ownerPortalPersonalCopyDeletionPaths.has(path)) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
   !(communicationMediaArchiveIntegration && communicationMediaArchivePaths.has(path)) &&
   !(path === "drive-gateway/tests/esign-storage-multipart.test.mjs" && signatureGatewayIntegration) &&
