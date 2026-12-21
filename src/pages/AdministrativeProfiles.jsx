@@ -9,7 +9,7 @@ import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{getAccessAuthoritySession}from"../firebase/data";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
 import StaffFormWorkflowSettings from "./StaffFormWorkflowSettings";
-import CompletedDocumentStampingPanel from "../components/CompletedDocumentStampingPanel.jsx";
+import CompletedDocumentStampingPanel from "./adminProfile/CompletedDocumentStampingPanel.jsx";
 import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/personnelArchiveStorage";
 import{runPersonnelArchiveStage}from"./personnelArchiveTimeout.mjs";
 import{DEFAULT_STAMP_INK,recolorStampPixels}from"../../shared/stampInk.mjs";
