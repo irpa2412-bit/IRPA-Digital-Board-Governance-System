@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const admin=fs.readFileSync(new URL("../src/pages/AdministrativeProfiles.jsx",import.meta.url),"utf8");
-const selector=fs.readFileSync(new URL("../src/components/CompletedDocumentStampingPanel.jsx",import.meta.url),"utf8");
-const workspace=fs.readFileSync(new URL("../src/components/ElectronicStampWorkspace.jsx",import.meta.url),"utf8");
+const selector=fs.readFileSync(new URL("../src/pages/adminProfile/CompletedDocumentStampingPanel.jsx",import.meta.url),"utf8");
+const workspace=fs.readFileSync(new URL("../src/pages/adminProfile/ElectronicStampWorkspace.jsx",import.meta.url),"utf8");
 
 test("Administrative Profile exposes completed-document stamp pathway only in the selected Executive Director session",()=>{
   assert.match(admin,/CompletedDocumentStampingPanel/);
