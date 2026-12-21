@@ -222,8 +222,8 @@ const externalFormsRouter = createExternalFormsRouter({
     const boundary = "irpa-external-signed-" + crypto.randomUUID();
     const metadata = { name: "IRPA-EXTERNAL-SIGNED-" + record.documentId + ".pdf", mimeType: "application/pdf", parents };
     const pdfBytes = Uint8Array.from(atob(record.signedPdfBase64), char => char.charCodeAt(0));
-    const prefix = new TextEncoder().encode("--" + boundary + "\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n" + JSON.stringify(metadata) + "\\r\\n--" + boundary + "\\r\\nContent-Type: application/pdf\\r\\n\\r\\n");
-    const suffix = new TextEncoder().encode("\\r\\n--" + boundary + "--");
+    const prefix = new TextEncoder().encode("--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(metadata) + "\r\n--" + boundary + "\r\nContent-Type: application/pdf\r\n\r\n");
+    const suffix = new TextEncoder().encode("\r\n--" + boundary + "--");
     const body = new Uint8Array(prefix.length + pdfBytes.length + suffix.length);
     body.set(prefix); body.set(pdfBytes, prefix.length); body.set(suffix, prefix.length + pdfBytes.length);
     const uploaded = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink", {
