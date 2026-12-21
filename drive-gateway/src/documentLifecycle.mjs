@@ -678,6 +678,7 @@ export function createDocumentLifecycleRouter(deps) {
     }
 
     if(pathname==="/api/document-lifecycle/profile-hide"&&method==="POST"){
+      return deps.json({ok:false,error:"Profile removal is suspended while document recovery and selection safeguards are investigated. No archive file or document record was changed.",code:"DOCUMENT_PROFILE_REMOVAL_SUSPENDED"},423,deps.corsHeaders(request));
       const data=await request.json();const documentId=cleanId(data.documentId);
       if(!documentId)return deps.json({ok:false,error:"Document ID is required."},400,deps.corsHeaders(request));
       const document=await getPlainDocument(deps,env,claims,documentId);
