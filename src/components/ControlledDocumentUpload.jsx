@@ -6,12 +6,15 @@ import { readWorkflowContext, withWorkflowLinks } from "../firebase/workflowLink
 import { uploadControlledDocumentRouted, buildDocumentArchiveDestination, registerControlledDocumentRecord } from "../firebase/signatureStorage";
 import { validateControlledDocumentUpload } from "./controlledDocumentUploadValidation.mjs";
 import { describeUploadFailure } from "./uploadRuntimeDiagnostics.mjs";
+import { getExternalFormDeliveryStatus, createExternalFormDelivery } from "../firebase/documentLifecycle";
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 const DOCUMENT_TYPES = ["Governance", "Administrative", "Finance", "Procurement", "Administrator", "Research Archive"];
 const ARCHIVE_CATEGORIES = { Governance: "Governance Documents", Administrative: "Administrative Documents", Finance: "Finance Documents", Procurement: "Procurement Documents", Administrator: "Administrator Documents", "Research Archive": "Research Documents" };
 const DOCUMENT_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.rtf,.txt,.csv,.tsv,.md,.html,.epub,.json,.xml,.jpg,.jpeg,.png,.webp,.svg";
 const MIME_BY_EXTENSION = { pdf:"application/pdf", doc:"application/msword", docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document", xls:"application/vnd.ms-excel", xlsx:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ppt:"application/vnd.ms-powerpoint", pptx:"application/vnd.openxmlformats-officedocument.presentationml.presentation", odt:"application/vnd.oasis.opendocument.text", ods:"application/vnd.oasis.opendocument.spreadsheet", odp:"application/vnd.oasis.opendocument.presentation", rtf:"application/rtf", txt:"text/plain", csv:"text/csv", tsv:"text/tab-separated-values", md:"text/markdown", html:"text/html", epub:"application/epub+zip", json:"application/json", xml:"application/xml", jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", webp:"image/webp", svg:"image/svg+xml" };
+const EXTERNAL_TYPES_BY_CATEGORY = { Governance:["MOU","AGREEMENT","DECLARATION","CONSULTANT_DECLARATION","PARTNER_DECLARATION"], Administrative:["MOU","AGREEMENT","DECLARATION","CONSULTANT_DECLARATION","PARTNER_DECLARATION"], Procurement:["SUPPLIER_ACKNOWLEDGEMENT"], Finance:["DONOR_ACKNOWLEDGEMENT"] };
+const EXTERNAL_DELIVERY_PURPOSES = new Set(["Documents Portal","Procurement — Controlled Document Upload","Finance & Administration — Controlled Document Upload"]);
 
 function persistedOrigin(payload) { try { const environment=String(window.sessionStorage.getItem("irpaDataEnvironment")||"TRIAL").toUpperCase(); const authority=String(window.sessionStorage.getItem("irpaActiveAccessAuthority")||"").toUpperCase(); const verified=window.sessionStorage.getItem("irpaActualDataAccessVerified")==="true"; return environment!=="ACTUAL"||(authority==="ADMINISTRATOR"&&!verified)?"TRIAL":String(payload?.recordOrigin||"PRODUCTION"); } catch { return "TRIAL"; } }
 
@@ -37,7 +40,29 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
   const [error, setError] = useState("");
   const [uploadReport, setUploadReport] = useState(null);
   const [pendingDocument, setPendingDocument] = useState(null);
+  const [externalDeliveryEnabled, setExternalDeliveryEnabled] = useState(false);
+  const [completionMode, setCompletionMode] = useState("internal");
+  const [externalFormType, setExternalFormType] = useState("");
+  const [externalAssigneeName, setExternalAssigneeName] = useState("");
+  const [externalAssigneeEmail, setExternalAssigneeEmail] = useState("");
+  const [externalDeliveryNote, setExternalDeliveryNote] = useState("");
+  const [externalClosingDate, setExternalClosingDate] = useState(() => new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
+  const [externalDeliveryResult, setExternalDeliveryResult] = useState(null);
+  const [externalDeliveryRetry, setExternalDeliveryRetry] = useState(null);
+  const [externalDeliveryError, setExternalDeliveryError] = useState("");
+  const [externalDeliveryBusy, setExternalDeliveryBusy] = useState(false);
   const fileInputRef = useRef(null);
+  const externalDeliveryPurpose = EXTERNAL_DELIVERY_PURPOSES.has(purpose);
+  const activeAuthority = (() => { try { return String(window.sessionStorage.getItem("irpaActiveAccessAuthority") || "").trim().toUpperCase(); } catch { return ""; } })();
+  const externalTypeOptions = EXTERNAL_TYPES_BY_CATEGORY[documentType] || [];
+  const canRequestExternalSignature = externalDeliveryEnabled && externalDeliveryPurpose && externalTypeOptions.length > 0 && activeAuthority !== "BOARD SECRETARY";
+
+  useEffect(() => {
+    if (!externalDeliveryPurpose) return undefined;
+    let active = true;
+    getExternalFormDeliveryStatus().then(enabled => { if (active) setExternalDeliveryEnabled(enabled); }).catch(() => { if (active) setExternalDeliveryEnabled(false); });
+    return () => { active = false; };
+  }, [externalDeliveryPurpose]);
 
   useEffect(() => {
     let cancelled = false;
