@@ -33,7 +33,7 @@ The visible Documents Portal / associated department workflow must account for t
 |---|---:|---|---|
 | P0 | #1485 | Personal-copy-only recovery | Merged to main at `243f43a004871c8a27c3e0088adca5818e878d3a`. Verify Gateway deployment of that commit before enabling the live recovery action. |
 | P0 | #1486 | ED completed-document stamp pathway + Signature Pathway Self-Test resource-safety repair | Open. Add ED-only selector and visual stamp placement on the verified completed original; complete sequential/paged/cancellable self-test repair. Required checks pending. |
-| P0 | #1480 | Documents Portal storage manager / delete safeguards | Open. Must be current with main and pass deletion, authenticated browser, document lifecycle, and Gateway regression tests before merge. |
+| P0 | #1480 | Documents Portal storage manager / delete safeguards | Merged at `a3144db0d250411e242aba450056d64e80bf2537`; production deployment still needs exact-commit confirmation before relying on the safeguards. |
 | P0 | #1451 | Cash Receipt lifecycle emulator tests | Open. Fix the failed Firestore-emulator and authenticated-browser checks; this is a release gate for Cash Receipt. |
 | P0 | #1471 | Document approval routing / Finance loan declarations | Open. Fix the failing browser, Gateway, readability and document regression checks; retain approved authority routing. |
 | P0 | #1467 | External form delivery + INVOICE display alias | Open. Fix all failing build, Gateway, finance-security, browser and integrity checks; validate the Durable Object binding/configuration in non-production before production. |
