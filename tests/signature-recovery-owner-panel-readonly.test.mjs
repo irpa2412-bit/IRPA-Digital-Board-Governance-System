@@ -88,7 +88,7 @@ test("authentication diagnostics preserve the four required stable error codes a
 });
 
 
-test("completed recovery plan exposes an owner-only My Documents copy action through the existing distribution retry route",()=>{
+test("completed recovery plan exposes an owner-only My Documents copy action through the personal-copy-only route",()=>{
  assert.match(source,/\/api\/envelopes\/"\+encodeURIComponent\(envelopeId\)\+"\/distribution\/retry/);
  assert.match(source,/button:"Recover to My Documents"/);
  assert.match(source,/onClick=\{recoverToMyDocuments\}/);
