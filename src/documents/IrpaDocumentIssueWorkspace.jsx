@@ -108,7 +108,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   const timer=window.setInterval(refreshAuthority,250);
   return()=>{active=false;window.clearInterval(timer)};
  },[]);
- const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key,spec])=>key!=="DOCUMENT_REGISTER"&&(!portal||(spec.destinationPortal||spec.portal)===portal)),[portal]);
+ const entries=useMemo(()=>Object.entries(IRPA_DOCUMENT_TYPES).filter(([key,spec])=>key!=="DOCUMENT_REGISTER"&&key!=="DONOR_INVOICE"&&(!portal||(spec.destinationPortal||spec.portal)===portal)),[portal]);
  const isExecutiveDirector=activeAuthority==="Executive Director";
  const isCashReceiptIssuer=IRPA_CASH_RECEIPT_ISSUER_ROLES.includes(activeAuthority);
  const isCashReceiptReconciler=IRPA_CASH_RECEIPT_RECONCILER_ROLES.includes(activeAuthority);
@@ -152,7 +152,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [pendingExternalAuthorisations,setPendingExternalAuthorisations]=useState([]);
  const [externalDeliveryBusy,setExternalDeliveryBusy]=useState(false);
  const externalDeliveryTypes=new Set(["REQUEST_FOR_QUOTATION","PURCHASE_ORDER","GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE","INVOICE","DONOR_INVOICE","DONOR_INVOICE_FUND_REQUEST","PAYMENT_VOUCHER","CASH_RECEIPT","DONOR_FINANCIAL_REPORT","MOU","AGREEMENT","DECLARATION"]);
- const canRequestExternalSignature=externalDeliveryEnabled&&externalDeliveryTypes.has(type);
+ const canRequestExternalSignature=externalDeliveryEnabled&&externalDeliveryTypes.has(type)&&activeAuthority!=="Board Secretary";
  useEffect(()=>{
   if(!moduleEnabled||!environmentDeclared)return;
   let active=true;
