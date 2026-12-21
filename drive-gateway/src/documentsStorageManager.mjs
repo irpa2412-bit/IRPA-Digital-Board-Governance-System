@@ -15,8 +15,8 @@ const isTrial=record=>{
   return origin==="TRIAL"||origin==="TEST"||record?.trialData===true||record?.isTrial===true||clean(record?.environment).toUpperCase()==="TRIAL"||Boolean(record?.testRunId);
 };
 const meetingLinked=record=>Boolean(
-  record?.meetingId||record?.meetingRecordId||record?.sourceMeetingId||record?.meetingReference||
-  /meeting|proceedings|attendance|minutes/i.test([record?.documentType,record?.recordType,record?.archiveCategory,record?.title].filter(Boolean).join(" "))
+  record?.meetingId||record?.meetingRecordId||record?.sourceMeetingId||record?.meetingReference||record?.meetingDate||record?.proceedingsDate||record?.meetingFinalDate||
+  /meeting|proceedings|attendance|minutes|board resolution|meeting resolution|voting record/i.test([record?.documentType,record?.recordType,record?.archiveCategory,record?.title].filter(Boolean).join(" "))
 );
 const financeOrApprovalLinked=record=>{
   const refs=["approvalRequestId","authorizationRequestId","authorisationRequestId","approvalId","workflowActionId","workflowId","financeRecordId","financeRecordReference","financeTransactionId","paymentVoucherId","invoiceId","cashReceiptId","procurementRequestId","purchaseOrderId","evidenceDocumentId","relatedDocumentId","linkedDocumentId","sourceFinanceRecordId","donorInvoiceId","bankReconciliationId"];
