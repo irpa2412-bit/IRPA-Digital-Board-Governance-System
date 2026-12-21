@@ -38,6 +38,14 @@ export class ExternalFormDeliveryDurableObject {
           if (input.expectedVersion !== current.version) throw Object.assign(new Error("Delivery changed; reload and retry."), { status: 409 });
           const next = input.record;
           if (!next || next.id !== id || next.version !== current.version + 1) throw Object.assign(new Error("Invalid delivery update."), { status: 400 });
+          const priorEvents = current.auditEvents || [];
+          const nextEvents = next.auditEvents || [];
+          if (nextEvents.length !== priorEvents.length + 1 ||
+              JSON.stringify(nextEvents.slice(0, priorEvents.length)) !== JSON.stringify(priorEvents) ||
+              nextEvents.at(-1)?.sequence !== priorEvents.length + 1 ||
+              nextEvents.at(-1)?.previousHash !== (priorEvents.at(-1)?.hash || "GENESIS")) {
+            throw Object.assign(new Error("Audit history must be append-only and hash-linked."), { status: 409 });
+          }
           await tx.put(DELIVERY_PREFIX + id, next);
           for (const event of next.auditEvents || []) {
             if (event.sequence > (current.auditEvents || []).length) await tx.put(AUDIT_PREFIX + id + ":" + event.sequence, event);
