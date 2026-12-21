@@ -2246,10 +2246,12 @@ async function deleteOwnerPortalEnvelopeCopyRoute(request, env) {
       getFirestoreDocument(env,"signatureEnvelopes/" + envelopeId,token),
       getFirestoreDocument(env,"envelopes/" + envelopeId,token)
     ]);
+    const existingRecords = [signatureRaw,legacyRaw].filter(record=>record?.fields);
+    if (!existingRecords.length) return json({ok:false,error:"Signing envelope not found."},404,corsHeaders(request));
+    const ownerRecords = existingRecords.map(record=>firestoreDocumentToPlain(record)||{});
+    if (ownerRecords.some(record=>String(record.ownerUid || record.senderUid || "") !== uid)) return json({ok:false,error:"Only the original owner may remove this item from their personal portal."},403,corsHeaders(request));
     const raw = signatureRaw?.fields ? signatureRaw : legacyRaw;
-    if (!raw?.fields) return json({ok:false,error:"Signing envelope not found."},404,corsHeaders(request));
     const envelope = firestoreDocumentToPlain(raw) || {};
-    if (String(envelope.ownerUid || envelope.senderUid || "") !== uid) return json({ok:false,error:"Only the original owner may remove this item from their personal portal."},403,corsHeaders(request));
     if (envelope.ownerPortalDeleted === true) return json({ok:true,deleted:true,alreadyDeleted:true,envelopeId,authoritativeDocumentRetained:true,workflowRetained:true,auditTrailRetained:true},200,corsHeaders(request));
     step = "Atomically hide owner portal item and record immutable audit event";
     const now = new Date().toISOString();
