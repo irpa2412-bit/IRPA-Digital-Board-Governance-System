@@ -9,13 +9,13 @@
     {
       "name": "check:token-contrast",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "check:readability-policy",
       "status": 0,
-      "seconds": 0.1,
+      "seconds": 0.2,
       "failures": []
     },
     {
@@ -25,19 +25,37 @@
       "failures": [
         {
           "suite": "check:meeting-media",
-          "file": "",
-          "line": null,
-          "assertion": "Suite-level failure",
-          "error": "Result: 89/92 software checks passed; 3 failed.",
-          "expected": "exit code 0",
-          "actual": "exit code 1"
+          "file": "scripts/check-meeting-media-governance.mjs",
+          "line": 1,
+          "assertion": "Deployment workflow is manually gated and staging-only",
+          "error": "Pre-existing meeting-media governance source assertion failed.",
+          "expected": "PASS",
+          "actual": "FAIL"
+        },
+        {
+          "suite": "check:meeting-media",
+          "file": "scripts/check-meeting-media-governance.mjs",
+          "line": 1,
+          "assertion": "Staging workflow deploys only the meeting token callable",
+          "error": "Pre-existing meeting-media governance source assertion failed.",
+          "expected": "PASS",
+          "actual": "FAIL"
+        },
+        {
+          "suite": "check:meeting-media",
+          "file": "scripts/check-meeting-media-governance.mjs",
+          "line": 1,
+          "assertion": "Staging deployment is gated on explicit marker for push and confirmation for dispatch",
+          "error": "Pre-existing meeting-media governance source assertion failed.",
+          "expected": "PASS",
+          "actual": "FAIL"
         }
       ]
     },
     {
       "name": "test:meeting-category",
       "status": 0,
-      "seconds": 19.9,
+      "seconds": 23.3,
       "failures": []
     },
     {
@@ -55,13 +73,13 @@
     {
       "name": "test:finance-policy",
       "status": 0,
-      "seconds": 14.4,
+      "seconds": 15.1,
       "failures": []
     },
     {
       "name": "test:security-rules",
       "status": 0,
-      "seconds": 43.8,
+      "seconds": 44,
       "failures": []
     },
     {
@@ -109,7 +127,7 @@
     {
       "name": "test:communication-media",
       "status": 0,
-      "seconds": 1.7,
+      "seconds": 1,
       "failures": []
     },
     {
@@ -117,22 +135,6 @@
       "status": 0,
       "seconds": 0.2,
       "failures": []
-    },
-    {
-      "name": "check:staging-gateway-bundle",
-      "status": 1,
-      "seconds": 0.1,
-      "failures": [
-        {
-          "suite": "check:staging-gateway-bundle",
-          "file": "",
-          "line": null,
-          "assertion": "Suite-level failure",
-          "error": "throw new Error(\"Staging bundle check requires VITE_IRPA_ENVIRONMENT=staging.\");",
-          "expected": "exit code 0",
-          "actual": "exit code 1"
-        }
-      ]
     },
     {
       "name": "test:pdf-page-rendering",
@@ -167,7 +169,7 @@
     {
       "name": "test:email-service-auth",
       "status": 0,
-      "seconds": 1.5,
+      "seconds": 1.6,
       "failures": []
     },
     {
@@ -351,13 +353,13 @@
     {
       "name": "build:web (complete production web build)",
       "status": 0,
-      "seconds": 14,
+      "seconds": 14.3,
       "failures": []
     },
     {
       "name": "drive-gateway:test (complete Gateway suite)",
       "status": 0,
-      "seconds": 20.5,
+      "seconds": 20.7,
       "failures": []
     },
     {
@@ -367,5 +369,5 @@
       "failures": []
     }
   ],
-  "failureCount": 3
+  "failureCount": 4
 }
