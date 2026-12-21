@@ -333,7 +333,7 @@ test("owner-first portal signing survives both direct envelope creation and draf
   assert.match(portal,/Owner Sign in Portal & Release Signers/);
   assert.match(portal,/if\(ownerSigningEnabled\)\{[\s\S]*?startSignatureWorkflow\(env\)[\s\S]*?window\.location\.assign\("\/\?gatewayToken="/);
   assert.match(portal,/Save & Open Owner Signature Portal/);
-  assert.match(portal,/window\.location\.assign\("\/\?gatewayToken="\+encodeURIComponent\(started\.ownerSigningToken\)\)/);
+  assert.ok(portal.includes('window.location.assign("/?gatewayToken="+encodeURIComponent(updated.ownerSigningToken))'));
   const app=fs.readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
   assert.match(app,/const emailSigningToken=params\.get\("emailSignToken"\);if\(emailSigningToken\)return <EmailSigningReadOnlyPage token=\{emailSigningToken\}\/>/);
   assert.match(app,/const\[gatewaySigningToken,setGatewaySigningToken\]=useState\(\(\)=>\{const token=params\.get\("gatewayToken"\)/);
