@@ -41,7 +41,7 @@ test("Tier 2 INVOICE waits for ED authorisation and is not openable before send"
  const created=await x.call("/external-forms/deliveries",{method:"POST",body:{documentId:"doc-001",documentType:"INVOICE",assigneeName:"External Signer",assigneeEmail:"signer@example.org"}});
  assert.equal(created.status,201);assert.equal(created.body.delivery.status,"Pending authorisation");assert.equal(created.body.requiresAuthorisation,true);assert.equal(x.sent.length,0);
  const url=new URL(created.body.shareUrl);
- const premature=await x.call(url.pathname);
+ const premature=await x.call(url.pathname.replace("/sign/","/open/"));
  assert.equal(premature.status,403);
  const denied=await x.call("/external-forms/deliveries/"+created.body.delivery.id+"/authorise",{method:"POST",uid:"initiator-1"});
  assert.equal(denied.status,403);
