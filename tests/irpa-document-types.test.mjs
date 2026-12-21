@@ -6,9 +6,11 @@ import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRP
 test("fourteen document types have valid type-specific codes and portal assignments",()=>{
  assert.equal(Object.keys(IRPA_DOCUMENT_TYPES).length,14);
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.code,"INV");
- assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.label,"Grant Funding Invoice");
+ assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.label,"INVOICE");
  assert.deepEqual(IRPA_DOCUMENT_TYPES.INVOICE.fields,["date","funder","funderAddress","grantReference","fundingAgreementDate","project","fundingPeriod","fundingMilestone","amount","currency","paymentDueDate"]);
  assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE.code,"INV");
+ assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE.label,"INVOICE");
+ assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE_FUND_REQUEST?.label,undefined);
  assert.notEqual(IRPA_DOCUMENT_TYPES.INVOICE,IRPA_DOCUMENT_TYPES.DONOR_INVOICE);
  for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){assert.ok(spec.label);assert.ok(spec.fields.length);assert.ok(spec.portal);assert.equal(documentPortalFor(type),spec.portal);}
 });
