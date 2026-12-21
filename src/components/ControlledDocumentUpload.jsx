@@ -71,7 +71,17 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
   }, [externalDeliveryPurpose]);
 
   useEffect(() => {
-    if (showExternalTracker) refreshExternalDeliveryTracker();
+    if (!showExternalTracker) return;
+    let active = true;
+    (async () => {
+      try { const result = await listExternalFormDeliveries(); if (active) setExternalDeliveries(result.deliveries || []); }
+      catch (error) { if (active) setExternalDeliveryError(error?.message || "Unable to refresh external signature deliveries."); }
+      if (active && activeAuthority === "EXECUTIVE DIRECTOR") {
+        try { const result = await listPendingExternalFormAuthorisations(); if (active) setPendingExternalAuthorisations(result.deliveries || []); }
+        catch (error) { if (active) setExternalDeliveryError(error?.message || "Unable to refresh pending external authorisations."); }
+      } else if (active) setPendingExternalAuthorisations([]);
+    })();
+    return () => { active = false; };
   }, [showExternalTracker, activeAuthority]);
 
   useEffect(() => {
@@ -191,8 +201,10 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
     try {
       const result = await createExternalFormDelivery({ documentId, ...details });
       setExternalDeliveryResult(result.delivery || null);
+      setExternalShareUrl(result.shareUrl || "");
       setExternalDeliveryRetry(null);
       setExternalDeliveryError("");
+      await refreshExternalDeliveryTracker();
       return result;
     } catch (error) {
       setExternalDeliveryRetry({ documentId, ...details });
@@ -586,6 +598,12 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
           )}
         </div>
       </form>
+      {showExternalTracker && <div className="panel" style={{marginTop:18}}>
+        <div className="panel-header"><div><span className="eyebrow">EXTERNAL SIGNATURE TRACKER</span><h3>External Form Deliveries</h3><p className="panel-description">Track sent, opened, signed, expired and revoked external forms. Internal completion records remain unchanged.</p></div><button type="button" className="secondary-button" onClick={refreshExternalDeliveryTracker} disabled={externalDeliveryBusy}>Refresh</button></div>
+        {externalShareUrl && <div className="success-message action-feedback" role="status">Secure signer link: <a href={externalShareUrl} target="_blank" rel="noreferrer">Open external form</a></div>}
+        {canAuthoriseExternalDelivery && <div style={{marginBottom:16}}><strong>Pending Executive Director authorisation</strong><div className="table-wrapper"><table><thead><tr><th>Document</th><th>External signer</th><th>Closing date</th><th>Action</th></tr></thead><tbody>{pendingExternalAuthorisations.map(item=><tr key={item.id}><td>{item.documentReference || item.documentId} · {item.documentTypeLabel || item.documentType}</td><td>{item.assigneeName}<div className="table-subtext">{item.assigneeEmail}</div></td><td>{item.closingDate}</td><td><button type="button" onClick={()=>authoriseExternalDelivery(item.id)} disabled={externalDeliveryBusy}>Authorise & Send</button></td></tr>)}{!pendingExternalAuthorisations.length && <tr><td colSpan="4">No external deliveries are awaiting authorisation.</td></tr>}</tbody></table></div></div>}
+        <div className="table-wrapper"><table><thead><tr><th>Document</th><th>External signer</th><th>Status</th><th>Closing date</th><th>Actions</th></tr></thead><tbody>{externalDeliveries.map(item=><tr key={item.id}><td>{item.documentReference || item.documentId}<div className="table-subtext">{item.documentTypeLabel || item.documentType}</div></td><td>{item.assigneeName}<div className="table-subtext">{item.assigneeEmail}</div></td><td>{item.status}</td><td>{item.closingDate}</td><td><div className="member-actions">{["Sent","Opened"].includes(item.status) && <button type="button" className="secondary-button" onClick={()=>resendExternalDelivery(item.id)} disabled={externalDeliveryBusy}>Resend</button>}{!["Signed","Expired","Revoked"].includes(item.status) && <button type="button" className="secondary-button" onClick={()=>revokeExternalDelivery(item.id)} disabled={externalDeliveryBusy}>Revoke</button>}</div></td></tr>)}{!externalDeliveries.length && <tr><td colSpan="5">No external form deliveries have been created by this profile.</td></tr>}</tbody></table></div>
+      </div>}
     </section>
   );
 }
