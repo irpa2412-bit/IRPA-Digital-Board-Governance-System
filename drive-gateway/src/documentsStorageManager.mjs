@@ -98,7 +98,7 @@ export function createDocumentsStorageManagerRouter(deps){
   const json=(request,body,status=200)=>deps.json(body,status,deps.corsHeaders(request));
   const featureEnabled=env=>String(env?.DOCUMENTS_STORAGE_MANAGER_ENABLED||"").toLowerCase()==="true";
   async function driveMetadata(env,token,fileId){
-    return deps.driveFetch(env,token,"/drive/v3/files/"+encodeURIComponent(fileId)+"?fields=id,name,mimeType,size,createdTime,modifiedTime,trashed,description");
+    return deps.driveFetch(env,token,"/drive/v3/files/"+encodeURIComponent(fileId)+"?supportsAllDrives=true&fields=id,name,mimeType,size,createdTime,modifiedTime,trashed,description");
   }
   async function listItems(env,identity,documents){
     const token=await deps.getDriveAccessToken(env),items=[];
