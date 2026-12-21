@@ -59,7 +59,7 @@ test("signer opens, draws, submits once, receives signed PDF and audit page, and
  const open=await x.call("/external-forms/open/"+parts[3]+"/"+parts[4]);assert.equal(open.status,200);assert.equal(open.body.delivery.documentType,"INVOICE");
  const page=await x.call("/external-forms/sign/"+parts[3]+"/"+parts[4]);assert.equal(page.status,200);assert.match(page.body,/canvas/);assert.match(page.body,/Undo/);assert.match(page.body,/Clear/);assert.match(page.body,/viewport/);
  const submit=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",body:{fullName:"External Signer",declarationAccepted:true,signatureDataUrl:png}});
- assert.equal(submit.status,200);assert.equal(submit.body.status,"Signed");assert.equal(x.archived.length,1);assert.equal(x.notified.length,1);
+ assert.equal(submit.status,200);assert.equal(submit.body.status,"Signed");assert.equal(x.archived.length,1);assert.equal(x.notified.length,1);const stored=[...x.binding.values.entries()].find(([key])=>key.startsWith("delivery:"))?.[1];assert.equal(stored.signedPdfFileId,"signed-drive-file");assert.equal(Object.hasOwn(stored,"signedPdfBase64"),false,"large PDF bytes must remain in Drive, not the Durable Object record");
  const download=await x.call(submit.body.downloadUrl.replace("https://gateway.test",""),{headers:{}});
  assert.equal(download.status,200);assert.equal(download.response.headers.get("content-type"),"application/pdf");
  const bytes=new Uint8Array(await download.response.arrayBuffer());assert.equal(new TextDecoder().decode(bytes.slice(0,5)),"%PDF-");const signedPdf=await PDFDocument.load(bytes);assert.equal(signedPdf.getPageCount(),3,"source page plus signature and audit pages");
