@@ -41,11 +41,8 @@ export default function DocumentsStorageManager({onBack}){
   });
   setError("");
  }
- function selectAllVerified(){
-  setSelected(Object.fromEntries(items.filter(item=>item.provider==="drive"&&item.verified&&!item.alreadyDeleted).map(item=>[item.key,{documentId:item.documentId,fileId:item.fileId}])));
- }
  async function prepareDeletion(){
-  if(!selectedItems.length)return setError("Select at least one verified Drive file.");
+  if(selectedItems.length!==1)return setError("Select exactly one verified Drive file. Bulk deletion is disabled.");
   if(!reason.trim())return setError("Enter the reason for disposal.");
   setBusy(true);setError("");setMessage("");
   try{
@@ -55,7 +52,7 @@ export default function DocumentsStorageManager({onBack}){
   finally{setBusy(false);}
  }
  async function confirmDeletion(){
-  if(!preview?.eligible?.length)return;
+  if(selectedItems.length!==1||preview?.eligible?.length!==1||preview.eligible[0].documentId!==selectedItems[0].documentId||preview.eligible[0].fileId!==selectedItems[0].fileId){setError("The selected document no longer matches the reviewed deletion. Cancel and review the single document again.");return;}
   setBusy(true);setError("");setMessage("");
   try{
    const result=await deleteDocumentsStorageItems({items:preview.eligible,reason});
@@ -82,7 +79,7 @@ export default function DocumentsStorageManager({onBack}){
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
   <div className="panel-header" style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap"}}>
    <div><h3>My stored documents</h3><small>Only files whose registered owner is your authenticated profile are shown.</small></div>
-   <div className="form-actions"><button type="button" className="secondary-button" onClick={selectAllVerified}>Select verified Drive files</button><button type="button" className="secondary-button" onClick={load} disabled={busy}>Refresh</button></div>
+   <div className="form-actions"><button type="button" className="secondary-button" onClick={load} disabled={busy}>Refresh</button></div>
   </div>
   <div className="table-wrapper" style={{overflowX:"auto"}}>
    <table><thead><tr><th>Select</th><th>Document</th><th>Size</th><th>Date</th><th>Type</th><th>Status</th><th>Storage / eligibility</th></tr></thead>
@@ -108,15 +105,15 @@ export default function DocumentsStorageManager({onBack}){
   <section style={{marginTop:20,borderTop:"1px solid var(--border)",paddingTop:16}}>
    <h3>Disposal request</h3>
    <div className="form-grid"><div className="form-field form-field-wide"><label>Reason for disposal</label><textarea rows="3" value={reason} onChange={event=>setReason(event.target.value)} placeholder="Explain why these files should be permanently removed." /></div></div>
-   <div className="form-actions"><button type="button" onClick={prepareDeletion} disabled={busy||!selectedItems.length||!reason.trim()}>{busy?"Checking…":"Review selected deletion"}</button><small>{selectedItems.length} selected · {formatBytes(selectedItems.reduce((sum,item)=>sum+Number(items.find(row=>row.documentId===item.documentId&&row.fileId===item.fileId)?.size||0),0))}</small></div>
+   <div className="form-actions"><button type="button" onClick={prepareDeletion} disabled={busy||selectedItems.length!==1||!reason.trim()}>{busy?"Checking…":"Review selected deletion"}</button><small>{selectedItems.length} selected · {formatBytes(selectedItems.reduce((sum,item)=>sum+Number(items.find(row=>row.documentId===item.documentId&&row.fileId===item.fileId)?.size||0),0))}</small></div>
   </section>
   {modalOpen&&preview&&<div role="presentation" style={{position:"fixed",inset:0,zIndex:1000,background:"rgba(0,0,0,.65)",display:"grid",placeItems:"center",padding:16}}>
    <section role="dialog" aria-modal="true" aria-labelledby="storage-delete-title" className="panel" style={{width:"min(640px,100%)",maxHeight:"85vh",overflowY:"auto",boxShadow:"0 20px 60px rgba(0,0,0,.35)"}}>
     <h2 id="storage-delete-title">Confirm permanent deletion</h2>
-    <p><strong>{preview.count} file(s)</strong> selected for permanent deletion, releasing up to <strong>{formatBytes(preview.totalBytes)}</strong>.</p>
+    <p>Only this explicitly selected file will be affected:</p><p><strong>{preview.eligible?.[0]?.title||"Selected document"}</strong><br/><small>Document ID: {preview.eligible?.[0]?.documentId} · Drive file ID: {preview.eligible?.[0]?.fileId}</small></p><p><strong>{preview.count} file</strong> selected · <strong>{formatBytes(preview.totalBytes)}</strong>.</p>
     <p style={{fontWeight:800}}>This cannot be undone. The Worker will use Google Drive files.delete and verify that each file is absent from Drive, including Trash, before tombstoning its metadata.</p>
     {preview.blocked?.length>0&&<div className="error-message"><strong>{preview.blocked.length} blocked item(s)</strong><ul>{preview.blocked.map((item,index)=><li key={index}>{item.selection?.documentId||"Document"}: {item.reason}</li>)}</ul></div>}
-    <div className="form-actions"><button type="button" className="secondary-button" onClick={()=>setModalOpen(false)} disabled={busy}>Cancel</button><button type="button" onClick={confirmDeletion} disabled={busy||!preview.eligible?.length}>{busy?"Deleting…":"Permanently delete eligible files"}</button></div>
+    <div className="form-actions"><button type="button" className="secondary-button" onClick={()=>setModalOpen(false)} disabled={busy}>Cancel</button><button type="button" onClick={confirmDeletion} disabled={busy||selectedItems.length!==1||preview.eligible?.length!==1||preview.eligible[0].documentId!==selectedItems[0]?.documentId||preview.eligible[0].fileId!==selectedItems[0]?.fileId}>{busy?"Deleting…":"Permanently delete this selected file"}</button></div>
    </section>
   </div>}
  </section>;
