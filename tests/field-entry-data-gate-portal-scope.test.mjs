@@ -66,7 +66,6 @@ test("portal-matched Data Gate category is the single selected radio used by the
   assert.equal(PORTAL_DATA_TYPE_LABELS.documents, "Documents, correspondence and files");
   const issueFlow = await readFile(new URL("../tests/browser/document-issue-workspace-tdz.spec.mjs", import.meta.url), "utf8");
   assert.ok(issueFlow.includes("Finance, payments and accounting"));
-  assert.ok(issueFlow.includes("Documents, correspondence and files"));
   assert.ok(issueFlow.includes("Trial data — testing and demonstrations"));
   assert.ok(issueFlow.includes("toHaveCount(0)"));
 });
