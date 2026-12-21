@@ -27,7 +27,10 @@ function fixture({documents=null,deleteStatus=204,trashAfterDelete=false,mediaBy
    if(method==="DELETE"){
     calls.push({method,fileId});
     if(deleteStatus>=300)return{ok:false,status:deleteStatus};
-    deleted.add(fileId);return{ok:true,status:deleteStatus};
+    deleted.add(fileId);
+    if(quota.usage!==undefined)quota.usage=String(Math.max(0,Number(quota.usage)-100));
+    if(quota.usageInDrive!==undefined)quota.usageInDrive=String(Math.max(0,Number(quota.usageInDrive)-100));
+    return{ok:true,status:deleteStatus};
    }
    if(String(url).includes("alt=media")){
     const content=media[fileId]||bytesFor("identical test bytes");
@@ -185,10 +188,12 @@ test("same-size duplicate cleanup verifies SHA-256, keeps one copy and permanent
  assert.equal(audit.details.verifiedAbsentFromDriveAndTrash,true);
 });
 
-test("same-size files with different SHA-256 content are not treated as duplicates",async()=>{
+test("same-size files with different SHA-256 content are provisional candidates, not duplicates",async()=>{
  const first={...oldDocument({documentId:"doc1",recordOrigin:"TRIAL",fileId:"file1"})};
- const second={...oldDocument({documentId:"doc2",recordOrigin:"TRIAL",fileId:"file2"})};
+ const second={...oldDocument({documentId:"doc2",recordOrigin:"TRIAL",fileId:"file2",sha256:"b".repeat(64)})};
  const f=fixture({documents:{doc1:first,doc2:second},mediaByFile:{file1:bytesFor("first bytes"),file2:bytesFor("different bytes")}});
+ const listed=await f.call("/api/document-lifecycle/storage/list",{});
+ assert.ok(listed.body.duplicateGroups.some(group=>group.matchType==="SIZE"&&group.verified===false));
  const result=await f.call("/api/document-lifecycle/storage/preview-delete",{items:[{documentId:"doc1",fileId:"file1",keepDocumentId:"doc2",keepFileId:"file2"}],reason:"Remove suspected duplicate"});
  assert.equal(result.body.count,0);
  assert.match(result.body.blocked[0].reason,/hashes differ/);
@@ -200,6 +205,25 @@ test("Drive quota meter returns used and total values",async()=>{
  assert.equal(result.body.driveQuota.used,4096);
  assert.equal(result.body.driveQuota.total,8192);
  assert.equal(result.body.items.length,1);
+});
+
+test("emergency Firestore and R2 references are listed but are not Drive-deletable",async()=>{
+ const doc={documentId:"doc1",ownerUid:"owner",recordOrigin:"TRIAL",title:"Emergency-backed report",documentType:"Administrative",storageReference:{provider:"firestore-emergency",uri:"firestore-emergency://em1"},storageUri:"firestore-emergency://em1",storageProvider:"r2",primaryStorageId:"r2-object-1",fileSize:2048};
+ const f=fixture({documents:{doc1:doc}});
+ const result=await f.call("/api/document-lifecycle/storage/list",{});
+ assert.ok(result.body.items.some(item=>item.provider==="firestore-emergency"));
+ assert.ok(result.body.items.some(item=>item.provider==="r2"));
+ assert.ok(result.body.items.every(item=>!item.fileId));
+});
+
+test("Drive quota meter reflects storage released after permanent deletion",async()=>{
+ const f=fixture({quota:{usage:"500",limit:"5000",usageInDrive:"450"}});
+ const before=await f.call("/api/document-lifecycle/storage/list",{});
+ assert.equal(before.body.driveQuota.used,500);
+ await f.call("/api/document-lifecycle/storage/delete",{items:[{documentId:"doc1",fileId:"file1"}],reason:"Remove test record"});
+ const after=await f.call("/api/document-lifecycle/storage/list",{});
+ assert.equal(after.body.driveQuota.used,400);
+ assert.equal(after.body.driveQuota.total,5000);
 });
 
 test("files.delete is verified absent from Drive and Trash before metadata tombstone",async()=>{
