@@ -84,16 +84,24 @@ export function createFreshSigningSession({ envelopeId, signerId }) {
   };
 }
 
+function hasPendingSequentialPredecessor(envelope, signer) {
+  return (envelope?.signingMode || "Sequential") === "Sequential" &&
+    (Array.isArray(envelope?.signers) ? envelope.signers : []).some(item =>
+      Number(item?.order) < Number(signer?.order) && item?.status !== "Signed"
+    );
+}
+
 export function canResendEmailSigningLink(envelope, signer) {
-  return Boolean(envelope && signer && signer.status !== "Signed" && !CLOSED_ENVELOPES.has(String(envelope.status || "")));
+  return Boolean(envelope && signer && signer.status !== "Signed" &&
+    !CLOSED_ENVELOPES.has(String(envelope.status || "")) &&
+    !hasPendingSequentialPredecessor(envelope, signer));
 }
 
 export function assertCanResendEmailSigningLink(envelope, signer) {
   if (!envelope || !signer) throw new HttpError(404, "Signer assignment not found.");
-  if (!canResendEmailSigningLink(envelope, signer)) {
-    if (signer.status === "Signed") throw new HttpError(409, "A signer who has completed signing cannot receive another link.");
-    throw new HttpError(409, "A completed or cancelled signing envelope cannot send another link.");
-  }
+  if (signer.status === "Signed") throw new HttpError(409, "A signer who has completed signing cannot receive another link.");
+  if (hasPendingSequentialPredecessor(envelope, signer)) throw new HttpError(409, "This signer is not yet at the current signing position. Later signers cannot be emailed early.");
+  if (CLOSED_ENVELOPES.has(String(envelope.status || ""))) throw new HttpError(409, "A completed or cancelled signing envelope cannot send another link.");
 }
 
 export function reserveEmailSigningResend(signer, attemptId, now = new Date()) {
