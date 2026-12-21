@@ -395,8 +395,8 @@
   padding: 10px 15px;
   border: 1px solid #0d462c;
   border-radius: 8px;
-  background: #155b3b !important;
-  background-color: #155b3b !important;
+  background: #0b3f29 !important;
+  background-color: #0b3f29 !important;
   background-image: none !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;
@@ -408,8 +408,8 @@
   text-align: center;
 }
 #root .app-shell :is(.content-area, .dashboard-content-area) button.irpa-workspace-pane-collapse-toggle:hover {
-  background: #0f4a30 !important;
-  background-color: #0f4a30 !important;
+  background: #07351f !important;
+  background-color: #07351f !important;
   background-image: none !important;
   color: #ffffff !important;
   -webkit-text-fill-color: #ffffff !important;

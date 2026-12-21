@@ -609,3 +609,46 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
   assert.match(guard, /path\.startsWith\("src\/pages\/Meetings"\)/);
   assert.match(guard, /path\.startsWith\("drive-gateway\/src\/meeting"\)/);
 });
+
+guardTest("controlled document upload Documents-category binding requires exact seven-owner repair scope", () => {
+  assert.match(guard, /const controlledUploadCategoryRepair =/);
+  assert.match(guard, /controlledUploadCategoryRequired\.every\(path => changed\.includes\(path\)\)/);
+  assert.match(guard, /controlledUploadCategoryRepair && controlledUploadCategoryPaths\.has\(path\)/);
+  assert.match(guard, /!controlledUploadCategoryRepair/);
+  for (const path of [
+    "src/components/ControlledDocumentUpload.jsx",
+    "tests/field-entry-data-gate-portal-scope.test.mjs",
+    "src/App.jsx",
+    "src/styles/portal-readability-standard.css",
+    "tests/browser/helpers/expand-workspace-panes.mjs"
+  ]) assert.ok(guard.includes(`"${path}"`), `missing controlled upload category path: ${path}`);
+  assert.match(guard, /src\/App\.jsx/);
+  assert.match(guard, /src\/styles\/portal-readability-standard\.css/);
+  assert.match(guard, /tests\/browser\/helpers\/expand-workspace-panes\.mjs/);
+  for (const slug of [
+    "board-members-portal",
+    "communication-and-media-portal",
+    "grants-intelligence-and-funding-opportunities-portal",
+    "invitation-portal",
+    "meeting-portal",
+    "members-and-employees-portal",
+    "signature-portal"
+  ]) {
+    assert.ok(guard.includes(`docs/portal-protection/records/${slug}.json`));
+    assert.ok(guard.includes(`docs/portal-protection/windows/${slug}.json`));
+  }
+});
+guardTest("shared pane controls scroll on both axes and retain contrast-safe surfaces", () => {
+  const helper = fs.readFileSync(new URL("./browser/helpers/expand-workspace-panes.mjs", import.meta.url), "utf8");
+  const app = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const styles = fs.readFileSync(new URL("../src/styles/portal-readability-standard.css", import.meta.url), "utf8");
+  assert.match(helper, /overflowX/);
+  assert.match(helper, /scrollWidth > ancestor\.clientWidth/);
+  assert.match(helper, /scrollLeft/);
+  assert.match(helper, /window\.innerWidth/);
+  assert.match(app, /button\.style\.setProperty\("background", background, "important"\)/);
+  assert.match(app, /const background = collapsed \? "#ffffff" : "#0b3f29"/);
+  assert.match(styles, /button\.irpa-workspace-pane-collapse-toggle/);
+  assert.match(styles, /background: #0b3f29 !important/);
+});
+

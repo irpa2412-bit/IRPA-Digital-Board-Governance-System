@@ -135,23 +135,45 @@ export async function expandAllWorkspacePanes(page) {
       let ancestor = element.parentElement;
       while (ancestor) {
         const style = window.getComputedStyle(ancestor);
-        if (/(auto|scroll|overlay)/.test(style.overflowY)
-          && ancestor.scrollHeight > ancestor.clientHeight + 1) {
-          scrollableAncestors.push(ancestor);
-        }
+        const clipsY = /(auto|scroll|overlay|hidden|clip)/.test(style.overflowY)
+          && ancestor.scrollHeight > ancestor.clientHeight + 1;
+        const clipsX = /(auto|scroll|overlay|hidden|clip)/.test(style.overflowX)
+          && ancestor.scrollWidth > ancestor.clientWidth + 1;
+        if (clipsX || clipsY) scrollableAncestors.push(ancestor);
         ancestor = ancestor.parentElement;
       }
-      scrollableAncestors.reverse().forEach((container) => {
+
+      // Reveal the actual control through every clipping ancestor, including
+      // horizontal scroll containers used by mobile/tablet portal workspaces.
+      // Ancestors are visited nearest-first so the final outer scroll preserves
+      // the target's position inside each already-revealed inner container.
+      scrollableAncestors.forEach((container) => {
         const targetRect = element.getBoundingClientRect();
         const containerRect = container.getBoundingClientRect();
-        if (targetRect.top < containerRect.top) {
-          container.scrollTop -= containerRect.top - targetRect.top;
-        } else if (targetRect.bottom > containerRect.bottom) {
-          container.scrollTop += targetRect.bottom - containerRect.bottom;
-        }
+        const insetX = Math.min(8, Math.max(2, containerRect.width / 40));
+        const insetY = Math.min(8, Math.max(2, containerRect.height / 40));
+        const left = containerRect.left + insetX;
+        const right = containerRect.right - insetX;
+        const top = containerRect.top + insetY;
+        const bottom = containerRect.bottom - insetY;
+
+        if (targetRect.left < left) container.scrollLeft -= left - targetRect.left;
+        else if (targetRect.right > right) container.scrollLeft += targetRect.right - right;
+        if (targetRect.top < top) container.scrollTop -= top - targetRect.top;
+        else if (targetRect.bottom > bottom) container.scrollTop += targetRect.bottom - bottom;
       });
-      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+
+      element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+      const finalRect = element.getBoundingClientRect();
+      let left = 0;
+      let top = 0;
+      if (finalRect.left < 0) left = finalRect.left - 12;
+      else if (finalRect.right > window.innerWidth) left = finalRect.right - window.innerWidth + 12;
+      if (finalRect.top < 0) top = finalRect.top - 12;
+      else if (finalRect.bottom > window.innerHeight) top = finalRect.bottom - window.innerHeight + 12;
+      if (left || top) window.scrollBy({ left, top, behavior: "instant" });
     });
+    await toggle.scrollIntoViewIfNeeded();
     await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");

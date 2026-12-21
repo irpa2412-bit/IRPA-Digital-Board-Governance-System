@@ -1,7 +1,18 @@
 import React,{useCallback,useEffect,useRef,useState}from"react";
 import{getActualDataAccessStatus}from"./firebase/systemControl";
-import{PORTAL_DATA_TYPE_LABELS,portalDataCategoryFor}from"./portalDataCategories.mjs";
 
+const DATA_TYPES=[
+  ["governance","Governance, meetings and resolutions"],
+  ["finance","Finance, payments and accounting"],
+  ["procurement","Procurement, quotations and contracts"],
+  ["personnel","Members, employees and personnel"],
+  ["invitations","Invitation workflow and activation testing (sends a real email)"],
+  ["signatures","Signatures, approvals and audit records"],
+  ["system","System settings and security configuration"],
+  ["documents","Documents, correspondence and files"],
+  ["operations","Field operations, projects and assets"],
+  ["other","Other / not listed"]
+];
 const ENVIRONMENTS=[["TRIAL","Trial data — testing and demonstrations"],["ACTUAL","Actual data — official institutional records"]];
 const ACTUAL_ONLY_TYPES=new Set(["system"]);
 const ACTUAL_ONLY_PORTAL_HINT=/auditor|security|system settings/i;
@@ -118,10 +129,9 @@ export default function FieldEntryDataGate({portal}){
         &&window.sessionStorage.getItem("irpaDataEnvironmentTarget")===name;
     }catch{return false}
   },[]);
-  const openGate=useCallback((name,attempt,categoryOverride)=>{
+  const openGate=useCallback((name,attempt)=>{
     pending.current=attempt||null;
-    const category=Object.prototype.hasOwnProperty.call(PORTAL_DATA_TYPE_LABELS,categoryOverride)?categoryOverride:portalDataCategoryFor(name);
-    setStorageError("");setDataType(category);setEnvironment("");setConfirmed(false);
+    setStorageError("");setDataType("");setEnvironment("");setConfirmed(false);
     openRef.current=true;
     setField({portal:name});
   },[]);
@@ -182,8 +192,7 @@ export default function FieldEntryDataGate({portal}){
       if(isVerified(name))return false;
       event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();
       if(kind==="field"&&typeof el.blur==="function")el.blur();
-      const categoryOverride=String(el.closest("[data-irpa-data-category]")?.getAttribute("data-irpa-data-category")||"");
-      openGate(name,{el,kind,key:event.type==="keydown"?event.key:null,inputType:event.inputType||"",data:event.data??null,selectionStart:Number.isInteger(el.selectionStart)?el.selectionStart:null,selectionEnd:Number.isInteger(el.selectionEnd)?el.selectionEnd:null},categoryOverride);
+      openGate(name,{el,kind,key:event.type==="keydown"?event.key:null,inputType:event.inputType||"",data:event.data??null,selectionStart:Number.isInteger(el.selectionStart)?el.selectionStart:null,selectionEnd:Number.isInteger(el.selectionEnd)?el.selectionEnd:null});
       return true;
     };
     const onMouseDown=e=>{const el=e.target&&e.target.closest?e.target.closest("select"):null;if(el&&isEntryField(el))attempt(e,el,"field")};
@@ -261,26 +270,27 @@ export default function FieldEntryDataGate({portal}){
     <section style={{width:"min(100%,680px)",maxHeight:"92vh",overflowY:"auto",background:"var(--surface, #fff)",color:"var(--text, #14231f)",border:"1px solid var(--border, #cbd5d1)",borderRadius:18,padding:24,boxShadow:"0 24px 80px rgba(0,0,0,.35)"}}>
       <div style={{fontSize:12,fontWeight:800,letterSpacing:1.4,textTransform:"uppercase",opacity:.75}}>IRPA · Data Control</div>
       <h2 id="irpa-field-gate-title" style={{margin:"8px 0 6px",fontSize:25}}>Confirm this portal’s data environment</h2>
-      <p style={{margin:"0 0 16px",lineHeight:1.5}}>You are about to enter data in the selected portal. Its data category is matched automatically. Confirm whether you are using trial or official institutional data. This declaration applies only to this portal.</p>
+      <p style={{margin:"0 0 16px",lineHeight:1.5}}>You are about to enter data. Confirm this portal’s data environment once to continue. It then stays closed throughout this portal for the current browser session, and opens again only when you first try to enter data in a different portal or sub-portal. Each different portal or sub-portal is verified separately.</p>
       <div style={{padding:12,borderRadius:10,background:"var(--surface-muted, #f1f5f3)",marginBottom:18}}>
         <strong>Selected portal / sub-portal:</strong> {field.portal}
       </div>
-      <fieldset aria-label="Data category for selected portal" style={{border:"1px solid var(--border, #cbd5d1)",borderRadius:10,background:"var(--surface-muted, #f1f5f3)",padding:14,margin:"0 0 18px"}}>
-        <legend style={{fontSize:12,fontWeight:750,letterSpacing:.5,textTransform:"uppercase",opacity:.75}}>Data category · matched to this portal</legend>
-        <label style={{display:"flex",alignItems:"flex-start",gap:9,padding:"8px 0",cursor:"default"}}>
-          <input type="radio" name="irpa-data-category" value={dataType} checked={true} onChange={()=>setDataType(dataType)} style={{marginTop:3}}/>
-          <span>{PORTAL_DATA_TYPE_LABELS[dataType]||PORTAL_DATA_TYPE_LABELS.other}</span>
-        </label>
-        <div style={{fontSize:13,lineHeight:1.45,marginTop:4}}>This category is selected automatically. The Data Gate will not show unrelated portal categories.</div>
+      <fieldset style={{border:0,padding:0,margin:"0 0 18px"}}>
+        <legend style={{fontWeight:750,marginBottom:10}}>1. What type of data will this portal handle? (Required)</legend>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(220px,1fr))",gap:8}}>
+          {DATA_TYPES.map(([value,label])=><label key={value} style={{display:"flex",alignItems:"flex-start",gap:9,padding:11,border:"1px solid var(--border, #cbd5d1)",borderRadius:9,cursor:"pointer"}}>
+            <input type="radio" name="irpa-data-type" value={value} checked={dataType===value} onChange={()=>{setDataType(value);if(ACTUAL_ONLY_TYPES.has(value)||portalRequiresActual(field.portal)){setEnvironment("ACTUAL");setConfirmed(false)}else if(environment==="ACTUAL"){setConfirmed(false)}}} style={{marginTop:3}}/>
+            <span>{label}</span>
+          </label>)}
+        </div>
       </fieldset>
       <fieldset style={{border:0,padding:0,margin:"0 0 16px"}}>
-        <legend style={{fontWeight:750,marginBottom:10}}>Choose the data environment (Required)</legend>
+        <legend style={{fontWeight:750,marginBottom:10}}>2. Select the data environment (Required)</legend>
         {ENVIRONMENTS.map(([value,label])=><label key={value} style={{display:"flex",alignItems:"flex-start",gap:9,padding:"10px 0",cursor:actualOnly&&value==="TRIAL"?"not-allowed":"pointer",opacity:actualOnly&&value==="TRIAL"?.5:1}}>
           <input type="radio" name="irpa-data-environment" value={value} disabled={(actualOnly&&value==="TRIAL")||(value==="ACTUAL"&&!actualOnly&&(!actualDataAccessOpen||actualDataAccessLoading))} checked={environment===value} onChange={()=>{setEnvironment(value);setConfirmed(false)}} style={{marginTop:3}}/>
           <span>{label}{actualOnly&&value==="TRIAL"?" — unavailable for protected system-security records":""}</span>
         </label>)}
       </fieldset>
-      {actualOnly&&<p style={{padding:12,borderRadius:9,background:"var(--surface-muted, #f1f5f3)",lineHeight:1.45}}>This portal handles protected system, identity or audit information. ACTUAL data is required, and trial mode is disabled for this workspace.</p>}
+      {actualOnly&&<p style={{padding:12,borderRadius:9,background:"var(--surface-muted, #f1f5f3)",lineHeight:1.45}}>The Signature Portal and other operational portals can use TRIAL mode for testing. Identity, signer identity, auditor and system-security records remain protected by their specific authorization rules.</p>}
       {!actualOnly&&!actualDataAccessOpen&&<p role="status" style={{padding:12,borderRadius:9,background:"var(--surface-muted, #f1f5f3)",lineHeight:1.45}}><strong>ACTUAL-DATA ENTRY IS CLOSED.</strong> Trial entry remains available. The IRPA Administrator may open actual-data entry only after final system tests have passed.</p>}
       {!actualOnly&&actualDataAccessLoading&&<p role="status">Checking administrator-controlled actual-data access…</p>}
       {environment==="ACTUAL"&&<label style={{display:"flex",alignItems:"flex-start",gap:10,padding:12,border:"1px solid #b7791f",borderRadius:9,marginBottom:16}}>
