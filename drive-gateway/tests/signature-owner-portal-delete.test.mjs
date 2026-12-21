@@ -48,16 +48,10 @@ test("owner portal tombstones hide the item only from its owner, not other parti
   assert.match(viewRoute, /filterSignatureEnvelopeForCaller\(envelope,\{authenticatedUid:actorUid,isAdmin\}\)/);
 });
 
-test("owner UI exposes deletion on owned signing transactions and document tracking cards", () => {
-  assert.match(client, /export async function deleteMyOwnedSignatureEnvelope\(envelopeId\)/);
-  assert.match(client, /\/api\/signature-workflow\/delete-owner-copy/);
-  assert.match(page, /deleteMyOwnedSignatureEnvelope\(e\.id\)/);
-  assert.match(page, /envelopes\.filter\(e=>e\.ownerUid===auth\.currentUser\?\.uid\|\|e\.senderUid===auth\.currentUser\?\.uid/);
-  assert.match(page, /deleteMyOwnedSignatureEnvelope\(envelope\.id\)/);
-  assert.match(page, /personalCopies\.find\(copy=>copy\.envelopeId===e\.id/);
-  assert.match(page, /deleteMySignedDocumentCopy\(completedCopy\.id\)/);
-  assert.match(page, /Delete My Copy/);
-  assert.match(page, /The IRPA source document, workflow, invitations, other participants/);
+test("owner-facing deletion controls remain suspended pending recovery-safe selection", () => {
+  assert.match(client, /export async function deleteMyOwnedSignatureEnvelope\\(envelopeId\\)/);
+  assert.match(client, /\\/api\\/signature-workflow\\/delete-owner-copy/);
+  assert.doesNotMatch(page, /deleteMyOwnedSignatureEnvelope|deleteMySignedDocumentCopy|Delete My Copy/);
 });
 
 test("completed personal-copy deletion retains an immutable audit event with the tombstone", () => {
@@ -76,8 +70,8 @@ test("completed personal-copy deletion retains an immutable audit event with the
   assert.match(fn, /otherParticipantsUnaffected:true/);
 });
 
-test("completed personal My Documents copy deletion remains a separate operation", () => {
-  assert.match(page, /deleteMySignedDocumentCopy\(d\.id\)/);
-  assert.match(client, /\/api\/signature\/distribution\/delete-copy/);
-  assert.match(worker, /async function deleteMySignatureCopy\(request, env\)/);
+test("completed personal My Documents deletion backend remains separate while owner UI controls are suspended", () => {
+  assert.doesNotMatch(page, /deleteMySignedDocumentCopy|Delete My Copy/);
+  assert.match(client, /\\/api\\/signature\\/distribution\\/delete-copy/);
+  assert.match(worker, /async function deleteMySignatureCopy\\(request, env\\)/);
 });
