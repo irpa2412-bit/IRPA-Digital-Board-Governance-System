@@ -292,7 +292,12 @@ export async function getSignatureEnvelope(envelopeId){
 }
 export async function getSignatureEnvelopes(){
   const body=await fetchServerFilteredSignatureEnvelopes("/api/signature-workflow/list");
-  return (Array.isArray(body.envelopes)?body.envelopes:[]).filter(matchesSignatureEnvironment).map(envelope=>({...envelope,fields:(envelope.fields||[]).map(field=>signatureFieldToPercent(field,{warn:(event,details)=>console.warn(event,details)}))})).sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
+  const currentUid=String(user()?.uid||"");
+  return (Array.isArray(body.envelopes)?body.envelopes:[])
+    .filter(matchesSignatureEnvironment)
+    .filter(envelope=>!(String(envelope.ownerUid||envelope.senderUid||"")===currentUid&&envelope.ownerPortalDeleted===true))
+    .map(envelope=>({...envelope,fields:(envelope.fields||[]).map(field=>signatureFieldToPercent(field,{warn:(event,details)=>console.warn(event,details)}))}))
+    .sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
 }
 export async function deleteMyOwnedSignatureEnvelope(envelopeId){
   const u=user();
