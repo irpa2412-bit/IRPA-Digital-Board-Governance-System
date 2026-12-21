@@ -204,3 +204,24 @@ test("expired recipient links are marked Expired and reminder kill switch perfor
   assert.deepEqual(await runExternalFormReminders(disabledEnv, async () => {}), { checked: 0, sent: 0 });
   assert.equal(storageReads, 0);
 });
+
+test("three-day reminder sends a newly tracked link once and rotates the recipient token", async () => {
+  const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE");
+  const createdResponse = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "grn-reminder", documentType: "GOODS_SERVICES_RECEIVED_NOTE",
+    assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  const created = await createdResponse.json();
+  const originalHash = f.records.get(created.delivery.id).tokenHash;
+  const closing = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+  f.records.set(created.delivery.id, { ...f.records.get(created.delivery.id), closingDate: closing });
+  const { runExternalFormReminders } = await import("../src/externalForms/index.mjs");
+  f.env.EXTERNAL_FORM_REMINDERS_ENABLED = "true";
+  const first = await runExternalFormReminders(f.env, async (_env, message) => { f.messages.push(message); });
+  assert.deepEqual(first, { checked: 1, sent: 1 });
+  assert.notEqual(f.records.get(created.delivery.id).tokenHash, originalHash);
+  assert.ok(f.records.get(created.delivery.id).reminderSentAt);
+  const second = await runExternalFormReminders(f.env, async (_env, message) => { f.messages.push(message); });
+  assert.deepEqual(second, { checked: 1, sent: 0 });
+  assert.equal(f.messages.length, 2);
+});
