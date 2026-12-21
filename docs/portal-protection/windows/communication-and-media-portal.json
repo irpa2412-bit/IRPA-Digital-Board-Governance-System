@@ -41,7 +41,9 @@
     "tests/signature-self-test-resource-safety.test.mjs",
     "package.json",
     "docs/portal-protection/windows/communication-and-media-portal.json",
-    "docs/portal-protection/records/communication-and-media-portal.json"
+    "docs/portal-protection/records/communication-and-media-portal.json",
+    "drive-gateway/tests/email-signing-links.release-contract.test.mjs",
+    "drive-gateway/tests/signature-workflow-draft-route.test.mjs"
   ],
   "activityLog": [
     {
