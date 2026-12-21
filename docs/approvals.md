@@ -109,3 +109,5 @@ draft/renew-communication-and-media-portal-20261208
 - 2026-12-18T06:19:25.854Z — Members and Employees Portal — RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832166721 — expires 2026-12-21T06:19:25.854Z
 
 - 2026-12-18T06:19:54.123Z — Signature Portal — RENEW Signature Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832176351 — expires 2026-12-21T06:19:54.123Z
+
+- 2026-12-21T09:56:03.451Z — Meeting Portal — RENEW Meeting Portal Owner-authorized renewal for the owner-first signing-session routing repair. Preserve meeting workflows and all signing, identity, invitation, PDF, certificate, hash, archive, Firestore and deployment protections; no unrelated Meeting Portal changes. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1473#issuecomment-7908307948 — expires 2026-12-24T09:56:03.451Z
