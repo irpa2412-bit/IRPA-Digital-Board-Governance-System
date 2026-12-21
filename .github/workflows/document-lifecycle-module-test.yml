@@ -30,6 +30,7 @@ on:
     branches:
       - integration/document-lifecycle-acceptance-20261009
       - integration/collective-portals-20261009
+      - migration/authorization-portal-clean-20261220
     paths:
       - "src/styles/portal-readability-standard.css"
       - "src/pages/DocumentLifecycleModule.jsx"
