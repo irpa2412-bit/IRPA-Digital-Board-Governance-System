@@ -1,4 +1,7 @@
-import React,{useCallback,useEffect,useState} from "react";
+import React,{useCallback,useEffect,useRef,useState} from "react";
+import * as pdfjsLib from "pdfjs-dist";
+import PdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
+pdfjsLib.GlobalWorkerOptions.workerPort = new PdfWorker();
 import {getAccessAuthoritySession} from "../firebase/data";
 import {auth} from "../firebase/config";
 import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
@@ -6,7 +9,7 @@ import {getGoogleDriveGatewayUrl} from "../firebase/gatewayUrl";
 const clean = value => String(value ?? "").trim();
 const requestId = () => globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
 
-function ElectronicStampWorkspace({ envelopeId, title = "Completed signed document" }) {
+function ElectronicStampWorkspace({ envelopeId, title = "Completed signed document", stampImageUrl = "" }) {
   const [isExecutiveDirector, setIsExecutiveDirector] = useState(false);
   const [authorityChecked, setAuthorityChecked] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -15,6 +18,11 @@ function ElectronicStampWorkspace({ envelopeId, title = "Completed signed docume
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
+  const [originalPdfDocument, setOriginalPdfDocument] = useState(null);
+  const [pageCount, setPageCount] = useState(0);
+  const [pageMetrics, setPageMetrics] = useState(null);
+  const canvasRef = useRef(null);
+  const dragRef = useRef(null);
   const [placement, setPlacement] = useState({ page: 1, x: 36, y: 36, width: 120, height: 48, rotation: 0, opacity: 1 });
 
   useEffect(() => {
@@ -79,6 +87,66 @@ function ElectronicStampWorkspace({ envelopeId, title = "Completed signed docume
     setVersions(result.versions.slice().sort((a, b) => Number(b.versionNumber || 0) - Number(a.versionNumber || 0)));
   }, [request]);
 
+  const loadOriginalDocument = useCallback(async () => {
+    const blob = await request("original", { pdf: true });
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    const task = pdfjsLib.getDocument({ data: bytes });
+    const document = await task.promise;
+    setOriginalPdfDocument(document);
+    setPageCount(document.numPages);
+    setPlacement(previous => ({ ...previous, page: Math.max(1, Math.min(Number(previous.page || 1), document.numPages)) }));
+  }, [request]);
+
+  useEffect(() => {
+    if (!originalPdfDocument || !canvasRef.current) return undefined;
+    let cancelled = false;
+    let renderTask = null;
+    const render = async () => {
+      try {
+        const page = await originalPdfDocument.getPage(Number(placement.page || 1));
+        const base = page.getViewport({ scale: 1 });
+        const cssScale = Math.min(1, 760 / base.width);
+        const viewport = page.getViewport({ scale: cssScale });
+        const requestedDpr = Math.max(1, Number(window.devicePixelRatio) || 1);
+        const pixelAreaScale = Math.sqrt(4000000 / Math.max(1, viewport.width * viewport.height));
+        const pixelSideScale = Math.min(4096 / viewport.width, 4096 / viewport.height);
+        const outputScale = Math.max(0.1, Math.min(requestedDpr, pixelAreaScale, pixelSideScale));
+        const canvas = canvasRef.current;
+        canvas.width = Math.max(1, Math.floor(viewport.width * outputScale));
+        canvas.height = Math.max(1, Math.floor(viewport.height * outputScale));
+        canvas.style.width = viewport.width + "px";
+        canvas.style.height = viewport.height + "px";
+        const context = canvas.getContext("2d", { alpha: false });
+        if (!context) throw new Error("The original PDF preview canvas is unavailable.");
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        renderTask = page.render({ canvasContext: context, viewport, transform: [outputScale, 0, 0, outputScale, 0, 0] });
+        await renderTask.promise;
+        if (!cancelled) setPageMetrics({ pageWidth: base.width, pageHeight: base.height, displayWidth: viewport.width, displayHeight: viewport.height, scale: cssScale });
+      } catch (failure) {
+        if (!cancelled && failure?.name !== "RenderingCancelledException") setError(failure?.message || "Unable to render the completed signed PDF page.");
+      }
+    };
+    void render();
+    return () => { cancelled = true; try { renderTask?.cancel(); } catch {} };
+  }, [originalPdfDocument, placement.page]);
+
+  useEffect(() => () => {
+    try { originalPdfDocument?.destroy?.(); } catch {}
+  }, [originalPdfDocument]);
+
+  const dragStamp = event => {
+    const current = dragRef.current;
+    if (!current || !pageMetrics) return;
+    const deltaX = (event.clientX - current.startX) / current.scale;
+    const deltaY = (event.clientY - current.startY) / current.scale;
+    setPlacement(previous => ({
+      ...previous,
+      x: Math.max(0, Math.min(current.pageWidth - previous.width, current.x + deltaX)),
+      y: Math.max(0, Math.min(current.pageHeight - previous.height, current.y - deltaY))
+    }));
+  };
+
   const openPreview = async () => {
     setBusy(true); setError(""); setMessage("");
     try {
@@ -142,8 +210,13 @@ function ElectronicStampWorkspace({ envelopeId, title = "Completed signed docume
       <div><span className="eyebrow">EXECUTIVE DIRECTOR · ELECTRONIC STAMP</span><h4 style={{ margin: "5px 0" }}>Stamp completed signed PDF</h4><small>{title}</small></div>
       <button type="button" className="secondary-button" disabled={busy} onClick={async () => {
         const next = !expanded; setExpanded(next); setError(""); setMessage("");
-        if (next) { setBusy(true); try { await refreshVersions(); } catch (failure) { setError(failure?.message || "Unable to load stamp history."); } finally { setBusy(false); } }
-      }}>{expanded ? "Close stamp workspace" : "Open stamp workspace"}</button>
+        if (next) {
+          setBusy(true);
+          try { await Promise.all([refreshVersions(), originalPdfDocument ? Promise.resolve() : loadOriginalDocument()]); }
+          catch (failure) { setError(failure?.message || "Unable to open the completed signed document."); }
+          finally { setBusy(false); }
+        }
+      }}>{expanded ? "Close stamp workspace" : "Open completed document & stamp workspace"}</button>
     </div>
     {expanded && <>
       <div className="form-grid" style={{ marginTop: 12 }}>
@@ -156,10 +229,37 @@ function ElectronicStampWorkspace({ envelopeId, title = "Completed signed docume
           ["rotation", "Rotation (degrees)", 0, 1],
           ["opacity", "Opacity (0–1)", 1, 0.05]
         ].map(([key, label, fallback, step]) => <label className="form-field" key={key}>{label}
-          <input type="number" min={key === "opacity" ? 0 : key === "rotation" ? -3600 : key === "page" ? 1 : 0} max={key === "opacity" ? 1 : key === "rotation" ? 3600 : undefined} step={step} value={placement[key] ?? fallback}
+          <input type="number" min={key === "opacity" ? 0 : key === "rotation" ? -3600 : key === "page" ? 1 : 0}
+            max={key === "opacity" ? 1 : key === "rotation" ? 3600 : key === "page" && pageCount ? pageCount : undefined}
+            step={step} value={placement[key] ?? fallback}
             onChange={event => setPlacement(previous => ({ ...previous, [key]: Number(event.target.value) }))} />
         </label>)}
       </div>
+      {originalPdfDocument && pageMetrics && <div style={{ marginTop: 14 }}>
+        <strong>Original completed signed PDF · page {placement.page} of {pageCount}</strong>
+        <p className="muted">Drag the stamp on the page to choose its placement, or fine-tune the horizontal and vertical coordinates above. Coordinates are PDF points. This is a non-persistent view of the verified original.</p>
+        <div style={{ position: "relative", width: pageMetrics.displayWidth, maxWidth: "100%", margin: "10px auto", border: "1px solid var(--border-color, #cbd5e1)", background: "#fff", overflow: "hidden" }}>
+          <canvas ref={canvasRef} aria-label="Verified completed signed PDF page" style={{ display: "block", maxWidth: "100%" }} />
+          {stampImageUrl && <img
+            src={stampImageUrl}
+            alt="Executive Director stamp placement"
+            draggable="false"
+            onPointerDown={event => {
+              if (!pageMetrics) return;
+              event.preventDefault();
+              event.currentTarget.setPointerCapture(event.pointerId);
+              dragRef.current = { startX: event.clientX, startY: event.clientY, x: placement.x, y: placement.y, scale: pageMetrics.scale, pageWidth: pageMetrics.pageWidth, pageHeight: pageMetrics.pageHeight };
+            }}
+            onPointerMove={dragStamp}
+            onPointerUp={event => { dragRef.current = null; try { event.currentTarget.releasePointerCapture(event.pointerId); } catch {} }}
+            onPointerCancel={() => { dragRef.current = null; }}
+            style={{ position: "absolute", left: placement.x * pageMetrics.scale, top: (pageMetrics.pageHeight - placement.y - placement.height) * pageMetrics.scale,
+              width: placement.width * pageMetrics.scale, height: placement.height * pageMetrics.scale, opacity: placement.opacity,
+              transform: "rotate(" + placement.rotation + "deg)", transformOrigin: "center", objectFit: "fill", cursor: "move", touchAction: "none", userSelect: "none", pointerEvents: "auto" }}
+          />}
+        </div>
+        {!stampImageUrl && <p className="muted">The stored stamp preview is unavailable in this view. Reopen the Administrative Profile stamp image and try again.</p>}
+      </div>}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
         <button type="button" className="secondary-button" disabled={busy} onClick={openPreview}>{busy ? "Processing…" : "Preview placement"}</button>
         <button type="button" disabled={busy} onClick={applyStamp}>{busy ? "Processing…" : "Apply electronic stamp"}</button>
