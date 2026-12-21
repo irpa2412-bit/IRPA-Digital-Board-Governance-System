@@ -676,6 +676,9 @@ const controlledUploadCategoryOwnerDocs = controlledUploadCategoryOwnerSlugs.fla
 const controlledUploadCategoryRequired = [
   "src/components/ControlledDocumentUpload.jsx",
   "tests/field-entry-data-gate-portal-scope.test.mjs",
+  "src/App.jsx",
+  "src/styles/portal-readability-standard.css",
+  "tests/browser/helpers/expand-workspace-panes.mjs",
   ...controlledUploadCategoryOwnerDocs
 ];
 const controlledUploadCategoryPaths = new Set([
