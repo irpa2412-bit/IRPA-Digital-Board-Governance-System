@@ -89,7 +89,7 @@ test("authentication diagnostics preserve the four required stable error codes a
 
 
 test("completed recovery plan exposes an owner-only My Documents copy action through the personal-copy-only route",()=>{
- assert.match(source,/\/api\/envelopes\/"\+encodeURIComponent\(envelopeId\)\+"\/distribution\/retry/);
+ assert.ok(source.includes('"/api/envelopes/"+encodeURIComponent(envelopeId)+"/personal-copies/retry"'));
  assert.match(source,/button:"Recover to My Documents"/);
  assert.match(source,/onClick=\{recoverToMyDocuments\}/);
  assert.match(source,/finalised\|\|evidence\?\.status==="Completed"/);
@@ -98,7 +98,7 @@ test("completed recovery plan exposes an owner-only My Documents copy action thr
 });
 
 test("My Documents recovery is hash-verified by the Gateway and reports delivery outcomes without claiming unconfirmed storage",()=>{
- assert.match(source,/distribution\/retry.*method:"POST"/s);
+ assert.ok(source.includes('personal-copies/retry",{method:"POST"'));
  assert.match(source,/MY_DOCUMENTS_RESULT_INVALID/);
  assert.match(source,/distributionSummary\.stored/);
  assert.match(source,/distributionSummary\.failed/);
@@ -108,6 +108,6 @@ test("My Documents recovery is hash-verified by the Gateway and reports delivery
 
 
 test("Recover to My Documents does not call the email distribution retry route",()=>{
- assert.match(source,/personal-copies\\/retry/);
- assert.doesNotMatch(source,/distribution\\/retry/);
+ assert.ok(source.includes("personal-copies/retry"));
+ assert.equal(source.includes("distribution/retry"),false);
 });
