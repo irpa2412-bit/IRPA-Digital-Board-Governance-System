@@ -16,7 +16,7 @@ function makeBinding(){
 function setup({type="INVOICE",owner="initiator-1",closingDate=null}={}){
  const binding=makeBinding(),sent=[],archived=[],notified=[];
  const sourcePdfPromise=PDFDocument.create().then(async pdf=>{pdf.addPage([300,400]);return new Uint8Array(await pdf.save())});
- const env={EXTERNAL_FORM_DELIVERY_ENABLED:"true",EXTERNAL_FORM_DO:binding};
+ const env={EXTERNAL_FORM_DELIVERY_ENABLED:"true",EXTERNAL_FORM_PUBLIC_URL:"https://gateway.test",EXTERNAL_FORM_DO:binding};
  const router=createExternalFormsRouter({
   authenticateFirebaseRequest:async request=>({user_id:request.headers.get("x-uid")||"initiator-1",email:"initiator@irpa.or.tz",token:"verified"}),
   verifyExecutiveDirector:async(request)=>{if(request.headers.get("x-irpa-access-session")!=="ed-session")throw Object.assign(Error("Executive Director authority required."),{status:403})},
