@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+    "reason": "Owner-authorised coordinated shared-file contrast repair across the application shell, authentication controls and shared design tokens. This portal independently validates the shared change while preserving its own authorization, data, workflow and governance boundaries. The pre-existing shared readability stylesheet remains limited to the seven registered portal owners; GIS Mapping is independently included only for its renewed three-path contrast scope. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised Email-link E-signature pathway replacement. New envelopes select the already implemented reusable v2 module; existing envelope module values and historical invitations remain unchanged.",
     "files": [
       "docs/portal-protection/records/signature-portal.json",
       "docs/portal-protection/windows/signature-portal.json",
@@ -42,7 +42,15 @@
       "firestore.rules",
       "src/components/FinanceAccountingEngine.jsx",
       "src/components/FinanceDonorControlCockpit.jsx",
-      "src/components/DonorFunderRelations.jsx"
+      "src/components/DonorFunderRelations.jsx",
+      "drive-gateway/src/emailSigning/",
+      "drive-gateway/src/emailSigningLinks.mjs",
+      "drive-gateway/tests/email-signing-contract.test.mjs",
+      "drive-gateway/tests/email-signing-links.test.mjs",
+      "drive-gateway/tests/email-signing-links.integration.test.mjs",
+      "drive-gateway/tests/e2e.test.mjs",
+      "src/pages/EmailSigningReadOnlyPage.jsx",
+      ".github/workflows/email-signing-contract.yml"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
     "prohibitedChanges": [
@@ -70,7 +78,10 @@
       "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
       "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
       "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
-      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls.",
+      "Do not change the existing signer-facing feature set, signing rules, signing order, signer identity, field assignment, stamps, signatures, PDF, hashes, certificates, archive writes or audit records.",
+      "Do not change token format/hash custody, envelope/signer binding, session lifecycle, resend rules/eligibility or SMTP settings; enable only the already implemented reusable email-link pathway for new envelopes.",
+      "Do not migrate, rewrite, revoke, delete or otherwise mutate existing envelopes, signer records, invitations, signatures, audit history or completed PDFs."
     ],
     "lockTests": [
       "tests/signature-field-assignment-setup.test.mjs",
@@ -141,6 +152,30 @@
       {
         "path": "docs/signature-recovery/finalisation-recovery-change-record-2026-11-22.md",
         "expectedEffect": "Appends the owner-authorised automatic email-link distribution repair decision and records that existing manual backup and recovery controls remain unchanged."
+      },
+      {
+        "path": "drive-gateway/src/emailSigning/",
+        "expectedEffect": "Uses the already implemented reusable email-link token and session lifecycle for newly created email-link envelopes; existing envelopes retain their recorded module."
+      },
+      {
+        "path": "drive-gateway/src/emailSigningLinks.mjs",
+        "expectedEffect": "Retains legacy token helpers for compatibility with envelopes already issued before the pathway switch."
+      },
+      {
+        "path": "drive-gateway/src/signing.mjs",
+        "expectedEffect": "Selects v2 for new email-link envelopes and preserves unconditional duplicate UID protection, signer positions and existing resend semantics."
+      },
+      {
+        "path": "drive-gateway/src/index.js",
+        "expectedEffect": "Maintains read-only invitation preview/PDF routes and explicit POST session creation on the existing Gateway."
+      },
+      {
+        "path": "src/pages/EmailSigningReadOnlyPage.jsx",
+        "expectedEffect": "Preserves external signer invitation preview, explicit Open Document to Sign session creation, field completion and submission."
+      },
+      {
+        "path": "drive-gateway/tests/e2e.test.mjs",
+        "expectedEffect": "Confirms new Gateway envelopes persist the reusable v2 module and existing signing flow tests still pass."
       }
     ]
   },
