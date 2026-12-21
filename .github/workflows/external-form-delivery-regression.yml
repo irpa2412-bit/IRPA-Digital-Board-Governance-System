@@ -40,5 +40,7 @@ jobs:
         run: npm run build
       - name: Install Gateway dependencies
         run: npm ci --prefix drive-gateway
+      - name: Syntax-check external form delivery modules
+        run: node --check drive-gateway/src/externalForms/index.mjs && node --check drive-gateway/src/externalForms/signerPage.mjs && node --check drive-gateway/src/externalForms/durableObject.mjs
       - name: Run complete Gateway unit and fixture regression suite
         run: npm --prefix drive-gateway test
