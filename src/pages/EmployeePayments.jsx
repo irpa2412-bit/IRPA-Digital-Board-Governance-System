@@ -74,10 +74,21 @@ export default function EmployeePayments({profile}){
  async function finance(r,decision){
   const transactionReference=decision==="COMPLETE"?window.prompt("Enter bank/payment transaction reference:",""):"";
   if(decision==="COMPLETE"&&!String(transactionReference||"").trim()){setError("A transaction reference is required to complete Finance processing.");return;}
+  let loanOutstandingDeclaration=null;
+  if(decision==="COMPLETE"&&["SALARY_ADVANCE_REQUEST","SPECIAL_LOAN_REQUEST","EMERGENCY_LOAN_REQUEST"].includes(r.formType)){
+   const status=String(window.prompt("FINANCE DECLARATION — enter NO_OUTSTANDING or OUTSTANDING after checking the staff loan ledger:","")||"").trim().toUpperCase();
+   if(!["NO_OUTSTANDING","OUTSTANDING"].includes(status)){setError("Finance must make the outstanding-loan declaration before completing this loan request.");return;}
+   const amount=status==="OUTSTANDING"?window.prompt("Enter the verified outstanding loan balance:",""):"0";
+   const currency=status==="OUTSTANDING"?window.prompt("Outstanding balance currency (TZS or USD):","TZS"):"TZS";
+   const loanReference=status==="OUTSTANDING"?window.prompt("Existing loan/reference number (if available):",""):"";
+   const notes=window.prompt("Finance verification notes (required):","");
+   if(notes===null||!String(notes||"").trim()||(status==="OUTSTANDING"&&(!(Number(amount)>0)||!["TZS","USD"].includes(String(currency||"").trim().toUpperCase())))){setError("Finance declaration is incomplete or invalid.");return;}
+   loanOutstandingDeclaration={status,amount:Number(amount),currency:String(currency||"TZS").trim().toUpperCase(),loanReference:loanReference||"",notes};
+  }
   const reason=decision==="RETURN"?window.prompt("Reason for returning to requester:",""):"";
   if(decision==="RETURN"&&reason===null)return;
   setBusy(true);setError("");
-  try{await api("/api/staff-form-workflow/requests/"+encodeURIComponent(r.id)+"/finance","POST",{decision,transactionReference,reason:reason||""});setMessage(decision==="COMPLETE"?"Finance processing completed and recorded.":"Finance returned the request.");await load();}
+  try{await api("/api/staff-form-workflow/requests/"+encodeURIComponent(r.id)+"/finance","POST",{decision,transactionReference,reason:reason||"",loanOutstandingDeclaration});setMessage(decision==="COMPLETE"?"Finance processing and any required outstanding-loan declaration were recorded.":"Finance returned the request.");await load();}
   catch(e){setError(e.message||"Finance action failed.");}finally{setBusy(false);}
  }
  const updateStage=(index,key,value)=>setStages(old=>old.map((s,i)=>i===index?{...s,[key]:value}:s));
