@@ -321,10 +321,10 @@ test("Meta API remains fail-closed and its retired staging workflow cannot confi
  assert.ok(gateway.includes('const metaOAuthRouter = createMetaOAuthRouter'));
  assert.ok(gateway.includes('const metaResponse = await metaOAuthRouter(request, env)'));
  assert.ok(docs.includes("Meta (Facebook and Instagram) API — staging-only connection and access verification"));
- assert.match(stagingWorkflow,/^  jobs:\\s*$/m);
- assert.match(stagingWorkflow,/^    if: false\\s*$/m);
- assert.match(stagingWorkflow,/Retired staging workflow; no staging action is executed\\./);
- assert.doesNotMatch(stagingWorkflow,/secrets\\.|wrangler deploy|firebase deploy|\\bcurl\\b|uses:/i);
+ assert.match(stagingWorkflow,/^  jobs:\s*$/m);
+ assert.match(stagingWorkflow,/^    if: false\s*$/m);
+ assert.match(stagingWorkflow,/Retired staging workflow; no staging action is executed\./);
+ assert.doesNotMatch(stagingWorkflow,/secrets\.|wrangler deploy|firebase deploy|\bcurl\b|uses:/i);
  assert.doesNotMatch(stagingWorkflow,/STAGING_META_APP_ID|STAGING_META_APP_SECRET|STAGING_META_TOKEN_ENCRYPTION_KEY/);
 });
 
