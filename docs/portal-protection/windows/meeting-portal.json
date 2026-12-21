@@ -3,7 +3,7 @@
   "portal": "Meeting Portal",
   "status": "open",
   "openedAt": "2026-12-21T10:57:45.416Z",
-  "lastActivityAt": "2026-12-21T14:18:26.376Z",
+  "lastActivityAt": "2026-12-21T14:40:23.080Z",
   "inactivityCloseHours": 72,
   "emergency": false,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285. The 72-hour repair window opened 2026-12-21T10:57:45.416Z and expires 2026-12-24T10:57:45.416Z. This helper is used by the Signature Portal; no Meeting Portal workflow, authority, data, signing or runtime behavior is changed. Meeting Portal lock tests remain mandatory.",
@@ -242,6 +242,11 @@
       "at": "2026-12-21T14:18:26.376Z",
       "action": "continue-owner-authorised-repair",
       "description": "PR #1475 uses the renewed shared client helper scope for owner-controlled personal signing-portal copy deletion. Meeting Portal runtime behavior, authority, records and workflows remain unchanged; this activity records the shared-file dependency and requires the existing Meeting Portal lock tests to pass independently."
+    },
+    {
+      "at": "2026-12-21T14:40:23.080Z",
+      "action": "owner-safety-hold",
+      "description": "Owner commit on PR #1480 suspends owner-facing personal-copy deletion controls pending recovery-safe selection. PR #1475 retains only the authenticated backend helper and immutable audit safeguards; no Delete My Copy controls are exposed. Existing portal authority, records, signing and workflow behavior remain unchanged."
     }
   ],
   "baseline": {
