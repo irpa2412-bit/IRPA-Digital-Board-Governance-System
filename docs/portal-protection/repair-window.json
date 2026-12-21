@@ -217,11 +217,11 @@
     {
       "portal": "Signature Portal",
       "status": "open",
-      "openedAt": "2026-11-21T09:57:28Z",
-      "lastActivityAt": "2026-11-21T09:57:28Z",
-      "durationHours": 24,
-      "closesAt": "2026-11-22T09:57:28Z",
-      "reason": "Owner-authorised 24-hour Signature Portal repair window for PR #836. Scope is typed signer-row recipient resolution, parallel invitation creation, signer-specific resend and resend-all, SMTP delivery recording, privacy-safe audit email, per-signer delivery panel and regression tests.",
+      "openedAt": "2026-12-21T18:02:04.710Z",
+      "lastActivityAt": "2026-12-21T18:02:04.710Z",
+      "durationHours": 72,
+      "closesAt": "2026-12-24T18:02:04.710Z",
+      "reason": "Owner-authorised renewal for the Email-link E-signature pathway replacement. Enable the existing reusable envelope-and-signer-bound v2 invitation/session lifecycle for newly created email-link envelopes; retain existing signer, token, session, resend, field, PDF, certificate, hash, archive, authority and audit semantics. No new invitation features or SMTP/Firestore/security bypasses.",
       "rollbackCommit": "eb04405e4ec2d64e45d016b6ed3adbc2e8136fbd",
       "scope": [
         "drive-gateway/src/index.js",
@@ -235,7 +235,11 @@
         "scripts/portal-protection-check.mjs",
         "tests/portal-protection-policy.test.mjs",
         "docs/portal-protection/change-record.json",
-        "docs/portal-protection/repair-window.json"
+        "docs/portal-protection/repair-window.json",
+        "drive-gateway/src/emailSigning/",
+        "drive-gateway/src/emailSigningLinks.mjs",
+        "src/pages/EmailSigningReadOnlyPage.jsx",
+        ".github/workflows/email-signing-contract.yml"
       ],
       "prohibitions": [
         "Do not change signing rules, token format/hash custody, link format, sessions, signer identity, resend rules or field assignment.",
@@ -289,6 +293,13 @@
           "at": "2026-11-21T09:57:28Z",
           "action": "owner-authorized-24-hour-window",
           "description": "Opened a 24-hour Signature Portal-only repair window for PR #836: invitation recipient routing, parallel creation, signer-specific resend, delivery recording, audit and per-signer delivery panel."
+        },
+        {
+          "at": "2026-12-21T18:02:04.710Z",
+          "expiresAt": "2026-12-24T18:02:04.710Z",
+          "actor": "irpa2412-bit",
+          "action": "owner-authorised-email-link-pathway-rebuild",
+          "description": "Owner instruction: rebuild and replace the broken email-link e-signature pathway with the existing reusable email-link implementation, without changing its features. Scope includes the v2 signing module, existing link/session Worker routes, EmailSigningReadOnlyPage, SignaturePlatform link handoff and required regressions. New envelope creation switches to the existing v2 module; legacy envelopes remain on their recorded module. Preserve token/hash custody, signer identity, session rules, resend eligibility, signing order, field assignment, signatures, stamping, PDF, certificate, archive, SMTP settings, Firestore rules and production data."
         }
       ],
       "rollbackCommitEvidence": "Worker rollback baseline: production Gateway deploy run 44690520757 verified eb04405e4ec2d64e45d016b6ed3adbc2e8136fbd. Frontend rollback baseline: owner identified deployed web build eb68a06fdd04454b0e73d2dc9c010eae5519f458.",
