@@ -134,6 +134,7 @@
       "prNumber": null
     },
     {
+ feat/portal-scoped-data-gate-20261220
       "at": "2026-12-21T17:21:10.368Z",
       "expiresAt": "2026-12-24T17:21:10.368Z",
       "actor": "irpa2412-bit",
@@ -149,6 +150,16 @@
       "command": "owner-authorised-in-chat",
       "authorizationSource": "Owner instruction in ChatGPT conversation on 2026-12-21.",
       "reason": "Extend shared pane viewport/readability repair scope for 72 hours."
+
+      "at": "2026-12-21T18:51:40.734Z",
+      "expiresAt": "2026-12-24T18:51:40.734Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1494",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1494",
+      "prNumber": null
+ main
     }
   ],
   "activeAmendment": {

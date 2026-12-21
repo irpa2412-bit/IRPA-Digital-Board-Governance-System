@@ -5,9 +5,15 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
+ feat/portal-scoped-data-gate-20261220
   "openedAt": "2026-12-21T17:20:29.198Z",
   "expiresAt": "2026-12-24T17:45:33.774Z",
   "lastActivityAt": "2026-12-21T17:45:33.769Z",
+
+  "openedAt": "2026-12-18T06:15:28.749Z",
+  "expiresAt": "2026-12-24T18:51:00Z",
+  "lastActivityAt": "2026-12-21T18:51:00Z",
+ main
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; this shared component is separately validated by every owning portal's existing lock tests. No portal authority or archive data policy changes. Board Members Portal supervision display is assigned to the Board Secretary, not the Executive Director; profile disclosure is read-only.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised shared controlled-document upload data-category integration. The upload subpanel declares the Documents data category explicitly so the Field Entry Data Gate resolves the correct portal data scope; no signing, document authority, Firestore rules, retention or data-write policy changes are included. Expanded owner-approved shared repair scope: the browser test helper must reveal pane controls through both horizontal and vertical overflow containers, and shared pane controls must use explicit high-contrast surfaces. These are common shell and test-harness fixes required to validate the Documents upload and portal forms on mobile/tablet/desktop. No role, issuance, signing or Firestore rule changes.",
@@ -154,6 +160,7 @@
       "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
     },
     {
+ feat/portal-scoped-data-gate-20261220
       "at": "2026-12-21T17:20:29.198Z",
       "expiresAt": "2026-12-24T17:20:29.198Z",
       "actor": "irpa2412-bit",
@@ -170,6 +177,17 @@
       "quotedApproval": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope.",
       "action": "extend the shared pane browser/readability repair scope",
       "reason": "Fix horizontal and vertical viewport clipping and contrast-safe pane controls across all seven protected portal owners; keep all portal lock and authenticated browser tests mandatory."
+
+      "at": "2026-12-21T18:51:00Z",
+      "expiresAt": "2026-12-24T18:51:00Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Board Members Portal I am authorizing the extension of 72 more hours for PR #1494",
+      "command": "renew",
+      "reason": "Owner-authorised renewal for the shared portal readability and collapsed-pane responsive correction. Preserve portal-specific workflows, authority, data, roles and all existing behavior.",
+      "prNumber": 1494,
+      "action": "owner-approved 72-hour renewal",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922981854"
+ main
     }
   ],
   "emergencyExpiresAt": null,

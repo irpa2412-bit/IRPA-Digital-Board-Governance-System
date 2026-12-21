@@ -135,6 +135,7 @@ export async function expandAllWorkspacePanes(page) {
       let ancestor = element.parentElement;
       while (ancestor) {
         const style = window.getComputedStyle(ancestor);
+ feat/portal-scoped-data-gate-20261220
         const clipsY = /(auto|scroll|overlay|hidden|clip)/.test(style.overflowY)
           && ancestor.scrollHeight > ancestor.clientHeight + 1;
         const clipsX = /(auto|scroll|overlay|hidden|clip)/.test(style.overflowX)
@@ -172,6 +173,32 @@ export async function expandAllWorkspacePanes(page) {
       if (finalRect.top < 0) top = finalRect.top - 12;
       else if (finalRect.bottom > window.innerHeight) top = finalRect.bottom - window.innerHeight + 12;
       if (left || top) window.scrollBy({ left, top, behavior: "instant" });
+
+        if (/(auto|scroll|overlay|hidden)/.test(style.overflowY)
+          && ancestor.scrollHeight > ancestor.clientHeight + 1) {
+          scrollableAncestors.push(ancestor);
+        }
+        ancestor = ancestor.parentElement;
+      }
+      // Scroll the nearest clipping container first. Scrolling outer containers
+      // before inner containers can move the target back underneath an ancestor
+      // clip (especially in the nested mobile/tablet workspaces).
+      scrollableAncestors.forEach((container) => {
+        const targetRect = element.getBoundingClientRect();
+        const containerRect = container.getBoundingClientRect();
+        const top = containerRect.top + 4;
+        const bottom = containerRect.bottom - 4;
+        if (targetRect.top < top) {
+          container.scrollTop -= top - targetRect.top;
+        } else if (targetRect.bottom > bottom) {
+          container.scrollTop += targetRect.bottom - bottom;
+        }
+      });
+      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+      const finalRect = element.getBoundingClientRect();
+      if (finalRect.top < 0) window.scrollBy(0, finalRect.top - 12);
+      else if (finalRect.bottom > window.innerHeight) window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
+ main
     });
     await toggle.scrollIntoViewIfNeeded();
     await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();

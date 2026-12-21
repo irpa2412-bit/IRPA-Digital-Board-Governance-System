@@ -5,9 +5,15 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
+ feat/portal-scoped-data-gate-20261220
   "openedAt": "2026-12-21T17:21:10.368Z",
   "expiresAt": "2026-12-24T17:46:18.155Z",
   "lastActivityAt": "2026-12-21T17:46:18.155Z",
+
+  "openedAt": "2026-12-21T18:51:40.734Z",
+  "expiresAt": "2026-12-24T18:51:40.734Z",
+  "lastActivityAt": "2026-12-21T18:51:40.734Z",
+ main
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised 72-hour shared controlled-document upload data-category integration. The upload subpanel declares the Documents data category explicitly so the Field Entry Data Gate resolves the correct portal data scope; no signing, document authority, Firestore rules, retention or data-write policy changes are included. Owner-authorised shared repair: horizontal and vertical pane-control scrolling plus contrast-safe collapse controls across all protected portals. No permission or Firestore rules changes.",
@@ -116,6 +122,7 @@
       "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
     },
     {
+ feat/portal-scoped-data-gate-20261220
       "at": "2026-12-21T17:21:10.368Z",
       "expiresAt": "2026-12-24T17:21:10.368Z",
       "actor": "irpa2412-bit",
@@ -131,6 +138,28 @@
       "command": "owner-authorised-in-chat",
       "action": "extend the shared pane viewport/readability repair scope",
       "quotedApproval": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope."
+
+      "at": "2026-12-21T18:51:00Z",
+      "expiresAt": "2026-12-24T18:51:00Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1494",
+      "command": "renew",
+      "reason": "Owner-authorised renewal for the shared portal readability and collapsed-pane responsive correction. Preserve portal-specific workflows, authority, data, roles and all existing behavior.",
+      "prNumber": 1494,
+      "action": "owner-approved 72-hour renewal",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559"
+    },
+    {
+      "at": "2026-12-21T18:51:40.734Z",
+      "expiresAt": "2026-12-24T18:51:40.734Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1494",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559",
+      "command": "renew",
+      "reason": "I am authorizing the extension of 72 more hours for PR #1494",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+ main
     }
   ],
   "emergencyExpiresAt": null,
