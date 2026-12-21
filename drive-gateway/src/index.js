@@ -180,6 +180,14 @@ const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFireb
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
+  verifyExternalFormInitiator: async (request, env, claims) => {
+    const uid = String(claims.user_id || claims.uid || "");
+    const sessionId = String(request.headers.get("x-irpa-access-session") || "").trim();
+    const session = await readAccessAuthoritySession(env, uid, sessionId);
+    if (!session) throw Object.assign(new Error("Select your access authority first."), { status: 403, code: "ACCESS_AUTHORITY_REQUIRED" });
+    if (session.authorityRole === "Board Secretary") throw Object.assign(new Error("Board Secretary authority cannot initiate external signature deliveries."), { status: 403, code: "BOARD_SECRETARY_CANNOT_INITIATE_EXTERNAL_DELIVERY" });
+    return session;
+  },
   getDocument: async (env, documentId) => {
     const token = await getFirestoreAdminAccessToken(env);
     const raw = await getFirestoreDocument(env, "documents/" + encodeURIComponent(documentId), token);
