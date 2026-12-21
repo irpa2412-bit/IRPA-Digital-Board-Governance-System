@@ -1323,3 +1323,42 @@ test("active members can read only their own member record; trial profiles canno
   await assertFails(unauthenticated.doc("members/reader-user").get());
   await assertFails(testEnv.authenticatedContext("inactive-user", { email: "inactive@example.test" }).firestore().doc("members/inactive-user").get());
 });
+
+
+test("staging_members permits the same authenticated active user's own record only", async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    const db = context.firestore();
+    await db.doc("staging_members/authorized-user").set({
+      uid: "authorized-user", status: "Active", email: "authorized@example.test"
+    });
+    await db.doc("staging_members/other-user").set({
+      uid: "other-user", status: "Active", email: "other@example.test"
+    });
+    await db.doc("members/real-member").set({
+      uid: "real-member", status: "Active", email: "real@example.test",
+      recordOrigin: "PRODUCTION", trialData: false, isTrial: false
+    });
+  });
+  const claims = { email: "authorized@example.test", user_id: "authorized-user", email_verified: true };
+  const authorised = testEnv.authenticatedContext("authorized-user", claims).firestore();
+  const other = testEnv.authenticatedContext("other-user", {
+    email: "other@example.test", user_id: "other-user", email_verified: true
+  }).firestore();
+  const trial = testEnv.authenticatedContext("trial-user", {
+    email: "trial@example.test", user_id: "trial-user", email_verified: true
+  }).firestore();
+  const unauthorised = testEnv.authenticatedContext("unassigned-user", {
+    email: "unassigned@example.test", user_id: "unassigned-user", email_verified: true
+  }).firestore();
+  const unauthenticated = testEnv.unauthenticatedContext().firestore();
+
+  await assertSucceeds(authorised.doc("staging_members/authorized-user").get());
+  await assertFails(unauthorised.doc("staging_members/authorized-user").get());
+  await assertFails(other.doc("staging_members/authorized-user").get());
+  await assertFails(trial.doc("members/real-member").get());
+  await assertFails(trial.doc("staging_members/authorized-user").get());
+  await assertFails(unauthenticated.doc("staging_members/authorized-user").get());
+  await assertFails(authorised.doc("staging_members/authorized-user").update({ name: "changed" }));
+  await assertFails(authorised.doc("staging_members/new-user").set({ uid: "new-user", status: "Active" }));
+  await assertFails(authorised.doc("staging_members/authorized-user").delete());
+});
