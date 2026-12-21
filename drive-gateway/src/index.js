@@ -71,7 +71,18 @@ const ALLOWED_CONTENT_TYPES = new Set([
   "image/gif","image/bmp","image/tiff","image/avif","application/zip","video/mp4","video/webm","video/quicktime","video/x-msvideo","video/x-matroska","audio/mpeg","audio/wav","audio/x-wav","audio/webm","audio/mp4","audio/x-m4a","audio/aac","audio/ogg","audio/flac"
 ]);
 const OAUTH_STATE_TTL = 600;
-async function getFirebaseJwks() {
+async function getFirebaseJwks(env) {
+  if (env?.LOCAL_TEST_MODE === "true" &&
+      env?.IRPA_ENVIRONMENT === "staging" &&
+      String(env?.FIREBASE_PROJECT_ID || "").startsWith("demo-") &&
+      typeof env?.LOCAL_TEST_JWKS === "string") {
+    const testKeys = JSON.parse(env.LOCAL_TEST_JWKS);
+    if (!Array.isArray(testKeys.keys) || testKeys.keys.length === 0 ||
+        testKeys.keys.some(key => typeof key?.kid !== "string" || key.alg !== "RS256")) {
+      throw new Error("Local emulator test JWKS is invalid.");
+    }
+    return Object.fromEntries(testKeys.keys.map(key => [key.kid, key]));
+  }
   if (jwksCache && Date.now() - jwksFetchedAt < 60 * 60 * 1000) return jwksCache;
   const response = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
   if (!response.ok) throw new Error("Unable to retrieve Firebase signing keys.");
@@ -367,7 +378,7 @@ const accessAuthoritySessionRoute = createAccessAuthoritySessionRoute({
       occurredAt:details.occurredAt,
       source:"Gateway access authority session"
     }).mapValue.fields;
-    const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/audit?documentId="+encodeURIComponent(eventId),{
+    const response=await fetch(firestoreRestBase(env)+"/audit?documentId="+encodeURIComponent(eventId),{
       method:"POST",headers:{Authorization:"Bearer "+adminToken,"Content-Type":"application/json"},body:JSON.stringify({fields})
     });
     if(!response.ok)throw new Error("Access-authority denial audit could not be persisted.");
@@ -446,7 +457,7 @@ const signatureRecoveryRouter = createSignatureRecoveryRouter({
         const safeLimit = Math.max(1, Math.min(50, Number.isInteger(Number(limit)) ? Number(limit) : 25));
         const queryPage = async (fieldName, cursor) => {
           const structuredQuery = {
-            from: [{collectionId:collection}],
+            from: [{collectionId:firestoreCollectionId(env,collection)}],
             ...(fieldName ? {where:{fieldFilter:{field:{fieldPath:fieldName},op:"EQUAL",value:{stringValue:uid}}}} : {}),
             orderBy:[{field:{fieldPath:"__name__"},direction:"ASCENDING"}],
             limit:safeLimit,
@@ -454,7 +465,7 @@ const signatureRecoveryRouter = createSignatureRecoveryRouter({
           };
           const adminToken = await getAdminToken();
           const response = await fetch(
-            `https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`,
+            `${firestoreRestBase(env)}:runQuery`,
             {method:"POST",headers:{Authorization:`Bearer ${adminToken}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery})}
           );
           if (!response.ok) {
@@ -595,7 +606,7 @@ function featureFirestoreFields(fields) {
   return Object.fromEntries(Object.entries(fields || {}).map(([key, value]) => [key, featureFirestoreValue(value)]));
 }
 async function createFeatureFirestoreDocument(env, collection, id, token, fields) {
-  const url = new URL("https://firestore.googleapis.com/v1/projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents/" + collection);
+  const url = new URL(firestoreRestBase(env)+"/"+firestoreCollectionId(env,collection));
   url.searchParams.set("documentId", cleanId(id));
   const response = await fetch(url.toString(), {
     method: "POST",
@@ -1811,10 +1822,10 @@ async function listFirebaseAuthUsers(env, token) {
 }
 
 async function getFirestoreCollectionDocuments(env, collectionName, token) {
-  const response = await fetch(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`, {
+  const response = await fetch(`${firestoreRestBase(env)}:runQuery`, {
     method: "POST",
     headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: collectionName }] } })
+    body: JSON.stringify({ structuredQuery: { from: [{ collectionId: firestoreCollectionId(env, collectionName) }] } })
   });
   if (!response.ok) throw new Error("Firestore " + collectionName + " register read failed: HTTP " + response.status);
   return (await response.json()).filter(row => row.document).map(row => row.document);
@@ -2098,7 +2109,7 @@ async function actualDataAccessRoute(request, env) {
       {update:{name:settingName,fields:nextFields},updateMask:{fieldPaths:Object.keys(nextFields)}},
       {update:{name:auditName,fields:auditFields},currentDocument:{exists:false}}
     ];
-    const commitResponse = await fetch('https://firestore.googleapis.com/v1/' + base + ':commit',{method:'POST',headers:{Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},body:JSON.stringify({writes})});
+    const commitResponse = await fetch(firestoreRestBase(env) + ':commit',{method:'POST',headers:{Authorization:'Bearer '+adminToken,'Content-Type':'application/json'},body:JSON.stringify({writes})});
     if (!commitResponse.ok) {
       const detail = await commitResponse.json().catch(()=>({}));
       throw new Error('Firestore atomic setting/audit commit returned HTTP ' + commitResponse.status + ': ' + String(detail?.error?.message||'no detail').slice(0,180));
@@ -2194,7 +2205,7 @@ async function getSignatureWorkflowListRoute(request, env) {
       let pageToken = "";
       let pages = 0;
       do {
-        const url = new URL("https://firestore.googleapis.com/v1/projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents/" + collectionId);
+        const url = new URL(firestoreRestBase(env)+"/"+collectionId);
         url.searchParams.set("pageSize","1000");
         if (pageToken) url.searchParams.set("pageToken",pageToken);
         const response = await fetch(url.toString(),{headers:{Authorization:"Bearer " + token}});
@@ -2344,7 +2355,7 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
       {update:{name:base+"/signatureEvents/"+eventId,fields:signatureDraftFirestoreValue(event).mapValue.fields},currentDocument:{exists:false}}
     ];
     step = "Firestore commit";
-    const response = await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents:commit",{method:"POST",headers:{Authorization:"Bearer "+adminToken,"Content-Type":"application/json"},body:JSON.stringify({writes})});
+    const response = await fetch(firestoreRestBase(env)+":commit",{method:"POST",headers:{Authorization:"Bearer "+adminToken,"Content-Type":"application/json"},body:JSON.stringify({writes})});
     if (!response.ok) { const detail=await response.json().catch(()=>({})); const ge=detail && detail.error || {}; const err=new Error(String(ge.message || "Google returned no error message").replace(/[\r\n]/g," ").slice(0,240)); err.firestoreHttpStatus=response.status; err.googleStatus=String(ge.status || "UNKNOWN").slice(0,100); err.googleMessage=String(ge.message || "No Google error message").replace(/[\r\n]/g," ").slice(0,240); throw err; }
     return json({ok:true,envelopeId,draft:envelope,writePath:"authenticated-worker",atomic:true},200,corsHeaders(request));
   } catch (error) { const failedStep=String(error?.diagnosticStep||step); const diagnostics={step:failedStep,firestoreHttpStatus:Number(error?.firestoreHttpStatus)||null,googleStatus:String(error?.googleStatus||"UNKNOWN"),googleMessage:String(error?.googleMessage||error?.message||"No detail").replace(/[\r\n]/g," ").slice(0,240)}; console.error("Signature workflow draft save failed",diagnostics); return json({ok:false,step:failedStep,error:failedStep+" failed: "+String(error?.message||error).replace(/[\r\n]/g," ").slice(0,240),diagnostics},Number(error?.status)||500,corsHeaders(request)); }
@@ -2410,7 +2421,7 @@ async function mutateSignatureWorkflowEnvelopeRoute(request,env) {
       {update:{name:base+"/signatureEnvelopes/"+envelopeId,fields},updateMask:{fieldPaths:Object.keys(fields)},currentDocument:{exists:true}},
       {update:{name:base+"/signatureEvents/"+eventId,fields:signatureDraftFirestoreValue(event).mapValue.fields},currentDocument:{exists:false}}
     ];
-    const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents:commit",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({writes})});
+    const response=await fetch(firestoreRestBase(env)+":commit",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({writes})});
     if(!response.ok){const detail=await response.json().catch(()=>({}));const ge=detail?.error||{};const error=new Error(String(ge.message||"Firestore rejected the authorized envelope update.").replace(/[\\r\\n]/g," ").slice(0,240));error.firestoreHttpStatus=response.status;throw error;}
     return json({ok:true,envelopeId,action,writePath:"authenticated-gateway",auditRecorded:true,atomic:true},200,corsHeaders(request));
   }catch(error){console.error("Signature envelope mutation failed",{step,message:String(error?.message||error).slice(0,240),firestoreHttpStatus:error?.firestoreHttpStatus||null});return json({ok:false,error:String(error?.message||"The signing-envelope mutation failed.").slice(0,240),step},Number(error?.status)||500,corsHeaders(request));}
@@ -3136,7 +3147,7 @@ async function repairSignatureAssetDescription(env, accessToken, fileId, descrip
     repairedDescriptionDocumentId:{stringValue:String(documentId)}, route:{stringValue:String(routeName)},
     createdAt:{timestampValue:new Date().toISOString()}
   };
-  const response = await fetch("https://firestore.googleapis.com/v1/" + base + "/audit?documentId=" + encodeURIComponent(auditId), {
+  const response = await fetch(firestoreRestBase(env) + "/audit?documentId=" + encodeURIComponent(auditId), {
     method:"POST", headers:{"Authorization":"Bearer " + firebaseToken,"Content-Type":"application/json"},
     body:JSON.stringify({fields:auditFields})
   });
@@ -3406,7 +3417,7 @@ function firestoreFieldValue(field) {
   return null;
 }
 async function queryMeetingArchiveRecords(env, collectionName, meetingId, token) {
-  const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents:runQuery",{
+  const response=await fetch(firestoreRestBase(env)+":runQuery",{
     method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
     body:JSON.stringify({structuredQuery:{from:[{collectionId:collectionName}],where:{fieldFilter:{field:{fieldPath:"meetingId"},op:"EQUAL",value:{stringValue:meetingId}}},limit:200}})
   });
@@ -4043,7 +4054,7 @@ async function writeSmtpSelfcheckAudit(env, claims, event) {
     smtpReplyCategory:{stringValue:String(event.smtpReplyCategory || "UNKNOWN")},
     createdAt:{timestampValue:new Date().toISOString()}
   };
-  const response = await fetch("https://firestore.googleapis.com/v1/projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents/audit?documentId=" + encodeURIComponent(auditId), {
+  const response = await fetch(firestoreRestBase(env)+"/audit?documentId=" + encodeURIComponent(auditId), {
     method:"POST", headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"}, body:JSON.stringify({fields})
   });
   if (!response.ok) throw new Error("Unable to persist SMTP self-check audit event.");
@@ -4466,7 +4477,7 @@ async function authenticateFirebaseRequest(request, env, options = {}) {
 
   let payload;
   try {
-    const jwks = await getFirebaseJwks();
+    const jwks = await getFirebaseJwks(env);
     const keySet = createLocalJWKSet({ keys: Object.values(jwks) });
     const verified = await jwtVerify(match[1], keySet, {
       issuer: `https://securetoken.google.com/${getFirebaseProjectId(env)}`,
@@ -4538,7 +4549,7 @@ async function assertActivatedPortalUser(claims, env) {
 async function queryFirestoreByEmail(env, collectionName, fieldName, email, firebaseToken) {
   const value = String(email || "").trim().toLowerCase();
   if (!value) return [];
-  const response = await fetch(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`, {
+  const response = await fetch(`${firestoreRestBase(env)}:runQuery`, {
     method:"POST",
     headers:{"Authorization":`Bearer ${firebaseToken}`,"Content-Type":"application/json"},
     body:JSON.stringify({
@@ -4577,12 +4588,12 @@ function firestoreDocumentToPlain(document) {
 async function getFirestoreDocumentsByField(env, collectionName, fieldName, value, firebaseToken, limit = 100) {
   if (value === null || value === undefined || String(value) === "") return [];
   const response = await fetch(
-    `https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`,
+    `${firestoreRestBase(env)}:runQuery`,
     {
       method: "POST",
       headers: { Authorization: `Bearer ${firebaseToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({ structuredQuery: {
-        from: [{ collectionId: collectionName }],
+        from: [{ collectionId: firestoreCollectionId(env, collectionName) }],
         where: { fieldFilter: { field: { fieldPath: fieldName }, op: "EQUAL", value: { stringValue: String(value) } } },
         limit: Math.min(100, Math.max(1, Number(limit) || 100))
       }})
@@ -4602,7 +4613,7 @@ async function getFirestoreDocumentsByEmail(env, collectionName, email, firebase
   const normalizedEmail = String(email || "").trim().toLowerCase();
   if (!normalizedEmail) return [];
   const response = await fetch(
-    `https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`,
+    `${firestoreRestBase(env)}:runQuery`,
     {
       method: "POST",
       headers: {
@@ -4611,7 +4622,7 @@ async function getFirestoreDocumentsByEmail(env, collectionName, email, firebase
       },
       body: JSON.stringify({
         structuredQuery: {
-          from: [{ collectionId: collectionName }],
+          from: [{ collectionId: firestoreCollectionId(env, collectionName) }],
           where: {
             fieldFilter: {
               field: { fieldPath: "email" },
@@ -4694,6 +4705,7 @@ function pemPrivateKeyBytes(pem) {
 let firestoreAdminTokenCache = { token: "", expiresAt: 0 };
 
 async function getFirestoreAdminAccessToken(env) {
+  if (env?.LOCAL_TEST_MODE === "true" && env?.IRPA_ENVIRONMENT === "staging" && String(env?.FIREBASE_PROJECT_ID || "").startsWith("demo-") && String(env?.FIRESTORE_EMULATOR_HOST || "").trim()) return "owner";
   const now = Math.floor(Date.now() / 1000);
   if (firestoreAdminTokenCache.token && firestoreAdminTokenCache.expiresAt > now + 60) {
     return firestoreAdminTokenCache.token;
@@ -4770,15 +4782,15 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
   const base=`projects/${getFirebaseProjectId(env)}/databases/(default)/documents`;
   const auditId=`${Date.now()}-${crypto.randomUUID()}`;
   const documentWrite={
-    update:{name:`${base}/${safeCollection}/${safeDocumentId}`,fields:documentFields},
+    update:{name:`${base}/${firestoreCollectionId(env,safeCollection)}/${safeDocumentId}`,fields:documentFields},
     updateMask:{fieldPaths:documentMask}
   };
   if(createOnly)documentWrite.currentDocument={exists:false};
   const writes=[
     documentWrite,
-    {update:{name:`${base}/audit/${auditId}`,fields:auditFields},currentDocument:{exists:false}}
+    {update:{name:`${base}/${firestoreCollectionId(env,"audit")}/${auditId}`,fields:auditFields},currentDocument:{exists:false}}
   ];
-  const response=await fetch(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:commit`,{
+  const response=await fetch(`${firestoreRestBase(env)}:commit`,{
     method:"POST",
     headers:{"Authorization":`Bearer ${firebaseToken}`,"Content-Type":"application/json"},
     body:JSON.stringify({writes})
@@ -4799,6 +4811,10 @@ export async function commitFirestoreDocumentAndAudit(env, documentId, _firebase
 }
 
 
+function firestoreCollectionId(env,name){const prefix=String(env?.FIRESTORE_COLLECTION_PREFIX||"");const value=String(name||"");return prefix&&!value.startsWith(prefix)?prefix+value:value;}
+function firestoreRestBase(env,projectOverride){const project=String(projectOverride||getFirebaseProjectId(env));const host=String(env?.FIRESTORE_EMULATOR_HOST||"").trim();const local=env?.LOCAL_TEST_MODE==="true"&&env?.IRPA_ENVIRONMENT==="staging"&&String(env?.FIREBASE_PROJECT_ID||project).startsWith("demo-")&&project.startsWith("demo-")&&host;const origin=local?(host.startsWith("http://")||host.startsWith("https://")?host:"http://"+host):"https://firestore.googleapis.com";return origin+"/v1/projects/"+project+"/databases/(default)/documents";}
+function firestoreDocumentPath(env,path){let value=String(path||"");while(value.startsWith("/"))value=value.slice(1);const slash=value.indexOf("/");const collection=slash<0?value:value.slice(0,slash);return firestoreCollectionId(env,collection)+(slash<0?"":value.slice(slash));}
+
 export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUid,ownerEmail,department,portal,registrationNumber,fixtureDocumentId},{getProjectId=getFirebaseProjectId,getAdminToken=getFirestoreAdminAccessToken,fetchImpl=fetch}={}) {
   const project=getProjectId(env),token=await getAdminToken(env);
   const specId=String(type||"").replace(/[^A-Z0-9_]/g,"");
@@ -4808,12 +4824,12 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
   // Supplier and donor invoices share the public IRPA-INV reference namespace.
   // Keep the legacy supplier counter document ID so existing sequence history is preserved.
   const counterId=code==="INV"?"IRPA-INVOICE-"+year:"IRPA-"+specId+"-"+year;
-  const counterName=`projects/${project}/databases/(default)/documents/documentSequences/${counterId}`;
+  const counterName=`projects/${project}/databases/(default)/documents/${firestoreCollectionId(env,"documentSequences")}/${counterId}`;
   for(let attempt=0;attempt<6;attempt++){
-    const begun=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:beginTransaction`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
+    const begun=await fetchImpl(`${firestoreRestBase(env,project)}:beginTransaction`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({options:{readWrite:{}}})});
     if(!begun.ok)throw new Error("Unable to begin IRPA document issuance transaction.");
     const {transaction}=await begun.json();
-    const read=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:batchGet`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({documents:[counterName],transaction})});
+    const read=await fetchImpl(`${firestoreRestBase(env,project)}:batchGet`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({documents:[counterName],transaction})});
     if(!read.ok)throw new Error("Unable to read the IRPA document sequence transactionally.");
     const rows=await read.json(),found=rows.find(x=>x.found)?.found;
     const next=Number(found?.fields?.lastSequence?.integerValue||0)+1;
@@ -4832,8 +4848,8 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
     const fieldsToFs=value=>Object.fromEntries(Object.entries(value).filter(([,v])=>v!==undefined).map(([k,v])=>[k,fs(v)]));
     const counterWrite={update:{name:counterName,fields:{documentType:{stringValue:code==="INV"?"INVOICE_SEQUENCE":specId},year:{integerValue:String(year)},lastSequence:{integerValue:String(next)},updatedAt:{timestampValue:issuedAt}}}};
     counterWrite.currentDocument=found?{updateTime:found.updateTime}:{exists:false};
-    const writes=[counterWrite,{update:{name:`projects/${project}/databases/(default)/documents/documents/${documentId}`,fields:fieldsToFs(record)},currentDocument:{exists:false}},{update:{name:`projects/${project}/databases/(default)/documents/audit/${auditId}`,fields:fieldsToFs(audit)},currentDocument:{exists:false}}];
-    const committed=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:commit`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({transaction,writes})});
+    const writes=[counterWrite,{update:{name:`projects/${project}/databases/(default)/documents/${firestoreCollectionId(env,"documents")}/${documentId}`,fields:fieldsToFs(record)},currentDocument:{exists:false}},{update:{name:`projects/${project}/databases/(default)/documents/${firestoreCollectionId(env,"audit")}/${auditId}`,fields:fieldsToFs(audit)},currentDocument:{exists:false}}];
+    const committed=await fetchImpl(`${firestoreRestBase(env,project)}:commit`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({transaction,writes})});
     if(committed.ok)return{...record,verificationToken,amountInWords:fields.amountInWords||null};
     const failure=await committed.json().catch(()=>({}));
     if(committed.status!==409&&failure?.error?.status!=="ABORTED")throw new Error("Atomic IRPA document issuance failed: "+String(failure?.error?.message||committed.status).slice(0,240));
@@ -4845,7 +4861,7 @@ export async function findIrpaDocumentByReference(env,reference,{getProjectId=ge
   const value=String(reference||"").trim();
   if(!/^IRPA-[A-Z0-9_]+-\d{4}-\d{6}$/.test(value))return null;
   const project=getProjectId(env),token=await getAdminToken(env);
-  const response=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:"documents"}],where:{fieldFilter:{field:{fieldPath:"reference"},op:"EQUAL",value:{stringValue:value}}},limit:1}})});
+  const response=await fetchImpl(`${firestoreRestBase(env,project)}:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:firestoreCollectionId(env,"documents")}],where:{fieldFilter:{field:{fieldPath:"reference"},op:"EQUAL",value:{stringValue:value}}},limit:1}})});
   if(!response.ok)throw new Error("Unable to validate the linked IRPA document reference.");
   const rows=await response.json(),raw=rows.find(x=>x.document)?.document;
   return raw?firestoreDocumentToPlain(raw):null;
@@ -4857,7 +4873,7 @@ export async function verifyIrpaDocumentToken(env,tokenValue,{getProjectId=getFi
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
   const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
   const project=getProjectId(env),adminToken=await getAdminToken(env);
-  const response=await fetchImpl(`https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/documents:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${adminToken}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:"documents"}],where:{fieldFilter:{field:{fieldPath:"verificationTokenHash"},op:"EQUAL",value:{stringValue:hash}}},limit:1}})});
+  const response=await fetchImpl(`${firestoreRestBase(env,project)}:runQuery`,{method:"POST",headers:{Authorization:`Bearer ${adminToken}`,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:firestoreCollectionId(env,"documents")}],where:{fieldFilter:{field:{fieldPath:"verificationTokenHash"},op:"EQUAL",value:{stringValue:hash}}},limit:1}})});
   if(!response.ok)throw new Error("Unable to verify the IRPA document token.");
   const rows=await response.json(),raw=rows.find(x=>x.document)?.document;
   if(!raw)return null;
@@ -4905,7 +4921,7 @@ async function recordDocumentLifecycleFailure(env, claims, documentId, action, d
     details: {mapValue: {fields: Object.fromEntries(Object.entries(details).map(([key, value]) => [key, value == null ? {nullValue: null} : {stringValue: String(value).slice(0, 1000)}]))}},
     createdAt: {timestampValue: new Date().toISOString()}
   };
-  const response = await fetch(`https://firestore.googleapis.com/v1/${base}/audit?documentId=${encodeURIComponent(auditId)}`, {
+  const response = await fetch(`${firestoreRestBase(env)}/audit?documentId=${encodeURIComponent(auditId)}`, {
     method: "POST",
     headers: {"Authorization": `Bearer ${firebaseToken}`, "Content-Type": "application/json"},
     body: JSON.stringify({fields: auditFields})
@@ -4915,7 +4931,7 @@ async function recordDocumentLifecycleFailure(env, claims, documentId, action, d
 }
 
 async function updateFirestoreDocument(env, path, firebaseToken, fields, updateMask) {
-  const url = new URL(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents/${path}`);
+  const url = new URL(`${firestoreRestBase(env)}/${firestoreDocumentPath(env,path)}`);
   for (const fieldPath of updateMask || Object.keys(fields)) url.searchParams.append("updateMask.fieldPaths", fieldPath);
   const response = await fetch(url.toString(), {
     method:"PATCH",
@@ -4936,8 +4952,17 @@ async function updateFirestoreDocument(env, path, firebaseToken, fields, updateM
 }
 
 async function getFirestoreDocument(env, path, firebaseToken) {
-  const response = await fetch(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents/${path}`, {
-    headers: { Authorization: `Bearer ${firebaseToken}` }
+  // The Gateway's local emulator JWT is verified by LOCAL_TEST_JWKS, not by
+  // Firebase Auth. Use the emulator's owner token only in the strict demo
+  // staging emulator mode so server-side reads model the production service
+  // identity without weakening deployed Firestore rules.
+  const emulatorAdminRead = env?.LOCAL_TEST_MODE === "true" &&
+    env?.IRPA_ENVIRONMENT === "staging" &&
+    String(env?.FIREBASE_PROJECT_ID || "").startsWith("demo-") &&
+    String(env?.FIRESTORE_EMULATOR_HOST || "").trim();
+  const requestToken = emulatorAdminRead ? await getFirestoreAdminAccessToken(env) : firebaseToken;
+  const response = await fetch(`${firestoreRestBase(env)}/${firestoreDocumentPath(env,path)}`, {
+    headers: { Authorization: `Bearer ${requestToken}` }
   });
   if (response.status === 404) return null;
   if (!response.ok) {
@@ -4958,7 +4983,7 @@ async function listFirestoreCollectionDocuments(env, collectionName, firebaseTok
   let pageToken = "";
   let pages = 0;
   do {
-    const url = new URL(`https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents/${encodeURIComponent(collectionName)}`);
+    const url = new URL(`${firestoreRestBase(env)}/${encodeURIComponent(firestoreCollectionId(env,collectionName))}`);
     url.searchParams.set("pageSize", "1000");
     if (pageToken) url.searchParams.set("pageToken", pageToken);
     const response = await fetch(url.toString(), { headers: { Authorization: `Bearer ${firebaseToken}` } });
