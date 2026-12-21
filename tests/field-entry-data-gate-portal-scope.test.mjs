@@ -56,3 +56,14 @@ test("trial and actual environment controls remain explicit and fail closed", ()
   assert.ok(gate.includes('if(environment==="ACTUAL"&&!actualOnly&&!actualDataAccessOpen)return;'));
   assert.ok(gate.includes('const ACTUAL_ONLY_TYPES=new Set(["system"]);'));
 });
+
+
+test("portal-matched Data Gate category is the single selected radio used by the Finance browser regression", async () => {
+  assert.ok(gate.includes('aria-label="Data category for selected portal"'));
+  assert.ok(gate.includes('type="radio" name="irpa-data-category"'));
+  assert.equal(PORTAL_DATA_TYPE_LABELS.finance, "Finance, payments and accounting");
+  const issueFlow = await readFile(new URL("../tests/browser/document-issue-workspace-tdz.spec.mjs", import.meta.url), "utf8");
+  assert.ok(issueFlow.includes("Finance, payments and accounting"));
+  assert.ok(issueFlow.includes("Trial data — testing and demonstrations"));
+  assert.ok(issueFlow.includes("toHaveCount(0)"));
+});
