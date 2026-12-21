@@ -920,10 +920,14 @@ function syncPaneInertState(pane, collapsed) {
 }
 
 function applyPaneToggleContrast(button, collapsed) {
-  button.style.setProperty("background-color", collapsed ? "#ffffff" : "#155b3b", "important");
+  const background = collapsed ? "#ffffff" : "#0b3f29";
+  const foreground = collapsed ? "#123d2c" : "#ffffff";
+  button.style.setProperty("background", background, "important");
+  button.style.setProperty("background-color", background, "important");
   button.style.setProperty("background-image", "none", "important");
-  button.style.setProperty("color", collapsed ? "#123d2c" : "#ffffff", "important");
-  button.style.setProperty("-webkit-text-fill-color", collapsed ? "#123d2c" : "#ffffff", "important");
+  button.style.setProperty("color", foreground, "important");
+  button.style.setProperty("-webkit-text-fill-color", foreground, "important");
+  button.style.setProperty("border-color", collapsed ? "#123d2c" : "#07140f", "important");
 }
 
 function syncPaneControlState(pane, heading) {
