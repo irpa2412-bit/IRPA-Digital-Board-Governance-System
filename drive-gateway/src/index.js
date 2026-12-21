@@ -1407,6 +1407,7 @@ export default {
           const emailRouteUrl = new URL(request.url);
           const emailToken = request.headers.get("x-signing-token") || "";
           const emailRouteJson = (payload,status=200) => json(payload,status,corsHeaders(request));
+          // External email-link preview/PDF reads remain non-mutating; POST /session explicitly opens signing.
           if(request.method==="GET"&&emailRouteUrl.pathname==="/api/sign/email/open"){
             try{return emailRouteJson(await previewGatewayEmailSigning(ctx,emailToken),200);}
             catch(error){return emailRouteJson({ok:false,error:String(error?.message||"Invitation preview unavailable."),code:error?.code||"TOKEN_LOOKUP"},Number(error?.status||404));}
