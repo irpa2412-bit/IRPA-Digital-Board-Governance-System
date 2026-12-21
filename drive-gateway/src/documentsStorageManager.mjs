@@ -208,7 +208,8 @@ export function createDocumentsStorageManagerRouter(deps){
       const keepItem=(await listItems(env,identity,[keepDocument])).find(row=>row.fileId===id(selection.keepFileId));
       if(!keepItem?.verified)return {ok:false,reason:"The retained duplicate file could not be verified."};
       const [targetHash,keepHash]=await Promise.all([hashDriveFile(env,item),hashDriveFile(env,keepItem)]);
-      if(!targetHash||!keepHash||targetHash!==keepHash)return {ok:false,reason:"Blocked: retained copy hashes differ; an identical copy is required."};\n       if(clean(selection.keepDocumentId)===documentId&&clean(selection.keepFileId)===fileId)return {ok:false,reason:"The retained file must be a separate, independently verified identical copy."};
+      if(!targetHash||!keepHash||targetHash!==keepHash)return {ok:false,reason:"Blocked: retained copy hashes differ; an identical copy is required."};
+       if(clean(selection.keepDocumentId)===documentId&&clean(selection.keepFileId)===fileId)return {ok:false,reason:"The retained file must be a separate, independently verified identical copy."};
       keep={documentId:keepDocument.documentId||keepDocument.id,fileId:keepItem.fileId,sha256:keepHash};
     }
     const protection=classifyStorageDocument(document,{now,hasVerifiedKeepCopy:Boolean(keep)});
