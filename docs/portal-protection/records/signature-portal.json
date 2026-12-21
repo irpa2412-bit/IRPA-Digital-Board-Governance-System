@@ -412,6 +412,14 @@
       "quotedApproval": "Please build the same version of email-link e-signature and imitate in the IRPA-DBGS. Replace the broken with the new one. Do not change the features, just replace the pathway. Keep this rebuilding in the same release scope on progress. You are authorized to change rules and code to accomplish this task. The task is urgent!",
       "authorizationSource": "Owner instruction in ChatGPT conversation on 2026-12-21.",
       "reason": "Renew this portal's 72-hour repair scope for the reusable V2 email-link pathway replacement; retain all existing portal lock tests and all signer/security/document feature contracts."
+    },
+    {
+      "at": "2026-12-21T18:03:49.170Z",
+      "expiresAt": "2026-12-24T18:03:49.170Z",
+      "actor": "irpa2412-bit",
+      "command": "owner-authorised-in-chat",
+      "quotedApproval": "Owner expressly authorized the email-link e-signature pathway replacement in the current conversation.",
+      "reason": "Record exact 72-hour repair-window timing for the replacement e-signature pathway; no authority or Firestore rule scope is broadened."
     }
   ],
   "repairWindow": {
