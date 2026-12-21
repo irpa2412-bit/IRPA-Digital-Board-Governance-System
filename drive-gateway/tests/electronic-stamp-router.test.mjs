@@ -31,6 +31,7 @@ async function makeFixture(options = {}) {
   let storageSequence = 0;
   let signedReadCount = 0;
   let stampReadCount = 0;
+  let completedListReadCount = 0;
   const key = (collection, id) => collection + "/" + id;
   const clone = value => value == null ? value : structuredClone(value);
   const user = { uid: "ed-user-001", email: "ed@irpa.or.tz" };
@@ -45,6 +46,18 @@ async function makeFixture(options = {}) {
       ? { authorityRole: options.sessionAuthorityRole || "Executive Director" }
       : null,
     signedDocuments: {
+      async listCompleted({ limit = 50, offset = 0 } = {}) {
+        completedListReadCount++;
+        const source = options.completedDocuments || [{
+          envelopeId: ENVELOPE_ID,
+          documentId: "DOC-2026-001",
+          reference: "IRPA-RES-2026-001",
+          title: "Completed signed document",
+          fileName: "signed-original.pdf",
+          completedAt: "2026-12-14T09:00:00.000Z"
+        }];
+        return { documents: source.slice(offset, offset + limit), total: source.length, limit, offset };
+      },
       async readCompletedPdf(envelopeId) {
         signedReadCount++;
         if (options.trialFixture) throw httpError("TRIAL and TEST signature fixtures are not eligible for electronic stamping.", 403, "STAMP_TRIAL_FIXTURE_BLOCKED");
@@ -145,7 +158,7 @@ async function makeFixture(options = {}) {
   };
   return {
     context,
-    state: { collections, storageObjects, myDocuments, auditCalls, get signedReadCount() { return signedReadCount; }, get stampReadCount() { return stampReadCount; } },
+    state: { collections, storageObjects, myDocuments, auditCalls, get signedReadCount() { return signedReadCount; }, get stampReadCount() { return stampReadCount; }, get completedListReadCount() { return completedListReadCount; } },
     originalBytes,
     originalHash,
     stampHash
@@ -402,4 +415,70 @@ test("mock Drive storage honors the version idempotency key and rejects a change
     contentType: "application/pdf",
     metadata: { ...metadata, stampedSha256: "b".repeat(64) }
   }), /idempotency key conflicts/);
+});
+
+test("completed-document selector lists only the minimal document summary through the ED-authorized route", async () => {
+  const fixture = await makeFixture({ completedDocuments: [
+    { envelopeId: "env-123", documentId: "DOC-1", reference: "IRPA-2026-001", title: "Board Resolution", fileName: "resolution.pdf", completedAt: "2026-12-14T09:00:00.000Z" },
+    { envelopeId: "env-456", documentId: "DOC-2", reference: "IRPA-2026-002", title: "Policy", fileName: "policy.pdf", completedAt: "2026-12-13T09:00:00.000Z" }
+  ] });
+  const request = new Request("https://gateway.test/api/electronic-stamp/completed?limit=1&offset=1", {
+    method: "GET",
+    headers: { "x-irpa-access-session": "fixture-ed-session" }
+  });
+  const response = await handleElectronicStampRoute(request, fixture.context);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.ok, true);
+  assert.equal(body.total, 2);
+  assert.equal(body.limit, 1);
+  assert.equal(body.offset, 1);
+  assert.deepEqual(body.documents, [{
+    envelopeId: "env-456", documentId: "DOC-2", reference: "IRPA-2026-002",
+    title: "Policy", fileName: "policy.pdf", completedAt: "2026-12-13T09:00:00.000Z"
+  }]);
+  assert.equal(fixture.state.completedListReadCount, 1);
+  assert.equal(fixture.state.signedReadCount, 0);
+  assert.equal(fixture.state.stampReadCount, 0);
+  assert.equal(fixture.state.storageObjects.size, 0);
+  assert.equal(fixture.state.myDocuments.size, 0);
+  assert.equal(fixture.state.auditCalls.length, 0);
+});
+
+test("completed-document selector rejects invalid paging and does not query the document register", async () => {
+  const fixture = await makeFixture();
+  const request = new Request("https://gateway.test/api/electronic-stamp/completed?limit=51&offset=0", {
+    method: "GET",
+    headers: { "x-irpa-access-session": "fixture-ed-session" }
+  });
+  const response = await handleElectronicStampRoute(request, fixture.context);
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, "STAMP_DOCUMENT_LIST_QUERY_INVALID");
+  assert.equal(fixture.state.completedListReadCount, 0);
+});
+
+test("completed-document selector refuses Board Secretary and missing authority session", async () => {
+  const boardSecretary = await makeFixture({ authorityRole: "Board Secretary", sessionAuthorityRole: "Board Secretary" });
+  const denied = await handleElectronicStampRoute(
+    new Request("https://gateway.test/api/electronic-stamp/completed", { headers: { "x-irpa-access-session": "fixture-ed-session" } }),
+    boardSecretary.context
+  );
+  assert.equal(denied.status, 403);
+  assert.equal(boardSecretary.state.completedListReadCount, 0);
+  const missingSession = await makeFixture();
+  const noSession = await handleElectronicStampRoute(new Request("https://gateway.test/api/electronic-stamp/completed"), missingSession.context);
+  assert.equal(noSession.status, 403);
+  assert.equal(missingSession.state.completedListReadCount, 0);
+});
+
+test("original completed PDF route returns only a seal-verified PDF and its original hash", async () => {
+  const fixture = await makeFixture();
+  const response = await handleElectronicStampRoute(makeRequest("GET", "original"), fixture.context);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("content-type"), "application/pdf");
+  assert.equal(response.headers.get("x-irpa-original-sha256"), fixture.originalHash);
+  assert.deepEqual(new Uint8Array(await response.arrayBuffer()), fixture.originalBytes);
+  assert.equal(fixture.state.storageObjects.size, 0);
+  assert.equal(fixture.state.myDocuments.size, 0);
+  assert.equal(fixture.state.auditCalls.length, 0);
 });
