@@ -115,8 +115,14 @@ export async function requestProfileStorageDeletionAuthorization({documentId,fil
  const result=await getProduction("/api/document-governance/authorisers?documentType=PROFILE_STORAGE_DELETION_AUTHORIZATION");
  const authoriser=(result.authorisers||[]).find(person=>String(person.authorityRole||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector");
  if(!authoriser)throw new Error("No active Executive Director is available to authorise this storage deletion.");
- return postProduction("/api/document-governance/requests",{documentType:"PROFILE_STORAGE_DELETION_AUTHORIZATION",authorisingOfficerUid:authoriser.uid,
+ const created=await postProduction("/api/document-governance/requests",{documentType:"PROFILE_STORAGE_DELETION_AUTHORIZATION",authorisingOfficerUid:authoriser.uid,
   details:{documentId,fileId,fileName,sizeBytes,sha256:sha256||"",reason,recordOrigin:recordOrigin||"PRODUCTION"}});
+ const request=created.request||created;
+ await postProduction("/api/document-lifecycle/storage/link-request",{requestId:request.id,documentId,fileId,reason});
+ return {...created,requestId:request.id};
+}
+export async function linkProfileStorageDeletionRequest({requestId,documentId,fileId,reason}){
+ return postProduction("/api/document-lifecycle/storage/link-request",{requestId,documentId,fileId,reason});
 }
 export async function getProfileStorageDeletionRequest(requestId){return getProduction("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/timeline");}
 export async function uploadProfileStorageAuthorizationDocument({requestId,documentId,fileId,reason,file}){
