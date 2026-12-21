@@ -1115,6 +1115,7 @@ export default {
         return await reconcileSignatureDocumentIds(request, env);
       }
       if (pathname === "/api/signature-workflow/list" && request.method === "GET") return await getSignatureWorkflowListRoute(request, env);
+      if (pathname === "/api/signature-workflow/delete-owner-copy" && request.method === "POST") return await deleteOwnerPortalEnvelopeCopyRoute(request, env);
       if (pathname === "/api/signature-workflow/view" && request.method === "GET") return await getSignatureWorkflowViewRoute(request, env);
       if (pathname === "/api/signature-workflow/add-signer-dry-run" && request.method === "POST") return await addSignerDryRunRoute(request, env);
       if (pathname === "/api/signature-workflow/draft" && request.method === "POST") return await saveSignatureWorkflowDraftRoute(request, env);
@@ -2220,12 +2221,73 @@ async function getSignatureWorkflowListRoute(request, env) {
     for (const [id,row] of unique) {
       const envelope = {id,...(firestoreDocumentToPlain(row)||{})};
       const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,authenticatedEmails,isAdmin});
-      if (filtered.allowed) envelopes.push(filtered.view);
+      const envelopeOwnerUid = String(envelope.ownerUid || envelope.senderUid || "");
+      if (filtered.allowed && !(envelopeOwnerUid === actorUid && envelope.ownerPortalDeleted === true)) envelopes.push(filtered.view);
     }
     envelopes.sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
     return json({ok:true,requestId,totalScanned:signatureRows.length+legacyRows.length,envelopes},200,{...corsHeaders(request),"Cache-Control":"no-store"});
   } catch (error) {
     return json({ok:false,code:"PROFILE_LOOKUP_FAILED",requestId},503,corsHeaders(request));
+  }
+}
+
+async function deleteOwnerPortalEnvelopeCopyRoute(request, env) {
+  let step = "Firebase authentication";
+  try {
+    const claims = await authenticateFirebaseRequest(request, env);
+    const uid = String(claims.user_id || "").trim();
+    if (!uid) return json({ok:false,error:"Authenticated owner identity is required."},401,corsHeaders(request));
+    const body = await request.json().catch(() => ({}));
+    const envelopeId = String(body.envelopeId || "").trim();
+    if (!/^[A-Za-z0-9_-]{6,150}$/.test(envelopeId)) return json({ok:false,error:"A valid signing envelope ID is required."},400,corsHeaders(request));
+    step = "Verify original envelope ownership";
+    const token = await getFirestoreAdminAccessToken(env);
+    const raw = await getFirestoreDocument(env,"signatureEnvelopes/" + envelopeId,token);
+    if (!raw?.fields) return json({ok:false,error:"Signing envelope not found."},404,corsHeaders(request));
+    const envelope = firestoreDocumentToPlain(raw) || {};
+    if (String(envelope.ownerUid || envelope.senderUid || "") !== uid) return json({ok:false,error:"Only the original owner may remove this item from their personal portal."},403,corsHeaders(request));
+    if (envelope.ownerPortalDeleted === true) return json({ok:true,deleted:true,alreadyDeleted:true,envelopeId,authoritativeDocumentRetained:true,workflowRetained:true,auditTrailRetained:true},200,corsHeaders(request));
+    step = "Atomically hide owner portal item and record immutable audit event";
+    const now = new Date().toISOString();
+    const patch = {ownerPortalDeleted:true,ownerPortalDeletedAt:now,ownerPortalDeletedByUid:uid,updatedAt:now};
+    const eventId = "signature-owner-portal-delete-" + Date.now() + "-" + crypto.randomUUID().slice(0,10);
+    const event = {
+      envelopeId,
+      event:"Owner Personal Portal Copy Removed",
+      actorUid:uid,
+      actorEmail:String(claims.email || "").trim().toLowerCase(),
+      details:{
+        scope:"owner-personal-portal-only",
+        workflowState:String(envelope.status || "Unspecified"),
+        authoritativeDocumentRetained:true,
+        workflowRecordRetained:true,
+        signerAssignmentsAndInvitationsRetained:true,
+        otherParticipantsUnaffected:true
+      },
+      createdAt:now
+    };
+    const base = "projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents";
+    const fields = Object.fromEntries(Object.entries(patch).map(([key,value])=>[key,signatureDraftFirestoreValue(value,key)]));
+    const writes = [
+      {update:{name:base+"/signatureEnvelopes/"+envelopeId,fields},updateMask:{fieldPaths:Object.keys(fields)},currentDocument:{exists:true}},
+      {update:{name:base+"/signatureEvents/"+eventId,fields:signatureDraftFirestoreValue(event).mapValue.fields},currentDocument:{exists:false}}
+    ];
+    const response = await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents:commit",{
+      method:"POST",
+      headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+      body:JSON.stringify({writes})
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(()=>({}));
+      const ge = detail?.error || {};
+      const error = new Error(String(ge.message || "Firestore rejected the owner portal deletion.").replace(/[\\r\\n]/g," ").slice(0,240));
+      error.firestoreHttpStatus = response.status;
+      throw error;
+    }
+    return json({ok:true,deleted:true,envelopeId,deletedAt:now,authoritativeDocumentRetained:true,workflowRetained:true,auditTrailRetained:true,otherParticipantsUnaffected:true},200,corsHeaders(request));
+  } catch (error) {
+    console.error("Owner portal envelope-copy deletion failed",{step,message:String(error?.message||error).slice(0,240),firestoreHttpStatus:error?.firestoreHttpStatus||null});
+    return json({ok:false,error:String(error?.message||"The owner portal item could not be removed.").slice(0,240),step},Number(error?.status)||500,corsHeaders(request));
   }
 }
 
@@ -2243,7 +2305,8 @@ async function getSignatureWorkflowViewRoute(request, env) {
   const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + actorUid, token);
   const isAdmin = String(claims.email || "").trim().toLowerCase() === "irpa2412@gmail.com" || Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
   const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,isAdmin});
-  if (!filtered.allowed) return json({ok:false,error:"This signing envelope is not available to this account."},404,corsHeaders(request));
+  const envelopeOwnerUid = String(envelope.ownerUid || envelope.senderUid || "");
+  if (!filtered.allowed || (envelopeOwnerUid === actorUid && envelope.ownerPortalDeleted === true)) return json({ok:false,error:"This signing envelope is not available to this account."},404,corsHeaders(request));
   return json({ok:true,envelope:filtered.view,visibilityScope:filtered.scope},200,{...corsHeaders(request),"Cache-Control":"no-store"});
 }
 
