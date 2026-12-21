@@ -28,7 +28,8 @@ export default function EmailSigningReadOnlyPage({token}){
  const pageCanvasRef=useRef(null),pageHostRef=useRef(null),signatureCanvasRef=useRef(null),drawingRef=useRef(false);
 
  useEffect(()=>{
-  let cancelled=false,loadedPdf=null;
+  // Invitation preview is read-only; a separate explicit action creates the signer session.
+ let cancelled=false,loadedPdf=null;
   if(!token){setError(NEUTRAL);setLoading(false);return;}
   const activeToken=token;
   (async()=>{
