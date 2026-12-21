@@ -38,6 +38,10 @@
     ],
     "rewrites": [
       {
+        "source": "/principles",
+        "destination": "/principles.html"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }
