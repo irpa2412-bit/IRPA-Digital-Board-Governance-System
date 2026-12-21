@@ -13,6 +13,7 @@ import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import SignatureFieldConfirmationPad from"../components/SignatureFieldConfirmationPad";
 import{trimSignatureCanvas}from"../utils/signatureImageCanvas.mjs";
 import SignatureImagePreview from"../components/SignatureImagePreview.jsx";
+import ElectronicStampWorkspace from "../components/ElectronicStampWorkspace.jsx";
 import SignaturePathwaySelfTest from"../components/SignaturePathwaySelfTest";
 import{readWorkflowContext}from"../firebase/workflowLinks";
 import{renderPdfPageToCanvas,describePdfPageError}from"../utils/pdfPageRendering.mjs";
@@ -23,7 +24,6 @@ import PdfWorker from"pdfjs-dist/build/pdf.worker.min.mjs?worker&inline";
 pdfjsLib.GlobalWorkerOptions.workerPort=new PdfWorker();
 
 const clean = value => String(value ?? "").trim();
-import ElectronicStampWorkspace from "../components/ElectronicStampWorkspace.jsx";
 
 
 const TYPES=["Signature","Initials","Date","Name","Title","Text","Number","Comment","Remarks","Checkbox"];const TYPE_LABELS={Signature:"Signature",Initials:"Initials",Date:"Date & Time",Name:"Name",Title:"Title",Text:"Text",Number:"Number",Comment:"Comment",Remarks:"Remarks",Checkbox:"Checkbox"};
