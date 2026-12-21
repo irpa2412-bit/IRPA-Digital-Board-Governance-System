@@ -221,6 +221,9 @@ jobs:
           candidate_sha="$(git rev-parse origin/rules/compiled-size-scope-refactor-20261220)"
           measure_source "candidate-1462-production" "${candidate_sha}" "firestore.rules"
 
+          python3 scripts/firestore-rules-technique-attribution.py --baseline "$RUNNER_TEMP/main-current-production.firestore.rules" --candidate "$RUNNER_TEMP/candidate-1462-production.firestore.rules" --out "$RUNNER_TEMP/technique-attribution.md"
+          cat "$RUNNER_TEMP/technique-attribution.md" >> "$GITHUB_STEP_SUMMARY"
+
           # Report the 15 largest source match blocks without compiling any additional revisions.
           python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/candidate-1462-production.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-candidate" --prefix candidate --limit 15
           {
