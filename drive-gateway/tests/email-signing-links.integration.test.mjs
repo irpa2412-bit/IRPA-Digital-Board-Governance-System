@@ -138,7 +138,10 @@ test("invalid token failures are rate-limited by token and IP with one neutral r
 test("signer-list mutations retain Firestore-style compare-and-set and UID duplicate protection",()=>{
   const source=fs.readFileSync(new URL("../src/signing.mjs",import.meta.url),"utf8");
   assert.match(source,/ctx\.meta\.update\("envelopes",id,patch,\{ifVersion:c\._v\}\)/);
-  assert.match(source,/if\(uid&&seenUids\.has\(uid\)\)throw new HttpError\(400,"Duplicate signer UID\."/);
+  assert.match(source,/if\(uid&&seenUids\.has\(uid\)\)\{/);
+  assert.match(source,/emailSigningModule!=="v2"\|\|!emailLink\|\|previous\?\.identityType!=="email-link"/);
+  assert.match(source,/Duplicate signer UID\./);
+  assert.match(source,/Repeated account identities are forbidden/);
   assert.doesNotMatch(source,/Duplicate signer email/);
 });
 
@@ -425,15 +428,29 @@ test("email-link signer can revoke before submission and the session token is in
   const opened=await openEmailSigning(f.ctx,f.token,"198.51.100.23");
   const revoked=await declineSigning(f.ctx,{token:opened.sessionToken,reason:"Signer revoked before submission.",ip:"198.51.100.23",user:null});
   assert.equal(revoked.revoked,true);
-  assert.equal(revoked.status,"Declined");
+  assert.equal(revoked.status,"Revoked");
+  assert.equal(revoked.assignmentStatus,"Pending");
   const stored=await f.ctx.meta.get("envelopes",f.created.envelopeId);
-  assert.equal(stored.status,"Declined");
-  assert.equal(stored.signers[0].status,"Declined");
+  assert.equal(stored.status,"Sent","revoking one signer link must not cancel the whole envelope");
+  assert.equal(stored.signers[0].status,"Pending","the signer assignment remains eligible for a replacement invitation");
+  assert.equal(stored.signers[0].invitation,"Revoked");
   assert.equal(stored.signers[0].emailLinkStatus,"revoked");
   assert.equal(stored.signers[0].emailLinkTokenHistory.at(-1).status,"revoked_by_signer");
   assert.equal(stored.events.at(-1).type,"email_link.revoked_by_signer");
   await assert.rejects(()=>getSigningPdf(f.ctx,opened.sessionToken,null));
   await assert.rejects(()=>sign(f.ctx,{token:opened.sessionToken,signature:{type:"typed",value:"Signer"},declarations:{name:"Signer",occupation:"Officer"},consent:true,user:null}));
+  const resent=await resendInvitation(f.ctx,{uid:"owner-uid",isAdmin:false},f.created.envelopeId,"S1");
+  assert.equal(resent.deliveryStatus,"Sent","the owner can resend after signer-initiated revocation");
+  const replacementToken=new URL(f.sent.at(-1).link).searchParams.get("emailSignToken");
+  assert.ok(replacementToken);
+  assert.notEqual(replacementToken,f.token);
+  const recovered=await f.ctx.meta.get("envelopes",f.created.envelopeId);
+  assert.equal(recovered.status,"Sent");
+  assert.equal(recovered.signers[0].status,"Pending");
+  assert.equal(recovered.signers[0].emailLinkStatus,"issued");
+  assert.equal(recovered.signers[0].emailLinkSessionStatus,"revoked");
+  assert.equal(recovered.signers[0].emailLinkTokenHistory.at(-1).status,"replaced");
+  assert.equal((await previewEmailSigning(f.ctx,replacementToken)).ok,true);
 });
 
 test("Title assignment is accepted, completed by the signer, and included in live tracking status",async()=>{
