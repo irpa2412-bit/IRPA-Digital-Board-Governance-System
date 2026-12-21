@@ -58,18 +58,17 @@ test("owner UI exposes deletion on owned signing transactions and document track
 
 test("completed personal-copy deletion retains an immutable audit event with the tombstone", () => {
   const start = worker.indexOf("async function deleteMySignatureCopy(");
-  const end = worker.indexOf("\\nasync function deleteDriveFile(", start);
+  const end = worker.indexOf("\nasync function deleteDriveFile(", start);
   const fn = worker.slice(start, end);
   assert.match(fn, /personalCopyDeleted:true/);
   assert.match(fn, /Owner Personal My Documents Copy Deleted/);
-  assert.match(fn, /signatureEvents\\//);
+  assert.match(fn, /signatureEvents\//);
   assert.match(fn, /documents:commit/);
-  assert.match(fn, /currentDocument:\\{exists:true\\}/);
-  assert.match(fn, /currentDocument:\\{exists:false\\}/);
+  assert.match(fn, /currentDocument:\{exists:true\}/);
+  assert.match(fn, /currentDocument:\{exists:false\}/);
   assert.match(fn, /authoritativeDocumentRetained:true/);
   assert.match(fn, /otherParticipantsUnaffected:true/);
 });
-
 
 test("completed personal My Documents copy deletion remains a separate operation", () => {
   assert.match(page, /deleteMySignedDocumentCopy\(d\.id\)/);
