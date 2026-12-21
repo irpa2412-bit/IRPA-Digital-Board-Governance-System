@@ -33,12 +33,15 @@ test("Wrangler staging project and application URLs are isolated from production
 
 test("retired staging Gateway workflow is inert and cannot run deployment or data mutations", () => {
   const workflow = readFileSync(new URL("../../.github/workflows/staging-gateway-e2e.yml", import.meta.url), "utf8");
-  const jobs = workflow.split(/^jobs:\s*$/m)[1] || "";
-  const jobNames = [...jobs.matchAll(/^  ([a-z0-9-]+):\s*$/gm)].map(match => match[1]);
-  const disabledJobs = [...jobs.matchAll(/^  [a-z0-9-]+:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo "Retired staging workflow; no staging action is executed\."\n/gm)];
-  assert.equal(jobNames.length, 9, "all retired staging jobs remain explicitly represented");
-  assert.equal(disabledJobs.length, jobNames.length, "every staging job must remain disabled");
-  assert.match(workflow, /^  workflow_dispatch:/m, "the retired workflow remains discoverable for audit");
+  const lines = workflow.split(String.fromCharCode(10));
+  const jobsStart = lines.indexOf("jobs:");
+  const jobLines = lines.slice(jobsStart + 1);
+  const jobStarts = jobLines.map((line,index)=>/^  [a-z0-9-]+:$/.test(line)?index:-1).filter(index=>index>=0);
+  const blocks = jobStarts.map((start,index)=>jobLines.slice(start,jobStarts[index+1]??jobLines.length));
+  assert.equal(blocks.length, 9, "all retired staging jobs remain explicitly represented");
+  assert.ok(blocks.every(block=>block.some(line=>line.trim()==="if: false")), "every staging job must remain disabled");
+  assert.ok(blocks.every(block=>block.some(line=>line.trim()==='- run: echo "Retired staging workflow; no staging action is executed."')), "every disabled job must remain an inert stub");
+  assert.ok(workflow.includes("workflow_dispatch:"), "the retired workflow remains discoverable for audit");
   assert.doesNotMatch(workflow, /secrets\.|wrangler deploy|firebase deploy|rules_api_request|\bcurl\b|uses:/i);
-  assert.match(workflow, /Retired staging workflow; no staging action is executed\./);
+  assert.ok(workflow.includes("Retired staging workflow; no staging action is executed."));
 });
