@@ -9,27 +9,16 @@ const ROOT = resolve(fileURLToPath(new URL("../", import.meta.url)));
 const readWorkflow = path => readFileSync(resolve(ROOT, path), "utf8");
 const assertRetiredStagingWorkflow = (path) => {
   const source = readWorkflow(path);
-  const jobs = source.split(/^jobs:\\s*$/m)[1] || "";
-  const jobNames = [...jobs.matchAll(/^  ([a-z0-9-]+):\\s*$/gm)].map(match => match[1]);
-  const disabledJobs = [...jobs.matchAll(/^  [a-z0-9-]+:\\n    if: false\\n    runs-on: ubuntu-latest\\n    steps:\\n      - run: echo "Retired staging workflow; no staging action is executed\\."\\n/gm)];
+  const jobs = source.split(/^jobs:\s*$/m)[1] || "";
+  const jobNames = [...jobs.matchAll(/^  ([a-z0-9-]+):\s*$/gm)].map(match => match[1]);
+  const disabledJobs = [...jobs.matchAll(/^  [a-z0-9-]+:\n    if: false\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo "Retired staging workflow; no staging action is executed\\."\n/gm)];
   assert.ok(jobNames.length > 0, path + " must retain an auditable job inventory");
   assert.equal(disabledJobs.length, jobNames.length, path + " must keep every retired staging job disabled");
   assert.match(source, /^  workflow_dispatch:/m, path + " must retain an explicit manual entry point only as an inert stub");
-  assert.doesNotMatch(source, /secrets\\.|wrangler deploy|firebase deploy|rules_api_request|\\bcurl\\b|uses:/i, path + " must not retain an executable staging action");
-  assert.match(source, /Retired staging workflow; no staging action is executed\\./, path + " must explain the retirement state");
+  assert.doesNotMatch(source, /secrets\.|wrangler deploy|firebase deploy|rules_api_request|\bcurl\b|uses:/i, path + " must not retain an executable staging action");
+  assert.match(source, /Retired staging workflow; no staging action is executed\./, path + " must explain the retirement state");
 };
-const productionDeployWorkflows = [
-  ".github/workflows/cloudflare-production-gateway.yml",
-  ".github/workflows/cloudflare-production-gateway-no-secret-sync.yml",
-  ".github/workflows/cloudflare-gateway-deploy.yml",
-  ".github/workflows/cloudflare-pages-deploy.yml",
-  ".github/workflows/firebase-cli-deploy.yml",
-  ".github/workflows/firebase-deploy.yml",
-  ".github/workflows/grant-crawler-production.yml",
-  ".github/workflows/deploy-grant-crawler.yml",
-  ".github/workflows/cloudflare-interpreter-deploy.yml",
-  ".github/workflows/cloudflare-livekit-secrets.yml"
-];
+
 test("production Firebase data mutations and Functions deployments require explicit owner dispatch approval", () => {
   const source = readWorkflow(".github/workflows/firebase-deploy.yml");
   assert.match(source, /authorize_production_data_migration:[\s\S]*?default: "no"/);
