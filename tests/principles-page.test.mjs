@@ -38,6 +38,7 @@ test("the public /principles route is a static rewrite and leaves login bootstra
  assert.ok(!page.includes("/src/main.jsx")&&!page.includes("firebase")&&!page.includes("loginWithEmail"));
  assert.ok(index.includes('<script type="module" src="/src/main.jsx?v=20261030-offline-install-1"></script>'));
  assert.ok(page.includes("IRPA is an institution that serves the public."));
+ assert.ok(firebase.hosting.rewrites.some(item=>item.source==="/principles"&&item.destination==="/principles.html"));
  assert.ok(firebase.hosting.rewrites.some(item=>item.source==="**"&&item.destination==="/index.html"));
  assert.ok(!index.includes("irpa-principles-route-loader"));
 });
