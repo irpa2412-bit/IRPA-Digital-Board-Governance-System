@@ -3,6 +3,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
+const diagnosticVersion = 2;
 const packages = ["", "drive-gateway", "functions"].filter(dir => fs.existsSync(path.join(root, dir, "package.json")));
 const suites = [];
 const results = [];
@@ -74,6 +75,7 @@ const lines = [
   "",
   "- Branch: `chore/retire-staging-assertions-20261221`",
   "- Commit: " + (process.env.GITHUB_SHA || "unknown"),
+  "- Diagnostic version: " + diagnosticVersion,
   "- Generated: " + new Date().toISOString(),
   "- Suites attempted: " + suites.length,
   "- Suites passed: " + results.filter(x => x.status === 0).length,
