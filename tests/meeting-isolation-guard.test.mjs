@@ -308,6 +308,7 @@ const signatureRepairFixture = () => {
     "drive-gateway/src/emailSigning/index.mjs", "drive-gateway/src/signing.mjs",
     "drive-gateway/src/router.mjs", "drive-gateway/src/index.js",
     "src/pages/EmailSigningReadOnlyPage.jsx", "src/pages/SignaturePlatform.jsx",
+    "drive-gateway/tests/e2e.test.mjs",
     "drive-gateway/tests/email-signing-contract.test.mjs", ".github/workflows/email-signing-contract.yml",
     "drive-gateway/tests/email-signing-links.integration.test.mjs",
     "drive-gateway/tests/email-signing-links.release-contract.test.mjs",
