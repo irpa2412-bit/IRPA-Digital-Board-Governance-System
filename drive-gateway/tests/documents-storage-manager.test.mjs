@@ -62,7 +62,7 @@ function workflowRecords(target){
  return{
   "workflowActions/wf1":{
    id:"wf1",workflowType:"Authorization",module:"Authorization & Approvals",status:"Approved",requestCategory:"Asset / Property",
-   requestedByUid:"owner",reviewerUid:"dio",approverUid:"ed",supportingDocumentId:"authdoc",sourceRecordType:"Document",
+   requestedByUid:"owner",reviewerUid:"dio",approverUid:"ed",supportingDocumentId:"authdoc",sourceRecordType:"Document",sourceRecordId:target.documentId,sourceRecordReference:target.reference,
    applicationDetails:{assetAction:"Disposal",assetDescription:"Storage disposal of Document ID: "+target.documentId+"; Reference: "+target.reference},
    approvedAt:"2026-12-02T10:00:00.000Z",
    history:[{status:"Approved",actorUid:"ed",at:"2026-12-02T10:00:00.000Z"}],
