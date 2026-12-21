@@ -14,6 +14,6 @@ test("self-test Gateway calls reject redirects instead of following an interacti
   assert.match(selfTest, /redirect: "error"/, "direct Drive health fetch must reject redirects");
   assert.match(selfTest, /async function selfTestGatewayPost\(path, payload,/);
   assert.match(selfTest, /redirect: "error"/);
-  assert.match(selfTest, /selfTestReconcileDocument\(document, \{ signal \}\)/);
+  assert.match(selfTest, /selfTestReconcileDocument\(item, \{ signal \}\)/);
   assert.match(selfTest, /selfTestDownloadControlledDocument\(fileId, item\.documentId, \{ signal \}\)/);
 });
