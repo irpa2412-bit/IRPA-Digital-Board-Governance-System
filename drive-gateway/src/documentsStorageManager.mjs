@@ -131,8 +131,8 @@ export function createDocumentsStorageManagerRouter(deps){
     const workflow=await firestoreRecord(deps,env,"workflowActions",workflowId);
     if(!workflow||workflow.workflowType!=="Authorization"||workflow.module!=="Authorization & Approvals"||!["Approved","Completed"].includes(clean(workflow.status)))
       return {ok:false,reason:"An approved Authorization & Approvals workflow is required."};
-    if(clean(workflow.requestedByUid)!==clean(identity.uid)||clean(workflow.sourceRecordType)!=="Document")
-      return {ok:false,reason:"The authorisation workflow must be requested by this document owner and linked to a signed authorisation document."};
+    if(clean(workflow.requestedByUid)!==clean(identity.uid)||clean(workflow.sourceRecordType)!=="Document"||clean(workflow.sourceRecordId)!==clean(target.documentId)||clean(workflow.sourceRecordReference)!==clean(target.reference))
+      return {ok:false,reason:"The authorisation workflow must be requested by this document owner and linked to this exact target document; the DIO-signed authorisation document must be a separate supporting document."};
     if(clean(workflow.requestCategory)!=="Asset / Property"||clean(workflow.applicationDetails?.assetAction)!=="Disposal")
       return {ok:false,reason:"The existing Asset / Property workflow must record the Action Requested as Disposal."};
     const disposalDescription=clean(workflow.applicationDetails?.assetDescription).toLowerCase();
