@@ -113,4 +113,6 @@ draft/renew-communication-and-media-portal-20261208
 - 2026-12-21T10:57:56.431Z — Signature Portal — RENEW Signature Portal narrow shared client helper scope for owner-controlled personal signing-portal deletion; preserve all existing signing and archive invariants and Signature Portal lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916 — expires 2026-12-24T10:57:56.431Z
 
 
+- 2026-12-21T10:57:45.416Z — Meeting Portal — RENEW Meeting Portal narrow shared client helper scope for owner-controlled personal signing-portal deletion; no Meeting Portal runtime behavior change; preserve existing Meeting Portal lock tests. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285 — expires 2026-12-24T10:57:45.416Z
+
 - 2026-12-21: Renewal branch refreshed against main after PR #1478 retired-staging assertion repairs merged. No portal isolation guard, workflow protection, or deployment control was changed.
