@@ -411,7 +411,7 @@
         "allow read:if signedIn();"
       ],
       "add": [
-        "allow get:if (admin()||(self(id)&&(resource.data.get(\"status\",\"\") in [\"Active\",\"Activated\"]||resource.data.get(\"registrationStatus\",\"\")==\"Activated\")))&&!trialDataRecord(resource.data);",
+        "allow get:if (self(id)&&(resource.data.get(\"status\",\"\") in [\"Active\",\"Activated\"]||resource.data.get(\"registrationStatus\",\"\")==\"Activated\"))||(admin()&&!trialDataRecord(resource.data));",
         "allow list:if ((admin()&&(!memberProfileExists()||!trialDataRecord(get(/databases/$(database)/documents/members/$(request.auth.uid)).data)))||(activeMember()&&!trialDataRecord(get(/databases/$(database)/documents/members/$(request.auth.uid)).data)&&recordHasRole(get(/databases/$(database)/documents/members/$(request.auth.uid)).data,[\"Board Member\",\"Board Chairperson\",\"Executive Director\",\"Director Human Resources\",\"Director Finance & Administration\",\"Director Internal Oversight\",\"HR Manager\"])))&&!trialDataRecord(resource.data);"
       ]
     }
