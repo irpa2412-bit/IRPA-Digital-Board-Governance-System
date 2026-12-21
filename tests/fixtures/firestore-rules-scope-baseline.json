@@ -1,0 +1,18 @@
+{
+  "firestore.rules": {
+    "functions": 148,
+    "matches": 117,
+    "allowStatements": 397,
+    "functionInventory": "a1b3594a0513ce30",
+    "allowInventory": "90a04e07e57fa5ea",
+    "matchInventory": "387d89c58f85bab4"
+  },
+  "firestore.staging.rules": {
+    "functions": 130,
+    "matches": 109,
+    "allowStatements": 366,
+    "functionInventory": "a6eb87fba4ce0392",
+    "allowInventory": "5b0379baae81a6b2",
+    "matchInventory": "615cce175922a414"
+  }
+}
