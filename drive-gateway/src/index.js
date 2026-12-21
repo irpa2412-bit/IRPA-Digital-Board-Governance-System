@@ -4268,6 +4268,34 @@ async function downloadMySignatureCopy(request, env) {
 async function deleteMySignatureCopy(request, env) {
   const access = await getMySignatureCopyAccess(request, env);
   if (access.response) return access.response;
+  const requestedAt = new Date().toISOString();
+  const requestEventId = "signature-personal-copy-delete-request-" + Date.now() + "-" + crypto.randomUUID().slice(0,10);
+  const requestEvent = {
+    envelopeId:String(access.record.envelopeId || access.gatewayEnvelopeId),
+    event:"Owner Personal My Documents Copy Deletion Requested",
+    actorUid:String(access.claims.user_id),
+    actorEmail:String(access.claims.email || "").trim().toLowerCase(),
+    details:{
+      scope:"authenticated-user-personal-copy-only",
+      signatureRecordId:access.recordId,
+      gatewayEnvelopeId:access.gatewayEnvelopeId,
+      personalDriveFileId:access.fileId,
+      phase:"requested",
+      authoritativeDocumentRetained:true,
+      otherParticipantsUnaffected:true
+    },
+    createdAt:requestedAt
+  };
+  const base = "projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents";
+  const requestAudit = await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents:commit",{
+    method:"POST",
+    headers:{Authorization:"Bearer "+access.adminToken,"Content-Type":"application/json"},
+    body:JSON.stringify({writes:[{update:{name:base+"/signatureEvents/"+requestEventId,fields:signatureDraftFirestoreValue(requestEvent).mapValue.fields},currentDocument:{exists:false}}]})
+  });
+  if (!requestAudit.ok) {
+    console.error("Personal My Documents deletion request audit failed",{httpStatus:requestAudit.status,recordId:access.recordId});
+    return json({ok:false,error:"The deletion request could not be recorded. No personal copy was deleted."},503,corsHeaders(request));
+  }
   const deleted = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(access.fileId), {
     method:"DELETE",
     headers:{Authorization:"Bearer " + access.accessToken}
