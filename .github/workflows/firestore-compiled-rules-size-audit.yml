@@ -69,6 +69,13 @@ jobs:
           printf 'Published production source UTF-8 bytes: %s\n' "${source_bytes}"
           printf 'Published production compiled executable bytes: %s\n' "${compiled_bytes}"
           printf 'Published production source Git blob: %s\n' "${live_blob}"
+          {
+            echo "ruleset=${actual}"
+            echo "source_bytes=${source_bytes}"
+            echo "compiled_bytes=${compiled_bytes}"
+            echo "live_source_git_blob=${live_blob}"
+            echo "baseline_25nov_git_blob=${baseline_blob}"
+          } > "${RUNNER_TEMP}/published-production.readback.txt"
           baseline_blob="$(git rev-parse 17b363738c967d15c68a185bfcbb01b11e9f801f:firestore.rules)"
           {
             echo "## Published production ruleset (read-only)"
@@ -104,6 +111,7 @@ jobs:
             if [[ "${release_created}" == "1" && -n "${release_name}" ]]; then
               if curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${release_name}" >/dev/null; then
                 echo "- Deleted temporary release: ${release_name}" >> "${GITHUB_STEP_SUMMARY}"
+                echo "Deleted temporary release: ${release_name}"
                 release_created=0
               else
                 echo "::error::Failed to delete temporary release: ${release_name}"
@@ -113,6 +121,7 @@ jobs:
             if [[ -n "${ruleset_name}" ]]; then
               if curl --fail --silent --show-error -X DELETE -H "Authorization: Bearer ${token}" "${api}/${ruleset_name}" >/dev/null; then
                 echo "- Deleted temporary ruleset: ${ruleset_name}" >> "${GITHUB_STEP_SUMMARY}"
+                echo "Deleted temporary ruleset: ${ruleset_name}"
                 ruleset_name=""
               else
                 echo "::error::Failed to delete temporary ruleset: ${ruleset_name}"
@@ -219,57 +228,32 @@ jobs:
             fi
           }
 
-          # Compliant revision set: 47f9c1b and current main only.
-          # Both production and staging source files are measured at each revision.
-          measure_source "pre1429-47f9c1b-production" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.rules"
+          # Exactly three source revisions are compiled in isolated, temporary non-default releases:
+          # 47f9c1b, current main, and the current #1462 rules head. Live production above is GET-only.
+          measure_source "revision-47f9c1b-production" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.rules"
           measure_source "main-current-production" "${current_main}" "firestore.rules"
-          measure_source "pre1429-47f9c1b-staging" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.staging.rules"
-          measure_source "main-current-staging" "${current_main}" "firestore.staging.rules"
+          git fetch origin refs/heads/rules/compiled-size-scope-refactor-20261220:refs/remotes/origin/rules/compiled-size-scope-refactor-20261220
+          candidate_sha="$(git rev-parse origin/rules/compiled-size-scope-refactor-20261220)"
+          measure_source "candidate-1462-production" "${candidate_sha}" "firestore.rules"
 
-          # Per-match attribution: choose the 15 largest source blocks, compile
-          # each one-block-removed probe independently, then rank by measured savings.
-          python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/main-current-production.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-prod" --prefix prod --limit 999
-          prod_base_bytes="$(cat "$RUNNER_TEMP/main-current-production.compiled-bytes.txt")"
-          : > "$RUNNER_TEMP/rules-block-attribution-prod.tsv"
-          while IFS="$(printf '\t')" read -r probe_label probe_file match_path source_block_bytes; do
-            measure_source "$probe_label" "$current_main" "firestore.rules" "$probe_file"
-            probe_bytes="$(cat "$RUNNER_TEMP/$probe_label.compiled-bytes.txt")"
-            savings=$((prod_base_bytes - probe_bytes))
-            printf '%s\t%s\t%s\t%s\n' "$savings" "$match_path" "$probe_bytes" "$source_block_bytes" >> "$RUNNER_TEMP/rules-block-attribution-prod.tsv"
-          done < "$RUNNER_TEMP/rules-blocks-prod/manifest.tsv"
+          # Report the 15 largest source match blocks without compiling any additional revisions.
+          python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/main-current-production.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-prod" --prefix prod --limit 15
           {
-            echo "### Production main top match-block compiled-size savings"
-            echo "| Compiled bytes saved | Match path | Probe bytes | Source block bytes |"
-            echo "|---:|---|---:|---:|"
-            sort -t "$(printf '\t')" -k1,1nr "$RUNNER_TEMP/rules-block-attribution-prod.tsv" | head -15 | awk -F '\t' '{printf "| %s | %s | %s | %s |\n",$1,$2,$3,$4}'
+            echo "### 15 largest production rule blocks (source-byte attribution; no extra Rules API revisions)"
+            echo "| Rank | Match path | Source bytes |"
+            echo "|---:|---|---:|"
+            sort -t "$(printf '\t')" -k4,4nr "$RUNNER_TEMP/rules-blocks-prod/manifest.tsv" | head -15 | awk -F '\t' '{printf "| %d | %s | %s |\n", NR, $3, $4}'
           } >> "$GITHUB_STEP_SUMMARY"
-
-          python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/main-current-staging.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-staging" --prefix staging --limit 999
-          staging_base_bytes="$(cat "$RUNNER_TEMP/main-current-staging.compiled-bytes.txt")"
-          : > "$RUNNER_TEMP/rules-block-attribution-staging.tsv"
-          while IFS="$(printf '\t')" read -r probe_label probe_file match_path source_block_bytes; do
-            measure_source "$probe_label" "$current_main" "firestore.staging.rules" "$probe_file"
-            probe_bytes="$(cat "$RUNNER_TEMP/$probe_label.compiled-bytes.txt")"
-            savings=$((staging_base_bytes - probe_bytes))
-            printf '%s\t%s\t%s\t%s\n' "$savings" "$match_path" "$probe_bytes" "$source_block_bytes" >> "$RUNNER_TEMP/rules-block-attribution-staging.tsv"
-          done < "$RUNNER_TEMP/rules-blocks-staging/manifest.tsv"
+          main_bytes="$(cat "$RUNNER_TEMP/main-current-production.compiled-bytes.txt")"
+          candidate_bytes="$(cat "$RUNNER_TEMP/candidate-1462-production.compiled-bytes.txt")"
+          saved_bytes=$((main_bytes - candidate_bytes))
           {
-            echo "### Staging main top match-block compiled-size savings"
-            echo "| Compiled bytes saved | Match path | Probe bytes | Source block bytes |"
-            echo "|---:|---|---:|---:|"
-            sort -t "$(printf '\t')" -k1,1nr "$RUNNER_TEMP/rules-block-attribution-staging.tsv" | head -15 | awk -F '\t' '{printf "| %s | %s | %s | %s |\n",$1,$2,$3,$4}'
+            echo "### Rules reduction"
+            echo "- Compiled bytes saved against current main: ${saved_bytes}"
+            echo "- Main compiled bytes: ${main_bytes}"
+            echo "- #1462 compiled bytes: ${candidate_bytes}"
+            if (( candidate_bytes <= 245000 )); then echo "- 245000-byte target: MET"; else echo "- 245000-byte target: NOT MET"; fi
           } >> "$GITHUB_STEP_SUMMARY"
-
-          # The reduction branch also compiles its own candidate; the #1454 audit
-          # branch does not, preserving the exact three-revision audit scope.
-          candidate_branch="$GITHUB_HEAD_REF"
-          if [[ -z "$candidate_branch" ]]; then candidate_branch="$GITHUB_REF_NAME"; fi
-          if [[ "$candidate_branch" == "rules/compiled-size-scope-refactor-20261220" ]]; then
-            candidate_sha="$(git rev-parse HEAD)"
-            measure_source "candidate-production" "$candidate_sha" "firestore.rules"
-            measure_source "candidate-staging" "$candidate_sha" "firestore.staging.rules"
-          fi
-
           {
             echo "## Isolation guarantees"
             echo "- Project used for source compilation: ${project}"
@@ -277,3 +261,16 @@ jobs:
             echo "- Each temporary non-default release and ruleset was deleted after measurement."
             echo "- Current main measured at commit: ${current_main}"
           } >> "${GITHUB_STEP_SUMMARY}"
+      - name: Upload read-only production and attribution evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firestore-rules-audit-${{ github.run_id }}
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/published-production.firestore.rules
+            ${{ runner.temp }}/published-production.readback.txt
+            ${{ runner.temp }}/rules-block-attribution-prod.tsv
+            ${{ runner.temp }}/rules-block-attribution-staging.tsv
+            ${{ runner.temp }}/main-current-production.compiled-bytes.txt
+            ${{ runner.temp }}/main-current-staging.compiled-bytes.txt
