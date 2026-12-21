@@ -32,7 +32,11 @@ test("provision creates a dedicated root-level folder and verifies owner-only pe
   globalThis.fetch=async (url,options={}) => {
     const target=String(url);
     calls.push({url:target,options});
-    if(target.includes("/drive/v3/files?q=")) return json({files:[]});
+    if(target.includes("/drive/v3/files?q=")) {
+      const query = new URL(target).searchParams.get("q") || "";
+      assert.ok(query.includes("'root' in parents"), "backup folder lookup must be restricted to My Drive root");
+      return json({files:[]});
+    }
     if(target.includes("/drive/v3/files?fields=") && options.method==="POST") {
       const metadata=JSON.parse(options.body);
       assert.equal(metadata.name,"IRPA Account Backups (Restricted)");
