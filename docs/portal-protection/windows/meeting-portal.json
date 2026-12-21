@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "portal": "Meeting Portal",
   "status": "open",
-  "openedAt": "2026-12-18T06:18:55.242Z",
-  "lastActivityAt": "2026-12-19T06:41:04.307Z",
+  "openedAt": "2026-12-21T09:56:03.451Z",
+  "lastActivityAt": "2026-12-21T09:56:03.451Z",
   "inactivityCloseHours": 72,
   "emergency": false,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
@@ -225,6 +225,17 @@
       "at": "2026-12-19T06:41:04.307Z",
       "action": "owner-authorised-finance-shared-approval-extension",
       "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
+    },
+    {
+      "at": "2026-12-21T09:56:03.451Z",
+      "expiresAt": "2026-12-24T09:56:03.451Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Meeting Portal Owner-authorized renewal for the owner-first signing-session routing repair. Preserve meeting workflows and all signing, identity, invitation, PDF, certificate, hash, archive, Firestore and deployment protections; no unrelated Meeting Portal changes.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1473#issuecomment-7908307948",
+      "command": "renew",
+      "reason": "Owner-authorized renewal for the owner-first signing-session routing repair. Preserve meeting workflows and all signing, identity, invitation, PDF, certificate, hash, archive, Firestore and deployment protections; no unrelated Meeting Portal changes.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "baseline": {
@@ -233,7 +244,7 @@
   },
   "durationHours": 72,
   "warningHours": 12,
-  "expiresAt": "2026-12-21T06:18:55.242Z",
+  "expiresAt": "2026-12-24T09:56:03.451Z",
   "emergencyExpiresAt": null,
   "pendingRenewalProposal": {
     "preparedAt": "2026-12-08T04:18:30Z",
