@@ -187,6 +187,7 @@ jobs:
             'authorizationTransitionAllowed()||procurementDeliveryAcknowledgementAllowed())&&actualUpdateAllowed()'
             'match /notificationTokens/{uid}/tokens/{tokenId}'
             'allow read, create, update, delete: if signedIn() && request.auth.uid == uid;'
+            'allow get:if self(id)&&(resource.data.get("status","") in ["Active","Activated"]||resource.data.get("registrationStatus","")=="Activated")&&!trialDataRecord(resource.data);'
           )
           for required_rule in "${required_rules[@]}"; do
             if ! grep -Fq "$required_rule" <<< "$ruleset_source"; then
@@ -242,6 +243,6 @@ jobs:
             echo "- Live ruleset ID (read back): ${{ steps.rules.outputs.ruleset }}"
             echo "- Previous ruleset ID (rollback baseline): ${{ steps.publish.outputs.previous_ruleset }}"
             echo "- Ruleset created at: ${{ steps.rules.outputs.created_at }}"
-            echo "- Read-back verified procurementDeliveryAcknowledgementAllowed, the workflowActions update rule, and the notificationTokens block."
+            echo "- Read-back verified procurementDeliveryAcknowledgementAllowed, the workflowActions update rule, the notificationTokens block, and active non-trial members self-read."
             echo "- Rules and indexes only; no Cloud Functions deployment was attempted."
           } >> "$GITHUB_STEP_SUMMARY"
