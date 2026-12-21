@@ -27,6 +27,7 @@ if (protectionOnlyClassification.eligible) {
 }
 const allowed = new Set([
   ".github/workflows/meeting-portal-fixture-browser.yml",
+  "docs/releases/first-batch-release-plan-2026-12-21.md",
   "docs/portal-protection/repair-window.json",
   "docs/portal-protection/records/meeting-portal.json",
   "docs/portal-protection/windows/meeting-portal.json",
