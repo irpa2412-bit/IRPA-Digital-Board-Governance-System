@@ -234,6 +234,13 @@ jobs:
           measure_source "main-current-production" "${current_main}" "firestore.rules"
           measure_source "revision-47f9c1b-staging" "47f9c1baab4ebc8154ca703d6a7350b31f09a856" "firestore.staging.rules"
           measure_source "staging-current" "${current_main}" "firestore.staging.rules"
+
+          # Measure each rules-changing technique commit separately; later commits only adjust CI.
+          measure_source "member-read-scope-production" "cf830df2cda36acf52a3b6b3c4e529c9ae198be7" "firestore.rules"
+          measure_source "member-read-scope-staging" "cf830df2cda36acf52a3b6b3c4e529c9ae198be7" "firestore.staging.rules"
+          measure_source "authorization-short-circuit-production" "0bcf99efb1ecf45d334588137a51820e0282beee" "firestore.rules"
+          measure_source "authorization-short-circuit-staging" "0bcf99efb1ecf45d334588137a51820e0282beee" "firestore.staging.rules"
+
           git fetch origin refs/heads/rules/compiled-size-scope-refactor-20261220:refs/remotes/origin/rules/compiled-size-scope-refactor-20261220
           candidate_sha="$(git rev-parse origin/rules/compiled-size-scope-refactor-20261220)"
           measure_source "candidate-1462-production" "${candidate_sha}" "firestore.rules"
@@ -249,14 +256,26 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           main_bytes="$(cat "$RUNNER_TEMP/main-current-production.compiled-bytes.txt")"
           candidate_bytes="$(cat "$RUNNER_TEMP/candidate-1462-production.compiled-bytes.txt")"
+          member_scope_bytes="$(cat "$RUNNER_TEMP/member-read-scope-production.compiled-bytes.txt")"
+          auth_short_bytes="$(cat "$RUNNER_TEMP/authorization-short-circuit-production.compiled-bytes.txt")"
           saved_bytes=$((main_bytes - candidate_bytes))
+          member_scope_saved=$((main_bytes - member_scope_bytes))
+          auth_short_saved=$((member_scope_bytes - auth_short_bytes))
           main_staging_bytes="$(cat "$RUNNER_TEMP/staging-current.compiled-bytes.txt")"
           candidate_staging_bytes="$(cat "$RUNNER_TEMP/candidate-staging.compiled-bytes.txt")"
+          member_scope_staging_bytes="$(cat "$RUNNER_TEMP/member-read-scope-staging.compiled-bytes.txt")"
+          auth_short_staging_bytes="$(cat "$RUNNER_TEMP/authorization-short-circuit-staging.compiled-bytes.txt")"
           staging_saved_bytes=$((main_staging_bytes - candidate_staging_bytes))
+          member_scope_staging_saved=$((main_staging_bytes - member_scope_staging_bytes))
+          auth_short_staging_saved=$((member_scope_staging_bytes - auth_short_staging_bytes))
           {
-            echo "### Rules reduction"
-            echo "- Production: main ${main_bytes}; #1462 ${candidate_bytes}; saved ${saved_bytes} bytes."
-            echo "- Staging: main ${main_staging_bytes}; #1462 ${candidate_staging_bytes}; saved ${staging_saved_bytes} bytes."
+            echo "### Per-technique compiled-size attribution"
+            echo "- Production member-read/helper-scope technique: main ${main_bytes} -> ${member_scope_bytes}; saved ${member_scope_saved} bytes."
+            echo "- Production authorization short-circuit: ${member_scope_bytes} -> ${auth_short_bytes}; saved ${auth_short_saved} bytes."
+            echo "- Production final candidate: ${candidate_bytes}; total saved ${saved_bytes} bytes."
+            echo "- Staging member-read/helper-scope technique: main ${main_staging_bytes} -> ${member_scope_staging_bytes}; saved ${member_scope_staging_saved} bytes."
+            echo "- Staging authorization short-circuit: ${member_scope_staging_bytes} -> ${auth_short_staging_bytes}; saved ${auth_short_staging_saved} bytes."
+            echo "- Staging final candidate: ${candidate_staging_bytes}; total saved ${staging_saved_bytes} bytes."
             if (( candidate_bytes <= 245000 && candidate_staging_bytes <= 245000 )); then echo "- 245000-byte target for production and staging: MET"; else echo "- 245000-byte target for production and staging: NOT MET"; fi
           } >> "$GITHUB_STEP_SUMMARY"
           {
@@ -281,4 +300,8 @@ jobs:
             ${{ runner.temp }}/revision-47f9c1b-production.compiled-bytes.txt
             ${{ runner.temp }}/revision-47f9c1b-staging.compiled-bytes.txt
             ${{ runner.temp }}/candidate-staging.compiled-bytes.txt
+            ${{ runner.temp }}/member-read-scope-production.compiled-bytes.txt
+            ${{ runner.temp }}/member-read-scope-staging.compiled-bytes.txt
+            ${{ runner.temp }}/authorization-short-circuit-production.compiled-bytes.txt
+            ${{ runner.temp }}/authorization-short-circuit-staging.compiled-bytes.txt
             ${{ runner.temp }}/staging-current.compiled-bytes.txt
