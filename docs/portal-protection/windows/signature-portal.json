@@ -67,7 +67,8 @@
     "drive-gateway/tests/e2e.test.mjs",
     "src/pages/EmailSigningReadOnlyPage.jsx",
     ".github/workflows/email-signing-contract.yml",
-    "src/firebase/meetingAttendanceSigning.js"
+    "src/firebase/meetingAttendanceSigning.js",
+    "tests/signature-workflow-policy.test.mjs"
   ],
   "activityLog": [
     {
@@ -253,6 +254,11 @@
       "at": "2026-12-21T18:34:00Z",
       "action": "owner-authorised-meeting-owner-first-gateway-handoff-coscope",
       "description": "Added src/firebase/meetingAttendanceSigning.js to the exact Signature Portal co-owner scope for the authenticated daily-attendance owner-first Gateway handoff. Meeting Portal independently records the same shared file and retains its own lock tests. External guest signing, signer authority, tokens, sessions, signatures, audit and document semantics remain unchanged."
+    },
+    {
+      "at": "2026-12-22",
+      "action": "owner-authorised-email-link-legacy-rollback",
+      "description": "Owner instruction in ChatGPT on 2026-12-22: “Please go ahead with the authorized rollback email-link e-signature only to the described time and report provided as evidence of functionality.” Approved exception is limited to selecting the legacy module for newly created email-link envelopes and restoring the legacy emailSignToken owner handoff to match source commit dcbc8fe74d75ddd77544c64c861f3d4798f5f25c at 2026-12-21 12:28:12 EAT. Existing V2 envelopes and all existing signing records remain untouched."
     }
   ],
   "emergencyExpiresAt": null,
@@ -270,5 +276,22 @@
     "proposedDurationHours": 72,
     "status": "pending owner confirmation",
     "applyOnlyAfterChatConfirmation": true
-  }
+  },
+  "approvedExceptions": [
+    {
+      "id": "EMAIL-LINK-LEGACY-ROLLBACK-2026-12-22",
+      "targetSourceCommit": "dcbc8fe74d75ddd77544c64c861f3d4798f5f25c",
+      "targetTimestampEAT": "2026-12-21T12:28:12+03:00",
+      "scope": [
+        "drive-gateway/src/emailSigning/index.mjs",
+        "src/pages/SignaturePlatform.jsx"
+      ],
+      "exception": "Select legacy email-link module for newly created envelopes and restore the legacy emailSignToken owner handoff.",
+      "invariants": [
+        "Existing envelopes retain their stored emailSigningModule.",
+        "No existing invitation, signer, signature, audit, hash, PDF, archive or completed document is mutated.",
+        "No SMTP settings, secrets, bindings, Firestore rules or unrelated portal code changes."
+      ]
+    }
+  ]
 }
