@@ -83,6 +83,7 @@ function externalFormFixture(documentType = "REQUEST_FOR_QUOTATION", options = {
   const router = createExternalFormsRouter({
     authenticateFirebaseRequest: async () => ({ uid: "owner-uid", email: "initiator@irpa.or.tz" }),
     verifyExecutiveDirector: async () => {},
+    verifyExternalFormInitiator: options.verifyExternalFormInitiator,
     getDocument: options.getDocument || (async (_env, id) => ({ id, documentId: id, documentType, initiatorUid: "owner-uid", fileId: "source-drive-file", sha256: "a".repeat(64) })),
     loadDocumentPdf: async () => new Uint8Array(await sourcePdfPromise),
     smtpSend: async (_env, message) => { messages.push(message); },
@@ -97,6 +98,22 @@ const png1x1 = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HA
 const routeRequest = (path, method = "GET", body) => new Request("https://gateway.example" + path, {
   method, headers: { "content-type": "application/json", "CF-Connecting-IP": "192.0.2.10" },
   ...(body === undefined ? {} : { body: JSON.stringify(body) })
+});
+
+test("Board Secretary authority cannot initiate external delivery or read the target document", async () => {
+  let documentReads = 0;
+  const f = externalFormFixture("REQUEST_FOR_QUOTATION", {
+    verifyExternalFormInitiator: async () => { throw Object.assign(new Error("Board Secretary authority cannot initiate external signature deliveries."), { status: 403 }); },
+    getDocument: async () => { documentReads++; return { id: "blocked", documentType: "REQUEST_FOR_QUOTATION", initiatorUid: "owner-uid", fileId: "source-drive-file", sha256: "a".repeat(64) }; }
+  });
+  const response = await f.router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "blocked", documentType: "REQUEST_FOR_QUOTATION", assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  assert.equal(response.status, 403);
+  assert.match((await response.json()).error, /Board Secretary authority cannot initiate/);
+  assert.equal(documentReads, 0);
+  assert.equal(f.records.size, 0);
+  assert.equal(f.messages.length, 0);
 });
 
 test("Tier 2 delivery requires ED authorisation, sends a one-time link, signs, archives and downloads the PDF", async () => {
