@@ -4269,13 +4269,45 @@ async function deleteMySignatureCopy(request, env) {
     return json({ok:false,error:"Google Drive could not delete your personal copy."},502,corsHeaders(request));
   }
   const deletedAt = new Date().toISOString();
-  const fields = {
-    personalCopyDeleted:{booleanValue:true},
-    personalCopyDeletedAt:{timestampValue:deletedAt},
-    personalCopyDeletedByUid:{stringValue:String(access.claims.user_id)}
+  const patch = {
+    personalCopyDeleted:true,
+    personalCopyDeletedAt:deletedAt,
+    personalCopyDeletedByUid:String(access.claims.user_id)
   };
-  await updateFirestoreDocument(env,"signatures/" + access.recordId,access.adminToken,fields,Object.keys(fields));
-  return json({ok:true,deleted:true,recordId:access.recordId,deletedAt,authoritativeDocumentRetained:true,auditTrailRetained:true},200,corsHeaders(request));
+  const eventId = "signature-personal-copy-delete-" + Date.now() + "-" + crypto.randomUUID().slice(0,10);
+  const event = {
+    envelopeId:String(access.record.envelopeId || access.gatewayEnvelopeId),
+    event:"Owner Personal My Documents Copy Deleted",
+    actorUid:String(access.claims.user_id),
+    actorEmail:String(access.claims.email || "").trim().toLowerCase(),
+    details:{
+      scope:"authenticated-user-personal-copy-only",
+      signatureRecordId:access.recordId,
+      gatewayEnvelopeId:access.gatewayEnvelopeId,
+      personalDriveFileId:access.fileId,
+      authoritativeDocumentRetained:true,
+      otherParticipantsUnaffected:true
+    },
+    createdAt:deletedAt
+  };
+  const base = "projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents";
+  const signatureFields = Object.fromEntries(Object.entries(patch).map(([key,value])=>[key,signatureDraftFirestoreValue(value,key)]));
+  const writes = [
+    {update:{name:base+"/signatures/"+access.recordId,fields:signatureFields},updateMask:{fieldPaths:Object.keys(signatureFields)},currentDocument:{exists:true}},
+    {update:{name:base+"/signatureEvents/"+eventId,fields:signatureDraftFirestoreValue(event).mapValue.fields},currentDocument:{exists:false}}
+  ];
+  const auditCommit = await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents:commit",{
+    method:"POST",
+    headers:{Authorization:"Bearer "+access.adminToken,"Content-Type":"application/json"},
+    body:JSON.stringify({writes})
+  });
+  if (!auditCommit.ok) {
+    const detail = await auditCommit.json().catch(()=>({}));
+    const ge = detail?.error || {};
+    console.error("Personal My Documents deletion audit commit failed",{httpStatus:auditCommit.status,status:ge.status||"UNKNOWN",message:String(ge.message||"").slice(0,200),recordId:access.recordId});
+    return json({ok:false,error:"The Drive personal copy was deleted, but its audit record could not be committed. Contact the system administrator with record ID "+access.recordId+"."},503,corsHeaders(request));
+  }
+  return json({ok:true,deleted:true,recordId:access.recordId,deletedAt,authoritativeDocumentRetained:true,auditTrailRetained:true,atomicAuditCommit:true},200,corsHeaders(request));
 }
 
 async function deleteDriveFile(request, env) {
