@@ -5,8 +5,6 @@ const active = value => ["active","activated"].includes(String(value || "").trim
 // every request from these records; no authorization result is cached.
 const IDENTITY_PROFILE_CACHE_TTL_MS = 15_000;
 const IDENTITY_PROFILE_CACHE_MAX_ENTRIES = 512;
-const IDENTITY_PROFILE_RETRY_DELAYS_MS = Object.freeze([100, 250]);
-const defaultSleep = delay => new Promise(resolve => setTimeout(resolve, delay));
 const identityProfileCache = new Map();
 
 function identityProfileCacheKey(env, uid, email) {
@@ -19,7 +17,7 @@ export function isFirestoreCapacityFailure(error) {
   for (let depth = 0; current && depth < 6; depth += 1) {
     const status = Number(current.status || current.statusCode || 0);
     const detail = [current.code, current.message, current.details].filter(Boolean).join(" ");
-    if (status === 429 || Number(current.code) === 8 || /RESOURCE_EXHAUSTED|quota.{0,30}exceed|HTTP\s*429|\b429\b|TOO_MANY_REQUESTS/i.test(detail)) return true;
+    if (status === 429 || /RESOURCE_EXHAUSTED|quota.{0,30}exceed|HTTP\s*429|\b429\b|TOO_MANY_REQUESTS/i.test(detail)) return true;
     current = current.cause;
   }
   return false;
@@ -42,8 +40,7 @@ export async function resolveActivatedIdentity({
   getFirestoreAdminAccessToken,
   getFirestoreDocument,
   getInstitutionalProfileForUser,
-  getFirestoreDocumentsByEmail,
-  sleep = defaultSleep
+  getFirestoreDocumentsByEmail
 }) {
   const uid = String(claims?.user_id || claims?.uid || "").trim();
   if (!uid) throw Object.assign(new Error("Authenticated user UID is required."), { status: 401, code: "TOKEN_INVALID" });
@@ -60,21 +57,10 @@ export async function resolveActivatedIdentity({
     }
     return {adminRecord, institutional, personalProfile};
   };
-  const loadProfilesWithCapacityRetry = async () => {
-    for (let attempt = 0; ; attempt += 1) {
-      try {
-        return await loadProfiles();
-      } catch (error) {
-        const delay = IDENTITY_PROFILE_RETRY_DELAYS_MS[attempt];
-        if (delay === undefined || !isFirestoreCapacityFailure(error)) throw error;
-        await sleep(delay);
-      }
-    }
-  };
   const cacheKey = identityProfileCacheKey(env, uid, claims?.email);
   let profiles;
   if (!cacheKey) {
-    profiles = await loadProfilesWithCapacityRetry();
+    profiles = await loadProfiles();
   } else {
     const now = Date.now();
     const cached = identityProfileCache.get(cacheKey);
@@ -82,7 +68,7 @@ export async function resolveActivatedIdentity({
       profiles = cached.value || await cached.promise;
     } else {
       if (cached) identityProfileCache.delete(cacheKey);
-      const promise = loadProfilesWithCapacityRetry();
+      const promise = loadProfiles();
       if (identityProfileCache.size >= IDENTITY_PROFILE_CACHE_MAX_ENTRIES) {
         const oldestKey = identityProfileCache.keys().next().value;
         if (oldestKey) identityProfileCache.delete(oldestKey);
