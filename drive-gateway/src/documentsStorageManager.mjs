@@ -253,7 +253,7 @@ export function createDocumentsStorageManagerRouter(deps){
           results.push({documentId,fileId,deleted:false,sizeBytes:item.size,error:clean(error?.message||error)});
         }
       }
-      return json(request,{ok:results.every(item=>item.deleted&&item.metadataReconciled!==false),results,deletedCount:results.filter(item=>item.deleted).length,freedBytes:results.filter(item=>item.deleted).reduce((sum,item)=>sum+bytes(item.sizeBytes),0)},200);
+      return json(request,{ok:true,allReconciled:results.every(item=>item.deleted&&item.metadataReconciled!==false),results,deletedCount:results.filter(item=>item.deleted).length,freedBytes:results.filter(item=>item.deleted).reduce((sum,item)=>sum+bytes(item.sizeBytes),0)},200);
     }
     return json(request,{ok:false,error:"Storage management route not found."},404);
   };
