@@ -89,8 +89,8 @@ function runSuite(root, suite) {
   return { name: suite.name, kind: suite.kind, status: code, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), failures: parseFailures(output, suite, code), output: redact(output).slice(-12000) };
 }
 
-function install(root) {
-  for (const rel of ["", "drive-gateway", "functions"]) {
+function install(root, suites = []) {
+  for (const rel of ["", "drive-gateway", "functions", "electron", "desktop"]) {
     const dir = path.join(root, rel);
     if (!fs.existsSync(path.join(dir, "package-lock.json"))) continue;
     const r = spawnSync("npm", ["ci", "--prefix", dir, "--no-audit", "--no-fund"], { cwd: root, encoding: "utf8", timeout: 30 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
@@ -98,6 +98,10 @@ function install(root) {
   }
   const b = spawnSync("npm", ["install", "--no-save", "--package-lock=false", "--legacy-peer-deps", "playwright@1.56.1"], { cwd: root, encoding: "utf8", timeout: 15 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
   if (b.status !== 0) throw new Error("Playwright install failed: " + redact((b.stderr || b.stdout || "").slice(-1000)));
+  if (suites.some(suite => /playwright test/.test(suite.command || ""))) {
+    const browser = spawnSync("npx", ["playwright", "install", "--with-deps", "chromium"], { cwd: root, encoding: "utf8", timeout: 20 * 60 * 1000, maxBuffer: 20 * 1024 * 1024 });
+    if (browser.status !== 0) throw new Error("Chromium install failed: " + redact((browser.stderr || browser.stdout || "").slice(-1000)));
+  }
 }
 
 const norm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").replace(/[^a-z0-9 _:/.-]/g, "").trim();
@@ -128,6 +132,7 @@ const cell = x => String(x ?? "—").replace(/\|/g, "\\|").replace(/\r?\n/g, " "
 async function main() {
   const suites = discoverSuites(ROOT);
   if (!suites.length) throw new Error("No test, lint or check suites discovered.");
+  install(ROOT, suites);
   const results = [];
   for (let i = 0; i < suites.length; i++) {
     const r = runSuite(ROOT, suites[i]); results.push(r);
@@ -197,6 +202,7 @@ async function main() {
   if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, "failure_count=" + failures.length + "\nfailed_suites=" + results.filter(x => x.status !== 0).length + "\n");
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, report + "\n");
   process.stdout.write("Register written: reports/test-failure-register.md; count=" + failures.length + ".\n");
+  process.exitCode = failures.length ? 1 : 0;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main().catch(e => {
