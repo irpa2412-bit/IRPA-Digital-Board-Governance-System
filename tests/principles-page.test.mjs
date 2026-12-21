@@ -46,6 +46,15 @@ test("persistent Web build footer uses the static principles file on both hosts"
  assert.ok(index.includes('id="irpa-principles-footer-link" href="/principles.html"'));
  assert.ok(!index.includes('href="/principles"'));
 });
+test("public page is keyboard navigable, print-ready and makes no network requests",()=>{
+ assert.ok(page.includes(":focus-visible"));
+ assert.ok(page.includes("@media print"));
+ assert.doesNotMatch(page,/(?:src|href)\s*=\s*["']https?:\/\//i);
+ assert.doesNotMatch(page,/\b(?:fetch|XMLHttpRequest|WebSocket)\s*\(/);
+ for(const match of page.matchAll(/font-size:\s*(\d+(?:\.\d+)?)px/g)){
+  assert.ok(Number(match[1])>=12,\`Principles text size below 12px: ${match[1]}px\`);
+ }
+});
 test("Kiswahili is an explicit untranslated placeholder and dark mode is readable",()=>{
  assert.ok(page.includes("Kiswahili translation is not yet available. The approved English text remains displayed."));
  assert.ok(page.includes("@media(prefers-color-scheme:dark)"));
