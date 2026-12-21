@@ -3,6 +3,7 @@
 import { createLocalJWKSet, jwtVerify } from "jose";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { dispatchFeatureModule } from "./featureModuleDispatcher.mjs";
+import { selectCompletedStampDocuments } from "./electronic-stamp/completedDocuments.mjs";
 import { stampPdf as stampCashReceiptPdf, sha256 as hashCashReceiptBytes } from "./stampCore.mjs";
 import {IRPA_DOCUMENT_TYPES} from "../../src/documents/irpaDocumentTypes.mjs";
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
@@ -729,6 +730,11 @@ async function createFeatureModuleContext(moduleName, env) {
           fixture: false
         }
       };
+    },
+    async listCompleted({ limit = 50, offset = 0 } = {}, user) {
+      await verifyExecutiveDirector(user);
+      const rows = await esignContext.meta.list("envelopes");
+      return selectCompletedStampDocuments(rows, { limit, offset });
     }
   }) : null;
   const stampImages = moduleName === "electronic-stamp" ? Object.freeze({

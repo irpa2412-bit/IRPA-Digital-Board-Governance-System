@@ -27,6 +27,7 @@ if (protectionOnlyClassification.eligible) {
 }
 const allowed = new Set([
   ".github/workflows/meeting-portal-fixture-browser.yml",
+  "docs/releases/first-batch-release-plan-2026-12-21.md",
   "docs/portal-protection/repair-window.json",
   "docs/portal-protection/records/meeting-portal.json",
   "docs/portal-protection/windows/meeting-portal.json",
@@ -660,6 +661,53 @@ const financeApprovalPathwayIntegration =
   financeApprovalPathwayRequired.every(path => changed.includes(path)) &&
   changed.length === financeApprovalPathwayIntegrationPaths.size &&
   changed.every(path => financeApprovalPathwayIntegrationPaths.has(path));
+// The ED completed-document stamp-placement feature and the resource-safe
+// Signature Pathway Self-Test are one bounded Signature Portal repair bundle.
+// Its shared self-test component is independently validated by all seven
+// owners' portal lock tests in the portal-protection gate.
+const adminStampAndSelfTestPaths = new Set([
+  "docs/portal-protection/records/board-members-portal.json",
+  "docs/portal-protection/records/communication-and-media-portal.json",
+  "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/records/invitation-portal.json",
+  "docs/portal-protection/records/meeting-portal.json",
+  "docs/portal-protection/records/members-and-employees-portal.json",
+  "docs/portal-protection/records/signature-portal.json",
+  "docs/portal-protection/windows/board-members-portal.json",
+  "docs/portal-protection/windows/communication-and-media-portal.json",
+  "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+  "docs/portal-protection/windows/invitation-portal.json",
+  "docs/portal-protection/windows/meeting-portal.json",
+  "docs/portal-protection/windows/members-and-employees-portal.json",
+  "docs/portal-protection/windows/signature-portal.json",
+  "drive-gateway/src/electronic-stamp/completedDocuments.mjs",
+  "drive-gateway/src/electronic-stamp/router.mjs",
+  "drive-gateway/tests/completed-stamp-document-list.test.mjs",
+  "drive-gateway/tests/electronic-stamp-router.test.mjs",
+  "src/components/SignaturePathwaySelfTest.jsx",
+  "src/pages/AdministrativeProfiles.jsx",
+  "src/pages/adminProfile/CompletedDocumentStampingPanel.jsx",
+  "src/pages/adminProfile/ElectronicStampWorkspace.jsx",
+  "src/utils/signatureSelfTestSafety.mjs",
+  "tests/admin-profile-completed-stamp-pathway.test.mjs",
+  "tests/admin-stamp-upload-ui.test.mjs",
+  "drive-gateway/tests/email-signing-links.release-contract.test.mjs",
+  "drive-gateway/tests/signature-workflow-draft-route.test.mjs",
+  "tests/browser/helpers/expand-workspace-panes.mjs",
+  "tests/signature-self-test-resource-safety.test.mjs",
+  "tests/signature-self-test-session-safety.test.mjs"
+]);
+const adminStampAndSelfTestRepair =
+  changed.includes("src/components/SignaturePathwaySelfTest.jsx") &&
+  changed.includes("src/utils/signatureSelfTestSafety.mjs") &&
+  changed.includes("tests/signature-self-test-resource-safety.test.mjs") &&
+  changed.includes("src/pages/AdministrativeProfiles.jsx") &&
+  changed.includes("src/pages/adminProfile/CompletedDocumentStampingPanel.jsx") &&
+  changed.includes("src/pages/adminProfile/ElectronicStampWorkspace.jsx") &&
+  changed.includes("drive-gateway/src/electronic-stamp/router.mjs") &&
+  changed.includes("drive-gateway/src/electronic-stamp/completedDocuments.mjs") &&
+  changed.every(path => allowed.has(path) || adminStampAndSelfTestPaths.has(path));
+
 const unexpected = changed.filter(path =>
   !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
@@ -671,7 +719,8 @@ const unexpected = changed.filter(path =>
   !(contrastStandardRepair && contrastStandardRepairPaths.has(path)) &&
   !(sharedArchiveInboxIntegration && sharedArchiveInboxPaths.has(path)) &&
   !(initiatorGrantPortalIntegration && initiatorGrantPortalPaths.has(path)) &&
-  !(financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths.has(path))
+  !(financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths.has(path)) &&
+  !(adminStampAndSelfTestRepair && adminStampAndSelfTestPaths.has(path))
 );
 if (unexpected.length) {
   console.error("Unexpected files changed outside the isolated meeting repair:", unexpected);
@@ -776,7 +825,7 @@ if (!isMainPush && eventName !== "workflow_dispatch" &&
     !changed.includes("src/pages/Meetings.jsx") &&
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     !testOnlySignatureNavigation && !testOnlyRegisterScope && !invitationRemovalIntegration && !invitationMailResendIntegration &&
-    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair && !sharedArchiveInboxIntegration && !initiatorGrantPortalIntegration && !financeApprovalPathwayIntegration) {
+    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair && !sharedArchiveInboxIntegration && !initiatorGrantPortalIntegration && !financeApprovalPathwayIntegration && !adminStampAndSelfTestRepair) {
   throw new Error("Meeting/participant source change or an explicitly paired isolated regression/guard test is missing.");
 }
 console.log(JSON.stringify({ result: "PASS", changedFiles: changed, unrelatedPortalSourceChanges: 0 }));

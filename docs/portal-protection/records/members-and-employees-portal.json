@@ -132,6 +132,15 @@
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1369",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-21T16:59:26.233Z",
+      "expiresAt": "2026-12-24T16:59:26.233Z",
+      "actor": "irpa2412-bit",
+      "command": "owner-authorised-in-chat",
+      "quotedApproval": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope.",
+      "authorizationSource": "Owner instruction in this ChatGPT conversation on 2026-12-21; no GitHub issue comment was generated.",
+      "reason": "Renew the shared src/components/SignaturePathwaySelfTest.jsx repair scope across all seven registered owners for 72 hours; keep all portal-specific lock tests and protected controls mandatory."
     }
   ],
   "activeAmendment": {
@@ -140,7 +149,7 @@
     "affectedPortals": [
       "Members and Employees Portal"
     ],
-    "reason": "Owner-directed continuation of the Members and Employees Portal repair window: bind employee payment requests and Finance payroll traces to the exact registered Firebase Authentication UID. Preserve the existing GIS register classification and all portal-specific controls. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+    "reason": "Owner-directed continuation of the Members and Employees Portal repair window: bind employee payment requests and Finance payroll traces to the exact registered Firebase Authentication UID. Preserve the existing GIS register classification and all portal-specific controls. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised shared Signature Pathway Self-Test resource-safety repair: cap each page at 20 records; process one document at a time; enforce 15-second document and 60-second page limits; render PDF page 1 only at reduced scale; support cancellation; strictly validate and sanitise Gateway responses. No signature, signer, invitation, token, archive, stamp, hash, Firestore-rule, or portal authority behavior is changed.",
     "files": [
       "src/App.jsx",
       "scripts/meeting-portal-fixture-isolation-guard.sh",
@@ -160,9 +169,16 @@
       "src/components/DocumentRetrievalAccessPoint.jsx",
       "src/components/FinanceAccountingEngine.jsx",
       "src/components/FinanceDonorControlCockpit.jsx",
-      "src/components/DonorFunderRelations.jsx"
+      "src/components/DonorFunderRelations.jsx",
+      "src/components/SignaturePathwaySelfTest.jsx",
+      "src/utils/signatureSelfTestSafety.mjs",
+      "tests/signature-self-test-session-safety.test.mjs",
+      "tests/signature-self-test-resource-safety.test.mjs",
+      "package.json",
+      "drive-gateway/tests/email-signing-links.release-contract.test.mjs",
+      "drive-gateway/tests/signature-workflow-draft-route.test.mjs"
     ],
-    "expectedEffect": "Employee payment requests can be submitted only when the Members/Employees register UID matches the authenticated Firebase account. Finance cannot post payroll/staff payments without the originating registered employee UID; traces preserve the same UID. Existing member and employee register records and their activation UID-linking workflow remain unchanged. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
+    "expectedEffect": "Employee payment requests can be submitted only when the Members/Employees register UID matches the authenticated Firebase account. Finance cannot post payroll/staff payments without the originating registered employee UID; traces preserve the same UID. Existing member and employee register records and their activation UID-linking workflow remain unchanged. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged. The shared administrator self-test now reads at most 20 documents per cursor page, checks sequentially, aborts on cancellation/time limits, releases PDF resources after rendering only the first page, and reports skipped records explicitly. It performs read-only diagnostics only.",
     "prohibitedChanges": [
       "Do not alter this portal's internal source, data model, business rules or role permissions.",
       "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
@@ -172,12 +188,17 @@
       "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
       "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
       "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
-      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls.",
+      "Do not change signing rules, signer identity, invitation tokens, sessions, signatures, stamp placement, certificates, hashes, envelopes, recipient copies, archive records or existing documents.",
+      "Do not change Firestore rules, collection permissions, production records, SMTP configuration, credentials, secrets, Worker bindings or deployment configuration.",
+      "Do not make the Signature Pathway Self-Test mutate a Firestore record, Drive file, signing envelope or authoritative archive.",
+      "Do not weaken any owning portal's lock tests, authentication, authorization, retention, audit or deployment controls."
     ],
     "lockTests": [
       "tests/org-structure-authority.test.mjs",
       "tests/job-description-intranet-workflow.test.mjs"
-    ]
+    ],
+    "ownerInstruction": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope."
   },
   "amendmentHistory": [
     {
