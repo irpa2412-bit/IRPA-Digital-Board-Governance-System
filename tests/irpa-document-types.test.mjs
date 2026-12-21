@@ -138,7 +138,7 @@ test("Executive Director can issue Invoice and Cash Receipt while Board Secretar
 test("all frontend-visible invoice labels use the canonical INVOICE name",()=>{
  const forbidden=[["Donor","Invoice"].join(" "),["Fund","Request"].join(" "),["Grant","Funding","Invoice"].join(" ")];
  const files=[];
- const walk=directory=>{for(const entry of readdirSync(directory,{withFileTypes:true})){const path=join(directory,entry.name);if(entry.isDirectory())walk(path);else if(/\\.(jsx?|tsx?)$/.test(entry.name))files.push(path);}};
+ const walk=directory=>{for(const entry of readdirSync(directory,{withFileTypes:true})){const path=join(directory,entry.name);if(entry.isDirectory())walk(path);else if(/\.(?:mjs|js|jsx|ts|tsx)$/.test(entry.name))files.push(path);}};
  walk("src");
  for(const path of files){const source=readFileSync(path,"utf8");for(const phrase of forbidden)assert.equal(source.toLowerCase().includes(phrase.toLowerCase()),false, path+" still contains a legacy invoice label");}
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.label,"INVOICE");
