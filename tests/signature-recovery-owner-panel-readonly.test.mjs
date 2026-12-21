@@ -105,3 +105,9 @@ test("My Documents recovery is hash-verified by the Gateway and reports delivery
  assert.match(source,/distributionSummary\.pending/);
  assert.match(source,/no successful recovery is claimed/);
 });
+
+
+test("Recover to My Documents does not call the email distribution retry route",()=>{
+ assert.match(source,/personal-copies\\/retry/);
+ assert.doesNotMatch(source,/distribution\\/retry/);
+});
