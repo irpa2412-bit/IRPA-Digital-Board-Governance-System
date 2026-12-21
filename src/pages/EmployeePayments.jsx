@@ -67,7 +67,7 @@ export default function EmployeePayments({profile}){
   const reason=decision==="APPROVE"?"":window.prompt(decision==="RETURN"?"Reason for returning this request:":"Reason for rejection:");
   if(reason===null)return;if(decision!=="APPROVE"&&!String(reason||"").trim()){setError("A reason is required.");return;}
   let loanOutstandingDeclaration=null;const stage=r.routeSnapshot?.stages?.[Number(r.currentStage)-1];
-  if(decision==="APPROVE"&&["SALARY_ADVANCE_REQUEST","SPECIAL_LOAN_REQUEST","EMERGENCY_LOAN_REQUEST"].includes(r.formType)&&stage?.decisionType==="VERIFY"){
+  if(decision==="APPROVE"&&["SALARY_ADVANCE_REQUEST","SPECIAL_LOAN_REQUEST","EMERGENCY_LOAN_REQUEST"].includes(r.formType)&&stage?.decisionType==="VERIFY"&&stage?.assigneeUid===r.routeSnapshot?.financeAssigneeUid){
    const status=String(window.prompt("FINANCE DECLARATION — enter NO_OUTSTANDING or OUTSTANDING after checking the staff loan ledger:","")||"").trim().toUpperCase();
    if(!["NO_OUTSTANDING","OUTSTANDING"].includes(status)){setError("Finance must make the outstanding-loan declaration before this loan request proceeds.");return;}
    const amount=status==="OUTSTANDING"?window.prompt("Enter the verified outstanding loan balance:",""):"0";const currency=status==="OUTSTANDING"?window.prompt("Outstanding balance currency (TZS or USD):","TZS"):"TZS";const loanReference=status==="OUTSTANDING"?window.prompt("Existing loan/reference number (if available):",""):"";const notes=window.prompt("Finance verification notes (required):","");
