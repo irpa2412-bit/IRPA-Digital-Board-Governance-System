@@ -91,6 +91,7 @@ export async function getDocumentIssuanceModuleStatus(){
  return health.documentIssuanceModuleEnabled===true;
 }
 
+ feat/external-form-delivery-20261221
 export async function getExternalFormDeliveryStatus(){
  const response=await fetch(getGatewayUrl()+"/health",{cache:"no-store"});
  if(!response.ok)return false;
@@ -104,3 +105,17 @@ export async function revokeExternalFormDelivery(id){return post("/external-form
 export async function listPendingExternalFormAuthorisations(){return getGovernance("/external-forms/pending-authorisation");}
 export async function authoriseExternalFormDelivery(id){return post("/external-forms/deliveries/"+encodeURIComponent(id)+"/authorise",{});}
 export async function sendExternalFormDelivery(id){return post("/external-forms/deliveries/"+encodeURIComponent(id)+"/send",{});}
+
+export async function getDocumentsStorageManagerStatus(){
+ return getGovernance("/api/document-lifecycle/storage/status");
+}
+export async function listDocumentsStorage(){
+ return post("/api/document-lifecycle/storage/list",{});
+}
+export async function previewDocumentsStorageDeletion({items,reason,authorizationWorkflowId=""}={}){
+ return post("/api/document-lifecycle/storage/preview-delete",{items,reason,authorizationWorkflowId});
+}
+export async function deleteDocumentsStorageItems({items,reason,authorizationWorkflowId=""}={}){
+ return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId});
+}
+ main

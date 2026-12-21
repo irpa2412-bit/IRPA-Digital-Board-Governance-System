@@ -1254,13 +1254,13 @@ export default {
       }
 
       if (url.pathname === "/api/delete" && request.method === "POST") {
-        return await deleteDriveFile(request, env);
+        return json({ok:false,error:"Document deletion is suspended during the IRPA recovery window. No Drive file or register record was changed.",code:"DOCUMENT_DELETION_SUSPENDED"},423,corsHeaders(request));
       }
       if (url.pathname === "/api/signature/distribution/download-copy" && request.method === "POST") {
         return await downloadMySignatureCopy(request, env);
       }
       if (url.pathname === "/api/signature/distribution/delete-copy" && request.method === "POST") {
-        return await deleteMySignatureCopy(request, env);
+        return json({ok:false,error:"Personal signed-copy deletion is suspended during the IRPA recovery window. No signed PDF or audit record was changed.",code:"PERSONAL_COPY_DELETION_SUSPENDED"},423,corsHeaders(request));
       }
 
       if (url.pathname === "/api/invitations/redeem" && request.method === "POST") {

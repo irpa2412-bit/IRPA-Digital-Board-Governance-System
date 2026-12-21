@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { distributeCompletedSignatureDocument, distributeCompletedPersonalCopies, retryFailedSignatureDistributions, getSignatureDistributionSummary } from "../src/signatureDistribution.mjs";
+import { distributeCompletedSignatureDocument, distributeCompletedPersonalCopies, retryFailedSignatureDistributions, retryFailedPersonalCopies, getSignatureDistributionSummary } from "../src/signatureDistribution.mjs";
 import { sha256Hex } from "../src/util.mjs";
 
 function context(bytes, failingEmail, failPersonalCopy=false, failuresBeforeSuccess=1) {
@@ -268,4 +268,29 @@ test("summary stays NotStarted when no expected recipient has an attempt record"
   assert.equal(summary.pending,0);
   assert.equal(summary.status,"NotStarted");
   assert.equal(summary.complete,false);
+});
+
+
+test("My Documents recovery retries only personal-copy storage and never sends completion email",async()=>{
+  const bytes=new TextEncoder().encode("%PDF-1.7\\npersonal-copy-only recovery fixture");
+  const ctx=context(bytes,null);
+  const envelope={id:"ENV-PERSONAL-ONLY",createdBy:"owner-uid",status:"Completed",title:"Board Resolution",documentId:"DOC-PERSONAL-ONLY",signers:[{id:"S1",uid:"signer-uid",status:"Signed"}]};
+  envelope.completion={primaryStorageId:"signed-pdf",finalHash:await sha256Hex(bytes),fileName:"board-resolution-signed.pdf",completedAt:"2026-11-18T20:00:00.000Z"};
+  await ctx.meta.create("envelopes",envelope.id,envelope);
+  const result=await retryFailedPersonalCopies(ctx,{uid:"owner-uid"},envelope.id);
+  assert.equal(result.ok,true);
+  assert.equal(result.personalCopies.stored,2);
+  assert.ok(result.personalCopies.files.some(file=>file.kind==="owner-copy"&&file.id));
+  assert.equal(ctx.sent.length,0,"personal-copy recovery must not invoke completion email delivery");
+});
+
+test("My Documents recovery remains owner-only and rejects non-completed envelopes",async()=>{
+  const bytes=new TextEncoder().encode("%PDF-1.7\\nauthorization fixture");
+  const ctx=context(bytes,null);
+  const envelope={id:"ENV-PERSONAL-ONLY-AUTH",createdBy:"owner-uid",status:"Completed",signers:[],completion:{primaryStorageId:"signed-pdf",finalHash:await sha256Hex(bytes),fileName:"completed.pdf"}};
+  await ctx.meta.create("envelopes",envelope.id,envelope);
+  await assert.rejects(()=>retryFailedPersonalCopies(ctx,{uid:"other-uid"},envelope.id),error=>error.status===403);
+  envelope.status="Signing";
+  await ctx.meta.update("envelopes",envelope.id,{status:"Signing"});
+  await assert.rejects(()=>retryFailedPersonalCopies(ctx,{uid:"owner-uid"},envelope.id),error=>error.status===409);
 });
