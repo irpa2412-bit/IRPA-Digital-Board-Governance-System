@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import {createDocumentsStorageManagerRouter} from "../src/documentsStorageManager.mjs";
 
 const NOW="2026-12-21T10:00:00.000Z";
@@ -240,4 +241,24 @@ test("a file still in Drive Trash is not tombstoned as permanently deleted",asyn
  assert.equal(result.body.results[0].deleted,false);
  assert.equal(f.docs.doc1.storageDeletedFileIds,undefined);
  assert.match(result.body.results[0].error,/still in Trash/);
+});
+
+
+test("storage manager rejects bulk selection in preview and delete without touching any Drive file",async()=>{
+ const f=fixture({documents:{doc1:{...oldDocument({recordOrigin:"TRIAL",fileId:"file1"})},doc2:{...oldDocument({documentId:"doc2",recordOrigin:"TRIAL",fileId:"file2"})}}});
+ const selections=[{documentId:"doc1",fileId:"file1"},{documentId:"doc2",fileId:"file2"}];
+ const preview=await f.call("/api/document-lifecycle/storage/preview-delete",{items:selections,reason:"test bulk rejection"});
+ assert.equal(preview.status,400);
+ const deletion=await f.call("/api/document-lifecycle/storage/delete",{items:selections,reason:"test bulk rejection"});
+ assert.equal(deletion.status,400);
+ assert.equal(f.calls.length,0);
+ assert.equal(f.deleted.size,0);
+});
+
+test("Documents Storage Manager has no select-all control and requires one exact selected file at confirmation",()=>{
+ const page=fs.readFileSync(new URL("../../src/pages/DocumentsStorageManager.jsx",import.meta.url),"utf8");
+ assert.doesNotMatch(page,/selectAllVerified|Select verified Drive files/);
+ assert.match(page,/selectedItems\.length!==1/);
+ assert.match(page,/preview\.eligible\[0\]\.documentId!==selectedItems\[0\]\.documentId/);
+ assert.match(page,/Permanently delete this selected file/);
 });
