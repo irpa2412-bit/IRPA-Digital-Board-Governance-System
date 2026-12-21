@@ -314,3 +314,18 @@ test("legacy donor invoice keys remain internal while all external delivery surf
   const opened = await f.router(routeRequest("/external-forms/open/" + created.delivery.id + "/" + f.messages[0].text.match(/https:\/\/[^\s]+/)[0].split("/").at(-1)), f.env);
   assert.equal((await opened.json()).delivery.documentType, "INVOICE");
 });
+
+test("external delivery cannot be created when the issued source PDF is missing", async () => {
+  const f = externalFormFixture("GOODS_SERVICES_RECEIVED_NOTE");
+  const router = createExternalFormsRouter({
+    authenticateFirebaseRequest: async () => ({ uid: "owner-uid", email: "initiator@irpa.or.tz" }),
+    getDocument: async (_env, id) => ({ id, documentType: "GOODS_SERVICES_RECEIVED_NOTE", initiatorUid: "owner-uid", sha256: "a".repeat(64) }),
+    smtpSend: async () => { throw new Error("must not send"); }
+  });
+  const response = await router(routeRequest("/external-forms/deliveries", "POST", {
+    documentId: "grn-without-pdf", documentType: "GOODS_SERVICES_RECEIVED_NOTE",
+    assigneeName: "External Signer", assigneeEmail: "signer@example.org"
+  }), f.env);
+  assert.equal(response.status, 409);
+  assert.match((await response.json()).error, /archived source PDF/);
+});
