@@ -54,6 +54,7 @@ jobs:
           printf 'Published production source UTF-8 bytes: %s\n' "${source_bytes}"
           printf 'Published production compiled executable bytes: %s\n' "${compiled_bytes}"
           printf 'Published production source Git blob: %s\n' "${live_blob}"
+          baseline_blob="$(git rev-parse 17b363738c967d15c68a185bfcbb01b11e9f801f:firestore.rules)"
           {
             echo "ruleset=${actual}"
             echo "source_bytes=${source_bytes}"
@@ -61,7 +62,6 @@ jobs:
             echo "live_source_git_blob=${live_blob}"
             echo "baseline_25nov_git_blob=${baseline_blob}"
           } > "${RUNNER_TEMP}/published-production.readback.txt"
-          baseline_blob="$(git rev-parse 17b363738c967d15c68a185bfcbb01b11e9f801f:firestore.rules)"
           {
             echo "## Published production ruleset (read-only)"
             echo "- Release: ${project}/releases/cloud.firestore"
@@ -222,12 +222,12 @@ jobs:
           measure_source "candidate-1462-production" "${candidate_sha}" "firestore.rules"
 
           # Report the 15 largest source match blocks without compiling any additional revisions.
-          python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/main-current-production.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-prod" --prefix prod --limit 15
+          python3 scripts/firestore-rules-block-attribution.py --source "$RUNNER_TEMP/candidate-1462-production.firestore.rules" --out-dir "$RUNNER_TEMP/rules-blocks-candidate" --prefix candidate --limit 15
           {
-            echo "### 15 largest production rule blocks (source-byte attribution; no extra Rules API revisions)"
+            echo "### 15 largest #1462 candidate rule blocks (source-byte attribution; no extra Rules API revisions)"
             echo "| Rank | Match path | Source bytes |"
             echo "|---:|---|---:|"
-            sort -t "$(printf '\t')" -k4,4nr "$RUNNER_TEMP/rules-blocks-prod/manifest.tsv" | head -15 | awk -F '\t' '{printf "| %d | %s | %s |\n", NR, $3, $4}'
+            sort -t "$(printf '\t')" -k4,4nr "$RUNNER_TEMP/rules-blocks-candidate/manifest.tsv" | head -15 | awk -F '\t' '{printf "| %d | %s | %s |\n", NR, $3, $4}'
           } >> "$GITHUB_STEP_SUMMARY"
           main_bytes="$(cat "$RUNNER_TEMP/main-current-production.compiled-bytes.txt")"
           candidate_bytes="$(cat "$RUNNER_TEMP/candidate-1462-production.compiled-bytes.txt")"
@@ -255,5 +255,5 @@ jobs:
           path: |
             ${{ runner.temp }}/published-production.firestore.rules
             ${{ runner.temp }}/published-production.readback.txt
-            ${{ runner.temp }}/rules-block-attribution-prod.tsv
+            ${{ runner.temp }}/rules-blocks-candidate/manifest.tsv
             ${{ runner.temp }}/main-current-production.compiled-bytes.txt
