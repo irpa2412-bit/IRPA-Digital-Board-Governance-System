@@ -11,27 +11,29 @@ const iso=value=>{const date=dateValue(value);return date?date.toISOString():nul
 const plusTenYears=value=>{const date=dateValue(value);if(!date)return null;const next=new Date(date);next.setUTCFullYear(next.getUTCFullYear()+10);return next;};
 const isTrial=record=>{
   const origin=clean(record?.recordOrigin).toUpperCase();
-  if(origin==="PRODUCTION"||origin==="REAL")return false;
+  if(origin==="PRODUCTION"||origin==="REAL"||record?.isTrial===false||record?.trialData===false)return false;
   return origin==="TRIAL"||origin==="TEST"||record?.trialData===true||record?.isTrial===true||clean(record?.environment).toUpperCase()==="TRIAL"||Boolean(record?.testRunId);
 };
 const meetingLinked=record=>Boolean(
   record?.meetingId||record?.meetingRecordId||record?.sourceMeetingId||record?.meetingReference||
-  /meeting|proceedings|attendance|resolution|minutes|vote/i.test([record?.documentType,record?.recordType,record?.archiveCategory,record?.title].filter(Boolean).join(" "))
+  /meeting|proceedings|attendance|minutes/i.test([record?.documentType,record?.recordType,record?.title].filter(Boolean).join(" "))
 );
 const financeOrApprovalLinked=record=>{
-  const refs=["approvalRequestId","authorizationRequestId","authorisationRequestId","approvalId","workflowActionId","workflowId","financeRecordId","financeTransactionId","paymentVoucherId","invoiceId","cashReceiptId","procurementRequestId","purchaseOrderId","evidenceDocumentId","relatedDocumentId","linkedDocumentId","sourceFinanceRecordId"];
+  const refs=["approvalRequestId","authorizationRequestId","authorisationRequestId","authorizationStatus","authorisationStatus","approvalId","workflowActionId","workflowId","financeRecordId","financeRecordReference","financeTransactionId","paymentVoucherId","invoiceId","cashReceiptId","procurementRequestId","purchaseOrderId","evidenceDocumentId","relatedDocumentId","linkedDocumentId","sourceFinanceRecordId","donorInvoiceId","bankReconciliationId"];
   return refs.some(key=>record?.[key]!==undefined&&record?.[key]!==null&&clean(record[key])!=="")||
-    ["Finance Documents","Procurement Documents"].includes(clean(record?.archiveCategory))||
+    clean(record?.archiveCategory)==="Finance Documents"||
     ["APPROVED","PENDING_APPROVAL","UNDER_REVIEW"].includes(clean(record?.approvalStatus).toUpperCase());
 };
 const governanceRecord=record=>record?.isGovernanceRecord===true||/governance|board|policy|resolution/i.test([record?.archiveCategory,record?.documentType,record?.classification,record?.title].filter(Boolean).join(" "));
 const recordDate=record=>record?.proceedingsDate||record?.meetingFinalDate||record?.meetingDate||record?.documentDate||record?.date||record?.issuedAt||record?.createdAt||record?.uploadedAt;
 const driveIds=record=>{
-  const fields=["fileId","driveFileId","archiveFileId","archiveFileIdLink","archiveFileId","governanceArchiveFileId","signedArchiveFileId","finalArchiveFileId","primaryStorageId","workbookFileId"];
+  const fields=["fileId","driveFileId","archiveFileId","governanceArchiveFileId","signedArchiveFileId","finalArchiveFileId","workbookFileId"];
   const values=fields.map(key=>({key,fileId:id(record?.[key])})).filter(item=>item.fileId);
-  const reference=record?.storageReference;
-  if(reference&&typeof reference==="object"&&reference.provider==="drive"&&id(reference.fileId))values.push({key:"storageReference",fileId:id(reference.fileId)});
-  if(typeof reference==="string"&&reference.startsWith("drive://"))values.push({key:"storageReference",fileId:id(reference.slice(8))});
+  if(record?.primaryStorageId&&clean(record.storageProvider||"drive").toLowerCase()==="drive")values.push({key:"primaryStorageId",fileId:id(record.primaryStorageId)});
+  for(const [key,reference] of [["storageReference",record?.storageReference],["storageUri",record?.storageUri],["fileUrl",record?.fileUrl]]){
+    if(reference&&typeof reference==="object"&&reference.provider==="drive"&&id(reference.fileId))values.push({key,fileId:id(reference.fileId)});
+    if(typeof reference==="string"&&reference.startsWith("drive://"))values.push({key,fileId:id(reference.slice(8))});
+  }
   return [...new Map(values.map(item=>[item.fileId,item])).values()].filter(item=>!(Array.isArray(record?.storageDeletedFileIds)&&record.storageDeletedFileIds.includes(item.fileId)));
 };
 function parseDescription(value){try{return typeof value==="string"?JSON.parse(value||"{}"):(value||{});}catch{return{};}}
@@ -100,7 +102,7 @@ export function createDocumentsStorageManagerRouter(deps){
       for(const entry of ids){
         let metadata=null,description={},error="";
         try{metadata=await driveMetadata(env,token,entry.fileId);description=parseDescription(metadata.description);}catch(e){error=e?.message||"Drive metadata could not be read.";}
-        const verified=Boolean(metadata&&clean(metadata.id)===entry.fileId&&metadata.trashed!==true&&description.irpaGovernance===true&&clean(description.documentId)===clean(record.documentId||record.id));
+        const verified=Boolean(metadata&&clean(metadata.id)===entry.fileId&&description.irpaGovernance===true&&clean(description.documentId)===clean(record.documentId||record.id)&&(!description.ownerUid||clean(description.ownerUid)===clean(record.ownerUid)));
         const size=bytes(metadata?.size||record[entry.key==="workbookFileId"?"workbookFileSize":"fileSize"]);
         items.push({
           key:clean(record.documentId||record.id)+":"+entry.fileId,documentId:clean(record.documentId||record.id),fileId:entry.fileId,
@@ -110,20 +112,30 @@ export function createDocumentsStorageManagerRouter(deps){
           archiveCategory:clean(record.archiveCategory),recordOrigin:clean(record.recordOrigin||"UNCLASSIFIED"),
           provider:"drive",sha256:clean(description.sha256||record[entry.key==="workbookFileId"?"workbookSha256":"sha256"]),
           verified,trashed:metadata?.trashed===true,available:Boolean(metadata&&!metadata.trashed),alreadyDeleted:deleted.includes(entry.fileId),
-          blockReason:verified?"":(metadata?.trashed?"Drive object is in Trash; this manager will not treat it as permanently deleted.":error||"Drive object does not match the registered IRPA document."),
+          blockReason:verified?"":(error||"Drive object does not match the registered IRPA document."),
           isTrial:isTrial(record),ownerUid:clean(record.ownerUid)
         });
       }
-      const ref=record.storageReference||record.storageUri||record.storagePath;
-      const nonDrive=ref&&(typeof ref==="string"?!ref.startsWith("drive://"):ref.provider!=="drive");
-      if(nonDrive)items.push({
-        key:clean(record.documentId||record.id)+":non-drive",documentId:clean(record.documentId||record.id),fileId:"",title:clean(record.title||record.fileName||"Untitled document"),
-        fileName:clean(record.fileName||record.title),size:bytes(record.fileSize||record.size),createdAt:iso(record.createdAt||record.uploadedAt),
-        documentDate:iso(recordDate(record)),documentType:clean(record.documentType||record.type||"Document"),status:clean(record.status||"WORKING"),
-        archiveCategory:clean(record.archiveCategory),recordOrigin:clean(record.recordOrigin||"UNCLASSIFIED"),provider:typeof ref==="string"&&ref.startsWith("firestore-emergency://")?"firestore-emergency":"non-drive",
-        sha256:clean(record.sha256),verified:false,available:true,alreadyDeleted:false,isTrial:isTrial(record),ownerUid:clean(record.ownerUid),
-        blockReason:"This object is not stored as a Google Drive file; permanent Drive deletion cannot release its storage."
-      });
+      const nonDriveRefs=[
+        ["storageReference",record.storageReference],["storageUri",record.storageUri],["storagePath",record.storagePath],
+        ["emergencyArchiveRef",record.emergencyArchiveRef],["emergencyStorageUri",record.emergencyStorageUri],
+        ["primaryStorageId",clean(record.storageProvider).toLowerCase()==="r2"&&record.primaryStorageId?{provider:"r2",primaryStorageId:record.primaryStorageId}:null]
+      ].filter(([,ref])=>ref);
+      const seenNonDrive=new Set();
+      for(const [field,ref] of nonDriveRefs){
+        const provider=typeof ref==="string"?(ref.startsWith("firestore-emergency://")?"firestore-emergency":ref.startsWith("r2://")?"r2":ref.startsWith("drive://")?"drive":"non-drive"):clean(ref.provider||"non-drive").toLowerCase();
+        if(provider==="drive")continue;
+        const referenceId=typeof ref==="string"?ref:clean(ref.primaryStorageId||ref.uri||ref.storageUri||"");
+        const unique=provider+":"+referenceId;if(seenNonDrive.has(unique))continue;seenNonDrive.add(unique);
+        items.push({
+          key:clean(record.documentId||record.id)+":"+field+":"+provider,documentId:clean(record.documentId||record.id),fileId:"",title:clean(record.title||record.fileName||"Untitled document"),
+          fileName:clean(record.fileName||record.title),size:bytes(record[field+"Size"]||record.fileSize||record.size),createdAt:iso(record.createdAt||record.uploadedAt),
+          documentDate:iso(recordDate(record)),documentType:clean(record.documentType||record.type||"Document"),status:clean(record.status||"WORKING"),
+          archiveCategory:clean(record.archiveCategory),recordOrigin:clean(record.recordOrigin||"UNCLASSIFIED"),provider,
+          sha256:clean(record.sha256),verified:false,available:true,alreadyDeleted:false,isTrial:isTrial(record),ownerUid:clean(record.ownerUid),
+          blockReason:"This object is not stored as a Google Drive file; permanent Drive deletion cannot release its storage."
+        });
+      }
     }
     return items;
   }
@@ -165,7 +177,7 @@ export function createDocumentsStorageManagerRouter(deps){
     const deleted=Array.isArray(document.storageDeletedFileIds)?document.storageDeletedFileIds:[];
     if(deleted.includes(fileId))return {ok:false,reason:"This Drive file has already been permanently deleted."};
     const item=(await listItems(env,identity,[document])).find(row=>row.fileId===fileId);
-    if(!item||!item.verified||item.trashed)return {ok:false,reason:item?.blockReason||"The Drive file could not be verified as the registered IRPA file."};
+    if(!item||!item.verified)return {ok:false,reason:item?.blockReason||"The Drive file could not be verified as the registered IRPA file."};
     let keep=null;
     if(selection.keepDocumentId){
       const keepDocument=await deps.getDocument(env,identity,id(selection.keepDocumentId),claims);
@@ -197,7 +209,7 @@ export function createDocumentsStorageManagerRouter(deps){
   async function list(request,env,identity,claims){
     const documents=await deps.listDocuments(env,identity,claims),items=await listItems(env,identity,documents);
     let quota=null;
-    try{const token=await deps.getDriveAccessToken(env),about=await deps.driveFetch(env,token,"/drive/v3/about?fields=storageQuota");const storage=about.storageQuota||{};quota={used:bytes(storage.usage),total:bytes(storage.limit),usedInDrive:bytes(storage.usageInDrive),available:storage.limit!==undefined};}catch{quota={used:null,total:null,usedInDrive:null,available:false};}
+    try{const token=await deps.getDriveAccessToken(env),about=await deps.driveFetch(env,token,"/drive/v3/about?fields=storageQuota");const storage=about.storageQuota||{};quota={used:bytes(storage.usage),total:bytes(storage.limit),usedInDrive:bytes(storage.usageInDrive),available:storage.limit!==undefined&&storage.limit!==null&&Number(storage.limit)>0};}catch{quota={used:null,total:null,usedInDrive:null,available:false};}
     return json(request,{ok:true,items,driveQuota:quota,duplicateGroups:findStorageDuplicates(items),summary:{items:items.length,totalBytes:items.reduce((sum,item)=>sum+bytes(item.size),0),verifiedDriveFiles:items.filter(item=>item.verified&&!item.alreadyDeleted).length}});
   }
   return async function route(request,env,context){
