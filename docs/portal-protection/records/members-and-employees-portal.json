@@ -134,15 +134,6 @@
       "prNumber": null
     },
     {
- fix/email-link-v2-release-current-main-20261221
-      "at": "2026-12-21T21:02:37.093Z",
-      "expiresAt": "2026-12-24T21:02:37.093Z",
-      "actor": "irpa2412-bit",
-      "quotedApproval": "RENEW Members and Employees Portal Owner-authorised 72-hour repair-window renewal for PR #1490's shared readability and collapsed-pane responsive correction; preserve existing scope, required checks, portal authority, data and prohibited-change boundaries.",
-      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1490#issuecomment-7926453532",
-      "command": "renew",
-      "reason": "Owner-authorised 72-hour repair-window renewal for PR #1490's shared readability and collapsed-pane responsive correction; preserve existing scope, required checks, portal authority, data and prohibited-change boundaries.",
-
       "at": "2026-12-21T18:51:40.734Z",
       "expiresAt": "2026-12-24T18:51:40.734Z",
       "actor": "irpa2412-bit",
@@ -150,7 +141,6 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559",
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1494",
-      main
       "prNumber": null
     }
   ],
