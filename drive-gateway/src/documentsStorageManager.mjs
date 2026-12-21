@@ -118,7 +118,7 @@ export function createDocumentsStorageManagerRouter(deps){
           provider:"drive",sha256:clean(description.sha256||record[entry.key==="workbookFileId"?"workbookSha256":"sha256"]),
           verified,trashed:metadata?.trashed===true,available:Boolean(metadata&&!metadata.trashed),alreadyDeleted:deleted.includes(entry.fileId),
           blockReason:verified?"":(error||"Drive object does not match the registered IRPA document."),
-          isTrial:isTrial(record),ownerUid:clean(record.ownerUid)
+          policyReason:classifyStorageDocument(record).reason,isTrial:isTrial(record),ownerUid:clean(record.ownerUid)
         });
       }
       const nonDriveRefs=[
@@ -137,7 +137,7 @@ export function createDocumentsStorageManagerRouter(deps){
           fileName:clean(record.fileName||record.title),size:bytes(record[field+"Size"]||record.fileSize||record.size),createdAt:iso(record.createdAt||record.uploadedAt),
           documentDate:iso(recordDate(record)),documentType:clean(record.documentType||record.type||"Document"),status:clean(record.status||"WORKING"),
           archiveCategory:clean(record.archiveCategory),recordOrigin:clean(record.recordOrigin||"UNCLASSIFIED"),provider,
-          sha256:clean(record.sha256),verified:false,available:true,alreadyDeleted:false,isTrial:isTrial(record),ownerUid:clean(record.ownerUid),
+          sha256:clean(record.sha256),verified:false,available:true,alreadyDeleted:false,policyReason:classifyStorageDocument(record).reason,isTrial:isTrial(record),ownerUid:clean(record.ownerUid),
           blockReason:"This object is not stored as a Google Drive file; permanent Drive deletion cannot release its storage."
         });
       }
