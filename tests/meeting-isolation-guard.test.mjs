@@ -614,14 +614,16 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
 guardTest("Meeting Portal fixture guard skips PRs with no Meeting Portal scoped files", () => {
   assert.match(guard, /const isMeetingPortalScopedPath = path =>/);
   assert.match(guard, /if \(!changed\.some\(isMeetingPortalScopedPath\)\)/);
-  for (const path of [
-    "scripts/meeting-portal-fixture-isolation-guard.sh",
-    "tests/meeting-isolation-guard.test.mjs",
-    ".github/workflows/meeting-portal-fixture-browser.yml",
-    "src/pages/Meetings.jsx",
-    "src/pages/MeetingRoom.jsx",
-    "drive-gateway/src/meetingPortal.mjs",
-    "tests/meeting-portal-browser.test.mjs"
-  ]) assert.ok(guard.includes(`"${path}"`) || guard.includes(`path.startsWith("${path}")`), `missing Meeting Portal scope marker: ${path}`);
+  for (const marker of [
+    'path === "scripts/meeting-portal-fixture-isolation-guard.sh"',
+    'path === "tests/meeting-isolation-guard.test.mjs"',
+    'path.startsWith(".github/workflows/meeting-")',
+    'path.startsWith("docs/portal-protection/")',
+    'path.startsWith("src/pages/Meeting")',
+    'path.startsWith("src/components/Meeting")',
+    'path.startsWith("src/firebase/meeting")',
+    'path.startsWith("drive-gateway/src/meeting")',
+    'path.startsWith("tests/meeting")'
+  ]) assert.ok(guard.includes(marker), `missing Meeting Portal scope marker: ${marker}`);
   assert.ok(guard.includes("No Meeting Portal scoped files changed; fixture-isolation guard is not applicable."));
 });
