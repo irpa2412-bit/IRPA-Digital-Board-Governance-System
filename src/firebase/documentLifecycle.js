@@ -90,3 +90,16 @@ export async function getDocumentIssuanceModuleStatus(){
  const health=await response.json().catch(()=>({}));
  return health.documentIssuanceModuleEnabled===true;
 }
+
+export async function getDocumentsStorageManagerStatus(){
+ return getGovernance("/api/document-lifecycle/storage/status");
+}
+export async function listDocumentsStorage(){
+ return post("/api/document-lifecycle/storage/list",{});
+}
+export async function previewDocumentsStorageDeletion({items,reason,authorizationWorkflowId=""}={}){
+ return post("/api/document-lifecycle/storage/preview-delete",{items,reason,authorizationWorkflowId});
+}
+export async function deleteDocumentsStorageItems({items,reason,authorizationWorkflowId=""}={}){
+ return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId});
+}
