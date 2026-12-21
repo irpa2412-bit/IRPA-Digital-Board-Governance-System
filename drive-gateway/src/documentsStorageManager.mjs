@@ -16,13 +16,16 @@ const isTrial=record=>{
 };
 const meetingLinked=record=>Boolean(
   record?.meetingId||record?.meetingRecordId||record?.sourceMeetingId||record?.meetingReference||
-  /meeting|proceedings|attendance|minutes/i.test([record?.documentType,record?.recordType,record?.title].filter(Boolean).join(" "))
+  /meeting|proceedings|attendance|minutes/i.test([record?.documentType,record?.recordType,record?.archiveCategory,record?.title].filter(Boolean).join(" "))
 );
 const financeOrApprovalLinked=record=>{
-  const refs=["approvalRequestId","authorizationRequestId","authorisationRequestId","authorizationStatus","authorisationStatus","approvalId","workflowActionId","workflowId","financeRecordId","financeRecordReference","financeTransactionId","paymentVoucherId","invoiceId","cashReceiptId","procurementRequestId","purchaseOrderId","evidenceDocumentId","relatedDocumentId","linkedDocumentId","sourceFinanceRecordId","donorInvoiceId","bankReconciliationId"];
+  const refs=["approvalRequestId","authorizationRequestId","authorisationRequestId","approvalId","workflowActionId","workflowId","financeRecordId","financeRecordReference","financeTransactionId","paymentVoucherId","invoiceId","cashReceiptId","procurementRequestId","purchaseOrderId","evidenceDocumentId","relatedDocumentId","linkedDocumentId","sourceFinanceRecordId","donorInvoiceId","bankReconciliationId"];
+  const authorizationStatus=clean(record?.authorizationStatus||record?.authorisationStatus).toUpperCase();
+  const approvalStatus=clean(record?.approvalStatus).toUpperCase();
   return refs.some(key=>record?.[key]!==undefined&&record?.[key]!==null&&clean(record[key])!=="")||
     clean(record?.archiveCategory)==="Finance Documents"||
-    ["APPROVED","PENDING_APPROVAL","UNDER_REVIEW"].includes(clean(record?.approvalStatus).toUpperCase());
+    (authorizationStatus&&authorizationStatus!=="NOT_REQUIRED")||
+    (approvalStatus&&approvalStatus!=="NOT_REQUIRED"&&approvalStatus!=="DRAFT");
 };
 const governanceRecord=record=>record?.isGovernanceRecord===true||/governance|board|policy|resolution/i.test([record?.archiveCategory,record?.documentType,record?.classification,record?.title].filter(Boolean).join(" "));
 const recordDate=record=>record?.proceedingsDate||record?.meetingFinalDate||record?.meetingDate||record?.documentDate||record?.date||record?.issuedAt||record?.createdAt||record?.uploadedAt;
