@@ -54,7 +54,11 @@ test("controlled-document, signed-document, personnel, profile and institutional
 test("document lifecycle and shared-document archives use the same bounded folder helper", async () => {
   const lifecycle = await read("../src/documentLifecycle.mjs");
   const shared = await read("../src/sharedDocumentPathway.mjs");
+  const accountBackup = await read("../src/accountBackup.mjs");
+  const gisUnit = await read("../src/gisUnit.mjs");
 
   assert.ok(lifecycle.includes('deps.findOrCreateFolder(env,accessToken,"Document Lifecycle",null'));
   assert.ok(shared.includes('deps.findOrCreateFolder(env,driveToken,"IRPA Governance System",null'));
+  assert.ok(accountBackup.includes("and 'root' in parents"), "account backup archive discovery must be root-scoped");
+  assert.ok(gisUnit.includes('" and \'root\' in parents"'), "GIS archive root discovery must be root-scoped");
 });
