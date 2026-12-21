@@ -305,11 +305,14 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
    const financeWorkbook=pending.spec.department==="Finance"?buildFinanceWorkbook({spec:pending.spec,fields:pending.fields,issued:{...pending.result}}):null;
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes,financeWorkbook);
+   let deliveryRecord=null,deliveryError="";
+   if(pending.externalDelivery){try{const created=await createExternalFormDelivery({documentId:pending.result.documentId,documentType:type,...pending.externalDelivery});deliveryRecord=created.delivery;}catch(deliveryFailure){deliveryError="Document issued and archived, but external delivery could not be created: "+(deliveryFailure?.message||String(deliveryFailure));}}
    const archived=await downloadLifecycleDocument(pending.result.documentId,attachment.fileId);downloadIssuedPdf(archived.bytes,pending.result.reference);
    if(financeWorkbook)downloadIssuedWorkbook(financeWorkbook,pending.result.reference);
    setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING",fileId:attachment.fileId||null,workbookFileId:attachment.workbookFileId||null,reconciliationStatus:pending.result.reconciliationStatus||null});
+   if(deliveryRecord){setExternalDelivery(deliveryRecord);setExternalDeliveries(old=>[deliveryRecord,...old.filter(item=>item.id!==deliveryRecord.id)]);}if(deliveryError)setError(deliveryError);
    setPendingIssue(null);
-   setMessage(pending.spec.department==="Finance"?"Issued "+pending.result.reference+"; matching Excel workbook and spreadsheet-layout PDF archived in the controlled Finance Documents register.":"Issued "+pending.result.reference+"; standard letterhead/QR PDF archived in the controlled document register.");
+   setMessage((pending.spec.department==="Finance"?"Issued "+pending.result.reference+"; matching Excel workbook and spreadsheet-layout PDF archived in the controlled Finance Documents register.":"Issued "+pending.result.reference+"; standard letterhead/QR PDF archived in the controlled document register.")+(deliveryRecord?" External signature delivery: "+deliveryRecord.status+".":""));
    return true;
   }catch(err){setError(err?.message||"PDF archival failed. The allocated reference remains pending; retry the archive step.");return false;}
   finally{setBusy(false);}
@@ -389,7 +392,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const submit=async event=>{
   event.preventDefault();
   if(pendingIssue){setError("Complete the pending PDF archive before issuing another document.");return;}
-  if(canRequestExternalSignature&&deliveryMode==="external"&&(!externalAssigneeName.trim()||!/^[^\\s@<>"\x27,;\\\\]+@[^\\s@<>"\x27,;\\\\]+\\.[^\\s@<>"\x27,;\\\\]+$/.test(externalAssigneeEmail.trim()))){setError("External signature requires the assignee full name and a valid email address.");return;}
+  if(canRequestExternalSignature&&deliveryMode==="external"&&(!externalAssigneeName.trim()||!/^[^@ ]+@[^@ ]+\\.[^@ ]+$/.test(externalAssigneeEmail.trim()))){setError("External signature requires the assignee full name and a valid email address.");return;}
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
    const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
