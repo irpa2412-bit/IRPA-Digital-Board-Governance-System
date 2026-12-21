@@ -208,55 +208,16 @@ test("unknown identity is refused by shared resolver",async()=>{
   const router=createDocumentLifecycleRouter(deps);
   await assert.rejects(router(req("/api/document-lifecycle/list",{}),env),/active IRPA identity profile/);
 });
-test("PDF owner profile removal hides only the owner listing and preserves the verified archive file",async()=>{
+test("owner profile removal is suspended during recovery and does not alter the archive record",async()=>{
   const doc={documentId:"LIFE-test",fileId:"drive-1",fileName:"test.pdf",contentType:"application/pdf",sha256:"a".repeat(40),classification:"Internal",ownerUid:"emp-1",status:"WORKING"};
   const state={docs:{"LIFE-test":{plain:doc}},writes:[],deletedFiles:[]};
   const router=createDocumentLifecycleRouter(makeDeps(state));
   const response=await router(req("/api/document-lifecycle/profile-hide",{documentId:"LIFE-test"}),env);
-  assert.equal(response.status,200);
+  assert.equal(response.status,423);
   const result=await response.json();
-  assert.equal(result.profileRemoved,true);
-  assert.equal(result.systemRecordPreserved,true);
-  assert.equal(result.driveFileDeleted,false);
-  assert.equal(state.docs["LIFE-test"].plain.ownerProfileHiddenByUid,"emp-1");
+  assert.equal(result.code,"DOCUMENT_PROFILE_REMOVAL_SUSPENDED");
+  assert.equal(state.docs["LIFE-test"].plain.ownerProfileHiddenAt,undefined);
   assert.equal(state.deletedFiles.length,0);
-  assert.equal(state.writes.length,2);
-  assert.equal(state.writes[1].fields.action.stringValue,"DOCUMENT_LIFECYCLE_OWNER_PROFILE_HIDDEN");
-  assert.equal(state.writes[1].fields.details.mapValue.fields.systemRecordPreserved.booleanValue,true);
-});
-test("PDF owner profile removal is denied to a non-owner",async()=>{
-  const state={docs:{"LIFE-test":{plain:{documentId:"LIFE-test",fileId:"drive-1",fileName:"test.pdf",contentType:"application/pdf",ownerUid:"another-user"}}},writes:[],deletedFiles:[]};
-  const router=createDocumentLifecycleRouter(makeDeps(state));
-  const response=await router(req("/api/document-lifecycle/profile-hide",{documentId:"LIFE-test"}),env);
-  assert.equal(response.status,403);
-  assert.equal(state.writes.length,0);
-  assert.equal(state.deletedFiles.length,0);
-});
-test("PDF owner profile removal is blocked when the archive copy cannot be verified",async()=>{
-  const state={docs:{"LIFE-test":{plain:{documentId:"LIFE-test",fileId:"drive-1",fileName:"test.pdf",contentType:"application/pdf",ownerUid:"emp-1"}}},writes:[],deletedFiles:[]};
-  const deps=makeDeps(state);
-  deps.driveFetch=async()=>({id:"wrong-file",name:"test.pdf",mimeType:"application/pdf",description:JSON.stringify({irpaGovernance:true,documentId:"other-document"})});
-  const router=createDocumentLifecycleRouter(deps);
-  const response=await router(req("/api/document-lifecycle/profile-hide",{documentId:"LIFE-test"}),env);
-  assert.equal(response.status,409);
-  assert.match((await response.json()).error,/archive PDF could be verified/);
-  assert.equal(state.writes.length,0);
-  assert.equal(state.deletedFiles.length,0);
-});
-test("completed PDF profile removal requires a signed or final archive copy",async()=>{
-  const state={docs:{"LIFE-test":{plain:{documentId:"LIFE-test",fileId:"drive-1",fileName:"test.pdf",contentType:"application/pdf",ownerUid:"emp-1",status:"SIGNED"}}},writes:[],deletedFiles:[]};
-  const router=createDocumentLifecycleRouter(makeDeps(state));
-  const response=await router(req("/api/document-lifecycle/profile-hide",{documentId:"LIFE-test"}),env);
-  assert.equal(response.status,409);
-  assert.match((await response.json()).error,/archive copy is available/);
-  assert.equal(state.writes.length,0);
-  assert.equal(state.deletedFiles.length,0);
-});
-test("PDF owner profile removal rejects non-PDF documents",async()=>{
-  const state={docs:{"LIFE-test":{plain:{documentId:"LIFE-test",fileId:"drive-1",fileName:"notes.txt",contentType:"text/plain",ownerUid:"emp-1"}}},writes:[],deletedFiles:[]};
-  const router=createDocumentLifecycleRouter(makeDeps(state));
-  const response=await router(req("/api/document-lifecycle/profile-hide",{documentId:"LIFE-test"}),env);
-  assert.equal(response.status,415);
   assert.equal(state.writes.length,0);
 });
 test("verified Executive Director authority can review a restricted issued document",async()=>{
