@@ -103,11 +103,11 @@ test("Tier 2 delivery requires ED authorisation, sends a one-time link, signs, a
   assert.equal(created.delivery.status, "Pending authorisation");
   assert.equal(created.requiresAuthorisation, true);
   assert.equal(Object.hasOwn(created.delivery, "tokenHash"), false);
-  const premature = await f.router(routeRequest("/external-forms/open/" + created.delivery.id + "/" + created.shareUrl.split("/").at(-1)), f.env);
-  assert.equal(premature.status, 403);
+  assert.equal(created.shareUrl, undefined, "unapproved recipient tokens must not be disclosed");
 
   const authorised = await f.router(routeRequest("/external-forms/deliveries/" + created.delivery.id + "/authorise", "POST", {}), f.env);
   assert.equal(authorised.status, 200);
+  assert.ok((await authorised.clone().json()).shareUrl);
   assert.equal(f.messages.length, 1);
   const link = new URL(f.messages[0].text.match(/https:\/\/[^\s]+/)[0]);
   const [, , , deliveryId, secret] = link.pathname.split("/");
