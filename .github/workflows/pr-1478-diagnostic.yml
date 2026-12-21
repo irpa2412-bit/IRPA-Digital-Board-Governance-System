@@ -12,7 +12,7 @@ permissions: {}
 
 jobs:
   diagnostic:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.pull_request.number == 1478 }}
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.number == 1478) || (github.event_name == 'push' && github.ref_name == 'chore/retire-staging-assertions-20261221' && !contains(github.event.head_commit.message, 'publish consolidated PR 1478 diagnostic report')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     permissions:
@@ -47,7 +47,7 @@ jobs:
 
   publish-report:
     needs: diagnostic
-    if: ${{ always() && needs.diagnostic.result == 'success' && github.event_name == 'pull_request' && github.event.pull_request.number == 1478 }}
+    if: ${{ always() && needs.diagnostic.result == 'success' && ((github.event_name == 'pull_request' && github.event.pull_request.number == 1478) || (github.event_name == 'push' && github.ref_name == 'chore/retire-staging-assertions-20261221' && !contains(github.event.head_commit.message, 'publish consolidated PR 1478 diagnostic report'))) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -59,13 +59,13 @@ jobs:
           path: diagnostics
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.head_ref }}
+          ref: ${{ github.head_ref || github.ref_name }}
           path: source
           persist-credentials: true
       - name: Commit the generated report to the PR branch
         working-directory: source
         env:
-          REPORT_BRANCH: ${{ github.head_ref }}
+          REPORT_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
           mkdir -p diagnostics
           cp ../diagnostics/pr-1478-failure-report.* diagnostics/
