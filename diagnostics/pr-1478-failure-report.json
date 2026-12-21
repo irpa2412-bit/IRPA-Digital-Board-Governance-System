@@ -3,25 +3,25 @@
     {
       "name": "test:pcu-engine",
       "status": 0,
-      "seconds": 0.3,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "check:token-contrast",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "check:readability-policy",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
       "name": "check:meeting-media",
       "status": 1,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": [
         {
           "suite": "check:meeting-media",
@@ -55,7 +55,7 @@
     {
       "name": "test:meeting-category",
       "status": 0,
-      "seconds": 23.3,
+      "seconds": 22.3,
       "failures": []
     },
     {
@@ -67,19 +67,19 @@
     {
       "name": "check:production-readability",
       "status": 0,
-      "seconds": 0.3,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:finance-policy",
       "status": 0,
-      "seconds": 15.1,
+      "seconds": 11.3,
       "failures": []
     },
     {
       "name": "test:security-rules",
       "status": 0,
-      "seconds": 44,
+      "seconds": 33.7,
       "failures": []
     },
     {
@@ -127,7 +127,7 @@
     {
       "name": "test:communication-media",
       "status": 0,
-      "seconds": 1,
+      "seconds": 0.7,
       "failures": []
     },
     {
@@ -151,7 +151,7 @@
     {
       "name": "check:no-billing-deps",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     },
     {
@@ -175,7 +175,7 @@
     {
       "name": "test:org-structure-authority",
       "status": 0,
-      "seconds": 0.3,
+      "seconds": 0.2,
       "failures": []
     },
     {
@@ -217,13 +217,13 @@
     {
       "name": "test:signature-coordinate-system",
       "status": 0,
-      "seconds": 1.3,
+      "seconds": 1,
       "failures": []
     },
     {
       "name": "test:signature-coordinate-browser",
       "status": 1,
-      "seconds": 2.1,
+      "seconds": 1.6,
       "failures": [
         {
           "suite": "test:signature-coordinate-browser",
@@ -239,13 +239,13 @@
     {
       "name": "test:signature-field-assignment",
       "status": 0,
-      "seconds": 0.4,
+      "seconds": 0.3,
       "failures": []
     },
     {
       "name": "test:protected-portals",
       "status": 0,
-      "seconds": 2.1,
+      "seconds": 1.6,
       "failures": []
     },
     {
@@ -275,25 +275,25 @@
     {
       "name": "test:gis-portal",
       "status": 0,
-      "seconds": 0.3,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:spreadsheet-interop",
       "status": 0,
-      "seconds": 0.3,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:role-separation",
       "status": 0,
-      "seconds": 0.3,
+      "seconds": 0.2,
       "failures": []
     },
     {
       "name": "test:irpa-documents",
       "status": 0,
-      "seconds": 0.3,
+      "seconds": 0.2,
       "failures": []
     },
     {
@@ -305,7 +305,7 @@
     {
       "name": "test:irpa-document-release",
       "status": 0,
-      "seconds": 0.4,
+      "seconds": 0.3,
       "failures": []
     },
     {
@@ -347,25 +347,25 @@
     {
       "name": "test:document-governance-authority",
       "status": 0,
-      "seconds": 0.6,
+      "seconds": 0.5,
       "failures": []
     },
     {
       "name": "build:web (complete production web build)",
       "status": 0,
-      "seconds": 14.3,
+      "seconds": 11.8,
       "failures": []
     },
     {
       "name": "drive-gateway:test (complete Gateway suite)",
       "status": 0,
-      "seconds": 20.7,
+      "seconds": 15.5,
       "failures": []
     },
     {
       "name": "signature-portal-routing-and-pathway-contracts",
       "status": 0,
-      "seconds": 0.2,
+      "seconds": 0.1,
       "failures": []
     }
   ],
