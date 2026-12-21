@@ -15,6 +15,7 @@ test("owner portal deletion is an authenticated, original-owner-only Gateway ope
   assert.match(worker, /\/api\/signature-workflow\/delete-owner-copy/);
   assert.match(route, /authenticateFirebaseRequest\(request, env\)/);
   assert.match(route, /getFirestoreDocument\(env,"signatureEnvelopes\/" \+ envelopeId,token\)/);
+  assert.match(route, /getFirestoreDocument\(env,"envelopes\/" \+ envelopeId,token\)/);
   assert.match(route, /String\(envelope\.ownerUid \|\| envelope\.senderUid \|\| ""\) !== uid/);
   assert.doesNotMatch(route, /isAdmin|adminProfile|participantUids/);
 });
@@ -52,6 +53,8 @@ test("owner UI exposes deletion on owned signing transactions and document track
   assert.match(client, /\/api\/signature-workflow\/delete-owner-copy/);
   assert.match(page, /deleteMyOwnedSignatureEnvelope\(e\.id\)/);
   assert.match(page, /deleteMyOwnedSignatureEnvelope\(envelope\.id\)/);
+  assert.match(page, /personalCopies\.find\(copy=>copy\.envelopeId===e\.id/);
+  assert.match(page, /deleteMySignedDocumentCopy\(completedCopy\.id\)/);
   assert.match(page, /Delete My Copy/);
   assert.match(page, /The IRPA source document, workflow, invitations, other participants/);
 });
