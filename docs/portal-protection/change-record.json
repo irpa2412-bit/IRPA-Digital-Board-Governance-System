@@ -91,7 +91,6 @@
       "drive-gateway/tests/email-signing-contract.test.mjs",
       "drive-gateway/tests/email-signing-links.integration.test.mjs",
       "drive-gateway/tests/e2e.test.mjs",
-      "tests/signature-workflow-policy.test.mjs",
       "docs/portal-protection/change-record.json",
       "docs/portal-protection/records/signature-portal.json",
       "docs/portal-protection/windows/signature-portal.json"
