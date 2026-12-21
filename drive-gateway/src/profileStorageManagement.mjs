@@ -172,16 +172,14 @@ async function authorizationFor(deps, env, ownerUid, document, fileId, authoriza
       !await isActiveEd(deps,env,approval.assigneeUid)) {
     return { ok: false, reason: "The matching ED approval request is missing or does not cover this exact file and reason." };
   }
-  if(!Array.isArray(approval.audit)||!approval.audit.some(event=>event.action==="APPROVED"&&clean(event.actorUid)===clean(approval.assigneeUid))||
-      !await isActiveEd(deps,env,approval.assigneeUid))
-    return { ok: false, reason: "The ED approval is not supported by an active Executive Director audit event." };
   const currentFile=await driveMeta(deps,env,driveToken,fileId).catch(()=>null);
   if(!currentFile)return {ok:false,reason:"The approved Drive file is no longer available."};
   const currentHash=await sha256DriveFile(deps,driveToken,fileId,helpers).catch(()=> "");
   if(!currentHash||currentHash!==clean(authDoc.storageDeletionTargetSha256)||
       Number(currentFile.size||0)!==Number(authDoc.storageDeletionTargetSizeBytes||0)||
       (clean(approval.details?.sha256)&&clean(approval.details.sha256)!==currentHash)||
-      (Number(approval.details?.sizeBytes||0)&&Number(approval.details.sizeBytes)!==Number(currentFile.size||0)))
+      (Number(approval.details?.sizeBytes||0)&&Number(approval.details.sizeBytes)!==Number(currentFile.size||0))||
+      (clean(approval.details?.recordOrigin)&&clean(approval.details.recordOrigin).toUpperCase()!==clean(document.recordOrigin||"PRODUCTION").toUpperCase()))
     return {ok:false,reason:"The Drive file's size or SHA-256 no longer matches the ED-approved and DIO-signed authorization."};
   const adminToken = await deps.getFirestoreAdminAccessToken(env);
   const firebaseEnvelopeRaw = await deps.getFirestoreDocument(env,"signatureEnvelopes/"+authDoc.signatureEnvelopeId,adminToken);
@@ -335,6 +333,7 @@ export async function handleProfileStorageRequest({request,env,claims,identity,d
     if(contentType!=="application/pdf")return deps.json({ok:false,error:"The DIO authorization document must be a PDF."},400,deps.corsHeaders(request));
     const bytes=helpers.bytesFromBase64(data.base64);
     if(!bytes.length||bytes.length>helpers.MAX_BYTES)return deps.json({ok:false,error:"The authorization PDF must be non-empty and no larger than 10 MB."},400,deps.corsHeaders(request));
+    if(new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return deps.json({ok:false,error:"The authorization file is not a valid PDF."},400,deps.corsHeaders(request));
     const store=helpers.createCloudflareGovernanceStore(env);
     const approval=await store.get("documentGovernanceRequests",requestId);
     if(!approval||approval.type!==AUTH_TYPE||approval.status!=="APPROVED"||
