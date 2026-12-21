@@ -7,10 +7,10 @@
   "warningHours": 12,
   "openedAt": "2026-12-21T10:57:56.431Z",
   "expiresAt": "2026-12-24T10:57:56.431Z",
-  "lastActivityAt": "2026-12-21T10:57:56.431Z",
+  "lastActivityAt": "2026-12-21T18:10:56.353Z",
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916. The 72-hour repair window opened 2026-12-21T10:57:56.431Z and expires 2026-12-24T10:57:56.431Z. The helper does not change signing tokens, sessions, invitations, signer authority, signatures, hashes, certificates or authoritative archives. Existing Signature Portal lock tests remain mandatory.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916. The 72-hour repair window opened 2026-12-21T10:57:56.431Z and expires 2026-12-24T10:57:56.431Z. The helper does not change signing tokens, sessions, invitations, signer authority, signatures, hashes, certificates or authoritative archives. Existing Signature Portal lock tests remain mandatory. Owner-authorised Email-link E-signature pathway replacement: select the existing reusable v2 invitation/session lifecycle for new email-link envelopes; preserve existing envelope versions, signer feature set, token/session/resend/field/signature/PDF/hash/certificate/archive/audit semantics.",
   "scope": [
     "src/pages/SignaturePlatform.jsx",
     "src/pages/SignaturePlatformWithUpload.jsx",
@@ -58,7 +58,15 @@
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
     "src/components/DonorFunderRelations.jsx",
-    "src/firebase/signaturePlatform.js"
+    "src/firebase/signaturePlatform.js",
+    "drive-gateway/src/emailSigning/",
+    "drive-gateway/src/emailSigningLinks.mjs",
+    "drive-gateway/tests/email-signing-contract.test.mjs",
+    "drive-gateway/tests/email-signing-links.test.mjs",
+    "drive-gateway/tests/email-signing-links.integration.test.mjs",
+    "drive-gateway/tests/e2e.test.mjs",
+    "src/pages/EmailSigningReadOnlyPage.jsx",
+    ".github/workflows/email-signing-contract.yml"
   ],
   "activityLog": [
     {
@@ -234,6 +242,11 @@
       "reason": "narrow shared client helper scope for owner-controlled personal signing-portal deletion; preserve all existing signing and archive invariants and Signature Portal lock tests.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-21T18:10:56.353Z",
+      "action": "owner-authorised-email-link-pathway-rebuild-scope",
+      "description": "Added the existing reusable email-link v2 module, link-token compatibility helper, Gateway route, email signer page and its contract/integration/end-to-end tests to the Signature Portal scope. No signing features or existing records are changed."
     }
   ],
   "emergencyExpiresAt": null,
