@@ -81,46 +81,9 @@ function parseFailures(output, suite, code) {
 
 function runSuite(root, suite) {
   const started = Date.now();
-  const env = { ...process.env, CI: "true" };
-  const packageDir = path.join(root, suite.dir);
-  const npmRun = ["--prefix", packageDir, "run", suite.script, "--silent"];
-  let r;
-
-  // The staging bundle contract is meaningful only against a freshly built staging bundle.
-  if (suite.name === "check:staging-gateway-bundle") {
-    Object.assign(env, {
-      VITE_IRPA_ENVIRONMENT: "staging",
-      VITE_FIREBASE_PROJECT_ID: "irpa-dbg-staging-a73ec",
-      VITE_GOOGLE_DRIVE_GATEWAY_URL: "https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev"
-    });
-    const build = spawnSync("npm", ["run", "build", "--silent"], {
-      cwd: root, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 40 * 1024 * 1024, env
-    });
-    if (build.status !== 0) {
-      const output = (build.stdout || "") + "\n" + (build.stderr || "");
-      const code = build.error ? (build.error.code === "ETIMEDOUT" ? 124 : 1) : (build.status ?? 1);
-      return { name: suite.name, kind: suite.kind, status: code, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), failures: parseFailures(output, suite, code), output: redact(output).slice(-12000) };
-    }
-  }
-
-  // Rules-unit tests must run inside an isolated Firestore emulator. Running each
-  // discovered package script directly makes all initializeTestEnvironment hooks fail
-  // before any authorization assertion is exercised.
-  const needsFirestore = ["test:finance-policy", "test:meeting-category", "test:security-rules"].includes(suite.name);
-  if (needsFirestore) {
-    const command = "npm --prefix " + JSON.stringify(packageDir) + " run " + suite.script + " --silent";
-    r = spawnSync("npx", [
-      "firebase", "emulators:exec", "--only", "firestore",
-      "--project", "demo-irpa-test", "--non-interactive", command
-    ], {
-      cwd: root, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 40 * 1024 * 1024,
-      env: { ...env, GCLOUD_PROJECT: "demo-irpa-test" }
-    });
-  } else {
-    r = spawnSync("npm", npmRun, {
-      cwd: root, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 40 * 1024 * 1024, env
-    });
-  }
+  const r = spawnSync("npm", ["--prefix", path.join(root, suite.dir), "run", suite.script, "--silent"], {
+    cwd: root, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 40 * 1024 * 1024, env: { ...process.env, CI: "true" }
+  });
   const code = r.error ? (r.error.code === "ETIMEDOUT" ? 124 : 1) : (r.status ?? 1);
   const output = (r.stdout || "") + "\n" + (r.stderr || "");
   return { name: suite.name, kind: suite.kind, status: code, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), failures: parseFailures(output, suite, code), output: redact(output).slice(-12000) };
@@ -167,12 +130,8 @@ function classify(f, base) {
 const cell = x => String(x ?? "—").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").slice(0, 450) || "—";
 
 async function main() {
-  const discoveredSuites = discoverSuites(ROOT);
-  const scope = String(process.env.IRPA_TEST_REGISTER_SCOPE || "all").toLowerCase();
-  const signatureScope = suite => /signature|email-signing|mail-invitation/i.test(suite.name) || suite.name === "drive-gateway/test";
-  const suites = scope === "signature" ? discoveredSuites.filter(signatureScope) : discoveredSuites;
-  const skippedSuites = discoveredSuites.filter(suite => !suites.includes(suite));
-  if (!suites.length) throw new Error("No test, lint or check suites discovered for scope: " + scope);
+  const suites = discoverSuites(ROOT);
+  if (!suites.length) throw new Error("No test, lint or check suites discovered.");
   install(ROOT, suites);
   const results = [];
   for (let i = 0; i < suites.length; i++) {
@@ -213,10 +172,7 @@ async function main() {
     "- Run: [" + runId + "](" + runUrl + ")",
     "- Commit: " + (process.env.GITHUB_SHA || "unknown"),
     "- Base SHA: " + (baseSha || "not supplied"),
-    "- Register scope: **" + scope + "**",
-    "- Suites discovered: **" + discoveredSuites.length + "**",
     "- Suites executed: **" + results.length + "**",
-    "- Suites skipped (out of scope): **" + skippedSuites.length + "**",
     "- Passed suites: **" + results.filter(x => x.status === 0).length + "**",
     "- Failed suites: **" + results.filter(x => x.status !== 0).length + "**",
     "- Register count: **" + failures.length + "**",
@@ -233,20 +189,13 @@ async function main() {
   }
   md.push("", "## Suite results", "", "| Suite | Type | Result | Seconds | Failures |", "|---|---|---:|---:|---:|");
   for (const r of results) md.push("| " + [r.name, r.kind, r.status === 0 ? "PASS" : "FAIL", r.seconds, r.failures.length].map(cell).join(" | ") + " |");
-  md.push("", "Every in-scope package test, lint and check script was invoked independently. Aggregator scripts test:all and test:all:* are excluded to ensure one failure cannot stop later suites. Suite-level runner failures are retained.");
-  if (skippedSuites.length) {
-    md.push("", "## Skipped suites (not evaluated)", "", "| Suite | Reason |", "|---|---|");
-    for (const suite of skippedSuites) md.push("| " + cell(suite.name) + " | Outside the explicitly selected " + cell(scope) + " register scope; not counted as passed. |");
-  }
-  md.push("");
+  md.push("", "Every discovered package test, lint and check script was invoked independently. Aggregator scripts test:all and test:all:* are excluded to ensure one failure cannot stop later suites. Suite-level runner failures are retained.", "");
   const report = md.join("\n");
   fs.mkdirSync(path.join(ROOT, "reports"), { recursive: true });
   fs.writeFileSync(path.join(ROOT, "reports/test-failure-register.md"), report);
   fs.writeFileSync(path.join(ROOT, "reports/test-failure-register.json"), JSON.stringify({
     runId, runUrl, headSha: process.env.GITHUB_SHA || "unknown", baseSha,
-    scope, discoveredSuiteCount: discoveredSuites.length, suiteCount: results.length,
-    skippedSuiteCount: skippedSuites.length, skippedSuites: skippedSuites.map(x => ({ name: x.name, reason: "outside selected " + scope + " scope; not evaluated" })),
-    passedSuites: results.filter(x => x.status === 0).length,
+    suiteCount: results.length, passedSuites: results.filter(x => x.status === 0).length,
     failedSuites: results.filter(x => x.status !== 0).length, failureCount: failures.length,
     causeCounts: counts, failures, suites: results.map(({ output, ...x }) => x)
   }, null, 2) + "\n");

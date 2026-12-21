@@ -31,17 +31,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Set up Java for Firestore emulator
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '25'
       - name: Run every discovered package test, lint and check suite
         id: register
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          IRPA_TEST_REGISTER_SCOPE: signature
         run: node scripts/test-failure-register.mjs
       - name: Upload canonical register and machine-readable evidence
         if: always()
