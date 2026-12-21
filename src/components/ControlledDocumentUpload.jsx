@@ -156,6 +156,7 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
       const result = await authoriseExternalFormDelivery(id);
       setExternalDeliveryResult(result.delivery || null);
       setExternalShareUrl(result.shareUrl || "");
+      try { window.dispatchEvent(new CustomEvent("irpa:external-form-delivery-changed")); } catch {}
       await refreshExternalDeliveryTracker();
     } catch (error) {
       setExternalDeliveryError(error?.message || "External delivery authorisation failed.");
@@ -169,6 +170,7 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
       const result = await resendExternalFormDelivery(id);
       setExternalDeliveryResult(result.delivery || null);
       setExternalShareUrl(result.shareUrl || "");
+      try { window.dispatchEvent(new CustomEvent("irpa:external-form-delivery-changed")); } catch {}
       await refreshExternalDeliveryTracker();
     } catch (error) {
       setExternalDeliveryError(error?.message || "External delivery resend failed.");
@@ -182,6 +184,7 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
       const result = await revokeExternalFormDelivery(id);
       setExternalDeliveryResult(result.delivery || null);
       setExternalShareUrl("");
+      try { window.dispatchEvent(new CustomEvent("irpa:external-form-delivery-changed")); } catch {}
       await refreshExternalDeliveryTracker();
     } catch (error) {
       setExternalDeliveryError(error?.message || "External delivery revocation failed.");
@@ -204,6 +207,7 @@ export default function ControlledDocumentUpload({ purpose = "Controlled Documen
       setExternalShareUrl(result.shareUrl || "");
       setExternalDeliveryRetry(null);
       setExternalDeliveryError("");
+      try { window.dispatchEvent(new CustomEvent("irpa:external-form-delivery-changed")); } catch {}
       await refreshExternalDeliveryTracker();
       return result;
     } catch (error) {
