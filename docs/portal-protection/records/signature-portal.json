@@ -774,6 +774,37 @@
         "tests/signature-workflow-policy.test.mjs",
         "tests/meeting-portal-protection.test.mjs"
       ]
+    },
+    {
+      "id": "EMAIL-LINK-LEGACY-ROLLBACK-2026-12-22",
+      "createdAt": "2026-12-22",
+      "affectedPortals": [
+        "Signature Portal"
+      ],
+      "reason": "Owner-authorised rollback of the newly created email-link pathway to the source configuration present at 2026-12-21 12:28:12 EAT.",
+      "files": [
+        "drive-gateway/src/emailSigning/index.mjs",
+        "src/pages/SignaturePlatform.jsx",
+        "drive-gateway/tests/email-signing-contract.test.mjs",
+        "drive-gateway/tests/email-signing-links.integration.test.mjs",
+        "drive-gateway/tests/e2e.test.mjs",
+        "tests/signature-workflow-policy.test.mjs"
+      ],
+      "expectedEffect": "Newly created email-link envelopes select the legacy module and use the legacy emailSignToken owner handoff. Existing V2 envelopes retain their recorded module; no existing signing records or artifacts are modified.",
+      "prohibitedChanges": [
+        "Do not alter existing envelopes, signer records, invitation tokens, signatures, audit events, source hashes, completed PDFs or archive objects.",
+        "Do not change token hashing, signer identity, assigned fields, signing rules, sequential/parallel semantics, PDF construction, signature placement, stamping, certificates or distribution.",
+        "Do not change SMTP settings, secrets, environment variables, Worker bindings, Firestore rules or unrelated portals.",
+        "Do not bypass required CI, portal lock tests, security checks or production deployment controls."
+      ],
+      "lockTests": [
+        "tests/signature-field-assignment-setup.test.mjs",
+        "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+        "tests/signature-firestore-diagnostics.test.mjs",
+        "tests/signature-workflow-policy.test.mjs",
+        "drive-gateway/tests/e2e.test.mjs",
+        "drive-gateway/tests/email-signing-links.integration.test.mjs"
+      ]
     }
   ],
   "pendingRenewalProposal": {
