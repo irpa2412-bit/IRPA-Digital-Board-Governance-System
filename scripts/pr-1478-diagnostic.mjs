@@ -3,7 +3,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
-const diagnosticVersion = 4;
+const diagnosticVersion = 5;
 const packages = ["", "drive-gateway", "functions"].filter(dir => fs.existsSync(path.join(root, dir, "package.json")));
 const suites = [];
 const results = [];
@@ -13,11 +13,18 @@ const emulatorSuites = new Set(["test:meeting-category", "test:finance-policy", 
 for (const dir of packages) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, dir, "package.json"), "utf8"));
   for (const [name] of Object.entries(pkg.scripts || {})) {
-    if (!name.startsWith("test:") || name === "test:all" || name.startsWith("test:all:")) continue;
+    if ((!name.startsWith("test:") && !name.startsWith("check:")) || name === "test:all" || name.startsWith("test:all:")) continue;
     suites.push({ name: (dir ? dir + "/" : "") + name, dir, command: ["run", name, "--silent"] });
   }
   if (dir === "drive-gateway" && pkg.scripts?.test) suites.push({ name: "drive-gateway:test (complete Gateway suite)", dir, command: ["test", "--silent"] });
+  if (!dir && pkg.scripts?.build) suites.push({ name: "build:web (complete production web build)", dir, command: ["run", "build", "--silent"] });
 }
+suites.push({
+  name: "signature-portal-routing-and-pathway-contracts",
+  dir: "",
+  runner: "node",
+  command: ["--test", "tests/signature-workflow-policy.test.mjs", "tests/signature-pathway-contract.test.mjs", "tests/signature-email-link-unification.test.mjs"]
+});
 
 const redact = value => String(value ?? "")
   .replace(/(authorization\s*[:=]\s*bearer\s+)[^\s,;]+/gi, "$1[REDACTED]")
@@ -55,13 +62,17 @@ for (let index = 0; index < suites.length; index++) {
   const started = Date.now();
   const npmArgs = [...suite.command, "--prefix", suite.dir || "."];
   const useEmulator = !suite.dir && emulatorSuites.has(suite.name);
-  const run = useEmulator
-    ? spawnSync("npx", ["firebase", "emulators:exec", "--config", "firebase.emulator.test.json", "--only", "auth,firestore", "--project", "demo-irpa-dgbs", "npm " + npmArgs.join(" ")], {
+  const run = suite.runner === "node"
+    ? spawnSync("node", suite.command, {
         cwd: root, encoding: "utf8", timeout: timeoutMs, maxBuffer: 40 * 1024 * 1024, env: { ...process.env, CI: "true" }
       })
-    : spawnSync("npm", npmArgs, {
-        cwd: root, encoding: "utf8", timeout: timeoutMs, maxBuffer: 40 * 1024 * 1024, env: { ...process.env, CI: "true" }
-      });
+    : useEmulator
+      ? spawnSync("npx", ["firebase", "emulators:exec", "--config", "firebase.emulator.test.json", "--only", "auth,firestore", "--project", "demo-irpa-dgbs", "npm " + npmArgs.join(" ")], {
+          cwd: root, encoding: "utf8", timeout: timeoutMs, maxBuffer: 40 * 1024 * 1024, env: { ...process.env, CI: "true" }
+        })
+      : spawnSync("npm", npmArgs, {
+          cwd: root, encoding: "utf8", timeout: timeoutMs, maxBuffer: 40 * 1024 * 1024, env: { ...process.env, CI: "true" }
+        });
   const output = (run.stdout || "") + "\n" + (run.stderr || "");
   const status = run.error ? (run.error.code === "ETIMEDOUT" ? 124 : 1) : (run.status ?? 1);
   const failures = parseFailures(output, suite.name, status);
