@@ -4952,8 +4952,17 @@ async function updateFirestoreDocument(env, path, firebaseToken, fields, updateM
 }
 
 async function getFirestoreDocument(env, path, firebaseToken) {
+  // The Gateway's local emulator JWT is verified by LOCAL_TEST_JWKS, not by
+  // Firebase Auth. Use the emulator's owner token only in the strict demo
+  // staging emulator mode so server-side reads model the production service
+  // identity without weakening deployed Firestore rules.
+  const emulatorAdminRead = env?.LOCAL_TEST_MODE === "true" &&
+    env?.IRPA_ENVIRONMENT === "staging" &&
+    String(env?.FIREBASE_PROJECT_ID || "").startsWith("demo-") &&
+    String(env?.FIRESTORE_EMULATOR_HOST || "").trim();
+  const requestToken = emulatorAdminRead ? await getFirestoreAdminAccessToken(env) : firebaseToken;
   const response = await fetch(`${firestoreRestBase(env)}/${firestoreDocumentPath(env,path)}`, {
-    headers: { Authorization: `Bearer ${firebaseToken}` }
+    headers: { Authorization: `Bearer ${requestToken}` }
   });
   if (response.status === 404) return null;
   if (!response.ok) {
