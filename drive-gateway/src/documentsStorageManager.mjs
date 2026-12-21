@@ -248,7 +248,7 @@ export function createDocumentsStorageManagerRouter(deps){
     if(pathname==="/api/document-lifecycle/storage/preview-delete"&&method==="POST"){
       const body=await request.json().catch(()=>({})),reason=clean(body.reason),workflowId=id(body.authorizationWorkflowId);
       const selections=Array.isArray(body.items)?body.items:[];
-      if(!selections.length)return json(request,{ok:false,error:"Select at least one Drive file."},400);
+      if(selections.length!==1)return json(request,{ok:false,error:"Select exactly one Drive file. Bulk deletion is disabled."},400);
       const validated=[];for(const selection of selections)validated.push(await validateItem(env,identity,selection,reason,workflowId,claims));
       const eligible=validated.filter(item=>item.ok),blocked=validated.filter(item=>!item.ok);
       return json(request,{ok:true,eligible:eligible.map(item=>({documentId:item.document.documentId||item.document.id,fileId:item.item.fileId,size:item.item.size,title:item.item.title,sha256:item.item.sha256,trial:item.trial,keepDocumentId:selections[validated.indexOf(item)]?.keepDocumentId||null,keepFileId:selections[validated.indexOf(item)]?.keepFileId||null,authorizationWorkflowId:selections[validated.indexOf(item)]?.authorizationWorkflowId||workflowId||null})),blocked:blocked.map((item,index)=>({selection:selections[validated.indexOf(item)],reason:item.reason})),count:eligible.length,totalBytes:eligible.reduce((sum,item)=>sum+bytes(item.item.size),0),cannotBeUndone:true});
@@ -256,7 +256,7 @@ export function createDocumentsStorageManagerRouter(deps){
     if(pathname==="/api/document-lifecycle/storage/delete"&&method==="POST"){
       const body=await request.json().catch(()=>({})),reason=clean(body.reason),workflowId=id(body.authorizationWorkflowId);
       const selections=Array.isArray(body.items)?body.items:[];
-      if(!selections.length||!reason)return json(request,{ok:false,error:"Select at least one file and provide a disposal reason."},400);
+      if(selections.length!==1||!reason)return json(request,{ok:false,error:"Select exactly one file and provide a disposal reason. Bulk deletion is disabled."},400);
       const validated=[];for(const selection of selections)validated.push(await validateItem(env,identity,selection,reason,workflowId,claims));
       const blocked=validated.filter(item=>!item.ok);
       if(blocked.length)return json(request,{ok:false,error:"One or more selected files are blocked; no deletion was started.",blocked:blocked.map(item=>({documentId:item.document?.documentId||item.document?.id||null,fileId:item.item?.fileId||null,reason:item.reason}))},409);
