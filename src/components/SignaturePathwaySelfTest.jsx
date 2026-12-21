@@ -36,6 +36,41 @@ const collection=(...args)=>runSignatureFirestore({operation:"collection",collec
 const getDoc=ref=>runSignatureFirestore({operation:"getDoc",target:ref,screen:"Signature Pathway Self-Test",userType:"logged-in administrator"},()=>firestoreGetDoc(ref));
 const getDocs=ref=>runSignatureFirestore({operation:"getDocs",target:ref,screen:"Signature Pathway Self-Test",userType:"logged-in administrator"},()=>firestoreGetDocs(ref));
 
+async function readSelfTestResponseText(response, maxChars) {
+  if (!response.body?.getReader) {
+    const fallbackText = await response.text();
+    if (fallbackText.length > maxChars) throw new Error("Gateway response exceeded the self-test response-size limit.");
+    return fallbackText;
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  let result = "";
+  let bytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes += value?.byteLength || 0;
+      if (bytes > maxChars) {
+        await reader.cancel("self-test response limit exceeded");
+        throw new Error("Gateway response exceeded the self-test response-size limit.");
+      }
+      result += decoder.decode(value, { stream: true });
+      if (result.length > maxChars) {
+        await reader.cancel("self-test response limit exceeded");
+        throw new Error("Gateway response exceeded the self-test response-size limit.");
+      }
+    }
+    result += decoder.decode();
+    return result;
+  } catch (failure) {
+    try { await reader.cancel(); } catch {}
+    throw failure;
+  } finally {
+    reader.releaseLock?.();
+  }
+}
+
 async function selfTestGatewayPost(path, payload, { signal, maxResponseChars = SELF_TEST_JSON_MAX_CHARS } = {}) {
   const gateway = getGoogleDriveGatewayUrl();
   if (!gateway) throw new Error("Google Drive gateway is not configured.");
@@ -53,8 +88,7 @@ async function selfTestGatewayPost(path, payload, { signal, maxResponseChars = S
   if (response.redirected) throw new Error("Gateway redirects are not followed by the self-test.");
   const contentLength = Number(response.headers.get("content-length") || 0);
   if (contentLength > maxResponseChars) throw new Error("Gateway response exceeded the self-test response-size limit.");
-  const responseText = await response.text();
-  if (responseText.length > maxResponseChars) throw new Error("Gateway response exceeded the self-test response-size limit.");
+  const responseText = await readSelfTestResponseText(response, maxResponseChars);
   let data;
   try { data = JSON.parse(responseText); }
   catch { throw new Error("Gateway returned a non-JSON self-test response."); }
