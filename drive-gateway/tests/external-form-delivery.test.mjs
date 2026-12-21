@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createExternalFormsRouter } from "../src/externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "../src/externalForms/durableObject.mjs";
 import { renderExternalSignerPage } from "../src/externalForms/signerPage.mjs";
+import { PDFDocument } from "pdf-lib";
 
 function makeBinding(){
  const values=new Map();
@@ -14,13 +15,16 @@ function makeBinding(){
 }
 function setup({type="INVOICE",owner="initiator-1",closingDate=null}={}){
  const binding=makeBinding(),sent=[],archived=[],notified=[];
+ const sourcePdfPromise=PDFDocument.create().then(async pdf=>{pdf.addPage([300,400]);return new Uint8Array(await pdf.save())});
  const env={EXTERNAL_FORM_DELIVERY_ENABLED:"true",EXTERNAL_FORM_DO:binding};
  const router=createExternalFormsRouter({
   authenticateFirebaseRequest:async request=>({user_id:request.headers.get("x-uid")||"initiator-1",email:"initiator@irpa.or.tz",token:"verified"}),
   verifyExecutiveDirector:async(request)=>{if(request.headers.get("x-irpa-access-session")!=="ed-session")throw Object.assign(Error("Executive Director authority required."),{status:403})},
-  getDocument:async(_env,id)=>id==="doc-001"?{documentType:type,initiatorUid:owner,sha256:"a".repeat(64)}:null,
+  getDocument:async(_env,id)=>id==="doc-001"?{documentType:type,initiatorUid:owner,fileId:"source-drive-file",sha256:"a".repeat(64)}:null,
+  loadDocumentPdf:async()=>new Uint8Array(await sourcePdfPromise),
   smtpSend:async(_env,message)=>{sent.push(message)},
-  archiveSignedPdf:async(_env,record)=>{archived.push(record)},
+  archiveSignedPdf:async(_env,record)=>{archived.push(record);return{fileId:"signed-drive-file"}},
+  getArchivedSignedPdf:async(_env,record)=>Uint8Array.from(atob(archived.find(item=>item.id===record.id).signedPdfBase64),char=>char.charCodeAt(0)),
   notifyInitiator:async(_env,record)=>{notified.push(record)}
  });
  const call=async(path,{method="GET",body,uid="initiator-1",session="",headers={}}={})=>{
@@ -40,13 +44,11 @@ test("Tier 2 INVOICE waits for ED authorisation and is not openable before send"
  const x=setup();
  const created=await x.call("/external-forms/deliveries",{method:"POST",body:{documentId:"doc-001",documentType:"INVOICE",assigneeName:"External Signer",assigneeEmail:"signer@example.org"}});
  assert.equal(created.status,201);assert.equal(created.body.delivery.status,"Pending authorisation");assert.equal(created.body.requiresAuthorisation,true);assert.equal(x.sent.length,0);
- const url=new URL(created.body.shareUrl);
- const premature=await x.call(url.pathname.replace("/sign/","/open/"));
- assert.equal(premature.status,403);
+ assert.equal(created.body.shareUrl,undefined,"Tier 2 bearer links remain hidden until ED authorisation");
  const denied=await x.call("/external-forms/deliveries/"+created.body.delivery.id+"/authorise",{method:"POST",uid:"initiator-1"});
  assert.equal(denied.status,403);
  const authorised=await x.call("/external-forms/deliveries/"+created.body.delivery.id+"/authorise",{method:"POST",uid:"initiator-1",session:"ed-session"});
- assert.equal(authorised.status,200);assert.equal(authorised.body.delivery.status,"Sent");assert.equal(x.sent.length,1);assert.equal(x.sent[0].to,"signer@example.org");assert.equal(x.sent[0].attachments?.length||0,0);
+ assert.equal(authorised.status,200);assert.equal(authorised.body.delivery.status,"Sent");assert.ok(authorised.body.shareUrl);assert.equal(x.sent.length,1);assert.equal(x.sent[0].to,"signer@example.org");assert.equal(x.sent[0].attachments?.length||0,0);
 });
 test("signer opens, draws, submits once, receives signed PDF and audit page, and initiator is notified",async()=>{
  const x=setup();
@@ -60,7 +62,7 @@ test("signer opens, draws, submits once, receives signed PDF and audit page, and
  assert.equal(submit.status,200);assert.equal(submit.body.status,"Signed");assert.equal(x.archived.length,1);assert.equal(x.notified.length,1);
  const download=await x.call(submit.body.downloadUrl.replace("https://gateway.test",""),{headers:{}});
  assert.equal(download.status,200);assert.equal(download.response.headers.get("content-type"),"application/pdf");
- const bytes=new Uint8Array(await download.response.arrayBuffer());assert.equal(new TextDecoder().decode(bytes.slice(0,5)),"%PDF-");
+ const bytes=new Uint8Array(await download.response.arrayBuffer());assert.equal(new TextDecoder().decode(bytes.slice(0,5)),"%PDF-");const signedPdf=await PDFDocument.load(bytes);assert.equal(signedPdf.getPageCount(),3,"source page plus signature and audit pages");
  const second=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",body:{fullName:"External Signer",declarationAccepted:true,signatureDataUrl:png}});
  assert.equal(second.status,410);
 });
