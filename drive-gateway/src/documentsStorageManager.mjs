@@ -142,7 +142,7 @@ export function createDocumentsStorageManagerRouter(deps){
     if(!authDocumentId||authDocumentId===clean(target.documentId))return {ok:false,reason:"The workflow must link a separate DIO-signed authorisation document."};
     const authDocument=await firestoreRecord(deps,env,"documents",authDocumentId);
     const envelopeId=id(authDocument?.signatureEnvelopeId);
-    if(!authDocument||!envelopeId)return {ok:false,reason:"The DIO-signed authorisation document or its signature envelope is missing."};
+    if(!authDocument||!envelopeId||!["COMPLETED","SIGNED","FINAL_ARCHIVE"].includes(clean(authDocument.signatureStatus||authDocument.status).toUpperCase()))return {ok:false,reason:"The DIO-signed authorisation document or its completed signature envelope is missing."};
     const envelope=await firestoreRecord(deps,env,"signatureEnvelopes",envelopeId);
     const signedAt=signedDioEvidence(envelope,clean(workflow.reviewerUid),authDocumentId);
     const approvedAt=dateValue(workflow.approvedAt)||dateValue((workflow.history||[]).findLast?.(event=>event.status==="Approved"&&clean(event.actorUid)===clean(workflow.approverUid))?.at);
@@ -151,10 +151,10 @@ export function createDocumentsStorageManagerRouter(deps){
     if(!approvedEvent||clean(workflow.decisionRecord?.recordedByUid)!==clean(workflow.approverUid))return {ok:false,reason:"The Executive Director's approval event is not verifiable in the workflow audit history."};
     return {ok:true,workflowId,authDocumentId,signatureEnvelopeId:envelopeId,dioSignedAt:signedAt,edApprovedAt:approvedAt.toISOString()};
   }
-  async function validateItem(env,identity,selection,reason,authorizationWorkflowId,now=new Date()){
+  async function validateItem(env,identity,selection,reason,authorizationWorkflowId,claims,now=new Date()){
     const documentId=id(selection?.documentId),fileId=id(selection?.fileId);
     if(!documentId||!fileId)return {ok:false,reason:"A document ID and Drive file ID are required."};
-    const document=await deps.getDocument(env,identity,documentId);
+    const document=await deps.getDocument(env,identity,documentId,claims);
     if(!document)return {ok:false,reason:"The document register record was not found."};
     if(clean(document.ownerUid)!==clean(identity.uid))return {ok:false,reason:"Only the authenticated owner may delete documents in their own profile."};
     if(!clean(reason))return {ok:false,reason:"A disposal reason is required."};
@@ -162,19 +162,18 @@ export function createDocumentsStorageManagerRouter(deps){
     if(deleted.includes(fileId))return {ok:false,reason:"This Drive file has already been permanently deleted."};
     const item=(await listItems(env,identity,[document])).find(row=>row.fileId===fileId);
     if(!item||!item.verified||item.trashed)return {ok:false,reason:item?.blockReason||"The Drive file could not be verified as the registered IRPA file."};
-    const protection=classifyStorageDocument(document,{now});
-    if(!protection.allowed)return {ok:false,reason:protection.reason};
     let keep=null;
     if(selection.keepDocumentId){
-      const keepDocument=await deps.getDocument(env,identity,id(selection.keepDocumentId));
+      const keepDocument=await deps.getDocument(env,identity,id(selection.keepDocumentId),claims);
       if(!keepDocument||clean(keepDocument.ownerUid)!==clean(identity.uid))return {ok:false,reason:"The retained duplicate must also belong to the authenticated owner."};
       const keepItem=(await listItems(env,identity,[keepDocument])).find(row=>row.fileId===id(selection.keepFileId));
       if(!keepItem?.verified)return {ok:false,reason:"The retained duplicate file could not be verified."};
       const [targetHash,keepHash]=await Promise.all([hashDriveFile(env,item),hashDriveFile(env,keepItem)]);
-      if(!targetHash||targetHash!==keepHash)return {ok:false,reason:"Same-size candidates are not duplicates: their verified SHA-256 hashes differ."};
+      if(!targetHash||targetHash!==keepHash||(clean(selection.keepDocumentId)===documentId&&clean(selection.keepFileId)===fileId))return {ok:false,reason:"The retained file must be a separate, independently verified identical copy."};
       keep={documentId:keepDocument.documentId||keepDocument.id,fileId:keepItem.fileId,sha256:keepHash};
     }
-    if(governanceRecord(document)&&!keep)return {ok:false,reason:"A governance record can be disposed of only when a separate verified identical copy is retained."};
+    const protection=classifyStorageDocument(document,{now,hasVerifiedKeepCopy:Boolean(keep)});
+    if(!protection.allowed)return {ok:false,reason:protection.reason};
     let authorization=null;
     if(!isTrial(document)){
       if(!authorizationWorkflowId)return {ok:false,reason:"Non-TRIAL documents require ED authorisation after the DIO has signed the authorisation document."};
@@ -190,11 +189,11 @@ export function createDocumentsStorageManagerRouter(deps){
     const buffer=await response.arrayBuffer(),hash=await crypto.subtle.digest("SHA-256",buffer);
     return Array.from(new Uint8Array(hash)).map(value=>value.toString(16).padStart(2,"0")).join("");
   }
-  async function list(request,env,identity){
-    const documents=await deps.listDocuments(env,identity),items=await listItems(env,identity,documents);
+  async function list(request,env,identity,claims){
+    const documents=await deps.listDocuments(env,identity,claims),items=await listItems(env,identity,documents);
     let quota=null;
     try{const token=await deps.getDriveAccessToken(env),about=await deps.driveFetch(env,token,"/drive/v3/about?fields=storageQuota");const storage=about.storageQuota||{};quota={used:bytes(storage.usage),total:bytes(storage.limit),usedInDrive:bytes(storage.usageInDrive),available:storage.limit!==undefined};}catch{quota={used:null,total:null,usedInDrive:null,available:false};}
-    return json(request,{ok:true,items,driveQuota:quota,duplicateGroups:findStorageDuplicates(items),summary:{items:items.length,totalBytes:items.reduce((sum,item)=>sum+bytes(item.size),0),deletable:items.filter(item=>item.verified&&!item.blockReason&&!item.alreadyDeleted).length}});
+    return json(request,{ok:true,items,driveQuota:quota,duplicateGroups:findStorageDuplicates(items),summary:{items:items.length,totalBytes:items.reduce((sum,item)=>sum+bytes(item.size),0),verifiedDriveFiles:items.filter(item=>item.verified&&!item.alreadyDeleted).length}});
   }
   return async function route(request,env,context){
     const pathname=context?.pathname||new URL(request.url).pathname;
@@ -204,12 +203,12 @@ export function createDocumentsStorageManagerRouter(deps){
     if(!identity?.uid||!claims?.user_id)return json(request,{ok:false,error:"Authentication is required.",code:"AUTH_REQUIRED"},401);
     if(pathname==="/api/document-lifecycle/storage/status"&&method==="GET")return json(request,{ok:true,enabled:featureEnabled(env)},200);
     if(!featureEnabled(env))return json(request,{ok:false,error:"Documents Portal storage management is disabled.",code:"DOCUMENTS_STORAGE_MANAGER_DISABLED"},404);
-    if(pathname==="/api/document-lifecycle/storage/list"&&method==="POST")return list(request,env,identity);
+    if(pathname==="/api/document-lifecycle/storage/list"&&method==="POST")return list(request,env,identity,claims);
     if(pathname==="/api/document-lifecycle/storage/preview-delete"&&method==="POST"){
       const body=await request.json().catch(()=>({})),reason=clean(body.reason),workflowId=id(body.authorizationWorkflowId);
       const selections=Array.isArray(body.items)?body.items:[];
       if(!selections.length)return json(request,{ok:false,error:"Select at least one Drive file."},400);
-      const validated=[];for(const selection of selections)validated.push(await validateItem(env,identity,selection,reason,workflowId));
+      const validated=[];for(const selection of selections)validated.push(await validateItem(env,identity,selection,reason,workflowId,claims));
       const eligible=validated.filter(item=>item.ok),blocked=validated.filter(item=>!item.ok);
       return json(request,{ok:true,eligible:eligible.map(item=>({documentId:item.document.documentId||item.document.id,fileId:item.item.fileId,size:item.item.size,title:item.item.title,sha256:item.item.sha256,trial:item.trial})),blocked:blocked.map((item,index)=>({selection:selections[validated.indexOf(item)],reason:item.reason})),count:eligible.length,totalBytes:eligible.reduce((sum,item)=>sum+bytes(item.item.size),0),cannotBeUndone:true});
     }
@@ -224,7 +223,7 @@ export function createDocumentsStorageManagerRouter(deps){
       for(const entry of validated){
         const {document,item,keep,authorization,trial}=entry,documentId=clean(document.documentId||document.id),fileId=item.fileId,at=new Date().toISOString();
         const pendingPatch={storageDeletionAttemptStatus:"PENDING",storageDeletionAttemptAt:at,storageDeletionAttemptByUid:identity.uid,storageDeletionAttemptFileId:fileId,storageDeletionAttemptReason:reason,updatedAt:at};
-        await deps.commitDocumentAndAudit(env,documentId,pendingPatch,"STORAGE_DELETE_REQUESTED",{fileId,sizeBytes:item.size,sha256:item.sha256||null,reason,trial,authorizationWorkflowId:authorization?.workflowId||null,dioSignedAt:authorization?.dioSignedAt||null,edApprovedAt:authorization?.edApprovedAt||null,keepCopy:keep||null});
+        await deps.commitDocumentAndAudit(env,claims,documentId,pendingPatch,"STORAGE_DELETE_REQUESTED",{fileId,sizeBytes:item.size,sha256:item.sha256||null,reason,trial,authorizationWorkflowId:authorization?.workflowId||null,dioSignedAt:authorization?.dioSignedAt||null,edApprovedAt:authorization?.edApprovedAt||null,keepCopy:keep||null});
         try{
           const deleted=await fetchImpl("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?supportsAllDrives=true",{method:"DELETE",headers:{Authorization:"Bearer "+token}});
           if(!deleted.ok)throw Object.assign(new Error("Google Drive permanent deletion failed with HTTP "+deleted.status+"."),{status:deleted.status});
@@ -237,7 +236,7 @@ export function createDocumentsStorageManagerRouter(deps){
           const deletedAt=new Date().toISOString(),deletedIds=[...new Set([...(Array.isArray(document.storageDeletedFileIds)?document.storageDeletedFileIds:[]),fileId])];
           const patch={storageDeletedFileIds:deletedIds,storageDeletionStatus:"DELETED",storageDeletionAttemptStatus:"SUCCEEDED",storageDeletionFileId:fileId,storageDeletionFileSizeBytes:item.size,storageDeletionSha256:item.sha256||null,storageDeletionReason:reason,storageDeletedByUid:identity.uid,storageDeletedAt:deletedAt,storageDeletionDriveVerified:true,updatedAt:deletedAt};
           try{
-            await deps.commitDocumentAndAudit(env,documentId,patch,"STORAGE_FILE_PERMANENTLY_DELETED",{fileId,sizeBytes:item.size,sha256:item.sha256||null,reason,driveDeleteStatus:deleted.status,driveGetAfterDeleteStatus:verify.status,verifiedAbsentFromDriveAndTrash:true,trial,authorizationWorkflowId:authorization?.workflowId||null,dioSignedAt:authorization?.dioSignedAt||null,edApprovedAt:authorization?.edApprovedAt||null,keepCopy:keep||null});
+            await deps.commitDocumentAndAudit(env,claims,documentId,patch,"STORAGE_FILE_PERMANENTLY_DELETED",{fileId,sizeBytes:item.size,sha256:item.sha256||null,reason,driveDeleteStatus:deleted.status,driveGetAfterDeleteStatus:verify.status,verifiedAbsentFromDriveAndTrash:true,trial,authorizationWorkflowId:authorization?.workflowId||null,dioSignedAt:authorization?.dioSignedAt||null,edApprovedAt:authorization?.edApprovedAt||null,keepCopy:keep||null});
             results.push({documentId,fileId,deleted:true,sizeBytes:item.size,verifiedAbsentFromDriveAndTrash:true});
           }catch(error){
             if(typeof deps.recordLifecycleFailure==="function")await deps.recordLifecycleFailure(env,claims,documentId,"STORAGE_DELETE_METADATA_COMMIT",{fileId,driveDeleteSucceeded:true,driveGetAfterDeleteStatus:verify.status,error:error?.message||String(error)}).catch(()=>{});
@@ -245,7 +244,7 @@ export function createDocumentsStorageManagerRouter(deps){
           }
         }catch(error){
           const failedAt=new Date().toISOString();
-          await deps.commitDocumentAndAudit(env,documentId,{storageDeletionAttemptStatus:"FAILED",storageDeletionFailure:clean(error?.message||error),storageDeletionFailedAt:failedAt,updatedAt:failedAt},"STORAGE_DELETE_FAILED",{fileId,sizeBytes:item.size,sha256:item.sha256||null,reason,driveDeletionConfirmed:false,error:clean(error?.message||error)});
+          await deps.commitDocumentAndAudit(env,claims,documentId,{storageDeletionAttemptStatus:"FAILED",storageDeletionFailure:clean(error?.message||error),storageDeletionFailedAt:failedAt,updatedAt:failedAt},"STORAGE_DELETE_FAILED",{fileId,sizeBytes:item.size,sha256:item.sha256||null,reason,driveDeletionConfirmed:false,error:clean(error?.message||error)});
           results.push({documentId,fileId,deleted:false,sizeBytes:item.size,error:clean(error?.message||error)});
         }
       }
