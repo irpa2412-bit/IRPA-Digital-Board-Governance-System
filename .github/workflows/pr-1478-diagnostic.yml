@@ -41,7 +41,12 @@ jobs:
         continue-on-error: true
         run: |
           npm install --no-save --package-lock=false --legacy-peer-deps playwright@1.56.1
-          npx playwright install --with-deps --only-shell chromium
+          echo "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" >> "$GITHUB_ENV"
+          unset PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD
+          ./node_modules/.bin/playwright install --with-deps chromium
+          ./node_modules/.bin/playwright install --only-shell chromium
+          node -e "const p=require('playwright'); console.log('PLAYWRIGHT_VERSION='+require('playwright/package.json').version); console.log('CHROMIUM_EXECUTABLE='+p.chromium.executablePath())"
+          test -x "$(node -e "process.stdout.write(require('playwright').chromium.executablePath())")"
       - name: Run every discovered test script independently
         env:
           GITHUB_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
