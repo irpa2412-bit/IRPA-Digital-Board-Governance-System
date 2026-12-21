@@ -23,7 +23,7 @@ const verificationMapKey="irpaPortalDataEntryVerifications";
 const MEETING_PORTALS=new Set(["meetings","meeting centre","meeting portal","meeting room","participants","resolutions","voting","actions","decisions"]);
 
 /* Controls that never count as data entry. Add data-irpa-no-gate to any element or container to opt it out. */
-const NEVER_GATE='[data-irpa-field-gate],[data-irpa-no-gate],.sidebar,.topbar,nav,[role="navigation"],[role="search"],[role="searchbox"],.desktop-webapp-navigation-roller,.page-back-next-navigation,[aria-label="Navigate to a sub-portal within the current portal"]';
+const NEVER_GATE='[data-irpa-field-gate],[data-irpa-no-gate],.sidebar,.topbar,nav,[role="navigation"],[role="search"],[role="searchbox"],.desktop-webapp-navigation-roller,.page-back-next-navigation,.module-interlink-bar,[aria-label="Navigate to a sub-portal within the current portal"]';
 const NON_ENTRY_INPUT=/^(hidden|button|submit|reset|image|search|range)$/i;
 const SEARCH_HINT=/^\s*(search|filter|find)\b/i;
 /* Buttons count as data entry when their label starts with one of these actions. */

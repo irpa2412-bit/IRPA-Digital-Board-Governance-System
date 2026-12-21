@@ -2,7 +2,7 @@ name: Document authorisation workflow CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, migration/authorization-portal-clean-20261220]
     paths:
       - "drive-gateway/src/documentGovernance.mjs"
       - "drive-gateway/src/documentGovernanceRouter.mjs"

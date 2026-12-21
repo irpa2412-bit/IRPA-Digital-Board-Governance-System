@@ -1,6 +1,7 @@
 import { assertApproverEligible, assertInitiatorEligible, canInitiate, resolveApprovers, APPROVER_RULE_VERSION } from "./employeeRegisterApproverResolver.mjs";
 
-const FINANCE_COLLECTIONS = new Set(["financeTransactions","financeApprovals","financeReports"]);
+// Expense and payment requests are typed records in financeTransactions; do not invent a parallel collection.
+const FINANCE_COLLECTIONS = new Set(["financeTransactions","financeApprovals","financeReports","financeJournalBatches","financeBudgets","financeFunding","financeGrants","financeCommitments","financeChartOfAccounts","financePeriods","financeLedgerJournals","financeLedgerEntries","financePaymentMatches","financePaymentTrace","donorFunders","grantReportingObligations"]);
 const clean = value => String(value ?? "").trim();
 const safeId = value => /^[A-Za-z0-9_-]{1,160}$/.test(String(value || "")) ? String(value) : "";
 const encode = value => value === null || value === undefined ? {nullValue:null}
@@ -14,9 +15,9 @@ export function createFinancialApprovalRouter(deps) {
   const { authenticateFirebaseRequest, getFirestoreAdminAccessToken, getFirestoreDocumentsByField,
     firestoreDocumentToPlain, getFirestoreDocument, updateFirestoreDocument, json, corsHeaders, fetchFn = fetch } = deps;
   const resolverDeps = {getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain};
-  async function audit(env,token,{actorUid,action,collection,recordId,initiatorUid,docType,grantId,ruleVersion,details={}}) {
+  async function audit(env,token,{actorUid,action,collection,recordId,initiatorUid,approverUid,authorityRole,delegated,edUid,delegationId,docType,grantId,ruleVersion,details={}}) {
     const id = "financial-authority-" + crypto.randomUUID();
-    const fields = {actorUid,action,collection,recordId,initiatorUid:initiatorUid||null,docType,grantId:grantId||null,ruleVersion,details,createdAt:new Date().toISOString()};
+    const fields = {actorUid,action,collection,recordId,initiatorUid:initiatorUid||null,approverUid:approverUid||null,authorityRole:authorityRole||null,delegated:delegated??null,edUid:edUid||null,delegationId:delegationId||grantId||null,docType,grantId:grantId||null,ruleVersion,details,createdAt:new Date().toISOString()};
     const url = "https://firestore.googleapis.com/v1/projects/"+env.FIREBASE_PROJECT_ID+"/databases/(default)/documents/audit?documentId="+encodeURIComponent(id);
     const response = await fetchFn(url,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({fields:Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,encode(v)]))})});
     if(!response.ok) throw Object.assign(new Error("Unable to persist the financial authority audit record."),{status:503,code:"FINANCIAL_AUTHORITY_AUDIT_FAILED"});
@@ -56,8 +57,9 @@ export function createFinancialApprovalRouter(deps) {
       for(const collection of FINANCE_COLLECTIONS)for(const status of statuses){
         const docs=await getFirestoreDocumentsByField(env,collection,"status",status,token,500);
         for(const raw of docs){const record=firestoreDocumentToPlain(raw)||{},id=String(raw?.name||"").split("/").pop()||String(record.id||"");if(!id||seen.has(collection+"/"+id)||String(record.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL")continue;
-          const docType=clean(record.documentType||record.docType||(collection==="financeReports"?"DONOR_FINANCIAL_REPORT":"PAYMENT_VOUCHER")).toUpperCase();
-          const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.requestedByUid||record.ownerUid);
+          const docType=clean(record.documentType||record.docType||(collection==="financeTransactions"&&/expense|claim/i.test(String(record.transactionType||record.type||record.category||""))?"EXPENSE_CLAIM":collection==="financeReports"?"DONOR_FINANCIAL_REPORT":collection==="financeJournalBatches"?"FINANCE_JOURNAL":collection==="financeBudgets"?"FINANCE_BUDGET":collection==="financeFunding"?"FUND_RELEASE":collection==="financeCommitments"?"FINANCE_COMMITMENT":collection==="financeGrants"||collection==="donorFunders"?"DONOR_FUNDER_CHANGE":collection==="grantReportingObligations"?"REPORTING_DEADLINE_EXCEPTION":collection==="financeChartOfAccounts"||collection==="financePeriods"||collection==="financeLedgerJournals"||collection==="financeLedgerEntries"?"ACCOUNTING_CONTROL_CHANGE":"PAYMENT_VOUCHER")).toUpperCase();
+          
+          const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.submittedByUid||record.requestedByUid||record.ownerUid);
           const candidates=await resolveApprovers({portal:"FINANCE",docType,requesterId:initiatorUid,deps:resolverDeps,env,context:{initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[record.authorizedByUid].filter(Boolean)}});
           if(candidates.some(x=>x.uid===uid)){seen.add(collection+"/"+id);tasks.push({...record,id,collection,docType,workerApprovalTask:true});}
         }
@@ -69,31 +71,46 @@ export function createFinancialApprovalRouter(deps) {
     try {
       if(isFinance) {
         const collection=clean(body.collection),docType=clean(body.docType).toUpperCase(),decision=clean(body.decision).toLowerCase();
-        if(!FINANCE_COLLECTIONS.has(collection)||!docType||!["approve","reject","assign"].includes(decision))
+        if(!FINANCE_COLLECTIONS.has(collection)||!docType||!["submit","approve","reject","assign"].includes(decision))
           return json({ok:false,error:"Unsupported Finance approval operation."},400,headers);
         const raw=await getFirestoreDocument(env,collection+"/"+recordId,token);
         if(!raw)return json({ok:false,error:"Finance record not found."},404,headers);
         const record=firestoreDocumentToPlain(raw)||{};
         if(String(record.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL"||record.trialData===true||record.isTrial===true)
           return json({ok:false,error:"Trial records must use the isolated trial workflow."},409,headers);
-        const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.requestedByUid||record.ownerUid);
+        const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.submittedByUid||record.requestedByUid||record.ownerUid);
         if(record.initiatorGrantId&&initiatorUid){const live=await canInitiate({portal:"FINANCE",docType,employeeId:initiatorUid,deps:resolverDeps,env});if(!live.allowed){await patch(env,token,collection+"/"+recordId,{reassignmentRequired:true,initiatorEligibilityStatus:"REASSIGNMENT_REQUIRED",initiatorEligibilityCheckedAt:new Date().toISOString()});return json({ok:false,error:"The original initiator is no longer eligible. The request is flagged for reassignment; it has not been deleted.",code:"INITIATOR_REASSIGNMENT_REQUIRED"},409,headers);}}
+        if(!initiatorUid)return json({ok:false,error:"This legacy Finance record has no recorded initiator. It must be reconciled before it can be submitted or approved; no approver will be guessed.",code:"FINANCE_INITIATOR_MISSING"},409,headers);
         const context={initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid||record.requestedByUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[record.poStageApproverUid,record.authorizedByUid].filter(Boolean),financeApproverUids:[]};
+        if(decision==="submit"){
+          if(uid!==initiatorUid)return json({ok:false,error:"Only the recorded initiator may submit this Finance item for approval.",code:"FINANCE_INITIATOR_REQUIRED"},403,headers);
+          if(!["Draft","Prospect","Open","Proposed"].includes(String(record.status||record.workflowStage||"")))return json({ok:false,error:"This Finance item is not in a submit-ready draft state.",code:"FINANCE_SUBMISSION_STAGE_CLOSED"},409,headers);
+          const candidates=await resolveApprovers({portal:"FINANCE",docType,requesterId:initiatorUid,deps:resolverDeps,env,context});
+          if(!candidates.length)return json({ok:false,error:"Submission blocked: no active Executive Director or valid, in-scope ED delegate is available to approve this item.",code:"NO_ELIGIBLE_ED_APPROVER"},409,headers);
+          const now=new Date().toISOString();
+          await patch(env,token,collection+"/"+recordId,{initiatorUid,createdByUid:record.createdByUid||initiatorUid,submittedByUid:uid,submittedAt:now,preApprovalStatus:record.status||record.workflowStage||"Draft",status:"Pending Approval",approvalStatus:"Pending Approval",workflowStage:"Pending Approval",eligibleApproverUids:candidates.map(x=>x.uid),approvalRuleVersion:APPROVER_RULE_VERSION,updatedAt:now});
+          const auditId=await audit(env,token,{actorUid:uid,action:"FINANCE_SUBMITTED_FOR_APPROVAL",collection,recordId,initiatorUid,docType,ruleVersion:APPROVER_RULE_VERSION,details:{eligibleApproverUids:candidates.map(x=>x.uid)}});
+          return json({ok:true,status:"Pending Approval",initiatorUid,eligibleApproverUids:candidates.map(x=>x.uid),ruleVersion:APPROVER_RULE_VERSION,auditId},200,headers);
+        }
         const targetUid=decision==="assign"?clean(body.approverUid):uid;
         const eligible=await assertApproverEligible({portal:"FINANCE",docType,requesterId:initiatorUid,approverId:targetUid,deps:resolverDeps,env,context});
         if(decision==="assign") {
-          await patch(env,token,collection+"/"+recordId,{assignedApproverUid:targetUid,assignedApproverGrantId:eligible.delegationId||null,assignedApproverRuleVersion:APPROVER_RULE_VERSION,assignedAt:new Date().toISOString(),assignedByUid:uid});
-          const auditId=await audit(env,token,{actorUid:uid,action:"FINANCE_APPROVER_ASSIGNED",collection,recordId,initiatorUid,docType,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,details:{approverUid:targetUid}});
+          await patch(env,token,collection+"/"+recordId,{assignedApproverUid:targetUid,assignedApproverGrantId:eligible.delegationId||null,assignedApproverAuthorityRole:eligible.authorityRole||"ED Delegate",assignedApproverDelegated:!!eligible.delegated,assignedApproverEdUid:eligible.edUid||null,assignedApproverRuleVersion:APPROVER_RULE_VERSION,assignedAt:new Date().toISOString(),assignedByUid:uid});
+          const auditId=await audit(env,token,{actorUid:uid,action:"FINANCE_APPROVER_ASSIGNED",collection,recordId,initiatorUid,docType,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,approverUid:targetUid,authorityRole:eligible.authorityRole,delegated:eligible.delegated,edUid:eligible.edUid||null,delegationId:eligible.delegationId||null,details:{approverUid:targetUid}});
           return json({ok:true,assignedApproverUid:targetUid,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,auditId},200,headers);
         }
         const isExecutiveDirector=clean(eligible.authorityRole).toLowerCase().replace(/[^a-z]/g,"")==="executivedirector";
+        const actingEdUid=isExecutiveDirector?uid:(eligible.edUid||null);
         if(!isExecutiveDirector&&record.assignedApproverUid&&record.assignedApproverUid!==uid)return json({ok:false,error:"Only the currently assigned approver may decide this record.",code:"ASSIGNED_APPROVER_REQUIRED"},403,headers);
         const expected=["Pending Approval","Pending","Under Review","Submitted for Approval"];
         if(!expected.includes(String(record.status||record.workflowStage||"")))return json({ok:false,error:"This Finance record is not awaiting approval.",code:"FINANCE_APPROVAL_STAGE_CLOSED"},409,headers);
-        const now=new Date().toISOString(),next=decision==="approve"?"Approved":"Rejected";
-        await patch(env,token,collection+"/"+recordId,{status:next,workflowStage:next,approvedBy:uid,approvedByUid:uid,approvedAt:now,decision:next,updatedAt:now,lastApproverGrantId:eligible.delegationId||null,lastApproverRuleVersion:APPROVER_RULE_VERSION,lastApproverDocType:docType,initiatorUid});
+        const now=new Date().toISOString();
+        const preserveBusinessStatus=["donorFunders","grantReportingObligations","financePeriods","financeLedgerJournals","financeLedgerEntries"].includes(collection);
+        const approvedStatus=collection==="financeBudgets"?"Board Approved":collection==="financeFunding"||collection==="financeCommitments"?"Committed":collection==="financeGrants"?"Application":collection==="financeChartOfAccounts"?"Active":"Approved";
+        const next=decision==="approve"?(preserveBusinessStatus?String(record.preApprovalStatus||"Active"):approvedStatus):"Rejected";
+        await patch(env,token,collection+"/"+recordId,{status:next,approvalStatus:decision==="approve"?"Approved":"Rejected",workflowStage:decision==="approve"?"Approved":"Rejected",approvedBy:uid,approvedByUid:uid,approvedAt:now,decision:next,updatedAt:now,lastApproverGrantId:eligible.delegationId||null,lastApproverAuthorityRole:eligible.authorityRole||"Executive Director",lastApproverDelegated:!!eligible.delegated,lastApproverEdUid:actingEdUid,lastApproverRuleVersion:APPROVER_RULE_VERSION,lastApproverDocType:docType,initiatorUid});
         if(record.sourceModule==="Procurement"&&record.procurementRequestId){await patch(env,token,"procurementRequests/"+safeId(record.procurementRequestId),{financeApproverUid:uid,financeApproverGrantId:eligible.delegationId||null,financeApproverRuleVersion:APPROVER_RULE_VERSION,financeApproverDocType:docType,financeApprovedAt:now});}
-        const auditId=await audit(env,token,{actorUid:uid,action:"FINANCE_"+next.toUpperCase(),collection,recordId,initiatorUid,docType,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,details:{decision:next}});
+        const auditId=await audit(env,token,{actorUid:uid,action:"FINANCE_"+next.toUpperCase(),collection,recordId,initiatorUid,docType,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,approverUid:uid,authorityRole:eligible.authorityRole,delegated:eligible.delegated,edUid:actingEdUid,delegationId:eligible.delegationId||null,details:{decision:next,initiatorUid,approverUid:uid,authorityRole:eligible.authorityRole,delegated:eligible.delegated,edUid:actingEdUid,delegationId:eligible.delegationId||null}});
         return json({ok:true,status:next,approverUid:uid,initiatorUid,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,auditId},200,headers);
       }
       const raw=await getFirestoreDocument(env,"procurementRequests/"+recordId,token);
@@ -106,8 +123,8 @@ export function createFinancialApprovalRouter(deps) {
         const financeApproverUids=[record.financeApproverUid,...(Array.isArray(record.financeApproverUids)?record.financeApproverUids:[])].filter(Boolean);
         const eligible=await assertApproverEligible({portal:"PROCUREMENT",docType:"PURCHASE_ORDER",requesterId:initiatorUid,approverId:uid,deps:resolverDeps,env,context:{initiatorUid,financeApproverUids}});
         const now=new Date().toISOString();
-        await patch(env,token,"procurementRequests/"+recordId,{status:"PO Generation",approverUid:uid,authorizedByUid:uid,authorizedByName:clean(claims.name||claims.email),authorizedAt:now,authorizationStatus:"Approved",poApproverGrantId:eligible.delegationId||null,poApproverRuleVersion:APPROVER_RULE_VERSION,poApproverDocType:"PURCHASE_ORDER",initiatorUid,updatedAt:now});
-        const auditId=await audit(env,token,{actorUid:uid,action:"PROCUREMENT_PO_AUTHORIZED",collection:"procurementRequests",recordId,initiatorUid,docType:"PURCHASE_ORDER",grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION});
+        await patch(env,token,"procurementRequests/"+recordId,{status:"PO Generation",approverUid:uid,authorizedByUid:uid,authorizedByName:clean(claims.name||claims.email),authorizedAt:now,authorizationStatus:"Approved",poApproverGrantId:eligible.delegationId||null,poApproverAuthorityRole:eligible.authorityRole||"Executive Director",poApproverDelegated:!!eligible.delegated,poApproverEdUid:eligible.edUid||null,poApproverRuleVersion:APPROVER_RULE_VERSION,poApproverDocType:"PURCHASE_ORDER",initiatorUid,updatedAt:now});
+        const auditId=await audit(env,token,{actorUid:uid,action:"PROCUREMENT_PO_AUTHORIZED",collection:"procurementRequests",recordId,initiatorUid,docType:"PURCHASE_ORDER",grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,approverUid:uid,authorityRole:eligible.authorityRole,delegated:eligible.delegated,edUid:eligible.edUid||null,delegationId:eligible.delegationId||null,details:{initiatorUid,approverUid:uid,authorityRole:eligible.authorityRole,delegated:eligible.delegated,edUid:eligible.edUid||null,delegationId:eligible.delegationId||null}});
         return json({ok:true,status:"PO Generation",approverUid:uid,initiatorUid,grantId:eligible.delegationId,ruleVersion:APPROVER_RULE_VERSION,auditId},200,headers);
       }
       if(String(record.status)!=="PO Generation")return json({ok:false,error:"Purchase Order generation is not open.",code:"PO_INITIATION_STAGE_CLOSED"},409,headers);

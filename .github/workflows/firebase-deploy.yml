@@ -32,22 +32,12 @@ on:
       - "package-lock.json"
       - "vite.config.js"
       - "firebase.json"
-      - "firestore.rules"
-      - "firestore.indexes.json"
       - "storage.rules"
       - ".github/workflows/firebase-deploy.yml"
   workflow_dispatch:
     inputs:
       authorize_production_data_migration:
         description: "Owner approval to bootstrap production administrator authorization, synchronize claims, backfill signer metadata, and migrate Signature Profiles"
-        required: true
-        type: choice
-        options:
-          - "no"
-          - "yes"
-        default: "no"
-      confirm_production_firestore_rules_deployment:
-        description: "Select yes to authorize publishing production Firestore rules and indexes"
         required: true
         type: choice
         options:
@@ -361,52 +351,8 @@ jobs:
         env:
           GCP_SA_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
 
-      - name: Detect Firestore rules and indexes changes
-        id: firestore_changes
-        shell: bash
-        run: |
-          set -euo pipefail
-          if git diff --quiet HEAD^ HEAD -- firestore.rules firestore.indexes.json; then
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "Firestore rules and indexes are unchanged from the previous commit; skipping deployment."
-          else
-            echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "Firestore rules or indexes changed; deployment is required."
-          fi
-
-      - name: Deploy Firestore Rules and Indexes (retry transient Google 5xx)
-        if: github.event_name == 'workflow_dispatch' && inputs.confirm_production_firestore_rules_deployment == 'yes' && steps.firestore_changes.outputs.changed == 'true'
-        shell: bash
-        env:
-          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_IRPA_DIGITAL_BOARD_GOVERNANCE }}
-        run: |
-          set -euo pipefail
-          credentials="$RUNNER_TEMP/firebase-service-account.json"
-          trap 'rm -f "$credentials"' EXIT
-          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$credentials"
-          export GOOGLE_APPLICATION_CREDENTIALS="$credentials"
-          for attempt in 1 2 3; do
-            echo "Firestore rules/indexes deployment attempt $attempt of 3"
-            set +e
-            output="$(npx --yes firebase-tools deploy --project irpa-digital-board-governance --only firestore:rules,firestore:indexes --non-interactive 2>&1)"
-            status=$?
-            set -e
-            echo "$output"
-            if [ "$status" -eq 0 ]; then
-              echo "Firestore rules and indexes deployed successfully."
-              exit 0
-            fi
-            if ! printf '%s' "$output" | grep -Eq 'HTTP Error: 5|503'; then
-              echo "Firestore deployment failed for a non-transient error; not retrying." >&2
-              exit "$status"
-            fi
-            if [ "$attempt" -eq 3 ]; then
-              echo "Firestore deployment still returns a transient HTTP 5xx after 3 attempts." >&2
-              exit "$status"
-            fi
-            echo "Transient Google Firestore Rules API 5xx detected; waiting 120 seconds before retry."
-            sleep 120
-          done
+      # Firestore rules and indexes are published only by firestore-production-no-billing.yml.
+      # This Firebase workflow owns Hosting only; it must never publish Firestore resources.
 
       - name: Verify live Firebase Hosting bundle
         env:

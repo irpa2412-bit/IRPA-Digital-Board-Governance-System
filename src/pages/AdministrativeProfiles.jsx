@@ -8,7 +8,9 @@ import{getIdToken}from"firebase/auth";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import{getAccessAuthoritySession}from"../firebase/data";
 import{uploadBytes,ref,storage}from"../firebase/signatureStorage";
+import StaffFormWorkflowSettings from "./StaffFormWorkflowSettings";
 import{provisionAdministrativePersonnelArchive,downloadAdministrativePersonnelDocument}from"../firebase/personnelArchiveStorage";
+import{runPersonnelArchiveStage}from"./personnelArchiveTimeout.mjs";
 import{DEFAULT_STAMP_INK,recolorStampPixels}from"../../shared/stampInk.mjs";
 import StaffFormWorkflowSettings from "../components/StaffFormWorkflowSettings";
 
@@ -52,7 +54,7 @@ async function createAdministrativeProfileIfMissing(refDoc,profile){
  throw new Error("Administrative Profile create-before-read failed (HTTP "+response.status+"): "+String(error?.error?.message||status||"Firestore denied the create-only write")+". No Firestore rules were changed.");
 }
 export default function AdministrativeProfiles({profile,employee,admin=false,selectedAuthority="",user}){
- const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false),[stampOriginalBlob,setStampOriginalBlob]=useState(null),[stampInkMode,setStampInkMode]=useState("light-blue"),[stampInkColor,setStampInkColor]=useState(DEFAULT_STAMP_INK),[stampInkDirty,setStampInkDirty]=useState(false),[stampSessionVerified,setStampSessionVerified]=useState(false);const[directoryPage,setDirectoryPage]=useState(1),[archivePage,setArchivePage]=useState(1),[archiveCategoryFilter,setArchiveCategoryFilter]=useState("ALL"),[archiveSearch,setArchiveSearch]=useState("");const[profileChecklistView,setProfileChecklistView]=useState("OUTSTANDING");
+ const[employees,setEmployees]=useState([]),[members,setMembers]=useState([]),[selectedType,setSelectedType]=useState("EMPLOYEE"),[selectedRecord,setSelectedRecord]=useState(""),[selectedProfile,setSelectedProfile]=useState(null),[form,setForm]=useState(blank),[documents,setDocuments]=useState([]),[docType,setDocType]=useState(""),[file,setFile]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[search,setSearch]=useState(""),[stampFile,setStampFile]=useState(null),[stampPreview,setStampPreview]=useState(""),[stampEnabled,setStampEnabled]=useState(false),[stampExists,setStampExists]=useState(false),[stampBusy,setStampBusy]=useState(false),[stampError,setStampError]=useState(""),[stampMessage,setStampMessage]=useState(""),[stampDiagnostics,setStampDiagnostics]=useState([]),[stampTroubleshooting,setStampTroubleshooting]=useState(false),[stampOriginalBlob,setStampOriginalBlob]=useState(null),[stampInkMode,setStampInkMode]=useState("light-blue"),[stampInkColor,setStampInkColor]=useState(DEFAULT_STAMP_INK),[stampInkDirty,setStampInkDirty]=useState(false),[stampSessionVerified,setStampSessionVerified]=useState(false);const[directoryPage,setDirectoryPage]=useState(1),[archivePage,setArchivePage]=useState(1),[archiveCategoryFilter,setArchiveCategoryFilter]=useState("ALL"),[archiveSearch,setArchiveSearch]=useState("");const[profileChecklistView,setProfileChecklistView]=useState("OUTSTANDING");const[archiveDiagnostics,setArchiveDiagnostics]=useState([]),[archiveUncertain,setArchiveUncertain]=useState(false);const runArchiveStage=(stage,operation)=>runPersonnelArchiveStage(stage,operation,{onStage:item=>{setArchiveDiagnostics(old=>[...old,item].slice(-20));if(item.status==="TIMED_OUT")setArchiveUncertain(true);}});
  const [approverEmployees,setApproverEmployees]=useState([]),[initiatorEmployees,setInitiatorEmployees]=useState([]),[approverDocumentTypes,setApproverDocumentTypes]=useState([]),[approverDelegations,setApproverDelegations]=useState([]),[approverHistory,setApproverHistory]=useState([]),[approverForm,setApproverForm]=useState({employeeUid:"",grantType:"APPROVER",portal:"BOTH",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:new Date().toISOString().slice(0,10),effectiveTo:""}),[approverEditId,setApproverEditId]=useState(""),[approverBusy,setApproverBusy]=useState(false),[approverError,setApproverError]=useState(""),[approverMessage,setApproverMessage]=useState(""),[approverAuthorisationVerified,setApproverAuthorisationVerified]=useState(false);
  const uid=auth.currentUser?.uid||user?.uid||"";
  useEffect(()=>{
@@ -223,6 +225,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
  useEffect(()=>{if(canBoard&&!canEmployee)setSelectedType("BOARD_MEMBER");else if(canEmployee&&!canBoard)setSelectedType("EMPLOYEE");},[canEmployee,canBoard]);
  useEffect(()=>{load();},[uid,permitted,canEmployee,canBoard]);
  async function chooseRecord(record){
+   if(archiveUncertain){setError("A personnel archive stage timed out. Refresh this page and verify the profile/archive before retrying; the remote operation may still complete.");return}
    setError("");setMessage("");setBusy(true);
    try{
      const type=selectedType;
@@ -245,17 +248,17 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        sourceRegister:type==="BOARD_MEMBER"?"members":"employees",updatedAt:new Date().toISOString(),
        seniorityRank:"",documentApprovalAvailable:true
      };
-     await createAdministrativeProfileIfMissing(refDoc,{...base,createdByUid:uid,archiveStatus:"NOT_PROVISIONED"});
-     const snap=await getDoc(refDoc);
+     await runArchiveStage("PROFILE_CREATE_IF_MISSING",()=>createAdministrativeProfileIfMissing(refDoc,{...base,createdByUid:uid,archiveStatus:"NOT_PROVISIONED"}));
+     const snap=await runArchiveStage("PROFILE_READ_AFTER_CREATE",()=>getDoc(refDoc));
      if(!snap.exists())throw new Error("The administrative profile was not readable after the create-only write. Check the existing Firestore read rule; no rules were changed.");
      const storedUid=clean(snap.data()?.subjectUid);
      if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
-     if(storedUid!==subjectUid)await setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true});
-     const latest=await getDoc(refDoc);
+     if(storedUid!==subjectUid)await runArchiveStage("REGISTERED_UID_RECONCILIATION",()=>setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true}));
+     const latest=await runArchiveStage("PROFILE_READ_AFTER_RECONCILIATION",()=>getDoc(refDoc));
      const value={id,...latest.data()};
      setSelectedProfile(value);
      setForm({...blank,...Object.fromEntries(Object.keys(blank).map(k=>[k,value[k]??base[k]??blank[k]]))});
-     const ds=await getDocs(query(collection(db,"administrativeProfileDocuments"),where("profileId","==",id)));
+     const ds=await runArchiveStage("ARCHIVE_INBOX_READ",()=>getDocs(query(collection(db,"administrativeProfileDocuments"),where("profileId","==",id))));
      setDocuments(ds.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>clean(b.uploadedAt).localeCompare(clean(a.uploadedAt))));
  
    }catch(e){setError(e?.message||"Unable to open the administrative profile.");}
@@ -275,37 +278,38 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    }catch(e){setError(e?.message||"Unable to save administrative profile.");}finally{setBusy(false);}
  }
  async function downloadDocument(item){
+   if(archiveUncertain){setError("A personnel archive stage timed out. Refresh this page and verify the archive before retrying.");return}
    if(!selectedProfile)return;
    setBusy(true);setError("");setMessage("");
    try{
-     const result=await downloadAdministrativePersonnelDocument({profileId:selectedProfile.id,documentId:item.id,fileId:item.fileId});
+     const result=await runArchiveStage("DRIVE_DOCUMENT_DOWNLOAD",()=>downloadAdministrativePersonnelDocument({profileId:selectedProfile.id,documentId:item.id,fileId:item.fileId}));
      const binary=atob(result.base64),bytes=new Uint8Array(binary.length);
      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
      const blob=new Blob([bytes],{type:result.contentType||item.contentType||"application/octet-stream"});
      const url=URL.createObjectURL(blob),anchor=document.createElement("a");
      anchor.href=url;anchor.download=result.fileName||item.fileName||"IRPA-personnel-record";
      document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
-     await addDoc(collection(db,"administrativeProfileAudit"),{profileId:selectedProfile.id,documentId:item.id,recordType:selectedProfile.recordType,action:"ADMINISTRATIVE_DOCUMENT_DOWNLOADED",actorUid:uid,actorEmail:auth.currentUser?.email||"",createdAt:serverTimestamp()});
+     await runArchiveStage("DOWNLOAD_AUDIT_WRITE",()=>addDoc(collection(db,"administrativeProfileAudit"),{profileId:selectedProfile.id,documentId:item.id,recordType:selectedProfile.recordType,action:"ADMINISTRATIVE_DOCUMENT_DOWNLOADED",actorUid:uid,actorEmail:auth.currentUser?.email||"",createdAt:serverTimestamp()}));
      setMessage("Document retrieved through the authenticated Gateway and download access recorded.");
    }catch(e){setError(e?.message||"Unable to retrieve this restricted personnel record.");}finally{setBusy(false);}
  }
  async function uploadDocument(e){
-   e.preventDefault();if(!selectedProfile||!file||!docType)return;
+   e.preventDefault();if(archiveUncertain){setError("A personnel archive stage timed out. Refresh this page and verify the archive before retrying.");return}if(!selectedProfile||!file||!docType)return;
    if(clean(selectedProfile.subjectUid)===uid||clean(selectedProfile.subjectRecordId)===uid){setError("Profile owners cannot administer their own archive.");return}
    if(file.size<1||file.size>10*1024*1024){setError("Each file must be between 1 byte and 10 MB.");return}
    setBusy(true);setError("");setMessage("");
    try{
      let archive=selectedProfile.archiveFolderId?{folderId:selectedProfile.archiveFolderId}:null;
      if(!archive){
-       archive=await provisionAdministrativePersonnelArchive({recordType:selectedProfile.recordType,recordId:selectedProfile.subjectRecordId,subjectUid:selectedProfile.subjectUid,subjectEmail:selectedProfile.subjectEmail,displayName:selectedProfile.particulars,registrationNumber:selectedProfile.registrationNumber});
-       await setDoc(doc(db,"administrativeProfiles",selectedProfile.id),{archiveFolderId:archive.folderId,archiveFolderName:archive.folderName,archivePath:archive.archivePath,archiveStatus:"PROVISIONED",archiveProvisionedAt:serverTimestamp(),archiveProvisionedByUid:uid},{merge:true});
+       archive=await runArchiveStage("DRIVE_ARCHIVE_FOLDER_PROVISION",()=>provisionAdministrativePersonnelArchive({recordType:selectedProfile.recordType,recordId:selectedProfile.subjectRecordId,subjectUid:selectedProfile.subjectUid,subjectEmail:selectedProfile.subjectEmail,displayName:selectedProfile.particulars,registrationNumber:selectedProfile.registrationNumber}));
+       await runArchiveStage("ARCHIVE_FOLDER_PROFILE_UPDATE",()=>setDoc(doc(db,"administrativeProfiles",selectedProfile.id),{archiveFolderId:archive.folderId,archiveFolderName:archive.folderName,archivePath:archive.archivePath,archiveStatus:"PROVISIONED",archiveProvisionedAt:serverTimestamp(),archiveProvisionedByUid:uid},{merge:true}));
      }
      const target=ref(storage,"administrative-personnel/"+selectedProfile.recordType.toLowerCase()+"/"+safeId(selectedProfile.id)+"/"+Date.now()+"_"+safeId(file.name));
-     const uploaded=await uploadBytes(target,file,{contentType:file.type||"application/octet-stream",purpose:"IRPA Personnel Archive",folderId:archive.folderId,ownerUid:selectedProfile.subjectUid,documentId:selectedProfile.id});
+     const uploaded=await runArchiveStage("DRIVE_FILE_UPLOAD",()=>uploadBytes(target,file,{contentType:file.type||"application/octet-stream",purpose:"IRPA Personnel Archive",folderId:archive.folderId,ownerUid:selectedProfile.subjectUid,documentId:selectedProfile.id}));
      const meta=uploaded.metadata||{};
      const row={profileId:selectedProfile.id,recordType:selectedProfile.recordType,subjectRecordId:selectedProfile.subjectRecordId,subjectUid:selectedProfile.subjectUid,documentCategory:docType,title:clean(file.name),fileName:clean(file.name),contentType:clean(file.type||"application/octet-stream"),fileSize:file.size,fileId:meta.fileId||target.fileId||"",webViewLink:meta.webViewLink||"",storageProvider:"Google Drive",classification:selectedProfile.recordType==="BOARD_MEMBER"?"CONFIDENTIAL":"RESTRICTED",uploadedByUid:uid,uploadedByEmail:auth.currentUser?.email||"",uploadedAt:new Date().toISOString(),createdAt:serverTimestamp()};
-     const created=await addDoc(collection(db,"administrativeProfileDocuments"),row);
-     await addDoc(collection(db,"administrativeProfileAudit"),{profileId:selectedProfile.id,documentId:created.id,recordType:selectedProfile.recordType,action:"ADMINISTRATIVE_DOCUMENT_UPLOADED",documentCategory:docType,actorUid:uid,actorEmail:auth.currentUser?.email||"",createdAt:serverTimestamp()});
+     const created=await runArchiveStage("DOCUMENT_REGISTER_WRITE",()=>addDoc(collection(db,"administrativeProfileDocuments"),row));
+     await runArchiveStage("UPLOAD_AUDIT_WRITE",()=>addDoc(collection(db,"administrativeProfileAudit"),{profileId:selectedProfile.id,documentId:created.id,recordType:selectedProfile.recordType,action:"ADMINISTRATIVE_DOCUMENT_UPLOADED",documentCategory:docType,actorUid:uid,actorEmail:auth.currentUser?.email||"",createdAt:serverTimestamp()}));
      setDocuments(old=>[{id:created.id,...row},...old]);setFile(null);setDocType("");e.target.reset();setMessage("Document uploaded to the restricted Google Drive personnel archive and registered in the administrative profile.");
    }catch(e){setError(e?.message||"Unable to upload the personnel record.");}finally{setBusy(false);}
  }
@@ -382,6 +386,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
   </div>
   <div className="panel"><h2>{selectedProfile.recordType==="BOARD_MEMBER"?"Board Member archive":"Employee HR archive"}</h2><p className="panel-description">Files are stored in the restricted IRPA Google Drive Archive. They are not shared with profile owners.</p>
    <form onSubmit={uploadDocument}><div className="form-grid"><div className="form-field"><label>Document category</label><select value={docType} onChange={e=>setDocType(e.target.value)} required><option value="">Select document type</option>{(selectedProfile.recordType==="EMPLOYEE"?EMPLOYEE_DOCS:BOARD_DOCS).map(x=><option key={x}>{x}</option>)}</select></div><div className="form-field"><label>Document file (maximum 10 MB)</label><input type="file" onChange={e=>setFile(e.target.files?.[0]||null)} required/></div></div><button type="submit" disabled={busy||!file||!docType}>{busy?"Processing…":"Upload to Google Drive Archive"}</button></form>
+   {archiveDiagnostics.length>0&&<div className="auth-message" style={{marginTop:12}} aria-label="Personnel archive stage evidence"><strong>PERSONNEL ARCHIVE STAGE EVIDENCE</strong><p>Each archive operation records its stage, result and elapsed time. A timed-out remote operation is not assumed to have been cancelled.</p><ul>{archiveDiagnostics.slice(-8).map((item,index)=><li key={item.stage+item.startedAt+item.status+index}><strong>{item.stage}</strong> · {item.status} · {item.elapsedMs} ms{item.errorCode?" · "+item.errorCode:""} · {item.outcome}</li>)}</ul>{archiveUncertain&&<p role="alert"><strong>RETRY BLOCKED:</strong> Refresh this page and verify the profile/archive before retrying. This prevents duplicate folder or file creation when a remote operation may still complete.</p>}</div>}
    <div className="panel" style={{marginTop:14}}><h3>Profile archive inbox</h3><p>{uploadedRequiredCategories.length} of {profileRequiredCategories.length} required records are uploaded; {outstandingRequiredCategories.length} remain outstanding.</p>
     {outstandingRequiredCategories.length>0&&<div className="error-message action-feedback" role="alert" aria-live="polite"><strong>Pending task alert:</strong> {outstandingRequiredCategories.length} required profile records remain outstanding: {outstandingRequiredCategories.join(", ")}. The responsible records custodian must obtain and upload these records.</div>}
     <div className="form-actions" role="tablist" aria-label="Profile archive status"><button type="button" role="tab" aria-selected={profileChecklistView==="OUTSTANDING"} className={profileChecklistView==="OUTSTANDING"?"":"secondary-button"} onClick={()=>setProfileChecklistView("OUTSTANDING")}>Pending records ({outstandingRequiredCategories.length})</button><button type="button" role="tab" aria-selected={profileChecklistView==="UPLOADED"} className={profileChecklistView==="UPLOADED"?"":"secondary-button"} onClick={()=>setProfileChecklistView("UPLOADED")}>Uploaded records ({uploadedRequiredCategories.length})</button></div>

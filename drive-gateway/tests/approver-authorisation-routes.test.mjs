@@ -9,9 +9,10 @@ const past="2025-01-01";
 const employee=(uid,position,extra={})=>({uid,fullName:uid,status:"Active",currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future},...extra});
 const ed=employee("ed-1","Executive Director",{roles:["Executive Director","Board Secretary"]});
 const director=employee("dir-1","Director Finance & Administration");
+const financeOfficer=employee("fin-1","Finance Officer");
 const inactive=employee("inactive","Director Livestock",{status:"Inactive"});
 const bs=employee("bs-only","Board Secretary");
-function makeHarness({actor=ed,sessionRole="Executive Director",staff=[ed,director,inactive,bs]}={}){
+function makeHarness({actor=ed,sessionRole="Executive Director",staff=[ed,director,financeOfficer,inactive,bs]}={}){
  const records=new Map(),audits=new Map(),writes=[];
  const doc=(collection,id,data)=>({name:"projects/mock/databases/(default)/documents/"+collection+"/"+id,data:{...data,id}});
  const query=async(_env,collection,field,value)=>[...(collection==="employees"?staff:collection==="approverDelegations"?records.values():audits.values())].filter(x=>x[field]===value).map(x=>doc(collection,x.id||x.uid,x));
@@ -37,7 +38,7 @@ const request=(method,body=null)=>new Request("https://worker.test/api/admin-pro
 async function json(response){return response.json();}
 test("ED sees the section data and picker is Worker-provided; non-ED read/write are refused",async()=>{
  const h=makeHarness();const result=await json(await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations"));
- assert.equal(result.ok,true);assert.deepEqual(result.employees.map(x=>x.uid),["dir-1"]);assert.ok(result.ruleVersion===APPROVER_RULE_VERSION);
+ assert.equal(result.ok,true);assert.deepEqual(result.employees.map(x=>x.uid),["dir-1","fin-1"]);assert.ok(result.ruleVersion===APPROVER_RULE_VERSION);
  const denied=makeHarness({actor:director,sessionRole:"Director Finance & Administration"});
  assert.equal((await denied.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations")).status,403);
  assert.equal((await denied.route(request("POST",{employeeUid:"dir-1",portal:"FINANCE",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:today,effectiveTo:future}),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations")).status,403);
@@ -46,7 +47,7 @@ test("ED sees the section data and picker is Worker-provided; non-ED read/write 
 });
 test("Board Secretary-only and inactive employees never appear in the roller",async()=>{
  const h=makeHarness();const data=await json(await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations"));
- assert.deepEqual(data.employees.map(x=>x.uid),["dir-1"]);
+ assert.deepEqual(data.employees.map(x=>x.uid),["dir-1","fin-1"]);
 });
 test("grant writes dated scoped delegation and immutable audit with ED and approver IDs",async()=>{
  const h=makeHarness();const result=await json(await h.route(request("POST",{employeeUid:"dir-1",portal:"DOCUMENTS",docTypes:["PURCHASE_ORDER"],effectiveFrom:today,effectiveTo:future}),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations"));
@@ -90,8 +91,8 @@ test("non-ED write attempts are rejected by Worker even if they submit a valid d
 
 test("a current-position change invalidates an existing delegation immediately",async()=>{
  const changed={...director,role:"Programme Officer",currentAppointment:{...director.currentAppointment,title:"Programme Officer",position:"Programme Officer"}};
- const delegation={id:"delegated",employeeUid:"dir-1",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Director Finance & Administration",effectiveFrom:today,effectiveTo:future};
- const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"?[changed].filter(x=>x[f]===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x[f]===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
+ const delegation={id:"delegated",employeeUid:"dir-1",edUid:"ed-1",status:"ACTIVE",portal:"FINANCE",docTypes:["INVOICE"],appointmentTitle:"Director Finance & Administration",effectiveFrom:today,effectiveTo:future};
+ const deps={getFirestoreAdminAccessToken:async()=>"mock",getFirestoreDocumentsByField:async(_e,c,f,v)=>c==="employees"?[ed,changed].filter(x=>x[f]===v).map(data=>({data})):c==="approverDelegations"?[delegation].filter(x=>x[f]===v).map(data=>({data})):[],firestoreDocumentToPlain:x=>x.data};
  const resolved=await resolveApprovers({portal:"FINANCE",docType:"INVOICE",requesterId:"requester",deps});assert.equal(resolved.some(item=>item.uid==="dir-1"),false);
 });
 test("Administrative Profiles renders the section only in the verified ED view",async()=>{
@@ -123,4 +124,27 @@ test("Administrative Profiles offers All Documents and derives individual choice
  assert.ok(source.includes('approverDocumentTypes.filter(item=>item.value==="*"||'));
  assert.ok(source.includes('item.label'));
  assert.ok(source.includes('setApproverDocumentTypes(result.documentTypes||[])'));
+});
+
+test("ED may delegate every Finance approval scope to an active Finance Officer",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const data=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
+ const required=["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT"];
+ for(const type of required)assert.ok(data.documentTypes.some(x=>x.value===type&&x.portal==="FINANCE"),type+" must be available in the ED delegation picker");
+ const grant=await h.route(request("POST",{employeeUid:"fin-1",portal:"FINANCE",docTypes:required,effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ const result=await json(grant);assert.equal(grant.status,201);assert.equal(result.record.employeeUid,"fin-1");assert.deepEqual(result.record.docTypes,required);
+});
+test("Board Secretary cannot receive Finance approval eligibility from office alone",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const response=await h.route(request("POST",{employeeUid:"bs-only",portal:"FINANCE",docTypes:["CASH_RECEIPT"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ assert.equal(response.status,422);assert.equal((await json(response)).code,"DELEGATE_NOT_ELIGIBLE");
+});
+
+
+test("ED can delegate the dedicated form-template authorisation scope to a current eligible director",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const data=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
+ assert.ok(data.documentTypes.some(item=>item.value==="FORM_TEMPLATE_AUTHORISATION"&&item.portal==="DOCUMENTS"));
+ const response=await h.route(request("POST",{employeeUid:"dir-1",portal:"DOCUMENTS",docTypes:["FORM_TEMPLATE_AUTHORISATION"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+ const result=await json(response);assert.equal(response.status,201);assert.deepEqual(result.record.docTypes,["FORM_TEMPLATE_AUTHORISATION"]);
 });

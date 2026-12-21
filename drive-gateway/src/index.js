@@ -144,6 +144,10 @@ import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAda
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRouter.mjs";
 import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
+release/staff-form-authorization-workflow
+
+import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
+main
 import { createStaffFormWorkflowRouter } from "./staffFormWorkflowRouter.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
 
@@ -172,6 +176,10 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
 }
 
 const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
+ release/staff-form-authorization-workflow
+
+const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
+ main
 const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 
@@ -1036,7 +1044,13 @@ export default {
       const signatureRecoveryResponse = await signatureRecoveryRouter(request, env, pathname);
       if (signatureRecoveryResponse) return signatureRecoveryResponse;
 
+      const authorizationOptionsResponse = request.url.includes("/api/authorization/approver-options") ? await approverAuthorisationRouter(request,env,"/api/authorization/approver-options") : null;
+      if(authorizationOptionsResponse) return authorizationOptionsResponse;
       if(pathname === "/api/admin-profile/approver-authorisations" || pathname === "/api/my/initiator-portals") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }
+ release/staff-form-authorization-workflow
+
+      if(pathname === "/api/admin-profile/form-template-authorisations") { const response = await formTemplateAuthorisationRouter(request,env,pathname); if(response) return response; }
+ main
       if(pathname.startsWith("/api/staff-form-workflow")) { const response = await staffFormWorkflowRouter(request,env,pathname); if(response) return response; }
       if(pathname === "/api/finance/approval" || pathname === "/api/procurement/po/approval" || pathname === "/api/procurement/po/initiate" || pathname === "/api/procurement/po/approvers" || pathname === "/api/procurement/po/tasks" || pathname === "/api/finance/approval/tasks") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }
 
@@ -1153,13 +1167,13 @@ export default {
       }
 
       if (url.pathname === "/api/delete" && request.method === "POST") {
-        return await deleteDriveFile(request, env);
+        return json({ok:false,error:"Document deletion is suspended during the IRPA recovery window. No Drive file or register record was changed.",code:"DOCUMENT_DELETION_SUSPENDED"},423,corsHeaders(request));
       }
       if (url.pathname === "/api/signature/distribution/download-copy" && request.method === "POST") {
         return await downloadMySignatureCopy(request, env);
       }
       if (url.pathname === "/api/signature/distribution/delete-copy" && request.method === "POST") {
-        return await deleteMySignatureCopy(request, env);
+        return json({ok:false,error:"Personal signed-copy deletion is suspended during the IRPA recovery window. No signed PDF or audit record was changed.",code:"PERSONAL_COPY_DELETION_SUSPENDED"},423,corsHeaders(request));
       }
 
       if (url.pathname === "/api/invitations/redeem" && request.method === "POST") {
