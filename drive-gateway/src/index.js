@@ -220,7 +220,8 @@ const externalFormsRouter = createExternalFormsRouter({
     }
     if (!parents.length) throw new Error("The issued document archive folder could not be resolved.");
     const boundary = "irpa-external-signed-" + crypto.randomUUID();
-    const metadata = { name: "IRPA-EXTERNAL-SIGNED-" + record.documentId + ".pdf", mimeType: "application/pdf", parents };
+    const displayType = ["INVOICE", "DONOR_INVOICE", "DONOR_INVOICE_FUND_REQUEST"].includes(record.documentType) ? "INVOICE" : record.documentType;
+    const metadata = { name: "IRPA-" + displayType + "-" + String(record.documentReference || record.documentId).replace(/[^A-Za-z0-9._-]/g, "-") + "-SIGNED.pdf", mimeType: "application/pdf", parents };
     const pdfBytes = Uint8Array.from(atob(record.signedPdfBase64), char => char.charCodeAt(0));
     const prefix = new TextEncoder().encode("--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(metadata) + "\r\n--" + boundary + "\r\nContent-Type: application/pdf\r\n\r\n");
     const suffix = new TextEncoder().encode("\r\n--" + boundary + "--");
