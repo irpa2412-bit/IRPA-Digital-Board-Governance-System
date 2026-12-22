@@ -41,8 +41,9 @@ export function filterSignatureEnvelopeForCaller(envelope, { authenticatedUid, a
   if(officeOwned&&!confidentialityAllowed)return {allowed:false,reason:"office_confidentiality_denied"};
   const participantEmails = new Set([...recipients.map(r=>emailOf(r?.email)),...signers.map(r=>emailOf(r?.email)),...(Array.isArray(envelope.participantEmails)?envelope.participantEmails:[]).map(emailOf)].filter(Boolean));
   if (!officeOwned&&(isAdmin === true || (actor && (actor === owner || actor === sender)) || ownerEmails.some(email=>emails.has(email)))) return { allowed: true, view: { ...envelope }, scope: "full" };
-  const matchingRecipient = recipients.find(r=>emails.has(emailOf(r?.email)));
-  if (!(actor && participants.has(actor)) && !matchingRecipient && ![...participantEmails].some(email=>emails.has(email))) return { allowed: false, reason: "not_a_participant" };
+  const matchingRecipient = officeOwned?null:recipients.find(r=>emails.has(emailOf(r?.email)));
+  const emailParticipantAllowed=!officeOwned&&[...participantEmails].some(email=>emails.has(email));
+  if (!(actor && participants.has(actor)) && !matchingRecipient && !emailParticipantAllowed) return { allowed: false, reason: "not_a_participant" };
   const order = recipients.map(r => uidOf(r?.uid)).filter(Boolean);
   const actorIndex = actor ? order.indexOf(actor) : Math.max(0,recipients.findIndex(r=>emails.has(emailOf(r?.email))));
   const signed = signedUidSet(envelope), earlierSigned = new Set();
