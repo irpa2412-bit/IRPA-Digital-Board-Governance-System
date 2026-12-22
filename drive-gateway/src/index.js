@@ -2361,8 +2361,8 @@ async function addSignerDryRunRoute(request, env) {
   if (!/^[A-Za-z0-9_-]{6,150}$/.test(envelopeId)) return json({ok:false,error:"Invalid envelopeId.",writesPerformed:false},400,cors);
   const token = await getFirestoreAdminAccessToken(env);
   const uid = String(claims.user_id || "");
-  const email = String(claims.email || "").trim().toLowerCase();
-  const admin = email === "irpa2412@gmail.com" || Boolean((await getFirestoreDocument(env,"adminProfiles/"+uid,token))?.fields?.active?.booleanValue === true);
+  const adminProfile = await getFirestoreDocument(env,"adminProfiles/"+uid,token);
+  const admin = Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
   const record = await getFirestoreDocument(env,"signatureEnvelopes/"+envelopeId,token);
   if (!record?.fields) return json({ok:false,error:"Envelope not found or not accessible.",writesPerformed:false},404,cors);
   const envelope = firestoreDocumentToPlain(record) || {};
@@ -2686,7 +2686,7 @@ async function registerControlledDocumentRecord(request, env) {
   const {memberRecord,employeeRecord} = await getInstitutionalProfileForUser(env,claims);
   const adminToken = await getFirestoreAdminAccessToken(env);
   const adminRecord = await getFirestoreDocument(env,"adminProfiles/"+claims.user_id,adminToken);
-  const isAdmin = String(claims.email||"").toLowerCase()==="irpa2412@gmail.com" || adminRecord?.fields?.active?.booleanValue===true;
+  const isAdmin = adminRecord?.fields?.active?.booleanValue===true && adminRecord?.fields?.role?.stringValue==="Administrator";
   if (!memberRecord && !employeeRecord && !isAdmin) return json({ok:false,error:"An active IRPA member, employee or administrator profile is required."},403,corsHeaders(request));
   const data = await request.json();
   const documentId = cleanId(data.documentId||"");
@@ -3269,8 +3269,7 @@ async function downloadSignatureFile(request, env) {
   const recordDriveId = String(documentFields.driveFileId?.stringValue || documentFields.fileId?.stringValue || "");
   const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + claims.user_id, firestoreAdminToken);
   const isAdministrator = (Boolean(adminProfile?.fields?.active?.booleanValue)
-    && String(adminProfile?.fields?.role?.stringValue || "") === "Administrator")
-    || String(claims.email || "").trim().toLowerCase() === "irpa2412@gmail.com";
+    && String(adminProfile?.fields?.role?.stringValue || "") === "Administrator");
   const actor = String(claims.user_id || "");
   const owner = String(envelopeFields.ownerUid?.stringValue || "");
   const sender = String(envelopeFields.senderUid?.stringValue || "");
@@ -4070,7 +4069,7 @@ async function sendSignatureInvitation(request, env) {
   const subject = validateMailHeader("IRPA Digital Board Governance — Signature Invitation", "Subject");
   const appUrl = String(env.IRPA_APP_URL || "https://irpa-digital-board-governance.web.app").replace(/\/$/,"");
   const link = `${appUrl}/?signEnvelope=${encodeURIComponent(envelopeId)}`;
-  const text = `Dear ${name || "IRPA Signer"},\n\nYou have been invited to participate in a document-signing workflow in the IRPA Digital Board Governance System.\n\nAssigned action: ${role}\n\nOpen the secure signing invitation:\n${link}\n\nRegards,\nIRPA Administration\ninfo@irpa.or.tz`;
+  const text = `Dear ${name || "IRPA Signer"},\n\nYou have been invited to participate in a document-signing workflow in the IRPA Digital Board Governance System.\n\nAssigned action: ${role}\n\nOpen the secure signing invitation:\n${link}\n\nRegards,\nIRPA Administration\`;
   const htmlBody = `<!doctype html><html><body style="font-family:Arial,sans-serif;line-height:1.6;color:#1f2937"><h2>IRPA Digital Board Governance</h2><p>Dear ${escapeMailHtml(name || "IRPA Signer")},</p><p>You have been invited to participate in a document-signing workflow.</p><p><strong>Assigned action:</strong> ${escapeMailHtml(role)}</p><p><a href="${escapeMailHtml(link)}">Open Secure Signing Invitation</a></p><p>Regards,<br>IRPA Administration</p></body></html>`;
   const queuedAt = new Date().toISOString();
   await updateFirestoreDocument(env, `signatureEnvelopes/${envelopeId}`, await getFirestoreAdminAccessToken(env), {
