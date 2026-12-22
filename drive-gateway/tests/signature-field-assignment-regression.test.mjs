@@ -82,13 +82,17 @@ test("No submission without completion: every assigned field is retained for fin
     {fieldId:"TEXT-1",type:"Text",signerId:"S1",required:true,page:2,x:0.1,y:0.2,width:0.4,height:0.1},
     {fieldId:"CHECK-1",type:"Checkbox",signerId:"S1",required:true,page:3,x:0.1,y:0.2,width:0.1,height:0.1},
     {fieldId:"DATE-1",type:"Date",signerId:"S1",required:true,page:3,x:0.2,y:0.2,width:0.3,height:0.1},
-    {fieldId:"OPTIONAL-1",type:"Remarks",signerId:"S1",required:false,page:4,x:0.1,y:0.1,width:0.4,height:0.1}
+    {fieldId:"OPTIONAL-1",type:"Remarks",signerId:"S1",required:false,page:4,x:0.1,y:0.1,width:0.4,height:0.1},
+    {fieldId:"NUMBER-1",type:"Number",signerId:"S1",required:true,page:4,x:0.1,y:0.2,width:0.2,height:0.1},
+    {fieldId:"COMMENT-1",type:"Comment",signerId:"S1",required:true,page:4,x:0.1,y:0.3,width:0.4,height:0.1},
+    {fieldId:"NAME-1",type:"Name",signerId:"S1",required:true,page:4,x:0.1,y:0.4,width:0.4,height:0.1},
+    {fieldId:"TITLE-1",type:"Title",signerId:"S1",required:true,page:4,x:0.1,y:0.5,width:0.4,height:0.1}
   ],[signer]);
   const applications=fields.filter(field=>["SIGN-1","INIT-1"].includes(field.fieldId)).map(field=>({
     fieldId:field.fieldId,confirmed:true,page:field.page,x:field.x,y:field.y,width:field.width,height:field.height,
     coordinateSpace:field.coordinateSpace,value:specimen
   }));
-  const values={"TEXT-1":"Completed text","CHECK-1":"true","DATE-1":"2026-12-22T14:00:00.000Z","OPTIONAL-1":"Optional note"};
+  const values={"TEXT-1":"Completed text","CHECK-1":"true","DATE-1":"2026-12-22T14:00:00.000Z","OPTIONAL-1":"Optional note","NUMBER-1":"42","COMMENT-1":"Reviewed","NAME-1":"Amina Example","TITLE-1":"Programme Officer"};
   const completed=validateFieldValues(fields,signer,values,{type:"drawn",value:specimen},applications);
   assert.deepEqual(completed,{
     "SIGN-1":specimen,"INIT-1":specimen,"TEXT-1":"Completed text","CHECK-1":"true",
