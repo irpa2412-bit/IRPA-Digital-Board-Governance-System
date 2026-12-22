@@ -10,6 +10,7 @@ function harness(overrides={}){
   const deps={
     authenticateFirebaseRequest:async()=>({user_id:"fixture-auth-principal",email:"fixture@example.invalid"}),
     readAccessAuthoritySession:async()=>({authorityRole:"Employee"}),
+    getDriveFolderDepth:async()=>2,
     resolveAccessProfile:async()=>({active:true,profileId:PROFILE_ID,recordId:"register-profile-fixture",sourceCollection:"employees",displayName:"Fixture Profile",readableConfidentialityLevels:["L1","L2"],designatedL3:false,identityReads:3}),
     withProfileFolderLock:async(_env,key,work)=>{
       const prior=provisionLocks.get(key)||Promise.resolve();
@@ -41,7 +42,7 @@ function harness(overrides={}){
     corsHeaders:()=>({"content-type":"application/json"}),
     ...overrides
   };
-  const env={PROFILE_ARCHIVE_V2_ENABLED:"true",PROFILE_ARCHIVE_ROOT_ID:ROOT_ID};
+  const env={PROFILE_ARCHIVE_V2_ENABLED:"true",PROFILE_ARCHIVE_ROOT_ID:ROOT_ID,DRIVE_MAX_FOLDER_DEPTH:"100"};
   const route=createProfileArchiveRouter(deps);
   const call=async(path,body={},method="POST")=>{const response=await route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"fixture-session-id-00000001"},body:method==="GET"?undefined:JSON.stringify(body)}),env);return {status:response.status,data:await response.json()};};
   return {call,env,deps,mappings,folders,audits,readAudits,creates,restores,queries};
