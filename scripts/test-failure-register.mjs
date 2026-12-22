@@ -181,13 +181,6 @@ function portal(f) {
   if (/communication|media|social|meta.oauth/.test(s)) return "Communications";
   return "Gateway / Shared";
 }
-function classify(f, base) {
-  const same = base?.failures?.some(x => norm(x.test) === norm(f.test));
-  if (stale(f)) return { causeClass: "STALE", firstSeenOnMain: same ? "yes" : base?.status === 0 ? "no" : "unknown", evidenceClass: "Obsolete or retired staging expectation identified in failure output." };
-  if (!base || base.status === null) return { causeClass: "UNKNOWN", firstSeenOnMain: "unknown", evidenceClass: "Base-SHA comparison unavailable." };
-  if (same) return { causeClass: "DEFECT", firstSeenOnMain: "yes", evidenceClass: "Same test also fails on the PR base SHA." };
-  return { causeClass: "PR", firstSeenOnMain: "no", evidenceClass: "Same test failure did not reproduce on the PR base SHA." };
-}
 const cell = x => String(x ?? "—").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").slice(0, 450) || "—";
 
 async function main() {
