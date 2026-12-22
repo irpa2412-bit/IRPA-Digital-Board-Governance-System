@@ -151,6 +151,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   if (await expandIssue.count()) await expandIssue.click();
   await expect(page.getByRole("button", { name: "Collapse Issue an IRPA Document" })).toBeVisible();
   await expect(documentTypeSelect).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Issue an IRPA Document" })).toBeVisible();
   await documentTypeSelect.click();
   const fieldGate = page.locator("[data-irpa-field-gate]");
   await expect(fieldGate).toBeVisible({ timeout: 15000 });
