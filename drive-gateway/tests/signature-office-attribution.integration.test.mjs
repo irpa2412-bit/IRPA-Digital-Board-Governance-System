@@ -38,7 +38,7 @@ test("draft ownership uses the verified appointment profile while preserving the
  assert.match(draftRoute,/ownerName:officeAttribution\.ownerName/);
  assert.match(draftRoute,/ownerTitle:officeAttribution\.ownerTitle/);
  assert.match(gateway,/profileDriveFolders\//);
- assert.match(gateway,/officeProfileMappingKey/);
+ assert.match(gateway,/resolveOfficeProfileId/);
 });
 
 test("My Documents is profile-scoped for office-owned copies and retains separate signer-copy access",()=>{
