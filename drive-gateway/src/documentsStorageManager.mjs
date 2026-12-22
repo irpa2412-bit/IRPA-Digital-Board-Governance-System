@@ -305,7 +305,9 @@ export function createDocumentsStorageManagerRouter(deps){
       }
       const current=await deps.getDocument(env,identity,row.documentId,claims);
       if(!current||clean(current.ownerUid)!==clean(identity.uid)){
-        results.push({documentId:row.documentId,fileId:row.fileId,deleted:false,driveDeleted:true,metadataTombstoned:false,reconciliationRequired:true,reason:"Drive deletion was confirmed, but owner metadata could not be safely reloaded; the request audit remains for reconciliation."});
+        const reason="Drive deletion was confirmed, but owner metadata could not be safely reloaded; the request audit remains for reconciliation.";
+        const auditRecorded=await recordDeleteFailure(env,claims,row,reason,{driveDeleteAttempted:true,driveDeleteStatus:driveResult.status,reconciliationRequired:true});
+        results.push({documentId:row.documentId,fileId:row.fileId,deleted:false,driveDeleted:true,metadataTombstoned:false,reconciliationRequired:true,failureAuditRecorded:auditRecorded,reason});
         break;
       }
       const deletedIds=[...new Set([...(Array.isArray(current.storageDeletedFileIds)?current.storageDeletedFileIds:[]),row.fileId])];
@@ -324,7 +326,10 @@ export function createDocumentsStorageManagerRouter(deps){
           authorization:row.authorization||null
         });
       }catch(error){
-        results.push({documentId:row.documentId,fileId:row.fileId,deleted:false,driveDeleted:true,metadataTombstoned:false,reconciliationRequired:true,reason:"Drive permanently deleted the file, but the final metadata/audit commit failed. The request audit remains; reconciliation is required."});
+        const reason="Drive permanently deleted the file, but the final metadata/audit commit failed. The request audit remains; reconciliation is required.";
+        let reconciliationAuditRecorded=false;
+        try{await deps.commitDocumentAndAudit(env,claims,row.documentId,{},"STORAGE_DELETE_RECONCILIATION_REQUIRED",{fileId:row.fileId,driveAbsenceConfirmed:true,driveDeleteHttpStatus:driveResult.status,reason});reconciliationAuditRecorded=true;}catch{}
+        results.push({documentId:row.documentId,fileId:row.fileId,deleted:false,driveDeleted:true,metadataTombstoned:false,reconciliationRequired:true,reconciliationAuditRecorded,reason});
         break;
       }
       results.push({documentId:row.documentId,fileId:row.fileId,deleted:true,sizeFreed:row.size,driveDeleteHttpStatus:driveResult.status,driveAbsenceConfirmed:true,metadataTombstoned:true});

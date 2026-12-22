@@ -89,8 +89,9 @@ const env={DOCUMENTS_STORAGE_MANAGER_ENABLED:"true"};
 const request=async(path,body)=>router(new Request("https://gateway.example"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}),env,{pathname:path,method:"POST",claims:{user_id:ownerUid,email:"owner@example.invalid"},identity:{uid:ownerUid}});
 test("Firestore emulator: permanent Drive confirmation precedes metadata tombstone and immutable audit", {skip:!host},async()=>{
  const seed={documentId,ownerUid,recordOrigin:"TRIAL",environment:"TRIAL",title:"Trial storage manager fixture",reference:"TRIAL-STORAGE-1",documentType:"Administrative",archiveCategory:"Administrative Documents",status:"WORKING",documentDate:"2026-12-01",fileId,fileName:metadata.name,contentType:"application/pdf",fileSize:256,sha256:"c".repeat(64)};
- const seedResponse=await fetch(base+"/"+documentPath,{method:"PATCH",headers:{"content-type":"application/json","authorization":"Bearer emulator-only"},body:JSON.stringify({fields:Object.fromEntries(Object.entries(seed).map(([k,v])=>[k,encode(v)]))})});
- assert.equal(seedResponse.ok,true);
+ const seedResponse=await fetch(base+"/documents?documentId="+encodeURIComponent(documentId),{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer emulator-only"},body:JSON.stringify({fields:Object.fromEntries(Object.entries(seed).map(([k,v])=>[k,encode(v)]))})});
+ const seedBody=await seedResponse.text();
+ assert.equal(seedResponse.ok,true,"Firestore emulator seed failed: HTTP "+seedResponse.status+" "+seedBody);
  const result=await request("/api/document-lifecycle/storage/delete",{items:[{documentId,fileId}],reason:"Remove isolated TRIAL fixture",confirmation:"DELETE PERMANENTLY"});
  assert.equal(result.status,200);
  assert.equal(result.body.deletedCount,1);
