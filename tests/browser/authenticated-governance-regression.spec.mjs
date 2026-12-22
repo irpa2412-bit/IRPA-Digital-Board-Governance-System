@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
 import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
 
@@ -336,38 +337,39 @@ for (const viewport of [
 
 // Every route rendered by the application shell is inspected at three viewport sizes.
 // This is a read-only UI regression: the fixture blocks external traffic and creates no records.
-const APP_PORTALS = [
-  "Dashboard",
-  "IT Operations",
-  "Board Members Registration",
-  "Invitations",
-  "Members & Personnel",
-  "Meetings",
-  "Meeting Room",
-  "Participants",
-  "Resolutions",
-  "Voting",
-  "Authorization & Approvals",
-  "Documents",
-  "Signature Platform",
-  "Induction and Orientation",
-  "Induction Applications",
-  "Downloads",
-  "Finance Portfolio",
-  "Procurement",
-  "External Auditor Portal",
-  "Auditors & Special Invitees",
-  "Settings",
-  "Add Administrator",
-  "Employee Payments",
-  "Actions",
-  "Decisions",
-  "Reports",
-  "Risk Register",
-  "Audit Trail",
-  "Grant Intelligence & Funding Opportunities",
-  "Research, Statistics and Knowledge"
-];
+function readRegisteredPortalModules() {
+  const appSource = readFileSync(new URL("../../src/App.jsx", import.meta.url), "utf8");
+  const navStart = appSource.indexOf("const NAV={");
+  const navEnd = appSource.indexOf("};const PORTAL_CHILDREN=", navStart);
+  const groupsStart = appSource.indexOf("const PORTAL_ROLLER_GROUPS=");
+  const groupsEnd = appSource.indexOf(";\nfunction sortNavigationItems", groupsStart);
+  if (navStart < 0 || navEnd <= navStart || groupsStart < 0 || groupsEnd <= groupsStart) {
+    throw new Error("The application portal registry could not be resolved for browser coverage.");
+  }
+
+  // NAV is a literal object whose values are the app's top-level modules. The
+  // portal roller registry supplies nested routes used by the same module model.
+  const navModules = [...appSource.slice(navStart, navEnd).matchAll(/"([^"\\]+)"/g)]
+    .map(match => match[1]);
+  const groupsSource = appSource.slice(
+    groupsStart + "const PORTAL_ROLLER_GROUPS=".length,
+    groupsEnd
+  );
+  const groups = JSON.parse(groupsSource);
+  if (!Array.isArray(groups) || groups.some(group =>
+    !Array.isArray(group) || typeof group[0] !== "string" || !Array.isArray(group[1])
+  )) {
+    throw new Error("The application portal roller registry has an unsupported shape.");
+  }
+  const nestedModules = groups.flatMap(([parent, children]) => [parent, ...children]);
+  const modules = [...new Set([...navModules, ...nestedModules])].filter(Boolean);
+  if (!modules.includes("Dashboard") || modules.length < 20) {
+    throw new Error("The application portal registry returned an incomplete route set.");
+  }
+  return modules;
+}
+
+const APP_PORTALS = readRegisteredPortalModules();
 
 async function assertSharedReadability(page, module, width) {
   const title = page.locator(".topbar h2");
