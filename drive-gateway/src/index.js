@@ -2118,7 +2118,7 @@ async function resolveSignatureOfficeContext(request,env,claims,adminToken){
   const session=await readAccessAuthoritySession(env,uid,sessionId);
   if(!session?.authorityRole)throw Object.assign(new Error("Select a verified access authority before using office-owned signing."),{status:403,code:"ACCESS_AUTHORITY_REQUIRED"});
   const verification=await verifyGatewaySigningAuthority(env,{
-    uid,email:claims?.email||"",token:claims?.token||"",firebaseClaims:claims?.firebaseClaims||{}
+    uid,email:claims?.email||"",token:claims?.token||"",emailVerified:claims?.emailVerified===true||claims?.firebaseClaims?.emailVerified===true,firebaseClaims:claims?.firebaseClaims||{}
   },session.authorityRole);
   const sourceCollection=String(verification.authoritySourceCollection||"");
   const sourceRecordId=String(verification.authoritySourceRecordId||"");
