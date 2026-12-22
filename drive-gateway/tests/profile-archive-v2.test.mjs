@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createProfileArchiveRouter,buildProfileArchiveMigrationDryRun,classifyProfileArchiveMigrationItem,buildProfileFolderName} from "../src/profileArchiveRouter.mjs";
+import {createProfileArchiveRouter,buildProfileArchiveMigrationDryRun,classifyProfileArchiveMigrationItem,buildProfileFolderName,generatePermanentProfileDocumentId,buildJarBreakBatches,assertSameProfileBucket,assertJarRemovalSafe,listAllJarChildrenFullyPaged,guardedRemoveEmptyJar,executeApprovedJarBreakBatch} from "../src/profileArchiveRouter.mjs";
 
 const PROFILE_ID="PROFILE_0000000000001";
 const ROOT_ID="archive-root-fixture";
@@ -191,4 +191,96 @@ test("migration list records exact metadata fields and preserves register entrie
 
 test("profile folder name is derived from opaque profile key, not personal identity fields",()=>{
  assert.equal(buildProfileFolderName(PROFILE_ID),"Profile-"+PROFILE_ID);
+});
+
+test("permanent profile document IDs are unique and opaque",()=>{
+ const first=generatePermanentProfileDocumentId(length=>Uint8Array.from({length},(_,i)=>i));
+ const second=generatePermanentProfileDocumentId(length=>Uint8Array.from({length},(_,i)=>i+1));
+ assert.match(first,/^IRPA-DOC-[A-F0-9]{32}$/);
+ assert.notEqual(first,second);
+ assert.doesNotMatch(first,/fixture-auth-principal|fixture@example\.invalid|Fixture Profile/);
+});
+
+test("jar break batches are ordered deepest-first, paged in small groups, and expose collision/shared/trash/signed data",()=>{
+ const batches=buildJarBreakBatches([
+  {id:"shallow",profileId:PROFILE_ID,bucketFolderId:"bucket",parentFolderId:"bucket",folderDepth:2,children:[{id:"a",name:"a"}]},
+  {id:"deep",profileId:PROFILE_ID,bucketFolderId:"bucket",parentFolderId:"jar-parent",folderDepth:4,
+   children:[{id:"b",name:"same",shared:true,trashed:true,signed:true,sha256:"h"},{id:"c",name:"other",authorised:true}],
+   destinationChildren:[{id:"existing",name:"same"}]}
+ ],{pageSize:1});
+ assert.equal(batches[0].jarFolderId,"deep");
+ assert.equal(batches[0].itemCount,1);
+ assert.equal(batches[0].collisions,1);
+ assert.equal(batches[0].sharedItems,1);
+ assert.equal(batches[0].trashedItems,1);
+ assert.equal(batches[0].signedItems,1);
+ assert.equal(batches[0].gateText,"WAITING FOR HUMAN: approve jar-breaking batch");
+ assert.equal(batches[0].items[0].action,"HOLD_COLLISION_NO_OVERWRITE");
+ assert.equal(batches[2].jarFolderId,"shallow");
+});
+
+test("no file or folder may be lifted into another profile bucket",()=>{
+ assert.throws(()=>assertSameProfileBucket(
+  {id:"jar-a",profileId:PROFILE_ID,bucketFolderId:"bucket-a"},
+  {id:"bucket-b",profileId:"PROFILE_0000000000002",bucketFolderId:"bucket-b"}
+ ),{code:"CROSS_PROFILE_MOVE_BLOCKED"});
+ assert.equal(assertSameProfileBucket(
+  {id:"jar-a",profileId:PROFILE_ID,bucketFolderId:"bucket-a"},
+  {id:"bucket-a",profileId:PROFILE_ID,bucketFolderId:"bucket-a"}
+ ),true);
+});
+
+test("jar removal requires a fully paged listing including shared and trashed items and no children",()=>{
+ assert.throws(()=>assertJarRemovalSafe({profileId:PROFILE_ID,bucketFolderId:"bucket",jarFolderId:"jar",parentFolderId:"bucket",listingComplete:false,includeSharedItems:true,includeTrashedItems:true,items:[]}),{code:"JAR_EMPTY_PROOF_INCOMPLETE"});
+ assert.throws(()=>assertJarRemovalSafe({profileId:PROFILE_ID,bucketFolderId:"bucket",jarFolderId:"jar",parentFolderId:"bucket",listingComplete:true,includeSharedItems:true,includeTrashedItems:true,items:[{id:"left-behind"}]}),{code:"JAR_NOT_EMPTY"});
+ assert.throws(()=>assertJarRemovalSafe({profileId:PROFILE_ID,bucketFolderId:"bucket",jarFolderId:"jar",parentFolderId:"bucket",listingComplete:true,includeSharedItems:false,includeTrashedItems:true,items:[]}),{code:"JAR_EMPTY_PROOF_INCOMPLETE"});
+ assert.equal(assertJarRemovalSafe({profileId:PROFILE_ID,bucketFolderId:"bucket",jarFolderId:"jar",parentFolderId:"bucket",listingComplete:true,includeSharedItems:true,includeTrashedItems:true,items:[]}),true);
+});
+
+test("fully paged jar listing explicitly includes shared and trashed items",async()=>{
+ const seen=[];let count=0;
+ const items=await listAllJarChildrenFullyPaged({listDriveFolderChildrenFullyPaged:async(_env,_id,options)=>{
+  seen.push(options);count++;
+  return count===1?{items:[{id:"one"}],nextPageToken:"next",complete:true}:{items:[{id:"two",shared:true,trashed:true}],nextPageToken:null,complete:true};
+ }},"env","jar");
+ assert.deepEqual(items.map(item=>item.id),["one","two"]);
+ assert.equal(seen.length,2);
+ assert.ok(seen.every(item=>item.includeSharedItems===true&&item.includeTrashedItems===true&&item.includeItemsFromAllDrives===true));
+});
+
+test("guarded removal refuses a non-empty folder and never calls Drive removal",async()=>{
+ let removed=0;
+ await assert.rejects(()=>guardedRemoveEmptyJar({
+  deps:{
+   listDriveFolderChildrenFullyPaged:async()=>({items:[{id:"child"}],complete:true,nextPageToken:null}),
+   removeDriveFolder:async()=>{removed++;}
+  },env:"env",profileId:PROFILE_ID,bucketFolderId:"bucket",jarFolderId:"jar",parentFolderId:"bucket"
+ }),{code:"JAR_NOT_EMPTY"});
+ assert.equal(removed,0);
+});
+
+test("approved jar break lifts children without changing IDs links hashes or record links, then removes only the empty jar",async()=>{
+ const identity={id:"file-1",driveLink:"https://drive.google.test/file-1",recordLink:"firestore://documents/record-1",sha256:"a".repeat(64)};
+ let parentItems=[{id:"file-1"}],removed=0,moved=0,audited=0;
+ const deps={
+  getDriveFolderProfileContext:async()=>({profileId:PROFILE_ID,bucketFolderId:"bucket"}),
+  getDriveItemLinkAndHash:async()=>({...identity}),
+  moveDriveItemWithinProfile:async(_env,input)=>{assert.equal(input.fileId,"file-1");assert.equal(input.toFolderId,"bucket");moved++;parentItems=[];},
+  listDriveFolderChildrenFullyPaged:async()=>({items:parentItems,complete:true,nextPageToken:null}),
+  removeDriveFolder:async(_env,id)=>{assert.equal(id,"jar");removed++;},
+  writeProfileArchiveAudit:async()=>{audited++;}
+ };
+ const batch={batchId:"JAR-jar-001",profileId:PROFILE_ID,bucketFolderId:"bucket",jarFolderId:"jar",parentFolderId:"bucket",items:[{driveFileId:"file-1",recordLink:identity.recordLink,sha256:identity.sha256,nameCollision:false}]};
+ await assert.rejects(()=>executeApprovedJarBreakBatch({deps,env:"env",principal:{profileId:PROFILE_ID,bucketFolderId:"bucket"},batch,gate:null}),{code:"JAR_BREAK_OWNER_GATE_REQUIRED"});
+ assert.equal(moved,0);
+ const result=await executeApprovedJarBreakBatch({deps,env:"env",principal:{profileId:PROFILE_ID,bucketFolderId:"bucket"},batch,gate:{id:"owner-gate-1",status:"APPROVED",gateType:"JAR_BREAK_BATCH",batchId:batch.batchId,profileId:PROFILE_ID}});
+ assert.equal(result.jarRemoved,true);assert.equal(moved,1);assert.equal(removed,1);assert.equal(audited,1);
+});
+
+test("jar lift collision holds the item and never overwrites, renames, copies or removes its jar",async()=>{
+ let moved=0,removed=0;
+ const deps={getDriveFolderProfileContext:async()=>({profileId:PROFILE_ID,bucketFolderId:"bucket"}),getDriveItemLinkAndHash:async()=>({id:"same",recordLink:"record",sha256:"h",driveLink:"drive"}),moveDriveItemWithinProfile:async()=>{moved++;},listDriveFolderChildrenFullyPaged:async()=>({items:[{id:"same"}],complete:true,nextPageToken:null}),removeDriveFolder:async()=>{removed++;}};
+ const batch={batchId:"JAR-jar-001",profileId:PROFILE_ID,bucketFolderId:"bucket",jarFolderId:"jar",parentFolderId:"bucket",items:[{driveFileId:"same",recordLink:"record",sha256:"h",nameCollision:true}]};
+ await assert.rejects(()=>executeApprovedJarBreakBatch({deps,env:"env",principal:{profileId:PROFILE_ID,bucketFolderId:"bucket"},batch,gate:{id:"g",status:"APPROVED",gateType:"JAR_BREAK_BATCH",batchId:batch.batchId,profileId:PROFILE_ID}}),{code:"JAR_LIFT_NAME_COLLISION"});
+ assert.equal(moved,0);assert.equal(removed,0);
 });
