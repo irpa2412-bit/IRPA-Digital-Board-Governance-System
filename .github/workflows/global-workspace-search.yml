@@ -80,15 +80,28 @@ jobs:
           else
             base_sha="${{ github.event.pull_request.base.sha || github.event.before }}"
             head_sha="${{ github.event.pull_request.head.sha || github.sha }}"
-            # Checkout is shallow; fetch the exact base commit and compare the
-            # two trees directly. On any comparison error, fail closed and run
-            # the audit rather than incorrectly treating the tree as clean.
+            # Fetch the exact base. Compare dependency-bearing manifest fields,
+            # not scripts/name/metadata, and fail closed if either read fails.
             git fetch --no-tags --depth=1 origin "${base_sha}"
-            if git diff --quiet "${base_sha}" "${head_sha}" -- package.json package-lock.json; then
-              echo "changed=false" >> "$GITHUB_OUTPUT"
-            else
-              echo "changed=true" >> "$GITHUB_OUTPUT"
-            fi
+            node - "$base_sha" "$head_sha" <<'NODE'
+            const fs = require("node:fs");
+            const { execFileSync, spawnSync } = require("node:child_process");
+            const [base, head] = process.argv.slice(2);
+            const readManifest = sha => JSON.parse(execFileSync("git", ["show", sha + ":package.json"], { encoding: "utf8" }));
+            const before = readManifest(base);
+            const after = readManifest(head);
+            const dependencyFields = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "overrides", "resolutions"];
+            const manifestChanged = dependencyFields.some(key =>
+              JSON.stringify(before[key] ?? {}) !== JSON.stringify(after[key] ?? {})
+            );
+            const lockDiff = spawnSync("git", ["diff", "--quiet", base, head, "--", "package-lock.json"], { stdio: "ignore" });
+            if (lockDiff.error || ![0, 1].includes(lockDiff.status)) {
+              throw new Error("ROOT_LOCKFILE_DIFF_FAILED_CLOSED");
+            }
+            const changed = manifestChanged || lockDiff.status === 1;
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "changed=" + String(changed) + "\n");
+            console.log(JSON.stringify({ dependencyManifestChanged: manifestChanged, lockfileChanged: lockDiff.status === 1, auditRequired: changed }));
+            NODE
           fi
       - name: Run all tests and production build; report every failure
         shell: bash
