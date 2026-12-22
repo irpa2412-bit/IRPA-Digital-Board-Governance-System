@@ -144,7 +144,7 @@ export function assertSameProfileBucket(source, destination) {
   if (!profileId || !bucketId || profileId !== clean(destination?.profileId) || bucketId !== clean(destination?.bucketFolderId)) {
     fail(403, "CROSS_PROFILE_MOVE_BLOCKED", "A file or folder may move only within its own profile bucket.");
   }
-  if (clean(source?.id) === bucketId || clean(destination?.id) === bucketId) {
+  if (clean(source?.id) === bucketId) {
     fail(409, "PROFILE_BUCKET_ROOT_MOVE_BLOCKED", "The profile bucket itself cannot be moved or removed by jar breaking.");
   }
   return true;
@@ -270,6 +270,11 @@ export async function executeApprovedJarBreakBatch({deps,env,principal,batch,gat
       clean(batch.bucketFolderId) !== clean(principal.bucketFolderId)) {
     fail(403,"CROSS_PROFILE_MOVE_BLOCKED","The jar-breaking batch does not belong to the active profile bucket.");
   }
+  const destinationContext = await deps.getDriveFolderProfileContext(env,batch.parentFolderId);
+  assertSameProfileBucket(
+    {id:batch.jarFolderId,profileId:batch.profileId,bucketFolderId:batch.bucketFolderId},
+    {id:batch.parentFolderId,profileId:destinationContext?.profileId,bucketFolderId:destinationContext?.bucketFolderId}
+  );
   for (const item of batch.items || []) {
     if (item.nameCollision) fail(409,"JAR_LIFT_NAME_COLLISION","A same-name item exists in the destination. The item is held; nothing is overwritten or renamed.");
     const before = await deps.getDriveItemLinkAndHash(env,item.driveFileId);
