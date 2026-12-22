@@ -103,7 +103,7 @@ export async function resolveActivatedIdentity({
         const jitterFactor = 0.5 + Math.max(0, Math.min(1, Number(random()) || 0));
         const remainingWaitMs = IDENTITY_PROFILE_RETRY_MAX_TOTAL_WAIT_MS - totalWaitMs;
         if (remainingWaitMs <= 0) throw redactedIdentityError(error);
-        const delay = Math.min(remainingWaitMs, Math.round(exponentialDelay * jitterFactor));
+        const delay = Math.min(remainingWaitMs, IDENTITY_PROFILE_RETRY_MAX_DELAY_MS, Math.round(exponentialDelay * jitterFactor));
         if (delay <= 0) throw redactedIdentityError(error);
         totalWaitMs += delay;
         await sleep(delay);

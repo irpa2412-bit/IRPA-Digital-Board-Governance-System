@@ -215,7 +215,8 @@ test("identity profile lookup stops after bounded capacity retries and does not 
     env:{FIREBASE_PROJECT_ID:"identity-capacity-retry-exhausted"},
     claims:{user_id:"u1"},
     ...deps,
-    sleep:async delay=>delays.push(delay)
+    sleep:async delay=>delays.push(delay),
+    random:()=>0.5
   };
   await assert.rejects(resolveActivatedIdentity(input),/RESOURCE_EXHAUSTED/);
   assert.equal(attempts,3);
