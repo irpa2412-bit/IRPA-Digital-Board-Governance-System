@@ -62,7 +62,8 @@
     "test:authorization-approvals-pane-sizing": "node --test tests/authorization-approvals-pane-sizing.test.mjs",
     "test:organizational-authorisation": "node --test tests/approval-portal-visibility.test.mjs tests/organizational-application-registry.test.mjs",
     "test:security-violation-baseline": "node --test tests/security-violation-baseline.test.mjs",
-    "test:document-governance-authority": "node --test drive-gateway/tests/document-governance.test.mjs drive-gateway/tests/document-governance-routes.test.mjs drive-gateway/tests/document-lifecycle-router.test.mjs tests/irpa-document-types.test.mjs"
+    "test:document-governance-authority": "node --test drive-gateway/tests/document-governance.test.mjs drive-gateway/tests/document-governance-routes.test.mjs drive-gateway/tests/document-lifecycle-router.test.mjs tests/irpa-document-types.test.mjs",
+    "trial-cleanup-inventory": "node scripts/build-trial-cleanup-inventory.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
