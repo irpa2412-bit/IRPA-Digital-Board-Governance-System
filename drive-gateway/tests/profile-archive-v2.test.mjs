@@ -123,9 +123,9 @@ test("UID, email and personal display name are refused as profile folder keys",a
 
 test("profile search is Firestore metadata-only, owner-scoped and hides L3 titles from non-designated viewers",async()=>{
  const rows=[
-  {id:"doc-l1",profileId:PROFILE_ID,driveFolderId:"drive-p",title:"Visible L1",referenceNumber:"REF-1",documentType:"INVOICE",status:"completed",confidentialityLevel:"L1",recordOrigin:"TRIAL"},
-  {id:"doc-l2",profileId:PROFILE_ID,driveFolderId:"drive-p",title:"Visible L2",referenceNumber:"REF-2",documentType:"INVOICE",status:"signed",confidentialityLevel:"L2",recordOrigin:"ACTUAL"},
-  {id:"secret-l3",profileId:PROFILE_ID,driveFolderId:"drive-p",title:"SECRET L3 TITLE",confidentialityLevel:"L3"},
+  {id:"doc-l1",profileId:PROFILE_ID,bucketFolderId:"drive-p",title:"Visible L1",referenceNumber:"REF-1",documentType:"INVOICE",status:"completed",confidentialityLevel:"L1",recordOrigin:"TRIAL"},
+  {id:"doc-l2",profileId:PROFILE_ID,bucketFolderId:"drive-p",title:"Visible L2",referenceNumber:"REF-2",documentType:"INVOICE",status:"signed",confidentialityLevel:"L2",recordOrigin:"ACTUAL"},
+  {id:"secret-l3",profileId:PROFILE_ID,bucketFolderId:"drive-p",title:"SECRET L3 TITLE",confidentialityLevel:"L3"},
   {id:"other-profile",profileId:"OTHER_PROFILE_000000001",driveFolderId:"other",title:"Foreign Title",confidentialityLevel:"L1"}
  ];
  const h=harness({
@@ -144,7 +144,7 @@ test("profile search is Firestore metadata-only, owner-scoped and hides L3 title
 });
 
 test("profile search requests exactly 20 plus one look-ahead row and reports bounded read cost",async()=>{
- const items=Array.from({length:21},(_,i)=>({id:"doc-"+i,profileId:PROFILE_ID,driveFolderId:"drive-p",title:"Document "+i,confidentialityLevel:"L1",recordOrigin:"TRIAL"}));
+ const items=Array.from({length:21},(_,i)=>({id:"doc-"+i,profileId:PROFILE_ID,bucketFolderId:"drive-p",title:"Document "+i,confidentialityLevel:"L1",recordOrigin:"TRIAL"}));
  const h=harness({
   getProfileFolderMapping:async()=>({profileId:PROFILE_ID,driveFolderId:"drive-p"}),
   queryProfileDocumentMetadata:async(_env,query)=>({items,readCount:21,nextCursor:"cursor-20"})
@@ -160,7 +160,7 @@ test("profile search requests exactly 20 plus one look-ahead row and reports bou
 });
 
 test("L3 records are returned and read-logged only for a designated viewer",async()=>{
- const rows=[{id:"restricted",profileId:PROFILE_ID,driveFolderId:"drive-p",title:"Restricted",confidentialityLevel:"L3"}];
+ const rows=[{id:"restricted",profileId:PROFILE_ID,bucketFolderId:"drive-p",title:"Restricted",confidentialityLevel:"L3"}];
  const h=harness({
   resolveAccessProfile:async()=>({active:true,profileId:PROFILE_ID,readableConfidentialityLevels:["L1","L2","L3"],designatedL3:true,identityReads:4}),
   getProfileFolderMapping:async()=>({driveFolderId:"drive-p"}),
