@@ -158,3 +158,31 @@ test("external signature module is isolated from the existing internal signing i
  assert.doesNotMatch(source,/from ["'][^"']*(?:internal)?sign(?:ature|ing)[^"']*["']/i);
  assert.match(signer,/canvas/);assert.match(signer,/pointerdown/);
 });
+
+test("completed invitations cannot be replayed while the separately issued signed-copy link remains usable",async()=>{
+ const x=setup({type:"DELIVERY_NOTE"});
+ const created=await x.call("/external-forms/deliveries",{method:"POST",body:{documentId:"doc-001",documentType:"DELIVERY_NOTE",assigneeName:"Assigned Receiver",assigneeEmail:"receiver@example.org"}});
+ assert.equal(created.status,201);
+ const sentLink=new URL(x.sent[0].text.match(/https:\/\/gateway\.test[^\s]+/)[0]);
+ const parts=sentLink.pathname.split("/");
+ const opened=await x.call("/external-forms/open/"+parts[3]+"/"+parts[4]);
+ assert.equal(opened.status,200);
+ const completed=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",body:{fullName:"Assigned Receiver",declarationAccepted:true,signatureDataUrl:png}});
+ assert.equal(completed.status,200);
+ for(const path of [
+  "/external-forms/open/"+parts[3]+"/"+parts[4],
+  "/external-forms/sign/"+parts[3]+"/"+parts[4],
+ ]) {
+  const replay=await x.call(path);
+  assert.equal(replay.status,410);
+ }
+ const repeatSubmit=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",body:{fullName:"Assigned Receiver",declarationAccepted:true,signatureDataUrl:png}});
+ assert.equal(repeatSubmit.status,410);
+ const wrongDownload=await x.call("/external-forms/download/"+parts[3]+"/"+parts[4]);
+ assert.equal(wrongDownload.status,410);
+ const validDownload=await x.call(completed.body.downloadUrl,{headers:{}});
+ assert.equal(validDownload.status,200);
+ assert.equal(validDownload.response.headers.get("content-type"),"application/pdf");
+ assert.equal(x.archived.length,1);
+ assert.equal(x.notified.length,1);
+});
