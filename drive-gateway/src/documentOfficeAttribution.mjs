@@ -66,6 +66,10 @@ export function resolveDocumentOfficeAttribution({
   const authority=authorityVerification||{};
   if(authority.verified!==true)fail(403,"OFFICE_AUTHORITY_NOT_VERIFIED","A Gateway-verified office authority is required.");
   if(authority.current!==true)fail(403,"OFFICE_AUTHORITY_NOT_CURRENT","The selected office appointment is not current.");
+  const capacity=clean(authority.authorityCapacity||"holder");
+  if(!["holder","delegate","alternate"].includes(capacity))fail(403,"OFFICE_AUTHORITY_CAPACITY_INVALID","The authority capacity is not supported.");
+  if(capacity==="delegate"&&(authority.authorityDelegationVerified!==true||!clean(authority.authorityDelegationId)))fail(403,"OFFICE_DELEGATION_NOT_VERIFIED","A current, scoped and unrevoked office delegation is required.");
+  if(capacity==="alternate"&&(authority.authoritySuccessionVerified!==true||!clean(authority.authoritySuccessionReference)))fail(403,"OFFICE_SUCCESSION_NOT_VERIFIED","A verified office succession reference is required.");
   if(clean(authority.authorityRole)!==clean(selectedAuthority))fail(403,"OFFICE_AUTHORITY_MISMATCH","The verified authority does not match the selected office.");
   const sourceCollection=clean(authority.authoritySourceCollection||authority.sourceCollection);
   const sourceRecordId=clean(authority.authoritySourceRecordId||authority.sourceRecordId);
