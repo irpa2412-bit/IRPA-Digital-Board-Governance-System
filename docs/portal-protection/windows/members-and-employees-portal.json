@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-21T18:51:40.734Z",
-  "expiresAt": "2026-12-24T18:51:40.734Z",
-  "lastActivityAt": "2026-12-21T18:51:40.734Z",
+  "openedAt": "2026-12-22T12:42:45.324Z",
+  "expiresAt": "2026-12-25T12:42:45.324Z",
+  "lastActivityAt": "2026-12-22T12:42:45.324Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
@@ -131,6 +131,17 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559",
       "command": "renew",
       "reason": "I am authorizing the extension of 72 more hours for PR #1494",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-22T12:42:45.324Z",
+      "expiresAt": "2026-12-25T12:42:45.324Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Members and Employees Portal Owner-authorised 72-hour renewal for PR #1524 shared responsive workspace-pane repair. Preserve the existing portal scope, owner records, lock tests, guard controls and prohibited-change boundaries; no authority, data, role, signing, approval or Firestore rules changes.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1524#issuecomment-7951233102",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour renewal for PR #1524 shared responsive workspace-pane repair. Preserve the existing portal scope, owner records, lock tests, guard controls and prohibited-change boundaries; no authority, data, role, signing, approval or Firestore rules changes.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
     }
