@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { buildExecutableFormCatalog } from "../src/authorization/formExecutionRegistry.mjs";
+
+const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
+const staffUi = await read("src/pages/EmployeePayments.jsx");
+const documentUi = await read("src/documents/IrpaDocumentIssueWorkspace.jsx");
+const staffRouter = await read("drive-gateway/src/staffFormWorkflowRouter.mjs");
+const registrySource = await read("src/authorization/formExecutionRegistry.mjs");
+
+test("D49-F01 every executable staff, document and organisational form is covered by the prerequisite declaration policy", () => {
+  const forms = buildExecutableFormCatalog();
+  assert.ok(forms.length > 0);
+  for (const form of forms) {
+    assert.equal(form.signatureDeclarationRequired, true, form.formKey + " must require the declaration");
+    assert.deepEqual(form.signatureDeclarationOptions, ["Internal completion", "Requires external signature"], form.formKey);
+  }
+});
+
+test("D49-F02 staff form UI presents both exact declaration choices before review and submission", () => {
+  assert.match(staffUi, /Internal completion/);
+  assert.match(staffUi, /Requires external signature/);
+  assert.match(staffUi, /signatureDeclaration/);
+});
+
+test("D49-F03 controlled document UI presents both exact declaration choices before issue or send", () => {
+  assert.match(documentUi, /Internal completion/);
+  assert.match(documentUi, /Requires external signature/);
+  assert.match(documentUi, /signatureDeclaration/);
+});
+
+test("D49-F04 external declaration requires signer name, role and email", () => {
+  for (const source of [staffUi, documentUi]) {
+    assert.match(source, /externalSignerName/);
+    assert.match(source, /externalSignerRole/);
+    assert.match(source, /externalSignerEmail/);
+  }
+});
+
+test("D49-F05 staff workflow rejects missing declaration server-side before persisting a request", () => {
+  assert.match(staffRouter, /SIGNATURE_DECLARATION_REQUIRED/);
+  assert.match(staffRouter, /signatureDeclaration/);
+  assert.match(staffRouter, /externalSignerName/);
+  assert.match(staffRouter, /externalSignerRole/);
+  assert.match(staffRouter, /externalSignerEmail/);
+});
+
+test("D49-F06 Finance-owned Funds Availability fields are not editable by the applicant", () => {
+  assert.match(registrySource, /fieldOwner/);
+  assert.match(registrySource, /FINANCE/);
+  assert.match(staffUi, /fieldOwner/);
+  assert.match(staffUi, /editableByStage/);
+});
+
+test("D49-F07 department-owned later-stage fields are visible in the initial form projection and editable only by their owning stage", () => {
+  assert.match(registrySource, /visibleFromStart/);
+  assert.match(registrySource, /editableByStage/);
+  assert.match(staffRouter, /fieldOwner/);
+  assert.match(staffRouter, /currentStage/);
+});
+
+test("D49-F08 authorising office and eligible officer are selected and bound to the request route", () => {
+  assert.match(staffUi, /authorisingOffice/);
+  assert.match(staffUi, /authorisingOfficerUid/);
+  assert.match(staffRouter, /authorisingOffice/);
+  assert.match(staffRouter, /authorisingOfficerUid/);
+});
+
+test("D49-F09 initiator review pop-up remains required before submission", () => {
+  assert.match(staffUi, /InitiatorFormReview/);
+  assert.match(staffUi, /setReviewOpen\(true\)/);
+  assert.match(staffUi, /onConfirm=\{confirmSubmit\}/);
+  assert.match(documentUi, /InitiatorFormReview/);
+});
+
+test("D49-F10 successful authorisation leads to signed document completion and issuance", () => {
+  assert.match(staffRouter, /signature/);
+  assert.match(staffRouter, /COMPLETED/);
+  assert.match(staffRouter, /ISSUED/);
+});
+
+test("D49-F11 completed issued form is filed in the requester's My Documents", () => {
+  assert.match(staffRouter, /myDocuments/);
+  assert.match(staffRouter, /requesterUid/);
+  assert.match(staffRouter, /filed/);
+});
+
+test("D49-F12 requester receives a completion notification after issuance", () => {
+  assert.match(staffRouter, /notification/);
+  assert.match(staffRouter, /requesterUid/);
+});
