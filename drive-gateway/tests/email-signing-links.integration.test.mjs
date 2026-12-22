@@ -79,15 +79,19 @@ test("refreshing a partially signed email-link envelope reconciles a stale signe
 
 test("a) IRPA-account owner at position 1 signs and automatically emails Gmail X at position 2",async()=>{
   const sent=[];let now=NOW;
+  const ownerIdToken="owner-test-id-token";
+  const owner={uid:"owner-uid",email:"owner@irpa.or.tz",name:"Document Owner",isAdmin:false};
   const ctx=buildEsignContext({
     env:{DRIVE_MOCK:"true",IRPA_ENVIRONMENT:"test",IRPA_APP_URL:"https://irpa.example.test",IRPA_EMAIL_SIGNING_LINK_TTL_DAYS:"7"},
-    now:()=>new Date(now),verifyUser:async()=>null,sendInvitation:async message=>sent.push(message),logger:{error(){}}
+    now:()=>new Date(now),verifyUser:async token=>token===ownerIdToken?owner:null,sendInvitation:async message=>sent.push(message),logger:{error(){}}
   });
+  const authenticatedOwner=await ctx.verifyUser(ownerIdToken);
+  assert.deepEqual(authenticatedOwner,owner,"the owner test fixture must resolve a verified Firebase-authenticated identity");
   const sourcePdf=await PDFDocument.create();sourcePdf.addPage([595.28,841.89]);const bytes=await sourcePdf.save();
   const source=await ctx.storage.put({path:"source/owner-first.pdf",bytes,contentType:"application/pdf",metadata:{}});
   const documentId="DOC-OWNER-FIRST";
   await ctx.meta.create("documents",documentId,{id:documentId,status:"Stored",ownerUid:"owner-uid",primaryStorageId:source.id,sha256:await sha256Hex(bytes),fileName:"owner-first.pdf",title:"Owner First Signing",classification:"Restricted"});
-  const created=await createEnvelope(ctx,{uid:"owner-uid",email:"owner@irpa.or.tz",name:"Document Owner",isAdmin:false},{
+  const created=await createEnvelope(ctx,authenticatedOwner,{
     documentId,externalReference:"IRPA-OWNER-FIRST",archives:["board-governance"],signingMode:"Sequential",ownerPreSignEmail:"owner@irpa.or.tz",ownerPreSignSignerId:"S1",
     signers:[
       {identityType:"account",uid:"owner-uid",email:"owner@irpa.or.tz",name:"Document Owner",order:1,role:"Document Owner"},
@@ -103,7 +107,7 @@ test("a) IRPA-account owner at position 1 signs and automatically emails Gmail X
   assert.ok(created.ownerSigningToken,"the authenticated owner receives the portal signing token");
   const png="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
   const result=await sign(ctx,{
-    token:created.ownerSigningToken,user:{uid:"owner-uid"},
+    token:created.ownerSigningToken,user:authenticatedOwner,
     signature:{type:"drawn",value:png},
     fieldApplications:[{fieldId:"OWNER-SIGNATURE",confirmed:true,page:1,x:0.1,y:0.1,width:0.2,height:0.08,coordinateSpace:"visible-page-fraction-v1",value:png}],
     fieldValues:{},signatureConfirmed:true,consent:true,declarations:{name:"Document Owner"}
