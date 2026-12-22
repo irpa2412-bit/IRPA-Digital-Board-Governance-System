@@ -398,6 +398,28 @@ export function createProfileArchiveRouter(deps) {
         return response(request, { ok:true, folder }, 200);
       }
 
+
+      if (pathname === "/api/profile-archive/document-id" && request.method === "POST") {
+        const principal = await identity(request,env);
+        const folder = await ensureProfileFolder(env,principal);
+        const body = await request.json().catch(()=>({}));
+        const documentType = clean(body.documentType);
+        if (!documentType || documentType.length > 64) fail(400,"DOCUMENT_TYPE_REQUIRED","A valid document type is required.");
+        if (typeof deps.reserveProfileDocumentId !== "function") fail(503,"PROFILE_DOCUMENT_ID_RESERVATION_UNAVAILABLE","The Gateway document ID reservation adapter is unavailable.");
+        const documentId = generatePermanentProfileDocumentId();
+        const reservation = await deps.reserveProfileDocumentId(env,{
+          documentId,
+          profileId:principal.profileId,
+          bucketFolderId:folder.bucketFolderId,
+          documentType,
+          metadataOnly:true,
+          createdByGateway:true
+        });
+        if (reservation?.created !== true || clean(reservation.documentId) !== documentId) {
+          fail(409,"PROFILE_DOCUMENT_ID_RESERVATION_FAILED","A permanent unique document ID could not be reserved.");
+        }
+        return response(request,{ok:true,documentId,profileId:principal.profileId,bucketFolderId:folder.bucketFolderId,permanent:true},201);
+      }
       if (pathname === "/api/profile-archive/jar" && request.method === "POST") {
         const principal = await identity(request, env);
         const folder = await ensureProfileFolder(env, principal);
