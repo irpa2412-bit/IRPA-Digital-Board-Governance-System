@@ -31,7 +31,7 @@ const decode=value=>{
 };
 const plain=raw=>Object.fromEntries(Object.entries(raw?.fields||{}).map(([k,v])=>[k,decode(v)]));
 async function firestore(path,method="GET",body){
- const response=await fetch(base+"/"+path,{method,headers:{"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
+ const response=await fetch(base+"/"+path,{method,headers:{"content-type":"application/json","authorization":"Bearer owner","authorization":"Bearer owner"},...(body?{body:JSON.stringify(body)}:{})});
  return response;
 }
 async function getDocument(path){const response=await firestore(path);if(response.status===404)return null;if(!response.ok)throw new Error("Emulator read failed: "+response.status);return response.json();}
