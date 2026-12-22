@@ -159,3 +159,13 @@ test("quota incident disables non-essential scheduled Firestore consumers", () =
   assert.match(legacyGateway, /skip-legacy-gateway-deploy/);
   assert.match(gateway, /production data canary skipped/i);
 });
+
+test("legacy Gateway deployment treats an exact already-live disabled release as a no-op and rolls back only after a successful deploy", () => {
+  const source = readWorkflow(".github/workflows/cloudflare-gateway-deploy.yml");
+  assert.match(source, /- name: Refuse to re-enable a release already rolled back\s+id: preflight/);
+  assert.match(source, /const alreadyDeployed = targetAlreadyLive && disabledStateIsValid/);
+  assert.match(source, /already_deployed=\$\{alreadyDeployed\}/);
+  assert.match(source, /action: alreadyDeployed \? "skip-already-deployed" : "proceed"/);
+  assert.match(source, /- name: Deploy production Worker — authorized cutover\s+id: deploy\s+if: steps\.preflight\.outputs\.already_deployed != 'true'/);
+  assert.match(source, /- name: Rollback Gateway and frontend V2 if any production gate fails\s+if: failure\(\) && steps\.deploy\.outcome == 'success'/);
+});
