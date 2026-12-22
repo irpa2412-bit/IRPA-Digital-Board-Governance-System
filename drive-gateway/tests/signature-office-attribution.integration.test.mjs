@@ -44,6 +44,9 @@ test("draft ownership uses the verified appointment profile while preserving the
 
 test("My Documents is profile-scoped for office-owned copies and retains separate signer-copy access",()=>{
  assert.match(gateway,/getSignatureOfficeDocumentsRoute/);
+ assert.match(gateway,/pathname === "\/api\/signature\/my-documents" && request\.method === "GET"/);
+ assert.match(gateway,/listFirestoreDocumentsByFieldPaged\(env,"signatures","profileId"/);
+ assert.match(gateway,/listFirestoreDocumentsByFieldPaged\(env,"signatures","signerUid"/);
  assert.match(gateway,/data\.ownerProfileId\|\|data\.profileId/);
  assert.match(gateway,/officeDocumentReadAllowed/);
  assert.match(gateway,/data\.signerUid\|\|""\)===actorUid/);
