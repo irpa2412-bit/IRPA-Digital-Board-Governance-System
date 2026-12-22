@@ -100,6 +100,6 @@ export async function listDocumentsStorage(){
 export async function previewDocumentsStorageDeletion({items,reason,authorizationWorkflowId=""}={}){
  return post("/api/document-lifecycle/storage/preview-delete",{items,reason,authorizationWorkflowId});
 }
-export async function deleteDocumentsStorageItems({items,reason,authorizationWorkflowId=""}={}){
- return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId});
+export async function deleteDocumentsStorageItems({items,reason,authorizationWorkflowId="",confirmation=""}={}){
+ return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId,confirmation});
 }

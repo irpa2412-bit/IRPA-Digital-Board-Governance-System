@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import {createDocumentsStorageManagerRouter} from "../src/documentsStorageManager.mjs";
+import {createDocumentsStorageManagerRouter,classifyStorageDocument} from "../src/documentsStorageManager.mjs";
 
 const NOW="2026-12-21T10:00:00.000Z";
 const bytesFor=value=>new TextEncoder().encode(value);
 function fixture({documents=null,deleteStatus=204,trashAfterDelete=false,mediaByFile=null,quota={usage:"500",limit:"5000",usageInDrive:"450"},firestore=null}={}){
  const docs=documents||{doc1:{documentId:"doc1",ownerUid:"owner",recordOrigin:"TRIAL",title:"Test file",reference:"IRPA-TEST-001",documentType:"Administrative",archiveCategory:"Administrative Documents",status:"WORKING",documentDate:"2026-12-01",fileId:"file1",fileName:"test.pdf",contentType:"application/pdf",fileSize:100,sha256:"a".repeat(64)}};
- const deleted=new Set(),audits=[],calls=[],fileOwners=new Map();
+ const deleted=new Set(),audits=[],calls=[],operations=[],fileOwners=new Map();
  for(const [documentId,doc] of Object.entries(docs))for(const field of ["fileId","driveFileId","archiveFileId","governanceArchiveFileId","signedArchiveFileId","finalArchiveFileId","primaryStorageId","workbookFileId"])if(doc[field])fileOwners.set(doc[field],{documentId,doc});
  const fsRecords=firestore||{};
  const media=mediaByFile||{};
@@ -26,7 +26,7 @@ function fixture({documents=null,deleteStatus=204,trashAfterDelete=false,mediaBy
    const fileId=decodeURIComponent(String(url).split("/files/")[1].split("?")[0]);
    const method=String(options.method||"GET").toUpperCase();
    if(method==="DELETE"){
-    calls.push({method,fileId});
+    calls.push({method,fileId});operations.push("drive-delete:"+fileId);
     if(deleteStatus>=300)return{ok:false,status:deleteStatus};
     deleted.add(fileId);
     if(quota.usage!==undefined)quota.usage=String(Math.max(0,Number(quota.usage)-100));
@@ -37,15 +37,14 @@ function fixture({documents=null,deleteStatus=204,trashAfterDelete=false,mediaBy
     const content=media[fileId]||bytesFor("identical test bytes");
     return{ok:true,status:200,arrayBuffer:async()=>content.buffer.slice(content.byteOffset,content.byteOffset+content.byteLength)};
    }
-   if(deleted.has(fileId)&&trashAfterDelete)return{ok:true,status:200,json:async()=>({id:fileId,trashed:true})};
-   if(deleted.has(fileId))return{ok:false,status:404,json:async()=>({error:{message:"File not found"}})};
+   if(deleted.has(fileId)&&trashAfterDelete){operations.push("drive-verify:"+fileId);return{ok:true,status:200,json:async()=>({id:fileId,trashed:true})};}
+   if(deleted.has(fileId)){operations.push("drive-verify:"+fileId);return{ok:false,status:404,json:async()=>({error:{message:"File not found"}})};}
    return{ok:true,status:200,json:async()=>({id:fileId,trashed:false})};
   },
   getDocument:async(_env,_identity,documentId)=>docs[documentId]||null,
   listDocuments:async()=>Object.values(docs),
   commitDocumentAndAudit:async(_env,claims,documentId,patch,event,details)=>{
-   audits.push({documentId,actorUid:claims.user_id,event,details,patch});
-   docs[documentId]={...docs[documentId],...patch};
+   audits.push({documentId,actorUid:claims.user_id,event,details,patch});operations.push("audit:"+event);docs[documentId]={...docs[documentId],...patch};
   },
   getFirestoreAdminAccessToken:async()=>"firestore-token",
   getFirestoreDocument:async(_env,path)=>fsRecords[path]||null,
@@ -59,7 +58,7 @@ function fixture({documents=null,deleteStatus=204,trashAfterDelete=false,mediaBy
   const request=new Request("https://gateway.example"+path,{method,headers:{"content-type":"application/json"},...(method==="GET"?{}:{body:JSON.stringify(body)})});
   return router(request,extra.env||env,{pathname:path,method,claims:extra.claims||{user_id:"owner"},identity:extra.identity||{uid:"owner"}});
  };
- return{call,docs,deleted,audits,calls,deps,env,fileOwners};
+ return{call,docs,deleted,audits,calls,operations,deps,env,fileOwners};
 }
 function oldDocument(overrides={}){return{documentId:"doc1",ownerUid:"owner",recordOrigin:"PRODUCTION",title:"Old administrative report",reference:"IRPA-DOC-001",documentType:"Administrative",archiveCategory:"Administrative Documents",status:"WORKING",documentDate:"2010-01-01",fileId:"file1",fileName:"report.pdf",contentType:"application/pdf",fileSize:100,sha256:"a".repeat(64),...overrides};}
 function workflowRecords(target){
@@ -89,18 +88,78 @@ test("feature flag is OFF by default and blocks storage mutation",async()=>{
  assert.equal(f.calls.length,0);
 });
 
-test("preview and delete endpoints are suspended for every selection size without touching Drive",async()=>{
- const f=fixture({documents:{doc1:{...oldDocument({recordOrigin:"TRIAL",fileId:"file1"})},doc2:{...oldDocument({documentId:"doc2",recordOrigin:"TRIAL",fileId:"file2"})}}});
- for(const items of [[{documentId:"doc1",fileId:"file1"}],[{documentId:"doc1",fileId:"file1"},{documentId:"doc2",fileId:"file2"}]]){
-  for(const endpoint of ["/api/document-lifecycle/storage/preview-delete","/api/document-lifecycle/storage/delete"]){
-   const result=await f.call(endpoint,{items,reason:"suspended test"});
-   assert.equal(result.status,423);
-   assert.equal(result.body.code,"DOCUMENT_DELETION_SUSPENDED");
-  }
+test("permanent TRIAL deletion verifies Drive absence before tombstoning metadata and auditing",async()=>{
+ const f=fixture({documents:{doc1:oldDocument({recordOrigin:"TRIAL",environment:"TRIAL",documentDate:"2026-12-01"})}});
+ const items=[{documentId:"doc1",fileId:"file1"}];
+ const preview=await f.call("/api/document-lifecycle/storage/preview-delete",{items,reason:"Remove obsolete trial fixture"});
+ assert.equal(preview.status,200);
+ assert.equal(preview.body.canDelete,true);
+ const result=await f.call("/api/document-lifecycle/storage/delete",{items,reason:"Remove obsolete trial fixture",confirmation:"DELETE PERMANENTLY"});
+ assert.equal(result.status,200);
+ assert.equal(result.body.deletedCount,1);
+ assert.equal(result.body.totalBytesFreed,100);
+ assert.equal(f.deleted.has("file1"),true);
+ assert.deepEqual(f.operations,["audit:STORAGE_DELETE_REQUESTED","drive-delete:file1","drive-verify:file1","audit:STORAGE_PERMANENTLY_DELETED"]);
+ assert.deepEqual(f.docs.doc1.storageDeletedFileIds,["file1"]);
+ assert.equal(f.docs.doc1.storageDeletionStatus,"PERMANENTLY_DELETED");
+ assert.equal(f.audits.filter(row=>row.event==="STORAGE_PERMANENTLY_DELETED").length,1);
+});
+
+test("Drive failure or Trash-only result never tombstones metadata",async()=>{
+ for(const options of [{deleteStatus:403},{deleteStatus:204,trashAfterDelete:true}]){
+  const f=fixture({documents:{doc1:oldDocument({recordOrigin:"TRIAL",environment:"TRIAL"})},...options});
+  const result=await f.call("/api/document-lifecycle/storage/delete",{items:[{documentId:"doc1",fileId:"file1"}],reason:"Trial cleanup",confirmation:"DELETE PERMANENTLY"});
+  assert.equal(result.status,207);
+  assert.equal(result.body.deletedCount,0);
+  assert.equal(f.docs.doc1.storageDeletedFileIds,undefined);
+  assert.equal(f.audits.some(row=>row.event==="STORAGE_PERMANENTLY_DELETED"),false);
  }
+});
+
+test("multi-select preflight blocks all deletion when any selected file is protected",async()=>{
+ const f=fixture({documents:{
+  doc1:oldDocument({recordOrigin:"TRIAL",environment:"TRIAL"}),
+  doc2:oldDocument({documentId:"doc2",fileId:"file2",recordOrigin:"PRODUCTION",meetingDate:"2026-12-01",documentType:"Meeting Minutes"})
+ }});
+ const result=await f.call("/api/document-lifecycle/storage/delete",{items:[{documentId:"doc1",fileId:"file1"},{documentId:"doc2",fileId:"file2"}],reason:"Bulk cleanup",confirmation:"DELETE PERMANENTLY"});
+ assert.equal(result.status,409);
  assert.equal(f.calls.length,0);
- assert.equal(f.deleted.size,0);
- assert.equal(f.audits.length,0);
+ assert.equal(f.docs.doc1.storageDeletedFileIds,undefined);
+});
+
+test("only the authenticated owner can permanently delete a document",async()=>{
+ const f=fixture();
+ const result=await f.call("/api/document-lifecycle/storage/delete",{items:[{documentId:"doc1",fileId:"file1"}],reason:"Owner cleanup",confirmation:"DELETE PERMANENTLY"},"POST",{claims:{user_id:"other"},identity:{uid:"other"}});
+ assert.equal(result.status,409);
+ assert.equal(f.calls.length,0);
+});
+
+test("retention and finance/approval policy blocks remain enforced",()=>{
+ const meeting=classifyStorageDocument(oldDocument({recordOrigin:"PRODUCTION",meetingDate:"2026-12-01"}));
+ assert.equal(meeting.allowed,false);
+ assert.match(meeting.reason,/real meeting/);
+ const recent=classifyStorageDocument(oldDocument({recordOrigin:"PRODUCTION",documentDate:"2020-01-01"}),{now:new Date("2026-12-22T00:00:00Z")});
+ assert.equal(recent.allowed,false);
+ assert.match(recent.reason,/ten-year retention/);
+ const finance=classifyStorageDocument(oldDocument({recordOrigin:"TRIAL",financeRecordId:"FIN-1"}));
+ assert.equal(finance.allowed,false);
+ assert.match(finance.reason,/approval, Finance or Procurement/);
+ const governanceTrial=classifyStorageDocument(oldDocument({recordOrigin:"TRIAL",isGovernanceRecord:true}));
+ assert.equal(governanceTrial.allowed,true);
+ const governanceOnlyCopy=classifyStorageDocument(oldDocument({recordOrigin:"PRODUCTION",isGovernanceRecord:true,documentDate:"2010-01-01"}),{now:new Date("2026-12-22T00:00:00Z")});
+ assert.equal(governanceOnlyCopy.allowed,false);
+ assert.match(governanceOnlyCopy.reason,/identical copy/);
+});
+
+test("non-TRIAL deletion requires the existing ED workflow and DIO-signed authorisation evidence",async()=>{
+ const target=oldDocument({recordOrigin:"PRODUCTION",documentDate:"2010-01-01"});
+ const f=fixture({documents:{doc1:target},firestore:workflowRecords(target)});
+ const blocked=await f.call("/api/document-lifecycle/storage/preview-delete",{items:[{documentId:"doc1",fileId:"file1"}],reason:"Expired record"});
+ assert.equal(blocked.body.canDelete,false);
+ assert.match(blocked.body.items[0].reason,/ED authorisation/);
+ const allowed=await f.call("/api/document-lifecycle/storage/preview-delete",{items:[{documentId:"doc1",fileId:"file1",authorizationWorkflowId:"wf1"}],reason:"Expired record"});
+ assert.equal(allowed.body.canDelete,true);
+ assert.equal(allowed.body.items[0].authorization.signatureEnvelopeId,"env1");
 });
 
 test("read-only storage inventory remains available and never deletes files",async()=>{
@@ -113,9 +172,12 @@ test("read-only storage inventory remains available and never deletes files",asy
 
 test("Documents Storage Manager exposes read-only inventory while recovery-safe selection is unresolved",()=>{
  const page=fs.readFileSync(new URL("../../src/pages/DocumentsStorageManager.jsx",import.meta.url),"utf8");
- assert.doesNotMatch(page,/selectAllVerified|Select verified Drive files|selectedItems|preview-delete|Permanently delete|Confirm permanent deletion/);
- assert.match(page,/All deletion and duplicate-cleanup actions are suspended while document recovery and selection safeguards are repaired/);
- assert.match(page,/No stored file, institutional record, or archive item can be deleted from this screen/);
- assert.match(page,/Deletion controls/);
- assert.match(page,/>Disabled</);
+ assert.match(page,/selectedKeys/);
+ assert.match(page,/previewDocumentsStorageDeletion/);
+ assert.match(page,/deleteDocumentsStorageItems/);
+ assert.match(page,/Permanently delete selected files/);
+ assert.match(page,/This cannot be undone/);
+ assert.match(page,/Select all listed files/);
+ assert.match(page,/Drive storage used/);
+ assert.match(page,/Duplicate finder/);
 });

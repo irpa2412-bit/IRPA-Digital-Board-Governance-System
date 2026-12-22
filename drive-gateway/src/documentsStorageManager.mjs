@@ -74,7 +74,7 @@ export function classifyStorageDocument(record,{now=new Date(),hasVerifiedKeepCo
   const trial=isTrial(record);
   if(financeOrApprovalLinked(record))return {allowed:false,reason:"Blocked: this document is linked to an approval, Finance or Procurement record."};
   if(!trial&&meetingLinked(record))return {allowed:false,reason:"Blocked: real meeting and proceedings records are not deletable."};
-  if(governanceRecord(record)&&!hasVerifiedKeepCopy)return {allowed:false,reason:"Blocked: deletion is allowed only when an independently verified identical copy is retained for this governance record."};
+  if(!trial&&governanceRecord(record)&&!hasVerifiedKeepCopy)return {allowed:false,reason:"Blocked: deletion is allowed only when an independently verified identical copy is retained for this governance record."};
   if(trial)return {allowed:true,reason:"Explicit TRIAL/test record; direct disposal is permitted after ownership and Drive checks."};
   const sourceDate=recordDate(record),date= dateValue(sourceDate);
   if(!date)return {allowed:false,reason:"Blocked: the document/proceedings date is missing, so the ten-year retention period cannot be verified."};
@@ -230,6 +230,109 @@ export function createDocumentsStorageManagerRouter(deps){
     const buffer=await response.arrayBuffer(),hash=await crypto.subtle.digest("SHA-256",buffer);
     return Array.from(new Uint8Array(hash)).map(value=>value.toString(16).padStart(2,"0")).join("");
   }
+  async function inspectSelection(env,identity,claims,body){
+    const items=Array.isArray(body?.items)?body.items:[];
+    const reason=clean(body?.reason);
+    const authorizationWorkflowId=id(body?.authorizationWorkflowId);
+    if(!items.length)return {ok:false,status:400,error:"Select at least one document."};
+    if(items.length>100)return {ok:false,status:400,error:"A maximum of 100 files can be reviewed in one deletion request."};
+    if(!reason||reason.length>1000)return {ok:false,status:400,error:"Enter a disposal reason of 1 to 1000 characters."};
+    const keys=items.map(item=>id(item?.documentId)+":"+id(item?.fileId));
+    if(keys.some(key=>key===":" )||new Set(keys).size!==keys.length)return {ok:false,status:400,error:"Each selected document and Drive file must be unique and valid."};
+    const rows=[];
+    for(const selection of items){
+      const checked=await validateItem(env,identity,selection,reason,authorizationWorkflowId,claims);
+      rows.push({
+        documentId:id(selection?.documentId),fileId:id(selection?.fileId),
+        allowed:checked.ok===true,reason:checked.ok?"Eligible for permanent Drive deletion.":checked.reason,
+        size:bytes(checked.item?.size),fileName:clean(checked.item?.fileName),
+        sha256:clean(checked.item?.sha256),isTrial:checked.trial===true,
+        authorization:checked.authorization||null,
+        keep:checked.keep||null,
+        document:checked.ok?checked.document:null
+      });
+    }
+    const allowed=rows.every(row=>row.allowed);
+    return {ok:true,items:rows,canDelete:allowed,totalCount:rows.length,totalBytes:rows.filter(row=>row.allowed).reduce((sum,row)=>sum+row.size,0),blockedCount:rows.filter(row=>!row.allowed).length};
+  }
+  async function recordDeleteFailure(env,claims,row,reason,details={}){
+    try{
+      await deps.commitDocumentAndAudit(env,claims,row.documentId,{},"STORAGE_DELETE_FAILED",{
+        fileId:row.fileId,reason,driveDeleteAttempted:details.driveDeleteAttempted===true,
+        driveDeleteStatus:details.driveDeleteStatus??null,driveAbsenceConfirmed:false,
+        reconciliationRequired:details.reconciliationRequired===true
+      });
+      return true;
+    }catch{return false;}
+  }
+  async function permanentlyDeleteDriveFile(env,fileId){
+    const token=await deps.getDriveAccessToken(env),fetchImpl=deps.fetch||fetch;
+    const url="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?supportsAllDrives=true";
+    const deleted=await fetchImpl(url,{method:"DELETE",headers:{Authorization:"Bearer "+token}});
+    if(!deleted?.ok)return {ok:false,status:Number(deleted?.status)||0,reason:"Google Drive did not confirm permanent deletion (HTTP "+(Number(deleted?.status)||0)+")."};
+    const verified=await fetchImpl(url+"\u0026fields=id,trashed",{headers:{Authorization:"Bearer "+token}});
+    if(verified?.status===404||verified?.status===410)return {ok:true,status:Number(deleted.status)||204,absent:true};
+    let metadata={};
+    try{metadata=await verified.json();}catch{}
+    if(metadata?.trashed===true)return {ok:false,status:Number(verified?.status)||200,reason:"Google Drive reports the file is only in Trash; permanent deletion was not confirmed."};
+    return {ok:false,status:Number(verified?.status)||0,reason:"Google Drive still reports the file exists; metadata was not tombstoned."};
+  }
+  async function deleteSelection(request,env,identity,claims,body){
+    if(body?.confirmation!=="DELETE PERMANENTLY")return json(request,{ok:false,error:"Exact permanent-deletion confirmation is required.",code:"PERMANENT_DELETE_CONFIRMATION_REQUIRED"},400);
+    const preview=await inspectSelection(env,identity,claims,body);
+    if(!preview.ok)return json(request,{ok:false,error:preview.error},preview.status);
+    if(!preview.canDelete)return json(request,{ok:false,error:"No files were deleted. Resolve every blocked item before retrying.",items:preview.items.map(({documentId,fileId,allowed,reason,size})=>({documentId,fileId,allowed,reason,size})),blockedCount:preview.blockedCount},409);
+    const results=[];
+    for(const row of preview.items){
+      const requestDetails={
+        fileId:row.fileId,fileName:row.fileName,size:row.size,sha256:row.sha256,
+        reason:clean(body.reason),authorizationWorkflowId:id(body.authorizationWorkflowId)||null,
+        retainedCopy:row.keep||null,permanentDriveDelete:true
+      };
+      try{
+        await deps.commitDocumentAndAudit(env,claims,row.documentId,{},"STORAGE_DELETE_REQUESTED",requestDetails);
+      }catch(error){
+        results.push({documentId:row.documentId,fileId:row.fileId,deleted:false,reason:"Deletion was not started because the immutable request audit could not be recorded."});
+        break;
+      }
+      let driveResult;
+      try{driveResult=await permanentlyDeleteDriveFile(env,row.fileId);}
+      catch(error){driveResult={ok:false,status:0,reason:"Google Drive permanent deletion could not be confirmed: "+clean(error?.message||error)};}
+      if(!driveResult.ok){
+        const auditRecorded=await recordDeleteFailure(env,claims,row,driveResult.reason,{driveDeleteAttempted:true,driveDeleteStatus:driveResult.status});
+        results.push({documentId:row.documentId,fileId:row.fileId,deleted:false,reason:driveResult.reason,failureAuditRecorded:auditRecorded});
+        break;
+      }
+      const current=await deps.getDocument(env,identity,row.documentId,claims);
+      if(!current||clean(current.ownerUid)!==clean(identity.uid)){
+        results.push({documentId:row.documentId,fileId:row.fileId,deleted:false,driveDeleted:true,metadataTombstoned:false,reconciliationRequired:true,reason:"Drive deletion was confirmed, but owner metadata could not be safely reloaded; the request audit remains for reconciliation."});
+        break;
+      }
+      const deletedIds=[...new Set([...(Array.isArray(current.storageDeletedFileIds)?current.storageDeletedFileIds:[]),row.fileId])];
+      const deletedAt=new Date().toISOString();
+      const patch={
+        storageDeletedFileIds:deletedIds,
+        storageDeletionStatus:"PERMANENTLY_DELETED",
+        storageDeletionConfirmedAt:deletedAt,
+        storageDeletionConfirmedByUid:claims.user_id,
+        storageDeletionReason:clean(body.reason),
+        storageDeletionAuthorizationWorkflowId:id(body.authorizationWorkflowId)||null
+      };
+      try{
+        await deps.commitDocumentAndAudit(env,claims,row.documentId,patch,"STORAGE_PERMANENTLY_DELETED",{
+          ...requestDetails,driveDeleteHttpStatus:driveResult.status,driveAbsenceConfirmed:true,deletedAt,
+          authorization:row.authorization||null
+        });
+      }catch(error){
+        results.push({documentId:row.documentId,fileId:row.fileId,deleted:false,driveDeleted:true,metadataTombstoned:false,reconciliationRequired:true,reason:"Drive permanently deleted the file, but the final metadata/audit commit failed. The request audit remains; reconciliation is required."});
+        break;
+      }
+      results.push({documentId:row.documentId,fileId:row.fileId,deleted:true,sizeFreed:row.size,driveDeleteHttpStatus:driveResult.status,driveAbsenceConfirmed:true,metadataTombstoned:true});
+    }
+    const deleted=results.filter(row=>row.deleted);
+    const failed=results.filter(row=>!row.deleted);
+    return json(request,{ok:failed.length===0,deletedCount:deleted.length,failedCount:failed.length,totalBytesFreed:deleted.reduce((sum,row)=>sum+bytes(row.sizeFreed),0),results},failed.length?207:200);
+  }
   async function list(request,env,identity,claims){
     const documents=await deps.listDocuments(env,identity,claims),items=await listItems(env,identity,documents);
     let quota=null;
@@ -245,7 +348,16 @@ export function createDocumentsStorageManagerRouter(deps){
     if(pathname==="/api/document-lifecycle/storage/status"&&method==="GET")return json(request,{ok:true,enabled:featureEnabled(env)},200);
     if(!featureEnabled(env))return json(request,{ok:false,error:"Documents Portal storage management is disabled.",code:"DOCUMENTS_STORAGE_MANAGER_DISABLED"},404);
     if(pathname==="/api/document-lifecycle/storage/list"&&method==="POST")return list(request,env,identity,claims);
-    if((pathname==="/api/document-lifecycle/storage/preview-delete"||pathname==="/api/document-lifecycle/storage/delete")&&method==="POST")return json(request,{ok:false,error:"Document deletion is suspended while the selection and recovery defect is investigated. No Drive file or institutional record was changed.",code:"DOCUMENT_DELETION_SUSPENDED"},423);
+    if(pathname==="/api/document-lifecycle/storage/preview-delete"&&method==="POST"){
+      const body=await request.json().catch(()=>({}));
+      const preview=await inspectSelection(env,identity,claims,body);
+      if(!preview.ok)return json(request,{ok:false,error:preview.error},preview.status);
+      return json(request,{ok:true,canDelete:preview.canDelete,items:preview.items.map(({documentId,fileId,allowed,reason,size,fileName,sha256,isTrial,authorization,keep})=>({documentId,fileId,allowed,reason,size,fileName,sha256,isTrial,authorization,keep})),totalCount:preview.totalCount,totalBytes:preview.totalBytes,blockedCount:preview.blockedCount});
+    }
+    if(pathname==="/api/document-lifecycle/storage/delete"&&method==="POST"){
+      const body=await request.json().catch(()=>({}));
+      return deleteSelection(request,env,identity,claims,body);
+    }
     return json(request,{ok:false,error:"Storage management route not found."},404);
   };
 }
