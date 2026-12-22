@@ -26,3 +26,5 @@ jobs:
           node-version: 22
       - name: Validate highlighter JavaScript syntax
         run: node --check scripts/ci-failure-highlighter.mjs
+      - name: Require successful no-op for excluded or unhandled events
+        run: grep -Fq '!github.event.workflow_run' .github/workflows/ci-failure-highlighter.yml && grep -Fq 'if: ${{ github.event.workflow_run &&' .github/workflows/ci-failure-highlighter.yml

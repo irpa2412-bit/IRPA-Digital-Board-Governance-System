@@ -8,14 +8,14 @@ permissions: {}
 
 jobs:
   noop:
-    if: ${{ github.event_name == 'workflow_run' && (github.event.workflow_run.name == 'CI Failure Highlighter' || github.event.workflow_run.name == 'Consolidated Test Failure Register') }}
+    if: ${{ !github.event.workflow_run || github.event.workflow_run.name == 'CI Failure Highlighter' || github.event.workflow_run.name == 'Consolidated Test Failure Register' }}
     runs-on: ubuntu-latest
     steps:
       - name: Record intentional recursion guard
         run: echo "Highlighter collection is intentionally skipped for its own run and the consolidated register to prevent recursion; this successful no-op preserves the recursion guard."
 
   collect:
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.name != 'CI Failure Highlighter' && github.event.workflow_run.name != 'Consolidated Test Failure Register' }}
+    if: ${{ github.event.workflow_run && github.event.workflow_run.name != 'CI Failure Highlighter' && github.event.workflow_run.name != 'Consolidated Test Failure Register' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
