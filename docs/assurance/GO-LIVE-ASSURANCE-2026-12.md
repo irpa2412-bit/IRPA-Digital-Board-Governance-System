@@ -507,3 +507,23 @@ No production login (#839), console access, live Drive mutation, Firestore rules
 - **#1394:** closed unmerged as superseded by the existing mainline 14-form workflow, ED route editor and Gateway tests. Do not revive or merge its stale branch.
 
 **Current merge order:** #1540 dependency remediation first; #1529 initiator review next; then rerun/merge #1510 and #1511 as applicable; #1467 after its full check set is green. Keep #1467 external delivery flags OFF until code acceptance and separate activation authorization. No production login or authenticated production E2E.
+### Mainline and dependency update — 22 December 2026, 21:00 UTC
+
+- PR #1540 is merged. Main commit: `0637cac9b1322b4d19384b26223e30f19088d1b0`. The `plist` override and lockfile are now on main; the dedicated no-force audit/build/Gateway run passed: [#51162213063](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51162213063).
+- Production Cloudflare frontend deployment passed on that commit: [#51164889006](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51164889006). Firebase Hosting deployment and live bundle verification completed successfully in [#51164889233](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51164889233). The workflow-dispatch-only admin bootstrap, claims sync, signer metadata backfill and Signature Profile migration steps were skipped on this push.
+- Production Chromium smoke [#51165403109](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51165403109) passed public root, asset hash and six-width viewport checks. No production credentials were supplied. Its existing conditional signing-view probe is being removed; a public-only policy PR is being prepared so future smoke runs cannot navigate into Signing.
+- PR #1541 is the shared initiator-review modal layer fix. It raises the dialog above global navigation and marks its inner panel non-collapsible. Its focused regression/build workflow passed: [#51164542900](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51164542900). Full required PR checks remain in progress.
+- PR #1529 is the Documents Portal initiator-review implementation. Its current authenticated-browser failure is expected until #1541 merges: the review dialog layer is still old on main. The PR now includes an explicit eligible-authoriser fixture and checks that the review dialog is above navigation and its confirmation action is enabled. Do not merge before #1541 and a fresh current-head browser run.
+- PR #1511 is the staff-form external-signature prerequisite declaration. Resubmission was repaired to validate and persist corrected payload while preserving the original signature declaration when omitted. Full Gateway, signature-regression, build and consolidated checks are running on current head `248c7dd2808da5c093dae707a6cbee7cb7836104`.
+- PR #1510 is ready for review; its system-form baseline is dependent on #1529. Its current candidate-proof/build checks are queued. Do not merge before #1529 and a fresh baseline pass.
+- PR #1467 external-form delivery is running the full required check set on current head `0c7cb54d180b0d939e3260b119ba0396276e72bb`. The current branch adds a required-declaration HTML assertion and retains the negative declaration submission test. Flags remain OFF.
+- **Documentation merge blocker:** PR #1509 has 12 successful checks and no failed checks, but the merge API rejected it because 3 required status contexts are still expected and not reported for this docs-only change. Branch-protection settings are not accessible to this integration and have not been changed. The assurance document remains readable in the open PR; no merge bypass will be used.
+
+### Current sequencing
+
+1. #1541 shared modal fix — finish full checks and merge.
+2. #1529 Documents Portal initiator review — rerun current-head browser and required checks; merge only when green.
+3. #1511 external-signature declaration — finish current-head required checks and merge.
+4. #1510 system-form baseline — rerun after #1529 merges; merge only after pass.
+5. #1467 external-form delivery — finish required checks; flags remain OFF pending separate activation authorization.
+6. #1543 public-only production smoke policy — finish focused CI; merge after checks.
