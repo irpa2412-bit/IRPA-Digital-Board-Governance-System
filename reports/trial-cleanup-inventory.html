@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IRPA TRIAL Clean-up Checkable Inventory</title>
+<style>
+:root{font:14px/1.45 system-ui,sans-serif;color:#17231d;background:#f6f8f6}
+*{box-sizing:border-box}
+body{margin:0;padding:14px}
+main{max-width:1500px;margin:auto}
+h1{font-size:20px}
+p,label,button,input,select,th,td{font-size:12px}
+.notice{padding:12px;border:1px solid #87968d;border-radius:8px;background:#fff}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0;padding:12px;border:1px solid #bac5bd;border-radius:8px;background:#fff}
+.filters label{display:grid;gap:5px}
+input,select,button{min-height:40px;padding:8px;border:1px solid #68786e;border-radius:6px;background:#fff;color:#17231d;font:inherit}
+button{background:#174c32;color:#fff;font-weight:700;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.table-wrap{overflow:auto;border:1px solid #bac5bd;border-radius:8px;background:#fff}
+table{border-collapse:collapse;min-width:1900px;width:100%}
+th,td{padding:8px;text-align:left;vertical-align:top;border-bottom:1px solid #d5ddd7;overflow-wrap:anywhere}
+th{position:sticky;top:0;background:#e8eee9}
+#rows tr[hidden]{display:none}
+.status{font-weight:700}
+@media(max-width:520px){body{padding:9px}.filters{grid-template-columns:1fr}.toolbar button{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<h1>IRPA TRIAL Clean-up — Checkable Inventory</h1>
+<p class="notice" role="status"><strong>NOT GENERATED — no authorised metadata snapshot is committed.</strong> The inventory count is unknown. This empty table is not evidence that no TRIAL documents exist. The page is metadata-only; it does not read document content, call Drive, move, rename, copy, trash or delete anything. Only positive TRIAL evidence can qualify an item as SAFE-TO-DELETE. Register entries are retained. Nothing is pre-checked.</p>
+<div class="filters">
+<label>Search title, ID, reference or path<input id="search" type="search" autocomplete="off"></label>
+<label>Safety class<select id="class"><option value="">All classes</option><option>SAFE-TO-DELETE</option><option>REVIEW</option><option>PROTECTED</option></select></label>
+<label>Item type<select id="type"><option value="">All types</option><option>document</option><option>register file</option><option>envelope</option><option>signed copy</option><option>archive</option><option>attachment</option><option>folder</option><option>other</option></select></label>
+<label>Environment evidence<select id="environment"><option value="">All</option><option>TRIAL</option><option>NOT PROVEN</option><option>ACTUAL</option></select></label>
+</div>
+<div class="toolbar">
+<button id="copy" type="button">Copy checked IDs</button>
+<button id="clear" type="button">Clear checked IDs</button>
+<span id="selected" class="status" role="status">0 IDs selected</span>
+<span id="visible" class="status" role="status">0 items visible</span>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr>
+<th>Select</th><th>Safety class</th><th>ID</th><th>Name</th><th>Drive link</th><th>Type</th><th>Current folder path</th><th>Depth</th><th>Created date</th><th>Creator office</th><th>TRIAL evidence</th><th>Reference number</th><th>Linked Firestore/register record</th><th>Any record reference</th><th>ACTUAL record reference</th><th>Signed</th><th>Authorised</th><th>Archived</th><th>Retention hold</th><th>Donor hold</th><th>Reason / review basis</th>
+</tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+<p class="notice">Deletion is not available from this report. For any later deletion proposal, the owner must return checked SAFE-TO-DELETE IDs; the exact IDs must pass a second dry run; a D44 “WAITING FOR HUMAN: confirm permanent deletion” gate must show the exact count; and a manifest containing names, IDs, hashes, time and deciding office must be written to the audit log. Never delete a folder that holds a non-TRIAL item. Prefer moving items to a shallow location inside the same profile bucket. Register entries are never erased; a deletion note preserves their audit record.</p>
+</main>
+<script>
+const search=document.querySelector("#search"),safety=document.querySelector("#class"),type=document.querySelector("#type"),environment=document.querySelector("#environment"),rows=[...document.querySelectorAll("#rows tr")];
+const selected=document.querySelector("#selected"),visible=document.querySelector("#visible");
+function filterRows(){const q=search.value.toLowerCase();let count=0;for(const row of rows){const shown=(!q||row.textContent.toLowerCase().includes(q))&&(!safety.value||row.dataset.class===safety.value)&&(!type.value||row.dataset.type===type.value)&&(!environment.value||row.dataset.environment===environment.value);row.hidden=!shown;if(shown)count++;}visible.textContent=count+" items visible";}
+function updateSelected(){const ids=[...document.querySelectorAll(".select-item:checked")].map(x=>x.dataset.id);selected.textContent=ids.length+" IDs selected";}
+[search,safety,type,environment].forEach(control=>control.addEventListener("input",filterRows));
+document.querySelector("#rows").addEventListener("change",updateSelected);
+document.querySelector("#copy").addEventListener("click",async()=>{const ids=[...document.querySelectorAll(".select-item:checked")].map(x=>x.dataset.id);try{await navigator.clipboard.writeText(ids.join("\n"));selected.textContent=ids.length+" IDs copied";}catch{selected.textContent="Clipboard unavailable; IDs not copied."; }});
+document.querySelector("#clear").addEventListener("click",()=>{document.querySelectorAll(".select-item:checked").forEach(x=>x.checked=false);updateSelected();});
+filterRows();updateSelected();
+</script>
+</body>
+</html>
