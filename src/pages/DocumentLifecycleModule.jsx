@@ -10,6 +10,7 @@ import { listLifecycleDocuments,uploadLifecycleDocument,downloadLifecycleDocumen
 import DocumentsStorageManager from "./DocumentsStorageManager";
 import SharedDocumentUpload from "../components/SharedDocumentUpload";
 import IrpaDocumentIssueWorkspace from "../documents/IrpaDocumentIssueWorkspace";
+import ProfileDocumentSearch from "../profileArchive/ProfileDocumentSearch";
 
 const collection=(...args)=>runSignatureFirestore({operation:"collection",collectionPath:String(args[1]||"unknown"),screen:"Document Lifecycle / Translation Requests",userType:"logged-in document owner"},()=>firestoreCollection(...args));
 const query=(ref,...constraints)=>runSignatureFirestore({operation:"query",target:ref,screen:"Document Lifecycle / Translation Requests",userType:"logged-in document owner"},()=>firestoreQuery(ref,...constraints));
@@ -69,6 +70,7 @@ export default function DocumentLifecycleModule({profile,employee,admin=false,in
  if(tab==="STORAGE"&&storageEnabled)return <section className="document-lifecycle-module"><IrpaDocumentIssueWorkspace portal="Documents Portal" profile={profile} employee={employee}/><DocumentsStorageManager onBack={()=>setTab("MY_WORK")}/></section>;
  return <section className="document-lifecycle-module">
   <IrpaDocumentIssueWorkspace portal="Documents Portal" profile={profile} employee={employee}/>
+  <ProfileDocumentSearch />
   <div className="panel" style={{marginBottom:14}}>
    <div style={{display:"flex",justifyContent:"space-between",gap:14,flexWrap:"wrap",alignItems:"flex-start"}}>
     <div><span className="eyebrow">IRPA DOCUMENT LIFECYCLE</span><h2 style={{margin:"5px 0"}}>Documents Workspace</h2><p className="panel-description" style={{margin:0}}>Upload → work → sign → channel after signature → continue working → final archive. Each document remains under its registered access policy.</p></div>
