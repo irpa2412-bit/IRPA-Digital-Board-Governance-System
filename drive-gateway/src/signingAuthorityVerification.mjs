@@ -125,9 +125,8 @@ export function createGatewaySigningAuthorityVerifier({
           if(normalizeGatewayAuthority(title)!==input||appointment.current===false||(start!==null&&start>now)||(end!==null&&end<now))continue;
           candidates.push({grant,officeRecord,actorRecord});
         }
-        const uniqueCandidates=[...new Map(candidates.map(item=>[item.officeRecord.sourceCollection+":"+item.officeRecord.id,item])).values()];
-        if(uniqueCandidates.length===1)delegationContext=uniqueCandidates[0];
-        else if(uniqueCandidates.length>1)throw Object.assign(new Error("More than one active delegation resolves to the selected office; attribution is ambiguous."),{status:409,code:"OFFICE_DELEGATION_AMBIGUOUS"});
+        if(candidates.length===1)delegationContext=candidates[0];
+        else if(candidates.length>1)throw Object.assign(new Error("More than one active delegation resolves to the selected office; attribution is ambiguous."),{status:409,code:"OFFICE_DELEGATION_AMBIGUOUS"});
       }
     }
 
