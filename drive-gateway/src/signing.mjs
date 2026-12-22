@@ -83,6 +83,16 @@ async function load(ctx,t){
   const[eid,sid,secret]=tokenParts(t),e=await ctx.meta.get("envelopes",eid),signer=e?.signers.find(item=>item.id===sid);
   if(!e||!signer)throw new HttpError(401,"Invalid signing link.");
   if(e.emailSigningModule==="v2"&&signer.identityType==="email-link"){
+    // A portal-first owner token remains the owner's authenticated route after
+    // that owner signs and the next invited signer is in progress. Validate the
+    // same envelope/signer-bound bearer hash, but do not invent an email-link
+    // session for the Firebase-authenticated owner.
+    const ownerPortalToken=signer.invitation==="Portal"&&signer.status==="Signed"&&signer.emailLinkStatus==="used";
+    if(ownerPortalToken){
+      const suppliedHash=await sha256Hex(tokenParts(t)[2]);
+      if(!safeEqual(suppliedHash,String(signer.tokenHash||"")))throw new HttpError(401,genericEmailSigningFailure());
+      return{env:e,signer,tokenKind:"invitation",session:null};
+    }
     const inspected=await inspectEmailSigningLink({token:t,envelope:e,signer,now:ctx.now()});
     return{env:e,signer,tokenKind:inspected.tokenKind,session:inspected.sessionRecord||null};
   }
@@ -409,7 +419,30 @@ export async function openEmailSigning(ctx,token,ip=""){
 
 function readEnvelopeFields(ctx,fields){return (fields||[]).map(field=>normalizeSignatureField(field,{warn:(event,details)=>ctx.logger?.warn?.(event,details)}));}
 export async function openSigning(ctx,token,user=null){const{env,signer}=await load(ctx,token);active(ctx,env,signer);assertSignerAuthentication(signer,user,env);if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");const hasActiveSession=signer.emailLinkSessionStatus==="active"||(Array.isArray(signer.emailLinkSessions)&&signer.emailLinkSessions.some(session=>session?.status==="active"));const ownerPortalSession=isAuthenticatedOwnerPortalSigner(env,signer,user);return{ok:true,envelopeId:env.id,externalReference:env.externalReference||null,documentId:env.documentId,title:env.title,ownerName:env.ownerName||"IRPA Document Owner",linkExpiresAt:signer.identityType==="email-link"?null:(signer.tokenExpiresAt||env.expiresAt),documentHash:env.documentHash,sha256:env.sha256||env.documentHash,byteLength:env.byteLength??env.documentSize??null,status:env.status,signer:{id:signer.id,identityType:signer.identityType,email:signer.email,name:signer.name,title:signer.title||"",status:signer.status,roleAssignments:signer.roleAssignments||[],emailVerified:signer.identityType==="email-link"&&(hasActiveSession||signer.emailLinkStatus==="opened"),authenticated:ownerPortalSession||(signer.identityType==="email-link"?(hasActiveSession||signer.emailLinkStatus==="opened"):!!signer.uid)},signers:env.signers.map(s=>({id:s.id,name:s.name,order:s.order,status:s.status,signedAt:s.signedAt||null})),fields:readEnvelopeFields(ctx,env.fields).filter(f=>f.signerId===signer.id||(!f.signerId&&signer.uid&&f.signerUid===signer.uid)),appliedFields:[],canSign:can(env,signer),ownerDeclaredParticulars:signer.declaredParticulars||{}}}
-export async function getSigningPdf(ctx,token,user=null){const loaded=await load(ctx,token),{env,signer}=loaded;const sessionStatus=loaded.session?.status||signer.emailLinkSessionStatus;if(signer.identityType==="email-link"&&!(loaded.tokenKind==="invitation"&&["issued","opened","expired"].includes(signer.emailLinkStatus))&&!(loaded.tokenKind==="session"&&(sessionStatus==="active"||(sessionStatus==="used"&&env.status==="Completed")))&&!(env.status==="Completed"&&signer.status==="Signed"))throw new HttpError(401,genericEmailSigningFailure());const isOwner=Boolean(user?.uid)&&user.uid===env.createdBy;if(!isOwner&&!(signer.identityType==="email-link"&&loaded.tokenKind==="invitation"))assertSignerAuthentication(signer,user);if(env.status==="Completed"){if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");const b=await ctx.storage.get(env.completion.primaryStorageId);if(!b||await sha256Hex(b)!==env.completion.finalHash)throw new HttpError(500,"Integrity check failed.");return{bytes:b,fileName:env.completion.fileName,hash:env.completion.finalHash}}if(isOwner)throw new HttpError(409,"The completed signed PDF is not available yet.");active(ctx,env,signer);const x=await original(ctx,env);return{bytes:x.bytes,fileName:env.fileName,hash:env.documentHash}}
+export async function getSigningPdf(ctx,token,user=null){
+  const loaded=await load(ctx,token),{env,signer}=loaded;
+  const ownerPortal=isAuthenticatedOwnerPortalSigner(env,signer,user);
+  const sessionStatus=loaded.session?.status||signer.emailLinkSessionStatus;
+  if(signer.identityType==="email-link"&&!ownerPortal&&
+    !(loaded.tokenKind==="invitation"&&["issued","opened","expired"].includes(signer.emailLinkStatus))&&
+    !(loaded.tokenKind==="session"&&(sessionStatus==="active"||(sessionStatus==="used"&&env.status==="Completed")))&&
+    !(env.status==="Completed"&&signer.status==="Signed"))throw new HttpError(401,genericEmailSigningFailure());
+  const isOwner=Boolean(user?.uid)&&user.uid===env.createdBy;
+  if(!ownerPortal&&!isOwner&&!(signer.identityType==="email-link"&&loaded.tokenKind==="invitation"))assertSignerAuthentication(signer,user,env);
+  if(env.status==="Completed"){
+    if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");
+    const b=await ctx.storage.get(env.completion.primaryStorageId);
+    if(!b||await sha256Hex(b)!==env.completion.finalHash)throw new HttpError(500,"Integrity check failed.");
+    return{bytes:b,fileName:env.completion.fileName,hash:env.completion.finalHash};
+  }
+  // The owner-first signer must be able to inspect the integrity-checked source
+  // PDF before applying the profile signature. Other envelope creators retain
+  // the existing completed-document-only restriction.
+  if(isOwner&&!ownerPortal)throw new HttpError(409,"The completed signed PDF is not available yet.");
+  active(ctx,env,signer);
+  const x=await original(ctx,env);
+  return{bytes:x.bytes,fileName:env.fileName,hash:env.documentHash};
+}
 // Sequential hand-off is a signer-ID-scoped internal delivery operation: target only this signer's stored address and never route through owner resend or email-keyed deduplication.
 async function sendNextPositionInvitation(ctx,id,signerId){
   const envelope=await ctx.meta.get("envelopes",id);
@@ -502,7 +535,21 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
       const assignedToSigner=field.signerId===s.id||(!field.signerId&&s.uid&&field.signerUid===s.uid);
       if(assignedToSigner&&field.type==="Date")signedFieldValues[field.fieldId]=at;
     }
-    if(s.identityType==="email-link"&&cur.emailSigningModule==="v2")Object.assign(s,markEmailSignerSigned(s,at));else s.status="Signed";s.signedAt=at;s.signatureType=sig.type;s.signatureValue=sig.value;s.fieldValues=signedFieldValues;if(s.identityType==="email-link"){s.emailLinkTokenHistory=[...(s.emailLinkTokenHistory||[]),{tokenHash:s.tokenHash,status:"used",usedAt:at}].slice(-20);s.emailLinkStatus="used";s.emailLinkSessionStatus="used";s.emailLinkSessionConsumedAt=at;s.emailLinkSessions=(Array.isArray(s.emailLinkSessions)?s.emailLinkSessions:[]).map(session=>({...session,status:"used",consumedAt:at}));}
+    const ownerPortalSigner=isAuthenticatedOwnerPortalSigner(cur,s,user);
+    if(s.identityType==="email-link"&&cur.emailSigningModule==="v2"&&!ownerPortalSigner)Object.assign(s,markEmailSignerSigned(s,at));else s.status="Signed";
+    s.signedAt=at;s.signatureType=sig.type;s.signatureValue=sig.value;s.fieldValues=signedFieldValues;
+    if(s.identityType==="email-link"){
+      s.emailLinkTokenHistory=[...(s.emailLinkTokenHistory||[]),{tokenHash:s.tokenHash,status:"used",usedAt:at}].slice(-20);
+      s.emailLinkStatus="used";
+      // The owner portal bearer is authenticated by Firebase, not by the
+      // invitation/session exchange. Do not fabricate a consumed mail-link
+      // session for the owner. Genuine invited signers retain their session
+      // consumption and reusable-session semantics.
+      if(!ownerPortalSigner){
+        s.emailLinkSessionStatus="used";s.emailLinkSessionConsumedAt=at;
+        s.emailLinkSessions=(Array.isArray(s.emailLinkSessions)?s.emailLinkSessions:[]).map(session=>({...session,status:"used",consumedAt:at}));
+      }
+    }
     s.signerDeclarations=declared;s.roleAssignmentEvidence=roleAssignmentEvidence;
     if(s.identityType==="email-link")s.signerNameMatch={...signerNameMatch,assignedName:String(s.name||s.declaredParticulars?.name||""),presentedName:declared.name,assessedAt:at};
     s.declarationDiscrepancy={detected:discrepancyFields.length>0,fields:discrepancyFields,ownerDeclared:{...ownerDeclared},signerDeclared:{...declared},detectedAt:at};
