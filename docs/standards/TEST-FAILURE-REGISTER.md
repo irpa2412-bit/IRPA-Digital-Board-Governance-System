@@ -8,6 +8,8 @@ Work remains limited to IRPA-DBGS repository code, tests, CI and deployment of t
 
 The application is the source of truth for portal membership. General portal tests derive their route matrix from the navigation and nested-portal registries in `src/App.jsx`; they must not maintain a separate hard-coded list of portal names.
 
+The protection ownership map in `docs/portal-protection/portal-register.json` is the source of truth for protected files and shared dependencies. When a changed path is registered as shared, the change affects every portal named for that path. Each affected portal must have its own valid owner-approved repair window, exact file scope, Change Record and lock-test evidence before that protected change can proceed. A renewal extends only the recorded time window; it does not add files, widen an existing scope, replace another portal's approval or make another portal's lock tests optional. For a shared responsive/readability change, preserve every affected portal's lock tests and report their outcomes separately from the application-derived navigation matrix.
+
 ## 2. Test tiers
 
 1. **Protected merge gates.** Preserve the repository's protected `security-baseline`, `integrity`, and `Readability Checker and Independent Verifier` checks. Do not rename, bypass, weaken or manually mark them.
