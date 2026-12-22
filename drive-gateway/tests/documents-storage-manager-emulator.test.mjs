@@ -31,14 +31,14 @@ const decode=value=>{
 };
 const plain=raw=>Object.fromEntries(Object.entries(raw?.fields||{}).map(([k,v])=>[k,decode(v)]));
 async function firestore(path,method="GET",body){
- const response=await fetch(base+"/"+path,{method,headers:{"content-type":"application/json","authorization":"Bearer owner","authorization":"Bearer owner"},...(body?{body:JSON.stringify(body)}:{})});
+ const response=await fetch(base+"/"+path,{method,headers:{"content-type":"application/json","authorization":"Bearer owner"},...(body?{body:JSON.stringify(body)}:{})});
  return response;
 }
 async function getDocument(path){const response=await firestore(path);if(response.status===404)return null;if(!response.ok)throw new Error("Emulator read failed: "+response.status);return response.json();}
 async function patchDocument(path,patch){
  const fields=Object.fromEntries(Object.entries(patch).map(([k,v])=>[k,encode(v)]));
  const mask=Object.keys(patch).map(k=>"updateMask.fieldPaths="+encodeURIComponent(k)).join("&");
- const response=await fetch(base+"/"+path+"?"+mask,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({fields})});
+ const response=await fetch(base+"/"+path+"?"+mask,{method:"PATCH",headers:{"content-type":"application/json","authorization":"Bearer owner"},body:JSON.stringify({fields})});
  if(!response.ok)throw new Error("Emulator patch failed: "+response.status);
  return response.json();
 }
@@ -71,13 +71,13 @@ const deps={
  commitDocumentAndAudit:async(_env,claims,id,patch,event,details)=>{
   operations.push("audit:"+event);
   if(Object.keys(patch||{}).length)await patchDocument("documents/"+id,patch);
-  const response=await fetch(base+"/"+auditPath,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({fields:Object.fromEntries(Object.entries({event,actorUid:claims.user_id,details,createdAt:new Date().toISOString()}).map(([k,v])=>[k,encode(v)]))})});
+  const response=await fetch(base+"/"+auditPath,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer owner"},body:JSON.stringify({fields:Object.fromEntries(Object.entries({event,actorUid:claims.user_id,details,createdAt:new Date().toISOString()}).map(([k,v])=>[k,encode(v)]))})});
   if(!response.ok)throw new Error("Emulator audit write failed: "+response.status);
  },
  getFirestoreAdminAccessToken:async()=>"emulator-only",
  getFirestoreDocument:async(_env,path)=>getDocument(path),
  getFirestoreDocumentsByField:async(_env,collection,field,value)=>{
-  const response=await fetch(base+":runQuery",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({structuredQuery:{from:[{collectionId:collection}],where:{fieldFilter:{field:{fieldPath:field},op:"EQUAL",value:encode(value)}},limit:50}})});
+  const response=await fetch(base+":runQuery",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer owner"},body:JSON.stringify({structuredQuery:{from:[{collectionId:collection}],where:{fieldFilter:{field:{fieldPath:field},op:"EQUAL",value:encode(value)}},limit:50}})});
   if(!response.ok)throw new Error("Emulator query failed: "+response.status);
   return(await response.json()).filter(row=>row.document).map(row=>row.document);
  },
@@ -89,7 +89,7 @@ const env={DOCUMENTS_STORAGE_MANAGER_ENABLED:"true"};
 const request=async(path,body)=>router(new Request("https://gateway.example"+path,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)}),env,{pathname:path,method:"POST",claims:{user_id:ownerUid,email:"owner@example.invalid"},identity:{uid:ownerUid}});
 test("Firestore emulator: permanent Drive confirmation precedes metadata tombstone and immutable audit", {skip:!host},async()=>{
  const seed={documentId,ownerUid,recordOrigin:"TRIAL",environment:"TRIAL",title:"Trial storage manager fixture",reference:"TRIAL-STORAGE-1",documentType:"Administrative",archiveCategory:"Administrative Documents",status:"WORKING",documentDate:"2026-12-01",fileId,fileName:metadata.name,contentType:"application/pdf",fileSize:256,sha256:"c".repeat(64)};
- const seedResponse=await fetch(base+"/documents?documentId="+encodeURIComponent(documentId),{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({fields:Object.fromEntries(Object.entries(seed).map(([k,v])=>[k,encode(v)]))})});
+ const seedResponse=await fetch(base+"/documents?documentId="+encodeURIComponent(documentId),{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer owner"},body:JSON.stringify({fields:Object.fromEntries(Object.entries(seed).map(([k,v])=>[k,encode(v)]))})});
  const seedBody=await seedResponse.text();
  assert.equal(seedResponse.ok,true,"Firestore emulator seed failed: HTTP "+seedResponse.status+" "+seedBody);
  const result=await request("/api/document-lifecycle/storage/delete",{items:[{documentId,fileId}],reason:"Remove isolated TRIAL fixture",confirmation:"DELETE PERMANENTLY"});
