@@ -4,7 +4,8 @@ import {
   resolveDocumentOfficeAttribution,
   officeDocumentReadAllowed,
   officeProfileMappingKey,
-  officeDocumentAttributionEnabled
+  officeDocumentAttributionEnabled,
+  resolveOfficeProfileId
 } from "../src/documentOfficeAttribution.mjs";
 
 const opaque = () => crypto.randomUUID().replace(/-/g, "");
@@ -12,9 +13,8 @@ const actor = () => crypto.randomUUID();
 
 function appointmentFixture() {
   return {
-    sourceCollection: "employees",
-    sourceRecordId: opaque(),
-    officeProfileId: opaque(),
+    authoritySourceCollection: "employees",
+    authoritySourceRecordId: opaque(),
     authorityRole: "Executive Director",
     authorityDisplayName: "Registered office identity",
     authorityAppointmentTitle: "Executive Director",
@@ -27,21 +27,25 @@ test("the ED appointment, not either login identity, determines the shared owner
   const appointment = appointmentFixture();
   const holderUid = actor();
   const bridgedAdministratorUid = actor();
+  const mappings = new Map();
+  const getMapping = async key => mappings.get(key) || null;
+  const createMapping = async (key, value) => {
+    if (mappings.has(key)) throw Object.assign(new Error("mapping exists"), { code: "ALREADY_EXISTS" });
+    mappings.set(key, value);
+  };
+  const holderProfileId = await resolveOfficeProfileId({ sourceCollection: appointment.authoritySourceCollection, sourceRecordId: appointment.authoritySourceRecordId, getMapping, createMapping });
+  const administratorProfileId = await resolveOfficeProfileId({ sourceCollection: appointment.authoritySourceCollection, sourceRecordId: appointment.authoritySourceRecordId, getMapping, createMapping });
   const holder = resolveDocumentOfficeAttribution({
-    enabled: true,
-    authenticatedUid: holderUid,
-    selectedAuthority: appointment.authorityRole,
-    authorityVerification: appointment
+    enabled: true, authenticatedUid: holderUid, selectedAuthority: appointment.authorityRole,
+    authorityVerification: appointment, officeProfileId: holderProfileId
   });
   const administrator = resolveDocumentOfficeAttribution({
-    enabled: true,
-    authenticatedUid: bridgedAdministratorUid,
-    selectedAuthority: appointment.authorityRole,
-    authorityVerification: appointment
+    enabled: true, authenticatedUid: bridgedAdministratorUid, selectedAuthority: appointment.authorityRole,
+    authorityVerification: appointment, officeProfileId: administratorProfileId
   });
 
-  assert.equal(holder.ownerProfileId, appointment.officeProfileId);
-  assert.equal(administrator.ownerProfileId, appointment.officeProfileId);
+  assert.equal(holder.ownerProfileId, holderProfileId);
+  assert.equal(administrator.ownerProfileId, holderProfileId);
   assert.equal(holder.ownerProfileId, administrator.ownerProfileId);
   assert.notEqual(holder.ownerUid, administrator.ownerUid);
   assert.equal(holder.ownerUid, holderUid);
@@ -55,12 +59,12 @@ test("the stable office-profile mapping key is based on the appointment record, 
   const appointment = appointmentFixture();
   const holderUid = actor();
   const bridgedAdministratorUid = actor();
-  const holderKey = officeProfileMappingKey(appointment.sourceCollection, appointment.sourceRecordId);
-  const administratorKey = officeProfileMappingKey(appointment.sourceCollection, appointment.sourceRecordId);
+  const holderKey = officeProfileMappingKey(appointment.authoritySourceCollection, appointment.authoritySourceRecordId);
+  const administratorKey = officeProfileMappingKey(appointment.authoritySourceCollection, appointment.authoritySourceRecordId);
   assert.equal(holderKey, administratorKey);
   assert.equal(holderKey.includes(holderUid), false);
   assert.equal(holderKey.includes(bridgedAdministratorUid), false);
-  assert.equal(holderKey.includes(appointment.officeProfileId), false);
+  assert.equal(holderKey.includes(appointment.authoritySourceRecordId), true);
 });
 
 test("a valid active office holder or delegate sees the same office documents; Administrator status alone grants nothing", () => {
