@@ -6,7 +6,8 @@ import {
   officeProfileMappingKey,
   officeDocumentAttributionEnabled,
   resolveOfficeProfileId,
-  officeDelegationScopeAllowsDocument
+  officeDelegationScopeAllowsDocument,
+  resolveOfficeConfidentialityLevel
 } from "../src/documentOfficeAttribution.mjs";
 
 const opaque = () => crypto.randomUUID().replace(/-/g, "");
@@ -107,6 +108,15 @@ test("delegated office visibility is limited to the active document-type scope",
   assert.equal(officeDelegationScopeAllowsDocument(delegate,{documentType:"CASH_RECEIPT"}),false);
   assert.equal(officeDelegationScopeAllowsDocument({...delegate,authorityDelegationVerified:false},{documentType:"INVOICE"}),false);
   assert.equal(officeDelegationScopeAllowsDocument({authorityCapacity:"holder"},{documentType:"CASH_RECEIPT"}),true);
+});
+
+test("document classifications map conservatively to L1/L2/L3 and unknown values fail closed",()=>{
+  assert.equal(resolveOfficeConfidentialityLevel({classification:"Public"}),"L1");
+  assert.equal(resolveOfficeConfidentialityLevel({classification:"Internal"}),"L2");
+  assert.equal(resolveOfficeConfidentialityLevel({classification:"Restricted"}),"L3");
+  assert.equal(resolveOfficeConfidentialityLevel({classification:"Confidential"}),"L3");
+  assert.equal(resolveOfficeConfidentialityLevel({confidentialityLevel:"L2",classification:"Public"}),"L2");
+  assert.equal(resolveOfficeConfidentialityLevel({classification:"Unknown"}),null);
 });
 
 test("the feature flag is OFF by default and OFF preserves legacy login ownership", () => {
