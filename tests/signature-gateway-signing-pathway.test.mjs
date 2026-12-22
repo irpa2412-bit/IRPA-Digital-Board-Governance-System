@@ -111,10 +111,10 @@ test("Gateway signing presentation uses a white surface without changing signing
 });
 
 
-test("Gateway client blocks incomplete required fields and lets the server stamp Date fields",()=>{
-  assert.match(gatewayUi,/if\(field\.type==="Date"\)continue/);
-  assert.match(gatewayUi,/Complete and confirm every required/);
+test("Gateway blocks submission until every assigned field is complete and sends Date values for server stamping",()=>{
+  assert.match(gatewayUi,/submittedValues\[field\.fieldId\]=new Date\(\)\.toISOString\(\)/);
+  assert.match(gatewayUi,/Complete and confirm every assigned/);
+  assert.match(gatewayUi,/Complete the assigned .* field before submission/);
   assert.match(gatewayUi,/Complete the required checkbox field before submission/);
-  assert.match(gatewayUi,/Complete the required .* field before submission/);
-  assert.match(gatewayUi,/fieldValues:values,fieldApplications:confirmed/);
+  assert.match(gatewayUi,/fieldValues:submittedValues,fieldApplications:confirmed/);
 });
