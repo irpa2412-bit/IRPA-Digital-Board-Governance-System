@@ -85,3 +85,42 @@ test("Gateway-backed envelope, signature and audit writes are denied to browser 
   assert.match(firestoreRules,/resource\.data\.get\("gatewayEnvelopeId",null\)==null/);
   assert.match(firestoreRules,/!gatewaySignatureEnvelope\(request\.resource\.data\.get\("envelopeId",""\)\)/);
 });
+
+const gatewayUi=read("src/pages/GatewaySigningPortal.jsx");
+
+test("Gateway signing provides the previous explicit leave-session and close-tab procedure",()=>{
+  assert.match(gatewayUi,/function leaveSigningSession\(\)/);
+  assert.match(gatewayUi,/sessionStorage\.removeItem\("irpaGatewaySigningToken"\)/);
+  assert.match(gatewayUi,/searchParams\.delete\("gatewayToken"\)/);
+  assert.match(gatewayUi,/searchParams\.delete\("signingToken"\)/);
+  assert.match(gatewayUi,/searchParams\.delete\("signEnvelope"\)/);
+  assert.match(gatewayUi,/emailSigningSession\|emailSignToken\|gatewaySigningToken/);
+  assert.match(gatewayUi,/setLeftSession\(true\)/);
+  assert.match(gatewayUi,/Leave signing session/);
+  assert.match(gatewayUi,/Close this tab/);
+});
+
+test("Gateway signature previews are constrained to the assigned field box",()=>{
+  assert.match(gatewayUi,/display:"flex",width:"100%",height:"100%",minWidth:0,minHeight:0/);
+  assert.match(gatewayUi,/overflow:"hidden"\}\}><SignatureImagePreview/);
+  const preview=read("src/components/SignatureImagePreview.jsx");
+  assert.match(preview,/maxWidth:"100%",maxHeight:"100%",objectFit:"contain"/);
+});
+
+test("Gateway signing presentation uses a white surface without changing signing controls",()=>{
+  assert.match(gatewayUi,/background:"#fff",color:"#111827"/);
+  assert.match(gatewayUi,/onClick=\{signNow\}/);
+  assert.match(gatewayUi,/signatureConfirmed:true/);
+});
+
+
+test("Gateway blocks submission until every assigned field is complete and sends Date values for server stamping",()=>{
+  assert.match(gatewayUi,/submittedValues\[field\.fieldId\]=new Date\(\)\.toISOString\(\)/);
+  assert.match(gatewayUi,/No submission without completion/);
+  assert.match(gatewayUi,/Complete every field assigned to you/);
+  assert.match(gatewayUi,/Complete and confirm every assigned/);
+  assert.match(gatewayUi,/Complete the assigned .* field before submission/);
+  assert.match(gatewayUi,/No submission without completion/);
+  assert.match(gatewayUi,/Complete the required checkbox field before submission/);
+  assert.match(gatewayUi,/fieldValues:submittedValues,fieldApplications:confirmed/);
+});
