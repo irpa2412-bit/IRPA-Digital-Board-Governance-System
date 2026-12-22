@@ -144,7 +144,8 @@ test("identity profile lookup retries transient Firestore capacity and then reso
     env:{FIREBASE_PROJECT_ID:"identity-capacity-retry-success"},
     claims:{user_id:"u1"},
     ...deps,
-    sleep:async delay=>delays.push(delay)
+    sleep:async delay=>delays.push(delay),
+    random:()=>0.5
   });
   assert.equal(resolved.activated,true);
   assert.equal(attempts,2);
@@ -166,13 +167,66 @@ test("identity profile lookup stops after bounded capacity retries and does not 
     env:{FIREBASE_PROJECT_ID:"identity-capacity-retry-exhausted"},
     claims:{user_id:"u1"},
     ...deps,
-    sleep:async delay=>delays.push(delay)
+    sleep:async delay=>delays.push(delay),
+    random:()=>0.5
   };
   await assert.rejects(resolveActivatedIdentity(input),/RESOURCE_EXHAUSTED/);
   assert.equal(attempts,3);
-  assert.deepEqual(delays,[100,250]);
+  assert.deepEqual(delays,[100,200]);
+  assert.ok(delays.reduce((sum,value)=>sum+value,0)<=400);
   await assert.rejects(resolveActivatedIdentity(input),/RESOURCE_EXHAUSTED/);
   assert.equal(attempts,6,"a failed capacity lookup is not cached as an identity result");
+});
+
+test("hard Firestore quota stops immediately and returns the real redacted reason",async()=>{
+  const deps=dependencies();
+  let attempts=0,sleeps=0;
+  deps.getFirestoreDocument=async(_env,path)=>{
+    if(path==="adminProfiles/u1"){
+      attempts+=1;
+      throw Object.assign(new Error("8 RESOURCE_EXHAUSTED: Quota exceeded. Bearer super-secret-token-value"),{code:8,status:429});
+    }
+    return null;
+  };
+  await assert.rejects(resolveActivatedIdentity({
+    env:{FIREBASE_PROJECT_ID:"identity-hard-quota-no-retry"},
+    claims:{user_id:"u1"},
+    ...deps,
+    sleep:async()=>{sleeps+=1;}
+  }),error=>{
+    assert.equal(attempts,1);
+    assert.equal(sleeps,0);
+    assert.equal(error.code,8);
+    assert.equal(error.status,429);
+    assert.match(error.message,/RESOURCE_EXHAUSTED: Quota exceeded/);
+    assert.match(error.message,/Bearer \[REDACTED\]/);
+    assert.doesNotMatch(error.message,/super-secret-token-value/);
+    return true;
+  });
+});
+
+test("transient RESOURCE_EXHAUSTED uses exponential backoff with bounded jitter",async()=>{
+  const deps=dependencies({admin:firestore({active:true})});
+  const original=deps.getFirestoreDocument;
+  let attempts=0;
+  const delays=[];
+  deps.getFirestoreDocument=async(...args)=>{
+    if(args[1]==="adminProfiles/u1"&&attempts++<2){
+      throw Object.assign(new Error("RESOURCE_EXHAUSTED: temporarily at capacity"),{code:8});
+    }
+    return original(...args);
+  };
+  const resolved=await resolveActivatedIdentity({
+    env:{FIREBASE_PROJECT_ID:"identity-jittered-capacity-retry"},
+    claims:{user_id:"u1"},
+    ...deps,
+    sleep:async delay=>delays.push(delay),
+    random:()=>1
+  });
+  assert.equal(resolved.activated,true);
+  assert.equal(attempts,3);
+  assert.deepEqual(delays,[150,250]);
+  assert.equal(delays.reduce((sum,value)=>sum+value,0),400);
 });
 
 test("identity profile lookup does not retry non-capacity errors or activate an inactive profile",async()=>{
