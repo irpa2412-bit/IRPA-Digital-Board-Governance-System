@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const page=fs.readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
+const pad=fs.readFileSync(new URL("../src/components/SignatureFieldConfirmationPad.jsx",import.meta.url),"utf8");
 
 test("email-link signer receives a short signing explanation and explicit profile declaration before opening the signing session",()=>{
   assert.match(page,/Your signature is required/);
@@ -27,5 +28,5 @@ test("the saved specimen remains explicitly confirmed for the assigned field and
   assert.match(page,/savedInitialsUrl=\{savedProfile\?\.initialsUrl\|\|""\}/);
   assert.match(page,/onConfirm=\{async value=>/);
   assert.match(page,/Your own saved Signature Profile specimen has been confirmed for this assigned field/);
-  assert.match(page,/Nothing is applied until you tap Confirm/);
+  assert.match(pad,/Nothing is applied until you tap Confirm/);
 });
