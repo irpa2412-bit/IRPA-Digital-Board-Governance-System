@@ -28,8 +28,8 @@ function makeVerifier({principalUid=principal(),adminProfile=null,linkedEmployee
   const getFirestoreDocumentsByField=async(_env,collection,field,value,token,limit)=>{
     assert.equal(token,"privileged-firestore-token");
     calls.push({collection,field,value,limit});
-    if(field==="uid"&&collection==="members")return directMembers;
-    if(field==="uid"&&collection==="employees")return directEmployees;
+    if(field==="uid"&&collection==="members")return directMembers.filter(row=>plain(row)?.uid===value);
+    if(field==="uid"&&collection==="employees")return directEmployees.filter(row=>plain(row)?.uid===value);
     if(collection==="employees"&&field==="administratorUid"&&value===principalUid)return linkedEmployees;
     if(collection==="approverDelegations"&&field==="employeeUid"&&value===principalUid)return delegations;
     return[];
