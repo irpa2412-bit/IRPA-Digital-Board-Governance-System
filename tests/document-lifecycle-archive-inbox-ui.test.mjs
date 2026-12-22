@@ -13,6 +13,7 @@ test("controlled archive retrieval shows every lifecycle stage in one combined r
  assert.match(page,/SIGNED/);
  assert.match(page,/POST_SIGNATURE/);
  assert.match(page,/item\.status/);
+ assert.match(page,/All authorized documents from every lifecycle stage and gate appear together in one register/);
 });
 
 test("PDF archive documents can be reviewed inline after Gateway retrieval and hash verification",async()=>{
