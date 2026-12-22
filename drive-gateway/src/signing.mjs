@@ -133,7 +133,8 @@ export function isAuthenticatedOwnerPortalSigner(envelope,signer,user){
     uid&&ownerUid&&uid===ownerUid&&
     userEmail&&ownerEmails.length>0&&ownerEmails.every(email=>email===userEmail)&&
     signerEmail&&signerEmail===userEmail&&
-    signer?.identityType==="email-link"&&
+    (signer?.identityType==="email-link"||
+      (signer?.identityType==="account"&&String(signer?.uid||"").trim()===uid))&&
     signer?.invitation==="Portal"&&
     envelope?.signingMode==="Sequential"&&
     Number.isFinite(firstOrder)&&Number(signer?.order)===firstOrder&&
