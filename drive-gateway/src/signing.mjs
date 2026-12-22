@@ -129,12 +129,13 @@ export function isAuthenticatedOwnerPortalSigner(envelope,signer,user){
   const signerEmail=String(signer?.email||"").trim().toLowerCase();
   const signers=Array.isArray(envelope?.signers)?envelope.signers:[];
   const firstOrder=signers.length?Math.min(...signers.map(item=>Number(item?.order)).filter(Number.isFinite)):NaN;
+  const accountOwner=signer?.identityType==="account"&&String(signer?.uid||"").trim()===uid;
+  const emailLinkOwner=signer?.identityType==="email-link"&&Boolean(userEmail)&&userEmail===signerEmail;
   return Boolean(
     uid&&ownerUid&&uid===ownerUid&&
-    userEmail&&ownerEmails.length>0&&ownerEmails.every(email=>email===userEmail)&&
-    signerEmail&&signerEmail===userEmail&&
-    (signer?.identityType==="email-link"||
-      (signer?.identityType==="account"&&String(signer?.uid||"").trim()===uid))&&
+    ownerEmails.length>0&&ownerEmails.every(email=>email===signerEmail)&&
+    signerEmail&&(accountOwner||emailLinkOwner)&&
+    (!userEmail||userEmail===signerEmail)&&
     signer?.invitation==="Portal"&&
     envelope?.signingMode==="Sequential"&&
     Number.isFinite(firstOrder)&&Number(signer?.order)===firstOrder&&
