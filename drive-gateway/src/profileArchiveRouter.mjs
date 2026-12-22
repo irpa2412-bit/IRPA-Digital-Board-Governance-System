@@ -229,25 +229,28 @@ export async function listAllJarChildrenFullyPaged({listDriveFolderChildrenFully
     fail(503,"JAR_LISTING_UNAVAILABLE","A fully paged Drive metadata listing is required.");
   }
   const all = [];
-  let pageToken = "";
   let pages = 0;
-  do {
-    const page = await listDriveFolderChildrenFullyPaged(env,folderId,{
-      pageToken:pageToken || null,
-      includeSharedItems:true,
-      includeTrashedItems:true,
-      includeItemsFromAllDrives:true,
-      supportsAllDrives:true
-    });
-    if (!page || page.complete !== true || !Array.isArray(page.items)) {
-      fail(503,"JAR_LISTING_INCOMPLETE","The Drive listing did not prove a complete page, including shared and trashed children.");
-    }
-    all.push(...page.items);
-    pageToken = clean(page.nextPageToken);
-    pages += 1;
-    if (pages > 10000) fail(503,"JAR_LISTING_PAGE_LIMIT","The Drive jar listing exceeded the page safety limit.");
-  } while (pageToken);
-  return all;
+  for (const trashedState of [false,true]) {
+    let pageToken = "";
+    do {
+      const page = await listDriveFolderChildrenFullyPaged(env,folderId,{
+        pageToken:pageToken || null,
+        trashed:trashedState,
+        includeSharedItems:true,
+        includeTrashedItems:true,
+        includeItemsFromAllDrives:true,
+        supportsAllDrives:true
+      });
+      if (!page || page.complete !== true || !Array.isArray(page.items)) {
+        fail(503,"JAR_LISTING_INCOMPLETE","The Drive listing did not prove a fully paged active-and-trash listing, including shared children.");
+      }
+      all.push(...page.items);
+      pageToken = clean(page.nextPageToken);
+      pages += 1;
+      if (pages > 10000) fail(503,"JAR_LISTING_PAGE_LIMIT","The Drive jar listing exceeded the page safety limit.");
+    } while (pageToken);
+  }
+  return [...new Map(all.map(item=>[clean(item.id),item])).values()];
 }
 
 export async function guardedRemoveEmptyJar({deps,env,profileId,bucketFolderId,jarFolderId,parentFolderId}) {
