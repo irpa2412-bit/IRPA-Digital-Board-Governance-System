@@ -526,4 +526,4 @@ No production login (#839), console access, live Drive mutation, Firestore rules
 3. #1511 external-signature declaration — finish current-head required checks and merge.
 4. #1510 system-form baseline — rerun after #1529 merges; merge only after pass.
 5. #1467 external-form delivery — finish required checks; flags remain OFF pending separate activation authorization.
-6. #1543 public-only production smoke policy — finish focused CI; merge after checks.
+6. #1542 public-only production smoke policy — finish focused CI; merge after checks. PR: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1542
