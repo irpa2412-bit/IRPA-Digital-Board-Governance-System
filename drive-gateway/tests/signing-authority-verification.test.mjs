@@ -29,7 +29,7 @@ function makeVerifier({principalUid=principal(),adminProfile=null,linkedEmployee
     assert.equal(token,"privileged-firestore-token");
     calls.push({collection,field,value,limit});
     if(field==="uid"&&collection==="members")return directMembers.filter(row=>plain(row)?.uid===value);
-    if(field==="uid"&&collection==="employees")return directEmployees.filter(row=>plain(row)?.uid===value);
+    if(field==="uid"&&collection==="employees")return [...directEmployees,...officeRecords].filter(row=>plain(row)?.uid===value);
     if(collection==="employees"&&field==="administratorUid"&&value===principalUid)return linkedEmployees;
     if(collection==="approverDelegations"&&field==="employeeUid"&&value===principalUid)return delegations;
     return[];
@@ -123,6 +123,7 @@ test("a current scoped and unrevoked ED delegation resolves to the ED appointmen
   assert.equal(result.authorityDelegationVerified,true);
   assert.equal(result.authorityDelegationId,grant.name.split("/").pop());
   assert.equal(result.authorityActorSourceRecordId,delegateUid);
+  assert.ok(h.calls.some(call=>call.collection==="employees"&&call.field==="uid"&&call.value===edUid));
   assert.deepEqual(result.readableConfidentialityLevels,["L1","L2"]);
   assert.equal(result.designatedL3,false);
 });
