@@ -2,9 +2,6 @@ name: Signature Portal Migration Build Test
 
 on:
   push:
-    branches:
-      - feature/signer-identity-migration
-      - main
   pull_request:
     paths:
       - "src/**"
