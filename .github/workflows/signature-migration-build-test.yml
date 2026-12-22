@@ -2,8 +2,6 @@ name: Signature Portal Migration Build Test
 
 on:
   push:
-    branches:
-      - feature/signer-identity-migration
   pull_request:
     paths:
       - "src/**"
@@ -71,11 +69,7 @@ jobs:
 
 
   staging-isolation-preflight:
- fix/email-link-signer-revoke-recovery-confirmation-20261221
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
-
     if: false
- main
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -122,11 +116,7 @@ jobs:
           NODE
 
   deploy-cloudflare-staging:
- fix/email-link-signer-revoke-recovery-confirmation-20261221
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_staging == true }}
-
     if: false
- main
     needs: [build, staging-isolation-preflight]
     runs-on: ubuntu-latest
     timeout-minutes: 20

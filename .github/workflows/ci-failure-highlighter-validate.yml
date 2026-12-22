@@ -1,0 +1,30 @@
+name: CI Failure Highlighter Syntax Validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ci-failure-highlighter.yml"
+      - ".github/workflows/ci-failure-highlighter-validate.yml"
+      - "scripts/ci-failure-highlighter.mjs"
+  pull_request:
+    paths:
+      - ".github/workflows/ci-failure-highlighter.yml"
+      - ".github/workflows/ci-failure-highlighter-validate.yml"
+      - "scripts/ci-failure-highlighter.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate highlighter JavaScript syntax
+        run: node --check scripts/ci-failure-highlighter.mjs
+      - name: Require successful no-op for excluded or unhandled events
+        run: grep -Fq '!github.event.workflow_run' .github/workflows/ci-failure-highlighter.yml && grep -Fq 'if: ${{ github.event.workflow_run &&' .github/workflows/ci-failure-highlighter.yml
