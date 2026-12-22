@@ -93,6 +93,16 @@ export function resolveDocumentOfficeAttribution({
   };
 }
 
+export function officeDelegationScopeAllowsDocument(authorityVerification={},document={}){
+  if(clean(authorityVerification.authorityCapacity||"holder")!=="delegate")return true;
+  if(authorityVerification.authorityDelegationVerified!==true)return false;
+  const scope=authorityVerification.authorityDelegationScope||{};
+  const types=Array.isArray(scope.docTypes)?scope.docTypes.map(value=>clean(value).toUpperCase()).filter(Boolean):[];
+  if(types.includes("*")||types.includes("DOCUMENTS"))return true;
+  const documentType=clean(document.documentType||document.documentTypeKey||document.formType||document.category||"").toUpperCase();
+  return Boolean(documentType&&types.includes(documentType));
+}
+
 /** Profile match and L2/L3 permissions are both mandatory; Administrator is not a bypass. */
 export function officeDocumentReadAllowed(document={},activeProfile={}) {
   if(activeProfile.active!==true)return false;
