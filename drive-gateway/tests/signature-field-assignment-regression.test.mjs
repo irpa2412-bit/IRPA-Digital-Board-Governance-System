@@ -116,6 +116,6 @@ test("Gateway finalisation passes every completed signer field to the all-fields
   const pdf=await readFile(new URL("../src/pdf.mjs",import.meta.url),"utf8");
   assert.match(signing,/fieldValues:s\.fieldValues\|\|\{\}/);
   assert.match(signing,/fields:cur\.fields\|\|\[\]/);
-  assert.match(pdf,/for\(const field of info\.fields \|\| \[\]\)/);
+  assert.match(pdf,/for\s*\(const field of info\.fields \|\| \[\]\)/);
   assert.match(pdf,/signer\.fieldValues\?\.\[field\.fieldId\]/);
 });
