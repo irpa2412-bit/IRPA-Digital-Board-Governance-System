@@ -8,7 +8,7 @@ import {persistSignerProgressMirror} from "../src/signatureMirror.mjs";
 import {buildSmtpRecipientEnvelope} from "../src/invitationEmail.mjs";
 import {genericEmailSigningFailure,createEmailSigningToken,inspectEmailSigningToken,markEmailSigningTokenOpened,consumeEmailSigningToken,revokeEmailSigningToken} from "../src/emailSigningLinks.mjs";
 import {PDFDocument} from "pdf-lib";
-import {openSigning,sign,declineSigning} from "../src/signing.mjs";
+import {openSigning,sign,declineSigning,canAuthenticatedSignerAccess} from "../src/signing.mjs";
 
 const NOW=new Date("2026-11-16T08:00:00.000Z");
 async function fixture({authority=true,failMail=false}={}) {
@@ -117,6 +117,95 @@ test("a) IRPA-account owner at position 1 signs and automatically emails Gmail X
   const stored=await ctx.meta.get("envelopes",created.envelopeId);
   assert.equal(stored.signers[0].status,"Signed");
   assert.equal(stored.signers[1].invitation,"Sent");
+});
+
+test("owner-first Gateway portal token opens and signs an email-link owner only in the authenticated owner session",async()=>{
+  const sent=[];
+  const ctx=buildEsignContext({
+    env:{DRIVE_MOCK:"true",IRPA_ENVIRONMENT:"test",IRPA_APP_URL:"https://irpa.example.test",IRPA_EMAIL_SIGNING_LINK_TTL_DAYS:"7"},
+    now:()=>new Date(NOW),
+    verifyUser:async()=>null,
+    sendInvitation:async message=>sent.push(message),
+    logger:{error(){}}
+  });
+  const sourcePdf=await PDFDocument.create();
+  sourcePdf.addPage([595.28,841.89]);
+  const bytes=await sourcePdf.save();
+  const source=await ctx.storage.put({path:"source/email-link-owner-first.pdf",bytes,contentType:"application/pdf",metadata:{}});
+  const documentId="DOC-EMAIL-LINK-OWNER-FIRST";
+  await ctx.meta.create("documents",documentId,{
+    id:documentId,status:"Stored",ownerUid:"owner-uid",primaryStorageId:source.id,
+    sha256:await sha256Hex(bytes),fileName:"owner-first.pdf",title:"Owner First Signing",classification:"Restricted"
+  });
+  const created=await createEnvelope(ctx,{uid:"owner-uid",email:"owner@irpa.or.tz",name:"Document Owner",isAdmin:false},{
+    documentId,
+    externalReference:"IRPA-EMAIL-LINK-OWNER-FIRST",
+    archives:["board-governance"],
+    signingMode:"Sequential",
+    ownerPreSignEmail:"owner@irpa.or.tz",
+    ownerPreSignSignerId:"S1",
+    signers:[
+      {identityType:"email-link",email:"owner@irpa.or.tz",name:"Document Owner",order:1,role:"Document Owner"},
+      {identityType:"email-link",email:"gmail-x@gmail.com",name:"Gmail Signer",order:2,role:"Signer"}
+    ],
+    fields:[
+      {fieldId:"OWNER-SIGNATURE",type:"Signature",signerId:"S1",page:1,x:10,y:10,width:20,height:8,required:true},
+      {fieldId:"NEXT-SIGNATURE",type:"Signature",signerId:"S2",page:1,x:40,y:10,width:20,height:8,required:true}
+    ]
+  });
+  assert.equal(created.status,"Awaiting Owner Signature");
+  assert.equal(sent.length,0,"the owner receives the authenticated portal token, not an invitation email");
+  assert.ok(created.ownerSigningToken);
+
+  const stored=await ctx.meta.get("envelopes",created.envelopeId);
+  const ownerSigner=stored.signers[0];
+  assert.equal(ownerSigner.identityType,"email-link");
+  assert.equal(ownerSigner.invitation,"Portal");
+  assert.equal(ownerSigner.uid,undefined);
+  assert.equal(stored.signers[1].invitation,"Pending");
+
+  const owner={uid:"owner-uid",email:"owner@irpa.or.tz"};
+  const opened=await openSigning(ctx,created.ownerSigningToken,owner);
+  assert.equal(opened.signer.authenticated,true);
+  assert.equal(opened.signer.emailVerified,false,"the portal owner is authenticated by Firebase, not misrepresented as an email-link session");
+  assert.equal(opened.canSign,true);
+  assert.deepEqual(opened.fields.map(field=>field.fieldId),["OWNER-SIGNATURE"]);
+
+  await assert.rejects(
+    ()=>openSigning(ctx,created.ownerSigningToken,{uid:"intruder-uid",email:"owner@irpa.or.tz"}),
+    /Sign in as the invited signer to continue/
+  );
+  await assert.rejects(
+    ()=>openSigning(ctx,created.ownerSigningToken,{uid:"owner-uid",email:"different-account@irpa.or.tz"}),
+    /Sign in as the invited signer to continue/
+  );
+  assert.equal(
+    canAuthenticatedSignerAccess(stored.signers[1],owner,stored),
+    false,
+    "an authenticated owner must not inherit access to the next external signer's email-link assignment"
+  );
+  assert.equal(
+    canAuthenticatedSignerAccess({...ownerSigner,invitation:"Sent"},owner,stored),
+    false,
+    "an ordinary Sent email-link invitation without its own session is not an owner portal hand-off"
+  );
+
+  const png="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const result=await sign(ctx,{
+    token:created.ownerSigningToken,
+    user:owner,
+    signature:{type:"drawn",value:png},
+    fieldApplications:[{fieldId:"OWNER-SIGNATURE",confirmed:true,page:1,x:0.1,y:0.1,width:0.2,height:0.08,coordinateSpace:"visible-page-fraction-v1",value:png}],
+    fieldValues:{},signatureConfirmed:true,consent:true,declarations:{name:"Document Owner"}
+  });
+  assert.equal(result.status,"InProgress");
+  assert.equal(result.nextInvitations.status,"sent");
+  assert.equal(sent.length,1,"the next invitation is dispatched only after the owner signs");
+  assert.equal(sent[0].to,"gmail-x@gmail.com");
+  assert.equal(sent[0].signerId,"S2");
+  const after=await ctx.meta.get("envelopes",created.envelopeId);
+  assert.equal(after.signers[0].status,"Signed");
+  assert.equal(after.signers[1].invitation,"Sent");
 });
 
 test("invalid token failures are rate-limited by token and IP with one neutral response",async()=>{
