@@ -2,93 +2,145 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createGatewaySigningAuthorityVerifier} from "../src/signingAuthorityVerification.mjs";
 
-function firestoreDocument(path,fields){
- return{name:"projects/irpa-production/databases/(default)/documents/"+path,fields};
-}
+const opaque=()=>crypto.randomUUID().replace(/-/g,"");
+const principal=()=>crypto.randomUUID();
+const firestoreDocument=(path,fields)=>({name:"projects/fixture-project/databases/(default)/documents/"+path,fields});
 const plain=document=>document?.fields||null;
+const activeAppointment=(title,uid=principal())=>firestoreDocument("employees/"+uid,{
+  uid,status:"Active",authorityStatus:"Current",role:title,
+  currentAppointment:{title,current:true,effectiveFrom:"2020-01-01T00:00:00.000Z"},
+  displayName:"Registered office identity",
+  readableConfidentialityLevels:["L1","L2"],designatedL3:false
+});
 
-function makeVerifier({adminProfile=null,linkedEmployees=[],directMembers=[],directEmployees=[]}={}){
- const calls=[];
- const documentByPath=new Map([
-  ["adminProfiles/admin-uid",adminProfile],
-  ["members/admin-uid",null],
-  ["employees/admin-uid",null]
- ]);
- const getFirestoreDocument=async(_env,path,token)=>{
-  assert.equal(token,"privileged-firestore-token");
-  return documentByPath.get(path)||null;
- };
- const getFirestoreDocumentsByField=async(_env,collection,field,value,token,limit)=>{
-  assert.equal(token,"privileged-firestore-token");
-  calls.push({collection,field,value,limit});
-  if(field==="uid"&&collection==="members")return directMembers;
-  if(field==="uid"&&collection==="employees")return directEmployees;
-  if(collection==="employees"&&field==="administratorUid"&&value==="admin-uid")return linkedEmployees;
-  return[];
- };
- const verify=createGatewaySigningAuthorityVerifier({
-  getFirestoreAdminAccessToken:async()=> "privileged-firestore-token",
-  getFirestoreDocument,
-  getFirestoreDocumentsByField,
-  firestoreDocumentToPlain:plain,
-  logger:{error(){}}
- });
- return{verify,calls};
+function makeVerifier({principalUid=principal(),adminProfile=null,linkedEmployees=[],directMembers=[],directEmployees=[],delegations=[],officeRecords=[]}={}){
+  const calls=[];
+  const documentByPath=new Map([
+    ["adminProfiles/"+principalUid,adminProfile],
+    ["members/"+principalUid,null],
+    ["employees/"+principalUid,null],
+    ...officeRecords.map(record=>[String(record.name).split("/").pop()&&"employees/"+String(record.name).split("/").pop(),record])
+  ]);
+  const getFirestoreDocument=async(_env,path,token)=>{
+    assert.equal(token,"privileged-firestore-token");
+    return documentByPath.get(path)||null;
+  };
+  const getFirestoreDocumentsByField=async(_env,collection,field,value,token,limit)=>{
+    assert.equal(token,"privileged-firestore-token");
+    calls.push({collection,field,value,limit});
+    if(field==="uid"&&collection==="members")return directMembers;
+    if(field==="uid"&&collection==="employees")return directEmployees;
+    if(collection==="employees"&&field==="administratorUid"&&value===principalUid)return linkedEmployees;
+    if(collection==="approverDelegations"&&field==="employeeUid"&&value===principalUid)return delegations;
+    return[];
+  };
+  const verify=createGatewaySigningAuthorityVerifier({
+    getFirestoreAdminAccessToken:async()=> "privileged-firestore-token",
+    getFirestoreDocument,getFirestoreDocumentsByField,firestoreDocumentToPlain:plain,logger:{error(){}}
+  });
+  return{verify,calls,principalUid};
 }
 
 test("active Administrator profile resolves the ED appointment through its explicit Employee Register link",async()=>{
- const admin=firestoreDocument("adminProfiles/admin-uid",{active:true});
- const employee=firestoreDocument("employees/employee-17",{
-  uid:"employee-17",administratorUid:"admin-uid",status:"Active",
-  role:"Executive Director",department:"Executive Office",unit:"Executive Director's Office",
-  authorityStatus:"Current"
- });
- const h=makeVerifier({adminProfile:admin,linkedEmployees:[employee]});
- const result=await h.verify({}, {uid:"admin-uid",email:"ed@example.test",token:"firebase-token"},"Executive Director");
- assert.equal(result.verified,true);
- assert.equal(result.authorityRole,"Executive Director");
- assert.equal(result.authoritySourceCollection,"employees");
- assert.equal(result.authoritySourceRecordId,"employee-17");
- assert.equal(result.verificationMethod,"Active Administrator-to-Employee Register Link");
- assert.ok(h.calls.some(call=>call.collection==="employees"&&call.field==="administratorUid"&&call.value==="admin-uid"));
+  const principalUid=principal();
+  const employee=activeAppointment("Executive Director",opaque());
+  const employeeFields={...plain(employee),administratorUid:principalUid};
+  const linked=firestoreDocument(employee.name.split("/").slice(-2).join("/"),employeeFields);
+  const h=makeVerifier({principalUid,adminProfile:firestoreDocument("adminProfiles/"+principalUid,{active:true}),linkedEmployees:[linked]});
+  const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
+  assert.equal(result.verified,true);
+  assert.equal(result.authorityRole,"Executive Director");
+  assert.equal(result.authoritySourceCollection,"employees");
+  assert.equal(result.authoritySourceRecordId,employee.name.split("/").pop());
+  assert.equal(result.authorityCapacity,"holder");
+  assert.equal(result.authorityDisplayName,"Registered office identity");
+  assert.equal(result.authorityAppointmentTitle,"Executive Director");
+  assert.equal(result.verificationMethod,"Active Administrator-to-Employee Register Link");
+  assert.ok(h.calls.some(call=>call.collection==="employees"&&call.field==="administratorUid"&&call.value===principalUid));
 });
 
 test("an Administrator profile alone cannot grant Executive Director authority",async()=>{
- const h=makeVerifier({adminProfile:firestoreDocument("adminProfiles/admin-uid",{active:true})});
- await assert.rejects(
-  ()=>h.verify({}, {uid:"admin-uid",email:"ed@example.test",token:"firebase-token"},"Executive Director"),
-  error=>error.status===403&&/role does not match|no register record/i.test(error.message)
- );
+  const principalUid=principal();
+  const h=makeVerifier({principalUid,adminProfile:firestoreDocument("adminProfiles/"+principalUid,{active:true})});
+  await assert.rejects(
+    ()=>h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director"),
+    error=>error.status===403&&/role does not match|no register record/i.test(error.message)
+  );
 });
 
 test("linked employee must itself carry the requested ED role and be active",async()=>{
- const admin=firestoreDocument("adminProfiles/admin-uid",{active:true});
- const wrongRole=firestoreDocument("employees/employee-17",{administratorUid:"admin-uid",status:"Active",role:"Board Secretary"});
- const inactive=firestoreDocument("employees/employee-18",{administratorUid:"admin-uid",status:"Suspended",role:"Executive Director"});
- for(const employee of [wrongRole,inactive]){
-  const h=makeVerifier({adminProfile:admin,linkedEmployees:[employee]});
-  await assert.rejects(
-   ()=>h.verify({}, {uid:"admin-uid",email:"ed@example.test",token:"firebase-token"},"Executive Director"),
-   error=>error.status===403
-  );
- }
+  const principalUid=principal();
+  const wrongRole=firestoreDocument("employees/"+opaque(),{uid:principalUid,administratorUid:principalUid,status:"Active",role:"Board Secretary"});
+  const inactive=firestoreDocument("employees/"+opaque(),{uid:principalUid,administratorUid:principalUid,status:"Suspended",role:"Executive Director"});
+  for(const employee of [wrongRole,inactive]){
+    const h=makeVerifier({principalUid,adminProfile:firestoreDocument("adminProfiles/"+principalUid,{active:true}),linkedEmployees:[employee]});
+    await assert.rejects(
+      ()=>h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director"),
+      error=>error.status===403
+    );
+  }
 });
 
 test("inactive Administrator profile cannot be used as an Employee Register lookup bridge",async()=>{
- const admin=firestoreDocument("adminProfiles/admin-uid",{active:false});
- const employee=firestoreDocument("employees/employee-17",{administratorUid:"admin-uid",status:"Active",role:"Executive Director"});
- const h=makeVerifier({adminProfile:admin,linkedEmployees:[employee]});
- await assert.rejects(
-  ()=>h.verify({}, {uid:"admin-uid",email:"ed@example.test",token:"firebase-token"},"Executive Director"),
-  error=>error.status===403
- );
- assert.equal(h.calls.some(call=>call.field==="administratorUid"),false);
+  const principalUid=principal();
+  const employee=firestoreDocument("employees/"+opaque(),{uid:principalUid,administratorUid:principalUid,status:"Active",role:"Executive Director"});
+  const h=makeVerifier({principalUid,adminProfile:firestoreDocument("adminProfiles/"+principalUid,{active:false}),linkedEmployees:[employee]});
+  await assert.rejects(
+    ()=>h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director"),
+    error=>error.status===403
+  );
+  assert.equal(h.calls.some(call=>call.field==="administratorUid"),false);
 });
 
 test("ordinary UID-bound ED Employee Register verification remains unchanged",async()=>{
- const direct=firestoreDocument("employees/admin-uid",{uid:"admin-uid",status:"Active",role:"Executive Director"});
- const h=makeVerifier({directEmployees:[direct]});
- const result=await h.verify({}, {uid:"admin-uid",email:"ed@example.test",token:"firebase-token"},"Executive Director");
- assert.equal(result.verified,true);
- assert.equal(result.verificationMethod,"Authenticated Gateway Member/Employee Register Match");
+  const principalUid=principal();
+  const direct=activeAppointment("Executive Director",principalUid);
+  const h=makeVerifier({principalUid,directEmployees:[direct]});
+  const result=await h.verify({}, {uid:principalUid,token:"firebase-token"},"Executive Director");
+  assert.equal(result.verified,true);
+  assert.equal(result.authoritySourceRecordId,principalUid);
+  assert.equal(result.verificationMethod,"Authenticated Gateway Member/Employee Register Match");
+});
+
+test("a current scoped and unrevoked ED delegation resolves to the ED appointment profile",async()=>{
+  const delegateUid=principal(),edUid=principal();
+  const delegate=firestoreDocument("employees/"+delegateUid,{
+    uid:delegateUid,status:"Active",authorityStatus:"Current",role:"Programme Officer",
+    currentAppointment:{title:"Programme Officer",current:true,effectiveFrom:"2020-01-01T00:00:00.000Z"},
+    readableConfidentialityLevels:["L1","L2"],designatedL3:false
+  });
+  const office=activeAppointment("Executive Director",edUid);
+  const grant=firestoreDocument("approverDelegations/"+opaque(),{
+    employeeUid:delegateUid,edUid,grantType:"APPROVER",portal:"DOCUMENTS",docTypes:["*"],
+    status:"ACTIVE",effectiveFrom:"2020-01-01T00:00:00.000Z",effectiveTo:"2030-01-01T00:00:00.000Z",
+    revoked:false
+  });
+  const h=makeVerifier({principalUid:delegateUid,directEmployees:[delegate],delegations:[grant],officeRecords:[office]});
+  const result=await h.verify({}, {uid:delegateUid,token:"firebase-token"},"Executive Director");
+  assert.equal(result.verified,true);
+  assert.equal(result.authoritySourceRecordId,edUid);
+  assert.equal(result.authorityCapacity,"delegate");
+  assert.equal(result.authorityDelegationVerified,true);
+  assert.equal(result.authorityDelegationId,grant.name.split("/").pop());
+  assert.equal(result.authorityActorSourceRecordId,delegateUid);
+  assert.deepEqual(result.readableConfidentialityLevels,["L1","L2"]);
+  assert.equal(result.designatedL3,false);
+});
+
+test("revoked, expired or out-of-scope delegation cannot establish the office owner",async()=>{
+  const delegateUid=principal(),edUid=principal();
+  const delegate=firestoreDocument("employees/"+delegateUid,{uid:delegateUid,status:"Active",authorityStatus:"Current",role:"Programme Officer"});
+  const office=activeAppointment("Executive Director",edUid);
+  const now="2020-01-01T00:00:00.000Z";
+  const future="2030-01-01T00:00:00.000Z";
+  const grants=[
+    {employeeUid:delegateUid,edUid,grantType:"APPROVER",portal:"DOCUMENTS",docTypes:["*"],status:"ACTIVE",effectiveFrom:now,effectiveTo:future,revoked:true},
+    {employeeUid:delegateUid,edUid,grantType:"APPROVER",portal:"DOCUMENTS",docTypes:["*"],status:"ACTIVE",effectiveFrom:"2000-01-01T00:00:00.000Z",effectiveTo:"2001-01-01T00:00:00.000Z"},
+    {employeeUid:delegateUid,edUid,grantType:"APPROVER",portal:"FINANCE",docTypes:["*"],status:"ACTIVE",effectiveFrom:now,effectiveTo:future}
+  ];
+  for(const grantData of grants){
+    const grant=firestoreDocument("approverDelegations/"+opaque(),grantData);
+    const h=makeVerifier({principalUid:delegateUid,directEmployees:[delegate],delegations:[grant],officeRecords:[office]});
+    await assert.rejects(()=>h.verify({}, {uid:delegateUid,token:"firebase-token"},"Executive Director"),error=>error.status===403);
+  }
 });
