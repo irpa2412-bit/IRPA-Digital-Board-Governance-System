@@ -130,7 +130,10 @@ export async function expandAllWorkspacePanes(page) {
       `#${state.targetId} > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]`
     );
     await expect(toggle, "the next outermost pane must expose its real EXPAND control").toBeVisible();
-    await toggle.evaluate((element) => {
+    // Bring the real control into view through nested clipping containers first,
+    // then verify that at least one visible point is not covered by fixed app chrome.
+    // This preserves a genuine user-like click; it does not force-click or bypass overlays.
+    const safeClickPoint = await toggle.evaluate((element) => {
       const scrollableAncestors = [];
       let ancestor = element.parentElement;
       while (ancestor) {
@@ -141,28 +144,51 @@ export async function expandAllWorkspacePanes(page) {
         }
         ancestor = ancestor.parentElement;
       }
-      // Scroll the nearest clipping container first. Scrolling outer containers
-      // before inner containers can move the target back underneath an ancestor
-      // clip (especially in the nested mobile/tablet workspaces).
-      scrollableAncestors.forEach((container) => {
-        const targetRect = element.getBoundingClientRect();
-        const containerRect = container.getBoundingClientRect();
-        const top = containerRect.top + 4;
-        const bottom = containerRect.bottom - 4;
-        if (targetRect.top < top) {
-          container.scrollTop -= top - targetRect.top;
-        } else if (targetRect.bottom > bottom) {
-          container.scrollTop += targetRect.bottom - bottom;
-        }
-      });
+
+      // Start with native scrolling, then correct each nested clipping container
+      // from the closest ancestor outward. Repeating the pass handles nested panes.
       element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-      const finalRect = element.getBoundingClientRect();
-      if (finalRect.top < 0) window.scrollBy(0, finalRect.top - 12);
-      else if (finalRect.bottom > window.innerHeight) window.scrollBy(0, finalRect.bottom - window.innerHeight + 12);
+      for (let pass = 0; pass < 3; pass += 1) {
+        for (const container of scrollableAncestors) {
+          const targetRect = element.getBoundingClientRect();
+          const containerRect = container.getBoundingClientRect();
+          const top = containerRect.top + container.clientTop + 6;
+          const bottom = containerRect.top + container.clientTop + container.clientHeight - 6;
+          if (targetRect.top < top) {
+            container.scrollTop -= top - targetRect.top;
+          } else if (targetRect.bottom > bottom) {
+            container.scrollTop += targetRect.bottom - bottom;
+          }
+        }
+        const targetRect = element.getBoundingClientRect();
+        if (targetRect.top < 8) window.scrollBy(0, targetRect.top - 8);
+        else if (targetRect.bottom > window.innerHeight - 8) {
+          window.scrollBy(0, targetRect.bottom - window.innerHeight + 8);
+        }
+      }
+
+      const rect = element.getBoundingClientRect();
+      const candidates = [
+        [0.5, 0.5], [0.5, 0.25], [0.5, 0.75],
+        [0.25, 0.5], [0.75, 0.5],
+        [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]
+      ];
+      for (const [xRatio, yRatio] of candidates) {
+        const x = rect.left + rect.width * xRatio;
+        const y = rect.top + rect.height * yRatio;
+        if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) continue;
+        const hit = document.elementFromPoint(x, y);
+        if (hit === element || element.contains(hit)) {
+          return { x: rect.width * xRatio, y: rect.height * yRatio };
+        }
+      }
+      return null;
     });
-    await toggle.scrollIntoViewIfNeeded();
+    if (!safeClickPoint) {
+      throw new Error("EXPAND control has no unobstructed pointer target after nested scrolling; fixed app chrome must not be bypassed.");
+    }
     await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
-    await toggle.click();
+    await toggle.click({ position: safeClickPoint });
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     expanded += 1;
     idlePasses = 0;
