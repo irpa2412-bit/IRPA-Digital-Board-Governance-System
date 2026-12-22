@@ -340,6 +340,13 @@ for (const viewport of [
 // Keep general portal coverage synchronized with the actual application route
 // registry. New parent and nested portals enter the sweep without maintaining
 // a second hard-coded list in the test suite.
+// These destinations require an actual selected institutional authority. A Primary
+// Administrator fixture must not impersonate the Executive Director or Board Secretary.
+const AUTHORITY_SCOPED_PORTALS = Object.freeze([
+  "Executive Director Oversight",
+  "Board Secretary Oversight"
+]);
+
 function getRegisteredAppPortals() {
   const appEntry = readFileSync(new URL("../../src/App.jsx", import.meta.url), "utf8");
   const navBody = /const NAV=\{([\s\S]*?)\};const PORTAL_CHILDREN=/.exec(appEntry)?.[1];
@@ -350,7 +357,8 @@ function getRegisteredAppPortals() {
   const topLevel = [...navBody.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
   const groups = JSON.parse(groupsBody);
   const nested = groups.flatMap(([parent, children]) => [parent, ...children]);
-  return [...new Set([...topLevel, ...nested])];
+  return [...new Set([...topLevel, ...nested])]
+    .filter(module => !AUTHORITY_SCOPED_PORTALS.includes(module));
 }
 const APP_PORTALS = getRegisteredAppPortals();
 
@@ -377,7 +385,7 @@ async function assertSharedReadability(page, module, width) {
   // Wait for real, visible portal copy rather than treating that transient shell as a readability failure.
   await expect.poll(async () => workspace.evaluate(root => {
     const candidates = [...root.querySelectorAll(
-      ':is(.page, .grant-intelligence-portal) :is(h1, h2, h3, label, table th, p, li, legend, button, table td, [role="heading"])'
+      ':is(.page, .grant-intelligence-portal, .role-description-portal) :is(h1, h2, h3, label, table th, p, li, legend, button, table td, [role="heading"])'
     )];
     return candidates.filter(el => {
       const rect = el.getBoundingClientRect();
@@ -386,9 +394,18 @@ async function assertSharedReadability(page, module, width) {
     }).length;
   }), { timeout: 30000, message: `visible portal text should mount for ${module}` }).toBeGreaterThan(0);
 
+  // Pane controls update their colors through a CSS transition. Wait for the
+  // intended expanded state before measuring contrast, rather than sampling a
+  // mid-transition color that is not the final rendered state.
+  await expect.poll(() => workspace.locator("button.irpa-workspace-pane-collapse-toggle").evaluateAll(buttons =>
+    buttons.every(button => button.getAttribute("aria-expanded") === "true"
+      && getComputedStyle(button).backgroundColor === "rgb(21, 91, 59)"
+      && getComputedStyle(button).color === "rgb(255, 255, 255)")
+  ), { timeout: 5000, message: "expanded pane controls must settle on their accessible final colors" }).toBe(true);
+
   const samples = await workspace.evaluate(root => {
     const candidates = [...root.querySelectorAll(
-      ':is(.page, .grant-intelligence-portal) :is(h1, h2, h3, label, table th, p, li, legend, button, table td, [role="heading"])'
+      ':is(.page, .grant-intelligence-portal, .role-description-portal) :is(h1, h2, h3, label, table th, p, li, legend, button, table td, [role="heading"])'
     )];
     const visible = candidates.filter(el => {
       const rect = el.getBoundingClientRect();
@@ -486,7 +503,7 @@ for (const viewport of [
 const primaryAdminFixtureEmail = "irpa-primary-admin-fixture@example.test";
 const primaryAdminFixturePassword = "FixtureOnly-Primary-Admin-2026!";
 
-test("primary administrator custom claim signs in and reaches every registered portal without an adminProfiles record", async ({ page }) => {
+test("primary administrator reaches every non-oversight portal without impersonating ED or Board Secretary", async ({ page }) => {
   test.setTimeout(240000);
   await page.setViewportSize({ width: 1440, height: 900 });
   const completedExternalRequests = [];
@@ -516,6 +533,15 @@ test("primary administrator custom claim signs in and reaches every registered p
     await expect(title).not.toHaveText("");
     await expect(page.locator("[data-active-portal-content]:visible").first(),
       `active portal content should render for ${module}`).toBeVisible({ timeout: 30000 });
+  }
+
+  // The navigation contains these destinations, but they render only in their
+  // matching selected-authority session. An administrator-only fixture must not
+  // gain ED or Board Secretary oversight visibility by setting a URL parameter.
+  for (const module of AUTHORITY_SCOPED_PORTALS) {
+    await page.goto("/?adminModule=" + encodeURIComponent(module));
+    await expect(page.locator(".topbar h2")).toContainText(module, { timeout: 30000 });
+    await expect(page.locator(`[data-active-portal-content="${module}"]`)).toHaveText("");
   }
 
   expect(completedExternalRequests, "primary-admin emulator fixture must not complete external/production requests").toEqual([]);
