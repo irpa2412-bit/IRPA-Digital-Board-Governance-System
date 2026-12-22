@@ -70,7 +70,7 @@ export function getSignatureDrawGeometry(imageWidth, imageHeight, fieldBox) {
     y: 0,
     width: rotated ? fieldBox.height : fieldBox.width,
     height: rotated ? fieldBox.width : fieldBox.height
-  }, { allowUpscale: true, maxScale: 3 });
+  }, { allowUpscale: true, maxScale: Infinity });
   const width = fit.width;
   const height = fit.height;
   return {
