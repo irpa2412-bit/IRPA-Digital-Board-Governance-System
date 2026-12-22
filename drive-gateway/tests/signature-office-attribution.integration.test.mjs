@@ -37,6 +37,7 @@ test("draft ownership uses the verified appointment profile while preserving the
  assert.match(draftRoute,/ownerProfileId:officeAttribution\.ownerProfileId/);
  assert.match(draftRoute,/ownerName:officeAttribution\.ownerName/);
  assert.match(draftRoute,/ownerTitle:officeAttribution\.ownerTitle/);
+ assert.match(draftRoute,/ownerAttributionRuleVersion:officeAttribution\.ownerAttributionRuleVersion/);
  assert.match(gateway,/profileDriveFolders\//);
  assert.match(gateway,/resolveOfficeProfileId/);
 });
