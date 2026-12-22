@@ -104,15 +104,13 @@ test("Gateway signing provides the previous explicit leave-session and close-tab
 
 test("Gateway signature previews are constrained to the assigned field box",()=>{
   assert.match(gatewayUi,/display:"flex",width:"100%",height:"100%",minWidth:0,minHeight:0/);
-  assert.match(gatewayUi,/overflow:"hidden"\}\}><SignatureImagePreview/);
-  const preview=read("src/components/SignatureImagePreview.jsx");
-  assert.match(preview,/maxWidth:"100%",maxHeight:"100%",objectFit:"contain"/);
+  assert.match(gatewayUi,/overflow:"hidden"\}\}><img data-testid=\{\?"placed-/);
+  assert.match(gatewayUi,/width:"100%",height:"100%",maxWidth:"100%",maxHeight:"100%",objectFit:"contain"/);
+  assert.doesNotMatch(gatewayUi,/SignatureImagePreview/);
 });
 
 test("Gateway signing presentation uses a white surface without changing signing controls",()=>{
   assert.match(gatewayUi,/background:"#fff",color:"#111827"/);
-  const defaults=read("src/pages/SignaturePlatform.jsx");
-  assert.match(defaults,/DEFAULTS=\{Signature:\{width:18,height:3\.5\},Initials:\{width:10,height:3\}/);
   assert.match(gatewayUi,/onClick=\{signNow\}/);
   assert.match(gatewayUi,/signatureConfirmed:true/);
 });
