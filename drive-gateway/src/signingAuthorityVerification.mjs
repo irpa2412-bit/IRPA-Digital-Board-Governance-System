@@ -94,8 +94,8 @@ export function createGatewaySigningAuthorityVerifier({
           ...(firestoreDocumentToPlain(raw)||{})
         })).filter(grant=>{
           const status=String(grant.status||"").toUpperCase();
-          const portal=String(grant.portal||"").toUpperCase();
-          const types=Array.isArray(grant.docTypes)?grant.docTypes.map(value=>String(value).toUpperCase()):[];
+          const portal=String(grant.portal||"BOTH").toUpperCase();
+          const types=Array.isArray(grant.docTypes)?grant.docTypes.map(value=>String(value).toUpperCase()):["*"];
           const start=dateValue(grant.effectiveFrom);
           const end=dateValue(grant.effectiveTo);
           return String(grant.employeeUid||"")===uid&&
@@ -109,7 +109,8 @@ export function createGatewaySigningAuthorityVerifier({
         const candidates=[];
         for(const grant of validGrants){
           const edUid=String(grant.edUid||"").trim();
-          const raw=await getFirestoreDocument(env,"employees/"+edUid,adminToken);
+          const edRows=await getRows("employees","uid",edUid);
+          const raw=edRows.length===1?edRows[0]:edRows.length===0?await getFirestoreDocument(env,"employees/"+edUid,adminToken):null;
           if(!raw?.fields)continue;
           add(raw,"employees",edUid,false);
           const officeRecord=records.find(record=>record.sourceCollection==="employees"&&record.id===String(raw.name||"").split("/").pop());
@@ -165,7 +166,7 @@ export function createGatewaySigningAuthorityVerifier({
       authorityCapacity:capacity,
       authorityDelegationVerified:delegated,
       authorityDelegationId:delegated?String(delegationContext.grant.id||""):null,
-      authorityDelegationScope:delegated?{portal:delegationContext.grant.portal||"DOCUMENTS",docTypes:delegationContext.grant.docTypes||[],effectiveFrom:delegationContext.grant.effectiveFrom||null,effectiveTo:delegationContext.grant.effectiveTo||null}:null,
+      authorityDelegationScope:delegated?{portal:delegationContext.grant.portal||"BOTH",docTypes:Array.isArray(delegationContext.grant.docTypes)?delegationContext.grant.docTypes:["*"],effectiveFrom:delegationContext.grant.effectiveFrom||null,effectiveTo:delegationContext.grant.effectiveTo||null}:null,
       authorityActorSourceRecordId:delegated?delegationContext.actorRecord.id:match.id,
       readableConfidentialityLevels:Array.isArray(accessRecord.readableConfidentialityLevels)?accessRecord.readableConfidentialityLevels:["L1"],
       designatedL3:accessRecord.designatedL3===true,
