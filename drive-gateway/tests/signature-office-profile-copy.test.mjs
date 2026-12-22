@@ -81,6 +81,7 @@ test("office ownership adds profile attribution without rewriting signed content
  assert.equal(ownerRecord.patch.gatewayDocumentHash,finalHash);
  assert.equal(ownerRecord.patch.signedDocumentHash,finalHash);
  assert.equal(updates.some(item=>Object.keys(item.patch).some(key=>/^qr/i.test(key))),false);
+ assert.equal(updates.some(item=>item.path.startsWith("signatureEvents/")),false);
  assert.deepEqual(completion,originalCompletion);
  assert.equal(existing.qrPayload,qrPayload);
  assert.equal(existing.qrCode,"fixture-qr");
