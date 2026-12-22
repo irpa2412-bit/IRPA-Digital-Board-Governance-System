@@ -1,22 +1,22 @@
-import React,{useCallback,useEffect,useMemo,useState} from "react";
+import React,{useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {ensureMyProfileArchiveFolder,PROFILE_ARCHIVE_V2_UI_ENABLED,searchMyProfileArchive} from "../firebase/profileArchiveApi";
 import "../styles/ProfileDocumentSearch.css";
 
 const EMPTY={title:"",referenceNumber:"",documentType:"",fromDate:"",toDate:"",status:"",office:"",environment:""};
 export default function ProfileDocumentSearch({enabled=PROFILE_ARCHIVE_V2_UI_ENABLED}){
- const [filters,setFilters]=useState(EMPTY),[results,setResults]=useState([]),[cursor,setCursor]=useState(null);
- const [busy,setBusy]=useState(false),[error,setError]=useState(""),[folderReady,setFolderReady]=useState(false),[readMetrics,setReadMetrics]=useState(null);
+ const [filters,setFilters]=useState(EMPTY),[results,setResults]=useState([]),[cursor,setCursor]=useState(null);\n const folderReadyRef=useRef(false);
+ const [busy,setBusy]=useState(false),[error,setError]=useState(""),[readMetrics,setReadMetrics]=useState(null);
  const effectiveFilters=useMemo(()=>({...filters}),[filters]);
  const load=useCallback(async(nextCursor="",append=false)=>{
   setBusy(true);setError("");
   try{
-   if(!folderReady){await ensureMyProfileArchiveFolder();setFolderReady(true);}
+   if(!folderReadyRef.current){await ensureMyProfileArchiveFolder();folderReadyRef.current=true;}
    const page=await searchMyProfileArchive(effectiveFilters,nextCursor);
    setResults(old=>append?[...old,...page.results]:page.results);
    setCursor(page.nextCursor);setReadMetrics(page.readMetrics);
   }catch(e){setError(e?.message||"Profile document search is unavailable.");if(!append)setResults([]);setCursor(null);}
   finally{setBusy(false);}
- },[effectiveFilters,folderReady]);
+ },[effectiveFilters]);
  useEffect(()=>{
   if(!enabled){setResults([]);setCursor(null);setError("");return;}
   const handle=window.setTimeout(()=>{void load("",false);},300);
