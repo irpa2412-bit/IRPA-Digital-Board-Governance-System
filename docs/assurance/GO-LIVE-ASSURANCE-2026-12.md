@@ -223,6 +223,7 @@ The repository's V4.1 inventory identifies 14 staff-form keys in `src/pages/Staf
 | Gate | Status | Evidence |
 |---|---|---|
 | Baseline consolidated register matches main SHA | PASS (baseline only) | [Run #51005879371](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51005879371), SHA `b8889ec97d1ee7aaf58240e8fff85c0122c7415a` |
+| D49 assurance-branch regression register (54 discovered suites) | PASS (regression only; no D49 acceptance claim) | [Run #51012030870](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51012030870), exact tested SHA `a118685dea77ec90dd990b02257a793d6da1b716`; 54/54 suites passed, zero failures |
 | New acceptance suite complete and green | NOT VERIFIED | Pending |
 | Required PR checks green on one SHA | NOT VERIFIED | Pending |
 | Worker deployed and build ID verified | NOT VERIFIED | Pending |
@@ -236,4 +237,4 @@ A separate **docs-only** PR may propose access controls, retention, immutable au
 
 ## Change log
 
-- 2026-12-22 — D49 baseline created. All new acceptance requirements marked NOT VERIFIED. Baseline register run #51005879371 independently checked: completed success on exact main SHA `b8889ec97d1ee7aaf58240e8fff85c0122c7415a`.
+- 2026-12-22 — D49 baseline created. All new acceptance requirements marked NOT VERIFIED. Baseline register run #51005879371 independently checked: completed success on exact main SHA `b8889ec97d1ee7aaf58240e8fff85c0122c7415a`. Assurance-branch regression run #51012030870 completed success, 54/54 suites, on exact SHA `a118685dea77ec90dd990b02257a793d6da1b716`; it predates the additional form-baseline script and is not D49 acceptance evidence.
