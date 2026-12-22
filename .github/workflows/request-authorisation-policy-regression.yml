@@ -1,0 +1,24 @@
+name: Request Authorisation Policy Regression
+
+on:
+  push:
+    branches: [d53/l3-request-authorisation-contracts]
+    paths:
+      - "drive-gateway/src/requestAuthorisationPolicy.mjs"
+      - "drive-gateway/tests/request-authorisation-policy.test.mjs"
+      - ".github/workflows/request-authorisation-policy-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  succession-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test drive-gateway/tests/request-authorisation-policy.test.mjs
