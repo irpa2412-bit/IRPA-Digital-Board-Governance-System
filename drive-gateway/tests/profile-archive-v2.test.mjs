@@ -284,3 +284,41 @@ test("jar lift collision holds the item and never overwrites, renames, copies or
  await assert.rejects(()=>executeApprovedJarBreakBatch({deps,env:"env",principal:{profileId:PROFILE_ID,bucketFolderId:"bucket"},batch,gate:{id:"g",status:"APPROVED",gateType:"JAR_BREAK_BATCH",batchId:batch.batchId,profileId:PROFILE_ID}}),{code:"JAR_LIFT_NAME_COLLISION"});
  assert.equal(moved,0);assert.equal(removed,0);
 });
+
+test("profile document ID route reserves a permanent unique ID through the Gateway adapter",async()=>{
+ let reservation=null;
+ const h=harness({reserveProfileDocumentId:async(_env,value)=>{reservation=value;return {created:true,documentId:value.documentId};}});
+ const result=await h.call("/api/profile-archive/document-id",{documentType:"INVOICE"});
+ assert.equal(result.status,201);
+ assert.match(result.data.documentId,/^IRPA-DOC-[A-F0-9]{32}$/);
+ assert.equal(result.data.permanent,true);
+ assert.equal(reservation.profileId,PROFILE_ID);
+ assert.equal(reservation.bucketFolderId,"drive-profile-1");
+ assert.equal(reservation.createdByGateway,true);
+});
+
+test("new profile jars are created directly inside the same profile bucket and nowhere else",async()=>{
+ let created=null;
+ const h=harness({
+  createProfileJar:async(_env,value)=>{created=value;return {id:"jar-documents",parents:[...value.parents]};},
+  findProfileJarByOpaqueProperty:async()=>null
+ });
+ const result=await h.call("/api/profile-archive/jar",{});
+ assert.equal(result.status,200);
+ assert.equal(result.data.folder.bucketFolderId,"drive-profile-1");
+ assert.equal(result.data.folder.jarFolderId,"jar-documents");
+ assert.deepEqual(created.parents,["drive-profile-1"]);
+ assert.equal(created.appProperties.irpaProfileId,PROFILE_ID);
+});
+
+test("profile jar creation is refused when the mapped profile bucket is deeper than the configured limit",async()=>{
+ const h=harness({
+  getProfileFolderMapping:async()=>({driveFolderId:"deep-bucket",folderDepth:100}),
+  getDriveFolderMetadata:async()=>({id:"deep-bucket",mimeType:"application/vnd.google-apps.folder",parents:[ROOT_ID],depth:100}),
+  findProfileJarByOpaqueProperty:async()=>null,
+  createProfileJar:async()=>{throw new Error("must not create");}
+ });
+ const result=await h.call("/api/profile-archive/jar",{});
+ assert.equal(result.status,409);
+ assert.equal(result.data.code,"PROFILE_BUCKET_TOO_DEEP_FOR_JAR");
+});
