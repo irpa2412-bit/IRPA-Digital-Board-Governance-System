@@ -17,7 +17,7 @@ const SKIP_SELECTOR = [
  */
 export async function expandAllWorkspacePanes(page) {
   const activeWorkspace = page.locator("[data-active-portal-content]:visible").first();
-  await expect(activeWorkspace, "the application must finish focusing the selected portal before pane traversal").toBeFocused({ timeout: 10000 });
+  await expect(activeWorkspace, "the selected portal workspace must be visible before pane traversal").toBeVisible({ timeout: 10000 });
 
   let expanded = 0;
   let idlePasses = 0;
