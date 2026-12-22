@@ -2198,21 +2198,21 @@ async function systemDiagnosticsRoute(request, env) {
   } catch(error) { return json({...base,error:String(error?.message || error).slice(0,220)},Number(error?.status)||401,corsHeaders(request)); }
 }
 
-async function listFirestoreCollectionDocuments(env,collectionId,token){
+async function listFirestoreDocumentsByFieldPaged(env,collectionId,fieldName,value,token){
   const rows=[];
-  let pageToken="",pages=0;
-  do{
-    const url=new URL("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/"+collectionId);
-    url.searchParams.set("pageSize","1000");
-    if(pageToken)url.searchParams.set("pageToken",pageToken);
-    const response=await fetch(url.toString(),{headers:{Authorization:"Bearer "+token}});
-    if(!response.ok)throw Object.assign(new Error("Unable to retrieve the requested document register."),{status:503,code:"PROFILE_DOCUMENT_REGISTER_UNAVAILABLE"});
+  let cursor=null,pages=0;
+  while(true){
+    const structuredQuery={from:[{collectionId}],where:{fieldFilter:{field:{fieldPath:fieldName},op:"EQUAL",value:{stringValue:String(value)}}},orderBy:[{field:{fieldPath:"__name__"},direction:"ASCENDING"}],limit:100};
+    if(cursor)structuredQuery.startAt={values:[{referenceValue:cursor}],before:false};
+    const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents:runQuery",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery})});
+    if(!response.ok)throw Object.assign(new Error("Unable to retrieve the office-profile document register."),{status:503,code:"PROFILE_DOCUMENT_REGISTER_UNAVAILABLE"});
     const payload=await response.json();
-    rows.push(...(payload.documents||[]));
-    pageToken=payload.nextPageToken||"";
-    pages+=1;
-    if(pages>500)throw Object.assign(new Error("The profile document register exceeded its pagination safety limit."),{status:503,code:"PROFILE_DOCUMENT_REGISTER_LIMIT"});
-  }while(pageToken);
+    const page=(payload||[]).filter(row=>row.document).map(row=>row.document);
+    rows.push(...page);pages+=1;
+    if(page.length<100)break;
+    cursor=page[page.length-1].name;
+    if(pages>=500)throw Object.assign(new Error("The office-profile document register exceeded its pagination safety limit."),{status:503,code:"PROFILE_DOCUMENT_REGISTER_LIMIT"});
+  }
   return rows;
 }
 
@@ -2225,7 +2225,11 @@ async function getSignatureOfficeDocumentsRoute(request,env){
     if(!officeDocumentAttributionEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",requestId},409,{...corsHeaders(request),"Cache-Control":"no-store"});
     const token=await getFirestoreAdminAccessToken(env);
     const officeContext=await resolveSignatureOfficeContext(request,env,claims,token);
-    const rows=await listFirestoreCollectionDocuments(env,"signatures",token);
+    const [officeRows,personalRows]=await Promise.all([
+      listFirestoreDocumentsByFieldPaged(env,"signatures","profileId",officeContext.officeProfileId,token),
+      listFirestoreDocumentsByFieldPaged(env,"signatures","signerUid",actorUid,token)
+    ]);
+    const rows=[...new Map([...officeRows,...personalRows].map(row=>[String(row.name||""),row])).values()];
     const documents=[];
     for(const row of rows){
       const id=String(row.name||"").split("/").pop();
