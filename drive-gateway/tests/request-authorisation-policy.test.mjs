@@ -82,3 +82,14 @@ test("final destination is withheld until required authorisations are complete",
  assert.throws(()=>resolveFinalRequestDestination({record,allAuthorisationsComplete:false,destination:"Finance"}),{code:"AUTHORISATION_INCOMPLETE"});
  assert.equal(resolveFinalRequestDestination({record,allAuthorisationsComplete:true,destination:"Finance"}).finalDestination,"Finance");
 });
+
+test("succession does not wrap to a more senior officer after the ordered list is exhausted",()=>{
+ const orderedOfficers=[
+  {uid:"ed",appointmentTitle:"Executive Director",seniorityRank:1},
+  {uid:"dio",appointmentTitle:"Director of Internal Oversight",seniorityRank:2},
+  {uid:"dfa",appointmentTitle:"Director of Finance and Administration",seniorityRank:3},
+  {uid:"board-secretary",appointmentTitle:"Board Secretary",seniorityRank:4},
+  {uid:"staff",appointmentTitle:"Programme Officer",seniorityRank:5}
+ ];
+ assert.equal(nextSuccessionOfficer({orderedOfficers,currentUid:"dfa",requesterUid:"staff"}),null);
+});
