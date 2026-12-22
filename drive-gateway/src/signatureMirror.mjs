@@ -135,10 +135,10 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
   const ownerAlreadySigner = ownerUid && signers.some(signer => (signer.uid === ownerUid || signer.profileUid === ownerUid) && signer.status === "Signed");
   if (ownerUid && ownerCopy?.id && !ownerAlreadySigner) {
     const ownerArchiveUrl = "https://drive.google.com/file/d/" + encodeURIComponent(ownerCopy.id) + "/view";
-    const ownerRecordId = "gateway-" + envelopeId + "-" + ownerUid;
+    const officeOwner=Boolean(ownerProfileId);
+    const ownerRecordId = "gateway-" + envelopeId + "-" + (officeOwner?ownerProfileId:ownerUid);
     await updateDocument("signatures/" + ownerRecordId, {
-      envelopeId,
-      ownerUid,
+      envelopeId,ownerUid,ownerProfileId:ownerProfileId||null,profileId:ownerProfileId||null,bucketFolderId:ownerProfileFolderId||null,
       documentId: clean(existing.documentId || envelope.documentId),
       recordOrigin: existing.recordOrigin || "PRODUCTION",
       category: "Signed documents",
@@ -146,14 +146,15 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
       trialData: existing.trialData === true,
       documentReference: clean(existing.documentReference || existing.envelopeReference || envelope.externalReference),
       documentTitle: clean(existing.title || envelope.title),
-      signerUid: ownerUid,
+      signerUid: officeOwner?null:ownerUid,
       signerId: null,
-      signerIdentityType: "account",
-      signerEmail: clean(envelope.ownerEmail),
+      signerIdentityType: officeOwner?"office-profile":"account",
+      signerEmail: officeOwner?"":clean(envelope.ownerEmail),
       signerName: clean(envelope.ownerName) || "Document Owner",
-      workflowRole: "Document Owner",
-      signatureAuthority: "",
-      signatureAuthorityVerificationStatus: "NotRequired",
+      signerTitle: clean(envelope.ownerTitle),
+      workflowRole: officeOwner?clean(envelope.ownerAuthorityRole||"Document Owner"):"Document Owner",
+      signatureAuthority: officeOwner?clean(envelope.ownerAuthorityRole):"",
+      signatureAuthorityVerificationStatus: officeOwner?"Verified":"NotRequired",
       signatureStatus: "Owner Copy",
       status: "Completed",
       completedDocumentStatus: "Completed signed",
@@ -163,7 +164,8 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
       completedCopyUrl: ownerArchiveUrl,
       signerArchiveFileId: ownerCopy.id,
       driveFileId: ownerCopy.id,
-      copyRole: "Owner",
+      signerArchiveFolderId: ownerProfileFolderId||null,
+      copyRole: officeOwner?"OfficeOwner":"Owner",
       personalCopyDeleted: false,
       gatewayEnvelopeId: envelope.id,
       gatewayDocumentHash: completion.finalHash,
