@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "snapshotStatus": "NOT_RUN",
+  "source": "Gateway metadata-only owner-run export",
+  "productionAccessUsed": false,
+  "note": "No production login, console access, Drive listing or document-content retrieval was performed. Empty items means inventory not generated, not zero TRIAL records.",
+  "items": []
+}
