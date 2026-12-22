@@ -186,3 +186,20 @@ test("completed invitations cannot be replayed while the separately issued signe
  assert.equal(x.archived.length,1);
  assert.equal(x.notified.length,1);
 });
+
+test("external signer must accept the declaration before a signature can be archived",async()=>{
+ const x=setup({type:"DELIVERY_NOTE"});
+ const created=await x.call("/external-forms/deliveries",{method:"POST",body:{documentId:"doc-001",documentType:"DELIVERY_NOTE",assigneeName:"Assigned Receiver",assigneeEmail:"receiver@example.org"}});
+ assert.equal(created.status,201);
+ const link=new URL(x.sent[0].text.match(/https:\/\/gateway\.test[^\s]+/)[0]),parts=link.pathname.split("/");
+ const opened=await x.call("/external-forms/open/"+parts[3]+"/"+parts[4]);
+ assert.equal(opened.status,200);
+ const declined=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",body:{fullName:"Assigned Receiver",declarationAccepted:false,signatureDataUrl:png}});
+ assert.equal(declined.status,400);
+ assert.equal(declined.body.error,"Assigned full name, declaration and drawn signature are required.");
+ assert.equal(x.archived.length,0);
+ assert.equal(x.notified.length,0);
+ const accepted=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",body:{fullName:"Assigned Receiver",declarationAccepted:true,signatureDataUrl:png}});
+ assert.equal(accepted.status,200);
+ assert.equal(x.archived.length,1);
+});
