@@ -2349,8 +2349,8 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     if (!sourceOwnershipAllowed) return json({ok:false,step,error:"The selected office profile does not own or have access to this source document."},403,corsHeaders(request));
     const existing = await getFirestoreDocument(env, "signatureEnvelopes/" + envelopeId, adminToken);
     const existingData = firestoreDocumentToPlain(existing) || {};
-    if (existing && String(existingData.ownerUid || existingData.senderUid || "") !== uid) return json({ok:false,step,error:"Only the original signing-draft owner may update this envelope."},403,corsHeaders(request));
-    if (officeAttribution && existing && String(existingData.ownerProfileId||"")!==officeAttribution.ownerProfileId) return json({ok:false,step,error:"An existing draft cannot be re-attributed to a different office profile. Preserve it and create a new office-owned draft."},409,corsHeaders(request));
+    if (existing && officeAttribution && String(existingData.ownerProfileId||"")!==officeAttribution.ownerProfileId) return json({ok:false,step,error:"An existing draft cannot be re-attributed to a different office profile. Preserve it and create a new office-owned draft."},409,corsHeaders(request));
+    if (existing && !officeAttribution && String(existingData.ownerUid || existingData.senderUid || "") !== uid) return json({ok:false,step,error:"Only the original signing-draft owner may update this envelope."},403,corsHeaders(request));
     let recipients = Array.isArray(draft.recipients) ? draft.recipients : [];
     if(officeAttribution)recipients=recipients.map(recipient=>String(recipient?.uid||"")===uid?{...recipient,name:officeAttribution.ownerName,title:officeAttribution.ownerTitle,role:officeAttribution.ownerAuthorityRole}:recipient);
     const signingMode = String(draft.signingMode || "Sequential");
