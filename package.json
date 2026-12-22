@@ -20,6 +20,7 @@
     "test:security-rules": "node --test --test-concurrency=1 tests/firestore.rules.test.cjs tests/meeting-category-firestore-rules.test.cjs tests/signature-gateway-firestore-rules.test.cjs tests/finance-portal-policy.test.cjs tests/org-structure-access-preservation.test.cjs tests/gis-field-entry-firestore-rules.test.cjs",
     "test:fundraising-registry": "node --test tests/fundraising-source-registry.test.mjs",
     "test:portal-navigation": "node --test tests/portal-workspace-navigation.test.mjs",
+    "test:test-failure-register": "node --test tests/test-failure-register-classification.test.mjs",
     "test:ed-system-wide-supervision": "node --test tests/executive-director-system-wide-supervision.test.mjs tests/portal-access-blockers.test.mjs",
     "test:authority-selection-gate": "node --test tests/authority-selection-gate.test.mjs",
     "test:meeting-entry-policy": "node --test functions/meetingEntryPolicy.test.cjs",
