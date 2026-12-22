@@ -546,6 +546,12 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
     const at=ctx.now().toISOString();
     const signedFieldValues={...checkedFieldValues};
     const ownerPortalSigner=isAuthenticatedOwnerPortalSigner(cur,s,user);
+    if(s.identityType==="email-link"&&profileDeclaration==="yes"){
+      const authenticatedUid=String(user?.uid||"").trim(),authenticatedEmail=String(user?.email||"").trim().toLowerCase(),invitedEmail=String(s.email||"").trim().toLowerCase();
+      if(!authenticatedUid||!authenticatedEmail||authenticatedEmail!==invitedEmail)throw new HttpError(403,"Sign in to the exact invited profile account before receiving a Signature Profile copy.");
+      if(s.profileUid&&s.profileUid!==authenticatedUid)throw new HttpError(403,"The invited signer is linked to a different Signature Profile owner.");
+      s.profileUid=authenticatedUid;
+    }
     if(s.identityType==="email-link"&&cur.emailSigningModule==="v2"&&!ownerPortalSigner)Object.assign(s,markEmailSignerSigned(s,at));else s.status="Signed";
     s.signedAt=at;s.signatureType=sig.type;s.signatureValue=sig.value;s.fieldValues=signedFieldValues;
     if(s.identityType==="email-link"){
