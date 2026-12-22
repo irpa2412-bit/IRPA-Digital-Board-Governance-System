@@ -53,8 +53,8 @@ test("declaring no profile continues the normal signing flow and profile owners 
 test("every outstanding emailSignToken invitation is routed into the new experience without changing its token or signer assignment",()=>{
   assert.match(app,/params\.get\("emailSignToken"\);if\(emailSigningToken\)return <EmailSigningReadOnlyPage token=\{emailSigningToken\}\/>/);
   assert.match(page,/const activeToken=token/);
-  assert.match(page,/x-signing-token:activeToken/);
-  assert.match(page,/x-signing-token:token/);
+  assert.match(page,/x-signing-token":activeToken/);
+  assert.match(page,/x-signing-token":token/);
   assert.match(gateway,/pathname==="\/api\/sign\/email\/open"/);
   assert.match(gateway,/pathname==="\/api\/sign\/email\/session"/);
   assert.match(signing,/async function load\(ctx,t\)/);
