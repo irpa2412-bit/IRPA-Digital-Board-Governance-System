@@ -85,7 +85,7 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
 
   await updateDocument(path, {
     status: "Completed", signers, completedAt: completion.completedAt,
-    ...(ownerProfileId?{profileId:ownerProfileId,ownerProfileId,bucketFolderId:ownerProfileFolderId}:{}),
+    ...(ownerProfileId?{profileId:ownerProfileId,ownerProfileId,bucketFolderId:ownerProfileFolderId,confidentialityLevel:clean(existing.confidentialityLevel||envelope.confidentialityLevel||"L1").toUpperCase()}:{}),
     signedDocumentUrl, ownerCompletedDocumentUrl: signedDocumentUrl,
     signedDocumentPath: signedDocumentUrl, signedPdfReference: signedFileId,
     lastSignedByUid, gatewayStatus: "Completed", gatewayFinalHash: completion.finalHash,
