@@ -88,6 +88,19 @@ test("Gateway-backed envelope, signature and audit writes are denied to browser 
 
 const gatewayUi=read("src/pages/GatewaySigningPortal.jsx");
 
+test("Gateway opening loads the authenticated envelope, saved profile and controlled PDF concurrently",()=>{
+  const start=gatewayUi.indexOf('useEffect(()=>{let cancelled=false;let objectUrl=""');
+  const end=gatewayUi.indexOf("function leaveSigningSession()",start);
+  assert.ok(start>=0&&end>start);
+  const opening=gatewayUi.slice(start,end);
+  assert.match(opening,/Promise\.all\(\[\s*fetchGatewaySigningResource\("\/api\/sign\/open",token\),\s*getMySignatureProfile\(\)\.catch\(\(\)=>null\),\s*fetchGatewaySigningResource\("\/api\/sign\/pdf",token,\{pdf:true\}\)/);
+  assert.match(opening,/if\(result\.status==="Completed"\)/);
+  assert.match(opening,/fetchGatewaySigningResource\("\/api\/sign\/status",token\)/);
+  assert.match(opening,/fetchGatewaySigningResource\("\/api\/sign\/evidence",token\)/);
+  assert.match(opening,/gatewayStatus\.status==="Completed"&&gatewayStatus\.externalReference/);
+  assert.doesNotMatch(opening,/const gatewayStatus=await fetchGatewaySigningResource\("\/api\/sign\/status",token\)/);
+});
+ 
 test("Gateway signing provides the previous explicit leave-session and close-tab procedure",()=>{
   assert.match(gatewayUi,/function leaveSigningSession\(\)/);
   assert.match(gatewayUi,/function closeSigningTab\(\)/);
