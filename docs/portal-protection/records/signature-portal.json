@@ -669,7 +669,9 @@
       "tests/signature-field-assignment-setup.test.mjs",
       "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
       "tests/signature-firestore-diagnostics.test.mjs",
-      "tests/document-lifecycle-archive-inbox-ui.test.mjs"
+      "tests/document-lifecycle-archive-inbox-ui.test.mjs",
+      "drive-gateway/tests/emailSignerIsolation.test.mjs",
+      "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs"
     ]
   },
   "amendmentHistory": [
@@ -792,7 +794,9 @@
         "tests/signature-field-assignment-setup.test.mjs",
         "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
         "tests/signature-firestore-diagnostics.test.mjs",
-        "tests/document-lifecycle-archive-inbox-ui.test.mjs"
+        "tests/document-lifecycle-archive-inbox-ui.test.mjs",
+        "drive-gateway/tests/emailSignerIsolation.test.mjs",
+        "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs"
       ]
     }
   ],
@@ -813,6 +817,8 @@
     "tests/signature-field-assignment-setup.test.mjs",
     "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
     "tests/signature-firestore-diagnostics.test.mjs",
-    "tests/document-lifecycle-archive-inbox-ui.test.mjs"
+    "tests/document-lifecycle-archive-inbox-ui.test.mjs",
+    "drive-gateway/tests/emailSignerIsolation.test.mjs",
+    "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs"
   ]
 }
