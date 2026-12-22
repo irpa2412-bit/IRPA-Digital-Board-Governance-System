@@ -191,7 +191,7 @@ export async function buildSignedPdf(originalBytes, info) {
     if (!signer) continue;
     const serverDateTime = formatSigningTimestampEAT(signer.signedAt);
     const value = field.type === "Date"
-      ? serverDateTime
+      ? (signer.fieldValues?.[field.fieldId] || serverDateTime)
       : signer.fieldValues?.[field.fieldId];
     if (value == null || value === "") continue;
     const page = pages[Number(field.page || 1) - 1];
