@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
 test("profile search UI is phone-friendly, keyboard accessible and always exposes results",async()=>{
- const source=await readFile(new URL("../src/components/ProfileDocumentSearch.jsx",import.meta.url),"utf8");
- const css=await readFile(new URL("../src/styles/ProfileDocumentSearch.css",import.meta.url),"utf8");
+ const source=await readFile(new URL("../src/profileArchive/ProfileDocumentSearch.jsx",import.meta.url),"utf8");
+ const css=await readFile(new URL("../src/profileArchive/ProfileDocumentSearch.css",import.meta.url),"utf8");
  assert.match(source,/aria-labelledby="irpa-profile-document-search-title"/);
  assert.match(source,/aria-live="polite"/);
  assert.match(source,/type="search"/);
@@ -17,14 +17,14 @@ test("profile search UI is phone-friendly, keyboard accessible and always expose
 });
 
 test("profile search UI is hidden unless the feature flag is ON",async()=>{
- const source=await readFile(new URL("../src/components/ProfileDocumentSearch.jsx",import.meta.url),"utf8");
+ const source=await readFile(new URL("../src/profileArchive/ProfileDocumentSearch.jsx",import.meta.url),"utf8");
  const api=await readFile(new URL("../src/firebase/profileArchiveApi.js",import.meta.url),"utf8");
  assert.match(api,/VITE_PROFILE_ARCHIVE_V2_ENABLED === "true"/);
  assert.match(source,/if\(!enabled\)return null/);
 });
 
 test("profile search debounce and Gateway metadata API are explicit",async()=>{
- const source=await readFile(new URL("../src/components/ProfileDocumentSearch.jsx",import.meta.url),"utf8");
+ const source=await readFile(new URL("../src/profileArchive/ProfileDocumentSearch.jsx",import.meta.url),"utf8");
  const api=await readFile(new URL("../src/firebase/profileArchiveApi.js",import.meta.url),"utf8");
  assert.match(source,/window\.setTimeout\(\(\)=>\{void load\("",false\);\},300\)/);
  assert.match(api,/\/api\/profile-archive\/search/);
