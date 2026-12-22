@@ -207,6 +207,12 @@ export function validateFieldValues(fields,signer,values,signature,fieldApplicat
     }else{
       value=String(value??"").trim();
       if(!value)throw new HttpError(400,"Complete the assigned "+f.type.toLowerCase()+" field.");
+      if(f.type==="Date"){
+        const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(value);
+        const dateTime=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value);
+        const parsed=Date.parse(value);
+        if((!dateOnly&&!dateTime)||!Number.isFinite(parsed)||(dateOnly&&new Date(parsed).toISOString().slice(0,10)!==value))throw new HttpError(400,"Choose a valid date for the assigned date field.");
+      }
       if(value.length>2000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))throw new HttpError(400,"A signing field value is invalid.");
     }
     out[f.fieldId]=value;
@@ -538,10 +544,6 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
     if(!can(cur,s))throw new HttpError(409,"It is not yet your turn to sign.");
     const at=ctx.now().toISOString();
     const signedFieldValues={...checkedFieldValues};
-    for(const field of cur.fields||[]){
-      const assignedToSigner=field.signerId===s.id||(!field.signerId&&s.uid&&field.signerUid===s.uid);
-      if(assignedToSigner&&field.type==="Date")signedFieldValues[field.fieldId]=at;
-    }
     const ownerPortalSigner=isAuthenticatedOwnerPortalSigner(cur,s,user);
     if(s.identityType==="email-link"&&cur.emailSigningModule==="v2"&&!ownerPortalSigner)Object.assign(s,markEmailSignerSigned(s,at));else s.status="Signed";
     s.signedAt=at;s.signatureType=sig.type;s.signatureValue=sig.value;s.fieldValues=signedFieldValues;
