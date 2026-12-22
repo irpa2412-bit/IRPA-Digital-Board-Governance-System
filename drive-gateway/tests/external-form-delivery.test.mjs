@@ -11,7 +11,7 @@ function makeBinding(){
   async transaction(fn){return fn({get:async key=>structuredClone(values.get(key)),put:async(key,value)=>values.set(key,structuredClone(value)),list:async({prefix=""}={})=>new Map([...values].filter(([key])=>key.startsWith(prefix)).map(([key,value])=>[key,structuredClone(value)]))})}
  };
  const object=new ExternalFormDeliveryDurableObject({storage},{});
- return {idFromName:name=>name,get:()=>({fetch:request=>object.fetch(request)}),values};
+ return {idFromName:name=>name,get:()=>({fetch:(input,init)=>object.fetch(input instanceof Request?input:new Request(input,init))}),values};
 }
 function setup({type="INVOICE",owner="initiator-1",closingDate=null}={}){
  const binding=makeBinding(),sent=[],archived=[],notified=[];
