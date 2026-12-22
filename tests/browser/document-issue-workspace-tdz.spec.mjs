@@ -62,6 +62,12 @@ async function signInAsExecutiveDirector(page) {
 }
 
 
+async function assertReviewLayer(review) {
+  const zIndex = await review.evaluate(element => Number(getComputedStyle(element).zIndex));
+  expect(zIndex).toBeGreaterThan(13010);
+  await expect(review.locator('[data-irpa-no-collapse="true"]')).toBeVisible();
+}
+
 async function mockDocumentGateway(page) {
   const requests = new Map();
   let requestSequence = 0;
@@ -184,6 +190,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await form.getByRole("button", { name: "Review complete form" }).click();
   const review = page.getByRole("dialog", { name: "Complete form review" });
   await expect(review).toBeVisible();
+  await assertReviewLayer(review);
   await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeVisible();
   await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeEnabled();
   await expect(review.getByText("Fixture milestone", { exact: true })).toBeVisible();
@@ -193,6 +200,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await expect(page.getByText("Authorisation status refreshed: APPROVED.", { exact: true })).toBeVisible();
   await form.getByRole("button", { name: "Review complete form" }).click();
   await expect(review).toBeVisible();
+  await assertReviewLayer(review);
   const invoiceDownload = page.waitForEvent("download");
   await review.getByRole("button", { name: "Confirm and issue approved document" }).click();
   await invoiceDownload;
@@ -209,6 +217,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await expect(form.getByRole("button", { name: "Review complete form" })).toBeVisible();
   await form.getByRole("button", { name: "Review complete form" }).click();
   await expect(review).toBeVisible();
+  await assertReviewLayer(review);
   await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeVisible();
   await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeEnabled();
   await expect(review.getByText("Fixture Payer", { exact: true })).toBeVisible();
