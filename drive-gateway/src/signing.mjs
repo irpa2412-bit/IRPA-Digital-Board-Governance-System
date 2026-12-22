@@ -506,7 +506,7 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
     const legacyOpenedSession=s0.emailLinkStatus==="opened"&&!s0.emailLinkSessionHash;
     const activeSession=loaded.session?.status==="active"||(!loaded.session&&s0.emailLinkSessionStatus==="active")||legacyOpenedSession;
     if(loaded.tokenKind!=="session"||!activeSession)throw new HttpError(401,"Open the document to sign before submitting. (SESSION_REQUIRED)");
-  }else assertSignerAuthentication(s0,user,e0);
+  }else assertSignerAuthentication(s0,user);
   if(!await verifyChain(e0.events))throw new HttpError(409,"Signing audit chain failed verification.");
   if(s0.status==="Signed")return{ok:true,idempotent:true,status:e0.status,completed:e0.status==="Completed"};
   active(ctx,e0,s0);
