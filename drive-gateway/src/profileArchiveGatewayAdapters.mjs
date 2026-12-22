@@ -198,7 +198,10 @@ export function createProfileArchiveGatewayAdapters({
   addEqual("referenceNumber",filters.referenceNumber);
   if(filters.fromDate)fieldFilters.push({field:{fieldPath:"documentDate"},op:"GREATER_THAN_OR_EQUAL",value:{stringValue:filters.fromDate}});
   if(filters.toDate)fieldFilters.push({field:{fieldPath:"documentDate"},op:"LESS_THAN_OR_EQUAL",value:{stringValue:filters.toDate}});
-  if(filters.title)fieldFilters.push({field:{fieldPath:"title"},op:"GREATER_THAN_OR_EQUAL",value:{stringValue:filters.title}});
+  if(filters.title){
+   fieldFilters.push({field:{fieldPath:"title"},op:"GREATER_THAN_OR_EQUAL",value:{stringValue:filters.title}});
+   fieldFilters.push({field:{fieldPath:"title"},op:"LESS_THAN",value:{stringValue:filters.title+"\\uf8ff"}});
+  }
   const filter=fieldFilters.length===1?{fieldFilter:fieldFilters[0]}:{compositeFilter:{op:"AND",filters:fieldFilters.map(fieldFilter=>({fieldFilter}))}};
   const structuredQuery={
    from:[{collectionId:"profileDocumentMetadata"}],
@@ -207,7 +210,7 @@ export function createProfileArchiveGatewayAdapters({
    limit:Math.min(21,Math.max(1,Number(request.pageSize)||21))
   };
   if(request.cursor){
-   structuredQuery.startAt={before:false,values:[{referenceValue:"projects/"+projectId(env)+"/databases/(default)/documents/profileDocumentMetadata/"+request.cursor}]};
+   structuredQuery.startAfter={values:[{referenceValue:"projects/"+projectId(env)+"/databases/(default)/documents/profileDocumentMetadata/"+request.cursor}]};
   }
   const response=await fetchImpl(base(env)+":runQuery",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery})});
   const rows=await response.json().catch(()=>[]);
@@ -237,8 +240,9 @@ export function createProfileArchiveGatewayAdapters({
    const folders=children.filter(item=>item.mimeType==="application/vnd.google-apps.folder");
    const files=children.filter(item=>item.mimeType!=="application/vnd.google-apps.folder");
    if(folderId!==bucketId){
+    const folderMetadata=await getFolder(env,folderId);
     results.push({
-     id:folderId,name:"",profileId:principal.profileId,bucketFolderId:bucketId,parentFolderId,
+     id:folderId,name:clean(folderMetadata.name),profileId:principal.profileId,bucketFolderId:bucketId,parentFolderId,
      folderPath:path,folderDepth:depth,
      children:children.map(item=>{
       let metadata={};try{metadata=JSON.parse(String(item.description||"{}"));}catch{}
@@ -312,13 +316,16 @@ export function createProfileArchiveGatewayAdapters({
   getDriveFolderProfileContext:async(env,folderId)=>{
    // Folder ownership is derived from the Gateway-created folder app properties,
    // never the folder's display name.
-   const metadata=await getFolder(env,folderId);
-   const profileId=clean(metadata.appProperties?.irpaProfileId);
-   const parent=metadata.parents?.[0]||"";
-   let bucketFolderId=parent;
-   const parentMetadata=parent?await getFolder(env,parent):null;
-   if(parentMetadata?.appProperties?.irpaArchiveSchema==="profile-bucket-jar-v2")bucketFolderId=parentMetadata.parents?.[0]||parent;
-   if(metadata.appProperties?.irpaArchiveSchema==="profile-bucket-v2")bucketFolderId=metadata.id;
+   let current=await getFolder(env,folderId),profileId=clean(current.appProperties?.irpaProfileId),bucketFolderId="";
+   const seen=new Set();
+   while(current){
+    if(seen.has(current.id))throw Object.assign(new Error("Drive folder parent cycle detected."),{status:409,code:"DRIVE_PARENT_CYCLE"});
+    seen.add(current.id);
+    if(current.appProperties?.irpaArchiveSchema==="profile-bucket-v2"){bucketFolderId=current.id;profileId=profileId||clean(current.appProperties?.irpaProfileId);break;}
+    const parent=current.parents?.[0];
+    if(!parent||parent==="root")break;
+    current=await getFolder(env,parent);
+   }
    return {profileId,bucketFolderId};
   },
   getDriveItemLinkAndHash,
