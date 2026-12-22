@@ -1285,16 +1285,26 @@ export default {
             env,
             persistCompletedSignatureEnvelope,
             persistSignerProgress,
-            resolveEnvelopeDataEnvironment: async (externalReference,ownerUid) => {
+            resolveEnvelopeDataEnvironment: async (externalReference,owner) => {
+              const ownerUid=String(typeof owner==="string"?owner:owner?.uid||"").trim();
               if(!externalReference||!ownerUid)throw Object.assign(new Error("The source signing draft identity is incomplete."),{status:409});
               const adminToken=await getFirestoreAdminAccessToken(env);
               const snapshot=await getFirestoreDocument(env,`signatureEnvelopes/${externalReference}`,adminToken);
               const draft=firestoreDocumentToPlain(snapshot)||null;
-              if(!draft||String(draft.ownerUid||"")!==String(ownerUid))throw Object.assign(new Error("The source signing draft could not be verified for this owner."),{status:403});
+              if(!draft||String(draft.ownerUid||"")!==ownerUid)throw Object.assign(new Error("The source signing draft could not be verified for this owner."),{status:403});
               const origin=String(draft.recordOrigin||"").trim().toUpperCase();
-              if(origin==="TRIAL")return "TRIAL";
-              if(origin==="PRODUCTION")return "ACTUAL";
-              throw Object.assign(new Error("The source signing draft has no valid recorded data environment."),{status:409});
+              if(!["TRIAL","PRODUCTION"].includes(origin))throw Object.assign(new Error("The source signing draft has no valid recorded data environment."),{status:409});
+              if(!officeDocumentAttributionEnabled(env))return origin==="TRIAL"?"TRIAL":"ACTUAL";
+              const sessionId=String(owner?.accessAuthoritySessionId||"").trim();
+              if(!sessionId)throw Object.assign(new Error("Select the verified office authority again before creating the Gateway envelope."),{status:403,code:"ACCESS_AUTHORITY_REQUIRED"});
+              const authorityRequest={headers:new Headers({"x-irpa-access-session":sessionId})};
+              const claims={user_id:ownerUid,email:owner?.email||"",emailVerified:owner?.emailVerified===true,token:owner?.token||"",firebaseClaims:{emailVerified:owner?.emailVerified===true}};
+              const officeContext=await resolveSignatureOfficeContext(authorityRequest,env,claims,adminToken);
+              const officeAttribution=resolveDocumentOfficeAttribution({enabled:true,authenticatedUid:ownerUid,selectedAuthority:officeContext.session.authorityRole,authorityVerification:officeContext.verification,officeProfileId:officeContext.officeProfileId});
+              if(String(draft.ownerProfileId||"")!==officeContext.officeProfileId||String(draft.ownerProfileFolderId||"")!==officeContext.ownerProfileFolderId)throw Object.assign(new Error("The saved draft office profile or profile folder no longer matches the selected authority."),{status:409,code:"OFFICE_PROFILE_DRAFT_MISMATCH"});
+              if(String(draft.ownerAuthorityRole||"")!==officeAttribution.ownerAuthorityRole||String(draft.ownerAuthorityCapacity||"")!==officeAttribution.ownerAuthorityCapacity||String(draft.ownerAuthorityDelegationId||"")!==String(officeAttribution.ownerAuthorityDelegationId||""))throw Object.assign(new Error("The saved draft authority or delegation has changed; create a new draft under the current authority."),{status:409,code:"OFFICE_AUTHORITY_DRAFT_MISMATCH"});
+              if(!officeDelegationScopeAllowsDocument(officeContext.verification,draft))throw Object.assign(new Error("The active office delegation does not cover this document type."),{status:403,code:"OFFICE_DELEGATION_SCOPE_DENIED"});
+              return {dataEnvironment:origin==="TRIAL"?"TRIAL":"ACTUAL",officeAttribution:{...officeAttribution,ownerProfileFolderId:officeContext.ownerProfileFolderId}};
             },
             verifyUser: async req => {
               const claims = await authenticateFirebaseRequest(req, env);
