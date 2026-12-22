@@ -25,8 +25,6 @@ export default function DocumentRetrievalAccessPoint(){
   const [documents,setDocuments]=useState([]);
   const [archive,setArchive]=useState("ALL");
   const [classification,setClassification]=useState("ALL");
-  const [stage,setStage]=useState("ALL");
-  const [inboxView,setInboxView]=useState("IN_PROGRESS");
   const [page,setPage]=useState(1);
   const [preview,setPreview]=useState(null);
   const [search,setSearch]=useState("");
@@ -88,20 +86,15 @@ export default function DocumentRetrievalAccessPoint(){
     return documents.filter(item=>{
       if(archive!=="ALL"&&item.archiveCategory!==archive)return false;
       if(classification!=="ALL"&&item.classification!==classification)return false;
-      const status=String(item.status||"WORKING").toUpperCase();
-      const completed=status==="FINAL_ARCHIVE";
-      if(inboxView==="IN_PROGRESS"&&completed)return false;
-      if(inboxView==="COMPLETED"&&!completed)return false;
-      if(stage!=="ALL"&&status!==stage)return false;
       if(q&&![
         item.title,item.fileName,item.reference,item.documentId,item.documentType,item.archivePath
       ].some(value=>String(value||"").toLowerCase().includes(q)))return false;
       return true;
     }).sort((a,b)=>String(b.updatedAt||b.uploadedAt||"").localeCompare(String(a.updatedAt||a.uploadedAt||"")));
-  },[documents,archive,classification,stage,search,inboxView]);
+  },[documents,archive,classification,search]);
   const pageSize=10,pageCount=Math.max(1,Math.ceil(visible.length/pageSize));
   const pageRows=visible.slice((page-1)*pageSize,page*pageSize);
-  useEffect(()=>setPage(1),[archive,classification,stage,search,inboxView]);
+  useEffect(()=>setPage(1),[archive,classification,search]);
   useEffect(()=>()=>{if(preview?.url)URL.revokeObjectURL(preview.url)},[preview?.url]);
 
   return <section className="document-retrieval-access-point" aria-label="Controlled document archive retrieval" style={{marginBottom:14}}>
@@ -136,15 +129,9 @@ export default function DocumentRetrievalAccessPoint(){
         <div style={{marginTop:5}}>The server returns only records authorized for the authenticated, active profile. Download requests are independently re-authorized and SHA-256 checked.</div>
         <button type="button" className="secondary-button" style={{marginTop:10}} onClick={()=>{setEnvironment("");setDocuments([]);setMessage("");setError("");setConfirmActual(false);}} disabled={busy}>Change Environment</button>
       </div>}
-      {environment&&<div className="form-actions" role="tablist" aria-label="Archive inbox">
-        <button type="button" role="tab" aria-selected={inboxView==="IN_PROGRESS"} className={inboxView==="IN_PROGRESS"?"":"secondary-button"} onClick={()=>setInboxView("IN_PROGRESS")}>In progress</button>
-        <button type="button" role="tab" aria-selected={inboxView==="COMPLETED"} className={inboxView==="COMPLETED"?"":"secondary-button"} onClick={()=>setInboxView("COMPLETED")}>Completed</button>
-        <button type="button" role="tab" aria-selected={inboxView==="ALL" } className={inboxView==="ALL"?"":"secondary-button"} onClick={()=>setInboxView("ALL")}>All stages</button>
-      </div>}
       {environment&&<div className="form-grid" style={{marginBottom:12}}>
         <div className="form-field"><label htmlFor="irpa-retrieval-archive">Archive Category</label><select id="irpa-retrieval-archive" value={archive} onChange={e=>setArchive(e.target.value)}><option value="ALL">All authorized archives</option>{ARCHIVES.map(x=><option key={x} value={x}>{x}</option>)}</select></div>
         <div className="form-field"><label htmlFor="irpa-retrieval-classification">Classification</label><select id="irpa-retrieval-classification" value={classification} onChange={e=>setClassification(e.target.value)}><option value="ALL">All authorized classifications</option>{CLASSIFICATIONS.map(x=><option key={x} value={x}>{x}</option>)}</select></div>
-        <div className="form-field"><label htmlFor="irpa-retrieval-stage">Lifecycle Status</label><select id="irpa-retrieval-stage" value={stage} onChange={e=>setStage(e.target.value)}><option value="ALL">All stages</option>{STAGES.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></div>
         <div className="form-field"><label htmlFor="irpa-retrieval-search">Search archive register</label><input id="irpa-retrieval-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Title, reference, type or ID"/></div>
       </div>}
       {message&&<div className="success-message action-feedback" role="status" style={{marginBottom:10}}>{message}</div>}
