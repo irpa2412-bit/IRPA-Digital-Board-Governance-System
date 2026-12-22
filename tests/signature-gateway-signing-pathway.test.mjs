@@ -93,6 +93,7 @@ test("Gateway signing provides the previous explicit leave-session and close-tab
   assert.match(gatewayUi,/sessionStorage\.removeItem\("irpaGatewaySigningToken"\)/);
   assert.match(gatewayUi,/searchParams\.delete\("gatewayToken"\)/);
   assert.match(gatewayUi,/searchParams\.delete\("signingToken"\)/);
+  assert.match(gatewayUi,/searchParams\.delete\("signEnvelope"\)/);
   assert.match(gatewayUi,/emailSigningSession\|emailSignToken\|gatewaySigningToken/);
   assert.match(gatewayUi,/setLeftSession\(true\)/);
   assert.match(gatewayUi,/Leave signing session/);
