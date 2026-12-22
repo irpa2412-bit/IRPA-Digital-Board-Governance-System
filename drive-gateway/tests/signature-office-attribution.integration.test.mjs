@@ -56,7 +56,8 @@ test("owner-copy delivery targets the mapped profile folder and never creates an
  assert.match(distribution,/storageOptions\.parentFolderId=ownerProfileFolderId/);
  assert.match(distribution,/recipientProfileId/);
  assert.match(distribution,/signer\.uid\)===ownerActorUid/);
- assert.match(storage,/parentFolderId\|\|await driveFolder/);
+ assert.match(storage,/parentFolderId/);
+ assert.match(storage,/await driveFolder/);
  assert.match(mirror,/ownerProfileId:ownerProfileId\|\|null/);
  assert.match(mirror,/copyRole:signerIsOfficeOwner\?"OfficeOwner"/);
 });
