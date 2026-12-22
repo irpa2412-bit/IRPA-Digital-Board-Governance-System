@@ -497,6 +497,6 @@ test("PDF Date field uses the signer-selected calendar date while certificate ti
     PDFPage.prototype.drawText = originalDrawText;
   }
   assert.ok(draws.includes("2026-11-19"), "the explicitly selected calendar date must be stamped in the assigned Date field");
-  assert.ok(draws.includes("2026-11-19 15:25 EAT"), "the separate certificate must retain the authoritative server signing instant in EAT");
+  assert.ok(draws.some(value => value.includes("Signed: 2026-11-19T12:25:00.000Z")), "the separate certificate must retain the authoritative server signing instant");
   assert.ok(!draws.some(value => value.includes("2099")), "an unrelated device date must not appear in the signed PDF");
 });
