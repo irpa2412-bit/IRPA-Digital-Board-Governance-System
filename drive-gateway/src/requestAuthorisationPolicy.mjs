@@ -119,11 +119,14 @@ export function resolveRequesterChosenAppealAuthority({chosenUid,requesterUid,el
 }
 
 export function nextSuccessionOfficer({orderedOfficers,currentUid,requesterUid}) {
-  const eligible=(Array.isArray(orderedOfficers)?orderedOfficers:[])
-    .filter(officer=>clean(officer?.uid)!==clean(currentUid)&&clean(officer?.uid)!==clean(requesterUid)&&
-      officer?.active!==false&&officer?.current!==false&&officer?.approvalEligible!==false&&!boardSecretary(officer))
-    .sort((a,b)=>rank(a)-rank(b));
-  return eligible[0] || null;
+  const officers=Array.isArray(orderedOfficers)?orderedOfficers:[];
+  const currentIndex=officers.findIndex(officer=>clean(officer?.uid)===clean(currentUid));
+  const candidates=currentIndex>=0?officers.slice(currentIndex+1):officers;
+  return candidates.find(officer=>{
+    const uid=clean(officer?.uid);
+    return uid&&uid!==clean(requesterUid)&&officer?.active!==false&&officer?.current!==false&&
+      officer?.approvalEligible!==false&&!boardSecretary(officer);
+  })||null;
 }
 
 export function resolveFinalRequestDestination({record,allAuthorisationsComplete,destination}) {
