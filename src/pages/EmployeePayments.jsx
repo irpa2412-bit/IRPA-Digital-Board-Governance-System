@@ -72,7 +72,7 @@ export default function EmployeePayments({profile}){
   try{await api("/api/staff-form-workflow/requests/"+encodeURIComponent(r.id)+"/decision","POST",{decision,reason:reason||""});setMessage("Approval decision recorded in the server-side audit trail.");await load();}
   catch(e){setError(e.message||"Decision could not be recorded.");}finally{setBusy(false);}
  }
- async function resubmit(r){setBusy(true);setError("");try{await api("/api/staff-form-workflow/requests/"+encodeURIComponent(r.id)+"/resubmit","POST",{});setMessage("Returned application resubmitted under the current route version.");await load();}catch(e){setError(e.message||"Resubmission failed.");}finally{setBusy(false);}}
+ async function resubmit(r){setBusy(true);setError("");try{await api("/api/staff-form-workflow/requests/"+encodeURIComponent(r.id)+"/resubmit","POST",{signatureDeclaration:r.signatureDeclaration});setMessage("Returned application resubmitted under the current route version.");await load();}catch(e){setError(e.message||"Resubmission failed.");}finally{setBusy(false);}}
  async function finance(r,decision){
   const transactionReference=decision==="COMPLETE"?window.prompt("Enter bank/payment transaction reference:",""):"";
   if(decision==="COMPLETE"&&!String(transactionReference||"").trim()){setError("A transaction reference is required to complete Finance processing.");return;}
