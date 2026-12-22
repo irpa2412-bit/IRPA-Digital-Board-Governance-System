@@ -113,8 +113,7 @@ export function createProfileArchiveGatewayAdapters({
   if(mapping){
    if(mapping.sourceCollection!==sourceCollection||mapping.sourceUid!==uid||
       !/^[A-Za-z0-9_-]{16,96}$/.test(clean(mapping.profileId))||
-      clean(mapping.profileId)===uid||
-      clean(mapping.profileId).toLowerCase()===clean(claimsEmailForMapping(env,mapping)).toLowerCase()){
+      clean(mapping.profileId)===uid){
     throw Object.assign(new Error("The stored access-profile identity mapping is invalid."),{status:409,code:"ACCESS_PROFILE_MAPPING_INVALID"});
    }
    return mapping.profileId;
