@@ -8,16 +8,16 @@ import {
 
 test("signature archive root lookup is constrained to direct children of My Drive", () => {
   const query = buildDriveFolderQuery("IRPA Governance System");
-  assert.match(query, /'root' in parents/);
-  assert.match(query, /mimeType='application\\/vnd\\.google-apps\\.folder'/);
-  assert.match(query, /trashed=false/);
-  assert.doesNotMatch(query, /\\bundefined\\b/);
+  assert.ok(query.includes("'root' in parents"));
+  assert.ok(query.includes("mimeType='application/vnd.google-apps.folder'"));
+  assert.ok(query.includes("trashed=false"));
+  assert.ok(!query.includes("undefined"));
 });
 
 test("signature archive child lookup is constrained to its explicit parent ID", () => {
   const query = buildDriveFolderQuery("Completed Signed Documents", "profile-folder-id");
-  assert.match(query, /'profile-folder-id' in parents/);
-  assert.doesNotMatch(query, /'root' in parents/);
+  assert.ok(query.includes("'profile-folder-id' in parents"));
+  assert.ok(!query.includes("'root' in parents"));
 });
 
 test("signature archive path depth counts the archive root as level one", () => {
