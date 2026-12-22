@@ -2,18 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-test("controlled archive retrieval renders every lifecycle stage and gate together without pagination or filters",async()=>{
+test("controlled archives are split into in-progress and completed inboxes with pagination",async()=>{
  const page=await readFile(new URL("../src/components/DocumentRetrievalAccessPoint.jsx",import.meta.url),"utf8");
- assert.doesNotMatch(page,/inboxView|In progress|role="tablist"|irpa-retrieval-stage|irpa-retrieval-archive|irpa-retrieval-classification|archive!==|classification!==|pageSize|pageRows|pageCount|setPage/);
- assert.match(page,/visible\.map/);
+ assert.match(page,/In progress/);
+ assert.match(page,/Completed/);
+ assert.match(page,/All stages/);
+ assert.match(page,/pageSize=10/);
+ assert.match(page,/pageRows\.map/);
  assert.match(page,/FINAL_ARCHIVE/);
  assert.match(page,/PENDING_SIGNATURE/);
- assert.match(page,/WORKING/);
- assert.match(page,/SIGNED/);
- assert.match(page,/POST_SIGNATURE/);
- assert.match(page,/item\.status/);
- assert.match(page,/All authorized documents from every lifecycle stage and gate appear together in one register/);
 });
+
 test("PDF archive documents can be reviewed inline after Gateway retrieval and hash verification",async()=>{
  const page=await readFile(new URL("../src/components/DocumentRetrievalAccessPoint.jsx",import.meta.url),"utf8");
  assert.match(page,/downloadLifecycleDocument\(record\.documentId,record\.fileId\)/);
