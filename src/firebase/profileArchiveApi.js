@@ -34,6 +34,14 @@ export async function ensureMyProfileArchiveFolder() {
   return result.folder;
 }
 
+export async function reserveMyProfileDocumentId(documentType, confidentialityLevel) {
+  const result = await post("/api/profile-archive/document-id", {documentType,confidentialityLevel});
+  if (!/^IRPA-DOC-[A-F0-9]{32}$/.test(String(result.documentId||"")) || result.permanent !== true) {
+    throw new Error("The Gateway did not reserve a permanent document ID.");
+  }
+  return result.documentId;
+}
+
 export async function searchMyProfileArchive(filters = {}, cursor = "") {
   const result = await post("/api/profile-archive/search", {...filters,cursor});
   return {
