@@ -117,4 +117,3 @@ export async function previewDocumentsStorageDeletion({items,reason,authorizatio
 export async function deleteDocumentsStorageItems({items,reason,authorizationWorkflowId=""}={}){
  return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId});
 }
- main
