@@ -276,11 +276,17 @@ async function executeApprovedJarBreakBatchUnlocked({deps,env,principal,batch,ga
       clean(batch.bucketFolderId) !== clean(principal.bucketFolderId)) {
     fail(403,"CROSS_PROFILE_MOVE_BLOCKED","The jar-breaking batch does not belong to the active profile bucket.");
   }
-  const destinationContext = await deps.getDriveFolderProfileContext(env,batch.parentFolderId);
+  const [sourceContext,destinationContext] = await Promise.all([
+    deps.getDriveFolderProfileContext(env,batch.jarFolderId),
+    deps.getDriveFolderProfileContext(env,batch.parentFolderId)
+  ]);
   assertSameProfileBucket(
-    {id:batch.jarFolderId,profileId:batch.profileId,bucketFolderId:batch.bucketFolderId},
+    {id:batch.jarFolderId,profileId:sourceContext?.profileId,bucketFolderId:sourceContext?.bucketFolderId},
     {id:batch.parentFolderId,profileId:destinationContext?.profileId,bucketFolderId:destinationContext?.bucketFolderId}
   );
+  if (clean(sourceContext?.profileId)!==clean(batch.profileId) || clean(sourceContext?.bucketFolderId)!==clean(batch.bucketFolderId)) {
+    fail(403,"CROSS_PROFILE_MOVE_BLOCKED","The source jar is not inside the active profile bucket.");
+  }
   for (const item of batch.items || []) {
     if (item.nameCollision) fail(409,"JAR_LIFT_NAME_COLLISION","A same-name item exists in the destination. The item is held; nothing is overwritten or renamed.");
     const before = await deps.getDriveItemLinkAndHash(env,item.driveFileId);
@@ -350,7 +356,7 @@ export function createProfileArchiveRouter(deps) {
   async function ensureProfileFolder(env, principal) {
     return withLock(env, principal.profileId, async () => {
       const mapping = await deps.getProfileFolderMapping(env, principal.profileId);
-      const rootId = clean(env.PROFILE_ARCHIVE_ROOT_ID);
+      const rootId = clean(env.PROFILE_ARCHIVE_ROOT_ID) || clean(await deps.resolveArchiveRootId?.(env));
       if (!rootId) fail(503, "PROFILE_ARCHIVE_ROOT_UNCONFIGURED", "The profile archive root is not configured.");
       if (mapping?.driveFolderId) {
         let current = null;
@@ -387,8 +393,10 @@ export function createProfileArchiveRouter(deps) {
         profileId:principal.profileId,
         driveFolderId:folder.id,
         folderDepth:1,
-        schemaVersion:1,
-        updatedByGateway:true
+        schemaVersion:2,
+        updatedByGateway:true,
+        previousDriveFolderId:mapping?.driveFolderId || null,
+        replacesMissingFolder:Boolean(mapping?.driveFolderId)
       });
       await deps.writeProfileArchiveAudit(env, principal, mapping?.driveFolderId ? "PROFILE_FOLDER_RECREATED" : "PROFILE_FOLDER_CREATED", {
         profileId:principal.profileId,
@@ -416,7 +424,9 @@ export function createProfileArchiveRouter(deps) {
         const folder = await ensureProfileFolder(env,principal);
         const body = await request.json().catch(()=>({}));
         const documentType = clean(body.documentType);
+        const confidentialityLevel = upper(body.confidentialityLevel);
         if (!documentType || documentType.length > 64) fail(400,"DOCUMENT_TYPE_REQUIRED","A valid document type is required.");
+        if (!CLASSIFICATIONS.has(confidentialityLevel)) fail(422,"DOCUMENT_CLASSIFICATION_REQUIRED","A valid D15 confidentiality level is required before reserving the document ID.");
         if (typeof deps.reserveProfileDocumentId !== "function") fail(503,"PROFILE_DOCUMENT_ID_RESERVATION_UNAVAILABLE","The Gateway document ID reservation adapter is unavailable.");
         const documentId = generatePermanentProfileDocumentId();
         const recordOrigin = typeof deps.resolveProfileDocumentEnvironment === "function"
@@ -427,6 +437,7 @@ export function createProfileArchiveRouter(deps) {
           profileId:principal.profileId,
           bucketFolderId:folder.bucketFolderId,
           documentType,
+          confidentialityLevel,
           ...(recordOrigin ? {recordOrigin} : {}),
           metadataOnly:true,
           createdByGateway:true
