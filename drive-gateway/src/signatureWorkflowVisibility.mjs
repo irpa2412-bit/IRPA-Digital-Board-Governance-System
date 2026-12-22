@@ -1,3 +1,4 @@
+import { officeDocumentReadAllowed } from "./documentOfficeAttribution.mjs";
 // @role-capability my-documents-signature-queues
 const uidOf = value => String(value || "").trim();
 const signedUidSet = envelope => {
@@ -19,7 +20,7 @@ const hideUnappliedValue = field => {
   return placeholder;
 };
 /** Server-side least-privilege envelope view. */
-export function filterSignatureEnvelopeForCaller(envelope, { authenticatedUid, authenticatedEmails = [], isAdmin = false } = {}) {
+export function filterSignatureEnvelopeForCaller(envelope, { authenticatedUid, authenticatedEmails = [], isAdmin = false, activeProfileId = "", activeProfileActive = false, readableConfidentialityLevels = ["L1"], designatedL3 = false } = {}) {
   const actor = uidOf(authenticatedUid);
   const emails = new Set((Array.isArray(authenticatedEmails)?authenticatedEmails:[]).map(x=>String(x||"").trim().toLowerCase()).filter(Boolean));
   if ((!actor && !emails.size) || !envelope || typeof envelope !== "object") return { allowed: false, reason: "missing_identity_or_envelope" };
@@ -29,8 +30,17 @@ export function filterSignatureEnvelopeForCaller(envelope, { authenticatedUid, a
   const recipients = Array.isArray(envelope.recipients) ? envelope.recipients : [];
   const signers = Array.isArray(envelope.signers) ? envelope.signers : [];
   const participants = new Set([...(Array.isArray(envelope.participantUids) ? envelope.participantUids : []), ...(Array.isArray(envelope.actionUids) ? envelope.actionUids : []), ...recipients.map(r => r?.uid)].map(uidOf).filter(Boolean));
+  const officeOwned=Boolean(uidOf(envelope.ownerProfileId));
+  const activeProfile={profileId:uidOf(activeProfileId),active:activeProfileActive===true,readableConfidentialityLevels,designatedL3:designatedL3===true};
+  const confidentialityLevel=String(envelope.confidentialityLevel||envelope.documentClassification||envelope.classification||"L1").trim().toUpperCase();
+  const confidentialityAllowed=["L1","L2","L3"].includes(confidentialityLevel)&&
+    (confidentialityLevel==="L1"||(Array.isArray(readableConfidentialityLevels)&&readableConfidentialityLevels.map(value=>String(value||"").toUpperCase()).includes(confidentialityLevel)))&&
+    (confidentialityLevel!=="L3"||designatedL3===true);
+  if(officeOwned&&officeDocumentReadAllowed(envelope,activeProfile))return {allowed:true,view:{...envelope},scope:"office"};
+  if(officeOwned&&activeProfileActive!==true)return {allowed:false,reason:"active_office_profile_required"};
+  if(officeOwned&&!confidentialityAllowed)return {allowed:false,reason:"office_confidentiality_denied"};
   const participantEmails = new Set([...recipients.map(r=>emailOf(r?.email)),...signers.map(r=>emailOf(r?.email)),...(Array.isArray(envelope.participantEmails)?envelope.participantEmails:[]).map(emailOf)].filter(Boolean));
-  if (isAdmin === true || (actor && (actor === owner || actor === sender)) || ownerEmails.some(email=>emails.has(email))) return { allowed: true, view: { ...envelope }, scope: "full" };
+  if (!officeOwned&&(isAdmin === true || (actor && (actor === owner || actor === sender)) || ownerEmails.some(email=>emails.has(email)))) return { allowed: true, view: { ...envelope }, scope: "full" };
   const matchingRecipient = recipients.find(r=>emails.has(emailOf(r?.email)));
   if (!(actor && participants.has(actor)) && !matchingRecipient && ![...participantEmails].some(email=>emails.has(email))) return { allowed: false, reason: "not_a_participant" };
   const order = recipients.map(r => uidOf(r?.uid)).filter(Boolean);
