@@ -164,6 +164,22 @@ test("owner-first Gateway portal token opens and signs an email-link owner only 
   assert.equal(ownerSigner.uid,null);
   assert.equal(stored.signers[1].invitation,"Pending");
 
+  // An owner Portal token is not an external email-link bearer and cannot be
+  // exchanged for a mailbox session, even if a fabricated session marker is
+  // present. Only the matching Firebase owner identity can use it.
+  await assert.rejects(
+    ()=>previewEmailSigning(ctx,created.ownerSigningToken),
+    error=>error?.message===genericEmailSigningFailure()
+  );
+  await assert.rejects(
+    ()=>openEmailSigning(ctx,created.ownerSigningToken,"198.51.100.79"),
+    error=>error?.message===genericEmailSigningFailure()
+  );
+  assert.equal(
+    canAuthenticatedSignerAccess({...ownerSigner,emailLinkSessionStatus:"active"},{uid:"intruder-uid",email:"owner@irpa.or.tz"},stored),
+    false
+  );
+
   const owner={uid:"owner-uid",email:"owner@irpa.or.tz"};
   const opened=await openSigning(ctx,created.ownerSigningToken,owner);
   assert.equal(opened.signer.authenticated,true);
