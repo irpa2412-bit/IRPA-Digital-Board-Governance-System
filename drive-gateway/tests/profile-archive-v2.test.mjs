@@ -42,6 +42,13 @@ function harness(overrides={}){
     corsHeaders:()=>({"content-type":"application/json"}),
     ...overrides
   };
+  if (typeof overrides.queryProfileDocumentMetadata === "function") {
+    const queryProfileDocumentMetadata = overrides.queryProfileDocumentMetadata;
+    deps.queryProfileDocumentMetadata = async (_env, query) => {
+      queries.push(query);
+      return queryProfileDocumentMetadata(_env, query);
+    };
+  }
   const env={PROFILE_ARCHIVE_V2_ENABLED:"true",PROFILE_ARCHIVE_ROOT_ID:ROOT_ID,DRIVE_MAX_FOLDER_DEPTH:"100"};
   const route=createProfileArchiveRouter(deps);
   const call=async(path,body={},method="POST")=>{const response=await route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"fixture-session-id-00000001"},body:method==="GET"?undefined:JSON.stringify(body)}),env);return {status:response.status,data:await response.json()};};
