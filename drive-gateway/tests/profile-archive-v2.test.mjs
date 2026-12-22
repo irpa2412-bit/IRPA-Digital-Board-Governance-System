@@ -252,6 +252,7 @@ test("guarded removal refuses a non-empty folder and never calls Drive removal",
  let removed=0;
  await assert.rejects(()=>guardedRemoveEmptyJar({
   deps:{
+   getDriveFolderProfileContext:async()=>({profileId:PROFILE_ID,bucketFolderId:"bucket"}),
    listDriveFolderChildrenFullyPaged:async()=>({items:[{id:"child"}],complete:true,nextPageToken:null}),
    removeDriveFolder:async()=>{removed++;}
   },env:"env",profileId:PROFILE_ID,bucketFolderId:"bucket",jarFolderId:"jar",parentFolderId:"bucket"
@@ -263,6 +264,7 @@ test("approved jar break lifts children without changing IDs links hashes or rec
  const identity={id:"file-1",driveLink:"https://drive.google.test/file-1",recordLink:"firestore://documents/record-1",sha256:"a".repeat(64)};
  let parentItems=[{id:"file-1"}],removed=0,moved=0,audited=0;
  const deps={
+  withProfileFolderLock:async(_env,_profileId,work)=>work(),
   getDriveFolderProfileContext:async()=>({profileId:PROFILE_ID,bucketFolderId:"bucket"}),
   getDriveItemLinkAndHash:async()=>({...identity}),
   moveDriveItemWithinProfile:async(_env,input)=>{assert.equal(input.fileId,"file-1");assert.equal(input.toFolderId,"bucket");moved++;parentItems=[];},
@@ -279,7 +281,7 @@ test("approved jar break lifts children without changing IDs links hashes or rec
 
 test("jar lift collision holds the item and never overwrites, renames, copies or removes its jar",async()=>{
  let moved=0,removed=0;
- const deps={getDriveFolderProfileContext:async()=>({profileId:PROFILE_ID,bucketFolderId:"bucket"}),getDriveItemLinkAndHash:async()=>({id:"same",recordLink:"record",sha256:"h",driveLink:"drive"}),moveDriveItemWithinProfile:async()=>{moved++;},listDriveFolderChildrenFullyPaged:async()=>({items:[{id:"same"}],complete:true,nextPageToken:null}),removeDriveFolder:async()=>{removed++;}};
+ const deps={withProfileFolderLock:async(_env,_profileId,work)=>work(),getDriveFolderProfileContext:async()=>({profileId:PROFILE_ID,bucketFolderId:"bucket"}),getDriveItemLinkAndHash:async()=>({id:"same",recordLink:"record",sha256:"h",driveLink:"drive"}),moveDriveItemWithinProfile:async()=>{moved++;},listDriveFolderChildrenFullyPaged:async()=>({items:[{id:"same"}],complete:true,nextPageToken:null}),removeDriveFolder:async()=>{removed++;}};
  const batch={batchId:"JAR-jar-001",profileId:PROFILE_ID,bucketFolderId:"bucket",jarFolderId:"jar",parentFolderId:"bucket",items:[{driveFileId:"same",recordLink:"record",sha256:"h",nameCollision:true}]};
  await assert.rejects(()=>executeApprovedJarBreakBatch({deps,env:"env",principal:{profileId:PROFILE_ID,bucketFolderId:"bucket"},batch,gate:{id:"g",status:"APPROVED",gateType:"JAR_BREAK_BATCH",batchId:batch.batchId,profileId:PROFILE_ID}}),{code:"JAR_LIFT_NAME_COLLISION"});
  assert.equal(moved,0);assert.equal(removed,0);
