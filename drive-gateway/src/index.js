@@ -2232,7 +2232,7 @@ async function getSignatureOfficeDocumentsRoute(request,env){
       if(!id)continue;
       const data={id,...(firestoreDocumentToPlain(row)||{})};
       if(data.personalCopyDeleted===true||!data.signerArchiveUrl)continue;
-      const officeOwned=String(data.profileId||data.ownerProfileId||"")===officeContext.officeProfileId;
+      const officeOwned=String(data.ownerProfileId||data.profileId||"")===officeContext.officeProfileId;
       const personalSigner=String(data.signerUid||"")===actorUid&&data.copyRole!=="OfficeOwner";
       if(!officeOwned&&!personalSigner)continue;
       if(officeOwned&&!officeDocumentReadAllowed(data,{profileId:officeContext.officeProfileId,active:true,readableConfidentialityLevels:officeContext.readableConfidentialityLevels,designatedL3:officeContext.designatedL3}))continue;
