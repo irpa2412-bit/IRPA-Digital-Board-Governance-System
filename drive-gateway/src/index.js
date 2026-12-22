@@ -2345,7 +2345,8 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     const source = await getFirestoreDocument(env, "documents/" + documentId, adminToken);
     if (!source || !source.fields) return json({ok:false,step,error:"The selected controlled document was not found."},404,corsHeaders(request));
     const sourceData = firestoreDocumentToPlain(source) || {};
-    if (!signatureDraftOwnershipAllowed(sourceData,uid,activeAdmin)) return json({ok:false,step,error:"Only the source-document owner or an authorized administrator may create a signing draft."},403,corsHeaders(request));
+    const sourceOwnershipAllowed=officeAttribution?signatureDraftOwnershipAllowed(sourceData,uid,false,officeAttribution.ownerProfileId):signatureDraftOwnershipAllowed(sourceData,uid,activeAdmin);
+    if (!sourceOwnershipAllowed) return json({ok:false,step,error:"The selected office profile does not own or have access to this source document."},403,corsHeaders(request));
     const existing = await getFirestoreDocument(env, "signatureEnvelopes/" + envelopeId, adminToken);
     const existingData = firestoreDocumentToPlain(existing) || {};
     if (existing && String(existingData.ownerUid || existingData.senderUid || "") !== uid) return json({ok:false,step,error:"Only the original signing-draft owner may update this envelope."},403,corsHeaders(request));
