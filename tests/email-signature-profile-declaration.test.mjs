@@ -31,5 +31,6 @@ test("the saved specimen remains explicitly confirmed for the assigned field and
   assert.match(page,/Your own saved Signature Profile specimen has been confirmed for this assigned field/);
   assert.match(page,/declarations:\{\.\.\.declarations,profileDeclaration\}/);
   assert.match(signing,/profileDeclaration=\["yes","no"\]\.includes\(String\(declarations\?\.profileDeclaration\|\|""\)\.trim\(\)\.toLowerCase\(\)\)\?String\(declarations\.profileDeclaration\)\.trim\(\)\.toLowerCase\(\):"not-declared"/);
+  assert.match(signing,/s0\.identityType==="email-link"\?\{profileDeclaration\}:\{\}/);
   assert.match(pad,/Nothing is applied until you tap Confirm/);
 });
