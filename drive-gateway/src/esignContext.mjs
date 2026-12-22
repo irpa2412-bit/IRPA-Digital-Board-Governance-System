@@ -377,22 +377,67 @@ export function getDriveRootFolderName(env) {
   }
   return name;
 }
-async function driveFolder(env, accessToken, path, driveFetchImpl) {
-  let parent=await findFolder(env,accessToken,getDriveRootFolderName(env),null,driveFetchImpl);
-  for(const part of path.split("/").filter(Boolean)) parent=await findFolder(env,accessToken,part,parent,driveFetchImpl);
+export const DEFAULT_MAX_DRIVE_FOLDER_DEPTH = 100;
+
+export function buildDriveFolderQuery(name, parentId = null) {
+  const safeName = String(name || "").replace(/'/g, "\\'");
+  const safeParent = String(parentId || "").replace(/'/g, "\\'");
+  return [
+    `name='${safeName}'`,
+    "mimeType='application/vnd.google-apps.folder'",
+    "trashed=false",
+    parentId ? `'${safeParent}' in parents` : "'root' in parents"
+  ].join(" and ");
+}
+
+export function assertDriveFolderPathDepth(path, maxDepth = DEFAULT_MAX_DRIVE_FOLDER_DEPTH) {
+  const limit = Number(maxDepth);
+  if (!Number.isInteger(limit) || limit < 1 || limit > DEFAULT_MAX_DRIVE_FOLDER_DEPTH) {
+    throw Object.assign(new Error("The configured Drive folder depth limit is invalid."), {
+      code: "DRIVE_FOLDER_DEPTH_CONFIGURATION_INVALID"
+    });
+  }
+  const segments = String(path || "").split("/").map(value => value.trim()).filter(Boolean);
+  const depth = 1 + segments.length;
+  if (depth > limit) {
+    throw Object.assign(new Error("The requested archive path exceeds the configured Drive folder depth limit."), {
+      code: "DRIVE_FOLDER_DEPTH_LIMIT",
+      depth,
+      maxDepth: limit
+    });
+  }
+  return depth;
+}
+
+function configuredDriveFolderDepth(env) {
+  const value = String(env?.DRIVE_MAX_FOLDER_DEPTH ?? "").trim();
+  return value ? Number(value) : DEFAULT_MAX_DRIVE_FOLDER_DEPTH;
+}
+export async function driveFolder(env, accessToken, path, driveFetchImpl) {
+  assertDriveFolderPathDepth(path, configuredDriveFolderDepth(env));
+  let parent = await findFolder(env, accessToken, getDriveRootFolderName(env), null, driveFetchImpl);
+  for (const part of String(path || "").split("/").map(value => value.trim()).filter(Boolean)) {
+    parent = await findFolder(env, accessToken, part, parent, driveFetchImpl);
+  }
   return parent;
 }
-async function findExistingFolder(env,token,name,parent,driveFetchImpl) {
-  const q=[`name='${name.replaceAll("'","\\\\'")}'`, "mimeType='application/vnd.google-apps.folder'", "trashed=false", parent?`'${parent}' in parents`:null].filter(Boolean).join(" and ");
-  const result=await driveFetchImpl(env,token,"/drive/v3/files?q="+encodeURIComponent(q)+"&spaces=drive&pageSize=10&fields=files(id)");
-  return result.files?.[0]?.id||null;
+
+async function findExistingFolder(env, token, name, parent, driveFetchImpl) {
+  const q = buildDriveFolderQuery(name, parent);
+  const result = await driveFetchImpl(env, token, "/drive/v3/files?q=" + encodeURIComponent(q) + "&spaces=drive&pageSize=10&fields=files(id)");
+  return result.files?.[0]?.id || null;
 }
-async function findFolder(env,token,name,parent,driveFetchImpl) {
-  const q=[`name='${name.replaceAll("'","\\'")}'`,"mimeType='application/vnd.google-apps.folder'","trashed=false",parent?`'${parent}' in parents`:null].filter(Boolean).join(" and ");
-  const x=await driveFetchImpl(env,token,"/drive/v3/files?q="+encodeURIComponent(q)+"&spaces=drive&pageSize=10&fields=files(id)");
-  if(x.files?.[0]?.id) return x.files[0].id;
-  return (await driveFetchImpl(env,token,"/drive/v3/files",{method:"POST",body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",...(parent?{parents:[parent]}:{})})})).id;
+
+async function findFolder(env, token, name, parent, driveFetchImpl) {
+  const q = buildDriveFolderQuery(name, parent);
+  const result = await driveFetchImpl(env, token, "/drive/v3/files?q=" + encodeURIComponent(q) + "&spaces=drive&pageSize=10&fields=files(id)");
+  if (result.files?.[0]?.id) return result.files[0].id;
+  return (await driveFetchImpl(env, token, "/drive/v3/files", {
+    method: "POST",
+    body: JSON.stringify({ name, mimeType: "application/vnd.google-apps.folder", ...(parent ? { parents: [parent] } : {}) })
+  })).id;
 }
+
 function driveStorage(env, helpers) {
   if(env.DRIVE_MOCK==="true") return mockStorage();
   return {
@@ -420,7 +465,23 @@ function driveStorage(env, helpers) {
       return {id:x.id,link:x.webViewLink||`https://drive.google.com/file/d/${x.id}/view`};
     },
     async get(id){const token=await helpers.getDriveAccessToken(env); const r=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`,{headers:{Authorization:`Bearer ${token}`}}); return r.ok?new Uint8Array(await r.arrayBuffer()):null;},
-    async probeWritePermission(paths){const token=await helpers.getDriveAccessToken(env);for(const path of paths||[]){const parts=String(path).split("/").filter(Boolean);parts.pop();let parent=await findExistingFolder(env,token,getDriveRootFolderName(env),null,helpers.driveFetch);if(!parent)return false;for(const part of parts){parent=await findExistingFolder(env,token,part,parent,helpers.driveFetch);if(!parent)return false;}const folder=await helpers.driveFetch(env,token,"/drive/v3/files/"+encodeURIComponent(parent)+"?fields=id,capabilities(canAddChildren)");if(folder?.capabilities?.canAddChildren!==true)return false;}return true;},
+    async probeWritePermission(paths) {
+      const token = await helpers.getDriveAccessToken(env);
+      for (const path of paths || []) {
+        const parts = String(path).split("/").map(value => value.trim()).filter(Boolean);
+        parts.pop();
+        assertDriveFolderPathDepth(parts.join("/"), configuredDriveFolderDepth(env));
+        let parent = await findExistingFolder(env, token, getDriveRootFolderName(env), null, helpers.driveFetch);
+        if (!parent) return false;
+        for (const part of parts) {
+          parent = await findExistingFolder(env, token, part, parent, helpers.driveFetch);
+          if (!parent) return false;
+        }
+        const folder = await helpers.driveFetch(env, token, "/drive/v3/files/" + encodeURIComponent(parent) + "?fields=id,capabilities(canAddChildren)");
+        if (folder?.capabilities?.canAddChildren !== true) return false;
+      }
+      return true;
+    },
     async delete(id){const token=await helpers.getDriveAccessToken(env); const r=await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`,{method:"DELETE",headers:{Authorization:`Bearer ${token}`}}); if(!r.ok&&r.status!==404) throw new Error("Google Drive deletion failed.");}
   };
 }
