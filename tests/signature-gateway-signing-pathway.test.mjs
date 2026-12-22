@@ -109,3 +109,12 @@ test("Gateway signing presentation uses a white surface without changing signing
   assert.match(gatewayUi,/onClick=\{signNow\}/);
   assert.match(gatewayUi,/signatureConfirmed:true/);
 });
+
+
+test("Gateway client blocks incomplete required fields and lets the server stamp Date fields",()=>{
+  assert.match(gatewayUi,/if\(field\.type==="Date"\)continue/);
+  assert.match(gatewayUi,/Complete and confirm every required/);
+  assert.match(gatewayUi,/Complete the required checkbox field before submission/);
+  assert.match(gatewayUi,/Complete the required .* field before submission/);
+  assert.match(gatewayUi,/fieldValues:values,fieldApplications:confirmed/);
+});
