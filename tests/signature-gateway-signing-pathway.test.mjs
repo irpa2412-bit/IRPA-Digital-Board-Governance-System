@@ -104,7 +104,7 @@ test("Gateway signing provides the previous explicit leave-session and close-tab
 
 test("Gateway signature previews are constrained to the assigned field box",()=>{
   assert.match(gatewayUi,/display:"flex",width:"100%",height:"100%",minWidth:0,minHeight:0/);
-  assert.match(gatewayUi,/overflow:"hidden"\}\}><img data-testid=\{\?"placed-/);
+  assert.match(gatewayUi,/overflow:"hidden"\}\}><img data-testid=\{"placed-/);
   assert.match(gatewayUi,/width:"100%",height:"100%",maxWidth:"100%",maxHeight:"100%",objectFit:"contain"/);
   assert.doesNotMatch(gatewayUi,/SignatureImagePreview/);
 });
