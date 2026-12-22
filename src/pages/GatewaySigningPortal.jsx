@@ -87,8 +87,10 @@ export default function GatewaySigningPortal({token}){
       const signingFields=(opened.fields||[]).filter(field=>field.type==="Signature"||field.type==="Initials");
       for(const field of opened.fields||[]){
         const value=values[field.fieldId];
-        if(field.required&&(field.type==="Signature"||field.type==="Initials")&&!applications[field.fieldId])throw new Error("Tap your assigned "+String(field.type).toLowerCase()+" field and confirm it before signing.");
-        if(field.required&&!["Signature","Initials"].includes(field.type)&&(value==null||String(value).trim()===""))throw new Error("Complete the required "+String(field.type||"").toLowerCase()+" field.");
+        if(field.type==="Date")continue; // Date fields are completed and stamped by the Gateway server at submission.
+        if(field.required&&(field.type==="Signature"||field.type==="Initials")&&!applications[field.fieldId])throw new Error("Complete and confirm every required "+String(field.type).toLowerCase()+" field before submission.");
+        if(field.required&&field.type==="Checkbox"&&value!=="true")throw new Error("Complete the required checkbox field before submission.");
+        if(field.required&&!["Signature","Initials","Checkbox"].includes(field.type)&&(value==null||String(value).trim()===""))throw new Error("Complete the required "+String(field.type||"").toLowerCase()+" field before submission.");
       }
       const confirmed=signingFields.map(field=>applications[field.fieldId]).filter(Boolean);
       if(signingFields.some(field=>field.required)&&!confirmed.length)throw new Error("No signature field has been explicitly confirmed.");
