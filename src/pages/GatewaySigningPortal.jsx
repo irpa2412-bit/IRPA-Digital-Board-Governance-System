@@ -85,18 +85,22 @@ export default function GatewaySigningPortal({token}){
       if(!opened?.canSign)throw new Error("This envelope is not currently assigned to you for signing.");
       if(!declarations.name.trim())throw new Error("Enter your name before signing.");
       const signingFields=(opened.fields||[]).filter(field=>field.type==="Signature"||field.type==="Initials");
+      const submittedValues={...values};
+      for(const field of opened.fields||[])if(field.type==="Date"&&(submittedValues[field.fieldId]==null||String(submittedValues[field.fieldId]).trim()===""))submittedValues[field.fieldId]=new Date().toISOString();
       for(const field of opened.fields||[]){
-        const value=values[field.fieldId];
-        if(field.type==="Date")continue; // Date fields are completed and stamped by the Gateway server at submission.
-        if(field.required&&(field.type==="Signature"||field.type==="Initials")&&!applications[field.fieldId])throw new Error("Complete and confirm every required "+String(field.type).toLowerCase()+" field before submission.");
-        if(field.required&&field.type==="Checkbox"&&value!=="true")throw new Error("Complete the required checkbox field before submission.");
-        if(field.required&&!["Signature","Initials","Checkbox"].includes(field.type)&&(value==null||String(value).trim()===""))throw new Error("Complete the required "+String(field.type||"").toLowerCase()+" field before submission.");
+        const value=submittedValues[field.fieldId];
+        if(field.type==="Signature"||field.type==="Initials"){
+          if(!applications[field.fieldId])throw new Error("Complete and confirm every assigned "+String(field.type).toLowerCase()+" field before submission.");
+          continue;
+        }
+        if(value==null||String(value).trim()==="")throw new Error("Complete the assigned "+String(field.type||"").toLowerCase()+" field before submission.");
+        if(field.type==="Checkbox"&&field.required&&value!=="true")throw new Error("Complete the required checkbox field before submission.");
       }
       const confirmed=signingFields.map(field=>applications[field.fieldId]).filter(Boolean);
       if(signingFields.some(field=>field.required)&&!confirmed.length)throw new Error("No signature field has been explicitly confirmed.");
       const signatureValue=confirmed.find(application=>signingFields.find(field=>field.fieldId===application.fieldId)?.type==="Signature")?.value||confirmed[0]?.value;
       if(!signatureValue)throw new Error("Tap your assigned signature field and confirm a signature before submitting.");
-      const result=await submitGatewaySignature({token,signature:{type:"drawn",value:signatureValue},fieldValues:values,fieldApplications:confirmed,signatureConfirmed:true,declarations,consent});
+      const result=await submitGatewaySignature({token,signature:{type:"drawn",value:signatureValue},fieldValues:submittedValues,fieldApplications:confirmed,signatureConfirmed:true,declarations,consent});
       const next=await refreshStatus();
       const pdfBytes=await fetchGatewaySigningResource("/api/sign/pdf",token,{pdf:true});
       const url=URL.createObjectURL(new Blob([pdfBytes],{type:"application/pdf"}));
