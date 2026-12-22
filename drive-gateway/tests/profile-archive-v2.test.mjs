@@ -318,6 +318,7 @@ test("new profile jars are created directly inside the same profile bucket and n
 
 test("profile jar creation is refused when the mapped profile bucket is deeper than the configured limit",async()=>{
  const h=harness({
+  getDriveFolderDepth:async()=>100,
   getProfileFolderMapping:async()=>({driveFolderId:"deep-bucket",folderDepth:100}),
   getDriveFolderMetadata:async()=>({id:"deep-bucket",mimeType:"application/vnd.google-apps.folder",parents:[ROOT_ID],depth:100}),
   findProfileJarByOpaqueProperty:async()=>null,
