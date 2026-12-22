@@ -449,6 +449,16 @@
       "command": "renew",
       "reason": "Owner-authorised 72-hour renewal for PR #1524 shared responsive workspace-pane repair. Preserve the existing portal scope, owner records, lock tests, guard controls and prohibited-change boundaries; no authority, data, role, signing, approval or Firestore rules changes.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-22T12:40:21.537Z",
+      "expiresAt": "2026-12-25T12:40:21.537Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Owner-authorised 72-hour repair-window renewal for the current cross-portal browser/readability repair PR #1524; preserve each portal's existing scope, lock tests, baseline smoke, full regression, security controls and prohibited-change boundaries.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1524#issuecomment-7951015307",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour repair-window renewal for the current cross-portal browser/readability repair PR #1524; preserve each portal's existing scope, lock tests, baseline smoke, full regression, security controls and prohibited-change boundaries.",
+      "prNumber": null
     }
   ],
   "repairWindow": {
