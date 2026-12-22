@@ -407,6 +407,7 @@ async function gatewayAuthenticatedRequest(path, {method="GET",body,contentType=
   if (!auth.currentUser) throw new Error("Authentication is required.");
   const token = await getIdToken(auth.currentUser);
   const headers = {Authorization:"Bearer " + token};
+  try { const authoritySessionId=sessionStorage.getItem("irpaAccessAuthoritySessionId"); if(authoritySessionId)headers["x-irpa-access-session"]=authoritySessionId; } catch {}
   if (contentType) headers["Content-Type"] = contentType;
   if (signingToken) headers["x-signing-token"] = signingToken;
   return fetch(requireGateway() + path, {
