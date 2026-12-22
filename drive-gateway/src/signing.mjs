@@ -428,7 +428,8 @@ export async function getSigningPdf(ctx,token,user=null){
     !(loaded.tokenKind==="session"&&(sessionStatus==="active"||(sessionStatus==="used"&&env.status==="Completed")))&&
     !(env.status==="Completed"&&signer.status==="Signed"))throw new HttpError(401,genericEmailSigningFailure());
   const isOwner=Boolean(user?.uid)&&user.uid===env.createdBy;
-  if(!ownerPortal&&!isOwner&&!(signer.identityType==="email-link"&&loaded.tokenKind==="invitation"))assertSignerAuthentication(signer,user,env);
+  if(signer.invitation==="Portal"&&!ownerPortal)assertSignerAuthentication(signer,user,env);
+  else if(!ownerPortal&&!isOwner&&!(signer.identityType==="email-link"&&loaded.tokenKind==="invitation"))assertSignerAuthentication(signer,user,env);
   if(env.status==="Completed"){
     if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");
     const b=await ctx.storage.get(env.completion.primaryStorageId);
