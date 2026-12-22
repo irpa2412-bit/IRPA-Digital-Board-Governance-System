@@ -43,8 +43,22 @@ export function createGatewaySigningAuthorityVerifier({
         for(const row of await getRows(collectionName,"email",email))add(row,collectionName,uid,true);
       }
     }
+    const currentAppointmentMatches=record=>{
+      const rows=Array.isArray(record?.appointments)?record.appointments:[];
+      const current=record?.currentAppointment&&typeof record.currentAppointment==="object"
+        ?record.currentAppointment
+        :rows.find(item=>item?.current===true)||rows.find(item=>item?.current!==false)||null;
+      if(!current)return gatewayAuthorityCandidates(record).includes(input);
+      const title=current.title||current.position||current.designation||current.institutionalDesignation||"";
+      const start=current.effectiveFrom||current.startDate||record.appointmentStartDate||record.startDate;
+      const end=current.effectiveTo||current.endDate||record.appointmentEndDate||record.endDate;
+      const startAt=start?Date.parse(String(start)):null,endAt=end?Date.parse(String(end)):null,now=Date.now();
+      return normalizeGatewayAuthority(title)===input&&current.current!==false&&
+        (startAt===null||Number.isFinite(startAt)&&startAt<=now)&&
+        (endAt===null||Number.isFinite(endAt)&&endAt>=now);
+    };
     const hasEligibleRequestedAuthority=()=>records.some(record=>
-      isCurrentSigningAuthorityRecord(record,uid)&&gatewayAuthorityCandidates(record).includes(input)
+      isCurrentSigningAuthorityRecord(record,uid)&&currentAppointmentMatches(record)
     );
 
     // Some ED identities are represented by an active Administrator profile
@@ -99,7 +113,7 @@ export function createGatewaySigningAuthorityVerifier({
           if(!raw?.fields)continue;
           add(raw,"employees",edUid,false);
           const officeRecord=records.find(record=>record.sourceCollection==="employees"&&record.id===String(raw.name||"").split("/").pop());
-          if(!officeRecord||!isCurrentSigningAuthorityRecord(officeRecord,edUid)||!gatewayAuthorityCandidates(officeRecord).includes(input))continue;
+          if(!officeRecord||!isCurrentSigningAuthorityRecord(officeRecord,edUid)||!currentAppointmentMatches(officeRecord))continue;
           const appointment=officeRecord.currentAppointment&&typeof officeRecord.currentAppointment==="object"
             ?officeRecord.currentAppointment
             :Array.isArray(officeRecord.appointments)
@@ -120,7 +134,7 @@ export function createGatewaySigningAuthorityVerifier({
     const uniqueRecords=[...new Map(records.map(record=>[record.sourceCollection+":"+record.id,record])).values()];
     const candidates=record=>gatewayAuthorityCandidates(record);
     const active=record=>isCurrentSigningAuthorityRecord(record,uid);
-    const match=uniqueRecords.find(record=>active(record)&&candidates(record).includes(input));
+    const match=uniqueRecords.find(record=>active(record)&&currentAppointmentMatches(record));
     if(!match){
       const inactive=uniqueRecords.find(record=>!active(record));
       const activeRecord=uniqueRecords.find(record=>active(record));
