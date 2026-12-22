@@ -663,6 +663,37 @@ const financeApprovalPathwayIntegration =
   financeApprovalPathwayRequired.every(path => changed.includes(path)) &&
   changed.length === financeApprovalPathwayIntegrationPaths.size &&
   changed.every(path => financeApprovalPathwayIntegrationPaths.has(path));
+const controlledUploadCategoryOwnerSlugs = [
+  "board-members-portal",
+  "communication-and-media-portal",
+  "grants-intelligence-and-funding-opportunities-portal",
+  "invitation-portal",
+  "meeting-portal",
+  "members-and-employees-portal",
+  "signature-portal"
+];
+const controlledUploadCategoryOwnerDocs = controlledUploadCategoryOwnerSlugs.flatMap(slug => [
+  `docs/portal-protection/records/${slug}.json`,
+  `docs/portal-protection/windows/${slug}.json`
+]);
+const controlledUploadCategoryRequired = [
+  "src/components/ControlledDocumentUpload.jsx",
+  "tests/field-entry-data-gate-portal-scope.test.mjs",
+  "src/App.jsx",
+  "src/styles/portal-readability-standard.css",
+  "tests/browser/helpers/expand-workspace-panes.mjs",
+  ...controlledUploadCategoryOwnerDocs
+];
+const controlledUploadCategoryPaths = new Set([
+  ...controlledUploadCategoryRequired,
+  "scripts/meeting-portal-fixture-isolation-guard.sh",
+  "tests/meeting-isolation-guard.test.mjs"
+]);
+const controlledUploadCategoryRepair =
+  controlledUploadCategoryRequired.every(path => changed.includes(path)) &&
+  changed.length === controlledUploadCategoryPaths.size &&
+  changed.every(path => controlledUploadCategoryPaths.has(path));
+
 const unexpected = changed.filter(path =>
   !allowed.has(path) && !(sharedShellAuthorityGateRepair && sharedShellAuthorityGateRepairFiles.has(path)) && !(crossPortalRelationshipSupportIntegration && relationshipSupportPaths.has(path)) && !(path === ".github/workflows/firebase-deploy.yml" && (signatureGatewayIntegration || actualDataGateIntegration || controlledDocumentTrialUploadFix)) &&
   !(communicationMediaIntegration && communicationMediaPaths.has(path)) &&
@@ -674,7 +705,8 @@ const unexpected = changed.filter(path =>
   !(contrastStandardRepair && contrastStandardRepairPaths.has(path)) &&
   !(sharedArchiveInboxIntegration && sharedArchiveInboxPaths.has(path)) &&
   !(initiatorGrantPortalIntegration && initiatorGrantPortalPaths.has(path)) &&
-  !(financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths.has(path))
+  !(financeApprovalPathwayIntegration && financeApprovalPathwayIntegrationPaths.has(path)) &&
+  !(controlledUploadCategoryRepair && controlledUploadCategoryPaths.has(path))
 );
 if (unexpected.length) {
   console.error("Unexpected files changed outside the isolated meeting repair:", unexpected);
@@ -779,7 +811,7 @@ if (!isMainPush && eventName !== "workflow_dispatch" &&
     !changed.includes("src/pages/Meetings.jsx") &&
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     !testOnlySignatureNavigation && !testOnlyRegisterScope && !invitationRemovalIntegration && !invitationMailResendIntegration &&
-    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair && !sharedArchiveInboxIntegration && !initiatorGrantPortalIntegration && !financeApprovalPathwayIntegration) {
+    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair && !sharedArchiveInboxIntegration && !initiatorGrantPortalIntegration && !financeApprovalPathwayIntegration && !controlledUploadCategoryRepair) {
   throw new Error("Meeting/participant source change or an explicitly paired isolated regression/guard test is missing.");
 }
 console.log(JSON.stringify({ result: "PASS", changedFiles: changed, unrelatedPortalSourceChanges: 0 }));

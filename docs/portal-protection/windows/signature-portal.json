@@ -5,12 +5,21 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
+ feat/portal-scoped-data-gate-20261220
+  "openedAt": "2026-12-21T17:21:10.368Z",
+  "expiresAt": "2026-12-24T17:46:25.621Z",
+  "lastActivityAt": "2026-12-21T17:46:25.621Z",
+  "emergency": false,
+  "emergencyLimitHours": 24,
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised 72-hour shared controlled-document upload data-category integration. The upload subpanel declares the Documents data category explicitly so the Field Entry Data Gate resolves the correct portal data scope; no signing, document authority, Firestore rules, retention or data-write policy changes are included. Owner-authorised shared repair: horizontal and vertical pane-control scrolling plus contrast-safe collapse controls across all protected portals. No permission or Firestore rules changes.",
+
   "openedAt": "2026-12-21T10:57:56.431Z",
   "expiresAt": "2026-12-24T10:57:56.431Z",
   "lastActivityAt": "2026-12-21T18:34:00Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916. The 72-hour repair window opened 2026-12-21T10:57:56.431Z and expires 2026-12-24T10:57:56.431Z. The helper does not change signing tokens, sessions, invitations, signer authority, signatures, hashes, certificates or authoritative archives. Existing Signature Portal lock tests remain mandatory. Owner-authorised Email-link E-signature pathway replacement: select the existing reusable v2 invitation/session lifecycle for new email-link envelopes; preserve existing envelope versions, signer feature set, token/session/resend/field/signature/PDF/hash/certificate/archive/audit semantics.\nOwner-authorised co-owner scope for the shared Meeting Portal daily-attendance owner-first signing handoff. Exact shared file: src/firebase/meetingAttendanceSigning.js. Authenticated owner-first signing uses GatewaySigningPortal via gatewayToken; external guest emailSignToken flow and all signing semantics remain unchanged.",
+ main
   "scope": [
     "src/pages/SignaturePlatform.jsx",
     "src/pages/SignaturePlatformWithUpload.jsx",
@@ -58,6 +67,11 @@
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
     "src/components/DonorFunderRelations.jsx",
+ feat/portal-scoped-data-gate-20261220
+    "src/components/ControlledDocumentUpload.jsx",
+    "tests/field-entry-data-gate-portal-scope.test.mjs",
+    "tests/browser/helpers/expand-workspace-panes.mjs"
+
     "src/firebase/signaturePlatform.js",
     "drive-gateway/src/emailSigning/",
     "drive-gateway/src/emailSigningLinks.mjs",
@@ -68,6 +82,7 @@
     "src/pages/EmailSigningReadOnlyPage.jsx",
     ".github/workflows/email-signing-contract.yml",
     "src/firebase/meetingAttendanceSigning.js"
+ main
   ],
   "activityLog": [
     {
@@ -234,6 +249,23 @@
       "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
     },
     {
+ feat/portal-scoped-data-gate-20261220
+      "at": "2026-12-21T17:21:10.368Z",
+      "expiresAt": "2026-12-24T17:21:10.368Z",
+      "actor": "irpa2412-bit",
+      "command": "owner-authorised-in-chat",
+      "quotedApproval": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope.",
+      "action": "renew shared ControlledDocumentUpload scope for 72 hours",
+      "reason": "Apply and test explicit Documents data category binding across all seven registered portal owners; all portal lock tests remain mandatory."
+    },
+    {
+      "at": "2026-12-21T17:46:25.621Z",
+      "expiresAt": "2026-12-24T17:46:25.621Z",
+      "actor": "irpa2412-bit",
+      "command": "owner-authorised-in-chat",
+      "action": "extend the shared pane viewport/readability repair scope",
+      "quotedApproval": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope."
+
       "at": "2026-12-21T10:57:56.431Z",
       "expiresAt": "2026-12-24T10:57:56.431Z",
       "actor": "irpa2412-bit",
@@ -253,6 +285,7 @@
       "at": "2026-12-21T18:34:00Z",
       "action": "owner-authorised-meeting-owner-first-gateway-handoff-coscope",
       "description": "Added src/firebase/meetingAttendanceSigning.js to the exact Signature Portal co-owner scope for the authenticated daily-attendance owner-first Gateway handoff. Meeting Portal independently records the same shared file and retains its own lock tests. External guest signing, signer authority, tokens, sessions, signatures, audit and document semantics remain unchanged."
+ main
     }
   ],
   "emergencyExpiresAt": null,
