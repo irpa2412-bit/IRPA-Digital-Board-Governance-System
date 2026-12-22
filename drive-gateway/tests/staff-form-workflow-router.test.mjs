@@ -107,3 +107,53 @@ test("approver decisions require the explicit audited Under Review transition",a
  assert.match(ui,/startReview\(r\)/);
  assert.match(ui,/applicationStatus!=="UNDER_REVIEW"/);
 });
+
+
+test("loan requests reserve outstanding-loan declaration to Finance and require an audited Finance declaration before completion",async()=>{
+ const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
+ const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
+ for(const type of ["SALARY_ADVANCE_REQUEST","SPECIAL_LOAN_REQUEST","EMERGENCY_LOAN_REQUEST"])assert.ok(source.includes(type));
+ assert.match(source,/FINANCE_DECLARATION_RESERVED/);
+ assert.match(source,/LOAN_OUTSTANDING_DECLARATION_REQUIRED/);
+ assert.match(source,/declaredByUid:who\.uid/);
+ assert.match(source,/declaredByAppointment:currentTitle\(who\.profile\)/);
+ assert.match(source,/loanOutstandingDeclaration/);
+ assert.match(ui,/FINANCE DECLARATION/);
+ assert.match(ui,/NO_OUTSTANDING/);
+ assert.match(ui,/OUTSTANDING/);
+});
+
+test("all organisational documents route to Authorization and Approval Portal while staff forms route to Staff Assigned Portal",async()=>{
+ const registry=await readFile(new URL("../../src/documents/irpaDocumentTypes.mjs",import.meta.url),"utf8");
+ assert.match(registry,/AUTHORIZATION_APPROVAL_PORTAL="Authorization and Approval Portal"/);
+ assert.match(registry,/STAFF_ASSIGNED_PORTAL="Staff Assigned Portal"/);
+ assert.match(registry,/documentDestinationPortalFor\(type\)\{return IRPA_DOCUMENT_TYPES\[type\]\?AUTHORIZATION_APPROVAL_PORTAL:null;\}/);
+ assert.match(registry,/staffFormDestinationPortalFor\(formType\)/);
+});
+
+
+test("organisational document issuance is mounted in Authorization and Approval Portal; Documents Portal remains the register/archive surface",async()=>{
+ const auth=await readFile(new URL("../../src/pages/AuthorizationApprovals.jsx",import.meta.url),"utf8");
+ const docs=await readFile(new URL("../../src/pages/DocumentLifecycleModule.jsx",import.meta.url),"utf8");
+ const workspace=await readFile(new URL("../../src/documents/IrpaDocumentIssueWorkspace.jsx",import.meta.url),"utf8");
+ assert.match(auth,/IrpaDocumentIssueWorkspace portal="Authorization and Approval Portal"/);
+ assert.match(auth,/organisational-document-issuance/);
+ assert.match(docs,/IrpaDocumentIssueWorkspace portal="Documents Portal"/);
+ assert.match(workspace,/documentDestinationPortalFor\(key\)===portal/);
+});
+
+
+test("loan forms insert a mandatory Finance declaration stage before authorisation and expose the recorded declaration",async()=>{
+ const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
+ const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
+ assert.match(source,/if\(LOAN_FORM_TYPES\.has\(formType\)\)\{/);
+ assert.match(source,/stageName:"Finance outstanding-loan declaration"/);
+ assert.match(source,/LOAN_FINANCE_PROFILE_UNAVAILABLE/);
+ assert.match(source,/stage\.assigneeUid===record\.routeSnapshot\?\.financeAssigneeUid/);
+ assert.match(source,/decisionType:"VERIFY"/);
+ assert.match(source,/LOAN_OUTSTANDING_DECLARATION_REQUIRED/);
+ assert.match(source,/loanOutstandingDeclarationRequired:LOAN_FORM_TYPES\.has\(formType\)/);
+ assert.match(source,/LOAN_OUTSTANDING_DECLARATION_PENDING/);
+ assert.match(ui,/FINANCE DECLARATION/);
+ assert.match(ui,/Finance loan declaration:/);
+});

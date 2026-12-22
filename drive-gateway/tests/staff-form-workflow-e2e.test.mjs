@@ -55,30 +55,43 @@ async function call(h,uid,path,method="GET",body){
  h.setActor(uid);const response=await h.route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"test"},...(body?{body:JSON.stringify(body)}:{})}),env,path);
  return {response,data:await response.json()};
 }
-test("configured request moves through independent approval to Finance; requester cannot self-approve",async()=>{
+test("loan requests require a Finance outstanding-loan declaration before independent approval and payment; requester cannot self-approve",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200);
  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload:{amount:100000,currency:"TZS",period:"December 2026",justification:"Test request",recoveryMonths:5,monthlyRecovery:20000}});
  assert.equal(result.response.status,201);
  const id=result.data.request.id;
- assert.equal(result.data.request.assignedUid,"director-senior");
+ assert.equal(result.data.request.assignedUid,"finance-1");
+ assert.equal(result.data.request.routeSnapshot.stages[0].stageName,"Finance outstanding-loan declaration");
  result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
  assert.equal(result.response.status,403);
+ result=await call(h,"finance-1","/api/staff-form-workflow/requests/"+id+"/review","POST",{});
+ assert.equal(result.response.status,200);assert.equal(result.data.request.applicationStatus,"UNDER_REVIEW");
+ result=await call(h,"finance-1","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE",loanOutstandingDeclaration:{status:"NO_OUTSTANDING",notes:"Finance register checked; no outstanding loan."}});
+ assert.equal(result.response.status,200);assert.equal(result.data.request.loanOutstandingDeclaration.status,"NO_OUTSTANDING");assert.equal(result.data.request.assignedUid,"director-senior");
  result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/review","POST",{});
  assert.equal(result.response.status,200);assert.equal(result.data.request.applicationStatus,"UNDER_REVIEW");
  result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
  assert.equal(result.response.status,200);assert.equal(result.data.request.status,"FINANCE_PENDING");assert.equal(result.data.request.assignedUid,"finance-1");
  result=await call(h,"finance-1","/api/staff-form-workflow/requests/"+id+"/finance","POST",{decision:"COMPLETE",transactionReference:"BANK-REF-001"});
  assert.equal(result.response.status,200);assert.equal(result.data.request.status,"COMPLETED");assert.equal(result.data.request.paymentTransactionReference,"BANK-REF-001");
- assert.equal(h.audit.size,4);
+ assert.equal(h.audit.size,6);
 });
-test("ED-originated request routes first to the highest-ranked independent director",async()=>{
+test("ED-originated loan request routes first to the highest-ranked independent director, then Finance",async()=>{
  const h=harness(),formType="EMERGENCY_LOAN_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Management review",assigneeUid:"director-junior",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200);
  result=await call(h,"ed-1","/api/staff-form-workflow/requests","POST",{formType,payload:{amount:250000,currency:"TZS",period:"December 2026",justification:"Urgent request",urgencyJustification:"Emergency",recoveryMonths:5,monthlyRecovery:50000}});
  assert.equal(result.response.status,201);
+ const id=result.data.request.id;
  assert.equal(result.data.request.assignedUid,"director-senior");
  assert.equal(result.data.request.routeSnapshot.edOriginIndependentApproval,true);
+ assert.equal(result.data.request.routeSnapshot.stages[0].stageName,"Independent authorisation for ED-originated request");
+ assert.equal(result.data.request.routeSnapshot.stages[1].stageName,"Finance outstanding-loan declaration");
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/review","POST",{});
+ assert.equal(result.response.status,200);
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
+ assert.equal(result.response.status,200);
+ assert.equal(result.data.request.assignedUid,"finance-1");
 });
