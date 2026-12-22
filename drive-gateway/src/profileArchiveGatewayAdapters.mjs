@@ -129,13 +129,13 @@ export function createProfileArchiveGatewayAdapters({
  }
  async function getArchiveRoot(env){
   const configured=clean(env.PROFILE_ARCHIVE_ROOT_ID);
-  if(configured)return configured;
-  if(!rootFolderName)throw Object.assign(new Error("The archive root is not configured."),{status:503,code:"PROFILE_ARCHIVE_ROOT_UNCONFIGURED"});
-  const token=await getDriveToken(env);
-  const q="name='"+String(rootFolderName(env)).replace(/'/g,"\\'")+"' and mimeType='application/vnd.google-apps.folder' and trashed=false and 'root' in parents";
-  const result=await driveFetch(env,token,"/drive/v3/files?q="+encodeURIComponent(q)+"&spaces=drive&pageSize=10&fields=files(id,parents)");
-  if(!Array.isArray(result.files)||result.files.length!==1)throw Object.assign(new Error("The configured archive root must resolve to one direct My Drive folder."),{status:409,code:"ARCHIVE_ROOT_AMBIGUOUS"});
-  return result.files[0].id;
+  if(!configured)throw Object.assign(new Error("PROFILE_ARCHIVE_ROOT_ID must be configured; root folder discovery by name is prohibited."),{status:503,code:"PROFILE_ARCHIVE_ROOT_UNCONFIGURED"});
+  const metadata=await getFolder(env,configured);
+  if(metadata?.mimeType!=="application/vnd.google-apps.folder"||metadata?.trashed===true||
+     !Array.isArray(metadata?.parents)||metadata.parents.length!==1||metadata.parents[0]!=="root"){
+   throw Object.assign(new Error("The configured profile archive root must be a non-trashed direct child of My Drive."),{status:409,code:"PROFILE_ARCHIVE_ROOT_INVALID"});
+  }
+  return configured;
  }
  async function withProfileFolderLock(env,profileId,work){
   const lockId=profileId,owner=crypto.randomUUID(),now=Date.now();
@@ -173,8 +173,8 @@ export function createProfileArchiveGatewayAdapters({
  async function findByAppProperty(env,parentId,key,value){
   const token=await getDriveToken(env);
   const escaped=String(value).replace(/'/g,"\\'");
-  const q="'"+String(parentId).replace(/'/g,"\\'")+"' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false and appProperties has { key='"+key+"' and value='"+escaped+"' }";
-  const listed=await driveFetch(env,token,"/drive/v3/files?q="+encodeURIComponent(q)+"&spaces=drive&pageSize=10&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=files(id,name,mimeType,parents,appProperties)");
+  const q="'"+String(parentId).replace(/'/g,"\\'")+"' in parents and mimeType='application/vnd.google-apps.folder' and appProperties has { key='"+key+"' and value='"+escaped+"' }";
+  const listed=await driveFetch(env,token,"/drive/v3/files?q="+encodeURIComponent(q)+"&spaces=drive&pageSize=1000&supportsAllDrives=true&includeItemsFromAllDrives=true&fields=files(id,name,mimeType,parents,trashed,appProperties)");
   if((listed.files||[]).length>1)throw Object.assign(new Error("More than one folder is registered for the same opaque profile key."),{status:409,code:"PROFILE_FOLDER_DUPLICATE"});
   return listed.files?.[0]||null;
  }
