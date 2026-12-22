@@ -78,7 +78,7 @@ export function createGatewaySigningAuthorityVerifier({
     }
 
     let delegationContext=null;
-    if(!hasEligibleRequestedAuthority()&&input==="executivedirector"){
+    if(!hasEligibleRequestedAuthority()&&input===normalizeGatewayAuthority("Executive Director")){
       const actorRecord=records.find(record=>record.sourceCollection==="employees"&&String(record.uid||"")===uid&&isCurrentSigningAuthorityRecord(record,uid));
       if(actorRecord){
         const grantRows=await getRows("approverDelegations","employeeUid",uid);
