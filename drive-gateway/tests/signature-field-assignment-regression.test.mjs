@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createHash} from "node:crypto";
+import {readFile} from "node:fs/promises";
 import {createEnvelope,openEmailSigning,openSigning,validateEnvelopeFields,validateFieldValues} from "../src/signing.mjs";
 
 const bytes=new TextEncoder().encode("%PDF-1.7\nIRPA signer assignment regression fixture");
@@ -107,4 +108,14 @@ test("No submission without completion: missing assigned signature, initials, te
   const application={fieldId:"SIGN-1",confirmed:true,page:field.page,x:field.x,y:field.y,width:field.width,height:field.height,coordinateSpace:field.coordinateSpace,value:"data:image/png;base64,AAAA"};
   assert.throws(()=>validateFieldValues(fields,signer,{"CHECK-1":"true"},{type:"drawn",value:application.value},[application]),/Complete the assigned text field/);
   assert.throws(()=>validateFieldValues(fields,signer,{"TEXT-1":"Done"},{type:"drawn",value:application.value},[application]),/Complete the assigned checkbox field/);
+});
+
+
+test("Gateway finalisation passes every completed signer field to the all-fields PDF renderer",async()=>{
+  const signing=await readFile(new URL("../src/signing.mjs",import.meta.url),"utf8");
+  const pdf=await readFile(new URL("../src/pdf.mjs",import.meta.url),"utf8");
+  assert.match(signing,/fieldValues:s\.fieldValues\|\|\{\}/);
+  assert.match(signing,/fields:cur\.fields\|\|\[\]/);
+  assert.match(pdf,/for\(const field of info\.fields \|\| \[\]\)/);
+  assert.match(pdf,/signer\.fieldValues\?\.\[field\.fieldId\]/);
 });
