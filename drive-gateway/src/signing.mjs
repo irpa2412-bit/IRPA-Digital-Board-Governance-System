@@ -204,13 +204,15 @@ export async function createEnvelope(ctx,user,body){
   if(ctx.env?.IRPA_ENVIRONMENT==="staging"&&dataEnvironment!=="TRIAL"&&dataEnvironment!=="TEST")throw new HttpError(409,"The staging Gateway cannot create an ACTUAL-data envelope.");
   const id=`ENV-${randomHex(8)}`,emailSigningModule=EMAIL_SIGNING_REBUILD_ENABLED?"v2":"legacy",seenUids=new Set(),signers=[],secrets=[];
   for(let i=0;i<input.length;i++){
-    const s=input[i],email=validateEmail(s?.email).trim().toLowerCase(),uid=s?.uid?cleanSegment(s.uid,128):null;
-    // Delivery email may be shared. Signers remain isolated by signerId and token hash.
-    if(emailSigningModule!=="v2"){
-      if(uid&&seenUids.has(uid))throw new HttpError(400,"Duplicate signer UID.");
+    const s=input[i],email=validateEmail(s?.email).trim().toLowerCase(),uid=s?.uid?cleanSegment(s.uid,128):null,emailLink=s?.identityType==="email-link";
+    // Repeated account identities are forbidden. V2 permits repeated email-link signer identities only,
+    // because each signer position has its own signerId, token hash and independent audit state.
+    if(uid&&seenUids.has(uid)){
+      const previous=signers.find(item=>item.uid===uid);
+      if(emailSigningModule!=="v2"||!emailLink||previous?.identityType!=="email-link")throw new HttpError(400,"Duplicate signer UID.");
     }
     if(uid)seenUids.add(uid);
-    const signerId=`S${i+1}`,secret=randomHex(32),emailLink=s?.identityType==="email-link",authority=null;
+    const signerId=`S${i+1}`,secret=randomHex(32),authority=null;
     const profileUid=emailLink?await resolveOptionalEmailLinkProfileUid(ctx.resolveEmailLinkProfileUid,email,s?.name,3000):null;
     if(!uid&&!emailLink&&!ctx.allowLegacyTestSigners)throw new HttpError(403,"Unregistered email-only signers must use the verified email-link path.");
     const issued=emailLink?(emailSigningModule==="v2"
@@ -544,7 +546,7 @@ export async function resendInvitation(ctx,user,id,signerId,options={}){
     if(["Completed","Voided","Declined","Cancelled","Canceled"].includes(current.status))throw new HttpError(409,"A completed or cancelled signing envelope cannot send another link.");
     const signer=current.signers.find(s=>s.id===signerId);
     if(!signer||signer.status==="Signed")throw new HttpError(409,"This signer assignment can no longer receive another link.");
-    if(current.emailSigningModule!=="v2"&&(current.signingMode||"Sequential")==="Sequential"&&current.signers.some(s=>s.order<signer.order&&s.status!=="Signed"))throw new HttpError(409,"This signer is not yet at the current signing position.");
+    if((current.signingMode||"Sequential")==="Sequential"&&current.signers.some(s=>s.order<signer.order&&s.status!=="Signed"))throw new HttpError(409,"This signer is not yet at the current signing position. Later signers cannot be emailed early.");
     const lock=signer.resendAttempt;
     if(current.emailSigningModule!=="v2"&&lock&&Number.isFinite(Date.parse(String(lock.startedAt||"")))&&now.getTime()-Date.parse(lock.startedAt)<10*60*1000)throw new HttpError(409,"A signing invitation resend is already in progress for this signer. Refresh delivery status before retrying.");
     Object.assign(signer,current.emailSigningModule==="v2"?reserveEmailSigningResend(signer,attemptId,now):{...signer,resendAttempt:{id:attemptId,startedAt:now.toISOString()}});
