@@ -787,5 +787,10 @@
     "purpose": "Owner-authored additive Change Record update to trigger the unchanged required CI after the renewal workflow's bot-authored commits.",
     "renewalCommand": "RENEW Signature Portal documents pathway rebuild, canary verification and rollout",
     "requiredChecksUnchanged": true
-  }
+  },
+  "reason": "\nOwner-authorised PR #1475 scope: owner-created signing envelopes remain visible in the owner's Signing Transactions, and the authenticated owner may remove only the owner's personal portal copy. Institutional source documents, other participants' copies, workflow history, invitations, signer assignments, tokens, sessions, signatures, hashes, certificates and audit evidence remain unchanged.",
+  "files": [
+    "drive-gateway/tests/fixtures/dispatcher-route-table-baseline.json",
+    "drive-gateway/tests/signature-owner-portal-delete.test.mjs"
+  ]
 }
