@@ -33,7 +33,8 @@ export async function resolveOfficeProfileId({
     if(!PROFILE_ID.test(profileId)||profileId===clean(sourceRecordId)) {
       fail(409,"OFFICE_PROFILE_MAPPING_INVALID","The appointment profile mapping is invalid.");
     }
-    if(mapping?.sourceCollection!==sourceCollection||mapping?.sourceRecordId!==sourceRecordId) {
+    const mappedRecordId=clean(mapping?.sourceRecordId||mapping?.sourceUid);
+    if(mapping?.sourceCollection!==sourceCollection||mappedRecordId!==sourceRecordId) {
       fail(409,"OFFICE_PROFILE_MAPPING_COLLISION","The appointment profile mapping does not match its source record.");
     }
     return profileId;
