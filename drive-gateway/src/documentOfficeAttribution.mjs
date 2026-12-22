@@ -1,0 +1,100 @@
+const clean=value=>String(value??"").trim();
+const fail=(status,code,message)=>{throw Object.assign(new Error(message),{status,code});};
+
+export const OFFICE_DOCUMENT_ATTRIBUTION_FLAG="SIGNATURE_OFFICE_OWNERSHIP_V1_ENABLED";
+const PROFILE_ID=/^[A-Za-z0-9_-]{16,96}$/;
+
+export function officeDocumentAttributionEnabled(env={}) {
+  return env?.[OFFICE_DOCUMENT_ATTRIBUTION_FLAG]==="true";
+}
+
+/** Stable mapping identity: appointment record, never the authenticated account. */
+export function officeProfileMappingKey(sourceCollection,sourceRecordId) {
+  const collection=clean(sourceCollection),recordId=clean(sourceRecordId);
+  if(!["members","employees"].includes(collection)||!recordId) {
+    fail(409,"OFFICE_APPOINTMENT_ID_REQUIRED","A verified Member or Employee Register appointment is required.");
+  }
+  return collection+"_"+recordId;
+}
+
+/**
+ * Reuses the D52 opaque profile identity mapping, keyed by the selected
+ * appointment record. A login UID is deliberately not an input to this key.
+ */
+export async function resolveOfficeProfileId({
+  sourceCollection,sourceRecordId,getMapping,createMapping,generateProfileId=()=>crypto.randomUUID().replace(/-/g,"")
+}) {
+  if(typeof getMapping!=="function"||typeof createMapping!=="function") {
+    fail(503,"OFFICE_PROFILE_MAPPING_UNAVAILABLE","The Gateway office-profile mapping store is unavailable.");
+  }
+  const mappingKey=officeProfileMappingKey(sourceCollection,sourceRecordId);
+  const validate=mapping=>{
+    const profileId=clean(mapping?.profileId);
+    if(!PROFILE_ID.test(profileId)||profileId===clean(sourceRecordId)) {
+      fail(409,"OFFICE_PROFILE_MAPPING_INVALID","The appointment profile mapping is invalid.");
+    }
+    if(mapping?.sourceCollection!==sourceCollection||mapping?.sourceRecordId!==sourceRecordId) {
+      fail(409,"OFFICE_PROFILE_MAPPING_COLLISION","The appointment profile mapping does not match its source record.");
+    }
+    return profileId;
+  };
+  const existing=await getMapping(mappingKey);
+  if(existing)return validate(existing);
+  const profileId=clean(generateProfileId());
+  if(!PROFILE_ID.test(profileId)||profileId===clean(sourceRecordId)) {
+    fail(500,"OFFICE_PROFILE_ID_GENERATION_FAILED","A valid opaque office-profile ID could not be generated.");
+  }
+  const candidate={sourceCollection,sourceRecordId,profileId};
+  try {
+    await createMapping(mappingKey,candidate);
+    return profileId;
+  } catch(error) {
+    if(error?.code!=="ALREADY_EXISTS")throw error;
+    const concurrent=await getMapping(mappingKey);
+    return validate(concurrent);
+  }
+}
+
+/** Keeps the login principal for audit while attributing ownership to the office. */
+export function resolveDocumentOfficeAttribution({
+  enabled=false,authenticatedUid,selectedAuthority,authorityVerification,officeProfileId
+}) {
+  const actor=clean(authenticatedUid);
+  if(!actor)fail(401,"SIGNATURE_ACTOR_REQUIRED","An authenticated signing actor is required.");
+  if(enabled!==true)return {ownerUid:actor,ownerProfileId:null};
+  const authority=authorityVerification||{};
+  if(authority.verified!==true)fail(403,"OFFICE_AUTHORITY_NOT_VERIFIED","A Gateway-verified office authority is required.");
+  if(authority.current!==true)fail(403,"OFFICE_AUTHORITY_NOT_CURRENT","The selected office appointment is not current.");
+  if(clean(authority.authorityRole)!==clean(selectedAuthority))fail(403,"OFFICE_AUTHORITY_MISMATCH","The verified authority does not match the selected office.");
+  const sourceCollection=clean(authority.authoritySourceCollection||authority.sourceCollection);
+  const sourceRecordId=clean(authority.authoritySourceRecordId||authority.sourceRecordId);
+  officeProfileMappingKey(sourceCollection,sourceRecordId);
+  const profileId=clean(officeProfileId);
+  if(!PROFILE_ID.test(profileId)||profileId===actor)fail(409,"OFFICE_PROFILE_ID_INVALID","A stable opaque office-profile ID is required.");
+  const ownerName=clean(authority.authorityDisplayName||authority.displayName);
+  const ownerTitle=clean(authority.authorityAppointmentTitle||authority.appointmentTitle||authority.authorityRole);
+  if(!ownerName||!ownerTitle)fail(409,"OFFICE_AUTHORITY_IDENTITY_MISSING","The selected authority's registered name and appointment title are required.");
+  return {
+    ownerUid:actor,
+    ownerProfileId:profileId,
+    ownerAuthorityRole:clean(selectedAuthority),
+    ownerAuthoritySourceCollection:sourceCollection,
+    ownerAuthoritySourceRecordId:sourceRecordId,
+    ownerName,
+    ownerTitle
+  };
+}
+
+/** Profile match and L2/L3 permissions are both mandatory; Administrator is not a bypass. */
+export function officeDocumentReadAllowed(document={},activeProfile={}) {
+  if(activeProfile.active!==true)return false;
+  const profileId=clean(activeProfile.profileId);
+  if(!profileId||profileId!==clean(document.ownerProfileId||document.profileId))return false;
+  const level=clean(document.confidentialityLevel||document.classification||"L1").toUpperCase();
+  if(!["L1","L2","L3"].includes(level))return false;
+  const readable=Array.isArray(activeProfile.readableConfidentialityLevels)
+    ?activeProfile.readableConfidentialityLevels.map(value=>clean(value).toUpperCase())
+    :["L1"];
+  if(!readable.includes(level))return false;
+  return level!=="L3"||activeProfile.designatedL3===true;
+}
