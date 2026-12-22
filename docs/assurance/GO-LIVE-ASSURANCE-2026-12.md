@@ -238,3 +238,79 @@ A separate **docs-only** PR may propose access controls, retention, immutable au
 ## Change log
 
 - 2026-12-22 — D49 baseline created. All new acceptance requirements marked NOT VERIFIED. Baseline register run #51005879371 independently checked: completed success on exact main SHA `b8889ec97d1ee7aaf58240e8fff85c0122c7415a`. Assurance-branch regression run #51012030870 completed success, 54/54 suites, on exact SHA `a118685dea77ec90dd990b02257a793d6da1b716`; it predates the additional form-baseline script and is not D49 acceptance evidence.
+
+
+---
+
+## D50–D53 daily delivery readback — 22 December 2026
+
+This addendum supersedes earlier D46 statements below where they said the V4.1 form design had not been retrieved. It does not mark any production feature released.
+
+### Lane results
+
+| Lane | Current PR / head | Runnable reviewer slice | CI evidence and result | Status / next work |
+|---|---|---|---|---|
+| L0 — signing root/depth | [#1513](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1513), head 8ff7f9a8aec98c5e8008de08a410f08f897bcc25, based on #1474 | drive-gateway/src/esignContext.mjs; drive-gateway/tests/esign-context-drive-root-depth.test.mjs | [Run #51025391515](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51025391515): four named root/depth tests PASS; all eight triggered workflows on this SHA completed success. | Slice PASS. Parent PR #1474 remains a dependency and must be checked/merged first; #1513 is not a production release. |
+| L1 — system forms | [#1510](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1510), head fd46b795528ad5707b4d14b64d311eb482d04390; [#1511](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1511), head 8282b15ba7c7e4ad9eb6a419d7f85fcf092989cf; parent [#1471](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1471); [#1394](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1394) | tests/system-forms-d49-contract.test.mjs; staff declaration work in src/pages/EmployeePayments.jsx and drive-gateway/src/staffFormWorkflowRouter.mjs | #1510 [run #51012767694](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51012767694): consolidated register failed; Authenticated Cross-Portal Browser Fixture and Global Workspace Search/GIS failed. #1511 [run #51016435794](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51016435794): consolidated register success, but Global Workspace Search/GIS failed; multiple staging-only jobs skipped. | NOT VERIFIED. #1510 supplies initial red source-contract assertions, not emulator acceptance. #1511 adds the staff declaration slice, but Finance stage ownership, Funds Availability PDF/issuance/My Documents/notification and Emergency Loan acceptance are not complete. |
+| L2 — external signature pane | [#1516](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1516), head 8c3d9c36fae0a5cd50d992a12202af4a6a24f6fc, child of [#1467](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1467) | Contract tests on #1516 branch | [Run #51020905624](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51020905624) email-signing-contract PASS; [#51020905727](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51020905727) envelope refresh/delivery FAIL; [#51020905860](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51020905860) PDF e-signature FAIL; [#51020905654](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51020905654) signature security FAIL. | NOT VERIFIED. Contract coverage exists; isolated pane implementation and complete acceptance remain incomplete. |
+| L3 — requests/authorisations | [#1517](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1517), head 2aa921b3c3dfac059ae7478cb7c9f3697a6ecdee, child of #1471; parent #1394 | drive-gateway/src/requestAuthorisationPolicy.mjs and its test | [Run #51021047174](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51021047174) email-signing-contract PASS; [#51021047203](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51021047203) PDF e-signature FAIL; [#51021047181](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51021047181) Signature Portal Migration Build FAIL; [#51021047237](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51021047237) envelope regression FAIL; [#51021047331](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51021047331) security regression FAIL. | NOT VERIFIED. Policy helper/contracts are a slice, not a completed Gateway request lifecycle. |
+| L4 — internal signature portal | [#1518](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1518), head c8a02ef17164111f1de7302ba5b831d0a1e3be10, child of [#1473](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1473); #1472 remains open | drive-gateway/src/internalSignaturePortalContract.mjs and its test | [Run #51021801386](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51021801386) Signature DOCX E2E PASS; [#51021801507](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51021801507) PDF E-Signature FAIL; [#51021801746](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51021801746) email-signing-contract FAIL; [#51021801975](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51021801975) envelope refresh/delivery FAIL; [#51021801565](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51021801565) signature security FAIL. | NOT VERIFIED. Contract module/tests are not full upload-to-archive lifecycle implementation. |
+| L5 — profile buckets/search | [#1514](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1514), latest observed head bb09e2567b821345691bdb631f6c476f3ff8f35d | drive-gateway/src/profileArchiveRouter.mjs; drive-gateway/src/profileArchiveGatewayAdapters.mjs; src/components/ProfileDocumentSearch.jsx; src/styles/ProfileDocumentSearch.css | Prior consolidated run [#51026490970](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51026490970) was 53/54 suites; failure: drive-gateway/tests/profile-archive-v2.test.mjs, “profile search requests exactly 20 plus one look-ahead row and reports bounded read cost” (expected 1, actual 0). Later commits corrected the client relative-depth check and removed the adapter's implicit TRIAL default; those later commits have no completed CI result yet. | NOT VERIFIED. Profile key is the opaque stable profileId returned by the Gateway's active Access Profile resolver. Search page size is 20 plus one look-ahead row (21 metadata records max); instrumentation reports identity reads + one mapping read + metadata records returned. A fixture expects 3 + 1 + 21 = 25 reads/page. L2/L3 reads produce separate audit writes. Actual production read distribution is NOT MEASURED. Migration/dry-run totals are NOT RUN. |
+| L6 — TRIAL clean-up inventory | [#1515](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1515), head 361417d847681e767b4d391aec03b0abf08c0576 | [HTML reviewer page](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/blob/d53/l6-trial-cleanup-inventory/reports/trial-cleanup-inventory.html); [CSV](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/blob/d53/l6-trial-cleanup-inventory/reports/trial-cleanup-inventory.csv); generator scripts/build-trial-cleanup-inventory.mjs | [Consolidated register #51025845546](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51025845546) PASS. [Full validation #51025845440](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51025845440) Global Workspace Search/GIS FAIL; Authenticated Cross-Portal Browser Fixture was still in progress at last readback. The full test job also failed its High-severity dependency audit. | NOT VERIFIED. Snapshot reports/trial-cleanup-metadata.snapshot.json is explicitly NOT_RUN with items: []; this means inventory not generated, not zero TRIAL records. No item is classified, checked, moved, renamed, copied or deleted. |
+| L7 — assurance | [#1509](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System) | This assurance file and the owner action sheet below | Prior [run #51012891446](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51012891446) passed on prior head faa3579d00d6ffc047d8ece366769b3f590301fe; this addendum has not yet completed CI. | Draft only. Update after each current-head run. |
+
+### D50: twelve red-by-design contract assertions
+
+These assertions were authored in tests/system-forms-d49-contract.test.mjs as initial failing coverage. They are not emulator-backed acceptance evidence and a green global register must not be read as approval of these requirements.
+
+1. Every executable form requires the exact prerequisite declaration options.
+2. Staff form UI presents “Internal completion” and “Requires external signature”.
+3. Controlled-document UI presents the same declaration.
+4. External declaration requires signer name, role and email.
+5. Staff Gateway rejects a request with no declaration.
+6. Finance-owned budget, funding, balance, commitment, ledger and verification fields cannot be applicant-written.
+7. Department-owned later-stage fields are visible from initial rendering but editable only by their responsible office stage.
+8. Authorising office and eligible officer can be selected.
+9. Existing pre-submission review pop-up remains available.
+10. Authorisation leads to signed completion and issuance.
+11. Issued output is filed in the requester’s My Documents.
+12. Requester receives the completion/issuance notification.
+
+Execution qualification: these twelve source assertions have not yet been reported as a distinct, fully emulator-backed acceptance run. Keep them visibly separate from regression suites.
+
+### D46 retrieval correction
+
+Recovered repository sources:
+- [V4.1 system-wide form governance](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/blob/docs/system-wide-form-governance-v4.1-20261220/docs/governance/system-wide-form-governance-v4.1.md) — inventory and workflow constraints, including 14 staff form keys and Funds Availability/Emergency Loan ownership.
+- [Department-owned staff fields design](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/blob/docs/system-wide-form-governance-v4.1-20261220/docs/governance/DEPARTMENT-OWNED-STAFF-FIELDS-DESIGN-2026-12-20.md) — applicant/department fields and Gateway handoff.
+- [Portal/workflow alignment gap register](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/blob/docs/system-wide-form-governance-v4.1-20261220/docs/org-structure/PORTAL_WORKFLOW_ALIGNMENT_GAPS.md) — broad portal/authority gaps, not a dedicated issuance-only gap report.
+- [PR #1417 — Standardise all controlled IRPA issuance forms](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1417) — merged 19 December 2026; contains the unified form-standard implementation and source-contract test.
+
+The branch name docs/irpa-issuance-forms-v2-design-20261221 exists, but its tree contains no standalone V2 issuance design document. V4.1 and the department-field design are recovered source standards. A separate issuance-specific gap report remains REBUILD from these sources and must be owner-reviewed against the earlier standard. The broad gap register is not being labelled as the dedicated issuance report.
+
+### D52 profile key and search read model
+
+- Chosen key: stable opaque profileId resolved by the Gateway from the selected active Access Profile. Employee Register and My Documents ownerUid are separate identity/ownership structures; neither UID, email nor display name is the new bucket key.
+- Search query scope includes profileId, bucketFolderId and the viewer’s allowed confidentiality levels before rows reach the browser. No total count of inaccessible items is returned.
+- Per-page read model: identityReads + one profile mapping read + metadata records returned; query cap is 21 to return at most 20 plus a cursor look-ahead. L2/L3 records also cause audit writes. The maximum-page fixture expects 25 Firestore document reads (3 identity + 1 mapping + 21 metadata); this is not an observed production average.
+- Absolute Drive depth is distinct from depth below the configured archive root. A bucket may be depth 1 under that root while deeper in My Drive; jar creation is refused at the configured absolute maximum.
+- No actual profile-folder inventory, search workload, production cost distribution, migration dry-run or jar batch list was generated. D52 remains OFF and NOT VERIFIED.
+
+### D53 overlap and proposed merge sequence
+
+| Lane / PR group | Principal overlapping files | Sequence |
+|---|---|---|
+| L0 #1474 → #1513 | drive-gateway/src/esignContext.mjs, signing tests, failure-register script | Check #1474 parent first, then rebase/recheck #1513. |
+| L1 #1471/#1394, #1510/#1511 | EmployeePayments.jsx, staffFormWorkflowRouter.mjs, formExecutionRegistry.mjs, controlled document workspace | Review current bases first; serialize changes to the shared staff router. #1517 follows #1471. |
+| L2 #1467/#1516 | external signing module, drive-gateway/src/index.js, signing contracts | #1467 implementation before #1516 test follow-up. |
+| L3 #1394/#1471/#1517 | request authorisation Gateway route and policy helper | Parent workflow first, #1517 after its base. |
+| L4 #1472/#1473/#1518 | signature portal, email-link routes, signature Gateway, drive-gateway/src/index.js | #1472/#1473 dependency order, then #1518. |
+| L5 #1514 | drive-gateway/src/index.js, profile archive router/adapters, Firebase API, ProfileDocumentSearch and scoped CSS | Rebase after Gateway route merges from L1/L2/L4; no Firestore rules edits. |
+| L6 #1515 | TRIAL metadata inventory generator and report HTML/CSV | No portal source collision; keep read-only. |
+| L7 #1509 | assurance and owner action documents | Documentation only. |
+
+One-PR-at-a-time rule remains. Required checks must be green on one SHA; rebase before each PR turn; after each permitted merge verify public /health and matching live Web build IDs on Cloudflare and Firebase Hosting before the next merge. No merge or live-host verification is recorded in this addendum.
+
+### Release boundary
+
+No PR was merged. No feature flag was enabled. No production login, console access, Drive listing, production migration, production document read, rules action, guard/window action or deployment was performed. #1503 and the call-reduction proposal remain frozen. Cloudflare/Firebase live build IDs are NOT VERIFIED because there was no merge/deployment.
