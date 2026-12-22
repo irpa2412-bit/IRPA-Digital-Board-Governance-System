@@ -2132,8 +2132,12 @@ async function resolveSignatureOfficeContext(request,env,claims,adminToken){
     if(!response.ok)throw Object.assign(new Error("The office profile mapping could not be persisted."),{status:503,code:"OFFICE_PROFILE_MAPPING_WRITE_FAILED"});
   };
   const officeProfileId=await resolveOfficeProfileId({sourceCollection,sourceRecordId,getMapping,createMapping});
+  const folderRaw=await getFirestoreDocument(env,"profileDriveFolders/"+officeProfileId,adminToken);
+  const folder=folderRaw?firestoreDocumentToPlain(folderRaw):null;
+  const ownerProfileFolderId=String(folder?.driveFolderId||"").trim();
+  if(!ownerProfileFolderId)throw Object.assign(new Error("The selected office profile folder must be provisioned through the profile archive before office-owned signing is enabled."),{status:409,code:"OFFICE_PROFILE_FOLDER_NOT_PROVISIONED"});
   return {
-    session,verification,officeProfileId,active:true,
+    session,verification,officeProfileId,ownerProfileFolderId,active:true,
     readableConfidentialityLevels:Array.isArray(verification.readableConfidentialityLevels)?verification.readableConfidentialityLevels:["L1"],
     designatedL3:verification.designatedL3===true
   };
