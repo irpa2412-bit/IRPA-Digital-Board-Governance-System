@@ -109,13 +109,21 @@ export function officeDelegationScopeAllowsDocument(authorityVerification={},doc
   return Boolean(documentType&&types.includes(documentType));
 }
 
+export function resolveOfficeConfidentialityLevel(document={}){
+  const explicit=clean(document.confidentialityLevel||document.accessLevel||"").toUpperCase();
+  if(["L1","L2","L3"].includes(explicit))return explicit;
+  const classification=clean(document.classification||document.documentClassification||"").toUpperCase();
+  const levels={PUBLIC:"L1",INTERNAL:"L2",RESTRICTED:"L3",CONFIDENTIAL:"L3"};
+  return levels[classification]||null;
+}
+
 /** Profile match and L2/L3 permissions are both mandatory; Administrator is not a bypass. */
 export function officeDocumentReadAllowed(document={},activeProfile={}) {
   if(activeProfile.active!==true)return false;
   const profileId=clean(activeProfile.profileId);
   if(!profileId||profileId!==clean(document.ownerProfileId||document.profileId))return false;
-  const level=clean(document.confidentialityLevel||document.classification||"L1").toUpperCase();
-  if(!["L1","L2","L3"].includes(level))return false;
+  const level=resolveOfficeConfidentialityLevel(document);
+  if(!level)return false;
   const readable=Array.isArray(activeProfile.readableConfidentialityLevels)
     ?activeProfile.readableConfidentialityLevels.map(value=>clean(value).toUpperCase())
     :["L1"];
