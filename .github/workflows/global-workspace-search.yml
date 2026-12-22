@@ -102,6 +102,7 @@ jobs:
             fs.appendFileSync(process.env.GITHUB_OUTPUT, "changed=" + String(changed) + "\n");
             console.log(JSON.stringify({ dependencyManifestChanged: manifestChanged, lockfileChanged: lockDiff.status === 1, auditRequired: changed }));
           NODE
+          fi
       - name: Run all tests and production build; report every failure
         shell: bash
         run: |
