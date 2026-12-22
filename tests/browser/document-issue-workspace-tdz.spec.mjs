@@ -173,7 +173,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Currency").selectOption("USD");
   await field("Agreed Funding Tranche / Milestone").fill("Fixture milestone");
   await field("Payment Due Date").fill("2027-01-15");
-  await form.getByRole("button", { name: "Submit for authorisation" }).click();
+  await form.getByRole("button", { name: "Review complete form" }).click();
   const review = page.getByRole("dialog", { name: "Complete form review" });
   await expect(review).toBeVisible();
   await expect(review.getByText("Fixture milestone", { exact: true })).toBeVisible();
@@ -181,7 +181,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await expect(page.getByText(/ASSIGNED/)).toBeVisible();
   await form.getByRole("button", { name: "Refresh authorisation status" }).click();
   await expect(page.getByText("Authorisation status refreshed: APPROVED.", { exact: true })).toBeVisible();
-  await form.getByRole("button", { name: "Issue approved document" }).click();
+  await form.getByRole("button", { name: "Review complete form" }).click();
   await expect(review).toBeVisible();
   const invoiceDownload = page.waitForEvent("download");
   await review.getByRole("button", { name: "Confirm and issue approved document" }).click();
@@ -194,10 +194,10 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Amount").fill("500");
   await field("Payment Method").fill("Bank transfer");
   await field("Source Reference").fill("FIXTURE-RECEIPT-001");
-  await expect(form.getByRole("button", { name: "Submit for authorisation" })).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Review complete form" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Refresh authorisation status" })).toHaveCount(0);
-  await expect(form.getByRole("button", { name: "Issue document and generate PDF" })).toBeVisible();
-  await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
+  await expect(form.getByRole("button", { name: "Review complete form" })).toBeVisible();
+  await form.getByRole("button", { name: "Review complete form" }).click();
   await expect(review).toBeVisible();
   await expect(review.getByText("Fixture Payer", { exact: true })).toBeVisible();
   const receiptDownload = page.waitForEvent("download");
