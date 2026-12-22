@@ -43,9 +43,18 @@ test("the ED appointment, not either login identity, determines the shared owner
     enabled: true, authenticatedUid: bridgedAdministratorUid, selectedAuthority: appointment.authorityRole,
     authorityVerification: appointment, officeProfileId: administratorProfileId
   });
+  const delegateUid = actor();
+  const delegatedAuthority = { ...appointment, authorityCapacity: "delegate", authorityDelegationVerified: true, authorityDelegationId: opaque() };
+  const delegate = resolveDocumentOfficeAttribution({
+    enabled: true, authenticatedUid: delegateUid, selectedAuthority: appointment.authorityRole,
+    authorityVerification: delegatedAuthority, officeProfileId: holderProfileId
+  });
 
   assert.equal(holder.ownerProfileId, holderProfileId);
   assert.equal(administrator.ownerProfileId, holderProfileId);
+  assert.equal(delegate.ownerProfileId, holderProfileId);
+  assert.equal(delegate.ownerAuthorityCapacity, "delegate");
+  assert.ok(delegate.ownerAuthorityDelegationId);
   assert.equal(holder.ownerProfileId, administrator.ownerProfileId);
   assert.notEqual(holder.ownerUid, administrator.ownerUid);
   assert.equal(holder.ownerUid, holderUid);
@@ -120,4 +129,10 @@ test("unverified, expired, or mismatched authority cannot establish an office ow
     selectedAuthority: appointment.authorityRole,
     authorityVerification: { ...appointment, current: false }
   }), { code: "OFFICE_AUTHORITY_NOT_CURRENT" });
+  assert.throws(() => resolveDocumentOfficeAttribution({
+    enabled: true,
+    authenticatedUid: actor(),
+    selectedAuthority: appointment.authorityRole,
+    authorityVerification: { ...appointment, authorityCapacity: "delegate", authorityDelegationVerified: false }
+  }), { code: "OFFICE_DELEGATION_NOT_VERIFIED" });
 });
