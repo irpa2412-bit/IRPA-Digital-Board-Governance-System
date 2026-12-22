@@ -105,6 +105,7 @@ import { resolveActivatedIdentity, isFirestoreCapacityFailure } from "./identity
 import { canProvisionSignatureProfileFolder } from "./signatureProfileAuthorization.mjs";
 import { canReadSignatureAsset, canReadFirestoreSignatureAsset, canUploadSignedDocument } from "./signatureAssetAuthorization.mjs";
 import { filterSignatureEnvelopeForCaller } from "./signatureWorkflowVisibility.mjs";
+import { officeDocumentAttributionEnabled, resolveOfficeProfileId, resolveDocumentOfficeAttribution } from "./documentOfficeAttribution.mjs";
 
 import { InvitationRedemptionError, redeemInvitationToken, confirmInvitationPasswordSetup, getInvitationSessionState } from "./invitationRedemption.mjs";
 import { buildGoogleDriveAuthorizationParams } from "./googleDriveOAuth.mjs";
@@ -2108,6 +2109,34 @@ async function actualDataAccessRoute(request, env) {
     console.error('Actual-data access route failed',{step,message:String(error?.message||error).slice(0,240)});
     return json({ok:false,step,error:step+' failed: '+String(error?.message||error).slice(0,240)},Number(error?.status)||500,corsHeaders(request));
   }
+}
+
+async function resolveSignatureOfficeContext(request,env,claims,adminToken){
+  const uid=String(claims?.user_id||"").trim();
+  const sessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
+  const session=await readAccessAuthoritySession(env,uid,sessionId);
+  if(!session?.authorityRole)throw Object.assign(new Error("Select a verified access authority before using office-owned signing."),{status:403,code:"ACCESS_AUTHORITY_REQUIRED"});
+  const verification=await verifyGatewaySigningAuthority(env,{
+    uid,email:claims?.email||"",token:claims?.token||"",firebaseClaims:claims?.firebaseClaims||{}
+  },session.authorityRole);
+  const sourceCollection=String(verification.authoritySourceCollection||"");
+  const sourceRecordId=String(verification.authoritySourceRecordId||"");
+  const getMapping=async key=>{
+    const raw=await getFirestoreDocument(env,"accessProfileIdentities/"+key,adminToken);
+    return raw?firestoreDocumentToPlain(raw):null;
+  };
+  const createMapping=async(key,value)=>{
+    const url="https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/accessProfileIdentities?documentId="+encodeURIComponent(key);
+    const response=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+adminToken,"Content-Type":"application/json"},body:JSON.stringify({fields:signatureDraftFirestoreValue(value).mapValue.fields})});
+    if(response.status===409)throw Object.assign(new Error("The office profile mapping already exists."),{code:"ALREADY_EXISTS"});
+    if(!response.ok)throw Object.assign(new Error("The office profile mapping could not be persisted."),{status:503,code:"OFFICE_PROFILE_MAPPING_WRITE_FAILED"});
+  };
+  const officeProfileId=await resolveOfficeProfileId({sourceCollection,sourceRecordId,getMapping,createMapping});
+  return {
+    session,verification,officeProfileId,active:true,
+    readableConfidentialityLevels:Array.isArray(verification.readableConfidentialityLevels)?verification.readableConfidentialityLevels:["L1"],
+    designatedL3:verification.designatedL3===true
+  };
 }
 
 function signatureDraftFirestoreValue(value, key = "") {
