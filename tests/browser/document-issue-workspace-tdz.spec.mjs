@@ -174,11 +174,17 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Agreed Funding Tranche / Milestone").fill("Fixture milestone");
   await field("Payment Due Date").fill("2027-01-15");
   await form.getByRole("button", { name: "Submit for authorisation" }).click();
+  const review = page.getByRole("dialog", { name: "Complete form review" });
+  await expect(review).toBeVisible();
+  await expect(review.getByText("Fixture milestone", { exact: true })).toBeVisible();
+  await review.getByRole("button", { name: "Confirm and submit for authorisation" }).click();
   await expect(page.getByText(/ASSIGNED/)).toBeVisible();
   await form.getByRole("button", { name: "Refresh authorisation status" }).click();
   await expect(page.getByText("Authorisation status refreshed: APPROVED.", { exact: true })).toBeVisible();
-  const invoiceDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue approved document" }).click();
+  await expect(review).toBeVisible();
+  const invoiceDownload = page.waitForEvent("download");
+  await review.getByRole("button", { name: "Confirm and issue approved document" }).click();
   await invoiceDownload;
   await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
 
@@ -191,8 +197,11 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await expect(form.getByRole("button", { name: "Submit for authorisation" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Refresh authorisation status" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Issue document and generate PDF" })).toBeVisible();
-  const receiptDownload = page.waitForEvent("download");
   await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
+  await expect(review).toBeVisible();
+  await expect(review.getByText("Fixture Payer", { exact: true })).toBeVisible();
+  const receiptDownload = page.waitForEvent("download");
+  await review.getByRole("button", { name: "Confirm and issue document" }).click();
   await receiptDownload;
   await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
   expect(cashReceiptApprovalAttempts).toBe(0);
