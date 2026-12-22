@@ -93,3 +93,12 @@ test("succession does not wrap to a more senior officer after the ordered list i
  ];
  assert.equal(nextSuccessionOfficer({orderedOfficers,currentUid:"dfa",requesterUid:"staff"}),null);
 });
+
+test("succession starts at the first eligible officer when no current office is recorded",()=>{
+ const orderedOfficers=[
+  {uid:"ed",appointmentTitle:"Executive Director",seniorityRank:1},
+  {uid:"dio",appointmentTitle:"Director of Internal Oversight",seniorityRank:2},
+  {uid:"board-secretary",appointmentTitle:"Board Secretary",seniorityRank:3}
+ ];
+ assert.equal(nextSuccessionOfficer({orderedOfficers,currentUid:"missing",requesterUid:"staff"})?.uid,"ed");
+});
