@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import {buildEsignContext} from "../src/esignContext.mjs";
-import {createEnvelope,openEmailSigning,previewEmailSigning,getSigningPdf,resendInvitation,resendAllUnsignedInvitations,revokeInvitation,getEnvelopeStatus,recordEmailLinkStage} from "../src/signing.mjs";
+import {createEnvelope,openEmailSigning,previewEmailSigning,getSigningPdf,verifySigningPdf,resendInvitation,resendAllUnsignedInvitations,revokeInvitation,getEnvelopeStatus,recordEmailLinkStage} from "../src/signing.mjs";
 import {sha256Hex} from "../src/util.mjs";
 import {persistSignerProgressMirror} from "../src/signatureMirror.mjs";
 import {buildSmtpRecipientEnvelope} from "../src/invitationEmail.mjs";
@@ -161,7 +161,7 @@ test("owner-first Gateway portal token opens and signs an email-link owner only 
   const ownerSigner=stored.signers[0];
   assert.equal(ownerSigner.identityType,"email-link");
   assert.equal(ownerSigner.invitation,"Portal");
-  assert.equal(ownerSigner.uid,undefined);
+  assert.equal(ownerSigner.uid,null);
   assert.equal(stored.signers[1].invitation,"Pending");
 
   const owner={uid:"owner-uid",email:"owner@irpa.or.tz"};
@@ -171,12 +171,20 @@ test("owner-first Gateway portal token opens and signs an email-link owner only 
   assert.equal(opened.canSign,true);
   assert.deepEqual(opened.fields.map(field=>field.fieldId),["OWNER-SIGNATURE"]);
 
+  // The Firebase-authenticated owner must be able to inspect the original
+  // controlled PDF before stamping the owner's saved Signature Profile image.
+  const ownerSourcePdf=await getSigningPdf(ctx,created.ownerSigningToken,owner);
+  assert.equal(await sha256Hex(ownerSourcePdf.bytes),await sha256Hex(bytes));
   await assert.rejects(
     ()=>openSigning(ctx,created.ownerSigningToken,{uid:"intruder-uid",email:"owner@irpa.or.tz"}),
     /Sign in as the invited signer to continue/
   );
   await assert.rejects(
     ()=>openSigning(ctx,created.ownerSigningToken,{uid:"owner-uid",email:"different-account@irpa.or.tz"}),
+    /Sign in as the invited signer to continue/
+  );
+  await assert.rejects(
+    ()=>getSigningPdf(ctx,created.ownerSigningToken,{uid:"intruder-uid",email:"owner@irpa.or.tz"}),
     /Sign in as the invited signer to continue/
   );
   assert.equal(
@@ -205,7 +213,57 @@ test("owner-first Gateway portal token opens and signs an email-link owner only 
   assert.equal(sent[0].signerId,"S2");
   const after=await ctx.meta.get("envelopes",created.envelopeId);
   assert.equal(after.signers[0].status,"Signed");
+  assert.equal(after.signers[0].emailLinkStatus,"used");
+  assert.notEqual(after.signers[0].emailLinkSessionStatus,"used","Firebase owner sign-in must not be recorded as an email-link session");
   assert.equal(after.signers[1].invitation,"Sent");
+
+  // The owner portal remains resumable after dispatch. The owner sees their
+  // completed assignment, cannot sign it again, and can still inspect the
+  // controlled source until the full envelope is completed.
+  const ownerAfterDispatch=await openSigning(ctx,created.ownerSigningToken,owner);
+  assert.equal(ownerAfterDispatch.signer.authenticated,true);
+  assert.equal(ownerAfterDispatch.canSign,false);
+  const ownerSourceAfterDispatch=await getSigningPdf(ctx,created.ownerSigningToken,owner);
+  assert.equal(await sha256Hex(ownerSourceAfterDispatch.bytes),await sha256Hex(bytes));
+
+  // The external recipient still has a separate mailbox invitation/session.
+  // The Firebase owner identity alone cannot open that signer assignment.
+  const guestToken=new URL(sent[0].link).searchParams.get("emailSignToken");
+  assert.ok(guestToken);
+  await assert.rejects(()=>openSigning(ctx,guestToken,null),/Sign in as the invited signer to continue/);
+  const guestPreview=await previewEmailSigning(ctx,guestToken);
+  assert.equal(guestPreview.signer.email,"gmail-x@gmail.com");
+  assert.deepEqual(guestPreview.fields.map(field=>field.fieldId),["NEXT-SIGNATURE"]);
+  const guestInvitationPdf=await getSigningPdf(ctx,guestToken,null);
+  assert.equal(await sha256Hex(guestInvitationPdf.bytes),await sha256Hex(bytes));
+  const guestSession=await openEmailSigning(ctx,guestToken,"198.51.100.80");
+  assert.ok(guestSession.sessionToken);
+  const guestOpened=await openSigning(ctx,guestSession.sessionToken,null);
+  assert.equal(guestOpened.signer.authenticated,true);
+  assert.equal(guestOpened.canSign,true);
+  assert.deepEqual(guestOpened.fields.map(field=>field.fieldId),["NEXT-SIGNATURE"]);
+  const guestSourcePdf=await getSigningPdf(ctx,guestSession.sessionToken,null);
+  assert.equal(await sha256Hex(guestSourcePdf.bytes),await sha256Hex(bytes));
+
+  const savedEnvelope=await ctx.meta.get("envelopes",created.envelopeId);
+  const guestField=savedEnvelope.fields.find(field=>field.fieldId==="NEXT-SIGNATURE");
+  const guestResult=await sign(ctx,{
+    token:guestSession.sessionToken,
+    signature:{type:"drawn",value:png},
+    fieldApplications:[{fieldId:"NEXT-SIGNATURE",confirmed:true,page:guestField.page,x:guestField.x,y:guestField.y,width:guestField.width,height:guestField.height,coordinateSpace:guestField.coordinateSpace,value:png}],
+    fieldValues:{},signatureConfirmed:true,consent:true,declarations:{name:"Gmail Signer"}
+  });
+  assert.equal(guestResult.status,"Completed");
+  assert.equal(guestResult.completed,true);
+  const completed=await ctx.meta.get("envelopes",created.envelopeId);
+  assert.deepEqual(completed.signers.map(signer=>signer.status),["Signed","Signed"]);
+  assert.equal(completed.events.filter(event=>event.type==="signer.signed").length,2);
+  assert.match(completed.completion.finalHash,/^[a-f0-9]{64}$/);
+  const guestCompletedPdf=await getSigningPdf(ctx,guestSession.sessionToken,null);
+  const ownerCompletedPdf=await getSigningPdf(ctx,created.ownerSigningToken,owner);
+  assert.equal(await sha256Hex(guestCompletedPdf.bytes),completed.completion.finalHash);
+  assert.equal(await sha256Hex(ownerCompletedPdf.bytes),completed.completion.finalHash);
+  assert.equal((await verifySigningPdf(ctx,created.ownerSigningToken,owner,ownerCompletedPdf.bytes)).verified,true);
 });
 
 test("invalid token failures are rate-limited by token and IP with one neutral response",async()=>{
