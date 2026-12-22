@@ -122,7 +122,7 @@ export async function distributeCompletedPersonalCopies(ctx,envelope,completion,
   if(ownerProfileId&&!ownerProfileFolderId)throw new Error("The office owner profile folder is not available; personal-copy delivery was stopped.");
   const add=(identity,kind,signerId=null,identityType="uid")=>{if(!identity)return;const key=identityType+":"+String(identity);const item=recipients.get(key)||{identity:String(identity),identityType,kind,signerIds:[]};if(signerId&&!item.signerIds.includes(signerId))item.signerIds.push(signerId);if(kind==="owner-copy")item.kind=kind;recipients.set(key,item);};
   add(ownerProfileId||ownerActorUid,"owner-copy",null,ownerProfileId?"profile":"uid");
-  for(const signer of envelope.signers||[]){if(isRevokedSigner(signer))continue;const signerIdentity=clean(signer.profileUid||signer.uid);if(ownerProfileId&&signerIdentity===ownerActorUid)continue;add(signerIdentity,"signer-copy",signer.id,"uid");}
+  for(const signer of envelope.signers||[]){if(isRevokedSigner(signer))continue;const signerIdentity=clean(signer.profileUid||signer.uid);if(ownerProfileId&&(clean(signer.uid)===ownerActorUid||clean(signer.profileUid)===ownerActorUid))continue;add(signerIdentity,"signer-copy",signer.id,"uid");}
   const files=[];
   for(const recipient of recipients.values()){
     const identityHash=await sha256Hex(recipient.identityType+":"+recipient.identity),id="personal-copy-"+envelope.id+"-"+identityHash.slice(0,32);
@@ -145,7 +145,7 @@ export async function distributeCompletedPersonalCopies(ctx,envelope,completion,
       files.push({kind:recipient.kind,signerId:recipient.signerIds[0]||null,recipientUid:recipient.identityType==="uid"?recipient.identity:null,recipientProfileId:recipient.identityType==="profile"?recipient.identity:null,recipientIdentityType:recipient.identityType,id:stored.id,path});
     }catch(error){
       await updatePersonalCopy(ctx,id,{status:"Failed",failedAt:ctx.now().toISOString(),lastError:safePersonalCopyError(error)});
-      ctx.logger?.error?.("SIGNATURE_PERSONAL_COPY_WRITE_FAILED",{envelopeId:envelope.id,recipientUidHash:uidHash.slice(0,16),copyKind:recipient.kind,attempt:attempts,errorType:String(error?.name||"Error").slice(0,60)});
+      ctx.logger?.error?.("SIGNATURE_PERSONAL_COPY_WRITE_FAILED",{envelopeId:envelope.id,recipientIdentityHash:identityHash.slice(0,16),copyKind:recipient.kind,attempt:attempts,errorType:String(error?.name||"Error").slice(0,60)});
     }
   }
   const rows=(await ctx.meta.list("signaturePersonalCopies")).filter(row=>row.envelopeId===envelope.id);
