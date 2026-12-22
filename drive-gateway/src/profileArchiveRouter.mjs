@@ -252,6 +252,12 @@ export async function listAllJarChildrenFullyPaged({listDriveFolderChildrenFully
 
 export async function guardedRemoveEmptyJar({deps,env,profileId,bucketFolderId,jarFolderId,parentFolderId}) {
   if (typeof deps?.removeDriveFolder !== "function") fail(503,"JAR_REMOVAL_UNAVAILABLE","Drive folder removal is unavailable.");
+  if (typeof deps.getDriveFolderProfileContext !== "function") fail(503,"JAR_PROFILE_CONTEXT_UNAVAILABLE","The parent folder profile context must be verified before jar removal.");
+  const parentContext = await deps.getDriveFolderProfileContext(env,parentFolderId);
+  assertSameProfileBucket(
+    {id:jarFolderId,profileId,bucketFolderId},
+    {id:parentFolderId,profileId:parentContext?.profileId,bucketFolderId:parentContext?.bucketFolderId}
+  );
   const items = await listAllJarChildrenFullyPaged(deps,env,jarFolderId);
   assertJarRemovalSafe({
     profileId,bucketFolderId,jarFolderId,parentFolderId,
@@ -261,7 +267,7 @@ export async function guardedRemoveEmptyJar({deps,env,profileId,bucketFolderId,j
   return {removedFolderId:jarFolderId,remainingItems:0};
 }
 
-export async function executeApprovedJarBreakBatch({deps,env,principal,batch,gate}) {
+async function executeApprovedJarBreakBatchUnlocked({deps,env,principal,batch,gate}) {
   if (!gate || gate.status !== "APPROVED" || gate.gateType !== "JAR_BREAK_BATCH" ||
       gate.batchId !== batch?.batchId || gate.profileId !== principal?.profileId) {
     fail(403,"JAR_BREAK_OWNER_GATE_REQUIRED","The exact jar-breaking batch requires its own approved D44 owner gate.");
@@ -309,6 +315,12 @@ export async function executeApprovedJarBreakBatch({deps,env,principal,batch,gat
     itemCount:(batch.items||[]).length,gateId:gate.id
   });
   return {ok:true,batchId:batch.batchId,lifted:(batch.items||[]).length,jarRemoved:true};
+}
+
+export async function executeApprovedJarBreakBatch(args) {
+  const {deps,env,principal}=args||{};
+  if (typeof deps?.withProfileFolderLock !== "function") fail(503,"PROFILE_FOLDER_LOCK_UNAVAILABLE","A profile lock is required for every jar-breaking batch.");
+  return deps.withProfileFolderLock(env,principal?.profileId,()=>executeApprovedJarBreakBatchUnlocked(args));
 }
 
 export function createProfileArchiveRouter(deps) {
@@ -365,7 +377,7 @@ export function createProfileArchiveRouter(deps) {
           name:buildProfileFolderName(principal.profileId),
           mimeType:DRIVE_FOLDER_MIME,
           parents:[rootId],
-          appProperties:{ irpaProfileId:principal.profileId, irpaArchiveSchema:"profile-flat-v1" }
+          appProperties:{ irpaProfileId:principal.profileId, irpaArchiveSchema:"profile-bucket-v2" }
         });
       }
       if (!folder?.id || !Array.isArray(folder.parents) || !folder.parents.includes(rootId) || folder.parents.length !== 1) {
@@ -407,11 +419,15 @@ export function createProfileArchiveRouter(deps) {
         if (!documentType || documentType.length > 64) fail(400,"DOCUMENT_TYPE_REQUIRED","A valid document type is required.");
         if (typeof deps.reserveProfileDocumentId !== "function") fail(503,"PROFILE_DOCUMENT_ID_RESERVATION_UNAVAILABLE","The Gateway document ID reservation adapter is unavailable.");
         const documentId = generatePermanentProfileDocumentId();
+        const recordOrigin = typeof deps.resolveProfileDocumentEnvironment === "function"
+          ? clean(await deps.resolveProfileDocumentEnvironment(env,principal)).toUpperCase() : "";
+        if (recordOrigin && !["TRIAL","ACTUAL"].includes(recordOrigin)) fail(409,"PROFILE_DOCUMENT_ENVIRONMENT_INVALID","The document environment could not be verified.");
         const reservation = await deps.reserveProfileDocumentId(env,{
           documentId,
           profileId:principal.profileId,
           bucketFolderId:folder.bucketFolderId,
           documentType,
+          ...(recordOrigin ? {recordOrigin} : {}),
           metadataOnly:true,
           createdByGateway:true
         });
