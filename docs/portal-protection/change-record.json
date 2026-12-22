@@ -103,8 +103,7 @@
       "src/pages/EmailSigningReadOnlyPage.jsx",
       ".github/workflows/email-signing-contract.yml",
       "docs/portal-protection/change-record.json",
-      "drive-gateway/tests/e2e.test.mjs",
-      "src/firebase/signaturePlatform.js"
+      "drive-gateway/tests/e2e.test.mjs"
     ],
     "expectedEffect": "New email-link envelopes use the existing reusable v2 invitation/session implementation. Invitation URLs remain envelope- and signer-bound; GET preview/PDF routes remain read-only; POST explicitly opens a signing session; successful SMTP acceptance rotates the invitation token atomically; failure preserves the prior usable token; forwarded invitations support independent active device sessions; signer fields, identity, signing order, PDF/stamp/hash/certificate/archive completion and delivery audit remain unchanged. Existing envelopes retain their stored emailSigningModule and are not rewritten.",
     "repairWindow": {
@@ -379,20 +378,6 @@
         "productionSmoke": "PENDING",
         "evidence": []
       }
-    },
-    "scopeAmendments": [
-      {
-        "prNumber": 1538,
-        "operation": "D56 office-profile signature attribution — authority-session transport",
-        "affectedPortals": [
-          "Signature Portal",
-          "Meeting Portal"
-        ],
-        "files": [
-          "src/firebase/signaturePlatform.js"
-        ],
-        "reason": "The Signature Platform fetch layer propagates the selected access-authority session to Gateway requests used by the D56 office-profile signing pathway. This file is already in the existing Signature Portal and Meeting Portal repair-window scopes. The shared storage helper was reverted from this PR; no portal guard, repair window, registry, signing authority, Firestore rules, secrets, tokens, signed documents, or deployment configuration is changed."
-      }
-    ]
+    }
   }
 }
