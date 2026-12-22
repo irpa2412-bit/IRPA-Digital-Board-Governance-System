@@ -238,15 +238,17 @@ test("jar removal requires a fully paged listing including shared and trashed it
  assert.equal(assertJarRemovalSafe({profileId:PROFILE_ID,bucketFolderId:"bucket",jarFolderId:"jar",parentFolderId:"bucket",listingComplete:true,includeSharedItems:true,includeTrashedItems:true,items:[]}),true);
 });
 
-test("fully paged jar listing explicitly includes shared and trashed items",async()=>{
- const seen=[];let count=0;
+test("fully paged jar listing separately includes active and trashed shared-drive items",async()=>{
+ const seen=[];let activePage=0,trashPage=0;
  const items=await listAllJarChildrenFullyPaged({listDriveFolderChildrenFullyPaged:async(_env,_id,options)=>{
-  seen.push(options);count++;
-  return count===1?{items:[{id:"one"}],nextPageToken:"next",complete:true}:{items:[{id:"two",shared:true,trashed:true}],nextPageToken:null,complete:true};
+  seen.push(options);
+  if(options.trashed===false){activePage++;return activePage===1?{items:[{id:"active-one"}],nextPageToken:"active-next",complete:true}:{items:[{id:"active-two"}],nextPageToken:null,complete:true};}
+  trashPage++;return {items:[{id:"trashed",trashed:true,shared:true}],nextPageToken:null,complete:true};
  }},"env","jar");
- assert.deepEqual(items.map(item=>item.id),["one","two"]);
- assert.equal(seen.length,2);
- assert.ok(seen.every(item=>item.includeSharedItems===true&&item.includeTrashedItems===true&&item.includeItemsFromAllDrives===true));
+ assert.deepEqual(items.map(item=>item.id),["active-one","active-two","trashed"]);
+ assert.equal(seen.length,3);
+ assert.ok(seen.every(item=>item.includeSharedItems===true&&item.includeTrashedItems===true&&item.includeItemsFromAllDrives===true&&item.supportsAllDrives===true));
+ assert.deepEqual(seen.map(item=>item.trashed),[false,false,true]);
 });
 
 test("guarded removal refuses a non-empty folder and never calls Drive removal",async()=>{
