@@ -123,6 +123,189 @@ export function buildProfileArchiveMigrationDryRun(items, { profileFolderIdByPro
   });
 }
 
+
+const MAX_JAR_BREAK_BATCH_ITEMS = 20;
+
+export function generatePermanentProfileDocumentId(randomBytes = length => {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return bytes;
+}) {
+  const bytes = randomBytes(16);
+  if (!(bytes instanceof Uint8Array) || bytes.length !== 16) {
+    fail(500, "DOCUMENT_ID_RANDOMNESS_UNAVAILABLE", "A cryptographically secure document ID source is required.");
+  }
+  return "IRPA-DOC-" + [...bytes].map(value => value.toString(16).padStart(2,"0")).join("").toUpperCase();
+}
+
+export function assertSameProfileBucket(source, destination) {
+  const profileId = clean(source?.profileId);
+  const bucketId = clean(source?.bucketFolderId);
+  if (!profileId || !bucketId || profileId !== clean(destination?.profileId) || bucketId !== clean(destination?.bucketFolderId)) {
+    fail(403, "CROSS_PROFILE_MOVE_BLOCKED", "A file or folder may move only within its own profile bucket.");
+  }
+  if (clean(source?.id) === bucketId || clean(destination?.id) === bucketId) {
+    fail(409, "PROFILE_BUCKET_ROOT_MOVE_BLOCKED", "The profile bucket itself cannot be moved or removed by jar breaking.");
+  }
+  return true;
+}
+
+export function buildJarBreakBatches(jars, { pageSize = MAX_JAR_BREAK_BATCH_ITEMS } = {}) {
+  const batchSize = Math.max(1, Math.min(MAX_JAR_BREAK_BATCH_ITEMS, Number(pageSize) || MAX_JAR_BREAK_BATCH_ITEMS));
+  const ordered = [...(Array.isArray(jars) ? jars : [])].sort((a,b) =>
+    Number(b.folderDepth || b.depth || 0) - Number(a.folderDepth || a.depth || 0) ||
+    clean(a.folderPath).localeCompare(clean(b.folderPath))
+  );
+  const batches = [];
+  for (const jar of ordered) {
+    const children = Array.isArray(jar.children) ? jar.children : [];
+    const collisionNames = new Set((Array.isArray(jar.destinationChildren) ? jar.destinationChildren : [])
+      .map(item => clean(item.name).toLowerCase()).filter(Boolean));
+    const nameCollisions = children.filter(item => collisionNames.has(clean(item.name).toLowerCase()));
+    const chunks = [];
+    for (let index = 0; index < children.length; index += batchSize) chunks.push(children.slice(index,index+batchSize));
+    if (!chunks.length) chunks.push([]);
+    chunks.forEach((items,index) => {
+      const collisionIds = new Set(nameCollisions.map(item => clean(item.id)));
+      batches.push({
+        batchId:"JAR-" + clean(jar.id) + "-" + String(index+1).padStart(3,"0"),
+        profileId:clean(jar.profileId),
+        bucketFolderId:clean(jar.bucketFolderId),
+        jarFolderId:clean(jar.id),
+        jarName:clean(jar.name),
+        jarPath:clean(jar.folderPath),
+        jarDepth:Number(jar.folderDepth || jar.depth || 0),
+        parentFolderId:clean(jar.parentFolderId),
+        targetDepth:Math.max(1,Number(jar.folderDepth || jar.depth || 1)-1),
+        itemCount:items.length,
+        items:items.map(item=>({
+          id:clean(item.id),
+          name:clean(item.name),
+          type:clean(item.type || "other"),
+          driveFileId:clean(item.driveFileId || item.fileId || item.id),
+          driveLink:clean(item.driveLink || item.webViewLink),
+          recordLink:clean(item.recordLink),
+          sha256:clean(item.sha256 || item.recordSha256),
+          shared:item.shared === true || item.sharedWithMe === true,
+          trashed:item.trashed === true,
+          signed:item.signed === true,
+          authorised:item.authorised === true || item.authorized === true,
+          archived:item.archived === true,
+          nameCollision:collisionIds.has(clean(item.id)),
+          action:collisionIds.has(clean(item.id)) ? "HOLD_COLLISION_NO_OVERWRITE" : "LIFT_WITHIN_SAME_PROFILE"
+        })),
+        collisions:nameCollisions.length,
+        sharedItems:items.filter(item=>item.shared===true||item.sharedWithMe===true).length,
+        trashedItems:items.filter(item=>item.trashed===true).length,
+        signedItems:items.filter(item=>item.signed===true).length,
+        authorisedItems:items.filter(item=>item.authorised===true||item.authorized===true).length,
+        archivedItems:items.filter(item=>item.archived===true).length,
+        status:"WAITING_FOR_HUMAN",
+        gateText:"WAITING FOR HUMAN: approve jar-breaking batch"
+      });
+    });
+  }
+  return batches;
+}
+
+export function assertJarRemovalSafe({profileId,bucketFolderId,jarFolderId,parentFolderId,listingComplete,includeSharedItems,includeTrashedItems,items}) {
+  if (!clean(profileId) || !clean(bucketFolderId) || !clean(jarFolderId) || !clean(parentFolderId)) {
+    fail(409,"JAR_REMOVAL_IDENTITY_REQUIRED","The profile bucket and jar identity must be verified before removal.");
+  }
+  if (!listingComplete || includeSharedItems !== true || includeTrashedItems !== true) {
+    fail(409,"JAR_EMPTY_PROOF_INCOMPLETE","The jar cannot be removed until a fully paged listing includes shared and trashed items.");
+  }
+  if (!Array.isArray(items) || items.length !== 0) {
+    fail(409,"JAR_NOT_EMPTY","The jar cannot be trashed or deleted while any item remains inside it.");
+  }
+  if (jarFolderId === bucketFolderId || parentFolderId === jarFolderId) {
+    fail(409,"PROFILE_BUCKET_ROOT_MOVE_BLOCKED","The profile bucket itself is never a jar and cannot be removed.");
+  }
+  return true;
+}
+
+export async function listAllJarChildrenFullyPaged({listDriveFolderChildrenFullyPaged}, env, folderId) {
+  if (typeof listDriveFolderChildrenFullyPaged !== "function") {
+    fail(503,"JAR_LISTING_UNAVAILABLE","A fully paged Drive metadata listing is required.");
+  }
+  const all = [];
+  let pageToken = "";
+  let pages = 0;
+  do {
+    const page = await listDriveFolderChildrenFullyPaged(env,folderId,{
+      pageToken:pageToken || null,
+      includeSharedItems:true,
+      includeTrashedItems:true,
+      includeItemsFromAllDrives:true,
+      supportsAllDrives:true
+    });
+    if (!page || page.complete !== true || !Array.isArray(page.items)) {
+      fail(503,"JAR_LISTING_INCOMPLETE","The Drive listing did not prove a complete page, including shared and trashed children.");
+    }
+    all.push(...page.items);
+    pageToken = clean(page.nextPageToken);
+    pages += 1;
+    if (pages > 10000) fail(503,"JAR_LISTING_PAGE_LIMIT","The Drive jar listing exceeded the page safety limit.");
+  } while (pageToken);
+  return all;
+}
+
+export async function guardedRemoveEmptyJar({deps,env,profileId,bucketFolderId,jarFolderId,parentFolderId}) {
+  if (typeof deps?.removeDriveFolder !== "function") fail(503,"JAR_REMOVAL_UNAVAILABLE","Drive folder removal is unavailable.");
+  const items = await listAllJarChildrenFullyPaged(deps,env,jarFolderId);
+  assertJarRemovalSafe({
+    profileId,bucketFolderId,jarFolderId,parentFolderId,
+    listingComplete:true,includeSharedItems:true,includeTrashedItems:true,items
+  });
+  await deps.removeDriveFolder(env,jarFolderId);
+  return {removedFolderId:jarFolderId,remainingItems:0};
+}
+
+export async function executeApprovedJarBreakBatch({deps,env,principal,batch,gate}) {
+  if (!gate || gate.status !== "APPROVED" || gate.gateType !== "JAR_BREAK_BATCH" ||
+      gate.batchId !== batch?.batchId || gate.profileId !== principal?.profileId) {
+    fail(403,"JAR_BREAK_OWNER_GATE_REQUIRED","The exact jar-breaking batch requires its own approved D44 owner gate.");
+  }
+  if (clean(batch.profileId) !== clean(principal.profileId) ||
+      clean(batch.bucketFolderId) !== clean(principal.bucketFolderId)) {
+    fail(403,"CROSS_PROFILE_MOVE_BLOCKED","The jar-breaking batch does not belong to the active profile bucket.");
+  }
+  for (const item of batch.items || []) {
+    if (item.nameCollision) fail(409,"JAR_LIFT_NAME_COLLISION","A same-name item exists in the destination. The item is held; nothing is overwritten or renamed.");
+    const before = await deps.getDriveItemLinkAndHash(env,item.driveFileId);
+    if (!before || clean(before.id) !== clean(item.driveFileId) ||
+        clean(before.recordLink) !== clean(item.recordLink) ||
+        clean(before.sha256).toLowerCase() !== clean(item.sha256).toLowerCase()) {
+      fail(409,"JAR_LIFT_PRECHECK_FAILED","The file ID, record link or SHA-256 did not match the dry-run manifest.");
+    }
+    await deps.moveDriveItemWithinProfile(env,{
+      fileId:item.driveFileId,
+      fromFolderId:batch.jarFolderId,
+      toFolderId:batch.parentFolderId,
+      profileId:batch.profileId,
+      bucketFolderId:batch.bucketFolderId
+    });
+    const after = await deps.getDriveItemLinkAndHash(env,item.driveFileId);
+    if (!after || clean(after.id) !== clean(before.id) ||
+        clean(after.driveLink) !== clean(before.driveLink) ||
+        clean(after.recordLink) !== clean(before.recordLink) ||
+        clean(after.sha256).toLowerCase() !== clean(before.sha256).toLowerCase()) {
+      fail(500,"JAR_LIFT_INTEGRITY_MISMATCH","A lifted item changed its identity, link, record linkage or hash; stop this batch and preserve the source jar.");
+    }
+  }
+  const remaining = await listAllJarChildrenFullyPaged(deps,env,batch.jarFolderId);
+  if (remaining.length !== 0) fail(409,"JAR_NOT_EMPTY","The jar still contains items after the lift; it will not be removed.");
+  await guardedRemoveEmptyJar({
+    deps,env,profileId:batch.profileId,bucketFolderId:batch.bucketFolderId,
+    jarFolderId:batch.jarFolderId,parentFolderId:batch.parentFolderId
+  });
+  await deps.writeProfileArchiveAudit(env,principal,"PROFILE_JAR_BROKEN",{
+    batchId:batch.batchId,jarFolderId:batch.jarFolderId,liftedItemIds:(batch.items||[]).map(item=>item.driveFileId),
+    itemCount:(batch.items||[]).length,gateId:gate.id
+  });
+  return {ok:true,batchId:batch.batchId,lifted:(batch.items||[]).length,jarRemoved:true};
+}
+
 export function createProfileArchiveRouter(deps) {
   const response = (request, body, status = 200) => deps.json(body, status, deps.corsHeaders(request));
   async function identity(request, env) {
@@ -161,13 +344,13 @@ export function createProfileArchiveRouter(deps) {
           const restored = await deps.getDriveFolderMetadata(env, mapping.driveFolderId);
           if (restored?.trashed === true || !Array.isArray(restored?.parents) || !restored.parents.includes(rootId)) fail(409, "PROFILE_FOLDER_RECOVERY_FAILED", "The mapped profile folder could not be safely restored.");
           await deps.writeProfileArchiveAudit(env, principal, "PROFILE_FOLDER_RESTORED", { profileId:principal.profileId, driveFolderId:mapping.driveFolderId });
-          return { profileId:principal.profileId, driveFolderId:mapping.driveFolderId, restored:true, depth:1 };
+          const depth = Number(mapping.folderDepth || restored.depth || await deps.getDriveFolderDepth?.(env,mapping.driveFolderId) || 1); return { profileId:principal.profileId, driveFolderId:mapping.driveFolderId, bucketFolderId:mapping.driveFolderId, restored:true, depth, mayCreateJars:depth < 99 };
         }
         if (current) {
           if (current.mimeType !== DRIVE_FOLDER_MIME || current.trashed === true || !Array.isArray(current.parents) || !current.parents.includes(rootId)) {
             fail(409, "PROFILE_FOLDER_PARENT_MISMATCH", "The mapped profile folder is not a direct child of the configured archive root.");
           }
-          return { profileId:principal.profileId, driveFolderId:mapping.driveFolderId, restored:false, depth:1 };
+          const depth = Number(mapping.folderDepth || current.depth || await deps.getDriveFolderDepth?.(env,mapping.driveFolderId) || 1); return { profileId:principal.profileId, driveFolderId:mapping.driveFolderId, bucketFolderId:mapping.driveFolderId, restored:false, depth, mayCreateJars:depth < 99 };
         }
       }
       const discovered = await deps.findProfileFolderByOpaqueProperty(env, rootId, principal.profileId);
@@ -196,7 +379,7 @@ export function createProfileArchiveRouter(deps) {
         previousDriveFolderId:mapping?.driveFolderId || null,
         depth:1
       });
-      return { profileId:principal.profileId, driveFolderId:folder.id, restored:false, depth:1 };
+      return { profileId:principal.profileId, driveFolderId:folder.id, bucketFolderId:folder.id, restored:false, depth:1, mayCreateJars:true };
     });
   }
   return async function profileArchiveRouter(request, env) {
@@ -208,6 +391,51 @@ export function createProfileArchiveRouter(deps) {
         const principal = await identity(request, env);
         const folder = await ensureProfileFolder(env, principal);
         return response(request, { ok:true, folder }, 200);
+      }
+
+      if (pathname === "/api/profile-archive/jar" && request.method === "POST") {
+        const principal = await identity(request, env);
+        const folder = await ensureProfileFolder(env, principal);
+        const bucketFolderId = folder.driveFolderId;
+        const bucketDepth = Number(folder.depth);
+        const maxDepth = Number(env.DRIVE_MAX_FOLDER_DEPTH || 100);
+        if (!Number.isInteger(bucketDepth) || bucketDepth + 1 > maxDepth) {
+          fail(409,"PROFILE_BUCKET_TOO_DEEP_FOR_JAR","The profile bucket is too deep to create a jar within the configured maximum depth.");
+        }
+        if (typeof deps.createProfileJar !== "function" || typeof deps.findProfileJarByOpaqueProperty !== "function") {
+          fail(503,"PROFILE_JAR_ADAPTER_UNAVAILABLE","The profile jar adapter is not connected.");
+        }
+        const jarKey = "PROFILE-" + principal.profileId + "-DOCS";
+        let jar = await deps.findProfileJarByOpaqueProperty(env,bucketFolderId,principal.profileId,jarKey);
+        if (!jar) jar = await deps.createProfileJar(env,{
+          name:"Documents",
+          mimeType:DRIVE_FOLDER_MIME,
+          parents:[bucketFolderId],
+          appProperties:{irpaProfileId:principal.profileId,irpaJarKey:jarKey,irpaArchiveSchema:"profile-bucket-jar-v2"}
+        });
+        if (!jar?.id || !Array.isArray(jar.parents) || jar.parents.length !== 1 || jar.parents[0] !== bucketFolderId) {
+          fail(409,"PROFILE_JAR_NOT_IN_BUCKET","A new jar must be created directly inside the active profile bucket.");
+        }
+        return response(request,{ok:true,folder:{...folder,jarFolderId:jar.id,jarDepth:bucketDepth+1}},200);
+      }
+      if (pathname === "/api/profile-archive/jar-break/dry-run" && request.method === "POST") {
+        const principal = await identity(request,env);
+        if (principal.resolved.canReviewArchiveMigration !== true) fail(403,"JAR_BREAK_REVIEW_FORBIDDEN","Archive jar-break review authority is required.");
+        if (typeof deps.listProfileJarBreakCandidates !== "function") fail(503,"JAR_BREAK_DRY_RUN_UNAVAILABLE","The metadata-only jar inventory adapter is unavailable.");
+        const jars = await deps.listProfileJarBreakCandidates(env,principal,{
+          includeSharedItems:true,includeTrashedItems:true,includeItemsFromAllDrives:true,
+          fullyPaged:true,metadataOnly:true
+        });
+        const batches = buildJarBreakBatches(jars,{pageSize:MAX_JAR_BREAK_BATCH_ITEMS});
+        return response(request,{ok:true,dryRun:true,mutationPerformed:false,batches,totals:{
+          jars:jars.length,batches:batches.length,items:batches.reduce((sum,batch)=>sum+batch.itemCount,0),
+          collisions:batches.reduce((sum,batch)=>sum+batch.collisions,0),
+          sharedItems:batches.reduce((sum,batch)=>sum+batch.sharedItems,0),
+          trashedItems:batches.reduce((sum,batch)=>sum+batch.trashedItems,0),
+          signedItems:batches.reduce((sum,batch)=>sum+batch.signedItems,0),
+          authorisedItems:batches.reduce((sum,batch)=>sum+batch.authorisedItems,0),
+          archivedItems:batches.reduce((sum,batch)=>sum+batch.archivedItems,0)
+        },message:"Dry run only. Every batch requires its own D44 human approval. No item or jar was moved or removed."},200);
       }
       if (pathname === "/api/profile-archive/search" && request.method === "POST") {
         const principal = await identity(request, env);
