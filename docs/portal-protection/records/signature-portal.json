@@ -646,7 +646,7 @@
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner instructions on 2026-12-22: preserve the authenticated Gateway signing procedure; restore the white presentation and explicit exit procedure; include every assigned field in finalization; and enforce no submission without completion.",
+    "reason": "Owner instructions on 2026-12-22: preserve the authenticated Gateway signing procedure; restore the white presentation and explicit exit procedure; include every assigned field in finalization; and enforce no submission without completion. The same active Signature Portal window also records the D56 shared client transport change: the existing Signature Platform fetch layer forwards the selected office authority session to its Gateway requests; no shared storage helper or Meeting Portal runtime behavior is changed.",
     "files": [
       "src/App.jsx",
       "src/components/OrganisationalRelationshipSupport.jsx",
@@ -660,7 +660,8 @@
       "src/pages/GatewaySigningPortal.jsx",
       "drive-gateway/src/signing.mjs",
       "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
-      "tests/signature-gateway-signing-pathway.test.mjs"
+      "tests/signature-gateway-signing-pathway.test.mjs",
+      "src/firebase/signaturePlatform.js"
     ],
     "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, requires every assigned Signature/Initials/Text/Number/Comment/Remarks/Name/Title/Checkbox/Date field to be complete before submission, sends a date value that the Gateway replaces with its authoritative server timestamp, persists all completed signer field values for PDF finalization, and rejects incomplete submissions server-side.",
     "prohibitedChanges": [
@@ -679,6 +680,19 @@
       "tests/signature-firestore-diagnostics.test.mjs",
       "drive-gateway/tests/emailSignerIsolation.test.mjs",
       "drive-gateway/tests/controlled-authenticated-signing-flow.test.mjs"
+    ],
+    "scopeAmendments": [
+      {
+        "prNumber": 1538,
+        "operation": "D56 office-profile signature attribution — authority-session transport",
+        "affectedPortals": [
+          "Signature Portal"
+        ],
+        "files": [
+          "src/firebase/signaturePlatform.js"
+        ],
+        "reason": "The Signature Platform fetch layer propagates the selected access-authority session to Gateway requests used by the D56 office-profile signing pathway. This file is already within the existing Signature Portal repair-window scope. The shared storage helper is unchanged; no portal guard, repair window, registry, signing authority, Firestore rules, secrets, tokens, signed documents or deployment configuration is changed."
+      }
     ]
   },
   "amendmentHistory": [
