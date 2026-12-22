@@ -46,7 +46,7 @@ export default function GatewaySigningPortal({token}){
     for(const field of result.fields||[]){
       if(field.type==="Name")nextValues[field.fieldId]=savedProfile?.displayName||result.signer?.name||"";
       else if(field.type==="Title")nextValues[field.fieldId]=result.signer?.title||"";
-      else if(field.type==="Date")nextValues[field.fieldId]="SERVER_TIMESTAMP_PENDING";
+      else if(field.type==="Date")nextValues[field.fieldId]="";
       else nextValues[field.fieldId]="";
     }
     const pdfBytes=await fetchGatewaySigningResource("/api/sign/pdf",token,{pdf:true});
@@ -93,7 +93,6 @@ export default function GatewaySigningPortal({token}){
       if(!declarations.name.trim())throw new Error("Enter your name before signing.");
       const signingFields=(opened.fields||[]).filter(field=>field.type==="Signature"||field.type==="Initials");
       const submittedValues={...values};
-      for(const field of opened.fields||[])if(field.type==="Date"&&(submittedValues[field.fieldId]==null||String(submittedValues[field.fieldId]).trim()===""))submittedValues[field.fieldId]=new Date().toISOString();
       for(const field of opened.fields||[]){
         const value=submittedValues[field.fieldId];
         if(field.type==="Signature"||field.type==="Initials"){
@@ -116,7 +115,8 @@ export default function GatewaySigningPortal({token}){
     }catch(error){setMessage(error?.message||"The Gateway did not complete the signing action.");}
     finally{setBusy(false)}
   }
-  if(leftSession)return <main className="content-area" style={{minHeight:"100vh",background:"#fff",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}><section style={{maxWidth:620,margin:"8vh auto",background:"#fff",border:"1px solid #d1d5db",borderRadius:12,padding:24,textAlign:"center"}}><h1>IRPA — Signing session closed</h1><p role="status">This signing session has ended. The signing form, temporary signature marks and Gateway invitation token have been cleared from this page.</p><p>The Gateway signing record and audit evidence remain unchanged.</p><button type="button" onClick={()=>{try{window.close();}catch{}}} className="secondary-button" style={{marginTop:12}}>Close this tab</button></section></main>;
+  function closeSigningTab(){try{window.close();}catch{}if(!window.closed)window.location.replace("/");}
+  if(leftSession)return <main className="content-area" style={{minHeight:"100vh",background:"#fff",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}><section style={{maxWidth:620,margin:"8vh auto",background:"#fff",border:"1px solid #d1d5db",borderRadius:12,padding:24,textAlign:"center"}}><h1>IRPA — Signing session closed</h1><p role="status">This signing session has ended. The signing form, temporary signature marks and Gateway invitation token have been cleared from this page.</p><p>The Gateway signing record and audit evidence remain unchanged.</p><button type="button" onClick={closeSigningTab} className="secondary-button" style={{marginTop:12}}>Close this tab</button><p style={{marginTop:12}}><a href="/" onClick={event=>{event.preventDefault();window.location.replace("/");}}>Return to IRPA workspace</a></p></section></main>;
   if(loading)return <main className="content-area" style={{padding:24,minHeight:"100vh",background:"#fff",color:"#111827"}}><h1>IRPA Gateway Signing</h1><p>Verifying the signer’s authenticated identity, envelope-specific permission and controlled PDF…</p></main>;
   if(!opened)return <main className="content-area" style={{padding:24,maxWidth:900,margin:"0 auto",minHeight:"100vh",background:"#fff",color:"#111827"}}><h1>Gateway Signing Unavailable</h1><p role="alert">{message||"The signing invitation could not be opened."}</p><p>Return to the IRPA Digital Governance workspace and confirm you are signed in with the invited account.</p></main>;
   const fields=opened.fields||[];
@@ -137,7 +137,7 @@ export default function GatewaySigningPortal({token}){
         <strong>{field.type}{field.required?" *":""}</strong>
         {field.type==="Signature"||field.type==="Initials"?<button type="button" className="secondary-button" style={{display:"block",marginTop:6}} onClick={()=>setSignaturePad(field)}>{applications[field.fieldId]?"Confirmed — tap to change": "Tap to open "+field.type+" pad"} · Page {field.page||1}</button>:
          field.type==="Checkbox"?<span style={{display:"flex",gap:8,alignItems:"center",marginTop:6}}><input type="checkbox" checked={values[field.fieldId]==="true"} onChange={e=>setValues(previous=>({...previous,[field.fieldId]:e.target.checked?"true":"false"}))}/><span>{field.placeholder||"Confirm this item"}</span></span>:
-         field.type==="Date"?<input style={{display:"block",width:"100%",marginTop:6}} value="Gateway server date and time will be recorded on submission" readOnly aria-label="Server-stamped signing date and time"/>:
+         field.type==="Date"?<input style={{display:"block",width:"100%",marginTop:6}} type="date" value={values[field.fieldId]||""} onChange={e=>setValues(previous=>({...previous,[field.fieldId]:e.target.value}))} aria-label="Choose signing date" required/>:
          <input style={{display:"block",width:"100%",marginTop:6}} value={values[field.fieldId]||""} type={field.type==="Number"?"number":"text"} placeholder={field.placeholder||("Enter "+String(field.type||"value").toLowerCase())} onChange={e=>setValues(previous=>({...previous,[field.fieldId]:e.target.value}))}/>
         }
       </label>)}
