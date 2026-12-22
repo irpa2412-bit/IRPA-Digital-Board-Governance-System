@@ -55,8 +55,15 @@ export default function GatewaySigningPortal({token}){
     if(!cancelled){setOpened(result);setProfile(savedProfile);setDeclarations({name:"",occupation:"",capacity:""});setValues(nextValues);setApplications({});setPageNum(1);setPdfUrl(objectUrl);setStatus(gatewayStatus);setEvidence(initialEvidence);if(gatewayStatus.externalReference&&gatewayStatus.auditChainValid===true){try{await syncGatewaySigningMirror(gatewayStatus.externalReference,gatewayStatus)}catch(syncError){console.warn("Gateway status loaded; Signature Portal mirror reconciliation is pending.",syncError)}}}
   }catch(error){if(!cancelled)setMessage(error?.message||"Unable to load the Gateway signing transaction.");}finally{if(!cancelled)setLoading(false)}})();return()=>{cancelled=true;if(objectUrl)URL.revokeObjectURL(objectUrl)}},[token]);
   function leaveSigningSession(){
-    try{window.sessionStorage.removeItem("irpaGatewaySigningToken");}catch{}
-    try{const url=new URL(window.location.href);url.searchParams.delete("gatewayToken");url.searchParams.delete("signEnvelope");url.searchParams.delete("emailSignToken");url.searchParams.set("signingComplete","1");window.history.replaceState({}, "", url.pathname+url.search);}catch{}
+    const parts=String(token||"").split(".");
+    try{
+      window.sessionStorage.removeItem("irpaGatewaySigningToken");
+      if(parts.length===3)window.sessionStorage.removeItem("irpaEmailSigningSession:"+parts[0]+"."+parts[1]);
+      for(const key of Object.keys(window.sessionStorage)){
+        if(/emailSigningSession|emailSignToken|gatewaySigningToken|signature.*(token|application|field)|signing.*token/i.test(key))window.sessionStorage.removeItem(key);
+      }
+    }catch{}
+    try{const url=new URL(window.location.href);url.searchParams.delete("gatewayToken");url.searchParams.delete("signEnvelope");url.searchParams.delete("emailSignToken");url.searchParams.delete("signingToken");url.searchParams.set("signingComplete","1");window.history.replaceState({}, "", url.pathname+url.search);}catch{}
     setValues({});setApplications({});setDeclarations({name:"",occupation:"",capacity:""});setSignaturePad(null);setConsent(false);setProfile(null);setEvidence(null);setStatus(null);setOpened(null);
     setPdfUrl(previous=>{if(previous)URL.revokeObjectURL(previous);return ""});
     setPdfDocument(current=>{if(current){const pending=current.destroy?.();pending?.catch?.(()=>{});}return null;});
