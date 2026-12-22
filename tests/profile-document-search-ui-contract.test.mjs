@@ -30,3 +30,9 @@ test("profile search debounce and Gateway metadata API are explicit",async()=>{
  assert.match(api,/\/api\/profile-archive\/search/);
  assert.match(api,/\/api\/profile-archive\/folder/);
 });
+
+test("profile document search is mounted only in the Documents workspace",async()=>{
+ const module=await readFile(new URL("../src/pages/DocumentLifecycleModule.jsx",import.meta.url),"utf8");
+ assert.match(module,/import ProfileDocumentSearch from ["']\.\.\/profileArchive\/ProfileDocumentSearch["']/);
+ assert.match(module,/<ProfileDocumentSearch\s*\/>/);
+});
