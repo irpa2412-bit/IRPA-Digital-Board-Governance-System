@@ -163,7 +163,7 @@ test("L3 records are returned and read-logged only for a designated viewer",asyn
 });
 
 test("migration dry-run classifies cautiously and never mutates records or Drive",async()=>{
- const h=harness({listProfileArchiveMigrationMetadata:async()=>[
+ const h=harness({resolveAccessProfile:async()=>({active:true,profileId:PROFILE_ID,readableConfidentialityLevels:["L1","L2"],designatedL3:false,identityReads:3,canReviewArchiveMigration:true}),listProfileArchiveMigrationMetadata:async()=>[
   {id:"trial-1",name:"Trial PDF",type:"document",recordOrigin:"TRIAL"},
   {id:"actual-1",name:"Actual PDF",type:"document",recordOrigin:"ACTUAL"},
   {id:"signed-trial",name:"Signed Trial",type:"signed copy",recordOrigin:"TRIAL",signed:true},
