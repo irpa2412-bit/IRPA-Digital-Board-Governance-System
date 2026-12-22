@@ -1,4 +1,5 @@
 import test from "node:test";
+import {readFile} from "node:fs/promises";
 import assert from "node:assert/strict";
 import { createExternalFormsRouter } from "../src/externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "../src/externalForms/durableObject.mjs";
@@ -59,7 +60,9 @@ test("signer opens, draws, submits once, receives signed PDF and audit page, and
  const open=await x.call("/external-forms/open/"+parts[3]+"/"+parts[4]);assert.equal(open.status,200);assert.equal(open.body.delivery.documentType,"INVOICE");
  const page=await x.call("/external-forms/sign/"+parts[3]+"/"+parts[4]);assert.equal(page.status,200);assert.match(page.body,/canvas/);assert.match(page.body,/Undo/);assert.match(page.body,/Clear/);assert.match(page.body,/viewport/);
  const submit=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",body:{fullName:"External Signer",declarationAccepted:true,signatureDataUrl:png}});
- assert.equal(submit.status,200);assert.equal(submit.body.status,"Signed");assert.equal(x.archived.length,1);assert.equal(x.notified.length,1);const stored=[...x.binding.values.entries()].find(([key])=>key.startsWith("delivery:"))?.[1];assert.equal(stored.signedPdfFileId,"signed-drive-file");assert.equal(Object.hasOwn(stored,"signedPdfBase64"),false,"large PDF bytes must remain in Drive, not the Durable Object record");
+ assert.equal(submit.status,200);assert.equal(submit.body.status,"Signed");assert.equal(x.archived.length,1);assert.equal(x.notified.length,1);const stored=[...x.binding.values.entries()].find(([key])=>key.startsWith("delivery:"))?.[1];assert.equal(stored.signedPdfFileId,"signed-drive-file");assert.equal(Object.hasOwn(stored,"signedPdfBase64"),false,"large PDF bytes must remain in Drive, not the Durable Object record");assert.deepEqual(stored.auditEvents.map(event=>event.action),["CREATED","ED_AUTHORISED","SENT","OPENED","SIGNED"]);assert.equal(stored.auditEvents.at(-1).previousHash,stored.auditEvents.at(-2).hash);assert.equal(stored.auditEvents.at(-1).signedPdfHash,stored.signedPdfHash);
+ const invitationAfterCompletion=await x.call("/external-forms/open/"+parts[3]+"/"+parts[4]);assert.equal(invitationAfterCompletion.status,410,"signing bearer token expires as soon as signature completion commits");
+ const storedAfterCompletion=[...x.binding.values.entries()].find(([key])=>key.startsWith("delivery:"))?.[1];assert.equal(storedAfterCompletion.tokenHash,"");assert.match(storedAfterCompletion.signedDownloadTokenHash,/^[a-f0-9]{64}$/);
  const download=await x.call(submit.body.downloadUrl.replace("https://gateway.test",""),{headers:{}});
  assert.equal(download.status,200);assert.equal(download.response.headers.get("content-type"),"application/pdf");
  const bytes=new Uint8Array(await download.response.arrayBuffer());assert.equal(new TextDecoder().decode(bytes.slice(0,5)),"%PDF-");const signedPdf=await PDFDocument.load(bytes);assert.equal(signedPdf.getPageCount(),3,"source page plus signature and audit pages");
@@ -108,4 +111,50 @@ test("reminders are killed by default and perform no storage lookup",async()=>{
 test("signer page has mobile viewport and desktop breakpoint",()=>{
  const page=renderExternalSignerPage("a".repeat(32),"b".repeat(64));
  assert.match(page,/name="viewport"/);assert.match(page,/@media\(min-width:700px\)/);assert.match(page,/canvas/);
+});
+
+test("forwarded bearer link is rejected for a different signer and remains usable by the assigned signer",async()=>{
+ const x=setup({type:"DELIVERY_NOTE"});
+ const created=await x.call("/external-forms/deliveries",{method:"POST",body:{documentId:"doc-001",documentType:"DELIVERY_NOTE",assigneeName:"Assigned Receiver",assigneeEmail:"receiver@example.org"}});
+ assert.equal(created.status,201);
+ const sentLink=new URL(x.sent[0].text.match(/https:\/\/gateway\.test[^\s]+/)[0]);
+ const parts=sentLink.pathname.split("/");
+ const opened=await x.call("/external-forms/open/"+parts[3]+"/"+parts[4],{headers:{"CF-Connecting-IP":"198.51.100.44"}});
+ assert.equal(opened.status,200);
+ const forwarded=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",headers:{"CF-Connecting-IP":"198.51.100.44"},body:{fullName:"Forwarded Recipient",declarationAccepted:true,signatureDataUrl:png}});
+ assert.equal(forwarded.status,400);assert.equal(x.archived.length,0);
+ const assigned=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",body:{fullName:"Assigned Receiver",declarationAccepted:true,signatureDataUrl:png}});
+ assert.equal(assigned.status,200);assert.equal(x.archived.length,1);
+});
+
+test("expired signer link is rejected and expiry is appended to the audit trail",async()=>{
+ const x=setup({type:"DELIVERY_NOTE"});
+ const created=await x.call("/external-forms/deliveries",{method:"POST",body:{documentId:"doc-001",documentType:"DELIVERY_NOTE",assigneeName:"Assigned Receiver",assigneeEmail:"receiver@example.org"}});
+ assert.equal(created.status,201);
+ const sentLink=new URL(x.sent[0].text.match(/https:\/\/gateway\.test[^\s]+/)[0]),parts=sentLink.pathname.split("/");
+ const entry=[...x.binding.values.entries()].find(([key])=>key.startsWith("delivery:"));
+ x.binding.values.set(entry[0],{...entry[1],closingDate:"2020-01-01"});
+ const open=await x.call("/external-forms/open/"+parts[3]+"/"+parts[4]);
+ assert.equal(open.status,410);
+ const stored=x.binding.values.get(entry[0]);
+ assert.equal(stored.status,"Expired");assert.equal(stored.auditEvents.at(-1).action,"EXPIRED");
+});
+
+test("a delivery is a single document and single named signer contract and rejects recipient arrays",async()=>{
+ const x=setup({type:"DELIVERY_NOTE"});
+ const multiple=await x.call("/external-forms/deliveries",{method:"POST",body:{documentId:"doc-001",documentType:"DELIVERY_NOTE",signers:[{name:"Signer One",email:"one@example.org"},{name:"Signer Two",email:"two@example.org"}]}});
+ assert.equal(multiple.status,400);
+ assert.equal([...x.binding.values.keys()].filter(key=>key.startsWith("delivery:")).length,0);
+ const one=await x.call("/external-forms/deliveries",{method:"POST",body:{documentId:"doc-001",documentType:"DELIVERY_NOTE",assigneeName:"Signer One",assigneeEmail:"one@example.org"}});
+ assert.equal(one.status,201);
+ const record=[...x.binding.values.entries()].find(([key])=>key.startsWith("delivery:"))[1];
+ assert.equal(record.documentId,"doc-001");assert.equal(record.assigneeName,"Signer One");assert.equal(record.assigneeEmail,"one@example.org");assert.equal(Object.hasOwn(record,"signers"),false);
+});
+
+test("external signature module is isolated from the existing internal signing implementation",async()=>{
+ const source=await readFile(new URL("../src/externalForms/index.mjs",import.meta.url),"utf8");
+ const signer=await readFile(new URL("../src/externalForms/signerPage.mjs",import.meta.url),"utf8");
+ assert.match(source,/from "\.\/signerPage\.mjs"/);
+ assert.doesNotMatch(source,/from ["'][^"']*(?:internal)?sign(?:ature|ing)[^"']*["']/i);
+ assert.match(signer,/canvas/);assert.match(signer,/pointerdown/);
 });
