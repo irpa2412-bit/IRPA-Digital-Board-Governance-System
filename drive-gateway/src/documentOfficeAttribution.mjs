@@ -102,9 +102,10 @@ export function officeDelegationScopeAllowsDocument(authorityVerification={},doc
   if(clean(authorityVerification.authorityCapacity||"holder")!=="delegate")return true;
   if(authorityVerification.authorityDelegationVerified!==true)return false;
   const scope=authorityVerification.authorityDelegationScope||{};
-  const types=Array.isArray(scope.docTypes)?scope.docTypes.map(value=>clean(value).toUpperCase()).filter(Boolean):[];
+  const normalizeType=value=>clean(value).toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"");
+  const types=Array.isArray(scope.docTypes)?scope.docTypes.map(normalizeType).filter(Boolean):[];
   if(types.includes("*")||types.includes("DOCUMENTS"))return true;
-  const documentType=clean(document.documentType||document.documentTypeKey||document.formType||document.category||"").toUpperCase();
+  const documentType=normalizeType(document.documentTypeKey||document.documentType||document.formType||document.category||"");
   return Boolean(documentType&&types.includes(documentType));
 }
 
