@@ -23,7 +23,7 @@ const viewRoute=gateway.slice(viewStart,viewEnd);
 test("the selected access-authority session reaches draft, list, view and My Documents requests",()=>{
  assert.match(platform,/selectedAccessAuthorityHeader\(\)/);
  assert.match(platform,/installGatewayAuthoritySessionFetch/);
- assert.match(platform,/window.fetch=async(input,init={})/);
+ assert.ok(platform.includes("window.fetch=async(input,init={})"));
  assert.match(platform,/x-irpa-access-session/);
  assert.match(platform,/api\/signature\/my-documents/);
  assert.match(draftRoute,/resolveSignatureOfficeContext\(request,env,claims,adminToken\)/);
