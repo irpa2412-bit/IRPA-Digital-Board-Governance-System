@@ -343,11 +343,12 @@ export function createProfileArchiveGatewayAdapters({
    const token=await getDriveToken(env);
    return driveFetch(env,token,"/drive/v3/files/"+encodeURIComponent(id)+"?supportsAllDrives=true",{method:"DELETE"});
   },
-  reserveProfileDocumentId:async(env,{documentId,profileId,bucketFolderId,documentType})=>{
+  reserveProfileDocumentId:async(env,{documentId,profileId,bucketFolderId,documentType,confidentialityLevel,recordOrigin})=>{
    try{
     await createRecord(env,"profileDocumentMetadata",documentId,{
      documentId,profileId,bucketFolderId,documentType,status:"draft",
-     confidentialityLevel:"L2",recordOrigin:"TRIAL",
+     confidentialityLevel,...(recordOrigin?{recordOrigin}:{}),
+     recordLink:"firestore://profileDocumentMetadata/"+documentId,
      createdAt:new Date().toISOString(),createdByGateway:true
     });
     return {created:true,documentId};
