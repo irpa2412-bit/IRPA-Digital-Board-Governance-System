@@ -80,9 +80,12 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
   const lastSignedByUid = [...signers].reverse().find(s => s.uid && s.status === "Signed")?.uid || null;
   const timestamp = now();
   const ownerUid = clean(envelope.createdBy || envelope.createdByUid || envelope.ownerUid);
+  const ownerProfileId = clean(envelope.ownerProfileId);
+  const ownerProfileFolderId = clean(envelope.ownerProfileFolderId);
 
   await updateDocument(path, {
     status: "Completed", signers, completedAt: completion.completedAt,
+    ...(ownerProfileId?{profileId:ownerProfileId,ownerProfileId,bucketFolderId:ownerProfileFolderId}:{}),
     signedDocumentUrl, ownerCompletedDocumentUrl: signedDocumentUrl,
     signedDocumentPath: signedDocumentUrl, signedPdfReference: signedFileId,
     lastSignedByUid, gatewayStatus: "Completed", gatewayFinalHash: completion.finalHash,
@@ -90,11 +93,12 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
   });
   for (const signer of signers.filter(s => s.status === "Signed")) {
     const assignedSigner=(envelope.signers||[]).find(x=>(x.uid&&x.uid===signer.uid)||(x.email&&x.email===signer.email));
-    const signerCopy=(completion.files||[]).find(file=>(file?.kind==="signer-copy"&&file.signerId===(assignedSigner?.id||""))||(file?.kind==="owner-copy"&&clean(envelope.createdBy)===clean(signer.profileUid||signer.uid)));
+    const signerIsOfficeOwner=Boolean(ownerProfileId&&clean(signer.profileUid||signer.uid)===ownerUid);
+    const signerCopy=(completion.files||[]).find(file=>(file?.kind==="signer-copy"&&file.signerId===(assignedSigner?.id||""))||(file?.kind==="owner-copy"&&(ownerProfileId?clean(file.recipientProfileId)===ownerProfileId:clean(envelope.createdBy)===clean(signer.profileUid||signer.uid))));
     const signerArchiveUrl=signerCopy?.id?"https://drive.google.com/file/d/"+encodeURIComponent(signerCopy.id)+"/view":null;
     const signatureRecordId="gateway-"+envelopeId+"-"+clean(signer.uid||assignedSigner?.id||signer.email);
     await updateDocument("signatures/"+signatureRecordId,{
-      envelopeId,ownerUid,documentId:clean(existing.documentId||envelope.documentId),
+      envelopeId,ownerUid,ownerProfileId:ownerProfileId||null,profileId:ownerProfileId||null,bucketFolderId:ownerProfileFolderId||null,documentId:clean(existing.documentId||envelope.documentId),
       recordOrigin:existing.recordOrigin||"PRODUCTION",trialData:existing.trialData===true,
       category:"Signed documents",archiveCategory:"Signed documents",
       documentReference:clean(existing.documentReference||existing.envelopeReference||envelope.externalReference),
@@ -107,7 +111,7 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
       signerDeclarations:assignedSigner?.signerDeclarations||{},
       declarationDiscrepancy:assignedSigner?.declarationDiscrepancy||null,
       signatureStatus:"Signed",status:"Signed",completedDocumentStatus:"Completed signed",signedAt:signer.signedAt||timestamp,completedAt:completion.completedAt||timestamp,
-      signerArchiveUrl,completedCopyUrl:signerArchiveUrl,signerArchiveFileId:signerCopy?.id||null,driveFileId:signerCopy?.id||null,personalCopyStatus:signerCopy?.id?"Stored":"NotStored",copyRole:"Signer",personalCopyDeleted:false,
+      signerArchiveUrl,completedCopyUrl:signerArchiveUrl,signerArchiveFileId:signerCopy?.id||null,driveFileId:signerCopy?.id||null,signerArchiveFolderId:signerIsOfficeOwner?ownerProfileFolderId||null:null,personalCopyStatus:signerCopy?.id?"Stored":"NotStored",copyRole:signerIsOfficeOwner?"OfficeOwner":"Signer",personalCopyDeleted:false,
       gatewayEnvelopeId:envelope.id,gatewayDocumentHash:completion.finalHash,signedDocumentHash:completion.finalHash,
       cryptographicEvidenceStatus:(completion.signerEvidence||[]).some(item=>item.signerId===assignedSigner?.id)?"Verified":"GatewayAuditOnly",archiveProtocol:(completion.signerEvidence||[]).some(item=>item.signerId===assignedSigner?.id)?"IRPA-GATEWAY-CRYPTOGRAPHIC-EVIDENCE-1":"IRPA-GATEWAY-AUDIT-CHAIN-1",
       immutable:true
