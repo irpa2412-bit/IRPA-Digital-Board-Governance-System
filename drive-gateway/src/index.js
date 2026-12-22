@@ -105,7 +105,7 @@ import { resolveActivatedIdentity, isFirestoreCapacityFailure } from "./identity
 import { canProvisionSignatureProfileFolder } from "./signatureProfileAuthorization.mjs";
 import { canReadSignatureAsset, canReadFirestoreSignatureAsset, canUploadSignedDocument } from "./signatureAssetAuthorization.mjs";
 import { filterSignatureEnvelopeForCaller } from "./signatureWorkflowVisibility.mjs";
-import { officeDocumentAttributionEnabled, resolveOfficeProfileId, resolveDocumentOfficeAttribution, officeDocumentReadAllowed, officeDelegationScopeAllowsDocument } from "./documentOfficeAttribution.mjs";
+import { officeDocumentAttributionEnabled, resolveOfficeProfileId, resolveDocumentOfficeAttribution, officeDocumentReadAllowed, officeDelegationScopeAllowsDocument, resolveOfficeConfidentialityLevel } from "./documentOfficeAttribution.mjs";
 
 import { InvitationRedemptionError, redeemInvitationToken, confirmInvitationPasswordSetup, getInvitationSessionState } from "./invitationRedemption.mjs";
 import { buildGoogleDriveAuthorizationParams } from "./googleDriveOAuth.mjs";
@@ -2238,9 +2238,9 @@ async function getSignatureOfficeDocumentsRoute(request,env){
       if(!officeOwned&&!personalSigner)continue;
       if(officeOwned&&!officeDocumentReadAllowed(data,{profileId:officeContext.officeProfileId,active:true,readableConfidentialityLevels:officeContext.readableConfidentialityLevels,designatedL3:officeContext.designatedL3}))continue;
       if(personalSigner){
-        const level=String(data.confidentialityLevel||data.classification||"L1").trim().toUpperCase();
+        const level=resolveOfficeConfidentialityLevel(data);
         const levels=Array.isArray(officeContext.readableConfidentialityLevels)?officeContext.readableConfidentialityLevels.map(value=>String(value||"").toUpperCase()):["L1"];
-        if(!["L1","L2","L3"].includes(level)||(level!=="L1"&&!levels.includes(level))||(level==="L3"&&officeContext.designatedL3!==true))continue;
+        if(!level||(level!=="L1"&&!levels.includes(level))||(level==="L3"&&officeContext.designatedL3!==true))continue;
       }
       const {
         ownerUid,senderUid,signerUid,signerEmail,signerId,actorUid:recordActorUid,
@@ -2411,6 +2411,8 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     const source = await getFirestoreDocument(env, "documents/" + documentId, adminToken);
     if (!source || !source.fields) return json({ok:false,step,error:"The selected controlled document was not found."},404,corsHeaders(request));
     const sourceData = firestoreDocumentToPlain(source) || {};
+    const confidentialityLevel=officeAttribution?resolveOfficeConfidentialityLevel(sourceData):null;
+    if(officeAttribution&&!confidentialityLevel)return json({ok:false,step,error:"The source document has no supported confidentiality level; office-owned signing is blocked."},409,corsHeaders(request));
     if(officeContext&&!officeDelegationScopeAllowsDocument(officeContext.verification,sourceData))return json({ok:false,step,error:"The active office delegation does not cover this document type."},403,corsHeaders(request));
     const sourceOwnershipAllowed=officeAttribution?signatureDraftOwnershipAllowed(sourceData,uid,false,officeAttribution.ownerProfileId):signatureDraftOwnershipAllowed(sourceData,uid,activeAdmin);
     if (!sourceOwnershipAllowed) return json({ok:false,step,error:"The selected office profile does not own or have access to this source document."},403,corsHeaders(request));
@@ -2438,7 +2440,7 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     if (!participantUids.includes(uid)) return json({ok:false,step,error:"The authenticated owner must be a participant in the signing envelope."},400,corsHeaders(request));
     if (fields.some(field => field && field.signerUid && !participantUids.includes(String(field.signerUid)))) return json({ok:false,step,error:"Every assigned field must belong to a participant in this envelope."},400,corsHeaders(request));
     const now = new Date().toISOString();
-    const envelope = {...draft,envelopeReference:envelopeId,title:String(draft.title).trim(),documentId,senderUid:uid,senderEmail:email,ownerUid:uid,ownerEmail:email,...(officeAttribution?{ownerProfileId:officeAttribution.ownerProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId,ownerAuthorityRole:officeAttribution.ownerAuthorityRole,ownerAuthorityCapacity:officeAttribution.ownerAuthorityCapacity,ownerAuthorityDelegationId:officeAttribution.ownerAuthorityDelegationId,ownerAuthorityActorSourceRecordId:officeAttribution.ownerAuthorityActorSourceRecordId,ownerAuthorityVerificationMethod:officeAttribution.ownerAuthorityVerificationMethod,ownerAuthorityDelegationScope:officeAttribution.ownerAuthorityDelegationScope,ownerAttributionRuleVersion:officeAttribution.ownerAttributionRuleVersion,ownerAuthoritySourceCollection:officeAttribution.ownerAuthoritySourceCollection,ownerAuthoritySourceRecordId:officeAttribution.ownerAuthoritySourceRecordId,ownerName:officeAttribution.ownerName,ownerTitle:officeAttribution.ownerTitle}:{}),recordOrigin:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",trialData:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL",status:"Draft",signingMode,recipients,fields,participantUids,actionUids:Array.from(new Set(fields.map(field=>String(field && field.signerUid || "")).filter(Boolean))),updatedAt:now,...(existing?{}:{createdAt:now})};
+    const envelope = {...draft,envelopeReference:envelopeId,title:String(draft.title).trim(),documentId,senderUid:uid,senderEmail:email,ownerUid:uid,ownerEmail:email,...(officeAttribution?{ownerProfileId:officeAttribution.ownerProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId,confidentialityLevel,ownerAuthorityRole:officeAttribution.ownerAuthorityRole,ownerAuthorityCapacity:officeAttribution.ownerAuthorityCapacity,ownerAuthorityDelegationId:officeAttribution.ownerAuthorityDelegationId,ownerAuthorityActorSourceRecordId:officeAttribution.ownerAuthorityActorSourceRecordId,ownerAuthorityVerificationMethod:officeAttribution.ownerAuthorityVerificationMethod,ownerAuthorityDelegationScope:officeAttribution.ownerAuthorityDelegationScope,ownerAttributionRuleVersion:officeAttribution.ownerAttributionRuleVersion,ownerAuthoritySourceCollection:officeAttribution.ownerAuthoritySourceCollection,ownerAuthoritySourceRecordId:officeAttribution.ownerAuthoritySourceRecordId,ownerName:officeAttribution.ownerName,ownerTitle:officeAttribution.ownerTitle}:{}),recordOrigin:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",trialData:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL",status:"Draft",signingMode,recipients,fields,participantUids,actionUids:Array.from(new Set(fields.map(field=>String(field && field.signerUid || "")).filter(Boolean))),updatedAt:now,...(existing?{}:{createdAt:now})};
     delete envelope.id;
     step = "Commit envelope, source-document link and audit event atomically";
     const base = "projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents";
