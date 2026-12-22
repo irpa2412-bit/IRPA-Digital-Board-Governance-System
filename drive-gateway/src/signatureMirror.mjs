@@ -98,7 +98,7 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
     const signerArchiveUrl=signerCopy?.id?"https://drive.google.com/file/d/"+encodeURIComponent(signerCopy.id)+"/view":null;
     const signatureRecordId="gateway-"+envelopeId+"-"+clean(signer.uid||assignedSigner?.id||signer.email);
     await updateDocument("signatures/"+signatureRecordId,{
-      envelopeId,ownerUid,ownerProfileId:ownerProfileId||null,profileId:ownerProfileId||null,bucketFolderId:ownerProfileFolderId||null,documentId:clean(existing.documentId||envelope.documentId),
+      envelopeId,ownerUid,ownerProfileId:ownerProfileId||null,profileId:ownerProfileId||null,bucketFolderId:ownerProfileFolderId||null,ownerAuthorityRole:clean(envelope.ownerAuthorityRole),ownerAuthorityCapacity:clean(envelope.ownerAuthorityCapacity),ownerAuthorityDelegationId:clean(envelope.ownerAuthorityDelegationId)||null,ownerAuthorityActorSourceRecordId:clean(envelope.ownerAuthorityActorSourceRecordId)||null,ownerAuthorityVerificationMethod:clean(envelope.ownerAuthorityVerificationMethod),ownerAuthorityDelegationScope:envelope.ownerAuthorityDelegationScope||null,ownerAttributionRuleVersion:clean(envelope.ownerAttributionRuleVersion),documentId:clean(existing.documentId||envelope.documentId),
       recordOrigin:existing.recordOrigin||"PRODUCTION",trialData:existing.trialData===true,
       category:"Signed documents",archiveCategory:"Signed documents",
       documentReference:clean(existing.documentReference||existing.envelopeReference||envelope.externalReference),
@@ -138,7 +138,7 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
     const officeOwner=Boolean(ownerProfileId);
     const ownerRecordId = "gateway-" + envelopeId + "-" + (officeOwner?ownerProfileId:ownerUid);
     await updateDocument("signatures/" + ownerRecordId, {
-      envelopeId,ownerUid,ownerProfileId:ownerProfileId||null,profileId:ownerProfileId||null,bucketFolderId:ownerProfileFolderId||null,
+      envelopeId,ownerUid,ownerProfileId:ownerProfileId||null,profileId:ownerProfileId||null,bucketFolderId:ownerProfileFolderId||null,ownerAuthorityRole:clean(envelope.ownerAuthorityRole),ownerAuthorityCapacity:clean(envelope.ownerAuthorityCapacity),ownerAuthorityDelegationId:clean(envelope.ownerAuthorityDelegationId)||null,ownerAuthorityActorSourceRecordId:clean(envelope.ownerAuthorityActorSourceRecordId)||null,ownerAuthorityVerificationMethod:clean(envelope.ownerAuthorityVerificationMethod),ownerAuthorityDelegationScope:envelope.ownerAuthorityDelegationScope||null,ownerAttributionRuleVersion:clean(envelope.ownerAttributionRuleVersion),
       documentId: clean(existing.documentId || envelope.documentId),
       recordOrigin: existing.recordOrigin || "PRODUCTION",
       category: "Signed documents",
@@ -183,6 +183,7 @@ export async function persistCompletedSignatureEnvelope({envelope, completion, g
       event: "Gateway Signing Completed",
       details: {
         documentId: clean(existing.documentId || envelope.documentId),
+        ownerProfileId:ownerProfileId||null,ownerAuthorityRole:clean(envelope.ownerAuthorityRole),ownerAuthorityCapacity:clean(envelope.ownerAuthorityCapacity),ownerAuthorityDelegationId:clean(envelope.ownerAuthorityDelegationId)||null,ownerAttributionRuleVersion:clean(envelope.ownerAttributionRuleVersion),
         eventType: "Gateway Signing Completed", action: "COMPLETED", status: "Completed",
         signedDocumentUrl, signedPdfReference: signedFileId,
         finalHash: completion.finalHash, completedAt: completion.completedAt, source: "drive-gateway"
