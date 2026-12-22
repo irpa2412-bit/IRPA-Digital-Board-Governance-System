@@ -32,8 +32,8 @@ test("fit handles a tiny field without upscaling", () => {
 });
 
 test("fit scales a small cropped signature up to the field while preserving its aspect ratio", () => {
-  const fit = fitSignatureImage(30, 10, { x: 0, y: 0, width: 180, height: 35 }, { allowUpscale: true, maxScale: 3 });
-  close(fit.width, 90); close(fit.height, 30); close(fit.width / fit.height, 3); assert.equal(fit.scale, 3);
+  const fit = fitSignatureImage(30, 10, { x: 0, y: 0, width: 180, height: 35 }, { allowUpscale: true, maxScale: Infinity });
+  close(fit.width, 105); close(fit.height, 35); close(fit.width / fit.height, 3); assert.equal(fit.scale, 3.5);
 });
 
 test("fit handles an exact-size field", () => {
