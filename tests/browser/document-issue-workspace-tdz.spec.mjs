@@ -61,6 +61,13 @@ async function signInAsExecutiveDirector(page) {
   await expect(page.getByRole("heading", { name: "Issue an IRPA Document" })).toBeVisible({ timeout: 30000 });
 }
 
+
+async function expandReviewPane(review) {
+  const expand = review.getByRole("button", { name: /^Expand / });
+  if (await expand.count()) await expand.first().click();
+  await expect(review.getByRole("button", { name: /^Collapse / })).toBeVisible();
+}
+
 async function mockDocumentGateway(page) {
   const requests = new Map();
   let requestSequence = 0;
@@ -179,6 +186,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await form.getByRole("button", { name: "Review complete form" }).click();
   const review = page.getByRole("dialog", { name: "Complete form review" });
   await expect(review).toBeVisible();
+  await expandReviewPane(review);
   await expect(review.getByText("Fixture milestone", { exact: true })).toBeVisible();
   await review.getByRole("button", { name: "Confirm and submit for authorisation" }).click();
   await expect(page.getByText(/ASSIGNED/)).toBeVisible();
@@ -202,6 +210,7 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await expect(form.getByRole("button", { name: "Review complete form" })).toBeVisible();
   await form.getByRole("button", { name: "Review complete form" }).click();
   await expect(review).toBeVisible();
+  await expandReviewPane(review);
   await expect(review.getByText("Fixture Payer", { exact: true })).toBeVisible();
   const receiptDownload = page.waitForEvent("download");
   await review.getByRole("button", { name: "Confirm and issue document" }).click();
