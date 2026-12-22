@@ -1,3 +1,4 @@
+import "../tests/esign-context-drive-root-depth.test.mjs";
 import test from "node:test";
 import fs from "node:fs";
 import assert from "node:assert/strict";
