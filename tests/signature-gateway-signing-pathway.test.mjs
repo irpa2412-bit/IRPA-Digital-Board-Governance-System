@@ -116,6 +116,8 @@ test("Gateway signing presentation uses a white surface without changing signing
 
 test("Gateway blocks submission until every assigned field is complete and sends Date values for server stamping",()=>{
   assert.match(gatewayUi,/submittedValues\[field\.fieldId\]=new Date\(\)\.toISOString\(\)/);
+  assert.match(gatewayUi,/No submission without completion/);
+  assert.match(gatewayUi,/Complete every field assigned to you/);
   assert.match(gatewayUi,/Complete and confirm every assigned/);
   assert.match(gatewayUi,/Complete the assigned .* field before submission/);
   assert.match(gatewayUi,/No submission without completion/);
