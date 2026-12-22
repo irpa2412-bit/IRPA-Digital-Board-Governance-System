@@ -535,7 +535,7 @@ export function createProfileArchiveRouter(deps) {
         const rows = Array.isArray(query?.items) ? query.items : [];
         const visible = rows.filter(item =>
           clean(item?.profileId) === principal.profileId &&
-          clean(item?.driveFolderId) === mapping.driveFolderId &&
+          clean(item?.bucketFolderId) === mapping.driveFolderId &&
           principal.allowed.includes(upper(item?.confidentialityLevel)) &&
           (upper(item?.confidentialityLevel) !== "L3" || principal.resolved.designatedL3 === true)
         );
