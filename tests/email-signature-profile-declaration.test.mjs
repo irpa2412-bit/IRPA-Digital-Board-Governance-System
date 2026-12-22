@@ -18,8 +18,8 @@ test("profile-owner login is bound to the exact invited email and the authentica
   assert.match(page,/loginWithGoogle\(invitedEmail\)/);
   assert.match(page,/authenticatedEmail!==invitedEmail/);
   assert.match(page,/profile\.uid!==account\.uid/);
-  assert.match(page,/profile\.email\|\|""\)\)\.toLowerCase\(\)!==invitedEmail/);
-  assert.match(page,/profile\.status\|\|""\)\)\.toLowerCase\(\)!=="active"/);
+  assert.ok(page.includes('String(profile.email||"").trim().toLowerCase()!==invitedEmail'));
+  assert.ok(page.includes('String(profile.status||"").toLowerCase()!=="active"'));
   assert.match(page,/setSavedProfile\(profile\);setProfileDeclaration\("yes"\);\s*await openDocumentToSign\(\);/);
 });
 
