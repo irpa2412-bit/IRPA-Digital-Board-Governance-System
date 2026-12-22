@@ -29,17 +29,29 @@ export default function GatewaySigningPortal({token}){
   useEffect(()=>{let cancelled=false;const controller=new AbortController();(async()=>{if(!pdfDocument||!canvasRef.current)return;setPageError(null);try{const metrics=await renderPdfPageToCanvas(pdfDocument,pageNum,canvasRef.current,{maxWidth:760,maxPixels:4000000,signal:controller.signal});if(!cancelled)setPageSize({width:metrics.width,height:metrics.height});}catch(error){if(!cancelled){console.error("Gateway signing PDF page render failed",{page:pageNum,error});setPageError(describePdfPageError(error));}}})();return()=>{cancelled=true;controller.abort()}},[pdfDocument,pageNum,renderRetry]);
   useEffect(()=>{let cancelled=false;let objectUrl="";(async()=>{setLoading(true);setMessage("");try{
     if(!token)throw new Error("The Gateway signing token is missing.");
-    const [result,savedProfile]=await Promise.all([
+    // The open response already carries the authoritative envelope status and
+    // signer-specific fields. Load the controlled PDF concurrently instead of
+    // serially waiting for a second status request before the document appears.
+    const [result,savedProfile,pdfBytes]=await Promise.all([
       fetchGatewaySigningResource("/api/sign/open",token),
-      getMySignatureProfile().catch(()=>null)
+      getMySignatureProfile().catch(()=>null),
+      fetchGatewaySigningResource("/api/sign/pdf",token,{pdf:true})
     ]);
     if(!result.signer?.authenticated)throw new Error("The invited signer identity could not be authenticated. Reopen your invitation or sign in with the invited account.");
-    const signingRequired=Boolean(result.canSign&&result.status!=="Completed");
-    const gatewayStatus=await fetchGatewaySigningResource("/api/sign/status",token);
+    let gatewayStatus={status:result.status,externalReference:result.externalReference||null};
     let initialEvidence=null;
-    if(gatewayStatus.status==="Completed"){
-      initialEvidence=await fetchGatewaySigningResource("/api/sign/evidence",token);
-      if(initialEvidence.auditChainValid!==true||initialEvidence.documentHash!==gatewayStatus.completion?.finalHash||!Array.isArray(initialEvidence.evidence)||initialEvidence.evidence.length===0)throw new Error("Persisted cryptographic evidence does not match the completed PDF and audit chain.");
+    if(result.status==="Completed"){
+      // Full evidence verification remains mandatory for completed documents;
+      // it is deliberately excluded from the normal owner/signer opening path.
+      const [verifiedStatus,evidence]=await Promise.all([
+        fetchGatewaySigningResource("/api/sign/status",token),
+        fetchGatewaySigningResource("/api/sign/evidence",token)
+      ]);
+      gatewayStatus=verifiedStatus;
+      initialEvidence=evidence;
+      if(gatewayStatus.status!=="Completed"||initialEvidence.auditChainValid!==true||initialEvidence.documentHash!==gatewayStatus.completion?.finalHash||!Array.isArray(initialEvidence.evidence)||initialEvidence.evidence.length===0)throw new Error("Persisted cryptographic evidence does not match the completed PDF and audit chain.");
+      const verification=await verifyGatewaySignedPdf({token,bytes:pdfBytes});
+      if(verification.documentHash!==gatewayStatus.completion?.finalHash)throw new Error("Completed PDF hash does not match the Gateway completion record.");
     }
     const nextValues={};
     for(const field of result.fields||[]){
@@ -48,10 +60,13 @@ export default function GatewaySigningPortal({token}){
       else if(field.type==="Date")nextValues[field.fieldId]="";
       else nextValues[field.fieldId]="";
     }
-    const pdfBytes=await fetchGatewaySigningResource("/api/sign/pdf",token,{pdf:true});
-    if(gatewayStatus.status==="Completed"){const verification=await verifyGatewaySignedPdf({token,bytes:pdfBytes});if(verification.documentHash!==gatewayStatus.completion?.finalHash)throw new Error("Completed PDF hash does not match the Gateway completion record.");}
     objectUrl=URL.createObjectURL(new Blob([pdfBytes],{type:"application/pdf"}));
-    if(!cancelled){setOpened(result);setProfile(savedProfile);setDeclarations({name:"",occupation:"",capacity:""});setValues(nextValues);setApplications({});setPageNum(1);setPdfUrl(objectUrl);setStatus(gatewayStatus);setEvidence(initialEvidence);if(gatewayStatus.externalReference&&gatewayStatus.auditChainValid===true){try{await syncGatewaySigningMirror(gatewayStatus.externalReference,gatewayStatus)}catch(syncError){console.warn("Gateway status loaded; Signature Portal mirror reconciliation is pending.",syncError)}}}
+    if(!cancelled){
+      setOpened(result);setProfile(savedProfile);setDeclarations({name:"",occupation:"",capacity:""});setValues(nextValues);setApplications({});setPageNum(1);setPdfUrl(objectUrl);setStatus(gatewayStatus);setEvidence(initialEvidence);
+      if(gatewayStatus.status==="Completed"&&gatewayStatus.externalReference&&gatewayStatus.auditChainValid===true){
+        try{await syncGatewaySigningMirror(gatewayStatus.externalReference,gatewayStatus)}catch(syncError){console.warn("Gateway status loaded; Signature Portal mirror reconciliation is pending.",syncError)}
+      }
+    }
   }catch(error){if(!cancelled)setMessage(error?.message||"Unable to load the Gateway signing transaction.");}finally{if(!cancelled)setLoading(false)}})();return()=>{cancelled=true;if(objectUrl)URL.revokeObjectURL(objectUrl)}},[token]);
   function leaveSigningSession(){
     const parts=String(token||"").split(".");
