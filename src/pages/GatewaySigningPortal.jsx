@@ -109,7 +109,7 @@ export default function GatewaySigningPortal({token}){
   const fields=opened.fields||[];
   return <main className="content-area" style={{minHeight:"100vh",padding:"20px 12px",maxWidth:1240,margin:"0 auto",width:"100%",boxSizing:"border-box",background:"#fff",color:"#111827"}}>
     <section className="welcome-panel" style={{background:"#fff",color:"#111827",border:"1px solid #d1d5db"}}><div><span className="eyebrow">IRPA CRYPTOGRAPHIC SIGNING</span><h1>{opened.title||"Signing Invitation"}</h1><p>Authenticated Drive Gateway · Envelope {opened.envelopeId}</p></div><div className="identity-card" style={{background:"#fff",color:"#111827",border:"1px solid #d1d5db"}}><span>Gateway status</span><strong>{status?.status||opened.status}</strong><small>{opened.signer?.name||profile?.displayName||"Authenticated signer"}</small></div></section>
-    <div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button type="button" className="secondary-button" onClick={leaveSigningSession}>Leave signing session</button></div>
+    <div style={{display:"flex",justifyContent:"flex-end",marginTop:12}}><button type="button" className="secondary-button" aria-label="Leave the Gateway signing session and clear the browser token" onClick={leaveSigningSession}>Leave signing session</button></div>
     {message&&<div className="auth-message" role="status" style={{margin:"14px 0"}}>{message}</div>}
     <section className="panel" style={{marginTop:16,background:"#fff",color:"#111827",border:"1px solid #d1d5db"}}>
       <h2>Controlled PDF</h2>
