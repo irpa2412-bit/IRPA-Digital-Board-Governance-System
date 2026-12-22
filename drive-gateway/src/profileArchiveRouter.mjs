@@ -289,11 +289,19 @@ async function executeApprovedJarBreakBatchUnlocked({deps,env,principal,batch,ga
   }
   for (const item of batch.items || []) {
     if (item.nameCollision) fail(409,"JAR_LIFT_NAME_COLLISION","A same-name item exists in the destination. The item is held; nothing is overwritten or renamed.");
+    const destinationItems = await listAllJarChildrenFullyPaged(deps,env,batch.parentFolderId);
+    const liveCollision = destinationItems.some(existing =>
+      clean(existing.id) !== clean(item.driveFileId) &&
+      clean(existing.name).toLowerCase() === clean(item.name).toLowerCase()
+    );
+    if (liveCollision) fail(409,"JAR_LIFT_NAME_COLLISION","A same-name item appeared in the destination after the dry run. Nothing is overwritten, renamed or copied.");
     const before = await deps.getDriveItemLinkAndHash(env,item.driveFileId);
     if (!before || clean(before.id) !== clean(item.driveFileId) ||
+        clean(before.driveLink) !== clean(item.driveLink) ||
+        !/^[a-f0-9]{64}$/i.test(clean(before.sha256)) ||
         clean(before.recordLink) !== clean(item.recordLink) ||
         clean(before.sha256).toLowerCase() !== clean(item.sha256).toLowerCase()) {
-      fail(409,"JAR_LIFT_PRECHECK_FAILED","The file ID, record link or SHA-256 did not match the dry-run manifest.");
+      fail(409,"JAR_LIFT_PRECHECK_FAILED","The file ID, Drive link, record link or SHA-256 did not match the dry-run manifest.");
     }
     await deps.moveDriveItemWithinProfile(env,{
       fileId:item.driveFileId,
@@ -306,6 +314,7 @@ async function executeApprovedJarBreakBatchUnlocked({deps,env,principal,batch,ga
     if (!after || clean(after.id) !== clean(before.id) ||
         clean(after.driveLink) !== clean(before.driveLink) ||
         clean(after.recordLink) !== clean(before.recordLink) ||
+        !/^[a-f0-9]{64}$/i.test(clean(after.sha256)) ||
         clean(after.sha256).toLowerCase() !== clean(before.sha256).toLowerCase()) {
       fail(500,"JAR_LIFT_INTEGRITY_MISMATCH","A lifted item changed its identity, link, record linkage or hash; stop this batch and preserve the source jar.");
     }
