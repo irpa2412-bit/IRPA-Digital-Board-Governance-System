@@ -1,0 +1,168 @@
+# IRPA-DBGS Go-Live Assurance — December 2026
+
+**Owner decision:** D49 v1.0, 22 December 2026  
+**Deadline:** 30 December 2026  
+**Baseline main SHA:** `b8889ec97d1ee7aaf58240e8fff85c0122c7415a`  
+**Baseline consolidated register:** [Run #51005879371](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51005879371) — completed `success`, event `push`, head SHA exactly matches the baseline SHA above. This is regression baseline evidence only, not acceptance of the requirements in this document.  
+**Scope:** Repository code, tests, CI and code deployment only. Emulator and fixture accounts only. No production login, authenticated production checks, console access, external agents, or out-of-repository changes. Do not modify the D38 Data Environment Gate. Do not weaken checks or guards.  
+**Status vocabulary:** PASS, FAIL, NOT BUILT, NOT VERIFIED. Untested requirements start as NOT VERIFIED. PASS requires a named test, run URL and commit SHA. FAIL requires a named failing test and run URL. No inferred pass.
+
+## 1. System forms — inventory and acceptance evidence
+
+The repository's V4.1 inventory identifies 14 staff-form keys in `src/pages/StaffFormWorkflowSettings.jsx` and `drive-gateway/src/staffFormWorkflowRouter.mjs`. D15 classifications below are copied from the V4.1 policy: L1 = Funds Availability Confirmation, Leave Cancellation and Return from Leave; L2 = other money, leave and payment forms; L3 = medical declaration, medical reimbursement, grievance, safeguarding, disciplinary and confidential personnel investigation; salary records containing payroll calculations are L3 while the Salary/Payroll Payment application form is L2. Special Leave is present in the executable registry but is not one of the 14 baseline keys; it is a separate `SPECIAL_LEAVE_FORM` key, not evidence of an independently approved new business form. Treat it as an added alias/variant requiring owner confirmation and regression coverage, not as an expansion of D39.
+
+| Form | Portal | Initiator | Authorising office / officer | D15 level | Signature requirement | Acceptance status | Test / run / SHA |
+|---|---|---|---|---|---|---|---|
+| Salary / Payroll Payment (`SALARY_REQUEST`) | Employee Payments | Employee | Configured staff-form route; Finance/payroll stage | L2 application; L3 payroll calculation records | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Salary Advance Request (`SALARY_ADVANCE_REQUEST`) | Employee Payments | Employee | Configured staff-form route; Finance | L2 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Special Loan Request (`SPECIAL_LOAN_REQUEST`) | Employee Payments | Employee | Configured stages; HR/Finance as configured | L2 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Staff Leave Application (`LEAVE_APPLICATION`) | Employee Payments | Employee | Configured supervisor / HR stages | L2 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Leave Extension Request (`LEAVE_EXTENSION_REQUEST`) | Employee Payments | Employee | Configured supervisor / HR stages | L2 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Leave Cancellation Request (`LEAVE_CANCELLATION_REQUEST`) | Employee Payments | Employee | Configured supervisor / HR stages | L1 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Return from Leave / Resumption Notice (`RETURN_FROM_LEAVE_NOTICE`) | Employee Payments | Employee | Configured HR / supervisor stage | L1 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Allowance Request (`ALLOWANCE_REQUEST`) | Employee Payments | Employee | Configured supervisor / Finance stages | L2 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Per Diem Request (`PER_DIEM_REQUEST`) | Employee Payments | Employee | Configured supervisor / Finance stages | L2 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Reimbursement / Expense Claim (`REIMBURSEMENT_REQUEST`) | Employee Payments | Employee | Configured supervisor / Finance stages | L2 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Travel / Expense Claim (`TRAVEL_EXPENSE_CLAIM`) | Employee Payments | Employee | Configured supervisor / Finance stages | L2 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Emergency Loan Request (`EMERGENCY_LOAN_REQUEST`) | Employee Payments | Employee | Supervisor → HR eligibility → Finance schedule → ED office decision | L2 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Other Employee Payment (`OTHER_EMPLOYEE_PAYMENT`) | Employee Payments | Employee | Configured supervisor / Finance stages | L2 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Funds Availability Confirmation (`FUNDS_AVAILABILITY_CONFIRMATION`) | Employee Payments | Employee; Finance completes Finance-owned verification | Finance verification → ED office / valid delegate | L1 | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Special Leave Form (`SPECIAL_LEAVE_FORM`) | Employee Payments | Employee | Reuses Leave Application workflow; supervisor / HR stages | L2 under D15's other leave-form classification | Declaration determines internal/external | NOT VERIFIED | Pending |
+| Medical Declaration | Restricted staff workflow | Employee / authorised initiator | Designated HR / authorised office | L3 | Per approved form declaration | NOT VERIFIED | Pending |
+| Medical Reimbursement | Restricted staff / Finance workflow | Employee | HR verification / Finance and configured authority | L3 | Per approved form declaration | NOT VERIFIED | Pending |
+| Grievance | Restricted staff workflow | Employee / authorised initiator | Designated confidential authority | L3 | Per approved form declaration | NOT VERIFIED | Pending |
+| Safeguarding | Restricted safeguarding workflow | Employee / authorised initiator | Designated safeguarding authority | L3 | Per approved form declaration | NOT VERIFIED | Pending |
+| Disciplinary | Restricted HR workflow | Employee / authorised initiator | Designated disciplinary authority | L3 | Per approved form declaration | NOT VERIFIED | Pending |
+| Confidential personnel investigation | Restricted HR workflow | Authorised initiator | Designated confidential authority | L3 | Per approved form declaration | NOT VERIFIED | Pending |
+| Organisational authorisation categories / application forms (`organizationalApplicationRegistry.mjs`) | Authorization & Approvals | Individual employee / requesting office | Existing task-assigned office and officer route | L2 default; L3 fields where policy classifies them | Per document declaration | NOT VERIFIED | Pending |
+| Cash Receipt | Document Governance | Authorised employee | Existing Document Governance route | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Payment Voucher | Finance / Authorization & Approvals | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Purchase Order | Procurement / Authorization & Approvals | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Expense Claim / Travel Authorisation | Finance / Employee Payments | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Petty Cash / Imprest Voucher | Finance / Authorization & Approvals | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Procurement Request | Procurement / Authorization & Approvals | Individual employee | ED (Tier 1) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Donor Financial Report | Finance / Document Governance | Assigned employee | ED (Tier 2) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| INVOICE | Document Governance | Assigned employee | ED (Tier 2); existing approval state preserved | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Request for Quotation | Procurement / Document Governance | Assigned employee | ED (Tier 2) | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Goods/Services Received Note | Procurement / Document Governance | Assigned employee | Tier 3; no ED authorisation | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Delivery Note | Procurement / Document Governance | Assigned employee | Tier 3; no ED authorisation | L2 default pending explicit classification | Per document declaration | NOT VERIFIED | Pending |
+| Contracts / MOU / AGREEMENT / DECLARATION | Document Governance / external delivery | Initiator | ED / configured institutional authority | L2 default; L3 fields if sensitive | External where declaration requires it | NOT VERIFIED | Pending |
+
+**Classification gaps:** The V4.1 text gives an explicit D15 level for the 14 staff-form classifications and named L3 categories. It does not assign a specific D15 level to every controlled-document and organisational category above. Those rows are explicitly marked “L2 default pending explicit classification”; this is the governance default, not a claim that D15 explicitly classified them. No unclassified item may silently pass the coverage gate.
+
+### Form acceptance requirements — one test per requirement
+
+| Requirement | Acceptance test (emulator + fixture accounts only) | Status | Run URL | Commit SHA |
+|---|---|---|---|---|
+| F-01 Initiator completes every designated form | `forms.e2e.initiator-completion` | NOT VERIFIED | Pending | Pending |
+| F-02 Department-owned fields are visible from the start and completed only by owning office at its stage | `forms.e2e.department-field-ownership` | NOT VERIFIED | Pending | Pending |
+| F-03 Review pop-ups render, validate and preserve reviewed values | `forms.e2e.review-popups` | NOT VERIFIED | Pending | Pending |
+| F-04 Authorising office and officer are selectable and route to the eligible current officer | `forms.e2e.authoriser-office-officer-routing` | NOT VERIFIED | Pending | Pending |
+| F-05 Correct signature route and completion | `forms.e2e.signature-completion` | NOT VERIFIED | Pending | Pending |
+| F-06 Authorised completed form is issued | `forms.e2e.authorised-issuance` | NOT VERIFIED | Pending | Pending |
+| F-07 Issued form is filed in requester's My Documents | `forms.e2e.requester-my-documents-delivery` | NOT VERIFIED | Pending | Pending |
+| F-08 Requester receives completion notification | `forms.e2e.requester-notification` | NOT VERIFIED | Pending | Pending |
+| F-09 Declaration choices are exactly “Internal completion” or “Requires external signature” on every designated form | `forms.declaration.required-choice-coverage` | NOT VERIFIED | Pending | Pending |
+| F-10 No issue, send or submit before declaration | `forms.declaration.blocks-all-outbound-actions` | NOT VERIFIED | Pending | Pending |
+| F-11 External declaration requires signer name, role and email | `forms.declaration.external-signer-required-fields` | NOT VERIFIED | Pending | Pending |
+| F-12 D38 Data Environment Gate remains unchanged | `forms.declaration.d38-noninterference` | NOT VERIFIED | Pending | Pending |
+
+## 2. External (“expatriate”) signature pane
+
+| Requirement | Acceptance test | Status | Run URL | Commit SHA |
+|---|---|---|---|---|
+| E-01 Independent module, no dependency on existing internal signing systems | `external-signature.module-isolation-contract` | NOT VERIFIED | Pending | Pending |
+| E-02 Dedicated external module contract suite | `external-signature.contract-suite` | NOT VERIFIED | Pending | Pending |
+| E-03 Link bound to one document and one signer | `external-signature.document-signer-binding` | NOT VERIFIED | Pending | Pending |
+| E-04 Link reusable until completion and submission | `external-signature.reusable-before-completion` | NOT VERIFIED | Pending | Pending |
+| E-05 Link expires after completed submission | `external-signature.expires-after-completion` | NOT VERIFIED | Pending | Pending |
+| E-06 Simple external form completion and drawing pane, not internal signature palette | `external-signature.simple-drawing-pane` | NOT VERIFIED | Pending | Pending |
+| E-07 Completed copy returned to initiator | `external-signature.initiator-delivery` | NOT VERIFIED | Pending | Pending |
+| E-08 Complete audit trail | `external-signature.audit-trail` | NOT VERIFIED | Pending | Pending |
+| E-09 Forwarded link rejected for a different signer | `external-signature.forwarded-link-wrong-signer` | NOT VERIFIED | Pending | Pending |
+| E-10 Replay after completion rejected | `external-signature.replay-after-completion` | NOT VERIFIED | Pending | Pending |
+| E-11 Wrong signer rejected | `external-signature.wrong-signer` | NOT VERIFIED | Pending | Pending |
+| E-12 Expired link rejected | `external-signature.expired-link` | NOT VERIFIED | Pending | Pending |
+
+## 3. Requests and authorisations
+
+| Requirement | Acceptance test | Status | Run URL | Commit SHA |
+|---|---|---|---|---|
+| R-01 Request is assigned to an individual employee, not a position | `requests.individual-employee-assignment` | NOT VERIFIED | Pending | Pending |
+| R-02 Authoriser is assigned by task and approves or rejects to finalise | `requests.task-authoriser-approve-reject` | NOT VERIFIED | Pending | Pending |
+| R-03 ED requester routes to second-most-senior available director | `requests.ed-requester-second-director-routing` | NOT VERIFIED | Pending | Pending |
+| R-04 Tier 1 documents require ED authorisation | `requests.tier1-ed-authorisation` | NOT VERIFIED | Pending | Pending |
+| R-05 Tier 2 documents require ED authorisation | `requests.tier2-ed-authorisation` | NOT VERIFIED | Pending | Pending |
+| R-06 Tier 3 Goods/Services Received Note and Delivery Note require no ED authorisation | `requests.tier3-no-ed-authorisation` | NOT VERIFIED | Pending | Pending |
+| R-07 Board Secretary is excluded from operational authorisation | `requests.board-secretary-excluded` | NOT VERIFIED | Pending | Pending |
+| R-08 Every request has a tracking record | `requests.tracking-record` | NOT VERIFIED | Pending | Pending |
+| R-09 Unanswered requests can receive reminders | `requests.unanswered-reminders` | NOT VERIFIED | Pending | Pending |
+| R-10 Withdrawal unavailable before 14 days and available at/after 14 days | `requests.withdrawal-two-week-boundary` | NOT VERIFIED | Pending | Pending |
+| R-11 Emergency appeal accepts requester-selected authority without fixed-list restriction | `requests.emergency-requester-selected-appeal` | NOT VERIFIED | Pending | Pending |
+| R-12 Withdrawal escalates to next legitimate higher or parallel officer | `requests.withdrawal-legitimate-escalation` | NOT VERIFIED | Pending | Pending |
+| R-13 Authorised document issued and recorded in register | `requests.authorised-issuance-register` | NOT VERIFIED | Pending | Pending |
+| R-14 Authorised document filed in requester's My Documents | `requests.requester-my-documents-delivery` | NOT VERIFIED | Pending | Pending |
+| R-15 Requester notified after final authorisation | `requests.requester-notification` | NOT VERIFIED | Pending | Pending |
+| R-16 Display label exactly “INVOICE”; underlying tier, state, approvals and records unchanged | `requests.invoice-display-only-compatibility` | NOT VERIFIED | Pending | Pending |
+
+## 4. Internal Signature Portal
+
+| Requirement | Acceptance test | Status | Run URL | Commit SHA |
+|---|---|---|---|---|
+| S-01 Upload document | `internal-signature.upload` | NOT VERIFIED | Pending | Pending |
+| S-02 Add signer | `internal-signature.add-signer` | NOT VERIFIED | Pending | Pending |
+| S-03 Create envelope | `internal-signature.create-envelope` | NOT VERIFIED | Pending | Pending |
+| S-04 Sign using palette and bottom sheet | `internal-signature.palette-bottom-sheet` | NOT VERIFIED | Pending | Pending |
+| S-05 Signing date/time stamped at signing and immutable | `internal-signature.immutable-signing-timestamp` | NOT VERIFIED | Pending | Pending |
+| S-06 Signer name and title resolved from authority selected at access gate | `internal-signature.authority-derived-signer-identity` | NOT VERIFIED | Pending | Pending |
+| S-07 Complete document | `internal-signature.complete-document` | NOT VERIFIED | Pending | Pending |
+| S-08 Deliver completed document to owner's My Documents | `internal-signature.owner-my-documents-delivery` | NOT VERIFIED | Pending | Pending |
+| S-09 Archive completed document | `internal-signature.archive` | NOT VERIFIED | Pending | Pending |
+| S-10 Email-link signing | `internal-signature.email-link-sign` | NOT VERIFIED | Pending | Pending |
+| S-11 Resend link | `internal-signature.email-link-resend` | NOT VERIFIED | Pending | Pending |
+| S-12 Revoke link | `internal-signature.email-link-revoke` | NOT VERIFIED | Pending | Pending |
+| S-13 Link reusable until signed document is completed | `internal-signature.reusable-until-completion` | NOT VERIFIED | Pending | Pending |
+| S-14 No mandatory review gate | `internal-signature.no-mandatory-review-gate` | NOT VERIFIED | Pending | Pending |
+| S-15 Submit blocked until every required field is complete, then permitted | `internal-signature.required-fields-submit-gate` | NOT VERIFIED | Pending | Pending |
+
+## D46 retrieval and D39 boundary
+
+**Earlier complete issuance-form design:** NOT RETRIEVED. The previous retrieval attempt searched repository documentation, branches/history and the Library but did not recover the complete original. Historical references include `feat/unified-irpa-document-form-standard`, `feat/form-template-authorisation-20261220`, `docs/IRPA-DOCUMENT-LETTERHEAD.md` and `docs/srs/wireframes/documents.html`; these are not asserted to be the missing complete design.  
+**Earlier gap report:** NOT RETRIEVED as a single authoritative original. The previous V2 Excel/PDF review pack was preliminary and explicitly incomplete; it is not a substitute for the original design or gap report.  
+**Design constraints pending owner source:** authorising office and eligible officer selection; all later-stage fields visible from initial form rendering but editable only by the owning office at its stage; preserve QR, letterhead and DRAFT controls; preserve the D39 boundary and do not expand scope. No speculative redesign is accepted as D46 compliance.
+
+## Eight-day delivery plan (22–30 December 2026)
+
+| Date | Priority / planned deliverable | Gate / flag |
+|---|---|---|
+| 22 Dec | Create this assurance baseline; inventory and identify existing test entry points; add red acceptance coverage for forms first | Draft PR only; no production flag changes |
+| 23 Dec | System Forms: fix/complete form registry, staff-form router, department-owned stage fields, authoriser office/officer selection and review pop-ups | New functionality remains OFF unless emulator acceptance passes |
+| 24 Dec | System Forms: declaration gate on every designated form; end-to-end issuance, My Documents and notification tests | D38 Data Environment Gate untouched |
+| 25 Dec | External signature pane: isolated implementation and contract tests; signer/document binding, reusable-until-complete and expiry; forwarded-link/replay/wrong-signer/expired-link negatives | External delivery flag OFF until all contract tests pass |
+| 26 Dec | Requests and authorisations: task-based individual assignment, tiers, ED requester route, tracking, reminder/withdrawal/appeal/escalation and destination | One portal per PR; no Board Secretary operational authority |
+| 27 Dec | Internal Signature Portal: lifecycle, authority-derived signer identity, immutable timestamp, email-link resend/revoke and delivery | Internal release remains behind existing gates until acceptance passes |
+| 28 Dec | Run all acceptance tests in one consolidated register run; fix all failures without weakening guards; rerun clean | No release on partial or red result |
+| 29 Dec | Required checks on one SHA; merge one PR at a time; deploy through repository merge-triggered workflows; verify Worker/web build IDs and public /health | No next merge until both deployment stamps verified |
+| 30 Dec | Final assurance update and owner live checklist; report any unfinished requirement with exact blocker and working slice | Storage manager #1503 and call-reduction proposal remain frozen |
+
+**Deadline risk:** A requirement cannot be promised for 30 December until its red test, implementation and green consolidated run establish feasibility. If external mail delivery, platform deployment or an owner-controlled gate prevents completion, report the specific blocked dependency and deliver the isolated, tested working slice without enabling it. Do not substitute a manual production test.
+
+## Deployment and release evidence
+
+| Gate | Status | Evidence |
+|---|---|---|
+| Baseline consolidated register matches main SHA | PASS (baseline only) | [Run #51005879371](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51005879371), SHA `b8889ec97d1ee7aaf58240e8fff85c0122c7415a` |
+| New acceptance suite complete and green | NOT VERIFIED | Pending |
+| Required PR checks green on one SHA | NOT VERIFIED | Pending |
+| Worker deployed and build ID verified | NOT VERIFIED | Pending |
+| Firebase Hosting deployed and web build stamp verified | NOT VERIFIED | Pending |
+| Public `/health` matches released commit | NOT VERIFIED | Pending |
+| Owner live checklist completed | NOT VERIFIED | Owner performs personally; no production login by agent |
+
+## Controls proposal — after assurance only
+
+A separate **docs-only** PR may propose access controls, retention, immutable audit, rate limits and release gates for owner review after acceptance evidence is complete. No controls, rules, production settings or release gates are changed by this assurance PR. Storage manager #1503 and the production Firestore call-reduction proposal remain frozen.
+
+## Change log
+
+- 2026-12-22 — D49 baseline created. All new acceptance requirements marked NOT VERIFIED. Baseline register run #51005879371 independently checked: completed success on exact main SHA `b8889ec97d1ee7aaf58240e8fff85c0122c7415a`.
