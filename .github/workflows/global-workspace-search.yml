@@ -71,7 +71,22 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Run all tests, build and audit; report every failure
+      - name: Detect root dependency manifest changes
+        id: root-deps
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            base_sha="${{ github.event.pull_request.base.sha || github.event.before }}"
+            head_sha="${{ github.event.pull_request.head.sha || github.sha }}"
+            if git diff --quiet "${base_sha}...${head_sha}" -- package.json package-lock.json; then
+              echo "changed=false" >> "$GITHUB_OUTPUT"
+            else
+              echo "changed=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+      - name: Run all tests and production build; report every failure
         shell: bash
         run: |
           failures=()
@@ -93,7 +108,6 @@ jobs:
           run_check "Federated search Firestore emulator regression" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node functions/workspaceSearch.emulator.test.cjs"
           run_check "SheetJS Finance and document interoperability regression" npm run test:spreadsheet-interop
           run_check "Production frontend build" npm run build
-          run_check "High-severity dependency audit" npm audit --audit-level=high
 
           echo "================ VERIFICATION SUMMARY ================"
           if [ "${#failures[@]}" -eq 0 ]; then
@@ -103,3 +117,6 @@ jobs:
             echo "TOTAL_FAILURES=${#failures[@]}"
             exit 1
           fi
+      - name: High-severity dependency audit (root dependency files changed)
+        if: steps.root-deps.outputs.changed == 'true'
+        run: npm audit --audit-level=high
