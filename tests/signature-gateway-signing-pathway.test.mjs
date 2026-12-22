@@ -118,6 +118,7 @@ test("Gateway blocks submission until every assigned field is complete and sends
   assert.match(gatewayUi,/submittedValues\[field\.fieldId\]=new Date\(\)\.toISOString\(\)/);
   assert.match(gatewayUi,/Complete and confirm every assigned/);
   assert.match(gatewayUi,/Complete the assigned .* field before submission/);
+  assert.match(gatewayUi,/No submission without completion/);
   assert.match(gatewayUi,/Complete the required checkbox field before submission/);
   assert.match(gatewayUi,/fieldValues:submittedValues,fieldApplications:confirmed/);
 });
