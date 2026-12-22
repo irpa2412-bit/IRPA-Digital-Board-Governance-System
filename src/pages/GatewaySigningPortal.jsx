@@ -131,6 +131,7 @@ export default function GatewaySigningPortal({token}){
     </section>
     <section className="panel" style={{marginTop:16,background:"#fff",color:"#111827",border:"1px solid #d1d5db"}}>
       <h2>Your assigned fields</h2>
+      <p role="note" style={{margin:"8px 0 12px",fontWeight:700}}>No submission without completion. Complete and confirm every field assigned to you before submitting.</p>
       {fields.length===0?<p className="muted">No additional fields are assigned. Your authenticated signer identity and transaction-specific declaration will be recorded in the signing evidence.</p>:fields.map(field=><label key={field.fieldId} style={{display:"block",marginTop:12}}>
         <strong>{field.type}{field.required?" *":""}</strong>
         {field.type==="Signature"||field.type==="Initials"?<button type="button" className="secondary-button" style={{display:"block",marginTop:6}} onClick={()=>setSignaturePad(field)}>{applications[field.fieldId]?"Confirmed — tap to change": "Tap to open "+field.type+" pad"} · Page {field.page||1}</button>:
