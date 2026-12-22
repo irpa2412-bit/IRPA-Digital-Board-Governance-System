@@ -35,6 +35,7 @@ function protectedReasons(item) {
     clean(item.environment).toUpperCase() === "ACTUAL" ||
     item.isTrial === false || item.trialData === false;
   if (actual) reasons.push("ACTUAL item or explicit ACTUAL marker");
+  if (item.hasAnyReference === true || item.hasReferences === true || Number(item.referenceCount || 0) > 0 || (Array.isArray(item.referencedBy) && item.referencedBy.length)) reasons.push("referenced by another record");
   if (item.hasActualReference === true || (Array.isArray(item.actualRecordReferences) && item.actualRecordReferences.length)) reasons.push("referenced by an ACTUAL record");
   if (item.signed === true || item.signedAt) reasons.push("signed");
   if (item.authorised === true || item.authorized === true || ["AUTHORISED","AUTHORIZED"].includes(clean(item.approvalStatus).toUpperCase())) reasons.push("authorised");
@@ -73,6 +74,8 @@ export function normaliseInventoryItem(item) {
     creatorOffice:clean(item.creatorOffice),
     trialEvidence:classification.trialEvidence ? "TRIAL" : "NOT PROVEN",
     linkedFirestoreRecord:clean(item.linkedFirestoreRecord),
+    referenceNumber:clean(item.referenceNumber),
+    hasAnyReference:item.hasAnyReference === true || item.hasReferences === true || Number(item.referenceCount || 0) > 0 || (Array.isArray(item.referencedBy) && item.referencedBy.length > 0),
     hasActualReference:item.hasActualReference === true || (item.actualRecordReferences || []).length > 0,
     actualRecordReferences:Array.isArray(item.actualRecordReferences) ? item.actualRecordReferences : [],
     signed:item.signed === true || Boolean(item.signedAt),
@@ -91,7 +94,8 @@ function renderHtml(items, state) {
     const checkbox = item.safetyClass === "SAFE-TO-DELETE"
       ? `<input type="checkbox" class="select-item" aria-label="Select ${escapeHtml(item.id)}" data-id="${escapeHtml(item.id)}">`
       : "Not selectable";
-    return `<tr data-class="${escapeHtml(item.safetyClass)}" data-type="${escapeHtml(item.type)}" data-environment="${escapeHtml(item.trialEvidence)}"><td>${checkbox}</td><td>${escapeHtml(item.safetyClass)}</td><td>${escapeHtml(item.id)}</td><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.type)}</td><td>${escapeHtml(item.currentFolderPath)}</td><td>${escapeHtml(item.folderDepth)}</td><td>${escapeHtml(item.trialEvidence)}</td><td>${escapeHtml(item.reason)}</td><td>${item.driveLink ? `<a href="${escapeHtml(item.driveLink)}" rel="noopener noreferrer">${escapeHtml(item.driveLink)}</a>` : ""}</td></tr>`;
+    const mark=value=>value?"Yes":"No";
+    return `<tr data-class="${escapeHtml(item.safetyClass)}" data-type="${escapeHtml(item.type)}" data-environment="${escapeHtml(item.trialEvidence)}"><td>${checkbox}</td><td>${escapeHtml(item.safetyClass)}</td><td>${escapeHtml(item.id)}</td><td>${escapeHtml(item.name)}</td><td>${escapeHtml(item.driveLink)}</td><td>${escapeHtml(item.type)}</td><td>${escapeHtml(item.currentFolderPath)}</td><td>${escapeHtml(item.folderDepth)}</td><td>${escapeHtml(item.createdDate)}</td><td>${escapeHtml(item.creatorOffice)}</td><td>${escapeHtml(item.trialEvidence)}</td><td>${escapeHtml(item.referenceNumber)}</td><td>${escapeHtml(item.linkedFirestoreRecord)}</td><td>${mark(item.hasAnyReference)}</td><td>${mark(item.hasActualReference)}</td><td>${mark(item.signed)}</td><td>${mark(item.authorised)}</td><td>${mark(item.archived)}</td><td>${mark(item.retentionHold)}</td><td>${mark(item.donorHold)}</td><td>${escapeHtml(item.reason)}</td></tr>`;
   }).join("\n");
   const stateMessage = state === "READY"
     ? `Metadata snapshot loaded: ${items.length} item(s). This is a read-only decision list; no Drive mutation has been performed.`
@@ -104,7 +108,7 @@ function renderHtml(items, state) {
 <p class="notice">${escapeHtml(stateMessage)} This page contains metadata only. It does not read file content, move, delete or rename any item. Signed, authorised, archived, ACTUAL, ACTUAL-referenced and held items are protected. Only SAFE-TO-DELETE items have selectable checkboxes; nothing is pre-checked. Register entries are retained.</p>
 <div class="filters"><label>Search title, ID, reference or path<input id="search" type="search" autocomplete="off"></label><label>Safety class<select id="class"><option value="">All classes</option><option>SAFE-TO-DELETE</option><option>REVIEW</option><option>PROTECTED</option></select></label><label>Item type<select id="type"><option value="">All types</option>${[...TYPES].map(x=>`<option>${escapeHtml(x)}</option>`).join("")}</select></label><label>Environment evidence<select id="environment"><option value="">All</option><option>TRIAL</option><option>NOT PROVEN</option></select></label></div>
 <div class="toolbar"><button id="copy" type="button">Copy checked IDs</button><button id="clear" type="button">Clear checked IDs</button><span id="selected" class="status" role="status">0 IDs selected</span></div>
-<div class="table-wrap"><table><thead><tr><th>Select</th><th>Class</th><th>ID</th><th>Name</th><th>Type</th><th>Current folder path</th><th>Depth</th><th>TRIAL evidence</th><th>Reason</th><th>Drive link</th></tr></thead><tbody id="rows">${rows}</tbody></table></div>
+<div class="table-wrap"><table><thead><tr><th>Select</th><th>Class</th><th>ID</th><th>Name</th><th>Drive link</th><th>Type</th><th>Current folder path</th><th>Depth</th><th>Created date</th><th>Creator office</th><th>TRIAL evidence</th><th>Reference number</th><th>Linked Firestore/register record</th><th>Any record reference</th><th>ACTUAL record reference</th><th>Signed</th><th>Authorised</th><th>Archived</th><th>Retention hold</th><th>Donor hold</th><th>Reason / review basis</th></tr></thead><tbody id="rows">${rows}</tbody></table></div>
 <p class="notice">Deletion is not available from this report. The owner must return checked IDs; the exact IDs must pass a second dry-run; a D44 “WAITING FOR HUMAN: confirm permanent deletion” gate must show the count; and a manifest with names, IDs, hashes, time and deciding office must be written to the audit log. Never delete folders containing non-TRIAL items. Prefer moving items to a shallow archive location.</p>
 </main><script>
 const search=document.querySelector("#search"),cls=document.querySelector("#class"),type=document.querySelector("#type"),env=document.querySelector("#environment"),rows=[...document.querySelectorAll("#rows tr")],selected=document.querySelector("#selected");
