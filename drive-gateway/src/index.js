@@ -2206,8 +2206,9 @@ async function getSignatureWorkflowListRoute(request, env) {
   if (!actorUid) return json({ok:false,code:"TOKEN_INVALID",requestId},401,corsHeaders(request));
   try {
     const token = await getFirestoreAdminAccessToken(env);
+    const officeContext = officeDocumentAttributionEnabled(env) ? await resolveSignatureOfficeContext(request,env,claims,token) : null;
     const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + actorUid, token);
-    const isAdmin = String(claims.email || "").trim().toLowerCase() === "irpa2412@gmail.com" || Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
+    const isAdmin = Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
     let personalProfile = await getFirestoreDocument(env, "signatureProfiles/" + actorUid, token);
     if (!personalProfile && claims.email) {
       const matches = await getFirestoreDocumentsByEmail(env, "signatureProfiles", claims.email, token);
@@ -2248,7 +2249,7 @@ async function getSignatureWorkflowListRoute(request, env) {
     const envelopes = [];
     for (const [id,row] of unique) {
       const envelope = {id,...(firestoreDocumentToPlain(row)||{})};
-      const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,authenticatedEmails,isAdmin});
+      const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,authenticatedEmails,isAdmin,activeProfileId:officeContext?.officeProfileId||"",activeProfileActive:officeContext?.active===true,readableConfidentialityLevels:officeContext?.readableConfidentialityLevels||["L1"],designatedL3:officeContext?.designatedL3===true});
       if (filtered.allowed) envelopes.push(filtered.view);
     }
     envelopes.sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
@@ -2269,9 +2270,10 @@ async function getSignatureWorkflowViewRoute(request, env) {
   const record = await getFirestoreDocument(env, "signatureEnvelopes/" + envelopeId, token);
   if (!record?.fields) return json({ok:false,error:"Signing envelope not found."},404,corsHeaders(request));
   const envelope = {id:envelopeId,...(firestoreDocumentToPlain(record)||{})};
+  const officeContext = officeDocumentAttributionEnabled(env) ? await resolveSignatureOfficeContext(request,env,claims,token) : null;
   const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + actorUid, token);
-  const isAdmin = String(claims.email || "").trim().toLowerCase() === "irpa2412@gmail.com" || Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
-  const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,isAdmin});
+  const isAdmin = Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
+  const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,isAdmin,activeProfileId:officeContext?.officeProfileId||"",activeProfileActive:officeContext?.active===true,readableConfidentialityLevels:officeContext?.readableConfidentialityLevels||["L1"],designatedL3:officeContext?.designatedL3===true});
   if (!filtered.allowed) return json({ok:false,error:"This signing envelope is not available to this account."},404,corsHeaders(request));
   return json({ok:true,envelope:filtered.view,visibilityScope:filtered.scope},200,{...corsHeaders(request),"Cache-Control":"no-store"});
 }
@@ -2318,7 +2320,8 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     const adminToken = await getFirestoreAdminAccessToken(env);
     step = "Resolve active administrator/member/employee authority";
     const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + uid, adminToken);
-    const activeAdmin = email === "irpa2412@gmail.com" || (adminProfile && adminProfile.fields && adminProfile.fields.active && adminProfile.fields.active.booleanValue === true && adminProfile.fields.role && adminProfile.fields.role.stringValue === "Administrator");
+    const activeAdmin = Boolean(adminProfile && adminProfile.fields && adminProfile.fields.active && adminProfile.fields.active.booleanValue === true && adminProfile.fields.role && adminProfile.fields.role.stringValue === "Administrator");
+    const officeContext = officeDocumentAttributionEnabled(env) ? await resolveSignatureOfficeContext(request,env,claims,adminToken) : null;
     let member = await getFirestoreDocument(env, "members/" + uid, adminToken);
     if (!member && email) member = (await getFirestoreDocumentsByEmail(env, "members", email, adminToken))[0] || null;
     let employee = await getFirestoreDocument(env, "employees/" + uid, adminToken);
@@ -2341,7 +2344,10 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     const existing = await getFirestoreDocument(env, "signatureEnvelopes/" + envelopeId, adminToken);
     const existingData = firestoreDocumentToPlain(existing) || {};
     if (existing && String(existingData.ownerUid || existingData.senderUid || "") !== uid) return json({ok:false,step,error:"Only the original signing-draft owner may update this envelope."},403,corsHeaders(request));
-    const recipients = Array.isArray(draft.recipients) ? draft.recipients : [];
+    if (officeAttribution && existing && String(existingData.ownerProfileId||"")!==officeAttribution.ownerProfileId) return json({ok:false,step,error:"An existing draft cannot be re-attributed to a different office profile. Preserve it and create a new office-owned draft."},409,corsHeaders(request));
+    let recipients = Array.isArray(draft.recipients) ? draft.recipients : [];
+    const officeAttribution = officeContext ? resolveDocumentOfficeAttribution({enabled:true,authenticatedUid:uid,selectedAuthority:officeContext.session.authorityRole,authorityVerification:officeContext.verification,officeProfileId:officeContext.officeProfileId}) : null;
+    if(officeAttribution)recipients=recipients.map(recipient=>String(recipient?.uid||"")===uid?{...recipient,name:officeAttribution.ownerName,title:officeAttribution.ownerTitle,role:officeAttribution.ownerAuthorityRole}:recipient);
     const signingMode = String(draft.signingMode || "Sequential");
     const validationError = validateSignatureDraftRecipients(recipients,signingMode);
     if (validationError) return json({ok:false,step,error:validationError},400,corsHeaders(request));
@@ -2360,12 +2366,12 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     if (!participantUids.includes(uid)) return json({ok:false,step,error:"The authenticated owner must be a participant in the signing envelope."},400,corsHeaders(request));
     if (fields.some(field => field && field.signerUid && !participantUids.includes(String(field.signerUid)))) return json({ok:false,step,error:"Every assigned field must belong to a participant in this envelope."},400,corsHeaders(request));
     const now = new Date().toISOString();
-    const envelope = {...draft,envelopeReference:envelopeId,title:String(draft.title).trim(),documentId,senderUid:uid,senderEmail:email,ownerUid:uid,ownerEmail:email,recordOrigin:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",trialData:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL",status:"Draft",signingMode,recipients,fields,participantUids,actionUids:Array.from(new Set(fields.map(field=>String(field && field.signerUid || "")).filter(Boolean))),updatedAt:now,...(existing?{}:{createdAt:now})};
+    const envelope = {...draft,envelopeReference:envelopeId,title:String(draft.title).trim(),documentId,senderUid:uid,senderEmail:email,ownerUid:uid,ownerEmail:email,...(officeAttribution?{ownerProfileId:officeAttribution.ownerProfileId,ownerAuthorityRole:officeAttribution.ownerAuthorityRole,ownerAuthorityCapacity:officeAttribution.ownerAuthorityCapacity,ownerAuthorityDelegationId:officeAttribution.ownerAuthorityDelegationId,ownerAuthoritySourceCollection:officeAttribution.ownerAuthoritySourceCollection,ownerAuthoritySourceRecordId:officeAttribution.ownerAuthoritySourceRecordId,ownerName:officeAttribution.ownerName,ownerTitle:officeAttribution.ownerTitle}:{}),recordOrigin:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",trialData:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL",status:"Draft",signingMode,recipients,fields,participantUids,actionUids:Array.from(new Set(fields.map(field=>String(field && field.signerUid || "")).filter(Boolean))),updatedAt:now,...(existing?{}:{createdAt:now})};
     delete envelope.id;
     step = "Commit envelope, source-document link and audit event atomically";
     const base = "projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents";
     const eventId = "signature-draft-" + Date.now() + "-" + crypto.randomUUID().slice(0,10);
-    const event = {envelopeId,event:"Owner Section Saved",details:{ownerUid:uid,ownerSignatureRequired:ownerSigningEnabled,assignedOwnerSignatureFieldIds:ownerSignatureFields.map(field=>String(field.fieldId||"")),fieldCount:fields.filter(field=>field && field.signerUid===uid).length,recipientCount:recipients.length,writePath:"authenticated-worker"},actorUid:uid,actorEmail:email,createdAt:now};
+    const event = {envelopeId,event:"Owner Section Saved",details:{ownerUid:uid,ownerProfileId:officeAttribution?.ownerProfileId||null,ownerAuthorityRole:officeAttribution?.ownerAuthorityRole||null,ownerAuthorityCapacity:officeAttribution?.ownerAuthorityCapacity||null,ownerSignatureRequired:ownerSigningEnabled,assignedOwnerSignatureFieldIds:ownerSignatureFields.map(field=>String(field.fieldId||"")),fieldCount:fields.filter(field=>field && field.signerUid===uid).length,recipientCount:recipients.length,writePath:"authenticated-worker"},actorUid:uid,actorEmail:email,createdAt:now};
     const docFields = {signatureEnvelopeId:signatureDraftFirestoreValue(envelopeId),signatureReference:signatureDraftFirestoreValue(envelopeId),signatureStatus:signatureDraftFirestoreValue("Draft"),signatureOwnerUid:signatureDraftFirestoreValue(uid),workflowOwnerSectionSaved:signatureDraftFirestoreValue(true),authorizationRequestId:signatureDraftFirestoreValue(draft.authorizationRequestId || null),authorizationReference:signatureDraftFirestoreValue(draft.authorizationReference || null),updatedAt:signatureDraftFirestoreValue(now)};
     const writes = [
       {update:{name:base+"/signatureEnvelopes/"+envelopeId,fields:signatureDraftFirestoreValue(envelope).mapValue.fields},updateMask:{fieldPaths:Object.keys(envelope)},currentDocument:{exists:Boolean(existing)}},
