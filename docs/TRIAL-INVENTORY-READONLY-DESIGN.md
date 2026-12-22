@@ -57,3 +57,7 @@ A folder may be SAFE-TO-DELETE only when every descendant is positively proven T
 ## Explicitly out of scope
 
 No deletion, move, rename, archive migration, folder creation, production login, production E2E, Firestore rules change, flag enablement, or live inventory read. This PR is a design proposal only.
+
+## Existing diagnostic route distinction
+
+The Gateway does have `GET /api/system/diagnostics` in `drive-gateway/src/index.js:1122`, implemented at lines 2146–2165. It requires a Firebase-authenticated Administrator profile. It reports worker/configuration diagnostics and a Firestore self-read; it does **not** resolve or return the configured Drive archive-root folder ID, parent ID, or depth. It is not a folder inventory route and should not be repurposed for this task because its response includes broad environment-binding metadata. The proposed trial inventory export remains a separate, flag-OFF, metadata-only route.
