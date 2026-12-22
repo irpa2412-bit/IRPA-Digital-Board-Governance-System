@@ -290,7 +290,7 @@ test("jar lift collision holds the item and never overwrites, renames, copies or
 test("profile document ID route reserves a permanent unique ID through the Gateway adapter",async()=>{
  let reservation=null;
  const h=harness({reserveProfileDocumentId:async(_env,value)=>{reservation=value;return {created:true,documentId:value.documentId};}});
- const result=await h.call("/api/profile-archive/document-id",{documentType:"INVOICE"});
+ const result=await h.call("/api/profile-archive/document-id",{documentType:"INVOICE",confidentialityLevel:"L2"});
  assert.equal(result.status,201);
  assert.match(result.data.documentId,/^IRPA-DOC-[A-F0-9]{32}$/);
  assert.equal(result.data.permanent,true);
