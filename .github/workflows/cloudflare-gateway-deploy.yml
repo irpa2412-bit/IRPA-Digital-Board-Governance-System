@@ -64,6 +64,7 @@ jobs:
           NODE
 
       - name: Refuse to re-enable a release already rolled back
+        id: preflight
         env:
           GIT_SHA: ${{ github.sha }}
         shell: bash
@@ -74,17 +75,41 @@ jobs:
           node <<'NODE'
           const fs = require("node:fs");
           const h = JSON.parse(fs.readFileSync("/tmp/release-preflight-health.json", "utf8"));
-          if (h.ok !== true || h.environment === "staging" || !h.commit) throw new Error("RELEASE_PREFLIGHT_HEALTH_INVALID");
-          if (h.commit === process.env.GIT_SHA && h.documentPathwayV2Enabled === false) {
-            throw new Error("RELEASE_ALREADY_ROLLED_BACK; refusing to re-enable V2 in another queued deployment.");
+          if (h.ok !== true || h.environment === "staging" || !h.commit) {
+            throw new Error("RELEASE_PREFLIGHT_HEALTH_INVALID");
           }
-          if (h.commit === process.env.GIT_SHA &&
-              (h.documentPathwayV2Enabled !== false || h.documentPathwayV2Mode !== "disabled" || h.documentPathwayV2CanaryCount !== 0)) {
+          const targetAlreadyLive = h.commit === process.env.GIT_SHA;
+          const disabledStateIsValid =
+            h.documentPathwayV2Enabled === false &&
+            h.documentPathwayV2Mode === "disabled" &&
+            h.documentPathwayV2CanaryCount === 0 &&
+            h.documentIssuanceModuleEnabled === true &&
+            h.documentGovernanceEnforced === false;
+          if (targetAlreadyLive && !disabledStateIsValid) {
             throw new Error("CURRENT_RELEASE_COMMIT_HAS_UNEXPECTED_DOCUMENT_PATHWAY_STATE");
           }
-          console.log(JSON.stringify({observed:{commit:h.commit,V2:h.documentPathwayV2Enabled,mode:h.documentPathwayV2Mode,canaryCount:h.documentPathwayV2CanaryCount},targetCommit:process.env.GIT_SHA,action:"proceed"}));
+          const alreadyDeployed = targetAlreadyLive && disabledStateIsValid;
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `already_deployed=${alreadyDeployed}\\n`);
+          if (alreadyDeployed) {
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+              "### Gateway deployment: verified no-op\\n" +
+              "- Exact target commit is already live.\\n" +
+              "- Document pathway V2 remains disabled; mode=disabled; canaryCount=0.\\n" +
+              "- No Worker deploy or rollback is required.\\n");
+          }
+          console.log(JSON.stringify({
+            observed: {
+              commit: h.commit,
+              V2: h.documentPathwayV2Enabled,
+              mode: h.documentPathwayV2Mode,
+              canaryCount: h.documentPathwayV2CanaryCount,
+              issuanceEnabled: h.documentIssuanceModuleEnabled,
+              governanceEnforced: h.documentGovernanceEnforced
+            },
+            targetCommit: process.env.GIT_SHA,
+            action: alreadyDeployed ? "skip-already-deployed" : "proceed"
+          }));
           NODE
-
       - name: Install locked Gateway dependencies
         run: npm ci
 
@@ -324,6 +349,8 @@ jobs:
           NODE
 
       - name: Deploy production Worker — authorized cutover
+        id: deploy
+        if: steps.preflight.outputs.already_deployed != 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -419,7 +446,7 @@ jobs:
           echo "$headers" | grep -i '^access-control-allow-headers:' | grep -qi 'authorization'
 
       - name: Rollback Gateway and frontend V2 if any production gate fails
-        if: failure()
+        if: failure() && steps.deploy.outcome == 'success'
         working-directory: drive-gateway
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
