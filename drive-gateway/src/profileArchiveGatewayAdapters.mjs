@@ -200,7 +200,7 @@ export function createProfileArchiveGatewayAdapters({
   if(filters.toDate)fieldFilters.push({field:{fieldPath:"documentDate"},op:"LESS_THAN_OR_EQUAL",value:{stringValue:filters.toDate}});
   if(filters.title){
    fieldFilters.push({field:{fieldPath:"title"},op:"GREATER_THAN_OR_EQUAL",value:{stringValue:filters.title}});
-   fieldFilters.push({field:{fieldPath:"title"},op:"LESS_THAN",value:{stringValue:filters.title+"\\uf8ff"}});
+   fieldFilters.push({field:{fieldPath:"title"},op:"LESS_THAN",value:{stringValue:filters.title+"\uf8ff"}});
   }
   const filter=fieldFilters.length===1?{fieldFilter:fieldFilters[0]}:{compositeFilter:{op:"AND",filters:fieldFilters.map(fieldFilter=>({fieldFilter}))}};
   const structuredQuery={
