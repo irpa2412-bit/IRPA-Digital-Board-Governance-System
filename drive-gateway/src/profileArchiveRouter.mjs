@@ -38,7 +38,8 @@ function cleanFilters(input = {}) {
     status,
     office: clean(input.office).slice(0, 80),
     environment,
-    confidentialityLevel: confidentiality
+    confidentialityLevel: confidentiality,
+    cursor: clean(input.cursor).slice(0, 512)
   };
 }
 
