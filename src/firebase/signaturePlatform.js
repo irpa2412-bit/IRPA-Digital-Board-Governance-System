@@ -296,7 +296,39 @@ export async function getSignatureEnvelopes(){
   const body=await fetchServerFilteredSignatureEnvelopes("/api/signature-workflow/list");
   return (Array.isArray(body.envelopes)?body.envelopes:[]).filter(matchesSignatureEnvironment).map(envelope=>({...envelope,fields:(envelope.fields||[]).map(field=>signatureFieldToPercent(field,{warn:(event,details)=>console.warn(event,details)}))})).sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
 }
-export async function getMySignedDocuments(){const u=user();const q=query(collection(db,"signatures"),where("signerUid","==",u.uid));const s=await getDocs(q);const rows=await Promise.all(s.docs.map(async x=>{const data=x.data();if(!matchesSignatureEnvironment(data))return null;if(data.signerArchiveUrl)return{id:x.id,...data};if(!data.envelopeId)return null;try{const envelopeSnap=await getDoc(doc(db,ENVELOPE_COLLECTION,data.envelopeId));if(!envelopeSnap.exists())return null;const envelope={id:envelopeSnap.id,...envelopeSnap.data()};const delivery=envelope.signerArchiveDeliveries?.[u.uid];if(!delivery?.webViewLink)return null;return{id:x.id,...data,signerArchiveUrl:delivery.webViewLink,signerArchiveFolderId:delivery.folderId||null,signerArchiveFolderLink:delivery.folderLink||null,myDocumentsPortal:delivery.myDocumentsPortal||"My Documents",myDocumentsPortalPath:delivery.myDocumentsPortalPath||null,signerArchiveFinalHash:delivery.finalHash||envelope.signerArchiveFinalHash||null,archivePending:false,archiveProtocol:delivery.archiveProtocol||"IRPA-SIGNER-COPY-V2",archiveState:"Final Completed Document"};}catch(error){console.warn("Unable to resolve completed signer archive delivery:",error);return null;}}));return rows.filter(x=>x&&x.copyRole!=="OfficeOwner"&&!x.personalCopyDeleted&&((x.status==="Signed")||(x.copyRole==="Owner"&&x.status==="Completed"))&&x.signerArchiveUrl).sort((a,b)=>{const at=a.signedAt?.seconds?Number(a.signedAt.seconds):Date.parse(a.signedAt||0);const bt=b.signedAt?.seconds?Number(b.signedAt.seconds):Date.parse(b.signedAt||0);return bt-at;});}
+export async function getMySignedDocuments(){
+  const u=user();
+  const sortDocuments=rows=>(rows||[]).filter(x=>x&&!x.personalCopyDeleted&&((x.status==="Signed")||(["Owner","OfficeOwner"].includes(x.copyRole)&&x.status==="Completed"))&&x.signerArchiveUrl).sort((a,b)=>{
+    const at=a.signedAt?.seconds?Number(a.signedAt.seconds):Date.parse(a.signedAt||0);
+    const bt=b.signedAt?.seconds?Number(b.signedAt.seconds):Date.parse(b.signedAt||0);
+    return bt-at;
+  });
+  const authorityHeaders=selectedAccessAuthorityHeader();
+  if(authorityHeaders["x-irpa-access-session"]&&auth.currentUser){
+    const token=await auth.currentUser.getIdToken();
+    const response=await fetch(`${GATEWAY_URL}/api/signature/my-documents`,{method:"GET",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json",...authorityHeaders},cache:"no-store"});
+    const body=await response.json().catch(()=>({}));
+    if(response.ok&&body?.ok===true)return sortDocuments((body.documents||[]).filter(matchesSignatureEnvironment));
+    if(body?.code!=="OFFICE_OWNERSHIP_DISABLED")throw new Error(body?.error||"The selected office profile could not authorize My Documents.");
+  }
+  const q=query(collection(db,"signatures"),where("signerUid","==",u.uid));
+  const snapshot=await getDocs(q);
+  const rows=await Promise.all(snapshot.docs.map(async x=>{
+    const data=x.data();
+    if(!matchesSignatureEnvironment(data))return null;
+    if(data.signerArchiveUrl)return{id:x.id,...data};
+    if(!data.envelopeId)return null;
+    try{
+      const envelopeSnap=await getDoc(doc(db,ENVELOPE_COLLECTION,data.envelopeId));
+      if(!envelopeSnap.exists())return null;
+      const envelope={id:envelopeSnap.id,...envelopeSnap.data()};
+      const delivery=envelope.signerArchiveDeliveries?.[u.uid];
+      if(!delivery?.webViewLink)return null;
+      return{id:x.id,...data,signerArchiveUrl:delivery.webViewLink,signerArchiveFolderId:delivery.folderId||null,signerArchiveFolderLink:delivery.folderLink||null,myDocumentsPortal:delivery.myDocumentsPortal||"My Documents",myDocumentsPortalPath:delivery.myDocumentsPortalPath||null,signerArchiveFinalHash:delivery.finalHash||envelope.signerArchiveFinalHash||null,archivePending:false,archiveProtocol:delivery.archiveProtocol||"IRPA-SIGNER-COPY-V2",archiveState:"Final Completed Document"};
+    }catch(error){console.warn("Unable to resolve completed signer archive delivery:",error);return null;}
+  }));
+  return sortDocuments(rows.filter(x=>x&&x.copyRole!=="OfficeOwner"));
+}
 async function mySignatureCopyRequest(path,recordId){
   user();
   if(!auth.currentUser)throw new Error("Authentication is required to manage My Documents copies.");
