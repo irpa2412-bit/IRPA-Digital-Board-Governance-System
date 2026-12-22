@@ -145,8 +145,11 @@ export function isAuthenticatedOwnerPortalSigner(envelope,signer,user){
 // session; account signers still require an exact UID match.
 export function canAuthenticatedSignerAccess(signer,user,envelope=null){
   if(signer?.identityType==="email-link"){
-    return isAuthenticatedOwnerPortalSigner(envelope,signer,user)||
-      signer.emailLinkSessionStatus==="active"||
+    // The Portal marker denotes the Firebase-authenticated document-owner
+    // hand-off, never a mailbox bearer/session. Do not let a Portal token
+    // inherit the ordinary invited-signer session exception.
+    if(signer.invitation==="Portal")return isAuthenticatedOwnerPortalSigner(envelope,signer,user);
+    return signer.emailLinkSessionStatus==="active"||
       signer.emailLinkSessionStatus==="used"||
       signer.emailLinkStatus==="opened"||
       (Array.isArray(signer.emailLinkSessions)&&signer.emailLinkSessions.some(session=>["active","used"].includes(session?.status)));
@@ -356,7 +359,7 @@ async function consumeEmailLinkRateLimit(ctx,key,maxAttempts,now){
 
 export async function previewEmailSigning(ctx,token){
   const loaded=await load(ctx,token),{env,signer}=loaded;
-  if(signer.identityType!=="email-link")throw new HttpError(401,genericEmailSigningFailure());
+  if(signer.identityType!=="email-link"||signer.invitation==="Portal")throw new HttpError(401,genericEmailSigningFailure());
   if(loaded.tokenKind==="session")return openSigning(ctx,token,null);
   active(ctx,env,signer);
   if(!await verifyChain(env.events))throw new HttpError(409,"Signing audit chain failed verification.");
@@ -375,7 +378,7 @@ export async function openEmailSigning(ctx,token,ip=""){
     await consumeEmailLinkRateLimit(ctx,"token:"+tokenHash,40,now);
     await consumeEmailLinkRateLimit(ctx,"ip:"+ipHash,20,now);
     const loaded=await load(ctx,token);
-    if(loaded.signer.identityType!=="email-link")throw new HttpError(401,genericEmailSigningFailure());
+    if(loaded.signer.identityType!=="email-link"||loaded.signer.invitation==="Portal")throw new HttpError(401,genericEmailSigningFailure());
     active(ctx,loaded.env,loaded.signer);
     if(loaded.tokenKind==="session"){const preview=await openSigning(ctx,token,null);return {...preview,sessionToken:token,sessionExpiresAt:null};}
     stage="SESSION_CREATE";
@@ -498,6 +501,7 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
   if(consent!==true)throw new HttpError(400,"Consent to sign electronically is required.");
   if(signatureConfirmed!==true&&Array.isArray(fieldApplications)&&fieldApplications.length>0)throw new HttpError(400,"A signature field cannot be applied without an explicit Confirm action.");
   const sig=signature?.type==="field-applications"&&Array.isArray(fieldApplications)&&fieldApplications.length?await validateSignatureInput({type:"drawn",value:fieldApplications[0]?.value}):await validateSignatureInput(signature),loaded=await load(ctx,token),e0=loaded.env,s0=loaded.signer;
+  if(s0.invitation==="Portal"&&!isAuthenticatedOwnerPortalSigner(e0,s0,user))throw new HttpError(403,"Sign in as the invited signer to continue.");
   if(isAuthenticatedOwnerPortalSigner(e0,s0,user)){
     // The first-position owner has already authenticated through Firebase and
     // is using the separate ownerSigningToken issued by the Gateway. This does
