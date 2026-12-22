@@ -5,6 +5,8 @@ import fs from "node:fs";
 const page=fs.readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
 const pad=fs.readFileSync(new URL("../src/components/SignatureFieldConfirmationPad.jsx",import.meta.url),"utf8");
 const signing=fs.readFileSync(new URL("../drive-gateway/src/signing.mjs",import.meta.url),"utf8");
+const app=fs.readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
+const gateway=fs.readFileSync(new URL("../drive-gateway/src/index.js",import.meta.url),"utf8");
 const auth=fs.readFileSync(new URL("../src/firebase/auth.js",import.meta.url),"utf8");
 
 test("email-link signer receives a short signing explanation and explicit profile declaration before opening the signing session",()=>{
@@ -46,4 +48,17 @@ test("declaring no profile continues the normal signing flow and profile owners 
   assert.match(signing,/authenticatedEmail!==invitedEmail/);
   assert.match(signing,/s\.profileUid=authenticatedUid/);
   assert.match(signing,/add\(signer\.profileUid\|\|signer\.uid,"signer-copy",signer\.id\)/);
+});
+
+test("every outstanding emailSignToken invitation is routed into the new experience without changing its token or signer assignment",()=>{
+  assert.match(app,/params\.get\("emailSignToken"\);if\(emailSigningToken\)return <EmailSigningReadOnlyPage token=\{emailSigningToken\}\/>/);
+  assert.match(page,/const activeToken=token/);
+  assert.match(page,/x-signing-token:activeToken/);
+  assert.match(page,/x-signing-token:token/);
+  assert.match(gateway,/pathname==="\/api\/sign\/email\/open"/);
+  assert.match(gateway,/pathname==="\/api\/sign\/email\/session"/);
+  assert.match(signing,/async function load\(ctx,t\)/);
+  assert.match(signing,/if\(e\.emailSigningModule==="v2"&&signer\.identityType==="email-link"\)/);
+  assert.match(signing,/const suppliedHash=await sha256Hex\(secret\),invitationMatch=safeEqual\(suppliedHash,String\(signer\.tokenHash\|\|""\)\)/);
+  assert.match(page,/setRecord\(\{title:metadata\.title\|\|"Controlled document".*fields,canSign:metadata\.canSign===true/);
 });
