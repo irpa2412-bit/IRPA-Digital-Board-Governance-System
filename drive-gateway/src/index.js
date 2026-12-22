@@ -2322,6 +2322,7 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + uid, adminToken);
     const activeAdmin = Boolean(adminProfile && adminProfile.fields && adminProfile.fields.active && adminProfile.fields.active.booleanValue === true && adminProfile.fields.role && adminProfile.fields.role.stringValue === "Administrator");
     const officeContext = officeDocumentAttributionEnabled(env) ? await resolveSignatureOfficeContext(request,env,claims,adminToken) : null;
+    const officeAttribution = officeContext ? resolveDocumentOfficeAttribution({enabled:true,authenticatedUid:uid,selectedAuthority:officeContext.session.authorityRole,authorityVerification:officeContext.verification,officeProfileId:officeContext.officeProfileId}) : null;
     let member = await getFirestoreDocument(env, "members/" + uid, adminToken);
     if (!member && email) member = (await getFirestoreDocumentsByEmail(env, "members", email, adminToken))[0] || null;
     let employee = await getFirestoreDocument(env, "employees/" + uid, adminToken);
@@ -2346,7 +2347,6 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     if (existing && String(existingData.ownerUid || existingData.senderUid || "") !== uid) return json({ok:false,step,error:"Only the original signing-draft owner may update this envelope."},403,corsHeaders(request));
     if (officeAttribution && existing && String(existingData.ownerProfileId||"")!==officeAttribution.ownerProfileId) return json({ok:false,step,error:"An existing draft cannot be re-attributed to a different office profile. Preserve it and create a new office-owned draft."},409,corsHeaders(request));
     let recipients = Array.isArray(draft.recipients) ? draft.recipients : [];
-    const officeAttribution = officeContext ? resolveDocumentOfficeAttribution({enabled:true,authenticatedUid:uid,selectedAuthority:officeContext.session.authorityRole,authorityVerification:officeContext.verification,officeProfileId:officeContext.officeProfileId}) : null;
     if(officeAttribution)recipients=recipients.map(recipient=>String(recipient?.uid||"")===uid?{...recipient,name:officeAttribution.ownerName,title:officeAttribution.ownerTitle,role:officeAttribution.ownerAuthorityRole}:recipient);
     const signingMode = String(draft.signingMode || "Sequential");
     const validationError = validateSignatureDraftRecipients(recipients,signingMode);
