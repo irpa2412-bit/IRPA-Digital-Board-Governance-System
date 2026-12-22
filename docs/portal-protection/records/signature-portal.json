@@ -641,44 +641,26 @@
     }
   ],
   "activeAmendment": {
-    "id": "SHARED-APP-SHELL-2026-11-27",
-    "createdAt": "2026-11-27T17:41:34.000Z",
+    "id": "SIGNATURE-GATEWAY-UI-EXIT-FIT-2026-12-22",
+    "createdAt": "2026-12-22T16:54:00Z",
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner-authorised shared application-shell support integration for authenticated organisational working relationships across all seven protected portals, with portal-specific workflows and authority controls unchanged. This Change Record also covers the Executive Director-authorized shared Documents Pathway component repair; portal-specific authority, data and workflow boundaries remain unchanged. Shared archive inbox extension for src/components/DocumentRetrievalAccessPoint.jsx; no authority, record or policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nProposed owner-controlled personal signing-portal deletion client helper scope addition: src/firebase/signaturePlatform.js. Signing tokens, sessions, invitations, signer authority, signatures, hashes, certificates and authoritative archives remain unchanged. Existing Signature Portal lock tests remain mandatory. This scope addition is pending explicit owner renewal approval.\nOwner-authorised co-owner scope for src/firebase/meetingAttendanceSigning.js: the authenticated daily-attendance owner is routed to GatewaySigningPortal via gatewayToken. External guest invitations and all signing semantics remain unchanged.",
+    "reason": "Owner instruction on 2026-12-22: preserve the current authenticated Gateway signing procedure while restoring the previous white signing presentation and explicit leave/close session procedure, and fit signature previews within their assigned field boxes. No signing authority, session validation or server-side signing lifecycle changes.",
     "files": [
-      "src/App.jsx",
-      "scripts/meeting-portal-fixture-isolation-guard.sh",
-      "scripts/portal-protection-smoke.mjs",
-      "src/components/OrganisationalRelationshipSupport.jsx",
-      "firestore.rules",
-      "src/pages/OrganisationalWorkingRelationships.jsx",
-      "src/governance/organisationalRelationships.js",
-      "src/pages/AuthorizationWorkflow.jsx",
-      "src/firebase/authorizationWorkflow.js",
-      "src/firebase/workflowLinks.js",
-      "src/components/SharedDocumentUpload.jsx",
-      "src/components/DocumentRetrievalAccessPoint.jsx",
-      "src/components/FinanceAccountingEngine.jsx",
-      "src/components/FinanceDonorControlCockpit.jsx",
-      "src/components/DonorFunderRelations.jsx",
-      "src/firebase/signaturePlatform.js",
-      "src/firebase/meetingAttendanceSigning.js"
+      "src/pages/GatewaySigningPortal.jsx",
+      "tests/signature-gateway-signing-pathway.test.mjs"
     ],
-    "expectedEffect": "The common authenticated shell exposes a collapsible working-relationship support workspace in every portal. It allows named supervisors and assignees to manage responsibilities and progress reports and supplies authenticated relationship context to Authorization & Approvals. It does not grant portal permissions, financial authority, signing authority, meeting-specific powers or change any portal's internal mandate. The shared Documents Pathway upload component is also covered; its disabled feature flag retains the legacy route fallback.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\nThe shared signaturePlatform client module adds an authenticated request helper for removing only an owner's personal Signature Portal item; authoritative documents, signing workflow and cryptographic evidence remain unchanged.\nThe shared meeting-attendance owner-first route hands authenticated owners to GatewaySigningPortal using gatewayToken, while external invited signers remain on emailSignToken.",
+    "expectedEffect": "The authenticated Gateway signing page uses a white presentation, exposes a visible Leave signing session control and a closed-session Close this tab action, clears the browser-stored Gateway token and signing URL parameters on exit, and renders confirmed signature previews within the assigned field box using contain sizing. The current Gateway authentication, explicit field confirmation, consent, signer assignment/order, submit flow and cryptographic evidence remain unchanged.",
     "prohibitedChanges": [
-      "Do not alter this portal's internal source, data model, business rules or role permissions.",
-      "Do not weaken authentication, signing, invitation, deletion, audit, retention or deployment controls.",
-      "Do not grant meeting-specific leadership, live-room admission, voting, quorum or Board-record authority through general portal navigation.",
-      "Do not modify another portal's internals or use this shared-file record as a substitute for its independent lock tests.",
-      "Do not modify any non-Finance collection rules, schema, or permissions.",
-      "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
-      "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
-      "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
-      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+      "Do not change Gateway token format, authentication, signer identity, assignment, signing order, session validation, consent or submission authorization.",
+      "Do not change the 100% per-page signature setting, PDF stamping, PDF construction, hashes, certificates, audit chain, archive or distribution semantics.",
+      "Do not mutate or revoke existing envelopes, signer records, invitations, signatures, completed PDFs or stored evidence.",
+      "Do not change Firestore rules, Worker routes, secrets, environment variables, SMTP settings, Worker bindings or production data.",
+      "Do not weaken required tests, portal-protection checks, branch protection, production canaries or rollback controls."
     ],
     "lockTests": [
+      "tests/signature-gateway-signing-pathway.test.mjs",
       "tests/signature-field-assignment-setup.test.mjs",
       "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
       "tests/signature-firestore-diagnostics.test.mjs"
@@ -774,6 +756,32 @@
         "tests/signature-workflow-policy.test.mjs",
         "tests/meeting-portal-protection.test.mjs"
       ]
+    },
+    {
+      "id": "SIGNATURE-GATEWAY-UI-EXIT-FIT-2026-12-22",
+      "createdAt": "2026-12-22T16:54:00Z",
+      "affectedPortals": [
+        "Signature Portal"
+      ],
+      "reason": "Owner instruction on 2026-12-22: preserve the current authenticated Gateway signing procedure while restoring the previous white signing presentation and explicit leave/close session procedure, and fit signature previews within their assigned field boxes. No signing authority, session validation or server-side signing lifecycle changes.",
+      "files": [
+        "src/pages/GatewaySigningPortal.jsx",
+        "tests/signature-gateway-signing-pathway.test.mjs"
+      ],
+      "expectedEffect": "The authenticated Gateway signing page uses a white presentation, exposes a visible Leave signing session control and a closed-session Close this tab action, clears the browser-stored Gateway token and signing URL parameters on exit, and renders confirmed signature previews within the assigned field box using contain sizing. The current Gateway authentication, explicit field confirmation, consent, signer assignment/order, submit flow and cryptographic evidence remain unchanged.",
+      "prohibitedChanges": [
+        "Do not change Gateway token format, authentication, signer identity, assignment, signing order, session validation, consent or submission authorization.",
+        "Do not change the 100% per-page signature setting, PDF stamping, PDF construction, hashes, certificates, audit chain, archive or distribution semantics.",
+        "Do not mutate or revoke existing envelopes, signer records, invitations, signatures, completed PDFs or stored evidence.",
+        "Do not change Firestore rules, Worker routes, secrets, environment variables, SMTP settings, Worker bindings or production data.",
+        "Do not weaken required tests, portal-protection checks, branch protection, production canaries or rollback controls."
+      ],
+      "lockTests": [
+        "tests/signature-gateway-signing-pathway.test.mjs",
+        "tests/signature-field-assignment-setup.test.mjs",
+        "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+        "tests/signature-firestore-diagnostics.test.mjs"
+      ]
     }
   ],
   "pendingRenewalProposal": {
@@ -787,5 +795,8 @@
     "purpose": "Owner-authored additive Change Record update to trigger the unchanged required CI after the renewal workflow's bot-authored commits.",
     "renewalCommand": "RENEW Signature Portal documents pathway rebuild, canary verification and rollout",
     "requiredChecksUnchanged": true
-  }
+  },
+  "lockTests": [
+    "tests/signature-gateway-signing-pathway.test.mjs"
+  ]
 }
