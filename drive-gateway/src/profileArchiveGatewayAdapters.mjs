@@ -127,7 +127,7 @@ export function createProfileArchiveGatewayAdapters({
    readableConfidentialityLevels:Array.isArray(selected.record.readableConfidentialityLevels)?selected.record.readableConfidentialityLevels:["L1"],
    designatedL3:selected.record.designatedL3===true,
    canReviewArchiveMigration:selected.record.canReviewArchiveMigration===true,
-   identityReads:2
+   identityReads:3 // one active-authority session read plus the two register lookups above.
   };
  }
  async function getArchiveRoot(env){
