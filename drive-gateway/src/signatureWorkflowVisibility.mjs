@@ -1,4 +1,4 @@
-import { officeDocumentReadAllowed } from "./documentOfficeAttribution.mjs";
+import { officeDocumentReadAllowed, resolveOfficeConfidentialityLevel } from "./documentOfficeAttribution.mjs";
 // @role-capability my-documents-signature-queues
 const uidOf = value => String(value || "").trim();
 const signedUidSet = envelope => {
@@ -32,8 +32,8 @@ export function filterSignatureEnvelopeForCaller(envelope, { authenticatedUid, a
   const participants = new Set([...(Array.isArray(envelope.participantUids) ? envelope.participantUids : []), ...(Array.isArray(envelope.actionUids) ? envelope.actionUids : []), ...recipients.map(r => r?.uid)].map(uidOf).filter(Boolean));
   const officeOwned=Boolean(uidOf(envelope.ownerProfileId));
   const activeProfile={profileId:uidOf(activeProfileId),active:activeProfileActive===true,readableConfidentialityLevels,designatedL3:designatedL3===true};
-  const confidentialityLevel=String(envelope.confidentialityLevel||envelope.documentClassification||envelope.classification||"L1").trim().toUpperCase();
-  const confidentialityAllowed=["L1","L2","L3"].includes(confidentialityLevel)&&
+  const confidentialityLevel=resolveOfficeConfidentialityLevel(envelope);
+  const confidentialityAllowed=Boolean(confidentialityLevel)&&
     (confidentialityLevel==="L1"||(Array.isArray(readableConfidentialityLevels)&&readableConfidentialityLevels.map(value=>String(value||"").toUpperCase()).includes(confidentialityLevel)))&&
     (confidentialityLevel!=="L3"||designatedL3===true);
   if(officeOwned&&officeDocumentReadAllowed(envelope,activeProfile))return {allowed:true,view:{...envelope},scope:"office"};
