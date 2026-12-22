@@ -4420,7 +4420,7 @@ async function findOrCreateFolder(env, accessToken, name, parentId = null, descr
     `name='${safeName}'`,
     "mimeType='application/vnd.google-apps.folder'",
     "trashed=false",
-    parentId ? `'${parentId}' in parents` : null
+    parentId ? `'${parentId}' in parents` : "'root' in parents"
   ].filter(Boolean).join(" and ");
   const listed = await driveFetch(env, accessToken, `/drive/v3/files?q=${encodeURIComponent(q)}&spaces=drive&pageSize=10&fields=files(id,name,parents)`);
   if (listed.files?.[0]?.id) return listed.files[0].id;
