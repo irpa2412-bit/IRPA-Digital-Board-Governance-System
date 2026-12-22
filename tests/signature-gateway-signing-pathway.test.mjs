@@ -90,6 +90,8 @@ const gatewayUi=read("src/pages/GatewaySigningPortal.jsx");
 
 test("Gateway signing provides the previous explicit leave-session and close-tab procedure",()=>{
   assert.match(gatewayUi,/function leaveSigningSession\(\)/);
+  assert.match(gatewayUi,/function closeSigningTab\(\)/);
+  assert.match(gatewayUi,/window\.location\.replace\("\/"\)/);
   assert.match(gatewayUi,/sessionStorage\.removeItem\("irpaGatewaySigningToken"\)/);
   assert.match(gatewayUi,/searchParams\.delete\("gatewayToken"\)/);
   assert.match(gatewayUi,/searchParams\.delete\("signingToken"\)/);
@@ -102,9 +104,9 @@ test("Gateway signing provides the previous explicit leave-session and close-tab
 
 test("Gateway signature previews are constrained to the assigned field box",()=>{
   assert.match(gatewayUi,/display:"flex",width:"100%",height:"100%",minWidth:0,minHeight:0/);
-  assert.match(gatewayUi,/overflow:"hidden"\}\}><SignatureImagePreview/);
-  const preview=read("src/components/SignatureImagePreview.jsx");
-  assert.match(preview,/maxWidth:"100%",maxHeight:"100%",objectFit:"contain"/);
+  assert.match(gatewayUi,/overflow:"hidden"\}\}><img data-testid=\{"placed-/);
+  assert.match(gatewayUi,/width:"100%",height:"100%",maxWidth:"100%",maxHeight:"100%",objectFit:"contain"/);
+  assert.doesNotMatch(gatewayUi,/SignatureImagePreview/);
 });
 
 test("Gateway signing presentation uses a white surface without changing signing controls",()=>{
@@ -114,8 +116,9 @@ test("Gateway signing presentation uses a white surface without changing signing
 });
 
 
-test("Gateway blocks submission until every assigned field is complete and sends Date values for server stamping",()=>{
-  assert.match(gatewayUi,/submittedValues\[field\.fieldId\]=new Date\(\)\.toISOString\(\)/);
+test("Gateway blocks submission until every assigned field is complete and restores the assigned Date picker",()=>{
+  assert.match(gatewayUi,/type="date" value=\{values\[field\.fieldId\]\|\|""\}/);
+  assert.doesNotMatch(gatewayUi,/submittedValues\[field\.fieldId\]=new Date\(\)\.toISOString\(\)/);
   assert.match(gatewayUi,/No submission without completion/);
   assert.match(gatewayUi,/Complete every field assigned to you/);
   assert.match(gatewayUi,/Complete and confirm every assigned/);
@@ -123,4 +126,6 @@ test("Gateway blocks submission until every assigned field is complete and sends
   assert.match(gatewayUi,/No submission without completion/);
   assert.match(gatewayUi,/Complete the required checkbox field before submission/);
   assert.match(gatewayUi,/fieldValues:submittedValues,fieldApplications:confirmed/);
+  assert.match(gatewaySigning,/signedFieldValues=\{\.\.\.checkedFieldValues\}/);
+  assert.doesNotMatch(gatewaySigning,/assignedToSigner&&field\.type==="Date"\)signedFieldValues/);
 });
