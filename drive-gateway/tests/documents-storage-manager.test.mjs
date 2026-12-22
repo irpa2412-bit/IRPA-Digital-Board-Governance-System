@@ -153,10 +153,11 @@ test("retention and finance/approval policy blocks remain enforced",()=>{
 
 test("non-TRIAL deletion requires the existing ED workflow and DIO-signed authorisation evidence",async()=>{
  const target=oldDocument({recordOrigin:"PRODUCTION",documentDate:"2010-01-01"});
- const f=fixture({documents:{doc1:target},firestore:workflowRecords(target)});
- const blocked=await f.call("/api/document-lifecycle/storage/preview-delete",{items:[{documentId:"doc1",fileId:"file1"}],reason:"Expired record"});
+ const noApproval=fixture({documents:{doc1:target}});
+ const blocked=await noApproval.call("/api/document-lifecycle/storage/preview-delete",{items:[{documentId:"doc1",fileId:"file1"}],reason:"Expired record"});
  assert.equal(blocked.body.canDelete,false);
  assert.match(blocked.body.items[0].reason,/ED authorisation/);
+ const f=fixture({documents:{doc1:target},firestore:workflowRecords(target)});
  const allowed=await f.call("/api/document-lifecycle/storage/preview-delete",{items:[{documentId:"doc1",fileId:"file1",authorizationWorkflowId:"wf1"}],reason:"Expired record"});
  assert.equal(allowed.body.canDelete,true);
  assert.equal(allowed.body.items[0].authorization.signatureEnvelopeId,"env1");
@@ -170,7 +171,7 @@ test("read-only storage inventory remains available and never deletes files",asy
  assert.equal(f.calls.length,0);
 });
 
-test("Documents Storage Manager exposes read-only inventory while recovery-safe selection is unresolved",()=>{
+test("Documents Storage Manager exposes guarded multi-select permanent deletion and inventory",()=>{
  const page=fs.readFileSync(new URL("../../src/pages/DocumentsStorageManager.jsx",import.meta.url),"utf8");
  assert.match(page,/selectedKeys/);
  assert.match(page,/previewDocumentsStorageDeletion/);

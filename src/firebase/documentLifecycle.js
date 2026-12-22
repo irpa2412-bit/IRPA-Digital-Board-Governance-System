@@ -15,7 +15,7 @@ function resolveRecordOrigin(value){
  if(explicit==="TRIAL"||explicit==="PRODUCTION")return explicit;
  try{return window.sessionStorage.getItem("irpaDataEnvironment")==="TRIAL"?"TRIAL":"PRODUCTION"}catch{return "PRODUCTION"}
 }
-async function post(path,payload={}){if(!auth.currentUser)throw new Error("Authentication is required.");const token=await getIdToken(auth.currentUser);let accessSession="";try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}const response=await fetch(getGatewayUrl()+path,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(accessSession?{"x-irpa-access-session":accessSession}:{})},body:JSON.stringify(payload)});const data=await response.json().catch(()=>({}));if(!response.ok||data.ok===false)throw new Error(data.error||"Document lifecycle gateway request failed.");return data;}
+async function post(path,payload={},options={}){if(!auth.currentUser)throw new Error("Authentication is required.");const token=await getIdToken(auth.currentUser);let accessSession="";try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}const response=await fetch(getGatewayUrl()+path,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(accessSession?{"x-irpa-access-session":accessSession}:{})},body:JSON.stringify(payload)});const data=await response.json().catch(()=>({}));if(!response.ok||(!options.allowPartial&&data.ok===false))throw new Error(data.error||"Document lifecycle gateway request failed.");return data;}
 function base64(bytes){let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));return btoa(binary);}
 export async function listLifecycleDocuments(){return post("/api/document-lifecycle/list",{});}
 export async function getLifecycleDocument(documentId){return post("/api/document-lifecycle/get",{documentId});}
@@ -101,5 +101,5 @@ export async function previewDocumentsStorageDeletion({items,reason,authorizatio
  return post("/api/document-lifecycle/storage/preview-delete",{items,reason,authorizationWorkflowId});
 }
 export async function deleteDocumentsStorageItems({items,reason,authorizationWorkflowId="",confirmation=""}={}){
- return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId,confirmation});
+ return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId,confirmation},{allowPartial:true});
 }
