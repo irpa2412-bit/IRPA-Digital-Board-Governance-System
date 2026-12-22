@@ -1,0 +1,285 @@
+const COLLECTION = "profileDriveFolders";
+const LOCK_COLLECTION = "profileDriveFolderLocks";
+const PAGE_SIZE = 20;
+const DRIVE_FOLDER_MIME = "application/vnd.google-apps.folder";
+const CLASSIFICATIONS = new Set(["L1","L2","L3"]);
+const STATUSES = new Set(["draft","authorised","signed","completed"]);
+const clean = value => String(value ?? "").trim();
+const upper = value => clean(value).toUpperCase();
+
+function fail(status, code, message) {
+  throw Object.assign(new Error(message), { status, code });
+}
+
+function opaqueProfileId(value, claims) {
+  const profileId = clean(value);
+  if (!/^[A-Za-z0-9_-]{16,96}$/.test(profileId)) {
+    fail(409, "ACCESS_PROFILE_ID_REQUIRED", "The active access profile has no stable opaque profile ID. No UID, email or display name will be used as a folder key.");
+  }
+  if (profileId === clean(claims?.user_id) || profileId.toLowerCase() === clean(claims?.email).toLowerCase()) {
+    fail(409, "ACCESS_PROFILE_ID_NOT_OPAQUE", "The active access profile ID must not be a UID or email.");
+  }
+  return profileId;
+}
+
+function cleanFilters(input = {}) {
+  const status = clean(input.status).toLowerCase();
+  const environment = upper(input.environment);
+  const confidentiality = upper(input.confidentialityLevel);
+  if (status && !STATUSES.has(status)) fail(400, "INVALID_STATUS_FILTER", "The document status filter is not supported.");
+  if (environment && !["TRIAL","ACTUAL"].includes(environment)) fail(400, "INVALID_ENVIRONMENT_FILTER", "Choose TRIAL or ACTUAL.");
+  if (confidentiality && !CLASSIFICATIONS.has(confidentiality)) fail(400, "INVALID_CLASSIFICATION_FILTER", "The confidentiality filter is not supported.");
+  return {
+    title: clean(input.title).slice(0, 120),
+    referenceNumber: clean(input.referenceNumber).slice(0, 80),
+    documentType: clean(input.documentType).slice(0, 64),
+    fromDate: clean(input.fromDate),
+    toDate: clean(input.toDate),
+    status,
+    office: clean(input.office).slice(0, 80),
+    environment,
+    confidentialityLevel: confidentiality
+  };
+}
+
+export function buildProfileFolderName(profileId) {
+  return "Profile-" + opaqueProfileId(profileId, {});
+}
+
+export function profileArchiveFlagEnabled(env) {
+  return env?.PROFILE_ARCHIVE_V2_ENABLED === "true";
+}
+
+export function classifyProfileArchiveMigrationItem(item, children = []) {
+  const type = clean(item?.type || item?.itemType).toLowerCase();
+  const trialEvidence = [
+    upper(item?.recordOrigin) === "TRIAL",
+    upper(item?.environment) === "TRIAL",
+    item?.trialData === true,
+    item?.isTrial === true,
+    item?.fixtureMarker === true,
+    item?.folderTrialMarker === true
+  ].some(Boolean);
+  const actualReference = item?.hasActualReference === true || item?.actualRecordReferences?.length > 0;
+  const signed = item?.signed === true || upper(item?.status) === "SIGNED" || item?.signedAt != null;
+  const authorised = item?.authorised === true || item?.authorized === true || ["AUTHORISED","AUTHORIZED"].includes(upper(item?.approvalStatus));
+  const archived = item?.archived === true || item?.archivedAt != null;
+  const held = item?.retentionHold === true || item?.donorHold === true || item?.legalHold === true;
+  const registerEntry = type === "register entry" || type === "register-entry" || item?.registerEntry === true;
+  const actual = upper(item?.recordOrigin) === "ACTUAL" || upper(item?.environment) === "ACTUAL" || item?.isTrial === false || item?.trialData === false;
+  const protectedReasons = [];
+  if (actual) protectedReasons.push("ACTUAL record or explicit ACTUAL marker");
+  if (signed) protectedReasons.push("signed");
+  if (authorised) protectedReasons.push("authorised");
+  if (archived) protectedReasons.push("archived");
+  if (actualReference) protectedReasons.push("referenced by an ACTUAL record");
+  if (held) protectedReasons.push("retention or donor hold");
+  if (protectedReasons.length) {
+    return { safetyClass:"PROTECTED", trialEvidence, reason:protectedReasons.join("; "), selectable:false, registerEntry };
+  }
+  if (registerEntry) {
+    return { safetyClass:"REVIEW", trialEvidence, reason:"Register entries are retained. Record a deletion note; never erase the audit/register entry.", selectable:false, registerEntry:true };
+  }
+  if (!trialEvidence) {
+    return { safetyClass:"REVIEW", trialEvidence:false, reason:"Positive TRIAL evidence is missing.", selectable:false, registerEntry:false };
+  }
+  if (type === "folder") {
+    const childResults = children.map(child => classifyProfileArchiveMigrationItem(child));
+    const allChildrenSafe = childResults.every(result => result.safetyClass === "SAFE-TO-DELETE");
+    if (!allChildrenSafe) {
+      return { safetyClass:"REVIEW", trialEvidence:true, reason:"Folder contains an item that is not proven SAFE-TO-DELETE.", selectable:false, registerEntry:false };
+    }
+  }
+  return { safetyClass:"SAFE-TO-DELETE", trialEvidence:true, reason:"Positive TRIAL evidence; no ACTUAL reference, signature, authorisation, archive or hold was found.", selectable:true, registerEntry:false };
+}
+
+export function buildProfileArchiveMigrationDryRun(items, { profileFolderIdByProfile = {} } = {}) {
+  return (Array.isArray(items) ? items : []).map(item => {
+    const classification = classifyProfileArchiveMigrationItem(item, item?.children || []);
+    const sourceDepth = Number(item?.folderDepth);
+    return {
+      id: clean(item?.id),
+      name: clean(item?.name),
+      driveLink: clean(item?.driveLink),
+      type: clean(item?.type || "other"),
+      currentFolderPath: clean(item?.currentFolderPath),
+      folderDepth: Number.isInteger(sourceDepth) ? sourceDepth : null,
+      targetProfileFolderId: clean(profileFolderIdByProfile[clean(item?.profileId)]),
+      createdDate: clean(item?.createdDate),
+      creatorOffice: clean(item?.creatorOffice),
+      trialEvidence: classification.trialEvidence,
+      linkedRecord: clean(item?.linkedRecord),
+      hasActualReference: item?.hasActualReference === true || (item?.actualRecordReferences?.length || 0) > 0,
+      signed: item?.signed === true,
+      authorised: item?.authorised === true || item?.authorized === true,
+      archived: item?.archived === true,
+      retentionHold: item?.retentionHold === true || item?.donorHold === true || item?.legalHold === true,
+      safetyClass: classification.safetyClass,
+      reason: classification.reason,
+      selectable: classification.selectable,
+      action: classification.registerEntry ? "RETAIN_REGISTER_ENTRY_AND_ADD_DELETION_NOTE" : "DRY_RUN_ONLY"
+    };
+  });
+}
+
+export function createProfileArchiveRouter(deps) {
+  const response = (request, body, status = 200) => deps.json(body, status, deps.corsHeaders(request));
+  async function identity(request, env) {
+    const claims = await deps.authenticateFirebaseRequest(request, env);
+    const uid = clean(claims?.user_id);
+    if (!uid) fail(401, "AUTH_REQUIRED", "Authentication is required.");
+    const sessionId = clean(request.headers.get("x-irpa-access-session"));
+    const session = await deps.readAccessAuthoritySession(env, uid, sessionId);
+    if (!session?.authorityRole) fail(403, "ACCESS_AUTHORITY_REQUIRED", "Select a verified access authority first.");
+    const resolved = await deps.resolveAccessProfile(env, claims, session);
+    if (!resolved || resolved.active !== true) fail(403, "ACCESS_PROFILE_INACTIVE", "An active access profile is required.");
+    const profileId = opaqueProfileId(resolved.profileId, claims);
+    const levels = Array.isArray(resolved.readableConfidentialityLevels)
+      ? resolved.readableConfidentialityLevels.map(upper).filter(level => CLASSIFICATIONS.has(level))
+      : ["L1"];
+    const designatedL3 = resolved.designatedL3 === true;
+    const allowed = levels.filter(level => level !== "L3" || designatedL3);
+    if (!allowed.includes("L1")) allowed.unshift("L1");
+    return { claims, uid, session, profileId, resolved, allowed, identityReads:Math.max(0, Number(resolved.identityReads) || 0) };
+  }
+  async function withLock(env, profileId, work) {
+    if (typeof deps.withProfileFolderLock !== "function") fail(503, "PROFILE_FOLDER_LOCK_UNAVAILABLE", "Profile folder provisioning lock is unavailable.");
+    return deps.withProfileFolderLock(env, profileId, work);
+  }
+  async function ensureProfileFolder(env, principal) {
+    return withLock(env, principal.profileId, async () => {
+      const mapping = await deps.getProfileFolderMapping(env, principal.profileId);
+      const rootId = clean(env.PROFILE_ARCHIVE_ROOT_ID);
+      if (!rootId) fail(503, "PROFILE_ARCHIVE_ROOT_UNCONFIGURED", "The profile archive root is not configured.");
+      if (mapping?.driveFolderId) {
+        let current = null;
+        try { current = await deps.getDriveFolderMetadata(env, mapping.driveFolderId); }
+        catch (error) { if (Number(error?.status) !== 404 && error?.code !== "NOT_FOUND") throw error; }
+        if (current && current.trashed === true) {
+          await deps.restoreDriveFolder(env, mapping.driveFolderId);
+          const restored = await deps.getDriveFolderMetadata(env, mapping.driveFolderId);
+          if (restored?.trashed === true || !Array.isArray(restored?.parents) || !restored.parents.includes(rootId)) fail(409, "PROFILE_FOLDER_RECOVERY_FAILED", "The mapped profile folder could not be safely restored.");
+          await deps.writeProfileArchiveAudit(env, principal, "PROFILE_FOLDER_RESTORED", { profileId:principal.profileId, driveFolderId:mapping.driveFolderId });
+          return { profileId:principal.profileId, driveFolderId:mapping.driveFolderId, restored:true, depth:1 };
+        }
+        if (current) {
+          if (current.mimeType !== DRIVE_FOLDER_MIME || current.trashed === true || !Array.isArray(current.parents) || !current.parents.includes(rootId)) {
+            fail(409, "PROFILE_FOLDER_PARENT_MISMATCH", "The mapped profile folder is not a direct child of the configured archive root.");
+          }
+          return { profileId:principal.profileId, driveFolderId:mapping.driveFolderId, restored:false, depth:1 };
+        }
+      }
+      const discovered = await deps.findProfileFolderByOpaqueProperty(env, rootId, principal.profileId);
+      let folder = discovered;
+      if (!folder) {
+        folder = await deps.createProfileDriveFolder(env, {
+          name:buildProfileFolderName(principal.profileId),
+          mimeType:DRIVE_FOLDER_MIME,
+          parents:[rootId],
+          appProperties:{ irpaProfileId:principal.profileId, irpaArchiveSchema:"profile-flat-v1" }
+        });
+      }
+      if (!folder?.id || !Array.isArray(folder.parents) || !folder.parents.includes(rootId) || folder.parents.length !== 1) {
+        fail(409, "PROFILE_FOLDER_NOT_FLAT", "The profile folder must be a direct child of the archive root and must not be nested.");
+      }
+      await deps.saveProfileFolderMapping(env, principal.profileId, {
+        profileId:principal.profileId,
+        driveFolderId:folder.id,
+        folderDepth:1,
+        schemaVersion:1,
+        updatedByGateway:true
+      });
+      await deps.writeProfileArchiveAudit(env, principal, mapping?.driveFolderId ? "PROFILE_FOLDER_RECREATED" : "PROFILE_FOLDER_CREATED", {
+        profileId:principal.profileId,
+        driveFolderId:folder.id,
+        previousDriveFolderId:mapping?.driveFolderId || null,
+        depth:1
+      });
+      return { profileId:principal.profileId, driveFolderId:folder.id, restored:false, depth:1 };
+    });
+  }
+  return async function profileArchiveRouter(request, env) {
+    const pathname = new URL(request.url).pathname;
+    if (!pathname.startsWith("/api/profile-archive/")) return null;
+    if (!profileArchiveFlagEnabled(env)) return response(request, { ok:false, error:"PROFILE_ARCHIVE_V2_DISABLED" }, 404);
+    try {
+      if (pathname === "/api/profile-archive/folder" && request.method === "POST") {
+        const principal = await identity(request, env);
+        const folder = await ensureProfileFolder(env, principal);
+        return response(request, { ok:true, folder }, 200);
+      }
+      if (pathname === "/api/profile-archive/search" && request.method === "POST") {
+        const principal = await identity(request, env);
+        const filters = cleanFilters(await request.json().catch(() => ({})));
+        const mapping = await deps.getProfileFolderMapping(env, principal.profileId);
+        if (!mapping?.driveFolderId) fail(404, "PROFILE_FOLDER_NOT_PROVISIONED", "This profile archive has not been provisioned.");
+        const cursor = clean(filters.cursor || "");
+        const query = await deps.queryProfileDocumentMetadata(env, {
+          profileId:principal.profileId,
+          driveFolderId:mapping.driveFolderId,
+          filters,
+          allowedConfidentialityLevels:principal.allowed,
+          pageSize:PAGE_SIZE + 1,
+          cursor
+        });
+        const rows = Array.isArray(query?.items) ? query.items : [];
+        const visible = rows.filter(item =>
+          clean(item?.profileId) === principal.profileId &&
+          clean(item?.driveFolderId) === mapping.driveFolderId &&
+          principal.allowed.includes(upper(item?.confidentialityLevel)) &&
+          (upper(item?.confidentialityLevel) !== "L3" || principal.resolved.designatedL3 === true)
+        );
+        const page = visible.slice(0, PAGE_SIZE).map(item => ({
+          id:clean(item.id),
+          title:clean(item.title),
+          referenceNumber:clean(item.referenceNumber),
+          documentType:clean(item.documentType),
+          date:clean(item.documentDate || item.date),
+          status:clean(item.status),
+          office:clean(item.office),
+          environment:upper(item.recordOrigin || item.environment),
+          confidentialityLevel:upper(item.confidentialityLevel),
+          recordLink:clean(item.recordLink)
+        }));
+        for (const item of page) {
+          if (["L2","L3"].includes(item.confidentialityLevel)) {
+            await deps.writeProfileDocumentReadAudit(env, principal, {
+              documentId:item.id,
+              confidentialityLevel:item.confidentialityLevel,
+              action:"PROFILE_DOCUMENT_METADATA_READ"
+            });
+          }
+        }
+        const metadataReads = Math.max(0, Number(query?.readCount) || rows.length);
+        const firestoreReads = principal.identityReads + 1 + metadataReads;
+        return response(request, {
+          ok:true,
+          results:page,
+          nextCursor:rows.length > PAGE_SIZE ? clean(query?.nextCursor || rows[PAGE_SIZE - 1]?.id) : null,
+          visibleResultsOnPage:page.length,
+          readMetrics:{identityReads:principal.identityReads,folderMappingReads:1,metadataReads,totalReads:firestoreReads}
+        }, 200);
+      }
+      if (pathname === "/api/profile-archive/migration/dry-run" && request.method === "POST") {
+        const principal = await identity(request, env);
+        if (principal.resolved.canReviewArchiveMigration !== true) fail(403, "MIGRATION_REVIEW_FORBIDDEN", "Archive migration review authority is required.");
+        const rows = await deps.listProfileArchiveMigrationMetadata(env, principal);
+        const mapping = await deps.getProfileFolderMapping(env, principal.profileId);
+        const plan = buildProfileArchiveMigrationDryRun(rows, {
+          profileFolderIdByProfile:{ [principal.profileId]:mapping?.driveFolderId || "" }
+        });
+        return response(request, {
+          ok:true,
+          dryRun:true,
+          mutationPerformed:false,
+          items:plan,
+          totals:Object.fromEntries(["SAFE-TO-DELETE","REVIEW","PROTECTED"].map(key => [key,plan.filter(item => item.safetyClass === key).length])),
+          message:"Dry-run metadata only. No file, folder, register or audit record was changed."
+        }, 200);
+      }
+      return response(request, { ok:false, error:"PROFILE_ARCHIVE_ROUTE_NOT_FOUND" }, 404);
+    } catch (error) {
+      return response(request, { ok:false, error:error?.message || "Profile archive operation failed.", code:error?.code || "PROFILE_ARCHIVE_ERROR" }, Number(error?.status) || 500);
+    }
+  };
+}
