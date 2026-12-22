@@ -23,7 +23,7 @@ function appointmentFixture() {
   };
 }
 
-test("the ED appointment, not either login identity, determines the shared owner profile", () => {
+test("the ED appointment, not either login identity, determines the shared owner profile", async () => {
   const appointment = appointmentFixture();
   const holderUid = actor();
   const bridgedAdministratorUid = actor();
