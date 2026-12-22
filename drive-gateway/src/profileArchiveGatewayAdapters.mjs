@@ -69,10 +69,10 @@ export function createProfileArchiveGatewayAdapters({
   });
   return {...(plain(result)||{}),_updateTime:result.updateTime||null};
  };
- const listDrivePage=async(env,token,folderId,pageToken=null)=>{
-  const q="'"+String(folderId).replace(/'/g,"\\'")+"' in parents";
+ const listDrivePage=async(env,token,folderId,pageToken=null,trashed=false)=>{
+  const q="'"+String(folderId).replace(/'/g,"\\'")+"' in parents and trashed="+String(trashed);
   const params=new URLSearchParams({
-   q,spaces:"drive",pageSize:"1000",supportsAllDrives:"true",includeItemsFromAllDrives:"true",
+   q,spaces:"drive",corpora:"allDrives",pageSize:"1000",supportsAllDrives:"true",includeItemsFromAllDrives:"true",
    fields:"nextPageToken,files(id,name,mimeType,parents,trashed,shared,createdTime,modifiedTime,webViewLink,description,appProperties,md5Checksum,size)"
   });
   if(pageToken)params.set("pageToken",pageToken);
@@ -80,15 +80,18 @@ export function createProfileArchiveGatewayAdapters({
  };
  const listAll=async(env,folderId)=>{
   const token=await getDriveToken(env),items=[];
-  let pageToken=null,pages=0;
-  do{
-   const page=await listDrivePage(env,token,folderId,pageToken);
-   items.push(...(page.files||[]));
-   pageToken=page.nextPageToken||null;
-   pages++;
-   if(pages>10000)throw Object.assign(new Error("Drive folder listing exceeded the pagination safety limit."),{status:503,code:"DRIVE_LISTING_PAGE_LIMIT"});
-  }while(pageToken);
-  return items;
+  let pages=0;
+  for(const trashed of [false,true]){
+   let pageToken=null;
+   do{
+    const page=await listDrivePage(env,token,folderId,pageToken,trashed);
+    items.push(...(page.files||[]));
+    pageToken=page.nextPageToken||null;
+    pages++;
+    if(pages>10000)throw Object.assign(new Error("Drive folder listing exceeded the pagination safety limit."),{status:503,code:"DRIVE_LISTING_PAGE_LIMIT"});
+   }while(pageToken);
+  }
+  return [...new Map(items.map(item=>[item.id,item])).values()];
  };
  const getFolder=async(env,id)=>{
   const token=await getDriveToken(env);
@@ -310,7 +313,7 @@ export function createProfileArchiveGatewayAdapters({
   listProfileJarBreakCandidates,
   listDriveFolderChildrenFullyPaged:async(env,folderId,options={})=>{
    const token=await getDriveToken(env);
-   const page=await listDrivePage(env,token,folderId,options.pageToken||null);
+   const page=await listDrivePage(env,token,folderId,options.pageToken||null,options.trashed===true);
    return {items:page.files||[],nextPageToken:page.nextPageToken||null,complete:true};
   },
   getDriveFolderProfileContext:async(env,folderId)=>{
