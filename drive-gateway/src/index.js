@@ -105,7 +105,7 @@ import { resolveActivatedIdentity, isFirestoreCapacityFailure } from "./identity
 import { canProvisionSignatureProfileFolder } from "./signatureProfileAuthorization.mjs";
 import { canReadSignatureAsset, canReadFirestoreSignatureAsset, canUploadSignedDocument } from "./signatureAssetAuthorization.mjs";
 import { filterSignatureEnvelopeForCaller } from "./signatureWorkflowVisibility.mjs";
-import { officeDocumentAttributionEnabled, resolveOfficeProfileId, resolveDocumentOfficeAttribution } from "./documentOfficeAttribution.mjs";
+import { officeDocumentAttributionEnabled, resolveOfficeProfileId, resolveDocumentOfficeAttribution, officeDocumentReadAllowed } from "./documentOfficeAttribution.mjs";
 
 import { InvitationRedemptionError, redeemInvitationToken, confirmInvitationPasswordSetup, getInvitationSessionState } from "./invitationRedemption.mjs";
 import { buildGoogleDriveAuthorizationParams } from "./googleDriveOAuth.mjs";
@@ -1115,6 +1115,7 @@ export default {
       if (pathname === "/api/signature-pathway/reconcile" && request.method === "POST") {
         return await reconcileSignatureDocumentIds(request, env);
       }
+      if (pathname === "/api/signature/my-documents" && request.method === "GET") return await getSignatureOfficeDocumentsRoute(request,env);
       if (pathname === "/api/signature-workflow/list" && request.method === "GET") return await getSignatureWorkflowListRoute(request, env);
       if (pathname === "/api/signature-workflow/view" && request.method === "GET") return await getSignatureWorkflowViewRoute(request, env);
       if (pathname === "/api/signature-workflow/add-signer-dry-run" && request.method === "POST") return await addSignerDryRunRoute(request, env);
@@ -2195,6 +2196,68 @@ async function systemDiagnosticsRoute(request, env) {
     base.ok = base.adminToken.created && base.firestoreRead.ok;
     return json(base,200,corsHeaders(request));
   } catch(error) { return json({...base,error:String(error?.message || error).slice(0,220)},Number(error?.status)||401,corsHeaders(request)); }
+}
+
+async function listFirestoreCollectionDocuments(env,collectionId,token){
+  const rows=[];
+  let pageToken="",pages=0;
+  do{
+    const url=new URL("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/"+collectionId);
+    url.searchParams.set("pageSize","1000");
+    if(pageToken)url.searchParams.set("pageToken",pageToken);
+    const response=await fetch(url.toString(),{headers:{Authorization:"Bearer "+token}});
+    if(!response.ok)throw Object.assign(new Error("Unable to retrieve the requested document register."),{status:503,code:"PROFILE_DOCUMENT_REGISTER_UNAVAILABLE"});
+    const payload=await response.json();
+    rows.push(...(payload.documents||[]));
+    pageToken=payload.nextPageToken||"";
+    pages+=1;
+    if(pages>500)throw Object.assign(new Error("The profile document register exceeded its pagination safety limit."),{status:503,code:"PROFILE_DOCUMENT_REGISTER_LIMIT"});
+  }while(pageToken);
+  return rows;
+}
+
+async function getSignatureOfficeDocumentsRoute(request,env){
+  const requestId=crypto.randomUUID();
+  try{
+    const claims=await authenticateFirebaseRequest(request,env);
+    const actorUid=String(claims.user_id||"").trim();
+    if(!actorUid)return json({ok:false,code:"TOKEN_INVALID",requestId},401,corsHeaders(request));
+    if(!officeDocumentAttributionEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",requestId},409,{...corsHeaders(request),"Cache-Control":"no-store"});
+    const token=await getFirestoreAdminAccessToken(env);
+    const officeContext=await resolveSignatureOfficeContext(request,env,claims,token);
+    const rows=await listFirestoreCollectionDocuments(env,"signatures",token);
+    const documents=[];
+    for(const row of rows){
+      const id=String(row.name||"").split("/").pop();
+      if(!id)continue;
+      const data={id,...(firestoreDocumentToPlain(row)||{})};
+      if(data.personalCopyDeleted===true||!data.signerArchiveUrl)continue;
+      const officeOwned=String(data.profileId||data.ownerProfileId||"")===officeContext.officeProfileId;
+      const personalSigner=String(data.signerUid||"")===actorUid&&data.copyRole!=="OfficeOwner";
+      if(!officeOwned&&!personalSigner)continue;
+      if(officeOwned&&!officeDocumentReadAllowed(data,{profileId:officeContext.officeProfileId,active:true,readableConfidentialityLevels:officeContext.readableConfidentialityLevels,designatedL3:officeContext.designatedL3}))continue;
+      if(personalSigner){
+        const level=String(data.confidentialityLevel||data.classification||"L1").trim().toUpperCase();
+        const levels=Array.isArray(officeContext.readableConfidentialityLevels)?officeContext.readableConfidentialityLevels.map(value=>String(value||"").toUpperCase()):["L1"];
+        if(!["L1","L2","L3"].includes(level)||(level!=="L1"&&!levels.includes(level))||(level==="L3"&&officeContext.designatedL3!==true))continue;
+      }
+      const {
+        ownerUid,senderUid,signerUid,signerEmail,signerId,actorUid:recordActorUid,
+        ...safe
+      }=data;
+      documents.push(safe);
+    }
+    documents.sort((a,b)=>{
+      const at=a.signedAt?.seconds?Number(a.signedAt.seconds)*1000:Date.parse(a.signedAt||0);
+      const bt=b.signedAt?.seconds?Number(b.signedAt.seconds)*1000:Date.parse(b.signedAt||0);
+      return bt-at;
+    });
+    return json({ok:true,requestId,profileId:officeContext.officeProfileId,documents},200,{...corsHeaders(request),"Cache-Control":"no-store"});
+  }catch(error){
+    const status=Number(error?.status)||503;
+    const code=String(error?.code||"PROFILE_LOOKUP_FAILED");
+    return json({ok:false,code,requestId},status,corsHeaders(request));
+  }
 }
 
 async function getSignatureWorkflowListRoute(request, env) {
