@@ -2,6 +2,7 @@ const crypto=require("node:crypto"),fs=require("node:fs");
 const {initializeApp,cert}=require("firebase-admin/app");
 const {getAuth}=require("firebase-admin/auth");
 const {getFirestore}=require("firebase-admin/firestore");
+const {adminProfileCleanupPlan}=require("./stamp-canary-cleanup.cjs");
 const {PDFDocument}=require("pdf-lib"),JSZip=require("jszip");
 const gateway=process.env.GATEWAY_URL.replace(/\/+$/,""),projectId="irpa-digital-board-governance";
 const edUid="zz-stamp-release-canary",edEmail="zz-stamp-release-canary@example.invalid";
@@ -10,7 +11,7 @@ const suffix=Date.now().toString(36),docIds=[],sha=b=>crypto.createHash("sha256"
 const serviceAccount=JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
 if(serviceAccount.project_id!==projectId)throw Error("SERVICE_ACCOUNT_PROJECT_MISMATCH");
 const app=initializeApp({credential:cert(serviceAccount),projectId}),auth=getAuth(app),db=getFirestore(app);
-let edToken="",edSessionId="",edCreated=false,nonEdCreated=false,memberCreated=false,edMemberCreated=false,adminBefore=null,adminExisted=false;
+let edToken="",edSessionId="",edCreated=false,nonEdCreated=false,memberCreated=false,edMemberCreated=false,adminBefore=null,adminExisted=false,adminSnapshotKnown=false;
 let healthBefore=null,workerBefore=null,primaryError=null;
 async function health(){const r=await fetch(gateway+"/health");if(!r.ok)throw Error("HEALTH_HTTP_"+r.status);const h=await r.json();if(h.ok!==true||h.environment==="staging"||!h.commit)throw Error("HEALTH_INVALID");return h;}
 async function worker(){const r=await fetch("https://api.cloudflare.com/client/v4/accounts/"+process.env.CLOUDFLARE_ACCOUNT_ID+"/workers/scripts/irpa-google-drive-gateway/deployments",{headers:{Authorization:"Bearer "+process.env.CLOUDFLARE_API_TOKEN}});const j=await r.json();const d=j.result?.deployments?.[0],v=d?.versions?.find(x=>Number(x.percentage)===100)?.version_id;if(!r.ok||!j.success||!d?.id||!v)throw Error("WORKER_VERSION_UNVERIFIED");return{version:v,id:d.id};}
