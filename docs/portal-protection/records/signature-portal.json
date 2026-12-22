@@ -439,6 +439,16 @@
       "command": "renew",
       "reason": "narrow shared client helper scope for owner-controlled personal signing-portal deletion; preserve all existing signing and archive invariants and Signature Portal lock tests.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-22T12:26:27.710Z",
+      "expiresAt": "2026-12-25T12:26:27.710Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Signature Portal Owner-authorised 72-hour renewal for PR #1524 shared responsive workspace-pane repair. Preserve the existing portal scope, owner records, lock tests, guard controls and prohibited-change boundaries; no authority, data, role, signing, approval or Firestore rules changes.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1524#issuecomment-7950763124",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour renewal for PR #1524 shared responsive workspace-pane repair. Preserve the existing portal scope, owner records, lock tests, guard controls and prohibited-change boundaries; no authority, data, role, signing, approval or Firestore rules changes.",
+      "prNumber": null
     }
   ],
   "repairWindow": {
