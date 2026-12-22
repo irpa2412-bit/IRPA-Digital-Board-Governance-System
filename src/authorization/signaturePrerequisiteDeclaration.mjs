@@ -31,7 +31,7 @@ export function validateSignaturePrerequisiteDeclaration(value) {
   const externalSignerEmail = clean(source.externalSignerEmail).toLowerCase();
   if (!externalSignerName || !externalSignerRole || !externalSignerEmail)
     fail("EXTERNAL_SIGNER_DETAILS_REQUIRED", "External signature requires the signer's name, role and email address.");
-  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(externalSignerEmail))
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(externalSignerEmail))
     fail("EXTERNAL_SIGNER_EMAIL_INVALID", "Enter a valid external signer email address.");
   return Object.freeze({ type, externalSignerName, externalSignerRole, externalSignerEmail });
 }
