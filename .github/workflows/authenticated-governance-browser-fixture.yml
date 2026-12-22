@@ -2,7 +2,7 @@ name: Authenticated Cross-Portal Browser Fixture
 
 on:
   push:
-    branches: [main, fix/ed-stamp-on-screen-diagnostics-20261210, migration/authorization-portal-clean-20261220, fix/document-issuer-initiator-review-before-issue-20261222]
+    branches: [main, fix/ed-stamp-on-screen-diagnostics-20261210, migration/authorization-portal-clean-20261220]
     paths:
       - "tests/browser/**"
       - ".github/workflows/authenticated-governance-browser-fixture.yml"
