@@ -524,7 +524,8 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
   active(ctx,e0,s0);
   if(!can(e0,s0))throw new HttpError(409,"It is not yet your turn to sign.");
   const checkedFieldValues=validateFieldValues(e0.fields,s0,fieldValues,sig,fieldApplications);
-  const declared={name:cleanText(declarations?.name||"",160),occupation:cleanText(declarations?.title||declarations?.occupation||"",160),capacity:cleanText(declarations?.capacity||"",160),title:cleanText(declarations?.title||declarations?.occupation||"",160)};
+  const profileDeclaration=["yes","no"].includes(String(declarations?.profileDeclaration||"").trim().toLowerCase())?String(declarations.profileDeclaration).trim().toLowerCase():"not-declared";
+  const declared={name:cleanText(declarations?.name||"",160),occupation:cleanText(declarations?.title||declarations?.occupation||"",160),capacity:cleanText(declarations?.capacity||"",160),title:cleanText(declarations?.title||declarations?.occupation||"",160),...(s0.identityType==="email-link"?{profileDeclaration}:{})};
   const roleAssignmentEvidence= (Array.isArray(s0.roleAssignments)&&s0.roleAssignments.length?s0.roleAssignments:[{role:"Signer",capacity:"",occupation:""}]).map((assignment,roleAssignmentIndex)=>{
     const assignedFields=(e0.fields||[]).filter(field=>field.signerId===s0.id&&Number(field.roleAssignmentIndex||0)===roleAssignmentIndex);
     return {roleAssignmentIndex,role:cleanText(assignment.role||"Signer",120),capacity:cleanText(assignment.capacity||"",160),occupation:cleanText(assignment.occupation||"",160),fieldIds:assignedFields.map(field=>field.fieldId),signatureFieldHashes:[]};
@@ -545,6 +546,12 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
     const at=ctx.now().toISOString();
     const signedFieldValues={...checkedFieldValues};
     const ownerPortalSigner=isAuthenticatedOwnerPortalSigner(cur,s,user);
+    if(s.identityType==="email-link"&&profileDeclaration==="yes"){
+      const authenticatedUid=String(user?.uid||"").trim(),authenticatedEmail=String(user?.email||"").trim().toLowerCase(),invitedEmail=String(s.email||"").trim().toLowerCase();
+      if(!authenticatedUid||!authenticatedEmail||authenticatedEmail!==invitedEmail)throw new HttpError(403,"Sign in to the exact invited profile account before receiving a Signature Profile copy.");
+      if(s.profileUid&&s.profileUid!==authenticatedUid)throw new HttpError(403,"The invited signer is linked to a different Signature Profile owner.");
+      s.profileUid=authenticatedUid;
+    }
     if(s.identityType==="email-link"&&cur.emailSigningModule==="v2"&&!ownerPortalSigner)Object.assign(s,markEmailSignerSigned(s,at));else s.status="Signed";
     s.signedAt=at;s.signatureType=sig.type;s.signatureValue=sig.value;s.fieldValues=signedFieldValues;
     if(s.identityType==="email-link"){
