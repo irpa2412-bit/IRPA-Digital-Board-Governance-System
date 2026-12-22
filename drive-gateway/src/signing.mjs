@@ -207,6 +207,12 @@ export function validateFieldValues(fields,signer,values,signature,fieldApplicat
     }else{
       value=String(value??"").trim();
       if(!value)throw new HttpError(400,"Complete the assigned "+f.type.toLowerCase()+" field.");
+      if(f.type==="Date"){
+        const dateOnly=/^\d{4}-\d{2}-\d{2}$/.test(value);
+        const dateTime=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(value);
+        const parsed=Date.parse(value);
+        if((!dateOnly&&!dateTime)||!Number.isFinite(parsed)||(dateOnly&&new Date(parsed).toISOString().slice(0,10)!==value))throw new HttpError(400,"Choose a valid date for the assigned date field.");
+      }
       if(value.length>2000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))throw new HttpError(400,"A signing field value is invalid.");
     }
     out[f.fieldId]=value;
@@ -518,7 +524,8 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
   active(ctx,e0,s0);
   if(!can(e0,s0))throw new HttpError(409,"It is not yet your turn to sign.");
   const checkedFieldValues=validateFieldValues(e0.fields,s0,fieldValues,sig,fieldApplications);
-  const declared={name:cleanText(declarations?.name||"",160),occupation:cleanText(declarations?.title||declarations?.occupation||"",160),capacity:cleanText(declarations?.capacity||"",160),title:cleanText(declarations?.title||declarations?.occupation||"",160)};
+  const profileDeclaration=["yes","no"].includes(String(declarations?.profileDeclaration||"").trim().toLowerCase())?String(declarations.profileDeclaration).trim().toLowerCase():"not-declared";
+  const declared={name:cleanText(declarations?.name||"",160),occupation:cleanText(declarations?.title||declarations?.occupation||"",160),capacity:cleanText(declarations?.capacity||"",160),title:cleanText(declarations?.title||declarations?.occupation||"",160),...(s0.identityType==="email-link"?{profileDeclaration}:{})};
   const roleAssignmentEvidence= (Array.isArray(s0.roleAssignments)&&s0.roleAssignments.length?s0.roleAssignments:[{role:"Signer",capacity:"",occupation:""}]).map((assignment,roleAssignmentIndex)=>{
     const assignedFields=(e0.fields||[]).filter(field=>field.signerId===s0.id&&Number(field.roleAssignmentIndex||0)===roleAssignmentIndex);
     return {roleAssignmentIndex,role:cleanText(assignment.role||"Signer",120),capacity:cleanText(assignment.capacity||"",160),occupation:cleanText(assignment.occupation||"",160),fieldIds:assignedFields.map(field=>field.fieldId),signatureFieldHashes:[]};
@@ -538,11 +545,13 @@ export async function sign(ctx,{token,signature,fieldValues,fieldApplications=[]
     if(!can(cur,s))throw new HttpError(409,"It is not yet your turn to sign.");
     const at=ctx.now().toISOString();
     const signedFieldValues={...checkedFieldValues};
-    for(const field of cur.fields||[]){
-      const assignedToSigner=field.signerId===s.id||(!field.signerId&&s.uid&&field.signerUid===s.uid);
-      if(assignedToSigner&&field.type==="Date")signedFieldValues[field.fieldId]=at;
-    }
     const ownerPortalSigner=isAuthenticatedOwnerPortalSigner(cur,s,user);
+    if(s.identityType==="email-link"&&profileDeclaration==="yes"){
+      const authenticatedUid=String(user?.uid||"").trim(),authenticatedEmail=String(user?.email||"").trim().toLowerCase(),invitedEmail=String(s.email||"").trim().toLowerCase();
+      if(!authenticatedUid||!authenticatedEmail||authenticatedEmail!==invitedEmail)throw new HttpError(403,"Sign in to the exact invited profile account before receiving a Signature Profile copy.");
+      if(s.profileUid&&s.profileUid!==authenticatedUid)throw new HttpError(403,"The invited signer is linked to a different Signature Profile owner.");
+      s.profileUid=authenticatedUid;
+    }
     if(s.identityType==="email-link"&&cur.emailSigningModule==="v2"&&!ownerPortalSigner)Object.assign(s,markEmailSignerSigned(s,at));else s.status="Signed";
     s.signedAt=at;s.signatureType=sig.type;s.signatureValue=sig.value;s.fieldValues=signedFieldValues;
     if(s.identityType==="email-link"){

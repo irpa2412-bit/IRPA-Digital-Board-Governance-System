@@ -85,3 +85,60 @@ test("Gateway-backed envelope, signature and audit writes are denied to browser 
   assert.match(firestoreRules,/resource\.data\.get\("gatewayEnvelopeId",null\)==null/);
   assert.match(firestoreRules,/!gatewaySignatureEnvelope\(request\.resource\.data\.get\("envelopeId",""\)\)/);
 });
+
+const gatewayUi=read("src/pages/GatewaySigningPortal.jsx");
+
+test("Gateway opening loads the authenticated envelope, saved profile and controlled PDF concurrently",()=>{
+  const start=gatewayUi.indexOf('useEffect(()=>{let cancelled=false;let objectUrl=""');
+  const end=gatewayUi.indexOf("function leaveSigningSession()",start);
+  assert.ok(start>=0&&end>start);
+  const opening=gatewayUi.slice(start,end);
+  assert.match(opening,/Promise\.all\(\[\s*fetchGatewaySigningResource\("\/api\/sign\/open",token\),\s*getMySignatureProfile\(\)\.catch\(\(\)=>null\),\s*fetchGatewaySigningResource\("\/api\/sign\/pdf",token,\{pdf:true\}\)/);
+  assert.match(opening,/if\(result\.status==="Completed"\)/);
+  assert.match(opening,/fetchGatewaySigningResource\("\/api\/sign\/status",token\)/);
+  assert.match(opening,/fetchGatewaySigningResource\("\/api\/sign\/evidence",token\)/);
+  assert.match(opening,/gatewayStatus\.status==="Completed"&&gatewayStatus\.externalReference/);
+  assert.doesNotMatch(opening,/const gatewayStatus=await fetchGatewaySigningResource\("\/api\/sign\/status",token\)/);
+});
+ 
+test("Gateway signing provides the previous explicit leave-session and close-tab procedure",()=>{
+  assert.match(gatewayUi,/function leaveSigningSession\(\)/);
+  assert.match(gatewayUi,/function closeSigningTab\(\)/);
+  assert.match(gatewayUi,/window\.location\.replace\("\/"\)/);
+  assert.match(gatewayUi,/sessionStorage\.removeItem\("irpaGatewaySigningToken"\)/);
+  assert.match(gatewayUi,/searchParams\.delete\("gatewayToken"\)/);
+  assert.match(gatewayUi,/searchParams\.delete\("signingToken"\)/);
+  assert.match(gatewayUi,/searchParams\.delete\("signEnvelope"\)/);
+  assert.match(gatewayUi,/emailSigningSession\|emailSignToken\|gatewaySigningToken/);
+  assert.match(gatewayUi,/setLeftSession\(true\)/);
+  assert.match(gatewayUi,/Leave signing session/);
+  assert.match(gatewayUi,/Close this tab/);
+});
+
+test("Gateway signature previews are constrained to the assigned field box",()=>{
+  assert.match(gatewayUi,/display:"flex",width:"100%",height:"100%",minWidth:0,minHeight:0/);
+  assert.match(gatewayUi,/overflow:"hidden"\}\}><img data-testid=\{"placed-/);
+  assert.match(gatewayUi,/width:"100%",height:"100%",maxWidth:"100%",maxHeight:"100%",objectFit:"contain"/);
+  assert.doesNotMatch(gatewayUi,/SignatureImagePreview/);
+});
+
+test("Gateway signing presentation uses a white surface without changing signing controls",()=>{
+  assert.match(gatewayUi,/background:"#fff",color:"#111827"/);
+  assert.match(gatewayUi,/onClick=\{signNow\}/);
+  assert.match(gatewayUi,/signatureConfirmed:true/);
+});
+
+
+test("Gateway blocks submission until every assigned field is complete and restores the assigned Date picker",()=>{
+  assert.match(gatewayUi,/type="date" value=\{values\[field\.fieldId\]\|\|""\}/);
+  assert.doesNotMatch(gatewayUi,/submittedValues\[field\.fieldId\]=new Date\(\)\.toISOString\(\)/);
+  assert.match(gatewayUi,/No submission without completion/);
+  assert.match(gatewayUi,/Complete every field assigned to you/);
+  assert.match(gatewayUi,/Complete and confirm every assigned/);
+  assert.match(gatewayUi,/Complete the assigned .* field before submission/);
+  assert.match(gatewayUi,/No submission without completion/);
+  assert.match(gatewayUi,/Complete the required checkbox field before submission/);
+  assert.match(gatewayUi,/fieldValues:submittedValues,fieldApplications:confirmed/);
+  assert.match(gatewaySigning,/signedFieldValues=\{\.\.\.checkedFieldValues\}/);
+  assert.doesNotMatch(gatewaySigning,/assignedToSigner&&field\.type==="Date"\)signedFieldValues/);
+});
