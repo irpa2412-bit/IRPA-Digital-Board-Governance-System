@@ -388,11 +388,6 @@
   box-sizing: border-box;
   overflow: hidden;
 }
-#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-title {
-  flex: 0 1 0;
-  width: 0;
-  max-width: 0;
-}
 #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-toggle {
   margin-left: auto;
 }
@@ -525,4 +520,13 @@
     margin-left: 0 !important;
     margin-right: 0 !important;
   }
+}
+
+
+/* The collapsed title is visually hidden; it must not reserve horizontal width
+   ahead of the real EXPAND control on narrow/tablet layouts. */
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-title {
+  flex: 0 1 0;
+  width: 0;
+  max-width: 0;
 }
