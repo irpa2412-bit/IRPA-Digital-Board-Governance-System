@@ -374,19 +374,26 @@ export function createProfileArchiveRouter(deps) {
         if (current && current.trashed === true) {
           await deps.restoreDriveFolder(env, mapping.driveFolderId);
           const restored = await deps.getDriveFolderMetadata(env, mapping.driveFolderId);
-          if (restored?.trashed === true || !Array.isArray(restored?.parents) || !restored.parents.includes(rootId)) fail(409, "PROFILE_FOLDER_RECOVERY_FAILED", "The mapped profile folder could not be safely restored.");
+          if (restored?.trashed === true || !Array.isArray(restored?.parents) || restored.parents.length !== 1 || restored.parents[0] !== rootId) fail(409, "PROFILE_FOLDER_RECOVERY_FAILED", "The mapped profile folder could not be safely restored.");
           await deps.writeProfileArchiveAudit(env, principal, "PROFILE_FOLDER_RESTORED", { profileId:principal.profileId, driveFolderId:mapping.driveFolderId });
-          const depth = Number(mapping.folderDepth || restored.depth || await deps.getDriveFolderDepth?.(env,mapping.driveFolderId) || 1); return { profileId:principal.profileId, driveFolderId:mapping.driveFolderId, bucketFolderId:mapping.driveFolderId, restored:true, depth, mayCreateJars:depth < 99 };
+          const absoluteDriveDepth = Number(await deps.getDriveFolderDepth?.(env,mapping.driveFolderId));
+          if (!Number.isInteger(absoluteDriveDepth) || absoluteDriveDepth < 1) fail(503,"PROFILE_FOLDER_DEPTH_UNVERIFIED","The restored profile folder depth could not be measured.");
+          const maxDepth = Number(env.DRIVE_MAX_FOLDER_DEPTH || 100);
+          return { profileId:principal.profileId, driveFolderId:mapping.driveFolderId, bucketFolderId:mapping.driveFolderId, restored:true, depth:absoluteDriveDepth, absoluteDriveDepth, depthFromArchiveRoot:1, mayCreateJars:absoluteDriveDepth < maxDepth };
         }
         if (current) {
-          if (current.mimeType !== DRIVE_FOLDER_MIME || current.trashed === true || !Array.isArray(current.parents) || !current.parents.includes(rootId)) {
+          if (current.mimeType !== DRIVE_FOLDER_MIME || current.trashed === true || !Array.isArray(current.parents) || current.parents.length !== 1 || current.parents[0] !== rootId) {
             fail(409, "PROFILE_FOLDER_PARENT_MISMATCH", "The mapped profile folder is not a direct child of the configured archive root.");
           }
-          const depth = Number(mapping.folderDepth || current.depth || await deps.getDriveFolderDepth?.(env,mapping.driveFolderId) || 1); return { profileId:principal.profileId, driveFolderId:mapping.driveFolderId, bucketFolderId:mapping.driveFolderId, restored:false, depth, mayCreateJars:depth < 99 };
+          const absoluteDriveDepth = Number(await deps.getDriveFolderDepth?.(env,mapping.driveFolderId));
+          if (!Number.isInteger(absoluteDriveDepth) || absoluteDriveDepth < 1) fail(503,"PROFILE_FOLDER_DEPTH_UNVERIFIED","The profile folder depth could not be measured.");
+          const maxDepth = Number(env.DRIVE_MAX_FOLDER_DEPTH || 100);
+          return { profileId:principal.profileId, driveFolderId:mapping.driveFolderId, bucketFolderId:mapping.driveFolderId, restored:false, depth:absoluteDriveDepth, absoluteDriveDepth, depthFromArchiveRoot:1, mayCreateJars:absoluteDriveDepth < maxDepth };
         }
       }
       const discovered = await deps.findProfileFolderByOpaqueProperty(env, rootId, principal.profileId);
       let folder = discovered;
+      let recoveredFromTrash = false;
       if (!folder) {
         folder = await deps.createProfileDriveFolder(env, {
           name:buildProfileFolderName(principal.profileId),
@@ -394,10 +401,17 @@ export function createProfileArchiveRouter(deps) {
           parents:[rootId],
           appProperties:{ irpaProfileId:principal.profileId, irpaArchiveSchema:"profile-bucket-v2" }
         });
+      } else if (folder.trashed === true) {
+        await deps.restoreDriveFolder(env,folder.id);
+        folder = await deps.getDriveFolderMetadata(env,folder.id);
+        recoveredFromTrash = true;
       }
-      if (!folder?.id || !Array.isArray(folder.parents) || !folder.parents.includes(rootId) || folder.parents.length !== 1) {
-        fail(409, "PROFILE_FOLDER_NOT_FLAT", "The profile folder must be a direct child of the archive root and must not be nested.");
+      if (!folder?.id || folder.trashed === true || !Array.isArray(folder.parents) || folder.parents.length !== 1 || folder.parents[0] !== rootId) {
+        fail(409, "PROFILE_FOLDER_NOT_FLAT", "The profile folder must be a non-trashed direct child of the archive root and must not be nested.");
       }
+      const absoluteDriveDepth = Number(await deps.getDriveFolderDepth?.(env,folder.id));
+      if (!Number.isInteger(absoluteDriveDepth) || absoluteDriveDepth < 1) fail(503,"PROFILE_FOLDER_DEPTH_UNVERIFIED","The profile folder depth could not be measured.");
+      const maxDepth = Number(env.DRIVE_MAX_FOLDER_DEPTH || 100);
       await deps.saveProfileFolderMapping(env, principal.profileId, {
         profileId:principal.profileId,
         driveFolderId:folder.id,
@@ -407,13 +421,14 @@ export function createProfileArchiveRouter(deps) {
         previousDriveFolderId:mapping?.driveFolderId || null,
         replacesMissingFolder:Boolean(mapping?.driveFolderId)
       });
-      await deps.writeProfileArchiveAudit(env, principal, mapping?.driveFolderId ? "PROFILE_FOLDER_RECREATED" : "PROFILE_FOLDER_CREATED", {
+      await deps.writeProfileArchiveAudit(env, principal, recoveredFromTrash ? "PROFILE_FOLDER_RESTORED" : mapping?.driveFolderId ? "PROFILE_FOLDER_RECREATED" : "PROFILE_FOLDER_CREATED", {
         profileId:principal.profileId,
         driveFolderId:folder.id,
         previousDriveFolderId:mapping?.driveFolderId || null,
-        depth:1
+        depthFromArchiveRoot:1,
+        absoluteDriveDepth
       });
-      return { profileId:principal.profileId, driveFolderId:folder.id, bucketFolderId:folder.id, restored:false, depth:1, mayCreateJars:true };
+      return { profileId:principal.profileId, driveFolderId:folder.id, bucketFolderId:folder.id, restored:recoveredFromTrash, depth:absoluteDriveDepth, absoluteDriveDepth, depthFromArchiveRoot:1, mayCreateJars:absoluteDriveDepth < maxDepth };
     });
   }
   return async function profileArchiveRouter(request, env) {
@@ -462,7 +477,7 @@ export function createProfileArchiveRouter(deps) {
         const bucketFolderId = folder.driveFolderId;
         const bucketDepth = Number(folder.depth);
         const maxDepth = Number(env.DRIVE_MAX_FOLDER_DEPTH || 100);
-        if (!Number.isInteger(bucketDepth) || bucketDepth + 1 > maxDepth) {
+        if (!Number.isInteger(bucketDepth) || folder.mayCreateJars !== true || bucketDepth + 1 > maxDepth) {
           fail(409,"PROFILE_BUCKET_TOO_DEEP_FOR_JAR","The profile bucket is too deep to create a jar within the configured maximum depth.");
         }
         if (typeof deps.createProfileJar !== "function" || typeof deps.findProfileJarByOpaqueProperty !== "function") {
