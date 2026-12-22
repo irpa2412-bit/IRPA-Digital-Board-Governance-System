@@ -104,30 +104,64 @@ export function createProfileArchiveGatewayAdapters({
   });
   return created;
  };
+ async function getOrCreateOpaqueAccessProfileId(env,sourceCollection,uid){
+  // The institutional register document key is an authentication lookup key, not
+  // an archive identity. Create a separate server-owned opaque mapping so a UID,
+  // email, name or authority-role ID can never become the Drive folder key.
+  const mappingId=sourceCollection+"_"+uid;
+  let mapping=await getRecord(env,"accessProfileIdentities",mappingId);
+  if(mapping){
+   if(mapping.sourceCollection!==sourceCollection||mapping.sourceUid!==uid||
+      !/^[A-Za-z0-9_-]{16,96}$/.test(clean(mapping.profileId))||
+      clean(mapping.profileId)===uid||
+      clean(mapping.profileId).toLowerCase()===clean(claimsEmailForMapping(env,mapping)).toLowerCase()){
+    throw Object.assign(new Error("The stored access-profile identity mapping is invalid."),{status:409,code:"ACCESS_PROFILE_MAPPING_INVALID"});
+   }
+   return mapping.profileId;
+  }
+  const profileId=crypto.randomUUID().replace(/-/g,"");
+  const value={sourceCollection,sourceUid:uid,profileId,createdAt:new Date().toISOString(),createdByGateway:true};
+  try{
+   await createRecord(env,"accessProfileIdentities",mappingId,value);
+   return profileId;
+  }catch(error){
+   if(error.code!=="ALREADY_EXISTS")throw error;
+   mapping=await getRecord(env,"accessProfileIdentities",mappingId);
+   if(!mapping||mapping.sourceCollection!==sourceCollection||mapping.sourceUid!==uid||
+      !/^[A-Za-z0-9_-]{16,96}$/.test(clean(mapping.profileId))||clean(mapping.profileId)===uid){
+    throw Object.assign(new Error("A concurrent access-profile identity mapping could not be verified."),{status:409,code:"ACCESS_PROFILE_MAPPING_CONFLICT"});
+   }
+   return mapping.profileId;
+  }
+ }
  async function resolveAccessProfile(env,claims,session){
-  const uid=clean(claims?.user_id);
+  const uid=clean(claims?.user_id||claims?.uid);
   if(!uid||!clean(session?.authorityRole))return null;
+  const token=await getAdminToken(env);
   const [rawMember,rawEmployee]=await Promise.all([
-   getDocument(env,"members/"+uid,await getAdminToken(env)),
-   getDocument(env,"employees/"+uid,await getAdminToken(env))
+   getDocument(env,"members/"+uid,token),
+   getDocument(env,"employees/"+uid,token)
   ]);
   const candidates=[
-   {source:"members",record:rawMember?documentToPlain(rawMember):null},
-   {source:"employees",record:rawEmployee?documentToPlain(rawEmployee):null}
-  ].filter(item=>item.record&&active(item.record)&&roleValues(item.record).includes(norm(session.authorityRole)));
-  const withProfileId=candidates.filter(item=>/^[A-Za-z0-9_-]{16,96}$/.test(clean(item.record.profileId))&&clean(item.record.profileId)!==uid&&clean(item.record.profileId).toLowerCase()!==clean(claims?.email).toLowerCase());
-  if(withProfileId.length!==1)return null;
-  const selected=withProfileId[0];
+   {source:"members",raw:rawMember,record:rawMember?documentToPlain(rawMember):null},
+   {source:"employees",raw:rawEmployee,record:rawEmployee?documentToPlain(rawEmployee):null}
+  ].filter(item=>item.record&&active(item.record)&&
+    (!clean(item.record.uid||item.record.firebaseAuthUid||item.record.authUid)||
+      clean(item.record.uid||item.record.firebaseAuthUid||item.record.authUid)===uid)&&
+    roleValues(item.record).includes(norm(session.authorityRole)));
+  if(candidates.length!==1)return null;
+  const selected=candidates[0];
+  const profileId=await getOrCreateOpaqueAccessProfileId(env,selected.source,uid);
   return {
-   profileId:clean(selected.record.profileId),
+   profileId,
    active:true,
    sourceCollection:selected.source,
-   recordId:String((selected.source==="members"?rawMember:rawEmployee)?.name||"").split("/").pop(),
+   recordId:String(selected.raw?.name||"").split("/").pop(),
    displayName:"", // UI display names are cosmetic and never participate in storage identity.
    readableConfidentialityLevels:Array.isArray(selected.record.readableConfidentialityLevels)?selected.record.readableConfidentialityLevels:["L1"],
    designatedL3:selected.record.designatedL3===true,
    canReviewArchiveMigration:selected.record.canReviewArchiveMigration===true,
-   identityReads:3 // one active-authority session read plus the two register lookups above.
+   identityReads:4 // authority session + member/employee register lookups + opaque mapping read.
   };
  }
  async function getArchiveRoot(env){
