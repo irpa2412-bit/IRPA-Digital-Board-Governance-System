@@ -105,7 +105,7 @@ import { resolveActivatedIdentity, isFirestoreCapacityFailure } from "./identity
 import { canProvisionSignatureProfileFolder } from "./signatureProfileAuthorization.mjs";
 import { canReadSignatureAsset, canReadFirestoreSignatureAsset, canUploadSignedDocument } from "./signatureAssetAuthorization.mjs";
 import { filterSignatureEnvelopeForCaller } from "./signatureWorkflowVisibility.mjs";
-import { officeDocumentAttributionEnabled, resolveOfficeProfileId, resolveDocumentOfficeAttribution, officeDocumentReadAllowed } from "./documentOfficeAttribution.mjs";
+import { officeDocumentAttributionEnabled, resolveOfficeProfileId, resolveDocumentOfficeAttribution, officeDocumentReadAllowed, officeDelegationScopeAllowsDocument } from "./documentOfficeAttribution.mjs";
 
 import { InvitationRedemptionError, redeemInvitationToken, confirmInvitationPasswordSetup, getInvitationSessionState } from "./invitationRedemption.mjs";
 import { buildGoogleDriveAuthorizationParams } from "./googleDriveOAuth.mjs";
@@ -2232,6 +2232,7 @@ async function getSignatureOfficeDocumentsRoute(request,env){
       if(!id)continue;
       const data={id,...(firestoreDocumentToPlain(row)||{})};
       if(data.personalCopyDeleted===true||!data.signerArchiveUrl)continue;
+      if(!officeDelegationScopeAllowsDocument(officeContext.verification,data))continue;
       const officeOwned=String(data.ownerProfileId||data.profileId||"")===officeContext.officeProfileId;
       const personalSigner=String(data.signerUid||"")===actorUid&&data.copyRole!=="OfficeOwner";
       if(!officeOwned&&!personalSigner)continue;
@@ -2316,6 +2317,7 @@ async function getSignatureWorkflowListRoute(request, env) {
     const envelopes = [];
     for (const [id,row] of unique) {
       const envelope = {id,...(firestoreDocumentToPlain(row)||{})};
+      if(officeContext&&!officeDelegationScopeAllowsDocument(officeContext.verification,envelope))continue;
       const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,authenticatedEmails,isAdmin,activeProfileId:officeContext?.officeProfileId||"",activeProfileActive:officeContext?.active===true,readableConfidentialityLevels:officeContext?.readableConfidentialityLevels||["L1"],designatedL3:officeContext?.designatedL3===true});
       if (filtered.allowed) envelopes.push(filtered.view);
     }
@@ -2340,6 +2342,7 @@ async function getSignatureWorkflowViewRoute(request, env) {
   const officeContext = officeDocumentAttributionEnabled(env) ? await resolveSignatureOfficeContext(request,env,claims,token) : null;
   const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + actorUid, token);
   const isAdmin = Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
+  if(officeContext&&!officeDelegationScopeAllowsDocument(officeContext.verification,envelope))return json({ok:false,error:"The active office delegation does not cover this document type."},404,corsHeaders(request));
   const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,isAdmin,activeProfileId:officeContext?.officeProfileId||"",activeProfileActive:officeContext?.active===true,readableConfidentialityLevels:officeContext?.readableConfidentialityLevels||["L1"],designatedL3:officeContext?.designatedL3===true});
   if (!filtered.allowed) return json({ok:false,error:"This signing envelope is not available to this account."},404,corsHeaders(request));
   return json({ok:true,envelope:filtered.view,visibilityScope:filtered.scope},200,{...corsHeaders(request),"Cache-Control":"no-store"});
@@ -2408,6 +2411,7 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     const source = await getFirestoreDocument(env, "documents/" + documentId, adminToken);
     if (!source || !source.fields) return json({ok:false,step,error:"The selected controlled document was not found."},404,corsHeaders(request));
     const sourceData = firestoreDocumentToPlain(source) || {};
+    if(officeContext&&!officeDelegationScopeAllowsDocument(officeContext.verification,sourceData))return json({ok:false,step,error:"The active office delegation does not cover this document type."},403,corsHeaders(request));
     const sourceOwnershipAllowed=officeAttribution?signatureDraftOwnershipAllowed(sourceData,uid,false,officeAttribution.ownerProfileId):signatureDraftOwnershipAllowed(sourceData,uid,activeAdmin);
     if (!sourceOwnershipAllowed) return json({ok:false,step,error:"The selected office profile does not own or have access to this source document."},403,corsHeaders(request));
     const existing = await getFirestoreDocument(env, "signatureEnvelopes/" + envelopeId, adminToken);
