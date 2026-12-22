@@ -80,6 +80,10 @@ jobs:
           else
             base_sha="${{ github.event.pull_request.base.sha || github.event.before }}"
             head_sha="${{ github.event.pull_request.head.sha || github.sha }}"
+            # Checkout is shallow; fetch the exact base commit before computing
+            # a merge-base diff. If that comparison cannot be made, fail closed
+            # and run the audit rather than incorrectly treating it as clean.
+            git fetch --no-tags --depth=1 origin "${base_sha}"
             if git diff --quiet "${base_sha}...${head_sha}" -- package.json package-lock.json; then
               echo "changed=false" >> "$GITHUB_OUTPUT"
             else
