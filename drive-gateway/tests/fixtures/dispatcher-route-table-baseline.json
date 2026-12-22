@@ -25,6 +25,7 @@
   "      if (pathname === \"/api/upload-controlled-document\" && request.method === \"POST\") {",
   "      if (pathname === \"/api/signature-pathway/reconcile\" && request.method === \"POST\") {",
   "      if (pathname === \"/api/signature-workflow/list\" && request.method === \"GET\") return await getSignatureWorkflowListRoute(request, env);",
+  "      if (pathname === \"/api/signature-workflow/delete-owner-copy\" && request.method === \"POST\") return await deleteOwnerPortalEnvelopeCopyRoute(request, env);",
   "      if (pathname === \"/api/signature-workflow/view\" && request.method === \"GET\") return await getSignatureWorkflowViewRoute(request, env);",
   "      if (pathname === \"/api/signature-workflow/add-signer-dry-run\" && request.method === \"POST\") return await addSignerDryRunRoute(request, env);",
   "      if (pathname === \"/api/signature-workflow/draft\" && request.method === \"POST\") return await saveSignatureWorkflowDraftRoute(request, env);",
