@@ -4,7 +4,8 @@ import "../styles/ProfileDocumentSearch.css";
 
 const EMPTY={title:"",referenceNumber:"",documentType:"",fromDate:"",toDate:"",status:"",office:"",environment:""};
 export default function ProfileDocumentSearch({enabled=PROFILE_ARCHIVE_V2_UI_ENABLED}){
- const [filters,setFilters]=useState(EMPTY),[results,setResults]=useState([]),[cursor,setCursor]=useState(null);\n const folderReadyRef=useRef(false);
+ const [filters,setFilters]=useState(EMPTY),[results,setResults]=useState([]),[cursor,setCursor]=useState(null);
+ const folderReadyRef=useRef(false);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[readMetrics,setReadMetrics]=useState(null);
  const effectiveFilters=useMemo(()=>({...filters}),[filters]);
  const load=useCallback(async(nextCursor="",append=false)=>{
