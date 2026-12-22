@@ -63,7 +63,7 @@
     "test:organizational-authorisation": "node --test tests/approval-portal-visibility.test.mjs tests/organizational-application-registry.test.mjs",
     "test:security-violation-baseline": "node --test tests/security-violation-baseline.test.mjs",
     "test:document-governance-authority": "node --test drive-gateway/tests/document-governance.test.mjs drive-gateway/tests/document-governance-routes.test.mjs drive-gateway/tests/document-lifecycle-router.test.mjs tests/irpa-document-types.test.mjs",
-    "test:system-forms-baseline": "node --test tests/form-execution-registry.test.mjs tests/initiator-form-review.test.mjs tests/organizational-application-registry.test.mjs tests/irpa-document-types.test.mjs tests/initiator-document-access.test.mjs tests/irpa-unified-document-form-standard.test.mjs drive-gateway/tests/staff-form-workflow-router.test.mjs drive-gateway/tests/staff-form-workflow-e2e.test.mjs"
+    "test:system-forms-baseline": "node --test tests/form-execution-registry.test.mjs tests/initiator-form-review.test.mjs tests/organizational-application-registry.test.mjs tests/irpa-document-types.test.mjs tests/initiator-document-access.test.mjs tests/irpa-unified-document-form-standard.test.mjs drive-gateway/tests/staff-form-workflow-router.test.mjs drive-gateway/tests/staff-form-workflow-e2e.test.mjs tests/system-forms-d49-contract.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
