@@ -81,9 +81,46 @@ function parseFailures(output, suite, code) {
 
 function runSuite(root, suite) {
   const started = Date.now();
-  const r = spawnSync("npm", ["--prefix", path.join(root, suite.dir), "run", suite.script, "--silent"], {
-    cwd: root, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 40 * 1024 * 1024, env: { ...process.env, CI: "true" }
-  });
+  const env = { ...process.env, CI: "true" };
+  const packageDir = path.join(root, suite.dir);
+  const npmRun = ["--prefix", packageDir, "run", suite.script, "--silent"];
+  let r;
+
+  // The staging bundle contract is meaningful only against a freshly built staging bundle.
+  if (suite.name === "check:staging-gateway-bundle") {
+    Object.assign(env, {
+      VITE_IRPA_ENVIRONMENT: "staging",
+      VITE_FIREBASE_PROJECT_ID: "irpa-dbg-staging-a73ec",
+      VITE_GOOGLE_DRIVE_GATEWAY_URL: "https://irpa-google-drive-gateway-staging.irpa-governance.workers.dev"
+    });
+    const build = spawnSync("npm", ["run", "build", "--silent"], {
+      cwd: root, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 40 * 1024 * 1024, env
+    });
+    if (build.status !== 0) {
+      const output = (build.stdout || "") + "\n" + (build.stderr || "");
+      const code = build.error ? (build.error.code === "ETIMEDOUT" ? 124 : 1) : (build.status ?? 1);
+      return { name: suite.name, kind: suite.kind, status: code, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), failures: parseFailures(output, suite, code), output: redact(output).slice(-12000) };
+    }
+  }
+
+  // Rules-unit tests must run inside an isolated Firestore emulator. Running each
+  // discovered package script directly makes all initializeTestEnvironment hooks fail
+  // before any authorization assertion is exercised.
+  const needsFirestore = ["test:finance-policy", "test:meeting-category", "test:security-rules"].includes(suite.name);
+  if (needsFirestore) {
+    const command = "npm --prefix " + JSON.stringify(packageDir) + " run " + suite.script + " --silent";
+    r = spawnSync("npx", [
+      "firebase", "emulators:exec", "--only", "firestore",
+      "--project", "demo-irpa-test", "--non-interactive", command
+    ], {
+      cwd: root, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 40 * 1024 * 1024,
+      env: { ...env, GCLOUD_PROJECT: "demo-irpa-test" }
+    });
+  } else {
+    r = spawnSync("npm", npmRun, {
+      cwd: root, encoding: "utf8", timeout: TIMEOUT, maxBuffer: 40 * 1024 * 1024, env
+    });
+  }
   const code = r.error ? (r.error.code === "ETIMEDOUT" ? 124 : 1) : (r.status ?? 1);
   const output = (r.stdout || "") + "\n" + (r.stderr || "");
   return { name: suite.name, kind: suite.kind, status: code, seconds: Number(((Date.now() - started) / 1000).toFixed(1)), failures: parseFailures(output, suite, code), output: redact(output).slice(-12000) };
