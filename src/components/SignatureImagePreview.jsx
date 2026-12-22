@@ -14,7 +14,7 @@ export default function SignatureImagePreview({src,alt="Signature",...props}){
       const width=Math.max(0,parent.clientWidth-(parseFloat(style.paddingLeft)||0)-(parseFloat(style.paddingRight)||0));
       const height=Math.max(0,parent.clientHeight-(parseFloat(style.paddingTop)||0)-(parseFloat(style.paddingBottom)||0));
       if(!width||!height)return;
-      try{setFit(fitSignatureImage(image.naturalWidth,image.naturalHeight,{x:0,y:0,width,height}));}
+      try{setFit(fitSignatureImage(image.naturalWidth,image.naturalHeight,{x:0,y:0,width,height},{allowUpscale:true,maxScale:3}));}
       catch{setFit(null);}
     };
     if(image.complete)measure();
