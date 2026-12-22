@@ -115,6 +115,13 @@ test("No submission without completion: missing assigned signature, initials, te
   assert.throws(()=>validateFieldValues(fields,signer,{"TEXT-1":"Done"},{type:"drawn",value:application.value},[application]),/Complete the assigned checkbox field/);
 });
 
+test("Gateway accepts an explicitly selected calendar date and rejects an invalid date",()=>{
+  const signer={id:"S1",uid:"signer-uid",roleAssignments:[{role:"Signer"}]};
+  const fields=validateEnvelopeFields([{fieldId:"DATE-1",type:"Date",signerId:"S1",required:true,page:1,x:0.1,y:0.1,width:0.3,height:0.08}],[signer]);
+  assert.deepEqual(validateFieldValues(fields,signer,{"DATE-1":"2026-12-22"},{type:"typed",value:"Signer"},[]),{"DATE-1":"2026-12-22"});
+  assert.throws(()=>validateFieldValues(fields,signer,{"DATE-1":"2026-02-31"},{type:"typed",value:"Signer"},[]),/Choose a valid date/);
+});
+
 
 test("Gateway finalisation passes every completed signer field to the all-fields PDF renderer",async()=>{
   const signing=await readFile(new URL("../src/signing.mjs",import.meta.url),"utf8");
