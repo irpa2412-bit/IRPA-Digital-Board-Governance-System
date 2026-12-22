@@ -134,7 +134,7 @@ export function createGatewaySigningAuthorityVerifier({
     const uniqueRecords=[...new Map(records.map(record=>[record.sourceCollection+":"+record.id,record])).values()];
     const candidates=record=>gatewayAuthorityCandidates(record);
     const active=record=>isCurrentSigningAuthorityRecord(record,uid);
-    const match=uniqueRecords.find(record=>active(record)&&currentAppointmentMatches(record));
+    const match=delegationContext?.officeRecord||uniqueRecords.find(record=>active(record)&&currentAppointmentMatches(record));
     if(!match){
       const inactive=uniqueRecords.find(record=>!active(record));
       const activeRecord=uniqueRecords.find(record=>active(record));
