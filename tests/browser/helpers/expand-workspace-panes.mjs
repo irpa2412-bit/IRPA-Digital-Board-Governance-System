@@ -130,43 +130,11 @@ export async function expandAllWorkspacePanes(page) {
       `#${state.targetId} > .irpa-workspace-pane-collapse-bar > [data-irpa-pane-collapse-toggle]`
     );
     await expect(toggle, "the next outermost pane must expose its real EXPAND control").toBeVisible();
-    // Bring the real control into view through nested clipping containers first,
-    // then verify that at least one visible point is not covered by fixed app chrome.
-    // This preserves a genuine user-like click; it does not force-click or bypass overlays.
+    // Use Playwright's container-aware scroll algorithm for the visible pane
+    // control; it scrolls nested app containers without force-clicking or
+    // bypassing fixed navigation/sign-out overlays.
+    await toggle.scrollIntoViewIfNeeded();
     const safeClickPoint = await toggle.evaluate((element) => {
-      const scrollableAncestors = [];
-      let ancestor = element.parentElement;
-      while (ancestor) {
-        const style = window.getComputedStyle(ancestor);
-        if (/(auto|scroll|overlay|hidden)/.test(style.overflowY)
-          && ancestor.scrollHeight > ancestor.clientHeight + 1) {
-          scrollableAncestors.push(ancestor);
-        }
-        ancestor = ancestor.parentElement;
-      }
-
-      // Start with native scrolling, then correct each nested clipping container
-      // from the closest ancestor outward. Repeating the pass handles nested panes.
-      element.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-      for (let pass = 0; pass < 3; pass += 1) {
-        for (const container of scrollableAncestors) {
-          const targetRect = element.getBoundingClientRect();
-          const containerRect = container.getBoundingClientRect();
-          const top = containerRect.top + container.clientTop + 6;
-          const bottom = containerRect.top + container.clientTop + container.clientHeight - 6;
-          if (targetRect.top < top) {
-            container.scrollTop -= top - targetRect.top;
-          } else if (targetRect.bottom > bottom) {
-            container.scrollTop += targetRect.bottom - bottom;
-          }
-        }
-        const targetRect = element.getBoundingClientRect();
-        if (targetRect.top < 8) window.scrollBy(0, targetRect.top - 8);
-        else if (targetRect.bottom > window.innerHeight - 8) {
-          window.scrollBy(0, targetRect.bottom - window.innerHeight + 8);
-        }
-      }
-
       const rect = element.getBoundingClientRect();
       const candidates = [
         [0.5, 0.5], [0.5, 0.25], [0.5, 0.75],
@@ -185,11 +153,13 @@ export async function expandAllWorkspacePanes(page) {
       return null;
     });
     if (!safeClickPoint) {
-      throw new Error("EXPAND control has no unobstructed pointer target after nested scrolling; fixed app chrome must not be bypassed.");
+      throw new Error("EXPAND control has no unobstructed pointer target after container-aware scrolling; fixed app chrome must not be bypassed.");
     }
     await expect(toggle, "the pane's real EXPAND control must be inside the viewport").toBeInViewport();
     await toggle.click({ position: safeClickPoint });
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(toggle).toHaveCSS("background-color", "rgb(21, 91, 59)");
+    await expect(toggle).toHaveCSS("color", "rgb(255, 255, 255)");
     expanded += 1;
     idlePasses = 0;
   }
