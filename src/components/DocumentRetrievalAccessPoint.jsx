@@ -21,7 +21,6 @@ export default function DocumentRetrievalAccessPoint(){
   useEffect(()=>{const handlePortalBranch=e=>{if(e?.detail?.portal==="Documents"&&e?.detail?.branch==="RETRIEVAL"){setOpen(true);if(environment)refresh();}};window.addEventListener("irpa:portal-branch",handlePortalBranch);return()=>window.removeEventListener("irpa:portal-branch",handlePortalBranch)},[environment]);
   const [confirmActual,setConfirmActual]=useState(false);
   const [documents,setDocuments]=useState([]);
-  const [page,setPage]=useState(1);
   const [preview,setPreview]=useState(null);
   const [search,setSearch]=useState("");
   const [busy,setBusy]=useState(false);
@@ -86,9 +85,6 @@ export default function DocumentRetrievalAccessPoint(){
       return true;
     }).sort((a,b)=>String(b.updatedAt||b.uploadedAt||"").localeCompare(String(a.updatedAt||a.uploadedAt||"")));
   },[documents,search]);
-  const pageSize=10,pageCount=Math.max(1,Math.ceil(visible.length/pageSize));
-  const pageRows=visible.slice((page-1)*pageSize,page*pageSize);
-  useEffect(()=>setPage(1),[search]);
   useEffect(()=>()=>{if(preview?.url)URL.revokeObjectURL(preview.url)},[preview?.url]);
 
   return <section className="document-retrieval-access-point" aria-label="Controlled document archive retrieval" style={{marginBottom:14}}>
@@ -130,11 +126,11 @@ export default function DocumentRetrievalAccessPoint(){
       {error&&<div className="error-message action-feedback" role="alert" style={{marginBottom:10}}>{error}</div>}
       {environment&&<div>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,flexWrap:"wrap",marginBottom:10}}>
-          <strong>{visible.length} authorized archive record{visible.length===1?"":"s"} · page {page} of {pageCount}</strong>
+          <strong>{visible.length} authorized documents · all lifecycle stages and gates</strong>
           <button type="button" className="secondary-button" onClick={refresh} disabled={busy}>{busy?"Working…":"Refresh Archives"}</button>
         </div>
         {visible.length===0?<div className="auth-message">No records match this selection, or no documents are visible to this profile under the current authority policy.</div>:<div style={{display:"grid",gap:10}}>
-          {pageRows.map(item=><article key={item.documentId} className="panel" style={{margin:0,minWidth:0,border:"1px solid var(--border-color, rgba(148,163,184,.35))"}}>
+          {visible.map(item=><article key={item.documentId} className="panel" style={{margin:0,minWidth:0,border:"1px solid var(--border-color, rgba(148,163,184,.35))"}}>
             <strong style={{display:"block",overflowWrap:"anywhere"}}>{item.title||item.fileName||"Untitled document"} {String(item.recordOrigin||"").toUpperCase()==="TRIAL"&&<span aria-label="Trial record" style={{display:"inline-block",marginLeft:6,padding:"2px 6px",border:"1px solid currentColor",borderRadius:4,fontSize:11,fontWeight:700}}>TRIAL</span>}</strong>
             <p style={{margin:"6px 0",overflowWrap:"anywhere"}}>{item.reference||item.documentId}</p>
             <dl style={{display:"grid",gridTemplateColumns:"max-content minmax(0,1fr)",gap:"4px 9px",fontSize:13,margin:"8px 0 12px"}}>
@@ -147,7 +143,6 @@ export default function DocumentRetrievalAccessPoint(){
             <button type="button" onClick={()=>retrieve(item)} disabled={busy||!item.fileId||!item.documentId}>{busy?"Retrieving…":"Review / Retrieve Document"}</button>
           </article>)}
         </div>}
-        {visible.length>pageSize&&<div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:10,marginTop:12}}><button type="button" className="secondary-button" disabled={page<=1} onClick={()=>setPage(value=>Math.max(1,value-1))}>Previous</button><span>Page {page} / {pageCount}</span><button type="button" className="secondary-button" disabled={page>=pageCount} onClick={()=>setPage(value=>Math.min(pageCount,value+1))}>Next</button></div>}
       </div>}
       {preview&&<div role="dialog" aria-modal="true" aria-label={"Review "+preview.title} className="panel" style={{marginTop:12}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:12}}><strong>{preview.title}</strong><button type="button" className="secondary-button" onClick={()=>setPreview(old=>{if(old?.url)URL.revokeObjectURL(old.url);return null;})}>Close preview</button></div><iframe title={preview.title} src={preview.url} style={{width:"100%",height:"min(72vh,760px)",minHeight:420,border:"1px solid var(--border-color, #64748b)",borderRadius:8,marginTop:10}}/></div>}
     </div>}
