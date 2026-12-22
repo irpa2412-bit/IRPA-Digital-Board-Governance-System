@@ -5,7 +5,10 @@ const active = value => ["active","activated"].includes(String(value || "").trim
 // every request from these records; no authorization result is cached.
 const IDENTITY_PROFILE_CACHE_TTL_MS = 15_000;
 const IDENTITY_PROFILE_CACHE_MAX_ENTRIES = 512;
-const IDENTITY_PROFILE_RETRY_DELAYS_MS = Object.freeze([100, 250]);
+const IDENTITY_PROFILE_RETRY_MAX_ATTEMPTS = 3;
+const IDENTITY_PROFILE_RETRY_BASE_DELAY_MS = 100;
+const IDENTITY_PROFILE_RETRY_MAX_DELAY_MS = 250;
+const IDENTITY_PROFILE_RETRY_MAX_TOTAL_WAIT_MS = 500;
 const defaultSleep = delay => new Promise(resolve => setTimeout(resolve, delay));
 const identityProfileCache = new Map();
 
@@ -23,6 +26,28 @@ export function isFirestoreCapacityFailure(error) {
     current = current.cause;
   }
   return false;
+}
+
+export function isHardFirestoreQuotaFailure(error) {
+  let current = error;
+  for (let depth = 0; current && depth < 6; depth += 1) {
+    const detail = [current.code, current.message, current.details].filter(Boolean).join(" ");
+    if (/quota\\s+(?:exceeded|exhausted|limit)|daily\\s+quota|per[- ]day\\s+quota|billing\\s+quota/i.test(detail)) return true;
+    current = current.cause;
+  }
+  return false;
+}
+
+function redactedIdentityError(error) {
+  const message = String(error?.message || "Firestore identity lookup failed.")
+    .replace(/(Bearer\\s+)[^\\s,;]+/gi, "$1[REDACTED]")
+    .replace(/\\bAIza[0-9A-Za-z_-]{20,}\\b/g, "[REDACTED_API_KEY]")
+    .replace(/((?:access|refresh|id)_token|api[_-]?key|client_secret)(["'=:\\s]+)[^\\s,;]+/gi, "$1$2[REDACTED]");
+  const safe = new Error(message);
+  for (const key of ["status", "statusCode", "code"]) {
+    if (error?.[key] !== undefined) safe[key] = error[key];
+  }
+  return safe;
 }
 
 export function isActivePersonalSignatureProfile(profile) {
@@ -43,7 +68,8 @@ export async function resolveActivatedIdentity({
   getFirestoreDocument,
   getInstitutionalProfileForUser,
   getFirestoreDocumentsByEmail,
-  sleep = defaultSleep
+  sleep = defaultSleep,
+  random = Math.random
 }) {
   const uid = String(claims?.user_id || claims?.uid || "").trim();
   if (!uid) throw Object.assign(new Error("Authenticated user UID is required."), { status: 401, code: "TOKEN_INVALID" });
@@ -61,12 +87,25 @@ export async function resolveActivatedIdentity({
     return {adminRecord, institutional, personalProfile};
   };
   const loadProfilesWithCapacityRetry = async () => {
-    for (let attempt = 0; ; attempt += 1) {
+    let totalWaitMs = 0;
+    for (let attempt = 1; attempt <= IDENTITY_PROFILE_RETRY_MAX_ATTEMPTS; attempt += 1) {
       try {
         return await loadProfiles();
       } catch (error) {
-        const delay = IDENTITY_PROFILE_RETRY_DELAYS_MS[attempt];
-        if (delay === undefined || !isFirestoreCapacityFailure(error)) throw error;
+        if (isHardFirestoreQuotaFailure(error)) throw redactedIdentityError(error);
+        if (!isFirestoreCapacityFailure(error) || attempt >= IDENTITY_PROFILE_RETRY_MAX_ATTEMPTS) {
+          throw isFirestoreCapacityFailure(error) ? redactedIdentityError(error) : error;
+        }
+        const exponentialDelay = Math.min(
+          IDENTITY_PROFILE_RETRY_MAX_DELAY_MS,
+          IDENTITY_PROFILE_RETRY_BASE_DELAY_MS * (2 ** (attempt - 1))
+        );
+        const jitterFactor = 0.5 + Math.max(0, Math.min(1, Number(random()) || 0));
+        const remainingWaitMs = IDENTITY_PROFILE_RETRY_MAX_TOTAL_WAIT_MS - totalWaitMs;
+        if (remainingWaitMs <= 0) throw redactedIdentityError(error);
+        const delay = Math.min(remainingWaitMs, Math.round(exponentialDelay * jitterFactor));
+        if (delay <= 0) throw redactedIdentityError(error);
+        totalWaitMs += delay;
         await sleep(delay);
       }
     }

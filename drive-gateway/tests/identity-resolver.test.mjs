@@ -144,11 +144,60 @@ test("identity profile lookup retries transient Firestore capacity and then reso
     env:{FIREBASE_PROJECT_ID:"identity-capacity-retry-success"},
     claims:{user_id:"u1"},
     ...deps,
-    sleep:async delay=>delays.push(delay)
+    sleep:async delay=>delays.push(delay),
+    random:()=>0.5
   });
   assert.equal(resolved.activated,true);
   assert.equal(attempts,2);
   assert.deepEqual(delays,[100]);
+});
+
+test("hard Firestore quota exhaustion is not retried and preserves a redacted reason",async()=>{
+  const deps=dependencies();
+  let attempts=0;
+  let sleeps=0;
+  deps.getFirestoreDocument=async(_env,path)=>{
+    if(path==="adminProfiles/u1"){
+      attempts+=1;
+      throw Object.assign(new Error("8 RESOURCE_EXHAUSTED: Quota exceeded."),{code:8,status:429});
+    }
+    return null;
+  };
+  await assert.rejects(resolveActivatedIdentity({
+    env:{FIREBASE_PROJECT_ID:"identity-hard-quota-no-retry"},
+    claims:{user_id:"u1"},
+    ...deps,
+    sleep:async()=>{sleeps+=1;}
+  }),error=>{
+    assert.match(error.message,/RESOURCE_EXHAUSTED: Quota exceeded/);
+    assert.equal(error.code,8);
+    return true;
+  });
+  assert.equal(attempts,1);
+  assert.equal(sleeps,0);
+});
+
+test("transient RESOURCE_EXHAUSTED uses capped exponential backoff with jitter",async()=>{
+  const deps=dependencies();
+  let attempts=0;
+  const delays=[];
+  deps.getFirestoreDocument=async(...args)=>{
+    if(args[1]==="adminProfiles/u1" && attempts++<2){
+      throw Object.assign(new Error("RESOURCE_EXHAUSTED: temporarily at capacity"),{code:8});
+    }
+    return firestore({active:true});
+  };
+  const resolved=await resolveActivatedIdentity({
+    env:{FIREBASE_PROJECT_ID:"identity-transient-jitter"},
+    claims:{user_id:"u1"},
+    ...deps,
+    sleep:async delay=>delays.push(delay),
+    random:()=>1
+  });
+  assert.equal(resolved.activated,true);
+  assert.equal(attempts,3);
+  assert.deepEqual(delays,[150,250]);
+  assert.ok(delays.reduce((sum,value)=>sum+value,0)<=500);
 });
 
 test("identity profile lookup stops after bounded capacity retries and does not cache failure",async()=>{
