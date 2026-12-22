@@ -141,7 +141,7 @@ export function createProfileArchiveGatewayAdapters({
   const lockId=profileId,owner=crypto.randomUUID(),now=Date.now();
   let record;
   try{
-   record=await createRecord(env,"profileDriveFolderLocks",lockId,{owner,profileId,leaseExpiresAt:now+60000,createdAt:new Date(now).toISOString()});
+   record=await createRecord(env,"profileDriveFolderLocks",lockId,{owner,profileId,leaseExpiresAt:now+900000,createdAt:new Date(now).toISOString()});
   }catch(error){
    if(error.code!=="ALREADY_EXISTS")throw error;
    const existing=await getRecord(env,"profileDriveFolderLocks",lockId);
