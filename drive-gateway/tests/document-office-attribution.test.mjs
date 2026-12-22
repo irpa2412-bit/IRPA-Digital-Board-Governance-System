@@ -65,6 +65,13 @@ test("the ED appointment, not either login identity, determines the shared owner
   assert.equal(administrator.ownerTitle, appointment.authorityAppointmentTitle);
 });
 
+test("the selected ED office label resolves to the registered ED appointment title",()=>{
+  const appointment=appointmentFixture();
+  const result=resolveDocumentOfficeAttribution({enabled:true,authenticatedUid:actor(),selectedAuthority:"Executive Director (Office)",authorityVerification:appointment,officeProfileId:opaque()});
+  assert.equal(result.ownerAuthorityRole,"Executive Director (Office)");
+  assert.equal(result.ownerTitle,appointment.authorityAppointmentTitle);
+});
+
 test("the stable office-profile mapping key is based on the appointment record, not the acting account", () => {
   const appointment = appointmentFixture();
   const holderUid = actor();
