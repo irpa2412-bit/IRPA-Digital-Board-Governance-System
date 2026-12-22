@@ -1,8 +1,6 @@
 import React,{useEffect,useMemo,useState} from "react";
 import { listLifecycleDocuments, downloadLifecycleDocument } from "../firebase/documentLifecycle";
 
-const ARCHIVES=["Finance Documents","Procurement Documents","Governance Documents","Administrative Documents","Administrator Documents"];
-const CLASSIFICATIONS=["Public","Internal","Confidential","Restricted"];
 const STAGES=[
   ["WORKING","Working Documents"],
   ["PENDING_SIGNATURE","Pending Signature"],
@@ -23,8 +21,6 @@ export default function DocumentRetrievalAccessPoint(){
   useEffect(()=>{const handlePortalBranch=e=>{if(e?.detail?.portal==="Documents"&&e?.detail?.branch==="RETRIEVAL"){setOpen(true);if(environment)refresh();}};window.addEventListener("irpa:portal-branch",handlePortalBranch);return()=>window.removeEventListener("irpa:portal-branch",handlePortalBranch)},[environment]);
   const [confirmActual,setConfirmActual]=useState(false);
   const [documents,setDocuments]=useState([]);
-  const [archive,setArchive]=useState("ALL");
-  const [classification,setClassification]=useState("ALL");
   const [page,setPage]=useState(1);
   const [preview,setPreview]=useState(null);
   const [search,setSearch]=useState("");
@@ -84,17 +80,15 @@ export default function DocumentRetrievalAccessPoint(){
   const visible=useMemo(()=>{
     const q=search.trim().toLowerCase();
     return documents.filter(item=>{
-      if(archive!=="ALL"&&item.archiveCategory!==archive)return false;
-      if(classification!=="ALL"&&item.classification!==classification)return false;
       if(q&&![
         item.title,item.fileName,item.reference,item.documentId,item.documentType,item.archivePath
       ].some(value=>String(value||"").toLowerCase().includes(q)))return false;
       return true;
     }).sort((a,b)=>String(b.updatedAt||b.uploadedAt||"").localeCompare(String(a.updatedAt||a.uploadedAt||"")));
-  },[documents,archive,classification,search]);
+  },[documents,search]);
   const pageSize=10,pageCount=Math.max(1,Math.ceil(visible.length/pageSize));
   const pageRows=visible.slice((page-1)*pageSize,page*pageSize);
-  useEffect(()=>setPage(1),[archive,classification,search]);
+  useEffect(()=>setPage(1),[search]);
   useEffect(()=>()=>{if(preview?.url)URL.revokeObjectURL(preview.url)},[preview?.url]);
 
   return <section className="document-retrieval-access-point" aria-label="Controlled document archive retrieval" style={{marginBottom:14}}>
@@ -102,7 +96,7 @@ export default function DocumentRetrievalAccessPoint(){
       <div style={{minWidth:0,flex:"1 1 260px"}}>
         <span className="eyebrow">REGISTERED PROFILE · CONTROLLED ACCESS</span>
         <h3 style={{margin:"4px 0"}}>Documents Retrieval</h3>
-        <p className="panel-description" style={{margin:0}}>Select an archive category and retrieve an authorized document. Access is checked against your active IRPA profile and the document's registered classification, owner, department and role permissions.</p>
+        <p className="panel-description" style={{margin:0}}>All authorized documents from every lifecycle stage and gate appear together in one register; their stage, archive and classification remain visible on each record. Access is checked against your active IRPA profile and the document's registered classification, owner, department and role permissions.</p>
       </div>
       <button type="button" className={open?"secondary-button":""} onClick={()=>{const next=!open;setOpen(next);if(next&&environment)refresh();}} aria-expanded={open}>
         {open?"Close Documents Retrieval":"Retrieve Archived Documents"}
@@ -130,9 +124,7 @@ export default function DocumentRetrievalAccessPoint(){
         <button type="button" className="secondary-button" style={{marginTop:10}} onClick={()=>{setEnvironment("");setDocuments([]);setMessage("");setError("");setConfirmActual(false);}} disabled={busy}>Change Environment</button>
       </div>}
       {environment&&<div className="form-grid" style={{marginBottom:12}}>
-        <div className="form-field"><label htmlFor="irpa-retrieval-archive">Archive Category</label><select id="irpa-retrieval-archive" value={archive} onChange={e=>setArchive(e.target.value)}><option value="ALL">All authorized archives</option>{ARCHIVES.map(x=><option key={x} value={x}>{x}</option>)}</select></div>
-        <div className="form-field"><label htmlFor="irpa-retrieval-classification">Classification</label><select id="irpa-retrieval-classification" value={classification} onChange={e=>setClassification(e.target.value)}><option value="ALL">All authorized classifications</option>{CLASSIFICATIONS.map(x=><option key={x} value={x}>{x}</option>)}</select></div>
-        <div className="form-field"><label htmlFor="irpa-retrieval-search">Search archive register</label><input id="irpa-retrieval-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Title, reference, type or ID"/></div>
+        <div className="form-field"><label htmlFor="irpa-retrieval-search">Search all authorized documents</label><input id="irpa-retrieval-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Title, reference, type or ID"/></div>
       </div>}
       {message&&<div className="success-message action-feedback" role="status" style={{marginBottom:10}}>{message}</div>}
       {error&&<div className="error-message action-feedback" role="alert" style={{marginBottom:10}}>{error}</div>}
