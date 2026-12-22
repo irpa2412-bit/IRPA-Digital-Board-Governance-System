@@ -28,7 +28,7 @@ async function post(path, payload = {}) {
 
 export async function ensureMyProfileArchiveFolder() {
   const result = await post("/api/profile-archive/folder");
-  if (!result.folder?.driveFolderId || result.folder.depth !== 1) {
+  if (!result.folder?.driveFolderId || Number(result.folder.depthFromArchiveRoot) !== 1) {
     throw new Error("The profile archive folder could not be verified at depth 1.");
   }
   return result.folder;
