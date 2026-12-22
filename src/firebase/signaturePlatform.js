@@ -272,6 +272,20 @@ export async function revokeSignatureApplication(){
 }
 
 function selectedAccessAuthorityHeader(){try{const id=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim();return id?{"x-irpa-access-session":id}:{}}catch{return{}}}
+function installGatewayAuthoritySessionFetch(){
+  if(typeof window==="undefined"||!GATEWAY_URL||typeof window.fetch!=="function"||window.__irpaSignatureAuthorityFetchPatched)return;
+  const nativeFetch=window.fetch.bind(window);
+  window.fetch=async(input,init={})=>{
+    const url=typeof input==="string"?input:String(input?.url||"");
+    if(!url.startsWith(GATEWAY_URL))return nativeFetch(input,init);
+    const headers=new Headers(typeof Request!=="undefined"&&input instanceof Request?input.headers:undefined);
+    new Headers(init.headers||{}).forEach((value,key)=>headers.set(key,value));
+    for(const [key,value] of Object.entries(selectedAccessAuthorityHeader()))if(value)headers.set(key,value);
+    return nativeFetch(input,{...init,headers});
+  };
+  window.__irpaSignatureAuthorityFetchPatched=true;
+}
+installGatewayAuthoritySessionFetch();
 
 async function fetchServerFilteredSignatureEnvelopes(path){
   const u=user();
