@@ -82,7 +82,7 @@ async function mockDocumentGateway(page) {
   }));
   await page.route("**/api/document-governance/authorisers*", route => route.fulfill({
     status: 200, contentType: "application/json",
-    body: JSON.stringify({ ok: true, authorisers: [{ uid: "director-1", name: "Director Internal Oversight", authorityRole: "Director of Internal Oversight" }] })
+    body: JSON.stringify({ ok: true, authorisers: [{ uid: "director-1", displayName: "Director Internal Oversight", name: "Director Internal Oversight", authorityRole: "Director of Internal Oversight", authorised: true, active: true, status: "Active" }] })
   }));
   await page.route("**/api/document-governance/my-requests", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, requests: [...requests.values()] })
@@ -167,6 +167,9 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await fieldGate.getByRole("button", { name: "Confirm environment and continue" }).click();
   await expect(fieldGate).toHaveCount(0);
 
+  const authoriserSelect = form.locator("#irpa-authorising-officer");
+  await expect(authoriserSelect.locator('option[value="director-1"]')).toBeAttached({ timeout: 15000 });
+  await authoriserSelect.selectOption("director-1");
   const field = label => form.locator(".form-field").filter({ hasText: label }).locator("input, select, textarea").first();
   await form.locator("select").first().selectOption("INVOICE");
   await expect(field("Agreed funding claim amount")).toBeVisible();
