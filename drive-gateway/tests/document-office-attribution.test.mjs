@@ -5,7 +5,8 @@ import {
   officeDocumentReadAllowed,
   officeProfileMappingKey,
   officeDocumentAttributionEnabled,
-  resolveOfficeProfileId
+  resolveOfficeProfileId,
+  officeDelegationScopeAllowsDocument
 } from "../src/documentOfficeAttribution.mjs";
 
 const opaque = () => crypto.randomUUID().replace(/-/g, "");
@@ -90,6 +91,15 @@ test("a valid active office holder or delegate sees the same office documents; A
   assert.equal(officeDocumentReadAllowed({ ...document, confidentialityLevel: "L3" }, currentHolder), false);
   assert.equal(officeDocumentReadAllowed({ ...document, confidentialityLevel: "L3" }, unrelatedAdministrator), false);
   assert.equal(officeDocumentReadAllowed({ ...document, confidentialityLevel: "L3" }, { ...currentHolder, designatedL3: true, readableConfidentialityLevels: ["L1", "L2", "L3"] }), true);
+});
+
+test("delegated office visibility is limited to the active document-type scope",()=>{
+  const delegate={authorityCapacity:"delegate",authorityDelegationVerified:true,authorityDelegationScope:{portal:"DOCUMENTS",docTypes:["INVOICE","PURCHASE_ORDER"]}};
+  assert.equal(officeDelegationScopeAllowsDocument(delegate,{documentType:"INVOICE"}),true);
+  assert.equal(officeDelegationScopeAllowsDocument(delegate,{documentType:"PURCHASE_ORDER"}),true);
+  assert.equal(officeDelegationScopeAllowsDocument(delegate,{documentType:"CASH_RECEIPT"}),false);
+  assert.equal(officeDelegationScopeAllowsDocument({...delegate,authorityDelegationVerified:false},{documentType:"INVOICE"}),false);
+  assert.equal(officeDelegationScopeAllowsDocument({authorityCapacity:"holder"},{documentType:"CASH_RECEIPT"}),true);
 });
 
 test("the feature flag is OFF by default and OFF preserves legacy login ownership", () => {
