@@ -472,7 +472,7 @@ test("PDF Date field uses the signer-selected calendar date while certificate ti
   const draws = [];
   const originalDrawText = PDFPage.prototype.drawText;
   PDFPage.prototype.drawText = function(value, options) {
-    if (this.getWidth() === 600 && this.getHeight() === 800) draws.push(String(value));
+    if ((this.getWidth() === 600 && this.getHeight() === 800) || (this.getWidth() === 595.28 && this.getHeight() === 841.89)) draws.push(String(value));
     return originalDrawText.call(this, value, options);
   };
   try {
