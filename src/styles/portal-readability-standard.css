@@ -372,6 +372,30 @@
   background: transparent;
   box-shadow: none;
 }
+
+/* Keep collapsed-pane controls inside narrow and tablet portal workspaces.
+   The content remains intact; only the hidden title's unused flex basis is removed. */
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapsed .irpa-workspace-pane-collapse-bar {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-title {
+  flex: 0 1 0;
+  width: 0;
+  max-width: 0;
+}
+#root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-toggle {
+  margin-left: auto;
+}
 #root .app-shell :is(.content-area, .dashboard-content-area) .irpa-workspace-pane-collapse-title {
   flex: 1 1 14rem;
   min-width: 0;

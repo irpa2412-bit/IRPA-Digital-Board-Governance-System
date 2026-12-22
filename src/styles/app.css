@@ -4120,7 +4120,7 @@
   .authority-capacity-option{min-height:72px;padding:12px}
   .authority-capacity-status{margin-top:12px}
   .authority-capacity-confirm{min-height:48px}
-  .mobile-fixed-signout{position:fixed;right:10px;bottom:70px;z-index:3205;display:inline-flex;align-items:center;justify-content:center;min-width:88px;min-height:38px;padding:8px 12px;border:1px solid #2f86cf;border-radius:9px;background:#0b5fa8;color:#fff;font-size:12px;font-weight:900;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+  .mobile-fixed-signout{display:none!important;position:fixed;right:10px;bottom:70px;z-index:3205;align-items:center;justify-content:center;min-width:88px;min-height:38px;padding:8px 12px;border:1px solid #2f86cf;border-radius:9px;background:#0b5fa8;color:#fff;font-size:12px;font-weight:900;box-shadow:0 8px 20px rgba(0,0,0,.35)}
   .mobile-fixed-signout:focus-visible{outline:3px solid rgba(47,134,207,.4);outline-offset:2px}
 }
 
