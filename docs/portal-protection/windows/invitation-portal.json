@@ -5,9 +5,9 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
-  "openedAt": "2026-12-18T06:18:30.498Z",
-  "expiresAt": "2026-12-24T18:51:00Z",
-  "lastActivityAt": "2026-12-21T18:51:00Z",
+  "openedAt": "2026-12-22T12:31:49.698Z",
+  "expiresAt": "2026-12-25T12:31:49.698Z",
+  "lastActivityAt": "2026-12-22T12:31:49.698Z",
   "emergency": false,
   "emergencyLimitHours": 24,
   "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
@@ -124,6 +124,17 @@
       "prNumber": 1494,
       "action": "owner-approved 72-hour renewal",
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922983943"
+    },
+    {
+      "at": "2026-12-22T12:31:49.698Z",
+      "expiresAt": "2026-12-25T12:31:49.698Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "RENEW Invitation Portal Owner-authorised 72-hour renewal for PR #1524 shared responsive workspace-pane repair. Preserve the existing portal scope, owner records, lock tests, guard controls and prohibited-change boundaries; no authority, data, role, signing, approval or Firestore rules changes.",
+      "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1524#issuecomment-7950868047",
+      "command": "renew",
+      "reason": "Owner-authorised 72-hour renewal for PR #1524 shared responsive workspace-pane repair. Preserve the existing portal scope, owner records, lock tests, guard controls and prohibited-change boundaries; no authority, data, role, signing, approval or Firestore rules changes.",
+      "prNumber": null,
+      "action": "owner-approved 72-hour renewal"
     }
   ],
   "emergencyExpiresAt": null,
