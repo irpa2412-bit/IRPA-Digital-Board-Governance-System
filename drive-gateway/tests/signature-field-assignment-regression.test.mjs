@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {createHash} from "node:crypto";
-import {createEnvelope,openEmailSigning,openSigning} from "../src/signing.mjs";
+import {createEnvelope,openEmailSigning,openSigning,validateFieldValues} from "../src/signing.mjs";
 
 const bytes=new TextEncoder().encode("%PDF-1.7\nIRPA signer assignment regression fixture");
 const hash=createHash("sha256").update(bytes).digest("hex");
@@ -69,4 +69,38 @@ test("Gateway rejects missing, unknown, or zero-size field assignments with the 
     {fieldId:"unknown-signer",type:"Signature",signerId:"S2",page:1,x:0.1,y:0.1,width:0.2,height:0.1},
     {fieldId:"zero-width",type:"Signature",signerId:"S1",page:1,x:0.1,y:0.1,width:0,height:0.1}
   ])assert.throws(()=>validateEnvelopeFields([field],signers),{status:400,message:"A signing field is invalid or assigned to an unauthorized signer."});
+});
+
+
+test("No submission without completion: every required assigned field is retained for finalisation",()=>{
+  const signer={id:"S1",uid:"signer-uid"};
+  const specimen="data:image/png;base64,AAAA";
+  const fields=[
+    {fieldId:"SIGN-1",type:"Signature",signerId:"S1",required:true,page:1,x:0.1,y:0.1,width:0.2,height:0.1},
+    {fieldId:"INIT-1",type:"Initials",signerId:"S1",required:true,page:2,x:0.1,y:0.1,width:0.2,height:0.1},
+    {fieldId:"TEXT-1",type:"Text",signerId:"S1",required:true,page:2,x:0.1,y:0.2,width:0.4,height:0.1},
+    {fieldId:"CHECK-1",type:"Checkbox",signerId:"S1",required:true,page:3,x:0.1,y:0.2,width:0.1,height:0.1},
+    {fieldId:"DATE-1",type:"Date",signerId:"S1",required:true,page:3,x:0.2,y:0.2,width:0.3,height:0.1},
+    {fieldId:"OPTIONAL-1",type:"Remarks",signerId:"S1",required:false,page:4,x:0.1,y:0.1,width:0.4,height:0.1}
+  ];
+  const applications=["SIGN-1","INIT-1"].map((fieldId,index)=>({fieldId,confirmed:true,page:index+1,x:0.1,y:0.1,width:0.2,height:0.1,coordinateSpace:"visible-page-fraction-v1",value:specimen}));
+  const values={"TEXT-1":"Completed text","CHECK-1":"true","OPTIONAL-1":"Optional note"};
+  const completed=validateFieldValues(fields,signer,values,{type:"drawn",value:specimen},applications);
+  assert.deepEqual(completed,{
+    "SIGN-1":specimen,"INIT-1":specimen,"TEXT-1":"Completed text","CHECK-1":"true","OPTIONAL-1":"Optional note"
+  });
+  assert.equal(Object.hasOwn(completed,"DATE-1"),false,"Date is server-stamped during the signing event.");
+});
+
+test("No submission without completion: missing required signature, initials, text or checkbox is rejected",()=>{
+  const signer={id:"S1",uid:"signer-uid"};
+  const fields=[
+    {fieldId:"SIGN-1",type:"Signature",signerId:"S1",required:true,page:1,x:0.1,y:0.1,width:0.2,height:0.1},
+    {fieldId:"TEXT-1",type:"Text",signerId:"S1",required:true,page:1,x:0.2,y:0.1,width:0.2,height:0.1},
+    {fieldId:"CHECK-1",type:"Checkbox",signerId:"S1",required:true,page:1,x:0.3,y:0.1,width:0.1,height:0.1}
+  ];
+  assert.throws(()=>validateFieldValues(fields,signer,{"TEXT-1":"Done","CHECK-1":"true"},{type:"drawn",value:"data:image/png;base64,AAAA"},[]),{status:400,message:"Tap the assigned signature field and confirm it before signing."});
+  const application={fieldId:"SIGN-1",confirmed:true,page:1,x:0.1,y:0.1,width:0.2,height:0.1,coordinateSpace:"visible-page-fraction-v1",value:"data:image/png;base64,AAAA"};
+  assert.throws(()=>validateFieldValues(fields,signer,{"CHECK-1":"true"},{type:"drawn",value:application.value},[application]),{status:400,message:"Complete the required text field."});
+  assert.throws(()=>validateFieldValues(fields,signer,{"TEXT-1":"Done"},{type:"drawn",value:application.value},[application]),{status:400,message:"Complete the required checkbox field."});
 });
