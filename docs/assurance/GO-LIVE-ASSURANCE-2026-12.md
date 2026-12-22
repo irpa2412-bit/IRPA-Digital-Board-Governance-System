@@ -414,3 +414,34 @@ No production login (#839), console access, live Drive mutation, Firestore rules
 - The authenticated cross-portal browser fixture is still running at the time of this update. PR #1531 has not been merged or deployed; no merge is authorised until all required checks complete successfully.
 - The separate mobile/tablet pane-control defect remains unmodified: the mobile fixed sign-out overlay intercepts the pane control, and the tablet Invitation Register EXPAND control is outside the viewport. Its fix touches shared `src/styles/` owned by Board Members, Communication and Media, Grants Intelligence, Invitation, Meeting, Members and Employees, and Signature portals. The protection gate requires a valid 72-hour repair window and complete Change Records for every affected owner. No repair-window, Change Record, guard or settings action was taken.
 
+
+
+## Progress update — 22 December 2026, 17:45 UTC
+
+**Current main:** `8aa5eb3044d879938ac7984604a4701b0014f504`.
+
+### Production release evidence on current main
+
+- Gateway production health preflight returned HTTP 200 and reported the exact current main commit `8aa5eb3044d879938ac7984604a4701b0014f504`; Documents V2 remained `false`, mode `disabled`, canary count `0`.
+- Cloudflare frontend deploy [run #51123618298](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51123618298) succeeded. Worker version: `5a2b1959-00e3-4e82-8a2d-436fe6c9775b`. Live HTML reported the exact main SHA, all 9 emitted assets matched the build output, and the frontend health endpoint returned `ok:true`.
+- Firebase Hosting deploy and verification [run #51123618399](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51123618399) succeeded on the same current-main release.
+- Consolidated Test Failure Register [run #51123617827](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51123617827) executed all 54 registered package suites: 54 PASS, 0 failed entries.
+- Signature-specific current-main checks: `email-signing-contract` [run #51123617928](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51123617928) PASS; Signature Portal Migration Build Test [run #51123618914](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51123618914) PASS; Gateway Syntax and Literal Newline Guard [run #51123618235](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51123618235) PASS.
+- These checks do not constitute a production authenticated signing E2E. No production login or live Drive signing operation was performed; the owner retains the Live System Check.
+
+### Priority acceptance disposition at this update
+
+| Priority | Current disposition | Outstanding acceptance |
+|---|---|---|
+| 1 — System forms | PARTIAL / NOT VERIFIED | PR #1529 adds the controlled-document initiator review, but its current-head CI is still running after a test-label correction. PR #1510's system-form baseline has failed checks. D49-F01–F08 and F10–F12 remain NOT BUILT / NOT VERIFIED; a passing 54-suite baseline is not feature acceptance. |
+| 2 — External signature pane/declaration | NOT VERIFIED | PR #1467 remains draft. `EXTERNAL_FORM_DELIVERY_ENABLED=false` and `EXTERNAL_FORM_REMINDERS_ENABLED=false` remain OFF. No feature-acceptance or production delivery evidence is recorded. |
+| 3 — Requests and authorisations | NOT VERIFIED | PR #1517 is a fixture-only policy contract; it is not wired to live Gateway routes or emulator-backed request persistence. Reminder scheduling and final-destination adapters remain NOT VERIFIED. |
+| 4 — Internal signature portal | PARTIAL | PR #1532's Gateway presentation and signing-path changes are on current main and deployed. The current-main signature contract and migration-build checks pass. Persistent lifecycle, completed-copy distribution and owner/invitee authenticated E2E are not certified by those checks. |
+
+### Other blockers and preserved boundaries
+
+- PR #1531 remains open and unmerged. Its proposed release-marker change was not needed for the successful current-main deployment above; do not treat the PR itself as merged.
+- The authenticated cross-portal browser fixture still has a real responsive pane-control failure: the EXPAND control is outside the viewport at mobile/tablet/desktop test routes; the Meeting Room COLLAPSE control also measured 3.90:1 against the 4.5:1 target. The seven-owner shared-pane PR #1524 is blocked by the one-portal-per-PR protection gate. Do not bypass that gate or skip these accessibility assertions.
+- PR #1490 and #1493 are closed. Their explicit D48 no-action restriction remains respected; no label, merge, close, workflow, guard, window or registry operation was performed on them in this update.
+- No Firestore rules, secrets, GitHub settings, branch protection, feature flags, production records, staging data, or account configuration were changed. No production E2E, production login, or live Drive mutation was performed.
+- #1503 storage-manager work and call-reduction work remain frozen. D38 remains unchanged. D44 profile archive / TRIAL deletion gates remain NOT READY and require their exact owner evidence before any data mutation.
