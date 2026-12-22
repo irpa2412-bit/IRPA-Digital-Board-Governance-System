@@ -96,7 +96,8 @@ test("No submission without completion: every assigned field is retained for fin
   const completed=validateFieldValues(fields,signer,values,{type:"drawn",value:specimen},applications);
   assert.deepEqual(completed,{
     "SIGN-1":specimen,"INIT-1":specimen,"TEXT-1":"Completed text","CHECK-1":"true",
-    "DATE-1":"2026-12-22T14:00:00.000Z","OPTIONAL-1":"Optional note"
+    "DATE-1":"2026-12-22T14:00:00.000Z","OPTIONAL-1":"Optional note",
+    "NUMBER-1":"42","COMMENT-1":"Reviewed","NAME-1":"Amina Example","TITLE-1":"Programme Officer"
   });
 });
 
