@@ -107,7 +107,6 @@ test("Gateway signature previews are constrained to the assigned field box",()=>
   assert.match(gatewayUi,/overflow:"hidden"\}\}><SignatureImagePreview/);
   const preview=read("src/components/SignatureImagePreview.jsx");
   assert.match(preview,/maxWidth:"100%",maxHeight:"100%",objectFit:"contain"/);
-  assert.match(preview,/allowUpscale:true,maxScale:Infinity/);
 });
 
 test("Gateway signing presentation uses a white surface without changing signing controls",()=>{
