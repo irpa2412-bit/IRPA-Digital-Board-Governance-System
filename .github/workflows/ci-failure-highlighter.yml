@@ -1,6 +1,7 @@
 name: CI Failure Highlighter
 
 on:
+  push:
   pull_request:
     types: [opened, synchronize, reopened]
   workflow_run:
@@ -10,7 +11,7 @@ permissions: {}
 
 jobs:
   validate:
-    if: ${{ github.event_name == 'pull_request' }}
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
