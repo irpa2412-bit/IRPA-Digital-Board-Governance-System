@@ -218,7 +218,7 @@ export function validateFieldValues(fields,signer,values,signature,fieldApplicat
         if(f.required)throw new HttpError(400,"Complete the required "+f.type.toLowerCase()+" field.");
         continue;
       }
-      if(value.length>2000||/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f]/.test(value))throw new HttpError(400,"A signing field value is invalid.");
+      if(value.length>2000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))throw new HttpError(400,"A signing field value is invalid.");
     }
     out[f.fieldId]=value;
   }
