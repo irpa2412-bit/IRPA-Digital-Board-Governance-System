@@ -138,7 +138,7 @@ export async function distributeCompletedPersonalCopies(ctx,envelope,completion,
     await updatePersonalCopy(ctx,id,{status:"Writing",attempts,lastAttemptAt:ctx.now().toISOString(),lastError:null});
     try{
       const path=recipient.identityType==="profile"?cleanSegment(completion.fileName,140):signerCopyPath({ownerKey:recipient.identity,fileName:completion.fileName});
-      const storageOptions={path,bytes:finalBytes,contentType:"application/pdf",metadata:{envelopeId:envelope.id,documentId:envelope.documentId,recipientUid:recipient.identityType==="uid"?recipient.identity:null,recipientProfileId:recipient.identityType==="profile"?recipient.identity:null,recipientIdentityType:recipient.identityType,recipientSignerId:recipient.signerIds.join(","),copyKind:recipient.kind,finalHash:completion.finalHash,state:"Final Completed Document",archive:"my-documents"}};
+      const storageOptions={path,bytes:finalBytes,contentType:"application/pdf",metadata:{idempotencyKey:"signature-copy:"+envelope.id+":"+recipient.identityType+":"+identityHash.slice(0,32),envelopeId:envelope.id,documentId:envelope.documentId,recipientUid:recipient.identityType==="uid"?recipient.identity:null,recipientProfileId:recipient.identityType==="profile"?recipient.identity:null,recipientIdentityType:recipient.identityType,recipientSignerId:recipient.signerIds.join(","),copyKind:recipient.kind,finalHash:completion.finalHash,state:"Final Completed Document",archive:"my-documents"}};
       if(recipient.identityType==="profile")storageOptions.parentFolderId=ownerProfileFolderId;
       const stored=await ctx.storage.put(storageOptions);
       await updatePersonalCopy(ctx,id,{status:"Stored",storageId:stored.id,path,storedAt:ctx.now().toISOString(),lastError:null});
