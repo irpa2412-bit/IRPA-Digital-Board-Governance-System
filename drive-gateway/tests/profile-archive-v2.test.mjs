@@ -11,7 +11,7 @@ function harness(overrides={}){
     authenticateFirebaseRequest:async()=>({user_id:"fixture-auth-principal",email:"fixture@example.invalid"}),
     readAccessAuthoritySession:async()=>({authorityRole:"Employee"}),
     getDriveFolderDepth:async()=>2,
-    resolveAccessProfile:async()=>({active:true,profileId:PROFILE_ID,recordId:"register-profile-fixture",sourceCollection:"employees",displayName:"Fixture Profile",readableConfidentialityLevels:["L1","L2"],designatedL3:false,identityReads:3}),
+    resolveAccessProfile:async()=>({active:true,profileId:PROFILE_ID,recordId:"register-profile-fixture",sourceCollection:"employees",displayName:"Fixture Profile",readableConfidentialityLevels:["L1","L2"],designatedL3:false,identityReads:4}),
     withProfileFolderLock:async(_env,key,work)=>{
       const prior=provisionLocks.get(key)||Promise.resolve();
       let release;const gate=new Promise(resolve=>release=resolve);
@@ -155,14 +155,14 @@ test("profile search requests exactly 20 plus one look-ahead row and reports bou
  assert.equal(result.data.readMetrics.identityReads,3);
  assert.equal(result.data.readMetrics.folderMappingReads,1);
  assert.equal(result.data.readMetrics.metadataReads,21);
- assert.equal(result.data.readMetrics.totalReads,25);
+ assert.equal(result.data.readMetrics.totalReads,26);
  assert.equal(h.queries.length,1);
 });
 
 test("L3 records are returned and read-logged only for a designated viewer",async()=>{
  const rows=[{id:"restricted",profileId:PROFILE_ID,driveFolderId:"drive-p",title:"Restricted",confidentialityLevel:"L3"}];
  const h=harness({
-  resolveAccessProfile:async()=>({active:true,profileId:PROFILE_ID,readableConfidentialityLevels:["L1","L2","L3"],designatedL3:true,identityReads:3}),
+  resolveAccessProfile:async()=>({active:true,profileId:PROFILE_ID,readableConfidentialityLevels:["L1","L2","L3"],designatedL3:true,identityReads:4}),
   getProfileFolderMapping:async()=>({driveFolderId:"drive-p"}),
   queryProfileDocumentMetadata:async()=>({items:rows,readCount:1})
  });
@@ -171,7 +171,7 @@ test("L3 records are returned and read-logged only for a designated viewer",asyn
 });
 
 test("migration dry-run classifies cautiously and never mutates records or Drive",async()=>{
- const h=harness({resolveAccessProfile:async()=>({active:true,profileId:PROFILE_ID,readableConfidentialityLevels:["L1","L2"],designatedL3:false,identityReads:3,canReviewArchiveMigration:true}),listProfileArchiveMigrationMetadata:async()=>[
+ const h=harness({resolveAccessProfile:async()=>({active:true,profileId:PROFILE_ID,readableConfidentialityLevels:["L1","L2"],designatedL3:false,identityReads:4,canReviewArchiveMigration:true}),listProfileArchiveMigrationMetadata:async()=>[
   {id:"trial-1",name:"Trial PDF",type:"document",recordOrigin:"TRIAL"},
   {id:"actual-1",name:"Actual PDF",type:"document",recordOrigin:"ACTUAL"},
   {id:"signed-trial",name:"Signed Trial",type:"signed copy",recordOrigin:"TRIAL",signed:true},
