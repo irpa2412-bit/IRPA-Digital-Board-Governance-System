@@ -130,3 +130,17 @@ test("tablet pane controls are not displaced by the desktop sidebar gutter", () 
   assert.match(css, /@media screen and \(min-width: 761px\) and \(max-width: 1100px\)/);
   assert.match(css, /margin-left:\s*0 !important;/);
 });
+
+test("workspace pane collapse toolbars stay inside panel bounds and retain AA contrast", () => {
+  const bar = css.match(/\.irpa-workspace-pane-collapse-bar\s*\{([^}]*)\}/);
+  const toggle = css.match(/button\.irpa-workspace-pane-collapse-toggle\s*\{([^}]*)\}/);
+  assert.ok(bar, "workspace pane toolbar rule must exist");
+  assert.ok(toggle, "workspace pane toggle rule must exist");
+  assert.match(bar[1], /box-sizing:\s*border-box/);
+  assert.match(bar[1], /max-width:\s*100%/);
+  assert.match(bar[1], /background-color:\s*#155b3b/);
+  assert.match(toggle[1], /box-sizing:\s*border-box/);
+  assert.match(toggle[1], /max-width:\s*100%/);
+  assert.ok(contrast("#ffffff", "#155b3b") >= 4.5,
+    "expanded pane toolbar must keep white text at WCAG AA contrast");
+});

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
 import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
 
@@ -336,38 +337,22 @@ for (const viewport of [
 
 // Every route rendered by the application shell is inspected at three viewport sizes.
 // This is a read-only UI regression: the fixture blocks external traffic and creates no records.
-const APP_PORTALS = [
-  "Dashboard",
-  "IT Operations",
-  "Board Members Registration",
-  "Invitations",
-  "Members & Personnel",
-  "Meetings",
-  "Meeting Room",
-  "Participants",
-  "Resolutions",
-  "Voting",
-  "Authorization & Approvals",
-  "Documents",
-  "Signature Platform",
-  "Induction and Orientation",
-  "Induction Applications",
-  "Downloads",
-  "Finance Portfolio",
-  "Procurement",
-  "External Auditor Portal",
-  "Auditors & Special Invitees",
-  "Settings",
-  "Add Administrator",
-  "Employee Payments",
-  "Actions",
-  "Decisions",
-  "Reports",
-  "Risk Register",
-  "Audit Trail",
-  "Grant Intelligence & Funding Opportunities",
-  "Research, Statistics and Knowledge"
-];
+// Keep general portal coverage synchronized with the actual application route
+// registry. New parent and nested portals enter the sweep without maintaining
+// a second hard-coded list in the test suite.
+function getRegisteredAppPortals() {
+  const appEntry = readFileSync(new URL("../../src/App.jsx", import.meta.url), "utf8");
+  const navBody = /const NAV=\{([\s\S]*?)\};const PORTAL_CHILDREN=/.exec(appEntry)?.[1];
+  const groupsBody = /const PORTAL_ROLLER_GROUPS=(\[[\s\S]*?\]);\nfunction sortNavigationItems/.exec(appEntry)?.[1];
+  if (!navBody || !groupsBody) {
+    throw new Error("The active App.jsx portal registry could not be read; refusing a stale fallback portal list.");
+  }
+  const topLevel = [...navBody.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  const groups = JSON.parse(groupsBody);
+  const nested = groups.flatMap(([parent, children]) => [parent, ...children]);
+  return [...new Set([...topLevel, ...nested])];
+}
+const APP_PORTALS = getRegisteredAppPortals();
 
 async function assertSharedReadability(page, module, width) {
   const title = page.locator(".topbar h2");
