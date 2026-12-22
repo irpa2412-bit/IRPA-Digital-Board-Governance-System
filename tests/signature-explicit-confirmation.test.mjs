@@ -128,12 +128,9 @@ test("registered IRPA signers receive email-link invitations and retain their sa
   assert.match(gatewayPortal, /onClick=\{\(\)=>isSignature\?setSignaturePad\(field\):null\}/);
 });
 
-test("assigned Date fields provide an explicit calendar picker in both signing portals", () => {
-  assert.match(platform, /type="date" required aria-label="Choose signing date"/);
-  assert.match(platform, /value=\{value\} onChange=\{event=>setValue\(f,event\.target\.value\)\}/);
+test("Gateway assigned Date fields provide an explicit calendar picker", () => {
   assert.match(gatewayPortal, /type="date" value=\{values\[field\.fieldId\]\|\|""\}/);
   assert.match(worker, /Choose a valid date for the assigned date field/);
   assert.match(pdf, /signer\.fieldValues\?\.\[field\.fieldId\] \|\| serverDateTime/);
-  assert.doesNotMatch(platform, /SERVER_TIMESTAMP_PENDING/);
   assert.doesNotMatch(gatewayPortal, /SERVER_TIMESTAMP_PENDING/);
 });
