@@ -152,7 +152,7 @@ test("profile search requests exactly 20 plus one look-ahead row and reports bou
  const result=await h.call("/api/profile-archive/search",{documentType:"INVOICE"});
  assert.equal(result.status,200);assert.equal(result.data.results.length,20);
  assert.equal(result.data.nextCursor,"cursor-20");
- assert.equal(result.data.readMetrics.identityReads,3);
+ assert.equal(result.data.readMetrics.identityReads,4); // authority session + member + employee + opaque profile mapping
  assert.equal(result.data.readMetrics.folderMappingReads,1);
  assert.equal(result.data.readMetrics.metadataReads,21);
  assert.equal(result.data.readMetrics.totalReads,26);
