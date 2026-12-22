@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const page=fs.readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
+
+test("email-link signer receives a short signing explanation and explicit profile declaration before opening the signing session",()=>{
+  assert.match(page,/Your signature is required/);
+  assert.match(page,/Do you have an IRPA Signature Profile with a saved signature specimen\?/);
+  assert.match(page,/Yes — sign in to my Signature Profile/);
+  assert.match(page,/No — continue without a saved profile/);
+  assert.match(page,/function continueWithoutProfile\(\)\{setProfileDeclaration\("no"\);openDocumentToSign\(\);\}/);
+});
+
+test("profile-owner login is bound to the exact invited email and the authenticated account's own active profile",()=>{
+  assert.match(page,/loginWithEmail,loginWithGoogle/);
+  assert.match(page,/loginWithGoogle\(invitedEmail\)/);
+  assert.match(page,/authenticatedEmail!==invitedEmail/);
+  assert.match(page,/profile\.uid!==account\.uid/);
+  assert.match(page,/profile\.email\|\|""\)\)\.toLowerCase\(\)!==invitedEmail/);
+  assert.match(page,/profile\.status\|\|""\)\)\.toLowerCase\(\)!=="active"/);
+  assert.match(page,/setSavedProfile\(profile\);setProfileDeclaration\("yes"\);\s*await openDocumentToSign\(\);/);
+});
+
+test("the saved specimen remains explicitly confirmed for the assigned field and is not silently applied",()=>{
+  assert.match(page,/savedSignatureUrl=\{savedProfile\?\.signatureUrl\|\|""\}/);
+  assert.match(page,/savedInitialsUrl=\{savedProfile\?\.initialsUrl\|\|""\}/);
+  assert.match(page,/onConfirm=\{async value=>/);
+  assert.match(page,/Your own saved Signature Profile specimen has been confirmed for this assigned field/);
+  assert.match(page,/Nothing is applied until you tap Confirm/);
+});
