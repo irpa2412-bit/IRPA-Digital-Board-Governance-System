@@ -142,7 +142,9 @@ function install(root, suites = []) {
 }
 
 const norm = s => String(s || "").toLowerCase().replace(/\s+/g, " ").replace(/[^a-z0-9 _:/.-]/g, "").trim();
-const stale = f => /(?:retired|removed|disabled|no longer exists|not deployed|unavailable|no staging|staging.{0,80}(?:404|retired|disabled|removed|unavailable)|(?:404|retired|disabled|removed).{0,80}staging)/i.test([f.test, f.assertion, f.expected, f.actual, f.evidence].join(" "));
+const humanGate = f => /\b(?:HUMAN_GATE|OWNER_ACTION_REQUIRED|WAITING_FOR_HUMAN|REPAIR_WINDOW_EXPIRED|OWNER_APPROVAL_REQUIRED)\b/i.test([f.test, f.assertion, f.expected, f.actual, f.evidence].join(" "));
+const infrastructure = f => /(?:ECONNRESET|ECONNREFUSED|EAI_AGAIN|ETIMEDOUT|RESOURCE_EXHAUSTED|ENOSPC|emulator.{0,60}(?:failed to start|unavailable)|runner.{0,40}unavailable|dependency.{0,40}(?:fetch|download).{0,40}failed|network.{0,40}(?:unavailable|timed out))/i.test([f.test, f.assertion, f.expected, f.actual, f.evidence].join(" "));
+const obsoleteExpectation = f => /(?:retired|removed|disabled|no longer exists|not deployed|unavailable|no staging|staging.{0,80}(?:404|retired|disabled|removed|unavailable)|(?:404|retired|disabled|removed).{0,80}staging)/i.test([f.test, f.assertion, f.expected, f.actual, f.evidence].join(" "));
 function portal(f) {
   const s = [f.file, f.suite, f.test].join(" ").toLowerCase();
   if (/firestore\.rules|rules-emulator|workflow.*deploy|deploy.*policy/.test(s)) return "Governance / CI";
@@ -159,11 +161,37 @@ function portal(f) {
 }
 function classify(f, base) {
   const same = base?.failures?.some(x => norm(x.test) === norm(f.test));
-  if (stale(f)) return { causeClass: "STALE", firstSeenOnMain: same ? "yes" : base?.status === 0 ? "no" : "unknown", evidenceClass: "Obsolete or retired staging expectation identified in failure output." };
-  if (!base || base.status === null) return { causeClass: "UNKNOWN", firstSeenOnMain: "unknown", evidenceClass: "Base-SHA comparison unavailable." };
-  if (same) return { causeClass: "DEFECT", firstSeenOnMain: "yes", evidenceClass: "Same test also fails on the PR base SHA." };
-  return { causeClass: "PR", firstSeenOnMain: "no", evidenceClass: "Same test failure did not reproduce on the PR base SHA." };
+  if (humanGate(f)) return {
+    causeClass: "HUMAN GATE",
+    firstSeenOnMain: base?.status === 0 ? "no" : "unknown",
+    evidenceClass: "Explicit owner-controlled action or protected authorization gate is present."
+  };
+  if (infrastructure(f)) return {
+    causeClass: "INFRA",
+    firstSeenOnMain: "unknown",
+    evidenceClass: "Runner, emulator, dependency-fetch, network, quota or service failure prevented reliable execution."
+  };
+  if (!base || base.status === null) return {
+    causeClass: "UNKNOWN",
+    firstSeenOnMain: "unknown",
+    evidenceClass: "Base-SHA comparison unavailable."
+  };
+  if (same) return {
+    causeClass: "INHERITED",
+    firstSeenOnMain: "yes",
+    evidenceClass: obsoleteExpectation(f)
+      ? "The same obsolete test expectation already fails on the PR base SHA."
+      : "The same named test failure reproduces on the PR base SHA."
+  };
+  return {
+    causeClass: "DEFECT",
+    firstSeenOnMain: "no",
+    evidenceClass: obsoleteExpectation(f)
+      ? "The PR introduces an obsolete test expectation that must be aligned to the current app."
+      : "The failure did not reproduce on the PR base SHA."
+  };
 }
+
 const cell = x => String(x ?? "—").replace(/\|/g, "\\|").replace(/\r?\n/g, " ").slice(0, 450) || "—";
 
 async function main() {
@@ -203,7 +231,8 @@ async function main() {
 
   const runId = process.env.GITHUB_RUN_ID || "local";
   const runUrl = process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY ? process.env.GITHUB_SERVER_URL + "/" + process.env.GITHUB_REPOSITORY + "/actions/runs/" + runId : "not available";
-  const counts = Object.fromEntries(["STALE", "DEFECT", "PR", "UNKNOWN"].map(k => [k, failures.filter(f => f.causeClass === k).length]));
+  const causeClasses = ["DEFECT", "HUMAN GATE", "INHERITED", "INFRA", "UNKNOWN"];
+  const counts = Object.fromEntries(causeClasses.map(k => [k, failures.filter(f => f.causeClass === k).length]));
   const md = [
     "# Test Failure Register", "",
     "- Run: [" + runId + "](" + runUrl + ")",
@@ -213,7 +242,7 @@ async function main() {
     "- Passed suites: **" + results.filter(x => x.status === 0).length + "**",
     "- Failed suites: **" + results.filter(x => x.status !== 0).length + "**",
     "- Register count: **" + failures.length + "**",
-    "- Cause classes: **STALE " + counts.STALE + " / DEFECT " + counts.DEFECT + " / PR " + counts.PR + " / UNKNOWN " + counts.UNKNOWN + "**",
+    "- Cause classes: **DEFECT " + counts.DEFECT + " / HUMAN GATE " + counts["HUMAN GATE"] + " / INHERITED " + counts.INHERITED + " / INFRA " + counts.INFRA + " / UNKNOWN " + counts.UNKNOWN + "**",
     baseError ? "- Base comparison issue: " + baseError : "",
     "", "## Consolidated failures", "",
     "| Test file:line | Test name | Assertion / reason | Expected | Actual | Cause class | First seen on main? | Owning portal |",
