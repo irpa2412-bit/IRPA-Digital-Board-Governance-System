@@ -2526,7 +2526,7 @@ async function mutateSignatureWorkflowEnvelopeRoute(request,env) {
 async function reconcileSignatureDocumentIds(request, env) {
   const claims = await authenticateFirebaseRequest(request, env);
   const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, await getFirestoreAdminAccessToken(env));
-  if (!adminRecord?.fields?.active?.booleanValue && String(claims.email || "").trim().toLowerCase() !== "irpa2412@gmail.com") return json({ok:false,error:"Administrator authorization is required for signature-pathway diagnostics."},403,corsHeaders(request));
+  if (!(adminRecord?.fields?.active?.booleanValue===true && adminRecord?.fields?.role?.stringValue==="Administrator")) return json({ok:false,error:"Administrator authorization is required for signature-pathway diagnostics."},403,corsHeaders(request));
   const body = await request.json().catch(() => ({}));
   if (body?.repairMismatches === true) return json({ok:false,error:"This diagnostic endpoint is read-only. Document and Drive metadata repair is not permitted."},400,corsHeaders(request));
   const dryRun = true;
