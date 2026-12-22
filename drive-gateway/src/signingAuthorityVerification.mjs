@@ -103,7 +103,7 @@ export function createGatewaySigningAuthorityVerifier({
             ["ACTIVE","APPROVED"].includes(status)&&
             grant.revoked!==true&&!grant.revokedAt&&!grant.endedAt&&!grant.revokedByUid&&
             ["DOCUMENTS","BOTH","SIGNATURE"].includes(portal)&&
-            (types.includes("*")||types.includes("SIGNATURE")||types.includes("DOCUMENTS"))&&
+            types.length>0&&
             start!==null&&start<=now&&(end===null||end>=now)&&Boolean(String(grant.edUid||"").trim());
         });
         const candidates=[];
@@ -150,7 +150,7 @@ export function createGatewaySigningAuthorityVerifier({
     const authorityRole=String(resolveGatewayAuthorityLabel(match,input)||match.role||match.boardPosition||match.designation||match.jobTitle||match.position||match.title||manualAuthorityIdentification).trim();
     const appointment=match.currentAppointment&&typeof match.currentAppointment==="object"?match.currentAppointment:Array.isArray(match.appointments)?match.appointments.find(item=>item?.current===true)||match.appointments.find(item=>item?.current!==false)||match:match;
     const authorityAppointmentTitle=String(appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||match.jobTitle||match.position||match.title||authorityRole).trim();
-    const authorityDisplayName=String(match.displayName||match.fullName||match.name||"").trim();
+    const authorityDisplayName=String(match.displayName||match.fullName||match.name||[match.firstName,match.middleName,match.lastName].filter(Boolean).join(" ")||"").trim();
     const capacity=delegated?"delegate":"holder";
     const accessRecord=delegated?delegationContext.actorRecord:match;
     return{
