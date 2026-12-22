@@ -445,3 +445,48 @@ No production login (#839), console access, live Drive mutation, Firestore rules
 - PR #1490 and #1493 are closed. Their explicit D48 no-action restriction remains respected; no label, merge, close, workflow, guard, window or registry operation was performed on them in this update.
 - No Firestore rules, secrets, GitHub settings, branch protection, feature flags, production records, staging data, or account configuration were changed. No production E2E, production login, or live Drive mutation was performed.
 - #1503 storage-manager work and call-reduction work remain frozen. D38 remains unchanged. D44 profile archive / TRIAL deletion gates remain NOT READY and require their exact owner evidence before any data mutation.
+
+---
+
+## Progress update — 22 December 2026, repository review
+
+**Current main:** `9888e8efb4128220dcf19644398fa45d5ffa41be`  
+**Review boundary:** repository code, tests, CI and repository-approved code deployment only. No production login, authenticated production checks, console access, third-party agents, or out-of-repository changes.
+
+### Current release evidence
+
+- Main-push frontend deployment [run #51158022391](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51158022391): completed success on current main.
+- Main-push Gateway deployment [run #51158022417](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51158022417): completed success on current main.
+- Main-push Firebase deployment [run #51158022322](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51158022322): completed success on current main.
+- Gateway Syntax and Literal Newline Guard [run #51158022405](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51158022405): completed success.
+- Main consolidated test register [run #51158022423](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51158022423) and release build [run #51158022154](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51158022154) were still in progress at review time. Production E2E was skipped; no authenticated production verification is claimed.
+
+### Priority disposition
+
+| Priority | Status | Current evidence and outstanding work |
+|---|---|---|
+| 1 — System forms | AT RISK | #1394 syntax defect repaired in branch commit [1053b742](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/1053b7421d5e4cfe18ab8c1e363085fae254a918); build check queued [run #51159227881](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51159227881). #1510's `test:system-forms-baseline` has one failure entry [run #51071036349](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51071036349). #1511's staff declaration tests pass, but other form families remain uncovered. #1529's register passes; authenticated browser fixture reports pane viewport/contrast failures [run #51126195953](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51126195953). |
+| 2 — External signature pane/declaration | AT RISK | #1539 profile-declaration email-signing PR merged as `7e9bb1ff6064d999941d1056b15bd74bb5330ccb`; its email-signing, syntax and release checks passed [run #51150461993](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51150461993). External form delivery #1467 remains draft, with delivery flags OFF and no current-head PR run. |
+| 3 — Requests and authorisations | WILL MISS unless reduced | #1517 remains a fixture/contract slice; complete Gateway routing and persisted request lifecycle are not built. #1394 contains a limited staff-form workflow and is being repaired. |
+| 4 — Signature portal | AT RISK | #1530 owner-first authentication merged as `89c60c71862ca7cd14ed9291e9cfbfba78f7f312`; its consolidated register reports 54 suites passed, zero failed [run #51083892979](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51083892979). #1538 office-profile attribution merged as current main `9888e8efb4128220dcf19644398fa45d5ffa41be`; portal flag remains OFF. Deployment jobs passed, but authenticated production proof is prohibited and not claimed. |
+
+### Open blockers and dispositions
+
+- **#1394:** its branch contained a stray branch-name line and duplicate `FORM_TYPES`, `date` and `endDate` declarations. Those lines were removed in commit `1053b7421d5e4cfe18ab8c1e363085fae254a918`. This defect was not present in the inspected main file. A build check is queued; full PR acceptance is not yet green.
+- **#1510:** one failure is recorded under `test:system-forms-baseline`. The exact assertion still needs extraction from the run artifact; no expected result has been weakened.
+- **#1529:** browser fixture reports an `EXPAND` control outside the viewport (ratio 0) and low contrast. Keep each portal's CSS repair separate; do not broaden a shared portal scope or bypass its guard.
+- **#1467:** external form delivery remains draft and unverified. Complete its token, declaration, source-PDF integrity, signed archive and resend/revoke contracts before enabling any delivery flag.
+- **#1517:** request/authorisation contracts do not yet constitute live Gateway request persistence and approval.
+- **#1530 shared message:** the current Gateway still uses the generic 403 text `Sign in as the invited signer to continue.` for denied signer identities. The owner-first predicate and integration fixture are present; the same message is expected for wrong owner UID/email and ordinary invitees without an active email-link session. No production login was performed, so a real-user runtime symptom is not declared resolved by fixture evidence alone.
+
+### Work order through 30 December
+
+1. Finish #1394 repair and #1510's single assertion; rerun the full system-form test set on current main.
+2. Complete #1467 and integrate the external-signature declaration before treating system-form external-signature acceptance as complete.
+3. Implement only the minimum required request/authorisation persistence and approval sequence; defer advanced succession breadth if it threatens priorities 1–2.
+4. Complete fixture-only owner/invitee signing lifecycle proof. Keep production login and authenticated production checks out of scope.
+
+**Scope decisions:** pause TRIAL cleanup, archive-folder enhancements, storage-manager work, GIS and unrelated portal projects. Do not remove security controls, audit records, declaration validation, portal isolation or required checks.
+
+**Owner action:** none currently required for in-scope repository work. Any step requiring out-of-repository settings, credentials, secrets, accounts, console access or third-party tools must stop pending a separate written, single-purpose authorisation.
+
