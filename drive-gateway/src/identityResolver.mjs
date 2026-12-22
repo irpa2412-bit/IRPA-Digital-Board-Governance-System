@@ -32,7 +32,7 @@ export function isHardFirestoreQuotaFailure(error) {
   let current = error;
   for (let depth = 0; current && depth < 6; depth += 1) {
     const detail = [current.code, current.message, current.details].filter(Boolean).join(" ");
-    if (/quota\\s+(?:exceeded|exhausted|limit)|daily\\s+quota|per[- ]day\\s+quota|billing\\s+quota/i.test(detail)) return true;
+    if (/quota\s+(?:exceeded|exhausted|limit)|daily\s+quota|per[- ]day\s+quota|billing\s+quota/i.test(detail)) return true;
     current = current.cause;
   }
   return false;
@@ -40,9 +40,9 @@ export function isHardFirestoreQuotaFailure(error) {
 
 function redactedIdentityError(error) {
   const message = String(error?.message || "Firestore identity lookup failed.")
-    .replace(/(Bearer\\s+)[^\\s,;]+/gi, "$1[REDACTED]")
-    .replace(/\\bAIza[0-9A-Za-z_-]{20,}\\b/g, "[REDACTED_API_KEY]")
-    .replace(/((?:access|refresh|id)_token|api[_-]?key|client_secret)(["'=:\\s]+)[^\\s,;]+/gi, "$1$2[REDACTED]");
+    .replace(/(Bearer\s+)[^\s,;]+/gi, "$1[REDACTED]")
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}\b/g, "[REDACTED_API_KEY]")
+    .replace(/((?:access|refresh|id)_token|api[_-]?key|client_secret)(["'=:\s]+)[^\s,;]+/gi, "$1$2[REDACTED]");
   const safe = new Error(message);
   for (const key of ["status", "statusCode", "code"]) {
     if (error?.[key] !== undefined) safe[key] = error[key];
