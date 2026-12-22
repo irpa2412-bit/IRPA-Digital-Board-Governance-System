@@ -393,6 +393,7 @@ export async function handleElectronicStampRoute(request, context) {
       typeof context.audit?.write !== "function" ||
       typeof context.clock !== "function" ||
       typeof context.signedDocuments?.readCompletedPdf !== "function" ||
+      typeof context.signedDocuments?.listCompleted !== "function" ||
       typeof context.stampImages?.readEnabled !== "function" ||
       typeof context.myDocuments?.createStampedVersionRecord !== "function") {
     return json(503, { ok: false, error: "Electronic stamp module context is unavailable." });
@@ -407,12 +408,35 @@ export async function handleElectronicStampRoute(request, context) {
     }
     const authority = await context.verifyExecutiveDirector(user);
     if (authority?.verified !== true) throw error(403, "Executive Director identity and authority could not be verified.", "ED_AUTHORITY_REQUIRED");
-    const { pathname } = new URL(request.url);
-    const match = pathname.match(/^\/api\/electronic-stamp\/envelopes\/([A-Za-z0-9_-]{3,120})(?:\/(apply|preview|remove|versions)(?:\/([A-Za-z0-9_-]{3,120})\/download)?)?$/);
+    const { pathname, searchParams } = new URL(request.url);
+    if (pathname === "/api/electronic-stamp/completed" && request.method === "GET") {
+      const requestedLimit = Number(searchParams.get("limit") || 50);
+      const requestedOffset = Number(searchParams.get("offset") || 0);
+      if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 50 ||
+          !Number.isInteger(requestedOffset) || requestedOffset < 0 || requestedOffset > 10000) {
+        throw error(400, "Completed-document list limit or offset is invalid.", "STAMP_DOCUMENT_LIST_QUERY_INVALID");
+      }
+      const result = await context.signedDocuments.listCompleted({ limit: requestedLimit, offset: requestedOffset }, user);
+      return json(200, { ok: true, ...result });
+    }
+    const match = pathname.match(/^\/api\/electronic-stamp\/envelopes\/([A-Za-z0-9_-]{3,120})(?:\/(apply|preview|remove|versions|original)(?:\/([A-Za-z0-9_-]{3,120})\/download)?)?$/);
     if (!match) return json(404, { ok: false, error: "Electronic stamp route not found." });
     const envelopeId = match[1];
     const action = match[2] || "versions";
     const versionId = match[3] || "";
+    if (action === "original" && request.method === "GET") {
+      const original = await readOriginal(context, envelopeId, user);
+      return new Response(original.bytes, {
+        status: 200,
+        headers: {
+          "content-type": "application/pdf",
+          "content-disposition": 'inline; filename="completed-signed-original.pdf"',
+          "cache-control": "no-store, private",
+          "x-content-type-options": "nosniff",
+          "x-irpa-original-sha256": original.originalHash
+        }
+      });
+    }
     if (action === "versions" && versionId && request.method === "GET") return await downloadVersion(context, envelopeId, versionId);
     if (action === "versions" && request.method === "GET") {
       const rows = await getVersions(context, envelopeId);

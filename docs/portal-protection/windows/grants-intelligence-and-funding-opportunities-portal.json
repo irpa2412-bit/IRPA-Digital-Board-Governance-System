@@ -5,12 +5,18 @@
   "durationHours": 72,
   "inactivityCloseHours": 72,
   "warningHours": 12,
+ feat/admin-profile-completed-document-stamp-20261221
+  "openedAt": "2026-12-21T16:59:26.233Z",
+  "expiresAt": "2026-12-24T16:59:26.233Z",
+  "lastActivityAt": "2026-12-21T16:59:26.233Z",
+
   "openedAt": "2026-12-18T06:18:02.571Z",
   "expiresAt": "2026-12-24T18:51:00Z",
   "lastActivityAt": "2026-12-21T18:51:00Z",
+ main
   "emergency": false,
   "emergencyLimitHours": 24,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Owner-authorised 72-hour shared Signature Pathway Self-Test resource-safety repair. The self-test is limited to 20 controlled-document records per page, processes one document at a time, has a 15-second per-document and 60-second page limit, renders only PDF page 1, supports cancellation, and validates/sanitises Gateway responses. Signing, stamping, Firestore rules and all portal-specific behavior remain unchanged.",
   "scope": [
     "src/pages/GrantIntelligencePortal.jsx",
     "src/pages/grant-fundraising/",
@@ -32,7 +38,16 @@
     "src/components/DocumentRetrievalAccessPoint.jsx",
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
-    "src/components/DonorFunderRelations.jsx"
+    "src/components/DonorFunderRelations.jsx",
+    "src/components/SignaturePathwaySelfTest.jsx",
+    "src/utils/signatureSelfTestSafety.mjs",
+    "tests/signature-self-test-session-safety.test.mjs",
+    "tests/signature-self-test-resource-safety.test.mjs",
+    "package.json",
+    "docs/portal-protection/windows/grants-intelligence-and-funding-opportunities-portal.json",
+    "docs/portal-protection/records/grants-intelligence-and-funding-opportunities-portal.json",
+    "drive-gateway/tests/email-signing-links.release-contract.test.mjs",
+    "drive-gateway/tests/signature-workflow-draft-route.test.mjs"
   ],
   "activityLog": [
     {
@@ -110,6 +125,15 @@
       "description": "Owner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged. Exact shared files: firestore.rules, src/components/FinanceAccountingEngine.jsx, src/components/FinanceDonorControlCockpit.jsx, src/components/DonorFunderRelations.jsx"
     },
     {
+ feat/admin-profile-completed-document-stamp-20261221
+      "at": "2026-12-21T16:59:26.233Z",
+      "expiresAt": "2026-12-24T16:59:26.233Z",
+      "actor": "irpa2412-bit",
+      "command": "owner-authorised-in-chat",
+      "quotedApproval": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope.",
+      "action": "owner-authorised 72-hour shared self-test repair-window extension",
+      "reason": "Repair the shared Signature Pathway Self-Test with exact shared dependency owners, one-document-at-a-time processing, response validation, cancellation and resource bounds."
+
       "at": "2026-12-21T18:51:00Z",
       "expiresAt": "2026-12-24T18:51:00Z",
       "actor": "irpa2412-bit",
@@ -119,6 +143,7 @@
       "prNumber": 1494,
       "action": "owner-approved 72-hour renewal",
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922983285"
+ main
     }
   ],
   "emergencyExpiresAt": null,

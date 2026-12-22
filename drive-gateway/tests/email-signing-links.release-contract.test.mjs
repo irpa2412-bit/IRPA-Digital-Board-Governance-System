@@ -118,7 +118,8 @@ test("signer must review the rendered document and applied stamps before submit 
 test("all application PDF.js entry points copy caller-owned bytes before worker transfer",()=>{
   assert.equal(documentReader.split("pdfjsLib.getDocument({data:bytes.slice()})").length-1,2);
   assert.ok(translation.includes("pdfjsLib.getDocument({data:bytes.slice()}).promise"));
-  assert.ok(pathwaySelfTest.includes("pdfjsLib.getDocument({ data: bytes.slice() }).promise"));
+  assert.ok(pathwaySelfTest.includes("const loadingTask = pdfjsLib.getDocument({ data: bytes.slice() });"), "self-test copies caller-owned PDF bytes before handing them to the PDF.js worker");
+  assert.ok(pathwaySelfTest.includes("pdf = await loadingTask.promise;"), "self-test awaits the PDF.js loading task explicitly so cancellation can destroy it");
   assert.ok(gatewayPortal.includes("pdfjsLib.getDocument({data:bytes.slice()})"));
   assert.ok(portal.includes("source={data:bytes.slice()}"));
   assert.ok(portal.includes("pdfjsLib.getDocument({data:bytes.slice()}).promise"));

@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "portal": "Meeting Portal",
   "status": "open",
-  "openedAt": "2026-12-21T10:57:45.416Z",
-  "lastActivityAt": "2026-12-21T10:57:45.416Z",
+  "openedAt": "2026-12-21T16:59:26.233Z",
+  "lastActivityAt": "2026-12-21T16:59:26.233Z",
   "inactivityCloseHours": 72,
   "emergency": false,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285. The 72-hour repair window opened 2026-12-21T10:57:45.416Z and expires 2026-12-24T10:57:45.416Z. This helper is used by the Signature Portal; no Meeting Portal workflow, authority, data, signing or runtime behavior is changed. Meeting Portal lock tests remain mandatory.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285. The 72-hour repair window opened 2026-12-21T10:57:45.416Z and expires 2026-12-24T10:57:45.416Z. This helper is used by the Signature Portal; no Meeting Portal workflow, authority, data, signing or runtime behavior is changed. Meeting Portal lock tests remain mandatory. Owner-authorised 72-hour shared Signature Pathway Self-Test resource-safety repair. The self-test is limited to 20 controlled-document records per page, processes one document at a time, has a 15-second per-document and 60-second page limit, renders only PDF page 1, supports cancellation, and validates/sanitises Gateway responses. Signing, stamping, Firestore rules and all portal-specific behavior remain unchanged.",
   "scope": [
     ".github/workflows/meeting-portal-fixture-browser.yml",
     "docs/portal-protection/records/meeting-portal.json",
@@ -59,7 +59,14 @@
     "src/components/FinanceAccountingEngine.jsx",
     "src/components/FinanceDonorControlCockpit.jsx",
     "src/components/DonorFunderRelations.jsx",
-    "src/firebase/signaturePlatform.js"
+    "src/firebase/signaturePlatform.js",
+    "src/components/SignaturePathwaySelfTest.jsx",
+    "src/utils/signatureSelfTestSafety.mjs",
+    "tests/signature-self-test-session-safety.test.mjs",
+    "tests/signature-self-test-resource-safety.test.mjs",
+    "package.json",
+    "drive-gateway/tests/email-signing-links.release-contract.test.mjs",
+    "drive-gateway/tests/signature-workflow-draft-route.test.mjs"
   ],
   "activityLog": [
     {
@@ -237,6 +244,15 @@
       "reason": "narrow shared client helper scope for owner-controlled personal signing-portal deletion; no Meeting Portal runtime behavior change; preserve existing Meeting Portal lock tests.",
       "prNumber": null,
       "action": "owner-approved 72-hour renewal"
+    },
+    {
+      "at": "2026-12-21T16:59:26.233Z",
+      "expiresAt": "2026-12-24T16:59:26.233Z",
+      "actor": "irpa2412-bit",
+      "command": "owner-authorised-in-chat",
+      "quotedApproval": "You are authorized to expand the expired repair span for any portal. you are authorized to change the respective rules and code to achieve this scope.",
+      "action": "owner-authorised 72-hour shared self-test repair-window extension",
+      "reason": "Repair the shared Signature Pathway Self-Test with exact shared dependency owners, one-document-at-a-time processing, response validation, cancellation and resource bounds."
     }
   ],
   "baseline": {
@@ -245,7 +261,7 @@
   },
   "durationHours": 72,
   "warningHours": 12,
-  "expiresAt": "2026-12-24T10:57:45.416Z",
+  "expiresAt": "2026-12-24T16:59:26.233Z",
   "emergencyExpiresAt": null,
   "pendingRenewalProposal": {
     "preparedAt": "2026-12-08T04:18:30Z",

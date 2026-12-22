@@ -42,7 +42,13 @@ test("Worker reconciliation is single-document, read-only, and does not repair d
   assert.match(worker, /diagnoseControlledDocument/);
   assert.match(worker, /This diagnostic endpoint is read-only/);
   assert.match(worker, /writesPerformed:false,driveMutationsPerformed:false/);
-  assert.match(selfTest, /selfTestReconcileDocument\(oneDocument\[0\], options\)/);
+  assert.match(selfTest, /selfTestReconcileDocument\(item, \{ signal \}\)/);
+  assert.match(selfTest, /for \(let index = 0; index < documentRows\.length; index \+= 1\)/);
+  assert.match(selfTest, /runSelfTestDocumentWithinLimit\(/);
+  assert.match(selfTest, /SELF_TEST_DOCUMENT_TIMEOUT_MS/);
+  assert.match(selfTest, /SELF_TEST_PAGE_TIMEOUT_MS/);
+  assert.match(selfTest, /renderPdfPageToCanvas\(pdf, 1, canvas/);
+  assert.match(selfTest, /Cancel self-test/);
   assert.match(batch, /requestDocument\(\[item\], \{ dryRun: true, autoDiscover: false \}\)/);
   assert.doesNotMatch(selfTest, /wiAfPSIxHLTd6MdeM04q/);
   assert.doesNotMatch(selfTest, /autoDiscover: true/);

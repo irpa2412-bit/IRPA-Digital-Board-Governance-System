@@ -612,6 +612,25 @@ guardTest("shared contrast repair is admitted only with all eight owner records,
   assert.match(guard, /path\.startsWith\("drive-gateway\/src\/meeting"\)/);
 });
 
+feat/admin-profile-completed-document-stamp-20261221
+guardTest("ED completed-document stamping and Signature Pathway Self-Test repair require the exact paired repair bundle", () => {
+  assert.match(guard, /const adminStampAndSelfTestRepair =/);
+  for (const path of [
+    "src/pages/AdministrativeProfiles.jsx",
+    "src/pages/adminProfile/CompletedDocumentStampingPanel.jsx",
+    "src/pages/adminProfile/ElectronicStampWorkspace.jsx",
+    "drive-gateway/src/electronic-stamp/completedDocuments.mjs",
+    "drive-gateway/src/electronic-stamp/router.mjs",
+    "src/components/SignaturePathwaySelfTest.jsx",
+    "src/utils/signatureSelfTestSafety.mjs",
+    "tests/signature-self-test-resource-safety.test.mjs",
+    "tests/admin-profile-completed-stamp-pathway.test.mjs"
+  ]) {
+    assert.ok(guard.includes(`"${path}"`), `missing paired repair path: ${path}`);
+  }
+  assert.match(guard, /adminStampAndSelfTestRepair && adminStampAndSelfTestPaths\.has\(path\)/);
+  assert.match(guard, /!adminStampAndSelfTestRepair/);
+
 
 guardTest("email-link pathway rebuild is a complete paired Signature Portal integration",()=>{
   for(const path of [
@@ -628,4 +647,5 @@ guardTest("email-link pathway rebuild is a complete paired Signature Portal inte
   ])assert.ok(guard.includes("\""+path+"\"")||guard.includes(path),"missing email-signing scope path: "+path);
   assert.match(guard,/changed\.some\(path => path\.startsWith\("drive-gateway\/src\/emailSigning\/"\)\)/);
   assert.match(guard,/const emailSigningRebuildIntegration =/);
+ main
 });
