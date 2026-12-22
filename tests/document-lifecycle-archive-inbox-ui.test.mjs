@@ -2,15 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-test("controlled archives are split into in-progress and completed inboxes with pagination",async()=>{
+test("controlled archive retrieval shows every lifecycle stage in one combined register",async()=>{
  const page=await readFile(new URL("../src/components/DocumentRetrievalAccessPoint.jsx",import.meta.url),"utf8");
- assert.match(page,/In progress/);
- assert.match(page,/Completed/);
- assert.match(page,/All stages/);
+ assert.doesNotMatch(page,/inboxView|In progress|role="tablist"|irpa-retrieval-stage/);
  assert.match(page,/pageSize=10/);
  assert.match(page,/pageRows\.map/);
  assert.match(page,/FINAL_ARCHIVE/);
  assert.match(page,/PENDING_SIGNATURE/);
+ assert.match(page,/WORKING/);
+ assert.match(page,/SIGNED/);
+ assert.match(page,/POST_SIGNATURE/);
+ assert.match(page,/item\.status/);
 });
 
 test("PDF archive documents can be reviewed inline after Gateway retrieval and hash verification",async()=>{
