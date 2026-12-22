@@ -4,7 +4,7 @@ import {readFile} from "node:fs/promises";
 
 test("controlled archive retrieval shows every lifecycle stage in one combined register",async()=>{
  const page=await readFile(new URL("../src/components/DocumentRetrievalAccessPoint.jsx",import.meta.url),"utf8");
- assert.doesNotMatch(page,/inboxView|In progress|role="tablist"|irpa-retrieval-stage/);
+ assert.doesNotMatch(page,/inboxView|In progress|role="tablist"|irpa-retrieval-stage|irpa-retrieval-archive|irpa-retrieval-classification|archive!==|classification!==/);
  assert.match(page,/pageSize=10/);
  assert.match(page,/pageRows\.map/);
  assert.match(page,/FINAL_ARCHIVE/);
