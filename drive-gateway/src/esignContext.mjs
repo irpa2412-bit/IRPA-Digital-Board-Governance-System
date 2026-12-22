@@ -445,8 +445,8 @@ async function findFolder(env, token, name, parent, driveFetchImpl) {
 function driveStorage(env, helpers) {
   if(env.DRIVE_MOCK==="true") return mockStorage();
   return {
-    async put({path,bytes,contentType,metadata}) {
-      const parts=path.split("/"); const name=parts.pop(); const token=await helpers.getDriveAccessToken(env); const folder=await driveFolder(env,token,parts.join("/"),helpers.driveFetch);
+    async put({path,parentFolderId,bytes,contentType,metadata}) {
+      const parts=String(path||"").split("/"); const name=parts.pop(); const token=await helpers.getDriveAccessToken(env); const folder=String(parentFolderId||"").trim()||await driveFolder(env,token,parts.join("/"),helpers.driveFetch);
       const idempotencyKey=String(metadata?.idempotencyKey||"");
       if(idempotencyKey){
         const escapedName=name.replace(/'/g,"\\'");
