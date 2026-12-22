@@ -646,16 +646,21 @@
     "affectedPortals": [
       "Signature Portal"
     ],
-    "reason": "Owner instruction on 2026-12-22: preserve the current authenticated Gateway signing procedure while restoring the previous white signing presentation and explicit leave/close session procedure, and fit signature previews within their assigned field boxes. No signing authority, session validation or server-side signing lifecycle changes.",
+    "reason": "Owner instructions on 2026-12-22: preserve the authenticated Gateway signing procedure; restore the white presentation and explicit exit procedure; include every assigned field in finalization; enforce no submission without completion; and show all authorized document lifecycle stages together in Documents Retrieval without gate-based segregation.",
     "files": [
       "src/pages/GatewaySigningPortal.jsx",
-      "tests/signature-gateway-signing-pathway.test.mjs"
+      "drive-gateway/src/signing.mjs",
+      "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+      "src/components/DocumentRetrievalAccessPoint.jsx",
+      "tests/signature-gateway-signing-pathway.test.mjs",
+      "tests/document-lifecycle-archive-inbox-ui.test.mjs"
     ],
-    "expectedEffect": "The authenticated Gateway signing page uses a white presentation, exposes a visible Leave signing session control and a closed-session Close this tab action, clears the browser-stored Gateway token and signing URL parameters on exit, and renders confirmed signature previews within the assigned field box using contain sizing. The current Gateway authentication, explicit field confirmation, consent, signer assignment/order, submit flow and cryptographic evidence remain unchanged.",
+    "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, validates every required assigned field on the client and server, server-stamps Date fields, persists all completed signer field values for PDF finalization, and rejects incomplete required submissions. Documents Retrieval displays all authorized lifecycle stages in one combined list without In progress/Completed or stage-based hiding; each row still displays its lifecycle stage, while server authorization and independent download verification remain in force.",
     "prohibitedChanges": [
       "Do not change Gateway token format, authentication, signer identity, assignment, signing order, session validation, consent or submission authorization.",
-      "Do not change the 100% per-page signature setting, PDF stamping, PDF construction, hashes, certificates, audit chain, archive or distribution semantics.",
+      "Do not change the 100% per-page signature setting, PDF stamping geometry, hashes, certificates, audit chain, archive or distribution semantics except to ensure all already-assigned completed field values reach the existing PDF finalizer.",
       "Do not mutate or revoke existing envelopes, signer records, invitations, signatures, completed PDFs or stored evidence.",
+      "Do not weaken profile-based server authorization, document classification/owner/department/role checks or download SHA-256 verification.",
       "Do not change Firestore rules, Worker routes, secrets, environment variables, SMTP settings, Worker bindings or production data.",
       "Do not weaken required tests, portal-protection checks, branch protection, production canaries or rollback controls."
     ],
@@ -663,7 +668,8 @@
       "tests/signature-gateway-signing-pathway.test.mjs",
       "tests/signature-field-assignment-setup.test.mjs",
       "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
-      "tests/signature-firestore-diagnostics.test.mjs"
+      "tests/signature-firestore-diagnostics.test.mjs",
+      "tests/document-lifecycle-archive-inbox-ui.test.mjs"
     ]
   },
   "amendmentHistory": [
@@ -763,16 +769,21 @@
       "affectedPortals": [
         "Signature Portal"
       ],
-      "reason": "Owner instruction on 2026-12-22: preserve the current authenticated Gateway signing procedure while restoring the previous white signing presentation and explicit leave/close session procedure, and fit signature previews within their assigned field boxes. No signing authority, session validation or server-side signing lifecycle changes.",
+      "reason": "Owner instructions on 2026-12-22: preserve the authenticated Gateway signing procedure; restore the white presentation and explicit exit procedure; include every assigned field in finalization; enforce no submission without completion; and show all authorized document lifecycle stages together in Documents Retrieval without gate-based segregation.",
       "files": [
         "src/pages/GatewaySigningPortal.jsx",
-        "tests/signature-gateway-signing-pathway.test.mjs"
+        "drive-gateway/src/signing.mjs",
+        "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+        "src/components/DocumentRetrievalAccessPoint.jsx",
+        "tests/signature-gateway-signing-pathway.test.mjs",
+        "tests/document-lifecycle-archive-inbox-ui.test.mjs"
       ],
-      "expectedEffect": "The authenticated Gateway signing page uses a white presentation, exposes a visible Leave signing session control and a closed-session Close this tab action, clears the browser-stored Gateway token and signing URL parameters on exit, and renders confirmed signature previews within the assigned field box using contain sizing. The current Gateway authentication, explicit field confirmation, consent, signer assignment/order, submit flow and cryptographic evidence remain unchanged.",
+      "expectedEffect": "The Gateway keeps its existing authenticated session and signing workflow, displays a white interface with a visible leave-session control, constrains signature previews to assigned boxes, validates every required assigned field on the client and server, server-stamps Date fields, persists all completed signer field values for PDF finalization, and rejects incomplete required submissions. Documents Retrieval displays all authorized lifecycle stages in one combined list without In progress/Completed or stage-based hiding; each row still displays its lifecycle stage, while server authorization and independent download verification remain in force.",
       "prohibitedChanges": [
         "Do not change Gateway token format, authentication, signer identity, assignment, signing order, session validation, consent or submission authorization.",
-        "Do not change the 100% per-page signature setting, PDF stamping, PDF construction, hashes, certificates, audit chain, archive or distribution semantics.",
+        "Do not change the 100% per-page signature setting, PDF stamping geometry, hashes, certificates, audit chain, archive or distribution semantics except to ensure all already-assigned completed field values reach the existing PDF finalizer.",
         "Do not mutate or revoke existing envelopes, signer records, invitations, signatures, completed PDFs or stored evidence.",
+        "Do not weaken profile-based server authorization, document classification/owner/department/role checks or download SHA-256 verification.",
         "Do not change Firestore rules, Worker routes, secrets, environment variables, SMTP settings, Worker bindings or production data.",
         "Do not weaken required tests, portal-protection checks, branch protection, production canaries or rollback controls."
       ],
@@ -780,7 +791,8 @@
         "tests/signature-gateway-signing-pathway.test.mjs",
         "tests/signature-field-assignment-setup.test.mjs",
         "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
-        "tests/signature-firestore-diagnostics.test.mjs"
+        "tests/signature-firestore-diagnostics.test.mjs",
+        "tests/document-lifecycle-archive-inbox-ui.test.mjs"
       ]
     }
   ],
@@ -797,6 +809,10 @@
     "requiredChecksUnchanged": true
   },
   "lockTests": [
-    "tests/signature-gateway-signing-pathway.test.mjs"
+    "tests/signature-gateway-signing-pathway.test.mjs",
+    "tests/signature-field-assignment-setup.test.mjs",
+    "drive-gateway/tests/signature-field-assignment-regression.test.mjs",
+    "tests/signature-firestore-diagnostics.test.mjs",
+    "tests/document-lifecycle-archive-inbox-ui.test.mjs"
   ]
 }
