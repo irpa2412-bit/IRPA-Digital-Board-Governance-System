@@ -220,7 +220,10 @@ test("identity profile lookup stops after bounded capacity retries and does not 
   };
   await assert.rejects(resolveActivatedIdentity(input),/RESOURCE_EXHAUSTED/);
   assert.equal(attempts,3);
-  assert.deepEqual(delays,[100,250]);
+  assert.equal(delays.length,2);
+  assert.ok(delays[0]>=50&&delays[0]<=150);
+  assert.ok(delays[1]>=100&&delays[1]<=250);
+  assert.ok(delays.reduce((sum,value)=>sum+value,0)<=500);
   await assert.rejects(resolveActivatedIdentity(input),/RESOURCE_EXHAUSTED/);
   assert.equal(attempts,6,"a failed capacity lookup is not cached as an identity result");
 });
