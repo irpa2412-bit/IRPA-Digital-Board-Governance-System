@@ -200,7 +200,7 @@ export default function EmailSigningReadOnlyPage({token}){
   const gateway=getGoogleDriveGatewayUrl(),activeToken=signingToken||token;
   const signature=fieldApplications.length?{type:"field-applications",value:"confirmed"}:signatureValue?{type:"drawn",value:signatureValue}:{type:"typed",value:typedSignature.trim()||declarations.name.trim()};
   try{
-   const response=await fetch(gateway+"/api/sign/submit",{method:"POST",headers:{"content-type":"application/json","x-signing-token":activeToken},credentials:"omit",cache:"no-store",body:JSON.stringify({token:activeToken,signature,fieldValues,fieldApplications,signatureConfirmed:true,declarations,consent:true})});
+   const response=await fetch(gateway+"/api/sign/submit",{method:"POST",headers:{"content-type":"application/json","x-signing-token":activeToken},credentials:"omit",cache:"no-store",body:JSON.stringify({token:activeToken,signature,fieldValues,fieldApplications,signatureConfirmed:true,declarations:{...declarations,profileDeclaration},consent:true})});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok===false)throw new Error(result.error||"The signing action could not be completed.");
    setSigningClosed(true);
