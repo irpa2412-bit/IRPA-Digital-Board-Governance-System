@@ -5,6 +5,7 @@ import fs from "node:fs";
 const page=fs.readFileSync(new URL("../src/pages/EmailSigningReadOnlyPage.jsx",import.meta.url),"utf8");
 const pad=fs.readFileSync(new URL("../src/components/SignatureFieldConfirmationPad.jsx",import.meta.url),"utf8");
 const signing=fs.readFileSync(new URL("../drive-gateway/src/signing.mjs",import.meta.url),"utf8");
+const auth=fs.readFileSync(new URL("../src/firebase/auth.js",import.meta.url),"utf8");
 
 test("email-link signer receives a short signing explanation and explicit profile declaration before opening the signing session",()=>{
   assert.match(page,/Your signature is required/);
@@ -33,4 +34,16 @@ test("the saved specimen remains explicitly confirmed for the assigned field and
   assert.match(signing,/profileDeclaration=\["yes","no"\]\.includes\(String\(declarations\?\.profileDeclaration\|\|""\)\.trim\(\)\.toLowerCase\(\)\)\?String\(declarations\.profileDeclaration\)\.trim\(\)\.toLowerCase\(\):"not-declared"/);
   assert.match(signing,/s0\.identityType==="email-link"\?\{profileDeclaration\}:\{\}/);
   assert.match(pad,/Nothing is applied until you tap Confirm/);
+});
+
+test("declaring no profile continues the normal signing flow and profile owners are linked to their own My Documents copy",()=>{
+  assert.match(page,/function continueWithoutProfile\(\)\{setProfileDeclaration\("no"\);openDocumentToSign\(\);\}/);
+  assert.match(page,/Continue without a profile/);
+  assert.match(page,/auth\.currentUser/);
+  assert.match(page,/profileAuthUser\.getIdToken\(\)/);
+  assert.match(page,/Authorization:"Bearer "\+profileIdToken/);
+  assert.match(signing,/if\(s\.identityType==="email-link"&&profileDeclaration==="yes"\)/);
+  assert.match(signing,/authenticatedEmail!==invitedEmail/);
+  assert.match(signing,/s\.profileUid=authenticatedUid/);
+  assert.match(signing,/add\(signer\.profileUid\|\|signer\.uid,"signer-copy",signer\.id\)/);
 });
