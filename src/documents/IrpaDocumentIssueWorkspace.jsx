@@ -550,7 +550,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   </div>}
   {governanceTaskError&&<div className="error-message action-feedback" role="alert">{governanceTaskError}</div>}
  </section>:null;
- return <><DocumentAuthorizationProgressTracker requests={ownerAuthorizationRequests} loading={ownerAuthorizationBusy} error={ownerAuthorizationError} onRefresh={refreshOwnerAuthorizationRequests}/>{governanceTasksPanel}{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}>
+ return <>{moduleEnabled&&environmentDeclared&&<DocumentAuthorizationProgressTracker requests={ownerAuthorizationRequests} loading={ownerAuthorizationBusy} error={ownerAuthorizationError} onRefresh={refreshOwnerAuthorizationRequests}/ >}{governanceTasksPanel}{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
   <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
