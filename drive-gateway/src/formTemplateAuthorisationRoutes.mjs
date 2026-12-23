@@ -78,7 +78,7 @@ export function createFormTemplateAuthorisationRouter(deps){
   return grant?{uid,authorityRole:title(actor),edUid:String(ed.uid),delegated:true,delegationId:grant.id,ruleVersion:grant.ruleVersion||null}:null;
  }
  async function catalogue(env,token){
-  const base=String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\\/$/,"");
+  const base=String(env.IRPA_APP_URL||"https://irpa-digital-board-governance.web.app").replace(/\/+$/,"");
   const [activeRows,redundantRows,supersededRows]=await Promise.all([
    queryRows(env,token,"formTemplateAuthorisations","status","ACTIVE"),
    queryRows(env,token,"formTemplateAuthorisations","status","REDUNDANT"),
