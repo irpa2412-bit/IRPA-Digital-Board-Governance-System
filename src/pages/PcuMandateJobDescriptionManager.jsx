@@ -12,7 +12,7 @@ const textValue=v=>String(v??"").trim();
 export default function PcuMandateJobDescriptionManager({user,isAdmin=false}){
  const [mandates,setMandates]=useState([]),[descriptions,setDescriptions]=useState([]);
  const [busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[live,setLive]=useState("connecting"),[lastSync,setLastSync]=useState(null);
- const [entryType,setEntryType]=useState("MANDATE"),[level,setLevel]=useState("UNIT"),[name,setName]=useState(""),[parent,setParent]=useState(""),[mandate,setMandate]=useState(""),[purpose,setPurpose]=useState(""),[duties,setDuties]=useState(""),[reportsTo,setReportsTo]=useState("");
+ const [entryType,setEntryType]=useState("MANDATE"),[level,setLevel]=useState("UNIT"),[name,setName]=useState(""),[parent,setParent]=useState(""),[mandate,setMandate]=useState(""),[purpose,setPurpose]=useState(""),[duties,setDuties]=useState(""),[reportsTo,setReportsTo]=useState(""),[recordSearch,setRecordSearch]=useState("");
  useEffect(()=>{if(!isAdmin||!user?.uid)return;let active=true,ready=0;const fail=e=>{if(active){setLive("error");setError("Live operating-model subscription failed: "+(e?.message||"Permission or network error"));}};const unsub=[["mandates",setMandates],["jobDescriptions",setDescriptions]].map(([name,setter])=>onSnapshot(collection(db,base,name),snap=>{if(!active)return;setter(snap.docs.map(d=>({id:d.id,...d.data()})));ready++;setLastSync(new Date());if(ready>=2)setLive("live");},fail));return()=>{active=false;unsub.forEach(fn=>fn());};},[isAdmin,user?.uid]);
  const runAction=async(label,operation)=>{if(busy)return;setBusy(true);setError("");setMessage(label+" — processing…");try{const id=await operation();setMessage(label+" — confirmed"+(id?" · record "+id:"")+" · "+new Date().toLocaleString());return id;}catch(e){setMessage("");setError(label+" failed: "+(e?.code?e.code+": ":"")+(e?.message||"Unexpected error")+". Check live registers before retrying.");return undefined;}finally{setBusy(false);}};
  const writeAudit=(batch,action,details)=>batch.set(doc(collection(db,base,"auditEvents")),{tenantId:tenant,actorUid:user.uid,action,entityType:"PCU_OPERATING_MODEL",entityId:tenant,details,occurredAt:serverTimestamp(),recordOrigin:"ACTUAL"});
@@ -33,6 +33,9 @@ export default function PcuMandateJobDescriptionManager({user,isAdmin=false}){
  });
  if(!isAdmin)return null;
  const byLevel=mandates.reduce((out,x)=>(out[x.level]=(out[x.level]||0)+1,out),{});
+ const searchText=recordSearch.trim().toLowerCase();
+ const matchesRecord=x=>!searchText||[x.id,x.name,x.title,x.level,x.department,x.unit,x.purpose,x.mandate,x.reportingLine].some(v=>String(v||"").toLowerCase().includes(searchText));
+ const fullValue=value=>Array.isArray(value)?(value.length?value.map(item=>typeof item==="string"?item:JSON.stringify(item)).join(" · "):"—"):value&&typeof value==="object"?JSON.stringify(value,null,2):String(value??"—");
  return <section className="jdwf-panel" aria-labelledby="pcu-mandates-heading">
   <div className="jdwf-panel-heading"><div><p className="jdwf-eyebrow">IRPA INSTITUTIONAL OPERATING MODEL</p><h2 id="pcu-mandates-heading">Mandates, job descriptions and operating rhythm</h2><p>Versioned directorate, department and unit mandates; position descriptions; daily-to-annual operating cycles. Existing records are never overwritten by baseline import.</p></div><span role="status">Live data: {live}{lastSync?" · "+lastSync.toLocaleTimeString():""}</span></div>
   {busy&&<p role="status">Processing operation. Please wait…</p>}{error&&<p role="alert">{error}</p>}{message&&<p role="status">{message}</p>}{busy&&<p role="status">Processing operating-model records…</p>}
@@ -59,7 +62,26 @@ export default function PcuMandateJobDescriptionManager({user,isAdmin=false}){
    </div>
    <button type="button" disabled={busy||live!=="live"||!textValue(name)||(entryType==="MANDATE"?!textValue(mandate):!textValue(purpose))} onClick={addEntry}>Add draft entry</button>
   </section>
-  <section><h3>Mandate register</h3><ul>{mandates.slice(0,30).map(x=><li key={x.id}><strong>{x.name}</strong> · {x.level} · v{x.version||1} · {x.status||"ACTIVE"}</li>)}</ul>{mandates.length>30&&<p>Showing 30 of {mandates.length} records. Use Refresh after changes.</p>}</section>
-  <section><h3>Job-description register</h3><ul>{descriptions.slice(0,30).map(x=><li key={x.id}><strong>{x.title}</strong> · {x.directorate||"Additional position"} · v{x.version||1} · {x.status||"DRAFT"}</li>)}</ul>{descriptions.length>30&&<p>Showing 30 of {descriptions.length} records.</p>}</section>
+  <section aria-label="Saved entry verification">
+   <h3>Saved entries — verification register</h3>
+   <p>Open any entry to inspect its complete saved fields, responsibilities, reporting information, operating cycles, status and version. These records are displayed from the live PCU registers; no changes are made by opening them.</p>
+   <label>Find an entry<input type="search" value={recordSearch} onChange={e=>setRecordSearch(e.target.value)} placeholder="Search name, title, directorate, department or reference"/></label>
+   <h4>Mandate register ({mandates.filter(matchesRecord).length})</h4>
+   {mandates.filter(matchesRecord).map(x=><article className="jdwf-item" key={x.id}>
+    <strong>{x.name}</strong><p>{x.level} · v{x.version||1} · {x.status||"ACTIVE"} · {x.id}</p>
+    <details><summary>View complete mandate entry</summary>
+     <dl>{Object.entries(x).sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=><div key={key}><dt>{key}</dt><dd><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{fullValue(value)}</pre></dd></div>)}</dl>
+    </details>
+   </article>)}
+   {!mandates.filter(matchesRecord).length&&<p>No mandate entries match this search.</p>}
+   <h4>Job-description register ({descriptions.filter(matchesRecord).length})</h4>
+   {descriptions.filter(matchesRecord).map(x=><article className="jdwf-item" key={x.id}>
+    <strong>{x.title}</strong><p>{x.directorate||x.department||"Additional position"} · v{x.version||1} · {x.status||"DRAFT"} · {x.id}</p>
+    <details><summary>View complete job description</summary>
+     <dl>{Object.entries(x).sort(([a],[b])=>a.localeCompare(b)).map(([key,value])=><div key={key}><dt>{key}</dt><dd><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{fullValue(value)}</pre></dd></div>)}</dl>
+    </details>
+   </article>)}
+   {!descriptions.filter(matchesRecord).length&&<p>No job-description entries match this search.</p>}
+  </section>
  </section>;
 }

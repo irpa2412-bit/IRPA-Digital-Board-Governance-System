@@ -69,3 +69,68 @@ test("model keeps additional entries enabled without changing access-control pol
  assert.equal(model.extensionPolicy.permissionActivation,false);
  assert.equal(model.reportingCalendar.timezone,"Africa/Dar_es_Salaam");
 });
+
+const nodeEditor=fs.readFileSync("src/pages/PcuOrganisationNodeManager.jsx","utf8");
+
+test("PCU organisation entries can be corrected, parent links cleared, and safely retired",()=>{
+ assert.match(nodeEditor,/Edit organisation entry/);
+ assert.match(nodeEditor,/setName\(String\(node\.name\|\|""\)\)/);
+ assert.match(nodeEditor,/setParentIds\(current=>current\.includes\(id\)\?current\.filter/);
+ assert.match(nodeEditor,/validateOrganisation\(/);
+ assert.match(nodeEditor,/PCU_ORG_NODE_UPDATED/);
+ assert.match(nodeEditor,/PCU_ORG_NODE_RETIRED/);
+ assert.match(nodeEditor,/active:false,status:"REMOVED"/);
+ assert.match(nodeEditor,/children\.length\).*active child node/);
+ assert.match(nodeEditor,/connectedEdges\.length/);
+ assert.match(nodeEditor,/liveAssignments\.length/);
+ assert.match(nodeEditor,/allow delete|physically deleted|never physically deleted/i);
+ assert.match(nodeEditor,/PCU_ORG_NODE_RESTORED/);
+});
+
+test("PCU verification register exposes every saved mandate and job description in full",()=>{
+ assert.match(manager,/Saved entries — verification register/);
+ assert.match(manager,/View complete mandate entry/);
+ assert.match(manager,/View complete job description/);
+ assert.match(manager,/Object\.entries\(x\)/);
+ assert.match(manager,/recordSearch/);
+ assert.doesNotMatch(manager,/mandates\.slice\(0,30\)|descriptions\.slice\(0,30\)/);
+});
+
+const edExtension=fs.readFileSync("src/pages/PcuExecutiveAuthorizationExtension.jsx","utf8");
+const administrativeProfiles=fs.readFileSync("src/pages/AdministrativeProfiles.jsx","utf8");
+
+test("verified Executive Director profile mounts the PCU authorization extension",()=>{
+ assert.match(administrativeProfiles,/import PcuExecutiveAuthorizationExtension from "\.\/PcuExecutiveAuthorizationExtension"/);
+ assert.match(administrativeProfiles,/isExecutive&&stampSessionVerified&&<PcuExecutiveAuthorizationExtension/);
+ assert.match(edExtension,/if\(!isExecutive\|\|!verified\)return null/);
+ assert.match(edExtension,/PCU operating-model review and authorisation/);
+});
+
+test("Executive Director PCU extension reads only organisation structure, mandates and job descriptions",()=>{
+ for(const collectionName of ["nodes","mandates","jobDescriptions"])
+  assert.ok(edExtension.includes(`subscribe("${collectionName}"`),"Executive Director extension must subscribe to "+collectionName);
+ assert.doesNotMatch(edExtension,/subscribe\("(delegations|escalationPolicies|workflowDefinitions|workflowInstances|dutyAssignments)"/);
+ assert.match(edExtension,/Inspect complete node record/);
+ assert.match(edExtension,/Inspect complete mandate/);
+ assert.match(edExtension,/Inspect complete job description/);
+});
+
+test("Executive Director PCU decisions require a note, approval evidence and immutable audit entry",()=>{
+ assert.match(edExtension,/if\(!note\)/);
+ assert.match(edExtension,/decision==="APPROVE"&&!evidenceReference/);
+ assert.match(edExtension,/PCU_JOB_DESCRIPTION_APPROVED/);
+ assert.match(edExtension,/PCU_JOB_DESCRIPTION_RETURNED/);
+ assert.match(productionRules,/permissionsActivated/);
+ assert.match(edExtension,/does not appoint a person or grant access/);
+});
+
+test("production and staging rules scope ED PCU reads and job-description review writes",()=>{
+ for(const rules of [productionRules,stagingRules]){
+  assert.match(rules,/collectionName in \["nodes","mandates","jobDescriptions"\]&&jobDescriptionExecutiveDirector\(\)/);
+  assert.match(rules,/jobDescriptionExecutiveDirector\(\)&&tenantId=="irpa"&&collectionName=="jobDescriptions"/);
+  assert.match(rules,/actualUpdateAllowed\(\)/);
+  assert.match(rules,/affectedKeys\(\)\.hasOnly\(\["status","executiveDirectorReview","updatedAt"\]\)/);
+  assert.match(rules,/PCU_JOB_DESCRIPTION_APPROVED","PCU_JOB_DESCRIPTION_RETURNED"/);
+  assert.match(rules,/allow delete:if false/);
+ }
+});
