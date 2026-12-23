@@ -176,6 +176,8 @@ test("approved document request is mirrored for the existing issue-and-archive l
   assert.equal(mirror.type, "DELIVERY_NOTE");
   assert.deepEqual(mirror.details, fields);
   assert.equal(mirror.requesterUid, "requester-1");
+  assert.equal(mirror.assigneeUid, "ed-1");
+  assert.equal(mirror.assigneeRole, "Executive Director");
 });
 
 test("request destination closes only after verifying the issued document belongs to the requester", async () => {
@@ -224,4 +226,24 @@ test("request destination closes only after verifying the issued document belong
   assert.equal(body.request.status, "ISSUED");
   assert.equal(body.request.destinationDocumentId, "issued-document-1");
   assert.equal(body.notificationSent, true);
+});
+
+test("Tier 3 document request creates a no-authorisation destination mirror", async () => {
+  const f = fixture();
+  const fields = {
+    date: "2026-12-23", deliveryNoteNumber: "DN-T3", purchaseOrderReference: "PO-T3",
+    supplier: "Supplier C", items: "Fencing material", deliveredBy: "Supplier",
+    receivedBy: "Store officer", condition: "Good", inspection: "Accepted"
+  };
+  const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Procurement", requestType: "Delivery Note", title: "Tier 3 direct issue",
+    tier: 3, documentType: "DELIVERY_NOTE", documentFields: fields
+  });
+  assert.equal(response.status, 201);
+  const request = (await response.json()).request;
+  assert.equal(request.status, "READY_FOR_DESTINATION");
+  const mirror = await f.store.get("documentGovernanceRequests", request.id);
+  assert.equal(mirror.status, "APPROVED");
+  assert.equal(mirror.approvalStatus, "NOT_REQUIRED");
+  assert.equal(mirror.type, "DELIVERY_NOTE");
 });
