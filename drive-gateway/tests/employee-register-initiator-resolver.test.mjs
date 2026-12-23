@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {canInitiate,assertInitiatorEligible,INITIATOR_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const now=new Date("2026-12-17T10:00:00Z");
-const employee=(uid,title,extra={})=>({uid,status:"Active",currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"},...extra});
+const employee=(uid,title,extra={})=>({uid,status:"Active",currentAppointment:{title,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"},assignedRoleEntries:title==="Executive Director"||title==="Board Secretary"?[]:[{assignmentId:"assignment-"+uid,assignmentType:"SECRETARIAT_ADMINISTRATIVE_ROLE",roleId:title.toLowerCase().replace(/[^a-z0-9]+/g,"-"),roleTitle:title,status:"ACTIVE",effectiveFrom:"2025-01-01",reviewBy:"2027-01-01"}],...extra});
 function deps(rows,grants=[]){return{
  getFirestoreAdminAccessToken:async()=>"mock",
  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?rows.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):[],
