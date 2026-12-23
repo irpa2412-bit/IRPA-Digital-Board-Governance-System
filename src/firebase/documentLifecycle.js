@@ -63,6 +63,10 @@ export async function issueIrpaDocument(documentType,fields,canaryDocumentId,req
  return post("/api/document-lifecycle/issue",{documentType,fields,...(canaryDocumentId?{canaryDocumentId}:{}),...(requestId?{requestId}:{})});
 }
 
+export async function completeRequestDestination(requestId,documentId,reference){
+ return post("/api/requests-authorisation/requests/"+encodeURIComponent(requestId)+"/destination",{documentId,reference});
+}
+
 export async function attachIssuedIrpaDocumentPdf(documentId,bytes,workbookBytes){
  return post("/api/document-lifecycle/attach-issued-pdf",{documentId,base64:base64(bytes),...(workbookBytes?{workbookBase64:base64(new Uint8Array(workbookBytes))}:{})});
 }
