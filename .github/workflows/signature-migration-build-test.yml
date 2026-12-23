@@ -2,8 +2,6 @@ name: Signature Portal Migration Build Test
 
 on:
   push:
-    branches:
-      - feature/signer-identity-migration
   pull_request:
     paths:
       - "src/**"
@@ -72,7 +70,6 @@ jobs:
 
   staging-isolation-preflight:
     if: false
-    if: ${{ github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -120,7 +117,6 @@ jobs:
 
   deploy-cloudflare-staging:
     if: false
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_staging == true }}
     needs: [build, staging-isolation-preflight]
     runs-on: ubuntu-latest
     timeout-minutes: 20

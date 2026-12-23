@@ -1,4 +1,6 @@
-export function signatureDraftOwnershipAllowed(sourceData,uid,isAdmin=false){
+export function signatureDraftOwnershipAllowed(sourceData,uid,isAdmin=false,activeProfileId=""){
+  const officeProfileId=String(activeProfileId||"").trim();
+  if(officeProfileId)return officeProfileId===String(sourceData?.ownerProfileId||sourceData?.profileId||"").trim();
   const ownerUid=String(sourceData?.ownerUid||sourceData?.createdByUid||sourceData?.uploadedByUid||"");
   return Boolean(isAdmin)||Boolean(uid&&ownerUid===String(uid));
 }

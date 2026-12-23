@@ -63,6 +63,10 @@ export async function issueIrpaDocument(documentType,fields,canaryDocumentId,req
  return post("/api/document-lifecycle/issue",{documentType,fields,...(canaryDocumentId?{canaryDocumentId}:{}),...(requestId?{requestId}:{})});
 }
 
+export async function completeRequestDestination(requestId,documentId,reference){
+ return post("/api/requests-authorisation/requests/"+encodeURIComponent(requestId)+"/destination",{documentId,reference});
+}
+
 export async function attachIssuedIrpaDocumentPdf(documentId,bytes,workbookBytes){
  return post("/api/document-lifecycle/attach-issued-pdf",{documentId,base64:base64(bytes),...(workbookBytes?{workbookBase64:base64(new Uint8Array(workbookBytes))}:{})});
 }
@@ -89,4 +93,31 @@ export async function getDocumentIssuanceModuleStatus(){
  if(!response.ok)return false;
  const health=await response.json().catch(()=>({}));
  return health.documentIssuanceModuleEnabled===true;
+}
+
+export async function getExternalFormDeliveryStatus(){
+ const response=await fetch(getGatewayUrl()+"/health",{cache:"no-store"});
+ if(!response.ok)return false;
+ const health=await response.json().catch(()=>({}));
+ return health.externalFormDeliveryEnabled===true;
+}
+export async function createExternalFormDelivery(payload){return post("/external-forms/deliveries",payload);}
+export async function listExternalFormDeliveries(){return getGovernance("/external-forms/deliveries");}
+export async function resendExternalFormDelivery(id){return post("/external-forms/deliveries/"+encodeURIComponent(id)+"/resend",{});}
+export async function revokeExternalFormDelivery(id){return post("/external-forms/deliveries/"+encodeURIComponent(id)+"/revoke",{});}
+export async function listPendingExternalFormAuthorisations(){return getGovernance("/external-forms/pending-authorisation");}
+export async function authoriseExternalFormDelivery(id){return post("/external-forms/deliveries/"+encodeURIComponent(id)+"/authorise",{});}
+export async function sendExternalFormDelivery(id){return post("/external-forms/deliveries/"+encodeURIComponent(id)+"/send",{});}
+
+export async function getDocumentsStorageManagerStatus(){
+ return getGovernance("/api/document-lifecycle/storage/status");
+}
+export async function listDocumentsStorage(){
+ return post("/api/document-lifecycle/storage/list",{});
+}
+export async function previewDocumentsStorageDeletion({items,reason,authorizationWorkflowId=""}={}){
+ return post("/api/document-lifecycle/storage/preview-delete",{items,reason,authorizationWorkflowId});
+}
+export async function deleteDocumentsStorageItems({items,reason,authorizationWorkflowId=""}={}){
+ return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId});
 }

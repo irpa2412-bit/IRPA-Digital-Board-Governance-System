@@ -36,6 +36,9 @@ jobs:
           python-version: "3.12"
       - name: Install locked application dependencies
         run: npm ci
+      - name: Install locked Drive Gateway dependencies
+        working-directory: drive-gateway
+        run: npm ci --no-audit --no-fund
       - name: Check syntax and lint every JavaScript test module
         run: |
           set -uo pipefail

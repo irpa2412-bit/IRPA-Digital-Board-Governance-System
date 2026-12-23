@@ -4,6 +4,7 @@ import {trimSignatureCanvas} from "../utils/signatureImageCanvas.mjs";
 import {signatureFieldCss} from "../utils/signatureFieldCoordinates.mjs";
 import SignatureFieldConfirmationPad from "../components/SignatureFieldConfirmationPad.jsx";
 import {getMySignatureProfile} from "../firebase/signaturePlatform.js";
+import {loginWithEmail,loginWithGoogle} from "../firebase/auth.js";
 import {auth} from "../firebase/config.js";
 import * as pdfjsLib from "pdfjs-dist";
 import pdfWorker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
@@ -23,6 +24,7 @@ export default function EmailSigningReadOnlyPage({token}){
  const [declarations,setDeclarations]=useState({name:"",occupation:"",capacity:""}),[fieldValues,setFieldValues]=useState({});
  const [selectedFieldId,setSelectedFieldId]=useState(""),[fieldApplications,setFieldApplications]=useState([]),[signatureMarks,setSignatureMarks]=useState({}),[savedProfile,setSavedProfile]=useState(null),[signaturePadField,setSignaturePadField]=useState(null);
  const [showSigningPane,setShowSigningPane]=useState(false);
+ const [profileDeclaration,setProfileDeclaration]=useState(null),[profileLoginEmail,setProfileLoginEmail]=useState(""),[profileLoginPassword,setProfileLoginPassword]=useState(""),[profileLoginBusy,setProfileLoginBusy]=useState(false);
  const [typedSignature,setTypedSignature]=useState(""),[consent,setConsent]=useState(false),[reviewMode,setReviewMode]=useState(false);
  const [signingClosed,setSigningClosed]=useState(false),[revoked,setRevoked]=useState(false),[finalizationFailed,setFinalizationFailed]=useState(false),[completedDocument,setCompletedDocument]=useState(false),[leftSession,setLeftSession]=useState(false),[copySent,setCopySent]=useState(false);
  const pageCanvasRef=useRef(null),pageHostRef=useRef(null),signatureCanvasRef=useRef(null),drawingRef=useRef(false);
@@ -48,7 +50,7 @@ export default function EmailSigningReadOnlyPage({token}){
     }
     setSigningToken("");setSessionActive(false);
     const fields=Array.isArray(metadata.fields)?metadata.fields:[];
-    setSavedProfile(matchedProfile);setRecord({title:metadata.title||"Controlled document",ownerName:metadata.ownerName||"Document owner",expiresAt:metadata.linkExpiresAt||"",fields,canSign:metadata.canSign===true,ownerDeclaredParticulars:metadata.ownerDeclaredParticulars||{},signer:metadata.signer||{}});
+    setSavedProfile(matchedProfile);setProfileLoginEmail(invitedEmail);setProfileDeclaration(null);setRecord({title:metadata.title||"Controlled document",ownerName:metadata.ownerName||"Document owner",expiresAt:metadata.linkExpiresAt||"",fields,canSign:metadata.canSign===true,ownerDeclaredParticulars:metadata.ownerDeclaredParticulars||{},signer:metadata.signer||{}});
     setDeclarations({name:"",occupation:"",capacity:""});
     const initialFieldValues={};for(const field of fields){if(field.type==="Name")initialFieldValues[field.fieldId]=metadata.ownerDeclaredParticulars?.name||metadata.signer?.name||"";else if(field.type==="Title")initialFieldValues[field.fieldId]=metadata.ownerDeclaredParticulars?.title||metadata.signer?.title||"";}setFieldValues(initialFieldValues);
     const firstAssignedField=fields.find(field=>["Signature","Initials"].includes(field.type))||fields.find(field=>Number(field.roleAssignmentIndex||0)===0)||fields[0];setActiveRoleAssignmentIndex(Number(firstAssignedField?.roleAssignmentIndex||0));setSelectedFieldId(firstAssignedField?.fieldId||"");
@@ -167,6 +169,24 @@ export default function EmailSigningReadOnlyPage({token}){
   }catch(error){setError(error?.message||"Signing session could not be opened. (SESSION_CREATE)");}
   finally{setSessionOpening(false);}
  }
+ async function signInProfileOwner(method){
+  if(profileLoginBusy||!record)return;
+  const invitedEmail=String(record.signer?.email||"").trim().toLowerCase();
+  setProfileLoginBusy(true);setError("");
+  try{
+   if(!invitedEmail)throw new Error("The invited signer email is unavailable. Ask the document owner to issue a corrected invitation.");
+   const account=method==="google"?await loginWithGoogle(invitedEmail):await loginWithEmail(profileLoginEmail,profileLoginPassword);
+   const authenticatedEmail=String(account?.email||"").trim().toLowerCase();
+   if(!account?.uid||authenticatedEmail!==invitedEmail)throw new Error("Sign in with the exact email address that received this signing invitation.");
+   const profile=await getMySignatureProfile();
+   if(!profile||profile.uid!==account.uid||String(profile.email||"").trim().toLowerCase()!==invitedEmail||String(profile.status||"").toLowerCase()!=="active"||!profile.signatureUrl){setProfileDeclaration("yes");throw new Error("No active Signature Profile with a saved signature specimen was found for this invited account. You may continue without a profile and draw your signature.");}
+   setSavedProfile(profile);setProfileDeclaration("yes");
+   await openDocumentToSign();
+  }catch(e){setError(e?.message||"Profile sign-in could not be completed.");}
+  finally{setProfileLoginBusy(false);}
+ }
+ function continueWithoutProfile(){setProfileDeclaration("no");openDocumentToSign();}
+
  async function submit(){
   if(!sessionActive||!signingToken){setError("Open the document to sign before submitting. (SESSION_REQUIRED)");return;}
   if(!reviewMode){setError("Review the complete document and signature placement before submitting.");return;}
@@ -180,7 +200,9 @@ export default function EmailSigningReadOnlyPage({token}){
   const gateway=getGoogleDriveGatewayUrl(),activeToken=signingToken||token;
   const signature=fieldApplications.length?{type:"field-applications",value:"confirmed"}:signatureValue?{type:"drawn",value:signatureValue}:{type:"typed",value:typedSignature.trim()||declarations.name.trim()};
   try{
-   const response=await fetch(gateway+"/api/sign/submit",{method:"POST",headers:{"content-type":"application/json","x-signing-token":activeToken},credentials:"omit",cache:"no-store",body:JSON.stringify({token:activeToken,signature,fieldValues,fieldApplications,signatureConfirmed:true,declarations,consent:true})});
+   const profileAuthUser=profileDeclaration==="yes"?auth.currentUser:null;
+   const profileIdToken=profileAuthUser?await profileAuthUser.getIdToken():null;
+   const response=await fetch(gateway+"/api/sign/submit",{method:"POST",headers:{"content-type":"application/json","x-signing-token":activeToken,...(profileIdToken?{Authorization:"Bearer "+profileIdToken}:{})},credentials:"omit",cache:"no-store",body:JSON.stringify({token:activeToken,signature,fieldValues,fieldApplications,signatureConfirmed:true,declarations:{...declarations,profileDeclaration},consent:true})});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok===false)throw new Error(result.error||"The signing action could not be completed.");
    setSigningClosed(true);
@@ -216,11 +238,13 @@ export default function EmailSigningReadOnlyPage({token}){
    const response=await fetch(gateway+"/api/sign/decline",{method:"POST",headers:{"content-type":"application/json","x-signing-token":activeToken},credentials:"omit",cache:"no-store",body:JSON.stringify({token:activeToken,reason:"Signer revoked the email-link signing request before submission."})});
    const result=await response.json().catch(()=>({}));
    if(!response.ok||result.ok===false)throw new Error(result.error||"The signing request could not be revoked.");
-   setRevoked(true);setSigningClosed(true);setSuccess("Signing request revoked. No signature was submitted; this invitation can no longer be used.");
+   setRevoked(true);setSigningClosed(true);setSuccess("Signing link revoked. No signature was submitted. Your signer assignment remains pending; contact the document owner to receive a replacement email link.");
   }catch(e){setError(e?.message||"The signing request could not be revoked.");}
   finally{setRevoking(false);}
  }
 
+ if(record&&!sessionActive&&profileDeclaration===null)return <main style={{minHeight:"100vh",background:"#f3f4f6",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}><section style={{maxWidth:620,margin:"5vh auto",background:"#fff",border:"1px solid #d1d5db",borderRadius:12,padding:22}}><div style={{fontSize:12,fontWeight:800,letterSpacing:1,color:"#174a78"}}>IRPA · SECURE EMAIL-LINK SIGNING</div><h1 style={{fontSize:23,margin:"8px 0"}}>Your signature is required</h1><p>You have been invited to review and electronically sign <strong>{record.title}</strong> for {record.ownerName}. Please review the complete document and confirm the assigned fields before submitting. Your signature is not applied until you explicitly confirm and submit.</p><div style={{margin:"18px 0",padding:14,background:"#f3f4f6",borderRadius:8}}><strong>Do you have an IRPA Signature Profile with a saved signature specimen?</strong><p style={{fontSize:13,marginBottom:0}}>A saved specimen can be used only after you sign in to the account that owns the profile and that account matches the invited email address.</p></div>{savedProfile?<><p role="status" style={{color:"#166534"}}>An active Signature Profile for the invited account is available.</p><button type="button" disabled={sessionOpening||!pdfDocument} onClick={()=>{setProfileDeclaration("yes");openDocumentToSign();}} style={{...buttonStyle,width:"100%"}}>Yes — use my saved profile signature</button></>:<button type="button" disabled={profileLoginBusy} onClick={()=>setProfileDeclaration("yes")} style={{...buttonStyle,width:"100%"}}>Yes — sign in to my Signature Profile</button>}<button type="button" disabled={sessionOpening||!pdfDocument} onClick={continueWithoutProfile} style={{...buttonStyle,width:"100%",marginTop:9,background:"#4b5563"}}>No — continue without a saved profile</button>{error&&<p role="alert" style={{color:"#991b1b",background:"#fee2e2",padding:10,borderRadius:7}}>{error}</p>}<p style={{fontSize:12,color:"#4b5563",marginBottom:0}}>The invitation token remains bound to this signer and document. Your profile specimen is never exposed to another signer.</p></section></main>;
+ if(record&&!sessionActive&&profileDeclaration==="yes"&&!savedProfile)return <main style={{minHeight:"100vh",background:"#f3f4f6",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}><section style={{maxWidth:620,margin:"5vh auto",background:"#fff",border:"1px solid #d1d5db",borderRadius:12,padding:22}}><div style={{fontSize:12,fontWeight:800,letterSpacing:1,color:"#174a78"}}>IRPA · PROFILE OWNER ACCESS</div><h1 style={{fontSize:23,margin:"8px 0"}}>Sign in to your Signature Profile</h1><p>Use the account registered to <strong>{record.signer?.email||"the invited email address"}</strong>. After successful authentication and profile verification, the signing gateway will open and this assigned document will load automatically.</p><label style={{display:"block",margin:"12px 0"}}>Profile email<input type="email" autoComplete="username" value={profileLoginEmail} onChange={e=>setProfileLoginEmail(e.target.value)} style={inputStyle} /></label><label style={{display:"block",margin:"12px 0"}}>Password<input type="password" autoComplete="current-password" value={profileLoginPassword} onChange={e=>setProfileLoginPassword(e.target.value)} style={inputStyle}/></label><button type="button" disabled={profileLoginBusy||!profileLoginPassword||profileLoginEmail.trim().toLowerCase()!==String(record.signer?.email||"").trim().toLowerCase()} onClick={()=>signInProfileOwner("password")} style={{...buttonStyle,width:"100%"}}>{profileLoginBusy?"Verifying profile…":"Sign in and open document"}</button><button type="button" disabled={profileLoginBusy} onClick={()=>signInProfileOwner("google")} style={{...buttonStyle,width:"100%",marginTop:9,background:"#4b5563"}}>Continue with Google</button>{error&&<p role="alert" style={{color:"#991b1b",background:"#fee2e2",padding:10,borderRadius:7}}>{error}</p>}<button type="button" disabled={profileLoginBusy||sessionOpening||!pdfDocument} onClick={continueWithoutProfile} style={{...buttonStyle,width:"100%",marginTop:9,background:"#4b5563"}}>Continue without a profile</button><button type="button" className="secondary-button" disabled={profileLoginBusy} onClick={()=>{setProfileDeclaration(null);setError("");}} style={{marginTop:12}}>Back to profile declaration</button><p style={{fontSize:12,color:"#4b5563"}}>Authentication is verified by Firebase. Only the authenticated profile owner can retrieve their own saved specimen.</p></section></main>;
  if(leftSession)return <main style={{minHeight:"100vh",background:"#f3f4f6",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}><section style={{maxWidth:620,margin:"8vh auto",background:"#fff",border:"1px solid #d1d5db",borderRadius:12,padding:24,textAlign:"center"}}><h1>IRPA — Signing session closed</h1><p role="status">This signing session has ended. The signing form, temporary signature marks and invitation token have been cleared from this page.</p><p>{copySent?"The completed signed copy has been sent to the document owner and signing participants.":"Your signing action was recorded. The document owner will receive the final signed copy after all required signing actions are complete."}</p><button type="button" onClick={()=>{try{window.close();}catch{}}} style={{...buttonStyle,marginTop:12}}>Close this tab</button></section></main>;
  return <main style={{minHeight:"100vh",background:"#f3f4f6",color:"#111827",padding:"20px 12px",boxSizing:"border-box"}}>
   <section style={{maxWidth:1100,margin:"0 auto",background:"#fff",border:"1px solid #d1d5db",borderRadius:12,padding:16}}>
