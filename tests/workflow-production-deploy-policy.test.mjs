@@ -159,11 +159,12 @@ test("quota incident disables non-essential scheduled Firestore consumers", () =
   assert.match(legacyGateway, /skip-legacy-gateway-deploy/);
   assert.match(gateway, /production data canary skipped/i);
 });
-test("Gateway reminder cron is absent while external reminders are disabled", () => {
+test("Gateway Cron triggers are explicitly cleared while external reminders are disabled", () => {
   const config = readWorkflow("drive-gateway/wrangler.toml");
   assert.match(config, /EXTERNAL_FORM_REMINDERS_ENABLED = "false"/);
-  assert.doesNotMatch(config, /^\[triggers\]\s*$/m);
-  assert.doesNotMatch(config, /^\s*crons\s*=/m);
+  assert.match(config, /^\[triggers\]\s*$/m);
+  assert.match(config, /^\s*crons\s*=\s*\[\s*\]\s*$/m);
+  assert.doesNotMatch(config, /0 6 \* \* \*/);
 });
 test("Gateway deployment verifies exact live commit and reports the active Worker version", () => {
   const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
