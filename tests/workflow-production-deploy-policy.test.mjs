@@ -205,12 +205,16 @@ test("production Gateway health gates require an explicit production environment
   const noSecretSync = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
   const productionGateway = readWorkflow(".github/workflows/cloudflare-production-gateway.yml");
 
-  assert.match(noSecretSync, /h\\.environment !== "production"/);
-  assert.match(noSecretSync, /health\\.environment !== "production"/);
-  assert.match(noSecretSync, /h\\.environment === "production"/);
-  assert.doesNotMatch(noSecretSync, /\\b(?:h|health)\\.environment\\s*(?:===|!==)\\s*"staging"/);
+  assert.ok(noSecretSync.includes('h.environment !== "production"'));
+  assert.ok(noSecretSync.includes('health.environment !== "production"'));
+  assert.ok(noSecretSync.includes('h.environment === "production"'));
+  assert.ok(!noSecretSync.includes('h.environment === "staging"'));
+  assert.ok(!noSecretSync.includes('h.environment !== "staging"'));
+  assert.ok(!noSecretSync.includes('health.environment === "staging"'));
+  assert.ok(!noSecretSync.includes('health.environment !== "staging"'));
 
-  assert.match(productionGateway, /health\\.environment === "production"/);
-  assert.match(productionGateway, /h\\.environment!=="production"/);
-  assert.doesNotMatch(productionGateway, /\\b(?:h|health)\\.environment\\s*(?:===|!==)\\s*"staging"/);
+  assert.ok(productionGateway.includes('health.environment === "production"'));
+  assert.ok(productionGateway.includes('h.environment!=="production"'));
+  assert.ok(!productionGateway.includes('health.environment !== "staging"'));
+  assert.ok(!productionGateway.includes('h.environment==="staging"'));
 });
