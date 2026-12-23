@@ -4,9 +4,10 @@ import React,{useEffect,useMemo,useState}from"react";
 import * as XLSX from "xlsx";
 import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES,IRPA_INVOICE_SIGNATORY_ROLES,IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES,IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES} from "./irpaDocumentTypes.mjs";
-import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt,listDocumentAuthorisers,createDocumentAuthorisationRequest,getDocumentAuthorisationRequest,listDocumentAuthorisationTasks,listMyDocumentAuthorisationRequests,decideDocumentAuthorisationRequest,getExternalFormDeliveryStatus,createExternalFormDelivery,listExternalFormDeliveries,resendExternalFormDelivery,revokeExternalFormDelivery,listPendingExternalFormAuthorisations,authoriseExternalFormDelivery,sendExternalFormDelivery} from "../firebase/documentLifecycle";
+import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,completeRequestDestination,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt,listDocumentAuthorisers,createDocumentAuthorisationRequest,getDocumentAuthorisationRequest,listDocumentAuthorisationTasks,listMyDocumentAuthorisationRequests,decideDocumentAuthorisationRequest,getExternalFormDeliveryStatus,createExternalFormDelivery,listExternalFormDeliveries,resendExternalFormDelivery,revokeExternalFormDelivery,listPendingExternalFormAuthorisations,authoriseExternalFormDelivery,sendExternalFormDelivery} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 import InitiatorFormReview from "../authorization/InitiatorFormReview.jsx";
+import DocumentAuthorizationProgressTracker from "./DocumentAuthorizationProgressTracker.jsx";
 import {filterInitiatorDocumentEntries,mergeInitiatorDocumentEntries} from "./initiatorDocumentAccess.mjs";
 
 const mm=value=>value*72/25.4;
@@ -133,7 +134,10 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [authorisingOfficerUid,setAuthorisingOfficerUid]=useState("");
  const [governanceRequest,setGovernanceRequest]=useState(null);
  const [governanceBusy,setGovernanceBusy]=useState(false);
- const governanceFieldsLocked=requiresAuthorisation&&Boolean(governanceRequest&&governanceRequest.status!=="REJECTED");
+ const [ownerAuthorizationRequests,setOwnerAuthorizationRequests]=useState([]);
+ const [ownerAuthorizationBusy,setOwnerAuthorizationBusy]=useState(false);
+ const [ownerAuthorizationError,setOwnerAuthorizationError]=useState("");
+ const governanceFieldsLocked=Boolean(governanceRequest&&governanceRequest.status!=="REJECTED");
 
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
@@ -256,6 +260,25 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [cashReceiptQueueError,setCashReceiptQueueError]=useState("");
  const [cashReceiptActionBusy,setCashReceiptActionBusy]=useState("");
  const [cashReceiptNotes,setCashReceiptNotes]=useState({});
+ const refreshOwnerAuthorizationRequests=async()=>{
+  setOwnerAuthorizationBusy(true);setOwnerAuthorizationError("");
+  try{const result=await listMyDocumentAuthorisationRequests();setOwnerAuthorizationRequests(result.requests||[]);}
+  catch(err){setOwnerAuthorizationError(err?.message||"Your authorization request tracker could not be refreshed.");}
+  finally{setOwnerAuthorizationBusy(false);}
+ };
+ useEffect(()=>{
+  if(!moduleEnabled||!environmentDeclared)return;
+  let active=true;
+  const loadOwnerRequests=()=>{
+   setOwnerAuthorizationBusy(true);setOwnerAuthorizationError("");
+   listMyDocumentAuthorisationRequests().then(result=>{if(active)setOwnerAuthorizationRequests(result.requests||[]);})
+    .catch(err=>{if(active)setOwnerAuthorizationError(err?.message||"Your authorization request tracker could not be loaded.");})
+    .finally(()=>{if(active)setOwnerAuthorizationBusy(false);});
+  };
+  loadOwnerRequests();
+  window.addEventListener("irpa:document-governance-changed",loadOwnerRequests);
+  return()=>{active=false;window.removeEventListener("irpa:document-governance-changed",loadOwnerRequests);};
+ },[moduleEnabled,environmentDeclared]);
  const [governanceTasks,setGovernanceTasks]=useState([]);
  const [,setGovernanceTasksLoaded]=useState(false);
  const [selectedGovernanceTaskId,setSelectedGovernanceTaskId]=useState("");
@@ -266,7 +289,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const isBoardSecretary=moduleEnabled&&portal==="Documents Portal"&&activeAuthority==="Board Secretary";
  const canViewRegister=moduleEnabled&&portal==="Documents Portal"&&(isExecutiveDirector||isBoardSecretary);
  const canReconcileCashReceipt=moduleEnabled&&portal==="Finance Portfolio"&&isCashReceiptReconciler;
- const canIssueDocuments=moduleEnabled&&availableEntries.length>0&&requestedHashType!=="DOCUMENT_REGISTER";
+ const canIssueDocuments=moduleEnabled&&(availableEntries.length>0||governanceRequest?.status==="APPROVED")&&requestedHashType!=="DOCUMENT_REGISTER";
  const refreshGovernanceTasks=async()=>{
   try{const result=await listDocumentAuthorisationTasks();setGovernanceTasks(result.tasks||[]);setGovernanceTaskError("");}
   catch(err){setGovernanceTaskError(err?.message||"Authorisation tasks could not be loaded.");}
@@ -279,6 +302,27 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
    if(active){const tasks=result.tasks||[];setGovernanceTasks(tasks);const requested=new URLSearchParams(window.location.search).get("documentGovernanceRequest");if(requested&&tasks.some(task=>task.id===requested))setSelectedGovernanceTaskId(requested);}
   }).catch(err=>{if(active)setGovernanceTaskError(err?.message||"Authorisation tasks could not be loaded.");})
    .finally(()=>{if(active)setGovernanceTasksLoaded(true);});
+  return()=>{active=false;};
+ },[moduleEnabled,environmentDeclared]);
+ useEffect(()=>{
+  if(!moduleEnabled||!environmentDeclared)return;
+  const requested=new URLSearchParams(window.location.search).get("documentGovernanceRequest");
+  if(!requested)return;
+  let active=true;
+  getDocumentAuthorisationRequest(requested).then(result=>{
+   if(!active)return;
+   const request=result.request;
+   const requestType=String(request?.type||"").toUpperCase();
+   const requestSpec=IRPA_DOCUMENT_TYPES[requestType];
+   if(!requestSpec||request.status!=="APPROVED"){
+    setError("This request is not approved for document issuance or the document type is unavailable.");
+    return;
+   }
+   setGovernanceRequest(request);
+   setType(requestType);
+   setValues({...initialFields(requestSpec),...(request.details||{})});
+   setMessage("Approved request loaded. The approved document fields are locked; review and issue the document to complete the destination.");
+  }).catch(error=>{if(active)setError(error?.message||"The approved request could not be loaded.");});
   return()=>{active=false;};
  },[moduleEnabled,environmentDeclared]);
  const portalGovernanceTasks=governanceTasks;
@@ -314,6 +358,12 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
    const financeWorkbook=pending.spec.department==="Finance"?buildFinanceWorkbook({spec:pending.spec,fields:pending.fields,issued:{...pending.result}}):null;
    const pdfBytes=await renderLetterheadPdf({spec:pending.spec,fields:pending.fields,issued:{...pending.result}});
    const attachment=await attachIssuedIrpaDocumentPdf(pending.result.documentId,pdfBytes,financeWorkbook);
+   let destinationError="";
+   const destinationRequestId=pending.result.authorisation?.requestId||"";
+   if(destinationRequestId){
+    try{await completeRequestDestination(destinationRequestId,pending.result.documentId,pending.result.reference);}
+    catch(destinationFailure){destinationError=" The document is archived, but request destination confirmation/notification needs retry: "+(destinationFailure?.message||String(destinationFailure));}
+   }
    let deliveryRecord=null,deliveryError="";
    if(pending.externalDelivery){try{const created=await createExternalFormDelivery({documentId:pending.result.documentId,documentType:type,...pending.externalDelivery});deliveryRecord=created.delivery;setExternalShareUrl(created.shareUrl||"");setExternalWhatsappUrl(created.whatsappUrl||"");}catch(deliveryFailure){deliveryError="Document issued and archived, but external delivery could not be created: "+(deliveryFailure?.message||String(deliveryFailure));}}
    const archived=await downloadLifecycleDocument(pending.result.documentId,attachment.fileId);downloadIssuedPdf(archived.bytes,pending.result.reference);
@@ -321,7 +371,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
    setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING",fileId:attachment.fileId||null,workbookFileId:attachment.workbookFileId||null,reconciliationStatus:pending.result.reconciliationStatus||null});
    if(deliveryRecord){setExternalDelivery(deliveryRecord);setExternalDeliveries(old=>[deliveryRecord,...old.filter(item=>item.id!==deliveryRecord.id)]);}if(deliveryError)setError(deliveryError);
    setPendingIssue(null);
-   setMessage((pending.spec.department==="Finance"?"Issued "+pending.result.reference+"; matching Excel workbook and spreadsheet-layout PDF archived in the controlled Finance Documents register.":"Issued "+pending.result.reference+"; standard letterhead/QR PDF archived in the controlled document register.")+(deliveryRecord?" External signature delivery: "+deliveryRecord.status+".":""));
+   await refreshOwnerAuthorizationRequests();
+   setMessage((pending.spec.department==="Finance"?"Issued "+pending.result.reference+"; matching Excel workbook and spreadsheet-layout PDF archived in the controlled Finance Documents register.":"Issued "+pending.result.reference+"; standard letterhead/QR PDF archived in the controlled document register.")+(deliveryRecord?" External signature delivery: "+deliveryRecord.status+".":"")+destinationError);
    return true;
   }catch(err){setError(err?.message||"PDF archival failed. The allocated reference remains pending; retry the archive step.");return false;}
   finally{setBusy(false);}
@@ -411,7 +462,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
     }
    }
   }
-  if(requiresAuthorisation){
+  if(requiresAuthorisation||governanceRequest){
    if(!governanceRequest||governanceRequest.status==="REJECTED"){
     if(!authorisingOfficerUid){setError("Select the authorising officer before submitting this document for approval.");return;}
    }else if(governanceRequest.status!=="APPROVED"){
@@ -441,6 +492,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
      try{
       const created=await createDocumentAuthorisationRequest({documentType:type,authorisingOfficerUid,details:{...fields,documentTitle:spec.label,creatorName:profile?.fullName||employee?.fullName||profile?.name||employee?.name||"",creatorAuthority:activeAuthority}});
       setGovernanceRequest(created.request);
+      await refreshOwnerAuthorizationRequests();
       setMessage("Authorisation request "+created.request.id+" sent to "+(authorisers.find(item=>item.uid===authorisingOfficerUid)?.displayName||"the selected officer")+". "+(created.notificationSent?"An email alert with the enquiry and review link was sent.":"The request is available in the officer’s in-app authorisation inbox; an email alert could not be confirmed.")+" The document has not yet been issued.");
       setReviewOpen(false);
       return;
@@ -450,7 +502,10 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
     approvedRequestId=governanceRequest.id;
    }
    const result=await issueIrpaDocument(type,fields,canaryDocumentId,approvedRequestId);
-   if(result.authorisation)setGovernanceRequest(old=>old?{...old,status:"ISSUED"}:old);
+   if(result.authorisation){
+    setGovernanceRequest(old=>old?{...old,status:"ISSUED"}:old);
+    await refreshOwnerAuthorizationRequests();
+   }
    const authorisationFields=result.authorisation?{authorisationStatus:result.authorisation.status,authorisationRequestId:result.authorisation.requestId,authorisingOfficerUid:result.authorisation.authorisingOfficerUid,authorisingOfficerName:result.authorisation.authorisingOfficerName,authorisingOfficerRole:result.authorisation.authorisingOfficerRole,authorisedAt:result.authorisation.authorisedAt}:{};
    const pending={result,spec,fields:{...fields,...authorisationFields},externalDelivery:canRequestExternalSignature&&deliveryMode==="external"?{assigneeName:externalAssigneeName.trim(),assigneeEmail:externalAssigneeEmail.trim(),note:externalDeliveryNote,closingDate:externalClosingDate}:null};
    setPendingIssue(pending);
@@ -472,8 +527,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   ]:[])
  ];
 
- if(!moduleEnabled||(!canIssueDocuments&&!canViewRegister&&!portalGovernanceTasks.length))return null;
- if(requestedHashType&&requestedHashType!=="DOCUMENT_REGISTER"&&IRPA_DOCUMENT_TYPES[requestedHashType]&&!availableEntries.some(([key])=>key===requestedHashType)&&!portalGovernanceTasks.some(task=>task.type===requestedHashType))return <section className="panel" role="alert"><h3>Document access not authorised</h3><p>Your current verified IRPA access authority does not permit issuing this document type. The direct link is valid, but access remains governed by the document type policy.</p></section>;
+ if(!moduleEnabled||(!canIssueDocuments&&!canViewRegister&&!portalGovernanceTasks.length&&!ownerAuthorizationRequests.length))return null;
+ if(requestedHashType&&requestedHashType!=="DOCUMENT_REGISTER"&&IRPA_DOCUMENT_TYPES[requestedHashType]&&!availableEntries.some(([key])=>key===requestedHashType)&&!portalGovernanceTasks.some(task=>task.type===requestedHashType)&&!(governanceRequest?.status==="APPROVED"&&governanceRequest.type===requestedHashType))return <section className="panel" role="alert"><h3>Document access not authorised</h3><p>Your current verified IRPA access authority does not permit issuing this document type. The direct link is valid, but access remains governed by the document type policy.</p></section>;
  const registerPanel=canViewRegister?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">{isBoardSecretary?"BOARD SECRETARY · GOVERNANCE REGISTER":"EXECUTIVE DIRECTOR · ISSUED DOCUMENT CONTROL"}</span>
   <h3 style={{margin:"5px 0"}}>IRPA Documents Inbox</h3>
@@ -529,7 +584,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   </div>}
   {governanceTaskError&&<div className="error-message action-feedback" role="alert">{governanceTaskError}</div>}
  </section>:null;
- return <>{governanceTasksPanel}{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}>
+ return <>{moduleEnabled&&environmentDeclared&&<DocumentAuthorizationProgressTracker requests={ownerAuthorizationRequests} loading={ownerAuthorizationBusy} error={ownerAuthorizationError} onRefresh={refreshOwnerAuthorizationRequests}/>}{governanceTasksPanel}{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}> 
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
   <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>

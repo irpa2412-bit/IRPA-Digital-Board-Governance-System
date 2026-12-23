@@ -823,3 +823,184 @@ test("non-ED authority cannot create DOC-*-CANARY-* lifecycle upload fixtures",a
  assert.equal(response.status,403);
  assert.deepEqual(state.writes,[]);
 });
+
+
+test("matching approved request supplies issue authority and preserves owner-bound PDF archival", async () => {
+  const state={docs:{},writes:[],deletedFiles:[],linkedDocs:{
+    "PO-REQ-1":{documentId:"po-source-1",reference:"PO-REQ-1",documentType:"PURCHASE_ORDER",ownerUid:"emp-1",classification:"Internal",issuanceStatus:"ISSUED",status:"ISSUED",fileId:"po-file-1",archiveFolderId:"po-archive-1",pdfAttachedAt:"2026-12-23T07:00:00.000Z"}
+  }};
+  const records=new Map();
+  const index=new Set();
+  records.set("documentGovernanceRequests/request-1",{
+    id:"request-1",type:"DELIVERY_NOTE",requesterUid:"emp-1",requesterRole:"Finance Officer",
+    details:{
+      date:"2026-12-23",deliveryNoteNumber:"DN-REQ-1",purchaseOrderReference:"PO-REQ-1",
+      supplier:"Supplier A",items:"Water troughs",deliveredBy:"Supplier representative",
+      receivedBy:"Store officer",condition:"Good",inspection:"Accepted"
+    },
+    status:"APPROVED",approvalStatus:"APPROVED",assigneeUid:"ed-1",decisionByUid:"ed-1",
+    assigneeName:"Executive Director",assigneeRole:"Executive Director",
+    decidedAt:"2026-12-23T08:00:00.000Z",_v:1,audit:[]
+  });
+  const esignBinding={
+    idFromName:name=>name,
+    get:name=>({fetch:async(_url,init)=>{
+      const body=JSON.parse(init.body||"{}");
+      const key=body.key;
+      let result={ok:true};
+      let status=200;
+      if(key==="__index__"){
+        if(body.op==="add")index.add(body.recordKey);
+        else if(body.op==="remove")index.delete(body.recordKey);
+        else if(body.op==="list")result={keys:[...index]};
+      }else if(body.op==="get"){
+        result={value:records.get(key)||null};
+      }else if(body.op==="create"){
+        if(records.has(key)){status=409;result={error:"exists"};}
+        else{records.set(key,{...body.value,_v:1});index.add(key);}
+      }else if(body.op==="update"){
+        const current=records.get(key);
+        if(!current||(body.ifVersion&&current._v!==body.ifVersion)){status=409;result={error:"version conflict"};}
+        else records.set(key,{...current,...body.patch,_v:current._v+1});
+      }else if(body.op==="delete"){
+        records.delete(key);index.delete(key);
+      }
+      return new Response(JSON.stringify(result),{status,headers:{"content-type":"application/json"}});
+    }})
+  };
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const fields={
+    date:"2026-12-23",deliveryNoteNumber:"DN-REQ-1",purchaseOrderReference:"PO-REQ-1",
+    supplier:"Supplier A",items:"Water troughs",deliveredBy:"Supplier representative",
+    receivedBy:"Store officer",condition:"Good",inspection:"Accepted"
+  };
+  const response=await router(req("/api/document-lifecycle/issue",{
+    documentType:"DELIVERY_NOTE",requestId:"request-1",fields
+  }),{...env,ESIGN_DO:esignBinding});
+  assert.equal(response.status,201,JSON.stringify(await response.clone().json()));
+  assert.equal(state.issueInput.type,"DELIVERY_NOTE");
+  assert.equal(state.issueInput.ownerUid,"emp-1");
+  assert.equal(state.issueInput.fields.authorisationRequestId,"request-1");
+  const stored=records.get("documentGovernanceRequests/request-1");
+  assert.equal(stored.status,"ISSUED");
+  assert.equal(stored.documentId,"IRPA-TEST000000000000000000");
+});
+
+
+test("approved request document issuance writes requester-owned record to the Firestore emulator", {
+  skip: !process.env.FIRESTORE_EMULATOR_HOST
+}, async () => {
+  const host=process.env.FIRESTORE_EMULATOR_HOST;
+  const project=process.env.GCLOUD_PROJECT||"demo-irpa-requests";
+  const documentId="request-destination-"+crypto.randomUUID();
+  const records=new Map();
+  const index=new Set();
+  records.set("documentGovernanceRequests/request-emulator-1",{
+    id:"request-emulator-1",type:"DONOR_FINANCIAL_REPORT",requesterUid:"emp-1",
+    requesterRole:"Finance Officer",
+    details:{
+      date:"2026-12-23",donor:"Donor A",project:"Rangeland restoration",
+      periodStart:"2026-01-01",periodEnd:"2026-12-31",currency:"TZS",
+      preparedBy:"Finance Officer",approvedBy:"Executive Director"
+    },
+    status:"APPROVED",approvalStatus:"APPROVED",assigneeUid:"ed-1",decisionByUid:"ed-1",
+    assigneeName:"Executive Director",assigneeRole:"Executive Director",
+    decidedAt:"2026-12-23T08:00:00.000Z",_v:1,audit:[]
+  });
+  const esignBinding={
+    idFromName:name=>name,
+    get:name=>({fetch:async(_url,init)=>{
+      const body=JSON.parse(init.body||"{}");
+      const key=body.key;let result={ok:true};let status=200;
+      if(key==="__index__"){
+        if(body.op==="add")index.add(body.recordKey);
+        else if(body.op==="remove")index.delete(body.recordKey);
+        else if(body.op==="list")result={keys:[...index]};
+      }else if(body.op==="get")result={value:records.get(key)||null};
+      else if(body.op==="create"){
+        if(records.has(key)){status=409;result={error:"exists"};}
+        else{records.set(key,{...body.value,_v:1});index.add(key);}
+      }else if(body.op==="update"){
+        const current=records.get(key);
+        if(!current||(body.ifVersion&&current._v!==body.ifVersion)){status=409;result={error:"version conflict"};}
+        else records.set(key,{...current,...body.patch,_v:current._v+1});
+      }
+      return new Response(JSON.stringify(result),{status,headers:{"content-type":"application/json"}});
+    }})
+  };
+  const state={docs:{},writes:[],deletedFiles:[]};
+  const deps=makeDeps(state);
+  deps.issueIrpaDocument=async(_env,input)=>{
+    // The Worker issuance service uses its trusted server-side Firestore
+    // credential. The emulator's owner token models that server-only write;
+    // rules remain independently covered by the dedicated Firestore rules tests.
+    // Every created record is explicitly TRIAL and requester-owned.
+    const values={
+      ...(input.fields||{}),
+      documentId,
+      documentType:input.type,
+      ownerUid:input.ownerUid,
+      uploadedByUid:input.ownerUid,
+      ownerType:"EMPLOYEE",
+      status:"WORKING",
+      authorizationStatus:"AUTHORIZED",
+      signatureStatus:"NOT_SENT",
+      postSignatureStatus:"NOT_STARTED",
+      finalArchiveStatus:"NOT_ARCHIVED",
+      fileId:"trial-file-"+documentId,
+      fileName:"trial-donor-financial-report.pdf",
+      sha256:"a".repeat(64),
+      authorizedUids:[input.ownerUid],
+      authorizedRoles:Array.isArray(input.fields?.authorizedRoles)?input.fields.authorizedRoles:[],
+      authorizedDepartments:[],
+      archiveCategory:"Finance Documents",
+      classification:"Internal",
+      recordOrigin:"TRIAL",
+      trialData:true,
+      isTrial:true
+    };
+    const encode=value=>{
+      if(value===null)return {nullValue:null};
+      if(Array.isArray(value))return {arrayValue:{values:value.map(encode)}};
+      if(typeof value==="boolean")return {booleanValue:value};
+      if(typeof value==="number")return {doubleValue:value};
+      if(value&&typeof value==="object")return {mapValue:{fields:Object.fromEntries(Object.entries(value).map(([key,item])=>[key,encode(item)]))}};
+      return {stringValue:String(value)};
+    };
+    const fields=Object.fromEntries(Object.entries(values).map(([key,value])=>[key,encode(value)]));
+    const response=await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{
+      method:"PATCH",
+      headers:{"content-type":"application/json","Authorization":"Bearer owner"},
+      body:JSON.stringify({fields})
+    });
+    assert.ok(response.ok,"Firestore emulator server write failed: "+response.status+" "+await response.text());
+    state.issueInput=input;
+    return {
+      documentId,reference:"IRPA-DFRPT-2026-EMU-001",sequence:1,sequenceYear:2026,
+      status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:"IRPA-REG",
+      verificationToken:"b".repeat(40),issuedAt:"2026-12-23T08:30:00.000Z"
+    };
+  };
+  const router=createDocumentLifecycleRouter(deps);
+  const fields={
+    date:"2026-12-23",donor:"Donor A",project:"Rangeland restoration",
+    periodStart:"2026-01-01",periodEnd:"2026-12-31",currency:"TZS",
+    preparedBy:"Finance Officer",approvedBy:"Executive Director"
+  };
+  try{
+    const response=await router(req("/api/document-lifecycle/issue",{
+      documentType:"DONOR_FINANCIAL_REPORT",requestId:"request-emulator-1",fields
+    }),{...env,ESIGN_DO:esignBinding});
+    assert.equal(response.status,201,JSON.stringify(await response.clone().json()));
+    assert.equal(state.issueInput.ownerUid,"emp-1");
+    assert.equal(state.issueInput.fields.authorisationRequestId,"request-emulator-1");
+    const storedResponse=await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{headers:{"Authorization":"Bearer owner"}});
+    assert.equal(storedResponse.status,200);
+    const stored=await storedResponse.json();
+    assert.equal(stored.fields.ownerUid.stringValue,"emp-1");
+    assert.equal(stored.fields.documentType.stringValue,"DONOR_FINANCIAL_REPORT");
+    assert.equal(stored.fields.authorisationRequestId.stringValue,"request-emulator-1");
+  }finally{
+    await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{method:"DELETE",headers:{"Authorization":"Bearer owner"}});
+  }
+});

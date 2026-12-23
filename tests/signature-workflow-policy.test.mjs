@@ -473,6 +473,10 @@ test("typed signer address takes precedence over a registered profile address wi
   assert.doesNotMatch(addSigner[1],/email:registeredEmail/);
 });
 
+ fix/l4-owner-session-gateway-route-main-20261223
+
+
+ main
 test("meeting attendance owner tokens use the authenticated Gateway signing route", () => {
   const source = fs.readFileSync(new URL("../src/firebase/meetingAttendanceSigning.js", import.meta.url), "utf8");
   const resumeStart = source.indexOf("export async function resumeDailyAttendanceSigning(");
