@@ -167,7 +167,7 @@ test("Gateway reminder cron is absent while external reminders are disabled", ()
 });
 test("Gateway deployment verifies exact live commit and reports the active Worker version", () => {
   const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
-  assert.match(source, /health\.commit === process\.env\.GIT_SHA/);
+  assert.match(source, /health\.commit\s*!==\s*process\.env\.GIT_SHA/);
   assert.match(source, /workerVersionId:version/);
   assert.match(source, /activePercentage:100/);
   const rollbackStart = source.indexOf("      - name: Roll back by promoting the captured Worker version");
@@ -180,6 +180,6 @@ test("Gateway deployment verifies exact live commit and reports the active Worke
 });
 test("Gateway production deployment reports its active Worker version after exact-commit health verification", () => {
   const source = readWorkflow(".github/workflows/cloudflare-production-gateway.yml");
-  assert.match(source, /health\.commit!==process\.env\.GIT_SHA/);
+  assert.match(source, /h\.commit\s*!==\s*process\.env\.GIT_SHA/);
   assert.match(source, /workerVersionId:active\[0\]\.version_id/);
 });
