@@ -6,7 +6,7 @@ import {resolveApprovers,APPROVER_RULE_VERSION} from "../src/employeeRegisterApp
 const today=new Date().toISOString().slice(0,10);
 const future=new Date(Date.now()+86400000*30).toISOString().slice(0,10);
 const past="2025-01-01";
-const employee=(uid,position,extra={})=>({uid,fullName:uid,status:"Active",currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future},...extra});
+const employee=(uid,position,extra={})=>({uid,fullName:uid,status:"Active",currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future},assignedRoleEntries:position==="Executive Director"||position==="Board Secretary"?[]:[{assignmentId:"assignment-"+uid,assignmentType:"SECRETARIAT_ADMINISTRATIVE_ROLE",roleId:position.toLowerCase().replace(/[^a-z0-9]+/g,"-"),roleTitle:position,status:"ACTIVE",effectiveFrom:today,reviewBy:future}],...extra});
 const ed=employee("ed-1","Executive Director",{roles:["Executive Director","Board Secretary"]});
 const director=employee("dir-1","Director Finance & Administration");
 const financeOfficer=employee("fin-1","Finance Officer");
