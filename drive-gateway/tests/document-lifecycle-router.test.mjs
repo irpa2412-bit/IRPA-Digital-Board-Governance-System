@@ -883,7 +883,7 @@ test("matching approved request supplies issue authority and preserves owner-bou
   assert.equal(state.issueInput.fields.authorisationRequestId,"request-1");
   const stored=records.get("documentGovernanceRequests/request-1");
   assert.equal(stored.status,"ISSUED");
-  assert.equal(stored.issuedDocumentId,"IRPA-TEST000000000000000000");
+  assert.equal(stored.documentId,"IRPA-TEST000000000000000000");
 });
 
 
