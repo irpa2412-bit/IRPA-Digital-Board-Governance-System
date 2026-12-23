@@ -148,13 +148,11 @@ import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes
 import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
 import { createStaffFormWorkflowRouter } from "./staffFormWorkflowRouter.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
-d53/l5-profile-folders-search
 import { createProfileArchiveRouter } from "./profileArchiveRouter.mjs";
 import { createProfileArchiveGatewayAdapters } from "./profileArchiveGatewayAdapters.mjs";
 
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
-main
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -184,7 +182,6 @@ const approverAuthorisationRouter = createApproverAuthorisationRouter({authentic
 const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
- d53/l5-profile-folders-search
 const profileArchiveGatewayAdapters = createProfileArchiveGatewayAdapters({
   getAdminToken:getFirestoreAdminAccessToken,
   getDocument:getFirestoreDocument,
@@ -200,6 +197,7 @@ const profileArchiveRouter = createProfileArchiveRouter({
   readAccessAuthoritySession,
   json,
   corsHeaders
+});
 
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
@@ -290,7 +288,6 @@ const externalFormsRouter = createExternalFormsRouter({
       text: "The external signature for " + displayType + " has been completed. Delivery reference: " + record.id + ".",
       html: "<p>The external signature for " + displayType + " has been completed.</p><p>Delivery reference: " + record.id + ".</p>" });
   }
- main
 });
 
 const documentGovernanceRouter = createDocumentGovernanceRouter({
