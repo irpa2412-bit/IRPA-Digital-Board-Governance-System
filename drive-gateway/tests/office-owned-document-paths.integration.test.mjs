@@ -57,7 +57,7 @@ test("controlled upload and document registration use the selected verified appo
   assert.match(registerRoute, /resolveSignatureOfficeContext\(request,\s*env,\s*claims,\s*adminToken\)/);
   assert.match(registerRoute, /ownerProfileId/);
   assert.match(registerRoute, /ownerProfileFolderId/);
-  assert.match(signatureStorage, /irpaAccessAuthoritySessionId/);
+  assert.match(signaturePlatform, /selectedAccessAuthorityHeader\(\)/);
 });
 
 test("legacy client signing archives under the verified office while retaining the authenticated signer as actor", () => {
