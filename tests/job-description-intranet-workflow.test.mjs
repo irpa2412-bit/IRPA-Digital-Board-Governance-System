@@ -57,7 +57,7 @@ test("Reserved Board, ED and Administrator roles cannot be assigned",()=>{
  assert.match(portal,/RESERVED_ROLE_IDS/);
  assert.match(portal,/!RESERVED_ROLE_IDS\.has\(role\.id\)/);
  assert.match(portal,/!RESERVED_ROLE_IDS\.has\(item\.roleId\)/);
- assert.match(rules,/jobDescriptionReservedRole\(request\.resource\.data\.get\("roleId"/);
+ assert.match(rules,/jobDescriptionReservedRole\(request\.resource\.data\.get\("roleId"/);assert.match(rules,/"interim-sole-approver"/);assert.match(stagingRules,/"interim-sole-approver"/);
 });
 
 test("Administrator cannot self-assign a Secretariat role",()=>{
