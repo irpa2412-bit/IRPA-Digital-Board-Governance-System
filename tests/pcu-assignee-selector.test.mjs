@@ -9,7 +9,7 @@ const capture=readFileSync("src/pages/PcuStaffUidCapture.jsx","utf8");
 
 test("PCU organisation-node assignees are selected by label, not manually entered IDs",()=>{
   assert.match(source,/assigneeType==="ORG_NODE"\?<label>Organisation node <select/);
-  assert.match(source,/org\.nodes\.map\(n=><option key=\{n\.id\} value=\{n\.id\}>\{n\.name\}/);
+  assert.match(source,/\(org\.nodes\|\|\[\]\)\.filter\(n=>n\.active!==false&&n\.status!=="REMOVED"\)\.map/);
   assert.doesNotMatch(source,/Assignee UID or node ID <input/);
 });
 
@@ -21,8 +21,10 @@ test("PCU named assignees are limited to active records with a linked UID",()=>{
   assert.doesNotMatch(source,/getDocs\(collection\(db,"members"\)\)/);
   assert.doesNotMatch(source,/getDocs\(collection\(db,"employees"\)\)/);
   assert.match(source,/x\.firebaseAuthDisabled!==true/);
-  assert.match(source,/staff\.map\(person=><option key=\{person\.uid\} value=\{person\.uid\}>/);
-  assert.match(source,/Only active records with a verified linked Firebase UID are available/);
+  assert.match(source,/<PcuStaffUidCapture label="Duty assignee"/);
+  assert.match(source,/assigneeRegistrationNumber/);
+  assert.match(capture,/resolveStaffUidByRegistrationNumber/);
+  assert.match(capture,/UID captured:/);
 });
 
 test("PCU assignment validates the selected node or identity against loaded records",()=>{
@@ -33,12 +35,8 @@ test("PCU assignment validates the selected node or identity against loaded reco
 
 test("all PCU UID assignment fields resolve from staff admission or registration numbers",()=>{
   assert.equal((governance.match(/<PcuStaffUidCapture /g)||[]).length,6);
-  assert.match(governance,/Delegator/);
-  assert.match(governance,/Delegate/);
-  assert.match(governance,/Level 1 escalation actor/);
-  assert.match(governance,/Level 2 escalation actor/);
-  assert.match(governance,/Review actor/);
-  assert.match(governance,/Final approver/);
+  for(const label of ["Delegator","Delegate","Level 1 escalation actor","Level 2 escalation actor","Review actor","Final approver"])
+    assert.ok(governance.includes('label="'+label+'"'),"missing registration-number capture for "+label);
   assert.doesNotMatch(governance,/Delegator UID<input|Delegate UID<input|actor UID<input|approver UID<input/);
   assert.match(source,/staff=\{staff\}/);
 });
