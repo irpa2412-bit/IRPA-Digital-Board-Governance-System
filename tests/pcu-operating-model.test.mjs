@@ -69,3 +69,29 @@ test("model keeps additional entries enabled without changing access-control pol
  assert.equal(model.extensionPolicy.permissionActivation,false);
  assert.equal(model.reportingCalendar.timezone,"Africa/Dar_es_Salaam");
 });
+
+const nodeEditor=fs.readFileSync("src/pages/PcuOrganisationNodeManager.jsx","utf8");
+
+test("PCU organisation entries can be corrected, parent links cleared, and safely retired",()=>{
+ assert.match(nodeEditor,/Edit organisation entry/);
+ assert.match(nodeEditor,/setName\(String\(node\.name\|\|""\)\)/);
+ assert.match(nodeEditor,/setParentIds\(current=>current\.includes\(id\)\?current\.filter/);
+ assert.match(nodeEditor,/validateOrganisation\(/);
+ assert.match(nodeEditor,/PCU_ORG_NODE_UPDATED/);
+ assert.match(nodeEditor,/PCU_ORG_NODE_RETIRED/);
+ assert.match(nodeEditor,/status:"REMOVED",active:false/);
+ assert.match(nodeEditor,/children\.length\).*active child node/);
+ assert.match(nodeEditor,/connectedEdges\.length/);
+ assert.match(nodeEditor,/liveAssignments\.length/);
+ assert.match(nodeEditor,/allow delete|physically deleted|never physically deleted/i);
+ assert.match(nodeEditor,/PCU_ORG_NODE_RESTORED/);
+});
+
+test("PCU verification register exposes every saved mandate and job description in full",()=>{
+ assert.match(manager,/Saved entries — verification register/);
+ assert.match(manager,/View complete mandate entry/);
+ assert.match(manager,/View complete job description/);
+ assert.match(manager,/Object\.entries\(x\)/);
+ assert.match(manager,/recordSearch/);
+ assert.doesNotMatch(manager,/mandates\.slice\(0,30\)|descriptions\.slice\(0,30\)/);
+});
