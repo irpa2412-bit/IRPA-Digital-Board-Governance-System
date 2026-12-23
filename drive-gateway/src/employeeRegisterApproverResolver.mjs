@@ -126,12 +126,14 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     // employees retain every existing eligibility flag and restriction.
     if (!active(row) || (!isExecutiveDirector && (row.documentApprovalAvailable === false || row.approvalEligible === false))) continue;
     if (!appointment.current) continue;
-     // The ED retains direct employer authority; all other Secretariat approvers
-     // must hold the active role assignment recorded by Roles Assignment.
-     if (!isExecutiveDirector && !hasCurrentRoleAssignment(row,appointmentTitle,now)) continue;
+    // Resolve the title before role-assignment validation; the shared resolver
+    // is used by every Gateway approval route.
+    const appointmentTitle = appointment.title;
+    // The ED retains direct employer authority; all other Secretariat approvers
+    // must hold the active role assignment recorded by Roles Assignment.
+    if (!isExecutiveDirector && !hasCurrentRoleAssignment(row,appointmentTitle,now)) continue;
     // A Board Secretary appointment is never an approval basis. If the same
     // person also holds ED, the ED appointment alone is considered.
-    const appointmentTitle = appointment.title;
     const higherOfficial = INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS.find(item =>
       norm(item.appointmentTitle) === norm(appointmentTitle) && item.status === "APPROVED" &&
       date(item.effectiveFrom) && date(item.effectiveFrom) <= now &&
