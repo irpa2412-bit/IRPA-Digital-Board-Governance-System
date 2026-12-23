@@ -105,6 +105,7 @@ import { resolveActivatedIdentity, isFirestoreCapacityFailure } from "./identity
 import { canProvisionSignatureProfileFolder } from "./signatureProfileAuthorization.mjs";
 import { canReadSignatureAsset, canReadFirestoreSignatureAsset, canUploadSignedDocument } from "./signatureAssetAuthorization.mjs";
 import { filterSignatureEnvelopeForCaller } from "./signatureWorkflowVisibility.mjs";
+import { officeDocumentAttributionEnabled, resolveOfficeProfileId, resolveDocumentOfficeAttribution, officeDocumentReadAllowed, officeDelegationScopeAllowsDocument, resolveOfficeConfidentialityLevel } from "./documentOfficeAttribution.mjs";
 
 import { InvitationRedemptionError, redeemInvitationToken, confirmInvitationPasswordSetup, getInvitationSessionState } from "./invitationRedemption.mjs";
 import { buildGoogleDriveAuthorizationParams } from "./googleDriveOAuth.mjs";
@@ -1114,6 +1115,7 @@ export default {
       if (pathname === "/api/signature-pathway/reconcile" && request.method === "POST") {
         return await reconcileSignatureDocumentIds(request, env);
       }
+      if (pathname === "/api/signature/my-documents" && request.method === "GET") return await getSignatureOfficeDocumentsRoute(request,env);
       if (pathname === "/api/signature-workflow/list" && request.method === "GET") return await getSignatureWorkflowListRoute(request, env);
       if (pathname === "/api/signature-workflow/view" && request.method === "GET") return await getSignatureWorkflowViewRoute(request, env);
       if (pathname === "/api/signature-workflow/add-signer-dry-run" && request.method === "POST") return await addSignerDryRunRoute(request, env);
@@ -1283,16 +1285,26 @@ export default {
             env,
             persistCompletedSignatureEnvelope,
             persistSignerProgress,
-            resolveEnvelopeDataEnvironment: async (externalReference,ownerUid) => {
+            resolveEnvelopeDataEnvironment: async (externalReference,owner) => {
+              const ownerUid=String(typeof owner==="string"?owner:owner?.uid||"").trim();
               if(!externalReference||!ownerUid)throw Object.assign(new Error("The source signing draft identity is incomplete."),{status:409});
               const adminToken=await getFirestoreAdminAccessToken(env);
               const snapshot=await getFirestoreDocument(env,`signatureEnvelopes/${externalReference}`,adminToken);
               const draft=firestoreDocumentToPlain(snapshot)||null;
-              if(!draft||String(draft.ownerUid||"")!==String(ownerUid))throw Object.assign(new Error("The source signing draft could not be verified for this owner."),{status:403});
+              if(!draft||String(draft.ownerUid||"")!==ownerUid)throw Object.assign(new Error("The source signing draft could not be verified for this owner."),{status:403});
               const origin=String(draft.recordOrigin||"").trim().toUpperCase();
-              if(origin==="TRIAL")return "TRIAL";
-              if(origin==="PRODUCTION")return "ACTUAL";
-              throw Object.assign(new Error("The source signing draft has no valid recorded data environment."),{status:409});
+              if(!["TRIAL","PRODUCTION"].includes(origin))throw Object.assign(new Error("The source signing draft has no valid recorded data environment."),{status:409});
+              if(!officeDocumentAttributionEnabled(env))return origin==="TRIAL"?"TRIAL":"ACTUAL";
+              const sessionId=String(owner?.accessAuthoritySessionId||"").trim();
+              if(!sessionId)throw Object.assign(new Error("Select the verified office authority again before creating the Gateway envelope."),{status:403,code:"ACCESS_AUTHORITY_REQUIRED"});
+              const authorityRequest={headers:new Headers({"x-irpa-access-session":sessionId})};
+              const claims={user_id:ownerUid,email:owner?.email||"",emailVerified:owner?.emailVerified===true,token:owner?.token||"",firebaseClaims:{emailVerified:owner?.emailVerified===true}};
+              const officeContext=await resolveSignatureOfficeContext(authorityRequest,env,claims,adminToken);
+              const officeAttribution=resolveDocumentOfficeAttribution({enabled:true,authenticatedUid:ownerUid,selectedAuthority:officeContext.session.authorityRole,authorityVerification:officeContext.verification,officeProfileId:officeContext.officeProfileId});
+              if(String(draft.ownerProfileId||"")!==officeContext.officeProfileId||String(draft.ownerProfileFolderId||"")!==officeContext.ownerProfileFolderId)throw Object.assign(new Error("The saved draft office profile or profile folder no longer matches the selected authority."),{status:409,code:"OFFICE_PROFILE_DRAFT_MISMATCH"});
+              if(String(draft.ownerAuthorityRole||"")!==officeAttribution.ownerAuthorityRole||String(draft.ownerAuthorityCapacity||"")!==officeAttribution.ownerAuthorityCapacity||String(draft.ownerAuthorityDelegationId||"")!==String(officeAttribution.ownerAuthorityDelegationId||""))throw Object.assign(new Error("The saved draft authority or delegation has changed; create a new draft under the current authority."),{status:409,code:"OFFICE_AUTHORITY_DRAFT_MISMATCH"});
+              if(!officeDelegationScopeAllowsDocument(officeContext.verification,draft))throw Object.assign(new Error("The active office delegation does not cover this document type."),{status:403,code:"OFFICE_DELEGATION_SCOPE_DENIED"});
+              return {dataEnvironment:origin==="TRIAL"?"TRIAL":"ACTUAL",officeAttribution:{...officeAttribution,ownerProfileFolderId:officeContext.ownerProfileFolderId}};
             },
             verifyUser: async req => {
               const claims = await authenticateFirebaseRequest(req, env);
@@ -2110,6 +2122,38 @@ async function actualDataAccessRoute(request, env) {
   }
 }
 
+async function resolveSignatureOfficeContext(request,env,claims,adminToken){
+  const uid=String(claims?.user_id||"").trim();
+  const sessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
+  const session=await readAccessAuthoritySession(env,uid,sessionId);
+  if(!session?.authorityRole)throw Object.assign(new Error("Select a verified access authority before using office-owned signing."),{status:403,code:"ACCESS_AUTHORITY_REQUIRED"});
+  const verification=await verifyGatewaySigningAuthority(env,{
+    uid,email:claims?.email||"",token:claims?.token||"",emailVerified:claims?.emailVerified===true||claims?.firebaseClaims?.emailVerified===true,firebaseClaims:claims?.firebaseClaims||{}
+  },session.authorityRole);
+  const sourceCollection=String(verification.authoritySourceCollection||"");
+  const sourceRecordId=String(verification.authoritySourceRecordId||"");
+  const getMapping=async key=>{
+    const raw=await getFirestoreDocument(env,"accessProfileIdentities/"+key,adminToken);
+    return raw?firestoreDocumentToPlain(raw):null;
+  };
+  const createMapping=async(key,value)=>{
+    const url="https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/accessProfileIdentities?documentId="+encodeURIComponent(key);
+    const response=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+adminToken,"Content-Type":"application/json"},body:JSON.stringify({fields:signatureDraftFirestoreValue(value).mapValue.fields})});
+    if(response.status===409)throw Object.assign(new Error("The office profile mapping already exists."),{code:"ALREADY_EXISTS"});
+    if(!response.ok)throw Object.assign(new Error("The office profile mapping could not be persisted."),{status:503,code:"OFFICE_PROFILE_MAPPING_WRITE_FAILED"});
+  };
+  const officeProfileId=await resolveOfficeProfileId({sourceCollection,sourceRecordId,getMapping,createMapping});
+  const folderRaw=await getFirestoreDocument(env,"profileDriveFolders/"+officeProfileId,adminToken);
+  const folder=folderRaw?firestoreDocumentToPlain(folderRaw):null;
+  const ownerProfileFolderId=String(folder?.driveFolderId||"").trim();
+  if(!ownerProfileFolderId)throw Object.assign(new Error("The selected office profile folder must be provisioned through the profile archive before office-owned signing is enabled."),{status:409,code:"OFFICE_PROFILE_FOLDER_NOT_PROVISIONED"});
+  return {
+    session,verification,officeProfileId,ownerProfileFolderId,active:true,
+    readableConfidentialityLevels:Array.isArray(verification.readableConfidentialityLevels)?verification.readableConfidentialityLevels:["L1"],
+    designatedL3:verification.designatedL3===true
+  };
+}
+
 function signatureDraftFirestoreValue(value, key = "") {
   if (value === null || value === undefined) return { nullValue: null };
   if (Array.isArray(value)) return { arrayValue: { values: value.map(item => signatureDraftFirestoreValue(item)) } };
@@ -2164,6 +2208,73 @@ async function systemDiagnosticsRoute(request, env) {
   } catch(error) { return json({...base,error:String(error?.message || error).slice(0,220)},Number(error?.status)||401,corsHeaders(request)); }
 }
 
+async function listFirestoreDocumentsByFieldPaged(env,collectionId,fieldName,value,token){
+  const rows=[];
+  let cursor=null,pages=0;
+  while(true){
+    const structuredQuery={from:[{collectionId}],where:{fieldFilter:{field:{fieldPath:fieldName},op:"EQUAL",value:{stringValue:String(value)}}},orderBy:[{field:{fieldPath:"__name__"},direction:"ASCENDING"}],limit:100};
+    if(cursor)structuredQuery.startAt={values:[{referenceValue:cursor}],before:false};
+    const response=await fetch("https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents:runQuery",{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify({structuredQuery})});
+    if(!response.ok)throw Object.assign(new Error("Unable to retrieve the office-profile document register."),{status:503,code:"PROFILE_DOCUMENT_REGISTER_UNAVAILABLE"});
+    const payload=await response.json();
+    const page=(payload||[]).filter(row=>row.document).map(row=>row.document);
+    rows.push(...page);pages+=1;
+    if(page.length<100)break;
+    cursor=page[page.length-1].name;
+    if(pages>=500)throw Object.assign(new Error("The office-profile document register exceeded its pagination safety limit."),{status:503,code:"PROFILE_DOCUMENT_REGISTER_LIMIT"});
+  }
+  return rows;
+}
+
+async function getSignatureOfficeDocumentsRoute(request,env){
+  const requestId=crypto.randomUUID();
+  try{
+    const claims=await authenticateFirebaseRequest(request,env);
+    const actorUid=String(claims.user_id||"").trim();
+    if(!actorUid)return json({ok:false,code:"TOKEN_INVALID",requestId},401,corsHeaders(request));
+    if(!officeDocumentAttributionEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",requestId},409,{...corsHeaders(request),"Cache-Control":"no-store"});
+    const token=await getFirestoreAdminAccessToken(env);
+    const officeContext=await resolveSignatureOfficeContext(request,env,claims,token);
+    const [officeRows,personalRows]=await Promise.all([
+      listFirestoreDocumentsByFieldPaged(env,"signatures","profileId",officeContext.officeProfileId,token),
+      listFirestoreDocumentsByFieldPaged(env,"signatures","signerUid",actorUid,token)
+    ]);
+    const rows=[...new Map([...officeRows,...personalRows].map(row=>[String(row.name||""),row])).values()];
+    const documents=[];
+    for(const row of rows){
+      const id=String(row.name||"").split("/").pop();
+      if(!id)continue;
+      const data={id,...(firestoreDocumentToPlain(row)||{})};
+      if(data.personalCopyDeleted===true||!data.signerArchiveUrl)continue;
+      if(!officeDelegationScopeAllowsDocument(officeContext.verification,data))continue;
+      const officeOwned=String(data.ownerProfileId||data.profileId||"")===officeContext.officeProfileId;
+      const personalSigner=String(data.signerUid||"")===actorUid&&data.copyRole!=="OfficeOwner";
+      if(!officeOwned&&!personalSigner)continue;
+      if(officeOwned&&!officeDocumentReadAllowed(data,{profileId:officeContext.officeProfileId,active:true,readableConfidentialityLevels:officeContext.readableConfidentialityLevels,designatedL3:officeContext.designatedL3}))continue;
+      if(personalSigner){
+        const level=resolveOfficeConfidentialityLevel(data);
+        const levels=Array.isArray(officeContext.readableConfidentialityLevels)?officeContext.readableConfidentialityLevels.map(value=>String(value||"").toUpperCase()):["L1"];
+        if(!level||(level!=="L1"&&!levels.includes(level))||(level==="L3"&&officeContext.designatedL3!==true))continue;
+      }
+      const {
+        ownerUid,senderUid,signerUid,signerEmail,signerId,actorUid:recordActorUid,
+        ...safe
+      }=data;
+      documents.push(safe);
+    }
+    documents.sort((a,b)=>{
+      const at=a.signedAt?.seconds?Number(a.signedAt.seconds)*1000:Date.parse(a.signedAt||0);
+      const bt=b.signedAt?.seconds?Number(b.signedAt.seconds)*1000:Date.parse(b.signedAt||0);
+      return bt-at;
+    });
+    return json({ok:true,requestId,profileId:officeContext.officeProfileId,documents},200,{...corsHeaders(request),"Cache-Control":"no-store"});
+  }catch(error){
+    const status=Number(error?.status)||503;
+    const code=String(error?.code||"PROFILE_LOOKUP_FAILED");
+    return json({ok:false,code,requestId},status,corsHeaders(request));
+  }
+}
+
 async function getSignatureWorkflowListRoute(request, env) {
   const requestId = crypto.randomUUID();
   let claims;
@@ -2177,8 +2288,9 @@ async function getSignatureWorkflowListRoute(request, env) {
   if (!actorUid) return json({ok:false,code:"TOKEN_INVALID",requestId},401,corsHeaders(request));
   try {
     const token = await getFirestoreAdminAccessToken(env);
+    const officeContext = officeDocumentAttributionEnabled(env) ? await resolveSignatureOfficeContext(request,env,claims,token) : null;
     const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + actorUid, token);
-    const isAdmin = String(claims.email || "").trim().toLowerCase() === "irpa2412@gmail.com" || Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
+    const isAdmin = Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
     let personalProfile = await getFirestoreDocument(env, "signatureProfiles/" + actorUid, token);
     if (!personalProfile && claims.email) {
       const matches = await getFirestoreDocumentsByEmail(env, "signatureProfiles", claims.email, token);
@@ -2219,7 +2331,8 @@ async function getSignatureWorkflowListRoute(request, env) {
     const envelopes = [];
     for (const [id,row] of unique) {
       const envelope = {id,...(firestoreDocumentToPlain(row)||{})};
-      const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,authenticatedEmails,isAdmin});
+      if(officeContext&&!officeDelegationScopeAllowsDocument(officeContext.verification,envelope))continue;
+      const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,authenticatedEmails,isAdmin,activeProfileId:officeContext?.officeProfileId||"",activeProfileActive:officeContext?.active===true,readableConfidentialityLevels:officeContext?.readableConfidentialityLevels||["L1"],designatedL3:officeContext?.designatedL3===true});
       if (filtered.allowed) envelopes.push(filtered.view);
     }
     envelopes.sort((a,b)=>String(b.updatedAt||b.createdAt||"").localeCompare(String(a.updatedAt||a.createdAt||"")));
@@ -2240,9 +2353,11 @@ async function getSignatureWorkflowViewRoute(request, env) {
   const record = await getFirestoreDocument(env, "signatureEnvelopes/" + envelopeId, token);
   if (!record?.fields) return json({ok:false,error:"Signing envelope not found."},404,corsHeaders(request));
   const envelope = {id:envelopeId,...(firestoreDocumentToPlain(record)||{})};
+  const officeContext = officeDocumentAttributionEnabled(env) ? await resolveSignatureOfficeContext(request,env,claims,token) : null;
   const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + actorUid, token);
-  const isAdmin = String(claims.email || "").trim().toLowerCase() === "irpa2412@gmail.com" || Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
-  const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,isAdmin});
+  const isAdmin = Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
+  if(officeContext&&!officeDelegationScopeAllowsDocument(officeContext.verification,envelope))return json({ok:false,error:"The active office delegation does not cover this document type."},404,corsHeaders(request));
+  const filtered = filterSignatureEnvelopeForCaller(envelope,{authenticatedUid:actorUid,isAdmin,activeProfileId:officeContext?.officeProfileId||"",activeProfileActive:officeContext?.active===true,readableConfidentialityLevels:officeContext?.readableConfidentialityLevels||["L1"],designatedL3:officeContext?.designatedL3===true});
   if (!filtered.allowed) return json({ok:false,error:"This signing envelope is not available to this account."},404,corsHeaders(request));
   return json({ok:true,envelope:filtered.view,visibilityScope:filtered.scope},200,{...corsHeaders(request),"Cache-Control":"no-store"});
 }
@@ -2260,8 +2375,8 @@ async function addSignerDryRunRoute(request, env) {
   if (!/^[A-Za-z0-9_-]{6,150}$/.test(envelopeId)) return json({ok:false,error:"Invalid envelopeId.",writesPerformed:false},400,cors);
   const token = await getFirestoreAdminAccessToken(env);
   const uid = String(claims.user_id || "");
-  const email = String(claims.email || "").trim().toLowerCase();
-  const admin = email === "irpa2412@gmail.com" || Boolean((await getFirestoreDocument(env,"adminProfiles/"+uid,token))?.fields?.active?.booleanValue === true);
+  const adminProfile = await getFirestoreDocument(env,"adminProfiles/"+uid,token);
+  const admin = Boolean(adminProfile?.fields?.active?.booleanValue === true && adminProfile?.fields?.role?.stringValue === "Administrator");
   const record = await getFirestoreDocument(env,"signatureEnvelopes/"+envelopeId,token);
   if (!record?.fields) return json({ok:false,error:"Envelope not found or not accessible.",writesPerformed:false},404,cors);
   const envelope = firestoreDocumentToPlain(record) || {};
@@ -2289,7 +2404,9 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     const adminToken = await getFirestoreAdminAccessToken(env);
     step = "Resolve active administrator/member/employee authority";
     const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + uid, adminToken);
-    const activeAdmin = email === "irpa2412@gmail.com" || (adminProfile && adminProfile.fields && adminProfile.fields.active && adminProfile.fields.active.booleanValue === true && adminProfile.fields.role && adminProfile.fields.role.stringValue === "Administrator");
+    const activeAdmin = Boolean(adminProfile && adminProfile.fields && adminProfile.fields.active && adminProfile.fields.active.booleanValue === true && adminProfile.fields.role && adminProfile.fields.role.stringValue === "Administrator");
+    const officeContext = officeDocumentAttributionEnabled(env) ? await resolveSignatureOfficeContext(request,env,claims,adminToken) : null;
+    const officeAttribution = officeContext ? resolveDocumentOfficeAttribution({enabled:true,authenticatedUid:uid,selectedAuthority:officeContext.session.authorityRole,authorityVerification:officeContext.verification,officeProfileId:officeContext.officeProfileId}) : null;
     let member = await getFirestoreDocument(env, "members/" + uid, adminToken);
     if (!member && email) member = (await getFirestoreDocumentsByEmail(env, "members", email, adminToken))[0] || null;
     let employee = await getFirestoreDocument(env, "employees/" + uid, adminToken);
@@ -2308,11 +2425,17 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     const source = await getFirestoreDocument(env, "documents/" + documentId, adminToken);
     if (!source || !source.fields) return json({ok:false,step,error:"The selected controlled document was not found."},404,corsHeaders(request));
     const sourceData = firestoreDocumentToPlain(source) || {};
-    if (!signatureDraftOwnershipAllowed(sourceData,uid,activeAdmin)) return json({ok:false,step,error:"Only the source-document owner or an authorized administrator may create a signing draft."},403,corsHeaders(request));
+    const confidentialityLevel=officeAttribution?resolveOfficeConfidentialityLevel(sourceData):null;
+    if(officeAttribution&&!confidentialityLevel)return json({ok:false,step,error:"The source document has no supported confidentiality level; office-owned signing is blocked."},409,corsHeaders(request));
+    if(officeContext&&!officeDelegationScopeAllowsDocument(officeContext.verification,sourceData))return json({ok:false,step,error:"The active office delegation does not cover this document type."},403,corsHeaders(request));
+    const sourceOwnershipAllowed=officeAttribution?signatureDraftOwnershipAllowed(sourceData,uid,false,officeAttribution.ownerProfileId):signatureDraftOwnershipAllowed(sourceData,uid,activeAdmin);
+    if (!sourceOwnershipAllowed) return json({ok:false,step,error:"The selected office profile does not own or have access to this source document."},403,corsHeaders(request));
     const existing = await getFirestoreDocument(env, "signatureEnvelopes/" + envelopeId, adminToken);
     const existingData = firestoreDocumentToPlain(existing) || {};
-    if (existing && String(existingData.ownerUid || existingData.senderUid || "") !== uid) return json({ok:false,step,error:"Only the original signing-draft owner may update this envelope."},403,corsHeaders(request));
-    const recipients = Array.isArray(draft.recipients) ? draft.recipients : [];
+    if (existing && officeAttribution && String(existingData.ownerProfileId||"")!==officeAttribution.ownerProfileId) return json({ok:false,step,error:"An existing draft cannot be re-attributed to a different office profile. Preserve it and create a new office-owned draft."},409,corsHeaders(request));
+    if (existing && !officeAttribution && String(existingData.ownerUid || existingData.senderUid || "") !== uid) return json({ok:false,step,error:"Only the original signing-draft owner may update this envelope."},403,corsHeaders(request));
+    let recipients = Array.isArray(draft.recipients) ? draft.recipients : [];
+    if(officeAttribution)recipients=recipients.map(recipient=>String(recipient?.uid||"")===uid?{...recipient,name:officeAttribution.ownerName,title:officeAttribution.ownerTitle,role:officeAttribution.ownerAuthorityRole}:recipient);
     const signingMode = String(draft.signingMode || "Sequential");
     const validationError = validateSignatureDraftRecipients(recipients,signingMode);
     if (validationError) return json({ok:false,step,error:validationError},400,corsHeaders(request));
@@ -2331,12 +2454,12 @@ async function saveSignatureWorkflowDraftRoute(request, env) {
     if (!participantUids.includes(uid)) return json({ok:false,step,error:"The authenticated owner must be a participant in the signing envelope."},400,corsHeaders(request));
     if (fields.some(field => field && field.signerUid && !participantUids.includes(String(field.signerUid)))) return json({ok:false,step,error:"Every assigned field must belong to a participant in this envelope."},400,corsHeaders(request));
     const now = new Date().toISOString();
-    const envelope = {...draft,envelopeReference:envelopeId,title:String(draft.title).trim(),documentId,senderUid:uid,senderEmail:email,ownerUid:uid,ownerEmail:email,recordOrigin:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",trialData:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL",status:"Draft",signingMode,recipients,fields,participantUids,actionUids:Array.from(new Set(fields.map(field=>String(field && field.signerUid || "")).filter(Boolean))),updatedAt:now,...(existing?{}:{createdAt:now})};
+    const envelope = {...draft,envelopeReference:envelopeId,title:String(draft.title).trim(),documentId,senderUid:uid,senderEmail:email,ownerUid:uid,ownerEmail:email,...(officeAttribution?{ownerProfileId:officeAttribution.ownerProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId,confidentialityLevel,ownerAuthorityRole:officeAttribution.ownerAuthorityRole,ownerAuthorityCapacity:officeAttribution.ownerAuthorityCapacity,ownerAuthorityDelegationId:officeAttribution.ownerAuthorityDelegationId,ownerAuthorityActorSourceRecordId:officeAttribution.ownerAuthorityActorSourceRecordId,ownerAuthorityVerificationMethod:officeAttribution.ownerAuthorityVerificationMethod,ownerAuthorityDelegationScope:officeAttribution.ownerAuthorityDelegationScope,ownerAttributionRuleVersion:officeAttribution.ownerAttributionRuleVersion,ownerAuthoritySourceCollection:officeAttribution.ownerAuthoritySourceCollection,ownerAuthoritySourceRecordId:officeAttribution.ownerAuthoritySourceRecordId,ownerName:officeAttribution.ownerName,ownerTitle:officeAttribution.ownerTitle}:{}),recordOrigin:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL"?"TRIAL":"PRODUCTION",trialData:String(sourceData.recordOrigin || "PRODUCTION").toUpperCase()==="TRIAL",status:"Draft",signingMode,recipients,fields,participantUids,actionUids:Array.from(new Set(fields.map(field=>String(field && field.signerUid || "")).filter(Boolean))),updatedAt:now,...(existing?{}:{createdAt:now})};
     delete envelope.id;
     step = "Commit envelope, source-document link and audit event atomically";
     const base = "projects/" + getFirebaseProjectId(env) + "/databases/(default)/documents";
     const eventId = "signature-draft-" + Date.now() + "-" + crypto.randomUUID().slice(0,10);
-    const event = {envelopeId,event:"Owner Section Saved",details:{ownerUid:uid,ownerSignatureRequired:ownerSigningEnabled,assignedOwnerSignatureFieldIds:ownerSignatureFields.map(field=>String(field.fieldId||"")),fieldCount:fields.filter(field=>field && field.signerUid===uid).length,recipientCount:recipients.length,writePath:"authenticated-worker"},actorUid:uid,actorEmail:email,createdAt:now};
+    const event = {envelopeId,event:"Owner Section Saved",details:{ownerUid:uid,ownerProfileId:officeAttribution?.ownerProfileId||null,ownerAuthorityRole:officeAttribution?.ownerAuthorityRole||null,ownerAuthorityCapacity:officeAttribution?.ownerAuthorityCapacity||null,ownerSignatureRequired:ownerSigningEnabled,assignedOwnerSignatureFieldIds:ownerSignatureFields.map(field=>String(field.fieldId||"")),fieldCount:fields.filter(field=>field && field.signerUid===uid).length,recipientCount:recipients.length,writePath:"authenticated-worker"},actorUid:uid,actorEmail:email,createdAt:now};
     const docFields = {signatureEnvelopeId:signatureDraftFirestoreValue(envelopeId),signatureReference:signatureDraftFirestoreValue(envelopeId),signatureStatus:signatureDraftFirestoreValue("Draft"),signatureOwnerUid:signatureDraftFirestoreValue(uid),workflowOwnerSectionSaved:signatureDraftFirestoreValue(true),authorizationRequestId:signatureDraftFirestoreValue(draft.authorizationRequestId || null),authorizationReference:signatureDraftFirestoreValue(draft.authorizationReference || null),updatedAt:signatureDraftFirestoreValue(now)};
     const writes = [
       {update:{name:base+"/signatureEnvelopes/"+envelopeId,fields:signatureDraftFirestoreValue(envelope).mapValue.fields},updateMask:{fieldPaths:Object.keys(envelope)},currentDocument:{exists:Boolean(existing)}},
@@ -2419,7 +2542,7 @@ async function mutateSignatureWorkflowEnvelopeRoute(request,env) {
 async function reconcileSignatureDocumentIds(request, env) {
   const claims = await authenticateFirebaseRequest(request, env);
   const adminRecord = await getFirestoreDocument(env, `adminProfiles/${claims.user_id}`, await getFirestoreAdminAccessToken(env));
-  if (!adminRecord?.fields?.active?.booleanValue && String(claims.email || "").trim().toLowerCase() !== "irpa2412@gmail.com") return json({ok:false,error:"Administrator authorization is required for signature-pathway diagnostics."},403,corsHeaders(request));
+  if (!(adminRecord?.fields?.active?.booleanValue===true && adminRecord?.fields?.role?.stringValue==="Administrator")) return json({ok:false,error:"Administrator authorization is required for signature-pathway diagnostics."},403,corsHeaders(request));
   const body = await request.json().catch(() => ({}));
   if (body?.repairMismatches === true) return json({ok:false,error:"This diagnostic endpoint is read-only. Document and Drive metadata repair is not permitted."},400,corsHeaders(request));
   const dryRun = true;
@@ -2579,7 +2702,7 @@ async function registerControlledDocumentRecord(request, env) {
   const {memberRecord,employeeRecord} = await getInstitutionalProfileForUser(env,claims);
   const adminToken = await getFirestoreAdminAccessToken(env);
   const adminRecord = await getFirestoreDocument(env,"adminProfiles/"+claims.user_id,adminToken);
-  const isAdmin = String(claims.email||"").toLowerCase()==="irpa2412@gmail.com" || adminRecord?.fields?.active?.booleanValue===true;
+  const isAdmin = adminRecord?.fields?.active?.booleanValue===true && adminRecord?.fields?.role?.stringValue==="Administrator";
   if (!memberRecord && !employeeRecord && !isAdmin) return json({ok:false,error:"An active IRPA member, employee or administrator profile is required."},403,corsHeaders(request));
   const data = await request.json();
   const documentId = cleanId(data.documentId||"");
@@ -3162,8 +3285,7 @@ async function downloadSignatureFile(request, env) {
   const recordDriveId = String(documentFields.driveFileId?.stringValue || documentFields.fileId?.stringValue || "");
   const adminProfile = await getFirestoreDocument(env, "adminProfiles/" + claims.user_id, firestoreAdminToken);
   const isAdministrator = (Boolean(adminProfile?.fields?.active?.booleanValue)
-    && String(adminProfile?.fields?.role?.stringValue || "") === "Administrator")
-    || String(claims.email || "").trim().toLowerCase() === "irpa2412@gmail.com";
+    && String(adminProfile?.fields?.role?.stringValue || "") === "Administrator");
   const actor = String(claims.user_id || "");
   const owner = String(envelopeFields.ownerUid?.stringValue || "");
   const sender = String(envelopeFields.senderUid?.stringValue || "");
@@ -3963,7 +4085,7 @@ async function sendSignatureInvitation(request, env) {
   const subject = validateMailHeader("IRPA Digital Board Governance — Signature Invitation", "Subject");
   const appUrl = String(env.IRPA_APP_URL || "https://irpa-digital-board-governance.web.app").replace(/\/$/,"");
   const link = `${appUrl}/?signEnvelope=${encodeURIComponent(envelopeId)}`;
-  const text = `Dear ${name || "IRPA Signer"},\n\nYou have been invited to participate in a document-signing workflow in the IRPA Digital Board Governance System.\n\nAssigned action: ${role}\n\nOpen the secure signing invitation:\n${link}\n\nRegards,\nIRPA Administration\ninfo@irpa.or.tz`;
+  const text = `Dear ${name || "IRPA Signer"},\n\nYou have been invited to participate in a document-signing workflow in the IRPA Digital Board Governance System.\n\nAssigned action: ${role}\n\nOpen the secure signing invitation:\n${link}\n\nRegards,\nIRPA Administration`;
   const htmlBody = `<!doctype html><html><body style="font-family:Arial,sans-serif;line-height:1.6;color:#1f2937"><h2>IRPA Digital Board Governance</h2><p>Dear ${escapeMailHtml(name || "IRPA Signer")},</p><p>You have been invited to participate in a document-signing workflow.</p><p><strong>Assigned action:</strong> ${escapeMailHtml(role)}</p><p><a href="${escapeMailHtml(link)}">Open Secure Signing Invitation</a></p><p>Regards,<br>IRPA Administration</p></body></html>`;
   const queuedAt = new Date().toISOString();
   await updateFirestoreDocument(env, `signatureEnvelopes/${envelopeId}`, await getFirestoreAdminAccessToken(env), {

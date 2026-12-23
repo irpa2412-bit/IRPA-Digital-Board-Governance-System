@@ -1,5 +1,6 @@
 name: Deploy IRPA Governance Frontend to Cloudflare Workers
 # 2026-12-17: coordinated ED login quota repair; deploy frontend and Gateway on one commit while preserving V2 disabled.
+# 2026-12-22: comment-only release marker to rebuild the frontend and no-secret Gateway from the same main SHA.
 on:
   push:
     branches: [main]
