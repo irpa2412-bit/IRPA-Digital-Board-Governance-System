@@ -1,7 +1,7 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
 import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentDirectIssueAllowed, documentReadRolesForType, purchaseOrderReleaseAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
-import { assertDocumentIssueAllowed, markDocumentRequestIssued, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
+import { assertDocumentIssueAllowed, markDocumentRequestIssued, markDocumentRequestPdfArchived, markDocumentRequestLifecycleProgress, markDocumentRequestFinalArchived, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
 import { canInitiate } from "./employeeRegisterApproverResolver.mjs";
 import { createDocumentsStorageManagerRouter } from "./documentsStorageManager.mjs";
 
@@ -185,6 +185,38 @@ async function commitDocumentAndAudit(deps,env,claims,documentId,patch,event,det
   return deps.commitDocumentAndAudit(env,cleanId(documentId),adminToken,firestoreFields(patch),Object.keys(patch),firestoreFields(auditRecord),{createOnly:Boolean(options.createOnly)});
 }
 
+async function syncDocumentGovernanceArchive(deps,env,claims,identity,document,stage) {
+  const requestId=cleanId(document?.authorisationRequestId);
+  if(!requestId)return null;
+  const store=createCloudflareGovernanceStore(env);
+  const record=await store.get("documentGovernanceRequests",requestId);
+  if(!record)throw Object.assign(new Error("The document archive is saved, but its owner authorization tracking record could not be found."),{status:409,code:"DOCUMENT_REQUEST_TRACKING_NOT_FOUND"});
+  const ownerUid=clean(record.ownerUid||record.requesterUid);
+  if(!ownerUid||ownerUid!==clean(document.ownerUid)||clean(record.documentId)!==clean(document.documentId))
+    throw Object.assign(new Error("The document and owner authorization tracking record do not match."),{status:403,code:"DOCUMENT_REQUEST_OWNER_MISMATCH"});
+  const actor={uid:clean(claims.user_id),authorityRole:clean(identity?.authorityRole||identity?.roles?.[0]||identity?.role||identity?.actorType)};
+  let prepared=record;
+  if(stage==="FINAL_ARCHIVED"&&record.status==="ISSUED"&&record.archiveStatus!=="PDF_ARCHIVED"&&record.archiveStatus!=="FINAL_ARCHIVED"){
+    prepared=markDocumentRequestPdfArchived(record,{actor,document});
+  }
+  const next=stage==="FINAL_ARCHIVED"
+    ?markDocumentRequestFinalArchived(prepared,{actor,document})
+    :stage==="PDF_ARCHIVED"
+      ?markDocumentRequestPdfArchived(prepared,{actor,document})
+      :markDocumentRequestLifecycleProgress(prepared,{actor,document});
+  if(next!==record){
+    const {id,_v,...patch}=next;
+    await store.update("documentGovernanceRequests",id,patch,{ifVersion:Number(record._v||1)});
+  }
+  const collection=record.testRunId?"documentGovernanceCanaryAudit":"documentGovernanceAudit";
+  const auditEvents=Array.isArray(next.audit)?next.audit:[];
+  for(const item of auditEvents){
+    try{await store.create(collection,item.id,{...item,recordOrigin:record.testRunId?"TRIAL":"PRODUCTION",testRunId:record.testRunId||null});}
+    catch(error){const existing=await store.get(collection,item.id);if(!existing)throw error;}
+  }
+  return next;
+}
+
 async function listIssuedRegisterRecords(deps,env) {
   const token=await deps.getFirestoreAdminAccessToken(env);
   const project=deps.getFirebaseProjectId(env);
@@ -283,20 +315,25 @@ export function createDocumentLifecycleRouter(deps) {
       const destinationPortal=spec.destinationPortal||spec.portal;const portal=destinationPortal==="Documents Portal"?"DOCUMENTS":destinationPortal==="Procurement Portal"?"PROCUREMENT":"FINANCE";
       const legacyAuthority=type==="PURCHASE_ORDER"?purchaseOrderReleaseAllowed(identity,authoritySession):documentIssueAllowed(identity,authoritySession,type)&&(spec.initiationMode!=="PROCUREMENT_PORTAL_ONLY"||documentDirectIssueAllowed(identity,authoritySession,type));
       const initiatorAuthority=legacyAuthority?{allowed:false}:await canInitiate({portal,docType:type,employeeId:identity.uid,deps:{getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,getFirestoreDocumentsByField:deps.getFirestoreDocumentsByField,firestoreDocumentToPlain:deps.firestoreDocumentToPlain},env});
-      if(!legacyAuthority&&!initiatorAuthority.allowed){
-        return deps.json({ok:false,error:"DOCUMENT_ISSUE_FORBIDDEN: "+profileLabel+" profile "+identity.uid+" has no selected access authority, active issue authority, or ED-issued Initiator grant for "+type+".",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
+      let governanceRequest=null;
+      const suppliedRequestId=clean(data.requestId);
+      if(suppliedRequestId){
+        const governanceStore=createCloudflareGovernanceStore(env);
+        governanceRequest=await governanceStore.get("documentGovernanceRequests",suppliedRequestId);
+        if(!governanceRequest||governanceRequest.requesterUid!==identity.uid||governanceRequest.type!==type)
+          return deps.json({ok:false,error:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED: the approved request must belong to the active requester and match the selected document type.",code:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED"},403,deps.corsHeaders(request));
+        try{assertDocumentIssueAllowed(type,governanceRequest);}
+        catch(error){const code=error.code||"DOCUMENT_REQUEST_APPROVAL_REQUIRED";return deps.json({ok:false,error:code+": "+profileLabel+" profile "+identity.uid+": "+error.message,code},Number(error.status)||409,deps.corsHeaders(request));}
+      }
+      const approvedRequestAuthority=Boolean(governanceRequest&&String(governanceRequest.status||"").toUpperCase()==="APPROVED");
+      if(!legacyAuthority&&!initiatorAuthority.allowed&&!approvedRequestAuthority){
+        return deps.json({ok:false,error:"DOCUMENT_ISSUE_FORBIDDEN: "+profileLabel+" profile "+identity.uid+" has no selected access authority, active issue authority, ED-issued Initiator grant, or matching approved request for "+type+".",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       }
       if(type==="DOCUMENT_REGISTER"||spec.registration===false)return deps.json({ok:false,error:"The Document Register is a read-only register, not an issuable document type.",code:"DOCUMENT_REGISTER_NOT_ISSUABLE"},400,deps.corsHeaders(request));
+      if(type==="CASH_RECEIPT"&&governanceRequest)return deps.json({ok:false,error:"CASH_RECEIPT_DIRECTORATE_REQUIRED: Cash Receipts cannot be issued through a request authorisation handoff.",code:"CASH_RECEIPT_DIRECTORATE_REQUIRED"},403,deps.corsHeaders(request));
       if(type==="CASH_RECEIPT"&&initiatorAuthority.allowed)return deps.json({ok:false,error:"CASH_RECEIPT_DIRECTORATE_REQUIRED: Cash Receipts are direct-issue documents reserved to the Executive Director, Director of Finance and Administration, and Director of Internal Oversight; an Initiator grant cannot issue them.",code:"CASH_RECEIPT_DIRECTORATE_REQUIRED"},403,deps.corsHeaders(request));
-      let governanceRequest=null;
-      if(documentGovernanceRequiredForIssue(env,type,initiatorAuthority)){
-        const requestId=clean(data.requestId);
-        if(!requestId)return deps.json({ok:false,error:"DOCUMENT_REQUEST_APPROVAL_REQUIRED: "+profileLabel+" profile "+identity.uid+" must have an approved Tier 1 or Tier 2 request before issue.",code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},409,deps.corsHeaders(request));
-        const governanceStore=createCloudflareGovernanceStore(env);
-        governanceRequest=await governanceStore.get("documentGovernanceRequests",requestId);
-        if(!governanceRequest||governanceRequest.requesterUid!==identity.uid)return deps.json({ok:false,error:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED: "+profileLabel+" profile "+identity.uid+" may issue only its own approved request.",code:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED"},403,deps.corsHeaders(request));
-        try{assertDocumentIssueAllowed(type,governanceRequest);}catch(error){const code=error.code||"DOCUMENT_REQUEST_APPROVAL_REQUIRED";return deps.json({ok:false,error:code+": "+profileLabel+" profile "+identity.uid+": "+error.message,code},Number(error.status)||409,deps.corsHeaders(request));}
-      }
+      if(documentGovernanceRequiredForIssue(env,type,initiatorAuthority)&&!governanceRequest)
+        return deps.json({ok:false,error:"DOCUMENT_REQUEST_APPROVAL_REQUIRED: "+profileLabel+" profile "+identity.uid+" must have an approved Tier 1 or Tier 2 request before issue.",code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},409,deps.corsHeaders(request));
 
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
       const fixtureDocumentId=clean(data.canaryDocumentId);
@@ -393,18 +430,23 @@ export function createDocumentLifecycleRouter(deps) {
       // verified access-authority session. Apply upload-format/classification
       // controls without manufacturing Finance/Procurement roles for the caller.
       const policy=canUpload(identity,{classification,documentType:"Administrative",archiveCategory:"Administrative Documents",contentType:"application/pdf"});
-      if(!policy.allowed){const code=policy.code||"DOCUMENT_ISSUE_FORBIDDEN";return deps.json({ok:false,error:code+": "+profileLabel+" profile "+identity.uid+": "+policy.reason,code},403,deps.corsHeaders(request));}
+      // A matching, owner-scoped approved request authorises only the PDF
+      // archival step for that exact document; it does not grant general upload
+      // rights or access to other document categories.
+      if(!policy.allowed&&!governanceRequest){const code=policy.code||"DOCUMENT_ISSUE_FORBIDDEN";return deps.json({ok:false,error:code+": "+profileLabel+" profile "+identity.uid+": "+policy.reason,code},403,deps.corsHeaders(request));}
       if(typeof deps.issueIrpaDocument!=="function")return deps.json({ok:false,error:"Atomic IRPA document issuance is not configured."},503,deps.corsHeaders(request));
       fields.currency=currency;
       fields.classification=classification;
       fields.authorizedRoles=documentReadRolesForType(type);
       if(governanceRequest){
-        fields.authorisationStatus="APPROVED";
+        fields.authorisationStatus=governanceRequest.approvalStatus==="NOT_REQUIRED"?"NOT_REQUIRED":"APPROVED";
         fields.authorisationRequestId=governanceRequest.id;
-        fields.authorisingOfficerUid=governanceRequest.assigneeUid;
-        fields.authorisingOfficerName=governanceRequest.assigneeName||governanceRequest.assigneeUid;
-        fields.authorisingOfficerRole=governanceRequest.assigneeRole;
-        fields.authorisedAt=governanceRequest.decidedAt;
+        if(governanceRequest.approvalStatus!=="NOT_REQUIRED"){
+          fields.authorisingOfficerUid=governanceRequest.assigneeUid;
+          fields.authorisingOfficerName=governanceRequest.assigneeName||governanceRequest.assigneeUid;
+          fields.authorisingOfficerRole=governanceRequest.assigneeRole;
+          fields.authorisedAt=governanceRequest.decidedAt;
+        }
       }
       if(words)fields.amountInWords=words;
       const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.destinationPortal||spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null,fixtureDocumentId:fixtureDocumentId||undefined});
@@ -416,7 +458,7 @@ export function createDocumentLifecycleRouter(deps) {
         const event=updated.audit.at(-1);
         if(event)await governanceStore.create("documentGovernanceAudit",event.id,event);
       }
-      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus,issuerAuthorityRole:issued.issuerAuthorityRole||null,issuerSignatureVerified:issued.issuerSignatureVerified===true,issuerSignatureVerificationMethod:issued.issuerSignatureVerificationMethod||null,officialStampRequired:issued.officialStampRequired===true,reconciliationStatus:issued.reconciliationStatus||null,authorisation:governanceRequest?{status:"APPROVED",requestId:governanceRequest.id,authorisingOfficerUid:governanceRequest.assigneeUid,authorisingOfficerName:governanceRequest.assigneeName||governanceRequest.assigneeUid,authorisingOfficerRole:governanceRequest.assigneeRole,authorisedAt:governanceRequest.decidedAt}:null},201,deps.corsHeaders(request));
+      return deps.json({ok:true,documentId:issued.documentId,reference:issued.reference,sequence:issued.sequence,year:issued.sequenceYear,amountInWords:words,registrationNumber:issued.registrationNumber,verificationUrl:new URL("/v/"+issued.verificationToken,url.origin).toString(),verificationToken:issued.verificationToken,status:issued.issuanceStatus,issuerAuthorityRole:issued.issuerAuthorityRole||null,issuerSignatureVerified:issued.issuerSignatureVerified===true,issuerSignatureVerificationMethod:issued.issuerSignatureVerificationMethod||null,officialStampRequired:issued.officialStampRequired===true,reconciliationStatus:issued.reconciliationStatus||null,authorisation:governanceRequest?{status:governanceRequest.approvalStatus==="NOT_REQUIRED"?"NOT_REQUIRED":"APPROVED",requestId:governanceRequest.id,authorisingOfficerUid:governanceRequest.assigneeUid||null,authorisingOfficerName:governanceRequest.assigneeName||null,authorisingOfficerRole:governanceRequest.assigneeRole||null,authorisedAt:governanceRequest.decidedAt||null}:null},201,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/approve-issued"&&method==="POST"){
@@ -467,7 +509,13 @@ export function createDocumentLifecycleRouter(deps) {
       const document=await getPlainDocument(deps,env,claims,documentId);
       if(!document||!IRPA_DOCUMENT_TYPES[clean(document.documentType)])return deps.json({ok:false,error:"Issued IRPA document was not found."},404,deps.corsHeaders(request));
       if(clean(document.ownerUid)!==clean(identity.uid))return deps.json({ok:false,error:"Only the issuing owner may attach the generated PDF."},403,deps.corsHeaders(request));
-      if(document.fileId)return deps.json({ok:false,error:"A PDF is already attached to this issued record."},409,deps.corsHeaders(request));
+      if(document.fileId){
+        if(clean(document.issuanceStatus)==="ISSUED"&&clean(document.authorisationRequestId)&&clean(document.archiveFolderId)&&clean(document.archivePath)&&clean(document.sha256)){
+          const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,documentId},"PDF_ARCHIVED");
+          return deps.json({ok:true,documentId,fileId:document.fileId,sha256:document.sha256,fileName:document.fileName,status:document.status,issuanceStatus:document.issuanceStatus,alreadyAttached:true,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
+        }
+        return deps.json({ok:false,error:"A PDF is already attached to this issued record."},409,deps.corsHeaders(request));
+      }
       if(clean(document.issuanceStatus)!=="PENDING_PDF")return deps.json({ok:false,error:"Only an issued record awaiting its first PDF attachment may be finalized."},409,deps.corsHeaders(request));
       let bytes=bytesFromBase64(data.base64);
       if(bytes.length<8||bytes.length>MAX_BYTES||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")return deps.json({ok:false,error:"A valid PDF file no larger than 10 MB is required."},400,deps.corsHeaders(request));
@@ -493,7 +541,8 @@ export function createDocumentLifecycleRouter(deps) {
       const patch={fileId:uploaded.id,fileName:clean(document.reference)+".pdf",contentType:"application/pdf",fileSize:bytes.length,sha256:hash,archiveFolderId:archive.folderId,archivePath:archive.archivePath,archiveFileWebViewLink:uploaded.webViewLink||null,webViewLink:uploaded.webViewLink||null,fileUrl:"drive://"+uploaded.id,status:"WORKING",issuanceStatus:"ISSUED",pdfAttachedAt:nowIso(),updatedAt:nowIso()};
       if(workbookUpload)Object.assign(patch,{workbookFileId:workbookUpload.id,workbookFileName:clean(document.reference)+".xlsx",workbookContentType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",workbookFileSize:workbookBytes.length,workbookSha256:workbookHash,workbookWebViewLink:workbookUpload.webViewLink||null});
       await commitDocumentAndAudit(deps,env,claims,documentId,patch,"ISSUED_PDF_ATTACHED",{reference:document.reference,sha256:hash,fileId:uploaded.id,workbookFileId:workbookUpload?.id||null,workbookSha256:workbookHash});
-      return deps.json({ok:true,documentId,fileId:uploaded.id,sha256:hash,fileName:patch.fileName,status:"WORKING",issuanceStatus:"ISSUED",workbookFileId:workbookUpload?.id||null,workbookSha256:workbookHash},200,deps.corsHeaders(request));
+      const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,...patch,documentId},"PDF_ARCHIVED");
+      return deps.json({ok:true,documentId,fileId:uploaded.id,sha256:hash,fileName:patch.fileName,status:"WORKING",issuanceStatus:"ISSUED",workbookFileId:workbookUpload?.id||null,workbookSha256:workbookHash,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/cash-receipt-reconciliation-queue"&&method==="POST"){
@@ -749,6 +798,14 @@ export function createDocumentLifecycleRouter(deps) {
       const document=await getPlainDocument(deps,env,claims,documentId);
       if(!document)return deps.json({ok:false,error:"Document registry record was not found."},404,deps.corsHeaders(request));
       if(String(target).toUpperCase()==="SIGNED")return deps.json({ok:false,error:"The SIGNED stage can only be set by canonical Gateway signature completion."},409,deps.corsHeaders(request));
+      if(String(target).toUpperCase()==="FINAL_ARCHIVE"&&clean(document.status)==="FINAL_ARCHIVE"&&clean(document.finalArchiveStatus)==="ARCHIVED"&&clean(document.finalArchiveFileId)){
+        const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,documentId},"FINAL_ARCHIVED");
+        return deps.json({ok:true,documentId,status:"FINAL_ARCHIVE",archivePath:document.archivePath,archiveFolderId:document.archiveFolderId,alreadyArchived:true,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
+      }
+      if(["PENDING_SIGNATURE","POST_SIGNATURE"].includes(String(target).toUpperCase())&&clean(document.status).toUpperCase()===String(target).toUpperCase()){
+        const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,documentId},String(target).toUpperCase());
+        return deps.json({ok:true,documentId,status:document.status,alreadyAtStage:true,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
+      }
       const transition=canTransition(identity,document,target);
       if(!transition.allowed)return deps.json({ok:false,error:transition.reason},403,deps.corsHeaders(request));
       const accessToken=await deps.getDriveAccessToken(env);
@@ -793,7 +850,14 @@ export function createDocumentLifecycleRouter(deps) {
         if(failureAuditStatus==="FAILED")throw new Error("Document transition failed and storage rollback succeeded; failure audit could not be persisted: "+(error?.message||String(error)));
         throw error;
       }
-      return deps.json({ok:true,documentId,status:target,archivePath:archive.archivePath,archiveFolderId:archive.folderId,...patch},200,deps.corsHeaders(request));
+      if(target==="FINAL_ARCHIVE"&&patch.finalArchiveFileId)patch.finalArchiveFileWebViewLink="https://drive.google.com/file/d/"+encodeURIComponent(patch.finalArchiveFileId)+"/view";
+      const transitionedDocument={...document,...patch,documentId};
+      const tracking=target==="FINAL_ARCHIVE"
+        ?await syncDocumentGovernanceArchive(deps,env,claims,identity,transitionedDocument,"FINAL_ARCHIVED")
+        :["PENDING_SIGNATURE","POST_SIGNATURE"].includes(target)
+          ?await syncDocumentGovernanceArchive(deps,env,claims,identity,transitionedDocument,target)
+          :null;
+      return deps.json({ok:true,documentId,status:target,archivePath:archive.archivePath,archiveFolderId:archive.folderId,...patch,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/signature-complete"&&method==="POST"){
@@ -801,6 +865,10 @@ export function createDocumentLifecycleRouter(deps) {
       if(!documentId||!envelopeId)return deps.json({ok:false,error:"Document ID and signature envelope ID are required."},400,deps.corsHeaders(request));
       const document=await getPlainDocument(deps,env,claims,documentId);if(!document)return deps.json({ok:false,error:"Document registry record was not found."},404,deps.corsHeaders(request));
       const access=canRead(identity,document);if(!access.allowed)return deps.json({ok:false,error:access.reason},403,deps.corsHeaders(request));
+      if(document.status==="SIGNED"&&clean(document.signatureEnvelopeId)===envelopeId){
+        const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,documentId},"SIGNED");
+        return deps.json({ok:true,documentId,status:"SIGNED",envelopeId,signedSourceFileId:document.signedSourceFileId||null,signatureAssurance:document.signatureAssurance,alreadyCompleted:true,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
+      }
       if(document.status!=="PENDING_SIGNATURE")return deps.json({ok:false,error:"The document is not awaiting signature."},409,deps.corsHeaders(request));
       const adminToken=await requireFirestoreAdminToken(deps,env);
       const firebaseEnvelopeRaw=await deps.getFirestoreDocument(env,"signatureEnvelopes/"+envelopeId,adminToken);
@@ -835,7 +903,8 @@ export function createDocumentLifecycleRouter(deps) {
       }
       await commitDocumentAndAudit(deps,env,claims,documentId,patch,"SIGNATURE_COMPLETED",{envelopeId,signatureAssurance});
       await deps.updateFirestoreDocument(env,"signatureEnvelopes/"+envelopeId,adminToken,firestoreFields({signatureAssurance}),["signatureAssurance"]);
-      return deps.json({ok:true,documentId,status:"SIGNED",envelopeId,signedSourceFileId:signedFileId||null,signatureAssurance},200,deps.corsHeaders(request));
+      const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,...patch,documentId},"SIGNED");
+      return deps.json({ok:true,documentId,status:"SIGNED",envelopeId,signedSourceFileId:signedFileId||null,signatureAssurance,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/share"&&method==="POST"){

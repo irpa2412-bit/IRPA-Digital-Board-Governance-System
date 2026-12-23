@@ -1,3 +1,4 @@
+import "./esign-context-drive-root-depth.test.mjs";
 import test from "node:test";
 import fs from "node:fs";
 import assert from "node:assert/strict";
@@ -171,11 +172,11 @@ test("legacy single-use token state is rejected by the reusable-link contract", 
 });
 
 
-async function resendContext(signers,{failMail=false}={}){
+async function resendContext(signers,{failMail=false,signingMode="Sequential"}={}){
   const sent=[];
   let record={
     _v:1,id:"ENV-BULK01",createdBy:"owner-uid",status:"Sent",emailSigningModule:"v2",
-    signingMode:"Sequential",title:"Contract document",ownerName:"Owner",
+    signingMode,title:"Contract document",ownerName:"Owner",
     events:await chainEvents([],{type:"envelope.created",at:NOW.toISOString(),actor:"owner-uid"}),
     signers:signers.map((signer,index)=>({
       id:signer.id||"S"+(index+1),email:signer.email||"signer"+index+"@example.org",
@@ -203,13 +204,26 @@ async function resendContext(signers,{failMail=false}={}){
 
 test("bulk resend delivers a separate replacement link for every unsigned signer in all seven required states",async()=>{
   const statuses=["invited","opened","expired","replaced","revoked","send failed","signing interrupted"];
-  const f=await resendContext(statuses.map((status,index)=>({id:"S"+(index+1),email:"same@example.org",emailLinkStatus:status})).concat([{id:"S8",email:"signed@example.org",status:"Signed",emailLinkStatus:"used"}]));
+  const f=await resendContext(statuses.map((status,index)=>({id:"S"+(index+1),email:"same@example.org",emailLinkStatus:status})).concat([{id:"S8",email:"signed@example.org",status:"Signed",emailLinkStatus:"used"}]),{signingMode:"Parallel"});
   const result=await resendAllUnsignedInvitations(f.ctx,{uid:"owner-uid",email:"owner@example.org"},f.record.id);
   assert.equal(result.attempted,7);assert.equal(result.sent,7);assert.equal(result.failed,0);assert.equal(f.sent.length,7);
   assert.equal(new Set(f.sent.map(item=>item.link)).size,7,"same email in different signer positions gets independent links");
   const saved=await f.ctx.meta.get("envelopes",f.record.id);
   for(let index=0;index<7;index++)assert.equal(saved.signers[index].emailLinkStatus,"issued",statuses[index]);
   assert.equal(saved.signers[7].emailLinkStatus,"used");
+});
+
+test("sequential bulk resend cannot bypass the current signing position",async()=>{
+  const statuses=["invited","opened","expired","replaced","revoked","send failed","signing interrupted"];
+  const f=await resendContext(statuses.map((status,index)=>({id:"S"+(index+1),email:"same@example.org",emailLinkStatus:status})));
+  const result=await resendAllUnsignedInvitations(f.ctx,{uid:"owner-uid",email:"owner@example.org"},f.record.id);
+  assert.equal(result.attempted,7);
+  assert.equal(result.sent,1);
+  assert.equal(result.failed,6);
+  assert.equal(f.sent.length,1);
+  const saved=await f.ctx.meta.get("envelopes",f.record.id);
+  assert.equal(saved.signers[0].emailLinkStatus,"issued");
+  for(let index=1;index<7;index++)assert.equal(saved.signers[index].emailLinkStatus,statuses[index]);
 });
 
 test("actual resend is blocked after signer completion",async()=>{

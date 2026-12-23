@@ -20,7 +20,7 @@ export function createAccountBackupRouter({ authenticateFirebaseRequest, getDriv
         const stored = await env.DRIVE_KV.get(BACKUP_FOLDER_KEY, "json");
         let folderId = String(stored?.folderId || "").trim();
         if (!folderId) {
-          const query = "name='" + BACKUP_FOLDER_NAME.replace(/'/g, "\\'") + "' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+          const query = "name='" + BACKUP_FOLDER_NAME.replace(/'/g, "\\'") + "' and mimeType='application/vnd.google-apps.folder' and trashed=false and 'root' in parents";
           const listResponse = await fetch("https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent(query) + "&spaces=drive&pageSize=20&fields=files(id,name,mimeType,owners(emailAddress),trashed)", { headers:{ Authorization:"Bearer " + accessToken } });
           const listed = await listResponse.json().catch(() => ({}));
           if (!listResponse.ok) return json({ ok:false, error:"BACKUP_FOLDER_DISCOVERY_FAILED" }, 502, headers);
