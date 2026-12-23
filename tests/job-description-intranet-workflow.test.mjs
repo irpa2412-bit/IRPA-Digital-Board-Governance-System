@@ -56,7 +56,7 @@ test("Secretariat assignment has no Board resolution, appointment or delegation 
 test("Reserved Board, ED and Administrator roles cannot be assigned",()=>{
  assert.match(portal,/RESERVED_ROLE_IDS/);
  assert.match(portal,/!RESERVED_ROLE_IDS\.has\(role\.id\)/);
- assert.match(portal,/!RESERVED_ROLE_IDS\.has\(release\.roleId\)/);
+ assert.match(portal,/!RESERVED_ROLE_IDS\.has\(item\.roleId\)/);
  assert.match(rules,/jobDescriptionReservedRole\(request\.resource\.data\.get\("roleId"/);
 });
 
