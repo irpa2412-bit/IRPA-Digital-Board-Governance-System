@@ -496,7 +496,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   ]:[])
  ];
 
- if(!moduleEnabled||(!canIssueDocuments&&!canViewRegister&&!portalGovernanceTasks.length))return null;
+ if(!moduleEnabled||(!canIssueDocuments&&!canViewRegister&&!portalGovernanceTasks.length&&!ownerAuthorizationRequests.length))return null;
  if(requestedHashType&&requestedHashType!=="DOCUMENT_REGISTER"&&IRPA_DOCUMENT_TYPES[requestedHashType]&&!availableEntries.some(([key])=>key===requestedHashType)&&!portalGovernanceTasks.some(task=>task.type===requestedHashType))return <section className="panel" role="alert"><h3>Document access not authorised</h3><p>Your current verified IRPA access authority does not permit issuing this document type. The direct link is valid, but access remains governed by the document type policy.</p></section>;
  const registerPanel=canViewRegister?<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">{isBoardSecretary?"BOARD SECRETARY · GOVERNANCE REGISTER":"EXECUTIVE DIRECTOR · ISSUED DOCUMENT CONTROL"}</span>
