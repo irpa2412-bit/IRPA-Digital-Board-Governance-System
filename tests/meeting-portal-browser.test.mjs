@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
+ 
+// The fixture-only probe verifies the query contract; the paired source-contract
+// test verifies that the real attendance helper emits this authenticated route.
+
 
 const url = "http://127.0.0.1:4179/tests/fixtures/meeting-portal-fixture.html";
 const widths = [360, 412, 768, 1280];
@@ -19,6 +23,20 @@ try {
       assert.equal(response?.status(), 200, "isolated fixture must return HTTP 200");
       await page.getByRole("heading", { name: "Meeting Centre" }).waitFor();
       await page.getByText(/TEST ENVIRONMENT — isolated browser fixture/).waitFor();
+      await page.getByRole("button", { name: "TEST: simulate authenticated owner Gateway handoff" }).click();
+      const ownerHandoff = await page.evaluate(() => {
+        const params = new URLSearchParams(window.location.search);
+        return { gatewayToken: params.get("gatewayToken"), emailSignToken: params.get("emailSignToken") };
+      });
+      assert.deepEqual(ownerHandoff, {
+        gatewayToken: "TEST_OWNER_SIGNING_TOKEN",
+        emailSignToken: null
+      }, "authenticated attendance owner handoff must use the Gateway route, not the external guest route");
+      await page.evaluate(() => {
+        const url = new URL(window.location.href);
+        url.searchParams.delete("gatewayToken");
+        window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+      });
       await page.getByRole("button", { name: "Refresh Meeting Register" }).click();
       await page.getByRole("button", { name: "+ Register Meeting" }).click();
 
