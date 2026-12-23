@@ -288,6 +288,18 @@ const requestAuthorisationRouter = createRequestAuthorisationRouter({
   getFirestoreDocumentsByField,
   firestoreDocumentToPlain,
   resolverDeps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},
+  resolveRequestOwnerProfile: async ({request,env,actor}) => {
+    const adminToken=await getFirestoreAdminAccessToken(env);
+    const officeContext=await resolveSignatureOfficeContext(request,env,actor.claims,adminToken);
+    const attribution=resolveDocumentOfficeAttribution({
+      enabled:true,
+      authenticatedUid:actor.uid,
+      selectedAuthority:officeContext.session.authorityRole,
+      authorityVerification:officeContext.verification,
+      officeProfileId:officeContext.officeProfileId
+    });
+    return {...attribution,ownerProfileFolderId:officeContext.ownerProfileFolderId};
+  },
   sendNotification: (env,message) => smtpSend(env,message),
   getIssuedDocument: async (env,documentId) => {
     const token = await getFirestoreAdminAccessToken(env);
