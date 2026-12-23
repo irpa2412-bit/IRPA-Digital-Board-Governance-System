@@ -88,7 +88,7 @@ export async function resumeDailyAttendanceSigning({meeting,date,dispatch}={}){
   throw error;
  }
  await callMeetingService("/api/meeting-attendance/daily/dispatch",{meetingId:meeting.id,date,phase:"SENT",envelopeId:dispatch.envelopeId,documentId:dispatch.documentId,ownerUid:owner.uid,gatewayEnvelopeId:started.gatewayEnvelopeId||null,gatewayInvitationStatus:started.gatewayInvitationStatus||"Sent"});
- if(started.ownerSigningToken)window.location.assign("/?gatewayToken="+encodeURIComponent(started.ownerSigningToken));
+ if(started.ownerSigningToken)window.location.assign("/?emailSignToken="+encodeURIComponent(started.ownerSigningToken));
  return {envelopeId:dispatch.envelopeId,documentId:dispatch.documentId,signerCount:(dispatch.gatewaySignerMap||[]).length,status:started.gatewayInvitationStatus||"Sent"};
 }
 
@@ -150,6 +150,6 @@ export async function dispatchDailyAttendanceSigning({meeting,date,records}={}){
  }catch(error){
   throw new Error("The Signature Portal workflow started and email invitations may have been sent, but the Meeting Portal dispatch record could not be reconciled. Do not press Dispatch again; ask the host administrator to reconcile envelope "+envelope.id+".");
  }
- if(started.ownerSigningToken&&ownerSigningEnabled)window.location.assign("/?gatewayToken="+encodeURIComponent(started.ownerSigningToken));
+ if(started.ownerSigningToken&&ownerSigningEnabled)window.location.assign("/?emailSignToken="+encodeURIComponent(started.ownerSigningToken));
  return {envelopeId:envelope.id,documentId,reference,signerCount:recipients.length,status:started.gatewayInvitationStatus||"Sent"};
 }
