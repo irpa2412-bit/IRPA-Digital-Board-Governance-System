@@ -316,6 +316,7 @@ test("Member and Employee register UID linking rejects duplicate emails unless i
  assert.equal(duplicateInMembers.status,"conflicting");
 });
 
+
 test("Gateway actual-data policy rejects non-trial create/update/delete while closed and permits trial writes", async () => {
   const { evaluateGatewayActualDataWrite } = await import("../drive-gateway/src/gatewayActualDataAccess.mjs");
   const actual = {recordOrigin:"ACTUAL"};
@@ -343,13 +344,13 @@ test("Gateway actual-data policy allows actual and trial writes only with the co
 test("Gateway actual-data diagnostic is owner-authorized GET-only and reports setting existence and fields", async () => {
   const worker = await read("../drive-gateway/src/index.js");
   const route = worker.slice(worker.indexOf("async function actualDataAccessDiagnosticRoute"), worker.indexOf("async function actualDataAccessRoute"));
-  assert.match(worker, /\/api\/system\/actual-data-access\/diagnostic/);
-  assert.match(route, /request\.method !== "GET"/);
-  assert.match(route, /adminProfiles\//);
-  assert.match(route, /exists:Boolean\(setting\)/);
-  assert.match(route, /enabled:fields\.enabled\?\.booleanValue===true/);
-  assert.match(route, /status:fields\.status\?\.stringValue \|\| null/);
-  assert.match(route, /finalTestsAttested:fields\.finalTestsAttested\?\.booleanValue===true/);
-  assert.match(route, /writesPerformed:false/);
+  assert.ok(worker.includes('/api/system/actual-data-access/diagnostic'));
+  assert.ok(route.includes('request.method !== "GET"'));
+  assert.ok(route.includes('adminProfiles/'));
+  assert.ok(route.includes('exists:Boolean(setting)'));
+  assert.ok(route.includes('enabled:fields.enabled?.booleanValue===true'));
+  assert.ok(route.includes('status:fields.status?.stringValue || null'));
+  assert.ok(route.includes('finalTestsAttested:fields.finalTestsAttested?.booleanValue===true'));
+  assert.ok(route.includes('writesPerformed:false'));
   assert.doesNotMatch(route, /method:\s*["'](POST|PATCH|DELETE)["']/);
 });
