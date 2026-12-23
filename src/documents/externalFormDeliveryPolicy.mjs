@@ -1,6 +1,6 @@
 export const EXTERNAL_TYPES_BY_CATEGORY = Object.freeze({
   Governance: Object.freeze(["CONTRACT", "MOU", "AGREEMENT", "DECLARATION", "CONSULTANT_DECLARATION", "PARTNER_DECLARATION"]),
-  Administrative: Object.freeze(["MOU", "AGREEMENT", "DECLARATION", "CONSULTANT_DECLARATION", "PARTNER_DECLARATION"]),
+  Administrative: Object.freeze(["CONTRACT", "MOU", "AGREEMENT", "DECLARATION", "CONSULTANT_DECLARATION", "PARTNER_DECLARATION"]),
   Procurement: Object.freeze(["SUPPLIER_ACKNOWLEDGEMENT"]),
   Finance: Object.freeze(["DONOR_ACKNOWLEDGEMENT"])
 });
