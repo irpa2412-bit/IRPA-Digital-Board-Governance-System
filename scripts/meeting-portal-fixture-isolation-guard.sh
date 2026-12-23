@@ -386,21 +386,6 @@ const testOnlySignatureNavigation = changed.includes("tests/meeting-portal-brows
   changed.includes("tests/fixtures/meeting-portal-fixture.jsx");
 const testOnlyRegisterScope = changed.includes("src/firebase/data.js") &&
   changed.includes("tests/meeting-category-policy.test.mjs");
-const meetingDailyAttendanceOwnerGatewayHandoff =
-  changed.includes("src/firebase/meetingAttendanceSigning.js") &&
-  changed.includes("tests/meeting-daily-attendance-email-signing.test.mjs") &&
-  changed.includes("docs/portal-protection/windows/meeting-portal.json") &&
-  changed.includes("docs/portal-protection/records/meeting-portal.json") &&
-  changed.includes("scripts/meeting-portal-fixture-isolation-guard.sh") &&
-  changed.includes("tests/meeting-isolation-guard.test.mjs") &&
-  changed.every(path => [
-    "src/firebase/meetingAttendanceSigning.js",
-    "tests/meeting-daily-attendance-email-signing.test.mjs",
-    "docs/portal-protection/windows/meeting-portal.json",
-    "docs/portal-protection/records/meeting-portal.json",
-    "scripts/meeting-portal-fixture-isolation-guard.sh",
-    "tests/meeting-isolation-guard.test.mjs"
-  ].includes(path));
 // Shared-email signer identity repair is a narrowly scoped Signature Portal/Gateway
 // integration. Keep the browser fixture guard active and require its paired source/tests.
 const signatureEmailLinkIdentityPaths = new Set([
@@ -794,7 +779,7 @@ if (!isMainPush && eventName !== "workflow_dispatch" &&
     !changed.includes("src/pages/Meetings.jsx") &&
     !changed.includes("src/pages/OperationalGatewaysParticipants.jsx") &&
     !testOnlySignatureNavigation && !testOnlyRegisterScope && !invitationRemovalIntegration && !invitationMailResendIntegration &&
-    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !meetingDailyAttendanceOwnerGatewayHandoff && !contrastStandardRepair && !sharedArchiveInboxIntegration && !initiatorGrantPortalIntegration && !financeApprovalPathwayIntegration) {
+    !signatureGatewayIntegration && !signaturePathwayContractRepair && !actualDataGateIntegration && !controlledDocumentTrialUploadFix && !signatureSignerPickerRepair && !signatureSignerListVisibilityRepair && !signaturePdfPaletteRepair && !signaturePaletteDirectAssignmentRepair && !signaturePdfUrlHandoffRepair && !signatureDocumentPaletteAssignmentRepair && !signaturePaletteLifecycleSourceRepair && !signaturePdfArchivePaletteRepair && !signatureEmailLinkIdentityRepair && !guardOnlyWorkflowRepair && !communicationMediaOnly && !readabilityOnlyChange && !grantAssistantPersistence && !meetingTrialDeletionGuard && !crossPortalRelationshipSupportIntegration && !sharedShellAuthorityGateRepair && !parallelWindowRecordAmendment && !signatureEmailLinkSessionRepair && !emailSigningRebuildIntegration && !contrastStandardRepair && !sharedArchiveInboxIntegration && !initiatorGrantPortalIntegration && !financeApprovalPathwayIntegration) {
   throw new Error("Meeting/participant source change or an explicitly paired isolated regression/guard test is missing.");
 }
 console.log(JSON.stringify({ result: "PASS", changedFiles: changed, unrelatedPortalSourceChanges: 0 }));
