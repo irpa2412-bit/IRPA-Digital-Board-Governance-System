@@ -125,7 +125,8 @@ export function createRequestAuthorisationRouter(deps = {}) {
         let selected = null;
         if (tier !== 3) {
           if (isEd(actor.authorityRole)) {
-            selected = resolveSecondMostSeniorDirector(selectedCandidates, actor.uid);
+            const resolved = resolveSecondMostSeniorDirector(selectedCandidates, actor.uid);
+            selected = resolved ? { ...resolved, resolverRuleVersion: resolved.ruleVersion || "IRPA-EMPLOYEE-APPROVER-V1" } : null;
             if (!selected) fail(409, "ED_REQUEST_NO_ELIGIBLE_DIRECTOR", "No active eligible director is available to authorise this Executive Director request.");
           } else {
             selected = validateSelectedAuthoriser({
