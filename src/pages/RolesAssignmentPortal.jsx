@@ -53,6 +53,7 @@ export default function RolesAssignmentPortal({selectedAuthority,isAdmin=false,u
  const assignableReleases=releases.filter(item=>item.status==="RELEASED_TO_ADMINISTRATOR"&&!RESERVED_ROLE_IDS.has(item.roleId));
  const activeMine=assignments.filter(item=>activeOn(item));
 
+ // @role-capability job-description-amendment
  async function releaseRole(role){
   if(!isExecutiveDirector||!uid)return;
   setBusy(true);setError("");setMessage("");
