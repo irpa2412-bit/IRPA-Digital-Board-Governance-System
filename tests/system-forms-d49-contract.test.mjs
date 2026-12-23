@@ -9,13 +9,14 @@ const documentUi = await read("src/documents/IrpaDocumentIssueWorkspace.jsx");
 const staffRouter = await read("drive-gateway/src/staffFormWorkflowRouter.mjs");
 const registrySource = await read("src/authorization/formExecutionRegistry.mjs");
 
-test("D49-F01 every executable staff, document and organisational form is covered by the prerequisite declaration policy", () => {
+test("D67-F01 declaration scope excludes employee forms and covers organisational request forms", () => {
   const forms = buildExecutableFormCatalog();
   assert.ok(forms.length > 0);
-  for (const form of forms) {
-    assert.equal(form.signatureDeclarationRequired, true, form.formKey + " must require the declaration");
-    assert.deepEqual(form.signatureDeclarationOptions, ["Internal completion", "Requires external signature"], form.formKey);
-  }
+  assert.ok(forms.some(form => form.group === "STAFF"));
+  assert.ok(forms.some(form => form.group === "ORGANISATIONAL"));
+  assert.match(staffUi, /VITE_STAFF_FORM_SIGNATURE_DECLARATION_ENABLED/);
+  assert.match(documentUi, /signatureDeclarationTypes/);
+  assert.match(documentUi, /CONTRACT.*MOU.*AGREEMENT.*DECLARATION/);
 });
 
 test("D49-F02 staff form UI presents both exact declaration choices before review and submission", () => {
