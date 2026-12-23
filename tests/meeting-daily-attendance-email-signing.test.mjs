@@ -81,6 +81,20 @@ test("dispatch button creates the existing Signature Portal email-link envelope 
  assert.match(room,/Dispatch Signing Requests/);
 });
 
+
+test("daily attendance owner tokens enter the authenticated Gateway signing route in both resume and dispatch paths",()=>{
+ const resumeStart=helper.indexOf("export async function resumeDailyAttendanceSigning(");
+ const dispatchStart=helper.indexOf("export async function dispatchDailyAttendanceSigning(");
+ assert.ok(resumeStart>=0&&dispatchStart>resumeStart,"both owner-first attendance signing paths must remain present");
+ const resume=helper.slice(resumeStart,dispatchStart);
+ const dispatch=helper.slice(dispatchStart);
+ const gatewayOwnerRedirect='window.location.assign("/?gatewayToken="+encodeURIComponent(started.ownerSigningToken))';
+ assert.ok(resume.includes(gatewayOwnerRedirect),"resumed attendance signing must enter GatewaySigningPortal");
+ assert.ok(dispatch.includes(gatewayOwnerRedirect),"initial attendance dispatch must enter GatewaySigningPortal");
+ assert.doesNotMatch(resume,/emailSignToken/,"authenticated owner token must not enter the external guest route");
+ assert.doesNotMatch(dispatch,/emailSignToken/,"authenticated owner token must not enter the external guest route");
+});
+
 test("daily Board quorum uses signed Signature Portal envelope recipients rather than a local signature pad",()=>{
  assert.match(service,/meetingDailyAttendance/);
  assert.match(service,/meetingAttendanceDispatches/);
