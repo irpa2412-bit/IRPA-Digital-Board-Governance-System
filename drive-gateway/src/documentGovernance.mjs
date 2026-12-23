@@ -40,6 +40,7 @@ function assertActor(actor){
 export function documentRequestProgress(record={}){
   const status=String(record.status||"REQUESTED").toUpperCase();
   const archiveStatus=String(record.archiveStatus||"").toUpperCase();
+  const lifecycleStage=String(record.documentLifecycleStage||"WORKING").toUpperCase();
   const ownerUid=uid(record.ownerUid||record.requesterUid);
   let progressStage="REQUEST_SUBMITTED",progressLabel="Request dispatched",pendingWithUid="",pendingWithLabel="Awaiting assignment to an authorised officer",pendingWithRole="";
   if(status==="ASSIGNED"){
@@ -56,13 +57,28 @@ export function documentRequestProgress(record={}){
   }else if(status==="ISSUED"&&archiveStatus!=="PDF_ARCHIVED"&&archiveStatus!=="FINAL_ARCHIVED"){
     progressStage="PDF_ARCHIVE_PENDING";
     pendingWithUid=ownerUid;
-    pendingWithLabel="Document owner — complete the PDF archive step";
+    pendingWithLabel="Document owner — complete the issued PDF archive step";
     progressLabel="Document issued — PDF archive pending";
-  }else if(status==="ISSUED"&&archiveStatus==="PDF_ARCHIVED"){
-    progressStage="DOCUMENT_ARCHIVED";
+  }else if(status==="ISSUED"&&archiveStatus==="PDF_ARCHIVED"&&lifecycleStage==="WORKING"){
+    progressStage="READY_FOR_SIGNATURE";
     pendingWithUid=ownerUid;
-    pendingWithLabel="Document workflow — signing/post-signature completion and final archive";
-    progressLabel="Issued PDF stored in its dedicated document archive";
+    pendingWithLabel="Document owner — send the archived document to signature";
+    progressLabel="Issued PDF archived — ready for signature";
+  }else if(status==="ISSUED"&&archiveStatus==="PDF_ARCHIVED"&&lifecycleStage==="PENDING_SIGNATURE"){
+    progressStage="AWAITING_SIGNATURES";
+    pendingWithLabel=String(record.pendingSignerLabel||"Assigned signer(s) — signature pending");
+    pendingWithUid=uid(record.pendingSignerUid);
+    progressLabel="Awaiting assigned signer(s)";
+  }else if(status==="ISSUED"&&archiveStatus==="PDF_ARCHIVED"&&lifecycleStage==="SIGNED"){
+    progressStage="POST_SIGNATURE_PENDING";
+    pendingWithUid=ownerUid;
+    pendingWithLabel="Document owner — move the signed document to post-signature work";
+    progressLabel="Signature completed — awaiting post-signature work";
+  }else if(status==="ISSUED"&&archiveStatus==="PDF_ARCHIVED"&&lifecycleStage==="POST_SIGNATURE"){
+    progressStage="FINAL_ARCHIVE_PENDING";
+    pendingWithUid=ownerUid;
+    pendingWithLabel="Document owner — move the completed document to 05-Final Archive";
+    progressLabel="Post-signature work complete — awaiting final archive";
   }else if(status==="COMPLETED"||archiveStatus==="FINAL_ARCHIVED"){
     progressStage="FINAL_ARCHIVED";
     pendingWithLabel="No pending action";
@@ -180,8 +196,22 @@ export function markDocumentRequestPdfArchived(record,{actor,document,clock=Date
     throw Object.assign(new Error("The issued document must belong to this authorization request's owner profile."),{status:403,code:"DOCUMENT_REQUEST_OWNER_MISMATCH"});
   if(uid(record.documentId)!==uid(document?.documentId)||document?.issuanceStatus!=="ISSUED"||!uid(document?.fileId)||!uid(document?.archiveFolderId)||!uid(document?.archivePath)||!uid(document?.sha256))
     throw Object.assign(new Error("A registered, integrity-checked issued PDF in its dedicated document archive is required."),{status:409,code:"DOCUMENT_REQUEST_ARCHIVE_NOT_VERIFIED"});
-  const next={...record,ownerUid,archiveStatus:"PDF_ARCHIVED",archiveFileId:uid(document.fileId),archiveFileName:uid(document.fileName),archiveFolderId:uid(document.archiveFolderId),archivePath:uid(document.archivePath),archiveFileWebViewLink:uid(document.archiveFileWebViewLink||document.webViewLink)||null,archiveSha256:uid(document.sha256),pdfArchivedAt:document.pdfAttachedAt||stamp(clock)};
+  const next={...record,ownerUid,archiveStatus:"PDF_ARCHIVED",documentLifecycleStage:uid(document.status)||"WORKING",archiveFileId:uid(document.fileId),archiveFileName:uid(document.fileName),archiveFolderId:uid(document.archiveFolderId),archivePath:uid(document.archivePath),archiveFileWebViewLink:uid(document.archiveFileWebViewLink||document.webViewLink)||null,archiveSha256:uid(document.sha256),pdfArchivedAt:document.pdfAttachedAt||stamp(clock)};
   return append(next,actor,"PDF_ARCHIVED",{documentId:document.documentId,reference:document.reference,archiveFolderId:next.archiveFolderId,archivePath:next.archivePath,fileId:next.archiveFileId,sha256:next.archiveSha256},clock);
+}
+export function markDocumentRequestLifecycleProgress(record,{actor,document,clock=Date.now}={}){
+  assertActor(actor);
+  const ownerUid=uid(record?.ownerUid||record?.requesterUid);
+  if(!record||record.status!=="ISSUED"||record.archiveStatus!=="PDF_ARCHIVED"||!ownerUid||ownerUid!==uid(document?.ownerUid)||uid(record.documentId)!==uid(document?.documentId))
+    throw Object.assign(new Error("Only the owner-linked issued document already stored in its dedicated archive can advance its lifecycle tracker."),{status:409,code:"DOCUMENT_REQUEST_ARCHIVE_NOT_VERIFIED"});
+  const stage=uid(document.status).toUpperCase();
+  if(!["PENDING_SIGNATURE","SIGNED","POST_SIGNATURE"].includes(stage))
+    throw Object.assign(new Error("The document lifecycle stage is not a trackable post-issue stage."),{status:409,code:"DOCUMENT_LIFECYCLE_STAGE_INVALID"});
+  if(uid(record.documentLifecycleStage).toUpperCase()===stage)return record;
+  const pendingSignerUid=uid(document.pendingSignerUid||document.currentSignerUid);
+  const pendingSignerLabel=uid(document.pendingSignerLabel||document.currentSignerName||document.currentSignerEmail||"Assigned signer(s) — signature pending");
+  const next={...record,documentLifecycleStage:stage,pendingSignerUid,pendingSignerLabel,signatureEnvelopeId:uid(document.signatureEnvelopeId)||record.signatureEnvelopeId||null,lifecycleStageUpdatedAt:stamp(clock)};
+  return append(next,actor,"DOCUMENT_STAGE_UPDATED",{documentId:document.documentId,stage,signatureEnvelopeId:next.signatureEnvelopeId,pendingSignerUid:next.pendingSignerUid||null,pendingSignerLabel:next.pendingSignerLabel},clock);
 }
 export function markDocumentRequestFinalArchived(record,{actor,document,clock=Date.now}={}){
   assertActor(actor);
