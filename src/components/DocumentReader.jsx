@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState}from"react";
-import{downloadDriveBytes}from"../firebase/signatureStorage";
+import{downloadDriveBytes}from"../firebase/signatureStorage";import{downloadLifecycleDocument}from"../firebase/documentLifecycle";
 import{auth}from"../firebase/config";
 import{resolveExpectedIntegrity,hasIntegrityMismatch,sha256Hex}from"../utils/documentIntegrity.mjs";
 import*as pdfjsLib from"pdfjs-dist";
@@ -31,11 +31,31 @@ function PdfReader({bytes,onOpenOriginal}){
  if(!pdf)return <div>Loading PDF…</div>;
  return <div><div style={{display:"flex",gap:8,alignItems:"center",marginBottom:8}}><button type="button" disabled={page<=1} onClick={()=>setPage(value=>value-1)}>Previous</button><span>Page {page} of {pdf.numPages}</span><button type="button" disabled={page>=pdf.numPages} onClick={()=>setPage(value=>value+1)}>Next</button></div><div style={{position:"relative",overflow:"auto",background:"var(--surface)",padding:16,textAlign:"center"}}><canvas ref={ref} style={{display:"block",maxWidth:"100%",height:"auto",margin:"0 auto",background:"#fff"}}/>{pageError&&<div role="alert" style={{position:"absolute",inset:16,zIndex:5,display:"flex",flexDirection:"column",justifyContent:"center",alignItems:"center",gap:10,padding:16,background:"rgba(255,255,255,.97)",color:"#7f1d1d",border:"2px solid #dc2626",overflowWrap:"anywhere"}}><strong>Page {page} could not be displayed: {pageError.name}: {pageError.message}</strong><div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button type="button" onClick={()=>setRetry(value=>value+1)}>Retry</button><button type="button" onClick={onOpenOriginal}>Open original file</button></div></div>}</div></div>;
 }
-export default function DocumentReader({document:doc,onClose}){
+export default function DocumentReader({document:doc,onClose,lifecycleDocument=false}){
  const[bytes,setBytes]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(true),[isAdmin,setIsAdmin]=useState(false),[integrity,setIntegrity]=useState(null);const host=useRef(null);
  useEffect(()=>{let alive=true;(async()=>{try{const token=await auth.currentUser?.getIdTokenResult();if(alive)setIsAdmin(auth.currentUser?.email?.toLowerCase()==="irpa2412@gmail.com"||token?.claims?.admin===true);}catch{if(alive)setIsAdmin(auth.currentUser?.email?.toLowerCase()==="irpa2412@gmail.com");}})();return()=>{alive=false}},[]);
  const name=doc?.fileName||doc?.title||"IRPA document";const type=mime(name,doc?.contentType);const e=ext(name);
- useEffect(()=>{let alive=true;(async()=>{try{if(!doc?.fileId)throw new Error("This document has no readable Google Drive file reference.");const b=await downloadDriveBytes(doc.fileId,doc.id||null);const actualHash=await sha256Hex(b);const expected=resolveExpectedIntegrity({},doc);const storedHash=expected.hash||"";const storedSize=expected.size;if(alive){setIntegrity({actualHash,actualSize:b.byteLength,storedHash,storedSize,legacy:!storedHash&&storedSize===null});setBytes(b);}if(hasIntegrityMismatch({expectedHash:storedHash||null,expectedSize:storedSize,actualHash,actualSize:b.byteLength}))throw new Error("DOCUMENT INTEGRITY ERROR: the downloaded file does not match the stored record (byte length or SHA-256 mismatch). The file has been blocked.");}catch(x){if(alive)setError(x.message||"Unable to retrieve document.");}finally{if(alive)setBusy(false)}})();return()=>{alive=false}},[doc]);
+ useEffect(()=>{
+  let alive=true;
+  setBytes(null);setError("");setBusy(true);setIntegrity(null);
+  (async()=>{
+   try{
+    if(!doc?.fileId)throw new Error("This document has no readable Google Drive file reference.");
+    const documentId=doc?.documentId||doc?.id||null;
+    const result=lifecycleDocument?await downloadLifecycleDocument(documentId,doc.fileId):null;
+    const b=lifecycleDocument?result?.bytes:await downloadDriveBytes(doc.fileId,documentId);
+    if(!b?.byteLength)throw new Error("The archive returned an empty document.");
+    const actualHash=await sha256Hex(b);
+    const expected=resolveExpectedIntegrity({},doc);
+    const storedHash=expected.hash||"";
+    const storedSize=expected.size;
+    if(hasIntegrityMismatch({expectedHash:storedHash||null,expectedSize:storedSize,actualHash,actualSize:b.byteLength}))throw new Error("DOCUMENT INTEGRITY ERROR: the downloaded file does not match the stored record (byte length or SHA-256 mismatch). The file has been blocked.");
+    if(alive){setIntegrity({actualHash,actualSize:b.byteLength,storedHash,storedSize,legacy:!storedHash&&storedSize===null});setBytes(b);}
+   }catch(x){if(alive){setBytes(null);setError(x.message||"Unable to retrieve document.");}}
+   finally{if(alive)setBusy(false);}
+  })();
+  return()=>{alive=false};
+ },[doc?.documentId,doc?.id,doc?.fileId,doc?.sha256,doc?.size,doc?.contentType,lifecycleDocument,name]);
  useEffect(()=>{if(!bytes||e!=="pptx"||!host.current)return;let viewer;try{viewer=new PPTXViewer(host.current);viewer.load(new Blob([bytes],{type}));}catch(x){setError(x.message||"PowerPoint reader could not open this file.");}return()=>{try{viewer?.destroy?.()}catch{}}},[bytes,e,type]);
  function save(){if(bytes)downloadBlob(bytes,type,name)}
  let body=null;
