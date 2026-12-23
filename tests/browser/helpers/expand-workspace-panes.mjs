@@ -16,6 +16,9 @@ const SKIP_SELECTOR = [
  * without an enhanced pane identity is a hard failure, never a silent pass.
  */
 export async function expandAllWorkspacePanes(page) {
+  const activeWorkspace = page.locator("[data-active-portal-content]:visible").first();
+  await expect(activeWorkspace, "the selected portal workspace must be visible before pane traversal").toBeVisible({ timeout: 10000 });
+
   let expanded = 0;
   let idlePasses = 0;
 

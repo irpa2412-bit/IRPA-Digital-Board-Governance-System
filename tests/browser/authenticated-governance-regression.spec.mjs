@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 import { mockLoginContext } from "./helpers/mock-access-authority-session.mjs";
 import { expandAllWorkspacePanes } from "./helpers/expand-workspace-panes.mjs";
 
@@ -336,38 +337,39 @@ for (const viewport of [
 
 // Every route rendered by the application shell is inspected at three viewport sizes.
 // This is a read-only UI regression: the fixture blocks external traffic and creates no records.
-const APP_PORTALS = [
-  "Dashboard",
-  "IT Operations",
-  "Board Members Registration",
-  "Invitations",
-  "Members & Personnel",
-  "Meetings",
-  "Meeting Room",
-  "Participants",
-  "Resolutions",
-  "Voting",
-  "Authorization & Approvals",
-  "Documents",
-  "Signature Platform",
-  "Induction and Orientation",
-  "Induction Applications",
-  "Downloads",
-  "Finance Portfolio",
-  "Procurement",
-  "External Auditor Portal",
-  "Auditors & Special Invitees",
-  "Settings",
-  "Add Administrator",
-  "Employee Payments",
-  "Actions",
-  "Decisions",
-  "Reports",
-  "Risk Register",
-  "Audit Trail",
-  "Grant Intelligence & Funding Opportunities",
-  "Research, Statistics and Knowledge"
-];
+function readRegisteredPortalModules() {
+  const appSource = readFileSync(new URL("../../src/App.jsx", import.meta.url), "utf8");
+  const navStart = appSource.indexOf("const NAV={");
+  const navEnd = appSource.indexOf("};const PORTAL_CHILDREN=", navStart);
+  const groupsStart = appSource.indexOf("const PORTAL_ROLLER_GROUPS=");
+  const groupsEnd = appSource.indexOf(";\nfunction sortNavigationItems", groupsStart);
+  if (navStart < 0 || navEnd <= navStart || groupsStart < 0 || groupsEnd <= groupsStart) {
+    throw new Error("The application portal registry could not be resolved for browser coverage.");
+  }
+
+  // NAV is a literal object whose values are the app's top-level modules. The
+  // portal roller registry supplies nested routes used by the same module model.
+  const navModules = [...appSource.slice(navStart, navEnd).matchAll(/"([^"\\]+)"/g)]
+    .map(match => match[1]);
+  const groupsSource = appSource.slice(
+    groupsStart + "const PORTAL_ROLLER_GROUPS=".length,
+    groupsEnd
+  );
+  const groups = JSON.parse(groupsSource);
+  if (!Array.isArray(groups) || groups.some(group =>
+    !Array.isArray(group) || typeof group[0] !== "string" || !Array.isArray(group[1])
+  )) {
+    throw new Error("The application portal roller registry has an unsupported shape.");
+  }
+  const nestedModules = groups.flatMap(([parent, children]) => [parent, ...children]);
+  const modules = [...new Set([...navModules, ...nestedModules])].filter(Boolean);
+  if (!modules.includes("Dashboard") || modules.length < 20) {
+    throw new Error("The application portal registry returned an incomplete route set.");
+  }
+  return modules;
+}
+
+const APP_PORTALS = readRegisteredPortalModules();
 
 async function assertSharedReadability(page, module, width) {
   const title = page.locator(".topbar h2");
@@ -408,37 +410,90 @@ async function assertSharedReadability(page, module, width) {
     const visible = candidates.filter(el => {
       const rect = el.getBoundingClientRect();
       const style = getComputedStyle(el);
-      return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden" && (el.textContent || "").trim();
-    }).slice(0, 12);
+      return rect.width > 0 && rect.height > 0
+        && style.display !== "none" && style.visibility !== "hidden"
+        && Number(style.opacity || 1) > 0
+        && (el.textContent || "").trim();
+    });
+
+    const parseColor = value => {
+      const match = String(value || "").match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+      if (!match) return null;
+      return {
+        r: Number(match[1]),
+        g: Number(match[2]),
+        b: Number(match[3]),
+        a: match[4] === undefined ? 1 : Number(match[4])
+      };
+    };
+    const composite = (foreground, background) => {
+      const alpha = foreground.a + background.a * (1 - foreground.a);
+      if (alpha <= 0) return { r: 0, g: 0, b: 0, a: 0 };
+      return {
+        r: (foreground.r * foreground.a + background.r * background.a * (1 - foreground.a)) / alpha,
+        g: (foreground.g * foreground.a + background.g * background.a * (1 - foreground.a)) / alpha,
+        b: (foreground.b * foreground.a + background.b * background.a * (1 - foreground.a)) / alpha,
+        a: alpha
+      };
+    };
     const luminance = color => {
-      const m = color.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
-      if (!m) return null;
-      const channels = m.slice(1, 4).map(v => Number(v) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+      const channels = [color.r, color.g, color.b].map(value => value / 255)
+        .map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
       return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
     };
-    return visible.map(el => {
-      const fg = getComputedStyle(el).color;
-      let node = el, backgrounds = [];
+    const contrast = (foreground, background) => {
+      const a = luminance(foreground), b = luminance(background);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    };
+    const renderedBackgrounds = element => {
+      const layers = [];
+      let node = element;
       while (node && node !== document.documentElement) {
         const style = getComputedStyle(node);
+        const backgroundColor = parseColor(style.backgroundColor);
         const image = style.backgroundImage || "none";
-        if (image !== "none" && image.includes("gradient")) {
-          const stops = [...image.matchAll(/rgba?\(\s*\d+,\s*\d+,\s*\d+(?:\s*,\s*[\d.]+)?\s*\)/g)].map(match => match[0]);
-          if (stops.length) { backgrounds = stops; break; }
-        }
-        const candidate = style.backgroundColor;
-        if (candidate && !candidate.includes("rgba(0, 0, 0, 0)") && candidate !== "transparent") {
-          backgrounds = [candidate];
-          break;
+        const gradientStops = image.includes("gradient")
+          ? [...image.matchAll(/rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+(?:\s*,\s*[\d.]+)?\s*\)/gi)]
+              .map(match => parseColor(match[0])).filter(Boolean)
+          : [];
+        if ((backgroundColor && backgroundColor.a > 0) || gradientStops.length) {
+          layers.push({ backgroundColor, gradientStops });
         }
         node = node.parentElement;
       }
-      const a = luminance(fg);
-      const backgroundLuminances = backgrounds.map(luminance).filter(value => value !== null);
-      const ratios = a === null ? [] : backgroundLuminances.map(b => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+
+      // Paint the outer backdrop first, then each nearer element's background color
+      // and image. Opaque controls override ancestor gradients; translucent layers
+      // are composited instead of being treated as fully opaque colors.
+      let backgrounds = [{ r: 255, g: 255, b: 255, a: 1 }];
+      for (const layer of layers.reverse()) {
+        if (layer.backgroundColor && layer.backgroundColor.a > 0) {
+          backgrounds = backgrounds.map(background => composite(layer.backgroundColor, background));
+        }
+        if (layer.gradientStops.length) {
+          backgrounds = backgrounds.flatMap(background =>
+            layer.gradientStops.map(stop => composite(stop, background))
+          );
+        }
+      }
+      return backgrounds.filter(background => background.a > 0);
+    };
+    const rgbLabel = color => "rgb(" + [color.r, color.g, color.b].map(Math.round).join(", ") + ")";
+
+    return visible.map(el => {
+      const foreground = parseColor(getComputedStyle(el).color);
+      const backgrounds = renderedBackgrounds(el);
+      const ratios = foreground && backgrounds.length
+        ? backgrounds.map(background => contrast(composite(foreground, background), background))
+        : [];
       const ratio = ratios.length ? Math.min(...ratios) : null;
-      const bg = backgrounds.join(" / ") || "unknown background";
-      return { tag: el.tagName, text: (el.textContent || "").trim().slice(0, 50), fg, bg, ratio };
+      return {
+        tag: el.tagName,
+        text: (el.textContent || "").trim().slice(0, 50),
+        fg: foreground ? rgbLabel(foreground) : "unknown",
+        bg: backgrounds.map(rgbLabel).join(" / ") || "unknown background",
+        ratio
+      };
     });
   });
   expect(samples.length, `portal should render visible text for readability checks in ${module}`).toBeGreaterThan(0);
