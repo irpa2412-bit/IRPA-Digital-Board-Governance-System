@@ -1,0 +1,139 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequestAuthorisationRouter } from "../src/requestAuthorisationRouter.mjs";
+
+function fixture({ authorityRole = "Programme Officer" } = {}) {
+  const records = new Map();
+  const audits = new Map();
+  const store = {
+    async get(collection, id) { return (collection === "requestAuthorisationRequests" ? records : audits).get(id) || null; },
+    async create(collection, id, value) {
+      const target = collection === "requestAuthorisationRequests" ? records : audits;
+      if (target.has(id)) throw Object.assign(new Error("exists"), { status: 409 });
+      target.set(id, { ...value, _v: 1 });
+      return value;
+    },
+    async update(collection, id, patch, options = {}) {
+      const target = collection === "requestAuthorisationRequests" ? records : audits;
+      const current = target.get(id);
+      if (!current || (options.ifVersion && current._v !== options.ifVersion)) throw Object.assign(new Error("conflict"), { status: 409 });
+      target.set(id, { ...current, ...patch, _v: current._v + 1 });
+      return { ok: true };
+    },
+    async list(collection) { return [...(collection === "requestAuthorisationRequests" ? records : audits).values()]; }
+  };
+  const candidates = [
+    { uid: "dio-1", appointmentTitle: "Director Internal Oversight", authorityRole: "Director Internal Oversight", seniorityRank: 2, email: "dio@example.invalid", active: true },
+    { uid: "dir-2", appointmentTitle: "Director Operations", authorityRole: "Director Operations", seniorityRank: 3, email: "dir@example.invalid", active: true }
+  ];
+  const deps = {
+    createStore: () => store,
+    authenticateFirebaseRequest: async () => ({ user_id: authorityRole === "Executive Director" ? "ed-1" : "requester-1", email: "requester@example.invalid" }),
+    readAccessAuthoritySession: async () => ({ authorityRole }),
+    verifyAuthority: async () => ({ verified: true }),
+    resolveApprovers: async ({ requesterId }) => candidates.filter(item => item.uid !== requesterId),
+    assertApproverEligible: async ({ approverId, requesterId }) => {
+      const item = candidates.find(candidate => candidate.uid === approverId && candidate.uid !== requesterId);
+      if (!item) throw Object.assign(new Error("ineligible"), { status: 403, code: "APPROVER_NOT_ELIGIBLE" });
+      return item;
+    },
+    sendNotification: async () => true,
+    clock: () => Date.parse("2026-12-23T08:00:00.000Z")
+  };
+  return { route: createRequestAuthorisationRouter(deps), store, records, audits };
+}
+const call = (route, path, method = "GET", body = {}) => route(new Request("https://gateway" + path, {
+  method,
+  headers: { "content-type": "application/json", "x-irpa-access-session": "test-session" },
+  ...(method === "GET" ? {} : { body: JSON.stringify(body) })
+}), {});
+
+test("request creation persists a tracking record and append-only request audit", async () => {
+  const f = fixture();
+  const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Finance", requestType: "Funding request", title: "Request approval", tier: 2,
+    authorisingOfficerUid: "dio-1", details: { purpose: "Field work" }
+  });
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.request.status, "PENDING_AUTHORISATION");
+  assert.equal(body.request.assigneeUid, "dio-1");
+  assert.equal(f.records.size, 1);
+  assert.equal(f.audits.size, 1);
+  assert.equal(body.request.audit[0].action, "REQUESTED");
+});
+
+test("requester and assigned-authoriser lists are independently scoped", async () => {
+  const f = fixture();
+  const create = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Governance", requestType: "Board paper", title: "Review request", tier: 2,
+    authorisingOfficerUid: "dio-1"
+  });
+  const id = (await create.json()).request.id;
+  const mine = await call(f.route, "/api/requests-authorisation/requests/mine");
+  assert.equal((await mine.json()).requests.length, 1);
+  const assigned = await call(f.route, "/api/requests-authorisation/requests/assigned");
+  assert.equal((await assigned.json()).tasks.length, 0);
+  assert.ok(id);
+});
+
+test("assigned officer approval revalidates Employee Register eligibility and records decision", async () => {
+  const f = fixture();
+  const create = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Administration", requestType: "Resource request", title: "Vehicle request", tier: 2,
+    authorisingOfficerUid: "dio-1"
+  });
+  const id = (await create.json()).request.id;
+  const assignedRoute = createRequestAuthorisationRouter({
+    createStore: () => f.store,
+    authenticateFirebaseRequest: async () => ({ user_id: "dio-1" }),
+    readAccessAuthoritySession: async () => ({ authorityRole: "Director Internal Oversight" }),
+    verifyAuthority: async () => ({ verified: true }),
+    assertApproverEligible: async () => ({ appointmentTitle: "Director Internal Oversight", ruleVersion: "IRPA-EMPLOYEE-APPROVER-V1" }),
+    clock: () => Date.parse("2026-12-23T08:00:00.000Z")
+  });
+  const approved = await call(assignedRoute, "/api/requests-authorisation/requests/" + id + "/approve", "POST", {});
+  assert.equal(approved.status, 200);
+  assert.equal((await approved.json()).request.status, "APPROVED");
+  assert.equal(f.audits.size, 2);
+});
+
+test("rejection requires a reason and does not mutate the request", async () => {
+  const f = fixture();
+  const create = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Procurement", requestType: "Supplier request", title: "Supplier onboarding", tier: 2,
+    authorisingOfficerUid: "dio-1"
+  });
+  const id = (await create.json()).request.id;
+  const reject = createRequestAuthorisationRouter({
+    createStore: () => f.store,
+    authenticateFirebaseRequest: async () => ({ user_id: "dio-1" }),
+    readAccessAuthoritySession: async () => ({ authorityRole: "Director Internal Oversight" }),
+    verifyAuthority: async () => ({ verified: true }),
+    assertApproverEligible: async () => ({ appointmentTitle: "Director Internal Oversight" })
+  });
+  const response = await call(reject, "/api/requests-authorisation/requests/" + id + "/reject", "POST", {});
+  assert.equal(response.status, 422);
+  assert.equal((await f.store.get("requestAuthorisationRequests", id)).status, "PENDING_AUTHORISATION");
+});
+
+test("Executive Director requests route to the next eligible director, never self or Board Secretary", async () => {
+  const f = fixture({ authorityRole: "Executive Director" });
+  const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Governance", requestType: "Institutional request", title: "ED request", tier: 1
+  });
+  assert.equal(response.status, 201);
+  const body = await response.json();
+  assert.equal(body.request.assigneeUid, "dio-1");
+  assert.notEqual(body.request.assigneeUid, "ed-1");
+});
+
+test("Board Secretary cannot initiate or decide operational requests", async () => {
+  const f = fixture({ authorityRole: "Board Secretary" });
+  const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Governance", requestType: "Institutional request", title: "Restricted request", tier: 1,
+    authorisingOfficerUid: "dio-1"
+  });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, "BOARD_SECRETARY_READ_ONLY");
+});
