@@ -184,3 +184,23 @@ test("folder authorisation supersedes prior child approvals and remains the sing
  const storedChild=[...h.rows.values()].find(row=>row.scopeType!=="FOLDER"&&row.formId===form.id);
  assert.equal(storedChild.status,"SUPERSEDED");
 });
+
+
+test("retiring a folder authorisation reopens individual child-form review without reviving stale approvals",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const catalog=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ const folder=catalog.folders.find(item=>item.group==="STAFF");
+ const child=catalog.forms.find(item=>item.group==="STAFF");
+ const folderApproval=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FOLDER",folderGroup:folder.group,templateFingerprint:folder.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(folderApproval.status,201);
+ const retired=await h.route(request("POST",{action:"REDUNDANT",scopeType:"FOLDER",folderGroup:folder.group}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(retired.status,200);
+ const afterRetire=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ const reopened=afterRetire.forms.find(item=>item.id===child.id);
+ assert.equal(reopened.status,"REVIEW_REQUIRED");
+ const individual=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FORM",formId:child.id,templateFingerprint:child.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(individual.status,201);
+ const afterIndividual=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ assert.equal(afterIndividual.forms.find(item=>item.id===child.id).authorisationScope,"FORM");
+ assert.equal(afterIndividual.forms.find(item=>item.id!==child.id&&item.group==="STAFF").status,"REVIEW_REQUIRED");
+});
