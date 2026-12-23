@@ -15,7 +15,10 @@ test("Gateway envelope creation permits shared delivery emails but rejects dupli
   assert.match(source, /if\(!\["Sequential","Parallel"\]\.includes\(signingMode\)\)/);
   assert.match(source, /email=validateEmail\(s\?\.email\)\.trim\(\)\.toLowerCase\(\)/);
   assert.doesNotMatch(source, /Duplicate signer email/);
-  assert.match(source, /if\(uid&&seenUids\.has\(uid\)\)throw new HttpError\(400,"Duplicate signer UID\."/);
+  assert.match(source, /if\(uid&&seenUids\.has\(uid\)\)\{/);
+  assert.match(source, /emailSigningModule!=="v2"\|\|!emailLink\|\|previous\?\.identityType!=="email-link"/);
+  assert.match(source, /Duplicate signer UID\./);
+  assert.match(source, /Repeated account identities are forbidden/);
   assert.match(source, /meta\.create\("externalReferences",reservationKey/);
 });
 

@@ -6,6 +6,7 @@ import {PDFDocument,StandardFonts,rgb} from "pdf-lib";
 import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,IRPA_OTHER_INCOME_CATEGORIES,IRPA_CASH_RECEIPT_ISSUER_ROLES,IRPA_CASH_RECEIPT_RECONCILER_ROLES,IRPA_INVOICE_SIGNATORY_ROLES,IRPA_FINANCE_DOCUMENT_DIRECTOR_ROLES,IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES} from "./irpaDocumentTypes.mjs";
 import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt,listDocumentAuthorisers,createDocumentAuthorisationRequest,getDocumentAuthorisationRequest,listDocumentAuthorisationTasks,listMyDocumentAuthorisationRequests,decideDocumentAuthorisationRequest,getExternalFormDeliveryStatus,createExternalFormDelivery,listExternalFormDeliveries,resendExternalFormDelivery,revokeExternalFormDelivery,listPendingExternalFormAuthorisations,authoriseExternalFormDelivery,sendExternalFormDelivery} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
+import InitiatorFormReview from "../authorization/InitiatorFormReview.jsx";
 import {filterInitiatorDocumentEntries,mergeInitiatorDocumentEntries} from "./initiatorDocumentAccess.mjs";
 
 const mm=value=>value*72/25.4;
@@ -137,6 +138,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
  const [busy,setBusy]=useState(false),[message,setMessage]=useState(""),[error,setError]=useState(""),[issued,setIssued]=useState(null),[pendingIssue,setPendingIssue]=useState(null);
+ const [reviewOpen,setReviewOpen]=useState(false);
+ const [reviewToken,setReviewToken]=useState("");
  const [moduleEnabled,setModuleEnabled]=useState(false);
  const [environmentDeclared,setEnvironmentDeclared]=useState(()=>{try{return ["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment"))}catch{return false}});
  const [externalDeliveryEnabled,setExternalDeliveryEnabled]=useState(false);
@@ -395,10 +398,34 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   catch(err){setError(err?.message||"The issued document could not be voided.");}
   finally{setBusy(false);}
  };
- const submit=async event=>{
+ const submit=event=>{
   event.preventDefault();
   if(pendingIssue){setError("Complete the pending PDF archive before issuing another document.");return;}
   if(canRequestExternalSignature&&deliveryMode==="external"&&(!externalAssigneeName.trim()||!/^[^@ ]+@[^@ ]+\\.[^@ ]+$/.test(externalAssigneeEmail.trim()))){setError("External signature requires the assignee full name and a valid email address.");return;}
+
+  if(type==="CASH_RECEIPT"){
+   for(const key of ["payer","amount","paymentMethod","sourceReference"]){
+    if(!String(values[key]||"").trim()){
+     setError("Complete the required Cash Receipt field: "+fieldLabel(key)+".");
+     return;
+    }
+   }
+  }
+  if(requiresAuthorisation){
+   if(!governanceRequest||governanceRequest.status==="REJECTED"){
+    if(!authorisingOfficerUid){setError("Select the authorising officer before submitting this document for approval.");return;}
+   }else if(governanceRequest.status!=="APPROVED"){
+    setError("Refresh the authorisation request status before submitting this document.");
+    return;
+   }
+  }
+  setError("");
+  setMessage("");
+  setIssued(null);
+  setReviewToken("IRPA-DRAFT-DOCUMENT-"+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)));
+  setReviewOpen(true);
+ };
+ const confirmSubmit=async()=>{
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
    const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
@@ -415,9 +442,9 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
       const created=await createDocumentAuthorisationRequest({documentType:type,authorisingOfficerUid,details:{...fields,documentTitle:spec.label,creatorName:profile?.fullName||employee?.fullName||profile?.name||employee?.name||"",creatorAuthority:activeAuthority}});
       setGovernanceRequest(created.request);
       setMessage("Authorisation request "+created.request.id+" sent to "+(authorisers.find(item=>item.uid===authorisingOfficerUid)?.displayName||"the selected officer")+". "+(created.notificationSent?"An email alert with the enquiry and review link was sent.":"The request is available in the officer’s in-app authorisation inbox; an email alert could not be confirmed.")+" The document has not yet been issued.");
+      setReviewOpen(false);
+      return;
      }finally{setGovernanceBusy(false);}
-     setBusy(false);
-     return;
     }
     if(governanceRequest.status!=="APPROVED")throw new Error(governanceRequest.status==="REJECTED"?"The authorising officer rejected this request. Review the reason or submit a new request.":"Authorisation is still pending. Refresh the request status before issuing.");
     approvedRequestId=governanceRequest.id;
@@ -428,8 +455,23 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
    const pending={result,spec,fields:{...fields,...authorisationFields},externalDelivery:canRequestExternalSignature&&deliveryMode==="external"?{assigneeName:externalAssigneeName.trim(),assigneeEmail:externalAssigneeEmail.trim(),note:externalDeliveryNote,closingDate:externalClosingDate}:null};
    setPendingIssue(pending);
    await archivePending(pending);
-  }catch(err){setError(err?.message||"Unable to issue the IRPA document.");setBusy(false);}
+   setReviewOpen(false);
+  }catch(err){
+   setError(err?.message||"Unable to issue the IRPA document.");
+   setReviewOpen(false);
+  }finally{
+   setBusy(false);
+  }
  };
+ const initiatorReviewFields=[
+  {label:"Document form",value:spec?.label||type},
+  ...(spec?.fields||[]).map(key=>({name:key,label:fieldLabel(key),value:values[key]??""})),
+  ...(requiresAuthorisation?[
+   {label:"Authorising officer",value:authorisers.find(item=>item.uid===authorisingOfficerUid)?.displayName||authorisingOfficerUid||"Not selected"},
+   {label:"Authorisation status",value:governanceRequest?.status||"New request"}
+  ]:[])
+ ];
+
  if(!moduleEnabled||(!canIssueDocuments&&!canViewRegister&&!portalGovernanceTasks.length))return null;
  if(requestedHashType&&requestedHashType!=="DOCUMENT_REGISTER"&&IRPA_DOCUMENT_TYPES[requestedHashType]&&!availableEntries.some(([key])=>key===requestedHashType)&&!portalGovernanceTasks.some(task=>task.type===requestedHashType))return <section className="panel" role="alert"><h3>Document access not authorised</h3><p>Your current verified IRPA access authority does not permit issuing this document type. The direct link is valid, but access remains governed by the document type policy.</p></section>;
  const registerPanel=canViewRegister?<section className="panel" style={{marginBottom:14}}>
@@ -530,7 +572,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
     </div>)}
    </div>
    {(values.amount!==undefined||values.estimatedAmount!==undefined)&&<div className="panel" style={{marginTop:10,padding:12}}><strong>Amount in words</strong><p style={{margin:"5px 0"}}>{words||"Enter an amount to calculate its wording."}</p></div>}
-   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)||authorisersLoading||governanceBusy||(requiresAuthorisation&&(!authorisingOfficerUid||!authorisers.length||(!governanceRequest&&false)||Boolean(governanceRequest&&governanceRequest.status!=="APPROVED"&&governanceRequest.status!=="REJECTED")))}>{busy?"Issuing…":governanceBusy?"Submitting request…":requiresAuthorisation&&(!governanceRequest||governanceRequest.status==="REJECTED")?"Submit for authorisation":requiresAuthorisation?"Issue approved document":"Issue document and generate PDF"}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
+   <div className="form-actions"><button type="submit" disabled={busy||!type||Boolean(pendingIssue)||authorisersLoading||governanceBusy||(requiresAuthorisation&&(!authorisingOfficerUid||!authorisers.length||(!governanceRequest&&false)||Boolean(governanceRequest&&governanceRequest.status!=="APPROVED"&&governanceRequest.status!=="REJECTED")))}>{busy?"Preparing…":"Review complete form"}</button><button type="button" className="secondary-button" onClick={async()=>{const link=window.location.origin+window.location.pathname+window.location.search+"#/documents/"+type.toLowerCase().replaceAll("_","-");try{await navigator.clipboard.writeText(link);setMessage("Direct form link copied: "+link);}catch{setError("Clipboard access is unavailable. Copy this link manually: "+link);}}}>Copy link</button></div>
   </form>
   {message&&<div className="success-message action-feedback" role="status">{message}</div>}
   {error&&<div className="error-message action-feedback" role="alert">{error}</div>}
@@ -545,5 +587,18 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   <div className="form-actions"><button type="button" className="secondary-button" disabled={externalDeliveryBusy} onClick={async()=>{setExternalDeliveryBusy(true);try{const result=await listExternalFormDeliveries();setExternalDeliveries(result.deliveries||[]);if(isExecutiveDirector){const pending=await listPendingExternalFormAuthorisations();setPendingExternalAuthorisations(pending.deliveries||[]);}setError("");}catch(err){setError(err?.message||"Unable to refresh external signature deliveries.");}finally{setExternalDeliveryBusy(false);}}}>{externalDeliveryBusy?"Refreshing…":"Refresh delivery tracker"}</button></div>
   {isExecutiveDirector&&pendingExternalAuthorisations.length>0&&<div className="auth-message" style={{marginTop:12}}><strong>Pending ED authorisation</strong>{pendingExternalAuthorisations.map(item=><div key={item.id} style={{borderTop:"1px solid #d9e1dc",paddingTop:9,marginTop:9}}><p><strong>{item.documentTypeLabel||item.documentType}</strong> · {item.documentId}</p><p>Recipient: {item.assigneeName} ({item.assigneeEmail})</p><p>Closing date: {item.closingDate}</p><button type="button" disabled={externalDeliveryBusy} onClick={async()=>{setExternalDeliveryBusy(true);try{const sent=await authoriseExternalFormDelivery(item.id);setExternalShareUrl(sent.shareUrl||"");setExternalWhatsappUrl(sent.whatsappUrl||"");const [mine,pending]=await Promise.all([listExternalFormDeliveries(),listPendingExternalFormAuthorisations()]);setExternalDeliveries(mine.deliveries||[]);setPendingExternalAuthorisations(pending.deliveries||[]);setMessage("External delivery authorised and invitation sent.");}catch(err){setError(err?.message||"External delivery authorisation failed.");}finally{setExternalDeliveryBusy(false);}}}>Authorise and send</button></div>)}</div>}
   <div style={{marginTop:12}}><strong>Your external deliveries</strong>{externalDeliveries.length===0?<p className="panel-description">No external signature deliveries are recorded for your documents.</p>:externalDeliveries.map(item=><div key={item.id} className="auth-message" style={{marginTop:9}}><p><strong>{item.documentTypeLabel||item.documentType}</strong> · {item.documentId}</p><p>Recipient: {item.assigneeName} ({item.assigneeEmail})</p><p>Status: <strong>{item.status}</strong> · Closing date: {item.closingDate}</p>{item.note&&<p>Note: {item.note}</p>}{item.status==="Draft"&&<button type="button" disabled={externalDeliveryBusy} onClick={async()=>{setExternalDeliveryBusy(true);try{const sent=await sendExternalFormDelivery(item.id);setExternalShareUrl(sent.shareUrl||"");setExternalWhatsappUrl(sent.whatsappUrl||"");const result=await listExternalFormDeliveries();setExternalDeliveries(result.deliveries||[]);setMessage("External signature invitation sent.");}catch(err){setError(err?.message||"Unable to send external signature invitation.");}finally{setExternalDeliveryBusy(false);}}}>Send invitation</button>}{["Sent","Opened"].includes(item.status)&&<div className="form-actions"><button type="button" className="secondary-button" disabled={externalDeliveryBusy} onClick={async()=>{setExternalDeliveryBusy(true);try{const resent=await resendExternalFormDelivery(item.id);setExternalShareUrl(resent.shareUrl||"");setExternalWhatsappUrl(resent.whatsappUrl||"");const result=await listExternalFormDeliveries();setExternalDeliveries(result.deliveries||[]);setMessage("External signature invitation resent.");}catch(err){setError(err?.message||"Unable to resend invitation.");}finally{setExternalDeliveryBusy(false);}}}>Resend</button><button type="button" className="secondary-button" disabled={externalDeliveryBusy} onClick={async()=>{if(!window.confirm("Revoke this external signature link?"))return;setExternalDeliveryBusy(true);try{await revokeExternalFormDelivery(item.id);const result=await listExternalFormDeliveries();setExternalDeliveries(result.deliveries||[]);setMessage("External signature link revoked.");}catch(err){setError(err?.message||"Unable to revoke delivery.");}finally{setExternalDeliveryBusy(false);}}}>Revoke</button></div>}</div>)}</div>
- </section>}</>;
+ </section>}
+
+ <InitiatorFormReview
+  open={reviewOpen}
+  title={spec?.label||"IRPA Document"}
+  subtitle={requiresAuthorisation?"Review the complete document request and selected authorising officer before submission.":"Review the complete document details before issue."}
+  fields={initiatorReviewFields}
+  qrValue={reviewToken}
+  busy={busy||governanceBusy}
+  confirmLabel={requiresAuthorisation&&(!governanceRequest||governanceRequest.status==="REJECTED")?"Confirm and submit for authorisation":requiresAuthorisation?"Confirm and issue approved document":"Confirm and issue document"}
+  onEdit={()=>setReviewOpen(false)}
+  onConfirm={confirmSubmit}
+ />
+</>;
 }

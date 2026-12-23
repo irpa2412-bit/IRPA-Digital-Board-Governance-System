@@ -91,7 +91,6 @@ export async function getDocumentIssuanceModuleStatus(){
  return health.documentIssuanceModuleEnabled===true;
 }
 
- feat/external-form-delivery-20261221
 export async function getExternalFormDeliveryStatus(){
  const response=await fetch(getGatewayUrl()+"/health",{cache:"no-store"});
  if(!response.ok)return false;
@@ -118,4 +117,3 @@ export async function previewDocumentsStorageDeletion({items,reason,authorizatio
 export async function deleteDocumentsStorageItems({items,reason,authorizationWorkflowId=""}={}){
  return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId});
 }
- main
