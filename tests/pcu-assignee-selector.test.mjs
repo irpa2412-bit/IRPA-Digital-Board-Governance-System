@@ -23,7 +23,7 @@ test("PCU named assignees are limited to active records with a linked UID",()=>{
 });
 
 test("PCU assignment validates the selected node or identity against loaded records",()=>{
-  assert.match(source,/!org\.nodes\.some\(x=>x\.id===assigneeId\)/);
+  assert.match(source,/!org\.nodes\.some\(x=>x\.id===assigneeId&&x\.active!==false&&x\.status!=="REMOVED"\)/);
   assert.match(source,/!staff\.some\(x=>x\.uid===assigneeId\)/);
   assert.match(source,/permissionsActivated:false/);
 });
