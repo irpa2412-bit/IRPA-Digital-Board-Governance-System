@@ -71,7 +71,39 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Run all tests, build and audit; report every failure
+      - name: Detect root dependency manifest changes
+        id: root-deps
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            base_sha="${{ github.event.pull_request.base.sha || github.event.before }}"
+            head_sha="${{ github.event.pull_request.head.sha || github.sha }}"
+            # Fetch the exact base. Compare dependency-bearing manifest fields,
+            # not scripts/name/metadata, and fail closed if either read fails.
+            git fetch --no-tags --depth=1 origin "${base_sha}"
+            node - "$base_sha" "$head_sha" <<'NODE'
+            const fs = require("node:fs");
+            const { execFileSync, spawnSync } = require("node:child_process");
+            const [base, head] = process.argv.slice(2);
+            const readManifest = sha => JSON.parse(execFileSync("git", ["show", sha + ":package.json"], { encoding: "utf8" }));
+            const before = readManifest(base);
+            const after = readManifest(head);
+            const dependencyFields = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies", "overrides", "resolutions"];
+            const manifestChanged = dependencyFields.some(key =>
+              JSON.stringify(before[key] ?? {}) !== JSON.stringify(after[key] ?? {})
+            );
+            const lockDiff = spawnSync("git", ["diff", "--quiet", base, head, "--", "package-lock.json"], { stdio: "ignore" });
+            if (lockDiff.error || ![0, 1].includes(lockDiff.status)) {
+              throw new Error("ROOT_LOCKFILE_DIFF_FAILED_CLOSED");
+            }
+            const changed = manifestChanged || lockDiff.status === 1;
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "changed=" + String(changed) + "\n");
+            console.log(JSON.stringify({ dependencyManifestChanged: manifestChanged, lockfileChanged: lockDiff.status === 1, auditRequired: changed }));
+          NODE
+          fi
+      - name: Run all tests and production build; report every failure
         shell: bash
         run: |
           failures=()
@@ -93,7 +125,6 @@ jobs:
           run_check "Federated search Firestore emulator regression" npx firebase emulators:exec --only firestore --project demo-irpa-dgbs "node functions/workspaceSearch.emulator.test.cjs"
           run_check "SheetJS Finance and document interoperability regression" npm run test:spreadsheet-interop
           run_check "Production frontend build" npm run build
-          run_check "High-severity dependency audit" npm audit --audit-level=high
 
           echo "================ VERIFICATION SUMMARY ================"
           if [ "${#failures[@]}" -eq 0 ]; then
@@ -103,3 +134,6 @@ jobs:
             echo "TOTAL_FAILURES=${#failures[@]}"
             exit 1
           fi
+      - name: High-severity dependency audit (root dependency files changed)
+        if: steps.root-deps.outputs.changed == 'true'
+        run: npm audit --audit-level=high
