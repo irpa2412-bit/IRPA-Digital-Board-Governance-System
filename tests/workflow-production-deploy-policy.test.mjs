@@ -159,3 +159,27 @@ test("quota incident disables non-essential scheduled Firestore consumers", () =
   assert.match(legacyGateway, /skip-legacy-gateway-deploy/);
   assert.match(gateway, /production data canary skipped/i);
 });
+test("Gateway reminder cron is absent while external reminders are disabled", () => {
+  const config = readWorkflow("drive-gateway/wrangler.toml");
+  assert.match(config, /EXTERNAL_FORM_REMINDERS_ENABLED = "false"/);
+  assert.doesNotMatch(config, /^\[triggers\]\s*$/m);
+  assert.doesNotMatch(config, /^\s*crons\s*=/m);
+});
+test("Gateway deployment verifies exact live commit and reports the active Worker version", () => {
+  const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
+  assert.match(source, /health\.commit === process\.env\.GIT_SHA/);
+  assert.match(source, /workerVersionId:version/);
+  assert.match(source, /activePercentage:100/);
+  const rollbackStart = source.indexOf("      - name: Roll back by promoting the captured Worker version");
+  const rollbackEnd = source.indexOf("      - name: Failure summary", rollbackStart);
+  const rollback = source.slice(rollbackStart, rollbackEnd);
+  assert.ok(rollbackStart >= 0 && rollbackEnd > rollbackStart);
+  assert.match(rollback, /workers\/scripts\/irpa-google-drive-gateway\/deployments/);
+  assert.match(rollback, /PREVIOUS_VERSION/);
+  assert.doesNotMatch(rollback, /wrangler deploy/);
+});
+test("Gateway production deployment reports its active Worker version after exact-commit health verification", () => {
+  const source = readWorkflow(".github/workflows/cloudflare-production-gateway.yml");
+  assert.match(source, /health\.commit!==process\.env\.GIT_SHA/);
+  assert.match(source, /workerVersionId:active\[0\]\.version_id/);
+});
