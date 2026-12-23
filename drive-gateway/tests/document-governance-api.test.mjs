@@ -10,6 +10,7 @@ function fixture() {
     if(b.key==="__index__"){if(b.op==="add")index.add(b.recordKey);if(b.op==="list")return Response.json({keys:[...index]});return Response.json({ok:true});}
     if(b.op==="create"){if(records.has(b.key))return Response.json({error:"exists"}, {status:409});records.set(b.key,{...b.value,_v:1});return Response.json({ok:true});}
     if(b.op==="get")return Response.json({value:records.get(b.key)||null});
+    if(b.op==="update"){const current=records.get(b.key);if(!current)return Response.json({error:"missing"}, {status:404});records.set(b.key,{...current,...b.patch,_v:(current._v||1)+1});return Response.json({ok:true});}
     return Response.json({ok:true});
   }})};
   records.set("documentRequestRights/employee-1",{rights:{PAYMENT_VOUCHER:true},_v:1});
