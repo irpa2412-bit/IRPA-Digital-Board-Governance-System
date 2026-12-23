@@ -561,3 +561,107 @@ No production login (#839), console access, live Drive mutation, Firestore rules
 | Cloudflare Gateway and Firebase Hosting | Main SHA confirmed by production health/build identity workflows above | Authenticated production workflows; explicitly prohibited |
 
 **Safety boundary:** no Firestore rules, secrets, GitHub settings, branch protection, production data, feature flags or external account settings were changed. No production login, authenticated production E2E, or live Drive mutation was performed.
+
+
+---
+
+## Current-main correction — 23 December 2026
+
+**Current main:** `710f0e598eb5fb905b2fde6cd5bfe870de582802` — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/710f0e598eb5fb905b2fde6cd5bfe870de582802
+
+### Merges since the last recorded assurance baseline
+
+The following PRs are recorded as merged in the 22–23 December merge window. The current-main hash above includes the complete merge history.
+
+- [#1545](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1545) — assurance correction; merge commit `710f0e598eb5fb905b2fde6cd5bfe870de582802`.
+- [#1546](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1546) — category and cascading folder/form authorisation; merge commit `d4508e6d0496b382bae13a027a5142713d094a6e`.
+- [#1467](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1467) — external form delivery; merge commit `337c490ad1f19e9735b4e16302e165590da1f8eb`.
+- [#1543](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1543) — ordered request-authorisation policy.
+- [#1518](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1518) — internal signature lifecycle contract tests.
+- [#1542](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1542) — public-only production browser smoke.
+- [#1541](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1541) — initiator review modal layering.
+- [#1511](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1511) — staff-form prerequisite declaration.
+- [#1529](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1529) — initiator review before issue/authorisation.
+- [#1509](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1509) — D49 go-live assurance baseline.
+- [#1540](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1540) — plist audit remediation.
+- [#1538](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1538) — OFF-by-default office-profile signature attribution.
+- [#1531](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1531) — production frontend/Gateway build-stamp alignment.
+- [#1539](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1539) — email-signing profile declaration and token-bound owner login.
+- [#1536](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1536) — Signature Platform date picker and signature sizing.
+- [#1537](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1537) — signing Gateway opening performance.
+- [#1534](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1534) — Gateway signature sizing, date picker and close-tab fallback.
+- [#1532](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1532) — Gateway signing exit and fitted white display.
+- [#1533](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1533) — authorised-gate register visibility.
+- [#1530](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1530) — owner-first signing-session authentication.
+- [#1527](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1527) — signing archive-root and depth constraints.
+- [#1525](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1525) — My Drive account-backup/GIS archive roots.
+- [#1519](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1519) — L0 archive-root lookup.
+- [#1508](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1508) — CI highlighter empty-payload handling.
+- [#1502](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1502) — production Firestore call inventory.
+- [#1506](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1506) — highlighter recursion no-op classification.
+- [#1501](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1501) — bounded identity retries/quota handling.
+- [#1505](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1505) — highlighter syntax validation isolation.
+- [#1504](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1504) — highlighter main-push validation binding.
+- [#1500](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1500) — main workflow validation restoration.
+- [#1499](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1499) — bounded identity capacity retries.
+- [#1495](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1495) — consolidated register environment coverage.
+
+### External delivery acceptance evidence — #1467
+
+- Merged head: `6db6fa5aae19f0e7d21499328c9290a4de165aad`; merge commit: `337c490ad1f19e9735b4e16302e165590da1f8eb`.
+- The PR-head workflow set completed: **39 success, 16 conditional skips, 0 failures, 0 pending**.
+- [External Form Delivery and Invoice Regression #51246189812](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51246189812) passed; Gateway run log: 1,268 passed, 0 failed, 1 skipped.
+- [Consolidated Test Failure Register #51246190891](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51246190891) passed and published its register artifact.
+
+Named acceptance tests include:
+- `delivery flag is independently OFF by default and disabled routes fail closed`
+- `Tier 2 INVOICE waits for ED authorisation and is not openable before send`
+- `signer opens, draws, submits once, receives signed PDF and audit page, and initiator is notified`
+- `valid email and exact document ownership are required; another document cannot be delivered`
+- `Tier 3 Delivery Note follows its direct route and can be revoked`
+- `resend rotates the token and invalidates the previous tracked link`
+- `token attempts are rate limited`
+- `reminders are killed by default and perform no storage lookup`
+- `forwarded bearer link is rejected for a different signer and remains usable by the assigned signer`
+- `expired signer link is rejected and expiry is appended to the audit trail`
+- `external signer must accept the declaration before a signature can be archived`
+- `Tier 2 delivery requires ED authorisation, sends a one-time link, signs, archives and downloads with the separate signed-copy token`
+- `Tier 3 delivery sends directly and initiator can revoke its tracked recipient link`
+- `Durable Object storage rejects mutation of previously written audit events`
+- `three-day reminder sends a newly tracked link once and rotates the recipient token`
+- `external delivery cannot be created when the issued source PDF is missing`
+- `signature submission is rejected if the archived PDF bytes changed after invitation`
+
+**Required-check conclusion:** all applicable triggered PR-head checks were complete on #1467's merged head; no failed or pending check remained in the observed PR workflow set. Conditional jobs were skipped by their workflow conditions, not weakened or manually bypassed.
+
+### External activation readiness — owner decision only
+
+Both production configuration values remain OFF in `drive-gateway/wrangler.toml`:
+`EXTERNAL_FORM_DELIVERY_ENABLED = "false"` and `EXTERNAL_FORM_REMINDERS_ENABLED = "false"`. The health response reported `externalFormDeliveryEnabled=false`; the reminder setting is independently false in the checked-in production Worker configuration.
+
+**One-step reversible delivery activation, only after written owner approval:** change only `EXTERNAL_FORM_DELIVERY_ENABLED = "false"` to `EXTERNAL_FORM_DELIVERY_ENABLED = "true"` in `drive-gateway/wrangler.toml`, then use the existing repository production Worker deployment workflow. Keep `EXTERNAL_FORM_REMINDERS_ENABLED = "false"`. Rollback is the single inverse config change to `"false"` followed by the same deployment workflow. Do not enable reminders until the cron-trigger capacity issue is resolved and separately approved.
+
+Owner live checks before activation:
+1. Confirm the deployed Worker SHA and public health, and verify the delivery flag is still OFF before the activation window.
+2. Confirm the existing Durable Object binding and production Drive/SMTP credentials are configured; do not expose or rotate secrets as part of this task.
+3. Confirm the canonical HTTPS `EXTERNAL_FORM_PUBLIC_URL` points to the intended production Worker.
+4. Run owner-controlled recipient tests for Tier 2 ED authorisation and Tier 3 direct delivery; confirm Board Secretary denial and exact document ownership.
+5. Confirm one-time token, resend/revoke, expiry, replay protection and rate-limit behaviour with a controlled recipient.
+6. Confirm the signed PDF and audit page are archived against the exact source document and the initiator receives the notification.
+7. Confirm monitoring and rollback operator are available. Do not test with an external live signer without explicit owner approval.
+
+Activation is **NOT AUTHORIZED** by this readiness note. No flag was changed and no live external delivery was performed.
+
+### Requests & authorisations — current implementation status
+
+- [#1547 Gateway routes](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1547), head `a37c428008c2814c6e5b91337ded435a5b9dccf5`: open; CI pending. Includes create, own/assigned lists, authoriser assignment, approve/reject, tracking and audit.
+- [#1548 requester/authoriser UI](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1548), head `8517ae558db4bc2aad1d53331bc58c89e045ccd0`: open; CI pending. Includes submit, inbox, request list and history.
+- Destination issuance/My Documents/register integration is **not yet accepted**. It must use the existing Document Lifecycle authorization and archive paths; no direct production write or bypass is permitted.
+- Two-week withdrawal, reminders and emergency appeal remain the breadth cut and are not claimed as complete.
+
+### Current-main register and deployment status
+
+- [Current-main Consolidated Test Failure Register #51250721781](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51250721781): 56 suites passed, 0 failed, register count 0.
+- [Gateway deployment #51250721725](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51250721725): Cloudflare rejected cron trigger update with account limit error `10072`; no account setting or capacity change was attempted.
+- [Google Drive Gateway deployment #51250721853](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51250721853): bundling could not resolve `pdf-lib`, `jszip`, `fast-xml-parser`, `jose` and `unpdf` in the deployment context. Repository build/dependency correction is outstanding.
+- No production login, production E2E, live request creation, live Drive mutation, Firestore rules change or flag activation was performed.
