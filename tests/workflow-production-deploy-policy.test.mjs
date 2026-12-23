@@ -61,6 +61,7 @@ test("dedicated production Firestore workflow is the sole confirmed rules publis
   assert.match(source, /--only firestore:indexes/);
   assert.doesNotMatch(source, /--only firestore:rules(?:,firestore:indexes)?/);
   assert.match(source, /environment: production/);
+   assert.match(source, /allow get:if self\\(id\\).*trialDataRecord\\(resource\\.data\\)/);
   const firebaseHosting = readWorkflow(".github/workflows/firebase-deploy.yml");
   assert.match(firebaseHosting, /--only hosting/);
   assert.doesNotMatch(firebaseHosting, /Deploy Firestore Rules and Indexes/);
