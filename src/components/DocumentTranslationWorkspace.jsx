@@ -163,7 +163,7 @@ function downloadText(text,name){
 function requestStatusLabel(status){return String(status||"REQUESTED").replaceAll("_"," ")}
 
 export default function DocumentTranslationWorkspace({profile,employee,admin=false,currentUid,documents=[]}){
- const[requests,setRequests]=useState([]),[selectedId,setSelectedId]=useState(""),[sourceLanguage,setSourceLanguage]=useState("en-TZ"),[consent,setConsent]=useState(false),[restrictedApproval,setRestrictedApproval]=useState(false),[processing,setProcessing]=useState(false),[progress,setProgress]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState(""),[draft,setDraft]=useState(""),[reviewConfirmed,setReviewConfirmed]=useState(false),[reviewNotes,setReviewNotes]=useState(""),[maaSpeakerName,setMaaSpeakerName]=useState(""),[maaDialect,setMaaDialect]=useState("Kisonko / Ilkisonko (confirm with speaker)");
+ const[requests,setRequests]=useState([]),[selectedId,setSelectedId]=useState(""),[sourceLanguage,setSourceLanguage]=useState("en-TZ"),[consent,setConsent]=useState(false),[restrictedApproval,setRestrictedApproval]=useState(false),[processing,setProcessing]=useState(false),[pdfGenerating,setPdfGenerating]=useState(false),[archiving,setArchiving]=useState(false),[progress,setProgress]=useState(""),[error,setError]=useState(""),[message,setMessage]=useState(""),[draft,setDraft]=useState(""),[reviewConfirmed,setReviewConfirmed]=useState(false),[reviewNotes,setReviewNotes]=useState(""),[maaSpeakerName,setMaaSpeakerName]=useState(""),[maaDialect,setMaaDialect]=useState("Kisonko / Ilkisonko (confirm with speaker)");
  const roles=[...roleValues(profile),...roleValues(employee)];
  const isReviewer=Boolean(admin||profile?.active===true&&profile?.isAdmin===true||roles.some(r=>REVIEWER_ROLES.has(r)));
  const selected=useMemo(()=>requests.find(r=>r.id===selectedId)||null,[requests,selectedId]);
@@ -190,18 +190,20 @@ export default function DocumentTranslationWorkspace({profile,employee,admin=fal
  },[selectedId]);
  useEffect(()=>{setDraft(selected?.translationDraftText||selected?.translatedText||"")},[selectedId,selected?.translationDraftText,selected?.translatedText]);
  async function processRequest(){
-  if(!selected||!canProcess)throw new Error("The document owner or an authorised translation reviewer is required to process this request.");
-  if(!consent)throw new Error("Confirm that extracted document content may be sent to the IRPA translation service before processing.");
-  if(["Confidential","Restricted"].includes(String(selected.documentClassification||""))&&!restrictedApproval)throw new Error("This document is Confidential or Restricted. Confirm separate institutional authorization before transferring its content.");
-  if(!["REQUESTED","IN_REVIEW"].includes(String(selected.status||"")))throw new Error("Only open translation requests can be processed.");
-  const target=String(selected.targetLanguage||"");
-  if(target==="maa"&&!["en","sw"].includes(sourceLanguage))throw new Error("Maa dictionary-assisted output currently requires English or Kiswahili source text.");
-  if(sourceLanguage==="maa"&&target==="maa")throw new Error("Choose English or Kiswahili as the target when the source is Maa.");
-  const document=documents.find(d=>String(d.documentId)===String(selected.documentId));
-  const fileId=selected.documentFileId||document?.fileId;
-  if(!fileId)throw new Error("The controlled document's file ID is unavailable. Refresh the Documents Workspace and confirm the document is accessible.");
-  setProcessing(true);setError("");setMessage("");setDraft("");
+  if(processing)return;
+  setProcessing(true);setError("");setMessage("");setDraft("");setProgress("");
   try{
+   if(!selected||!canProcess)throw new Error("The document owner or an authorised translation reviewer is required to process this request.");
+   if(!consent)throw new Error("Confirm that extracted document content may be sent to the IRPA translation service before processing.");
+   if(sensitiveDocument&&!restrictedApproval)throw new Error("This document is Confidential or Restricted. Confirm separate institutional authorization before transferring its content.");
+   if(!["REQUESTED","IN_REVIEW"].includes(String(selected.status||"")))throw new Error("Only open translation requests can be processed.");
+   const target=String(selected.targetLanguage||"").toLowerCase();
+   if(target===String(sourceLanguage||"").toLowerCase())throw new Error("The source and target languages are the same. Select a different target language.");
+   if(target==="maa"&&!["en","sw"].includes(sourceLanguage))throw new Error("Maa dictionary-assisted output currently requires English or Kiswahili source text.");
+   if(sourceLanguage==="maa"&&target==="maa")throw new Error("Choose English or Kiswahili as the target when the source is Maa.");
+   const document=documents.find(d=>String(d.documentId)===String(selected.documentId));
+   const fileId=selected.documentFileId||document?.fileId;
+   if(!fileId)throw new Error("The controlled document's file ID is unavailable. Refresh the Documents Workspace and confirm the document is accessible.");
    await updateDoc(doc(db,COLLECTIONS.documentTranslationRequests,selected.id),{status:"IN_REVIEW",contentTransferAuthorized:true,restrictedTransferAuthorized:sensitiveDocument?restrictedApproval:false,contentTransferred:false,translationStartedAt:serverTimestamp(),sourceLanguageResolved:sourceLanguage,processingError:deleteField(),updatedAt:serverTimestamp()});
    setProgress("Retrieving the original document from the controlled archive…");
    const downloaded=await downloadLifecycleDocument(selected.documentId,fileId);
@@ -209,11 +211,14 @@ export default function DocumentTranslationWorkspace({profile,employee,admin=fal
    const sourceHash=await sha256(text);
    const chunks=splitIntoChunks(text);
    if(chunks.length>150)throw new Error("This document requires more than 150 translation chunks. Split it into smaller sections before processing.");
+   setProgress("Extracted "+text.length.toLocaleString()+" characters into "+chunks.length+" section"+(chunks.length===1?"":"s")+". Starting translation…");
    let output="",provider="",matchedTerms=0,coverage="none";
    for(let i=0;i<chunks.length;i++){
     setProgress("Translating section "+(i+1)+" of "+chunks.length+"…");
     const result=await translateDocumentChunk({requestId:selected.id,content:chunks[i],targetLanguage:target,sourceLanguage});
-    output+=(output?"\n\n":"")+String(result.translatedText||"");
+    const translatedChunk=String(result?.translatedText||"").trim();
+    if(!translatedChunk)throw new Error("The translation service returned an empty result for section "+(i+1)+" of "+chunks.length+". No empty translation was saved.");
+    output+=(output?"\n\n":"")+translatedChunk;
     if(i===0)await updateDoc(doc(db,COLLECTIONS.documentTranslationRequests,selected.id),{contentTransferred:true,updatedAt:serverTimestamp()});
     provider=result.provider||provider;matchedTerms+=Number(result.matchedTerms||0);
     if(result.coverage==="partial")coverage="partial";
@@ -229,9 +234,11 @@ export default function DocumentTranslationWorkspace({profile,employee,admin=fal
    setMessage("Translation draft generated and saved for review. The original document has not been modified. Review the draft before marking it complete.");
    setProgress("");
   }catch(e){
-   setError(e.message||"Document extraction or translation failed.");
-   setProgress("");
-   try{await updateDoc(doc(db,COLLECTIONS.documentTranslationRequests,selected.id),{status:"IN_REVIEW",processingError:String(e.message||"Translation failed.").slice(0,500),translationFailedAt:serverTimestamp(),updatedAt:serverTimestamp()})}catch{}
+   const failure=String(e?.message||"Document extraction or translation failed.");
+   setError(failure);setProgress("");
+   if(selected?.id){
+    try{await updateDoc(doc(db,COLLECTIONS.documentTranslationRequests,selected.id),{status:"IN_REVIEW",processingError:failure.slice(0,500),translationFailedAt:serverTimestamp(),updatedAt:serverTimestamp()})}catch{}
+   }
   }finally{setProcessing(false)}
  }
  async function finalizeTranslation(){
@@ -300,7 +307,7 @@ export default function DocumentTranslationWorkspace({profile,employee,admin=fal
    <div>
     {!selected?<div className="auth-message">Select a translation request to review its details.</div>:<div className="auth-message">
      <h4 style={{marginTop:0}}>{selected.documentTitle||selected.documentId}</h4>
-     <dl style={{display:"grid",gridTemplateColumns:"max-content 1fr",gap:"5px 10px"}}><dt>Status</dt><dd>{requestStatusLabel(selected.status)}</dd><dt>Requested target</dt><dd>{selected.targetLanguageLabel||selected.targetLanguage}</dd><dt>Source</dt><dd>{selected.sourceLanguage||"Detect / not specified"}</dd><dt>Classification</dt><dd>{selected.documentClassification||"Internal"}</dd><dt>Owner UID</dt><dd style={{wordBreak:"break-all"}}>{selected.documentOwnerUid}</dd><dt>Requested</dt><dd>{fmt(selected.createdAt)}</dd><dt>Instructions</dt><dd>{selected.requestNotes||"—"}</dd></dl>
+     <dl style={{display:"grid",gridTemplateColumns:"max-content 1fr",gap:"5px 10px"}}><dt>Status</dt><dd>{requestStatusLabel(selected.status)}</dd><dt>Requested target</dt><dd>{selected.targetLanguageLabel||selected.targetLanguage}</dd><dt>Source</dt><dd>{selected.sourceLanguage||"Detect / not specified"}</dd><dt>Classification</dt><dd>{selected.documentClassification||"Internal"}</dd><dt>Owner UID</dt><dd style={{wordBreak:"break-all"}}>{selected.documentOwnerUid}</dd><dt>Requested</dt><dd>{fmt(selected.createdAt)}</dd><dt>Instructions</dt><dd>{selected.requestNotes||"—"}</dd></dl>{selected.processingError&&<div className="error-message action-feedback" role="alert" style={{marginTop:10}}><strong>Last translation attempt failed:</strong> {selected.processingError}</div>}
      {sensitiveDocument&&!isReviewer&&<p className="muted">Confidential/Restricted document content may only be transferred by an authorised reviewer or administrator. The owner can submit and track the request but cannot run the translation directly.</p>}{canProcess&&["REQUESTED","IN_REVIEW"].includes(String(selected.status||""))&&<div style={{borderTop:"1px solid var(--border)",paddingTop:12,marginTop:12}}>
       <div className="form-field"><label>Source language used for extraction</label><select value={sourceLanguage} onChange={e=>setSourceLanguage(e.target.value)}><option value="en">English</option><option value="sw">Kiswahili</option><option value="fr">French</option><option value="es">Spanish</option><option value="pt">Portuguese</option><option value="ar">Arabic</option><option value="hi">Hindi</option><option value="zh">Chinese (Simplified)</option><option value="de">German</option><option value="it">Italian</option><option value="ja">Japanese</option><option value="maa">Maa (Maasai)</option></select></div>
       <div style={{marginTop:10}}><label style={{display:"flex",gap:8,alignItems:"flex-start"}}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> <span>I confirm that this owner-requested document may be extracted and its text sent to the IRPA translation service for processing. This action transfers content; submitting the request alone does not. The owner can generate a draft, but only an authorised reviewer can approve it as complete.</span></label></div>
