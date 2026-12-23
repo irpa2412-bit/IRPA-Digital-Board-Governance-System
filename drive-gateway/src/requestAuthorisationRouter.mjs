@@ -15,7 +15,8 @@ const roleKey = value => clean(value).toLowerCase().replace(/[^a-z0-9]/g, "");
 const isEd = value => roleKey(value) === "executivedirector";
 const isBoardSecretary = value => roleKey(value) === "boardsecretary";
 
-function requestResolverScope({ authorityRole, category, documentType }) {
+function requestResolverScope({ authorityRole, requesterAuthorityRole, category, documentType }) {
+  const effectiveAuthorityRole = clean(authorityRole || requesterAuthorityRole);
   const type = clean(documentType).toUpperCase().replace(/[^A-Z0-9_]/g, "") || "REQUEST";
   const spec = type === "REQUEST" ? null : IRPA_DOCUMENT_TYPES[type];
   const categoryKey = roleKey(category);
@@ -26,7 +27,7 @@ function requestResolverScope({ authorityRole, category, documentType }) {
   // ED-originated requests use the shared FINANCE resolver because that is the
   // resolver's DIO-first route. It is intentionally independent of the
   // request's operational destination portal.
-  if (isEd(authorityRole)) portal = "FINANCE";
+  if (isEd(effectiveAuthorityRole)) portal = "FINANCE";
   return { portal, docType: type };
 }
 const json = (status, body) => new Response(JSON.stringify(body), {
