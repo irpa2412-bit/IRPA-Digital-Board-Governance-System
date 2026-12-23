@@ -150,7 +150,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [externalDeliveryEnabled,setExternalDeliveryEnabled]=useState(false);
  const [deliveryMode,setDeliveryMode]=useState("internal");
  const [signatureDeclaration,setSignatureDeclaration]=useState({type:"",externalSignerName:"",externalSignerRole:"",externalSignerEmail:""});
- const signatureDeclarationTypes=new Set(["CONTRACT","MOU","AGREEMENT","DECLARATION"]);
+ const signatureDeclarationTypes=new Set(["CONTRACT","MOU","AGREEMENT","DECLARATION","CONSULTANT_DECLARATION","PARTNER_DECLARATION"]);
  const requiresSignatureDeclaration=signatureDeclarationTypes.has(type);
  const [externalAssigneeName,setExternalAssigneeName]=useState("");
  const [externalAssigneeEmail,setExternalAssigneeEmail]=useState("");
@@ -529,7 +529,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   ...(spec?.fields||[]).map(key=>({name:key,label:fieldLabel(key),value:values[key]??""})),
   ...(requiresAuthorisation?[
    {label:"Authorising officer",value:authorisers.find(item=>item.uid===authorisingOfficerUid)?.displayName||authorisingOfficerUid||"Not selected"},
-   {label:"Authorisation status",value:governanceRequest?.status||"New request"}
+   {label:"Authorisation status",value:isExternalSignatureDeclaration(signatureDeclaration.type)&&governanceRequest?.status==="APPROVED"?"Awaiting external delivery activation":governanceRequest?.status||"New request"}
   ]:[])
  ];
 
