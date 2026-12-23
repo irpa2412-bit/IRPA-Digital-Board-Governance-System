@@ -210,6 +210,26 @@ export function createRequestAuthorisationRouter(deps = {}) {
         };
         await store.create("requestAuthorisationRequests", id, record);
         await store.create("requestAuthorisationAudit", id + "-1", record.audit[0]);
+        if (tier === 3 && documentType) {
+          await store.create("documentGovernanceRequests", id, {
+            id,
+            type: documentType,
+            requesterUid: actor.uid,
+            requesterRole: actor.authorityRole,
+            requesterEmail: record.requesterEmail || null,
+            tier: 3,
+            details: documentFields,
+            status: "APPROVED",
+            approvalStatus: "NOT_REQUIRED",
+            assigneeUid: null,
+            assigneeName: null,
+            assigneeRole: "Tier 3 direct issue",
+            decidedAt: submittedAt,
+            createdAt: submittedAt,
+            updatedAt: submittedAt,
+            audit: record.audit
+          });
+        }
         const selectedEmail = selected?.email || selected?.emailAddress || "";
         const notificationSent = selected
           ? await notify(deps, env, selectedEmail, "IRPA request authorisation required: " + title,
@@ -240,7 +260,7 @@ export function createRequestAuthorisationRouter(deps = {}) {
       if (action === "destination" && request.method === "POST") {
         if (record.requesterUid !== actor.uid) fail(403, "REQUEST_DESTINATION_OWNER_REQUIRED", "Only the original requester may complete the document destination.");
         if (record.status === "ISSUED" && record.destinationDocumentId) return json(200, { ok: true, request: record, idempotent: true });
-        if (record.status !== "APPROVED" || !record.documentType) fail(409, "REQUEST_NOT_READY_FOR_DESTINATION", "The request must be approved and linked to an issuable document type.");
+        if ((record.status !== "APPROVED" && !(record.tier === 3 && record.status === "READY_FOR_DESTINATION")) || !record.documentType) fail(409, "REQUEST_NOT_READY_FOR_DESTINATION", "The request must be approved or Tier 3-ready and linked to an issuable document type.");
         const documentId = textField(body.documentId, 128);
         const reference = textField(body.reference, 100);
         if (!documentId || !reference || typeof deps.getIssuedDocument !== "function") {
