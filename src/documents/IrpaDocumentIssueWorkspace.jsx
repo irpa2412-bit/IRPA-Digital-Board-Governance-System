@@ -269,11 +269,15 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  useEffect(()=>{
   if(!moduleEnabled||!environmentDeclared)return;
   let active=true;
-  setOwnerAuthorizationBusy(true);setOwnerAuthorizationError("");
-  listMyDocumentAuthorisationRequests().then(result=>{if(active)setOwnerAuthorizationRequests(result.requests||[]);})
-   .catch(err=>{if(active)setOwnerAuthorizationError(err?.message||"Your authorization request tracker could not be loaded.");})
-   .finally(()=>{if(active)setOwnerAuthorizationBusy(false);});
-  return()=>{active=false;};
+  const loadOwnerRequests=()=>{
+   setOwnerAuthorizationBusy(true);setOwnerAuthorizationError("");
+   listMyDocumentAuthorisationRequests().then(result=>{if(active)setOwnerAuthorizationRequests(result.requests||[]);})
+    .catch(err=>{if(active)setOwnerAuthorizationError(err?.message||"Your authorization request tracker could not be loaded.");})
+    .finally(()=>{if(active)setOwnerAuthorizationBusy(false);});
+  };
+  loadOwnerRequests();
+  window.addEventListener("irpa:document-governance-changed",loadOwnerRequests);
+  return()=>{active=false;window.removeEventListener("irpa:document-governance-changed",loadOwnerRequests);};
  },[moduleEnabled,environmentDeclared]);
  const [governanceTasks,setGovernanceTasks]=useState([]);
  const [,setGovernanceTasksLoaded]=useState(false);
