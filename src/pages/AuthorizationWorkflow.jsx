@@ -25,7 +25,33 @@ useEffect(()=>{load();const c=readWorkflowContext();const link=contextLink(c);if
  async function act(next){if(!selected)return;setBusy(true);setErr("");setMsg("");try{await transitionAuthorization(selected.id,next,next==="Approved"||next==="Rejected"||next==="Returned"?decisionForm:reason);setReason("");setDecisionForm({reason:"",basis:"",conditions:"",conditionsRequired:false,authorityConfirmation:false,});setMsg(`Authorisation moved to ${next}.`);await load();setSelected(null)}catch(e){setErr(e.message||"Workflow transition failed")}finally{setBusy(false)}}
  function actionButtons(r){const b=[];if(r.status==="Draft"&&r.requestedByUid===profile?.uid)b.push("Submitted");if(r.status==="Submitted"&&canReview(r,profile))b.push("Under Review","Returned");if(r.status==="Under Review"&&canReview(r,profile))b.push("Returned");if(r.status==="Under Review"&&canApprove(r,profile))b.push("Approved","Rejected");if(r.status==="Approved"&&canImplement(r,profile))b.push("Completed");if(r.status==="Returned"&&r.requestedByUid===profile?.uid)b.push("Submitted");return b}
  function nav(module,r){navigateWorkflow(module,{meetingId:r.meetingId,meetingReference:r.meetingReference,resolutionId:r.resolutionId,resolutionReference:r.resolutionReference,documentId:r.documentId,documentReference:r.documentReference,procurementId:r.procurementId,procurementReference:r.procurementReference,workingRelationshipId:r.workingRelationshipId,workingRelationshipReference:r.workingRelationshipReference,authorizationRequestId:r.id,authorizationReference:r.reference})}const filtered=rows.filter(r=>!search||JSON.stringify(r).toLowerCase().includes(search.toLowerCase()));
- return <div className="page"><section className="welcome-panel"><div><span className="eyebrow">CONTROLLED AUTHORISATION & APPROVAL WORKFLOW</span><h1>Authorisation & Approval</h1><p>Central authorisation and approval workspace for IRPA organisational applications, operational requests and decisions. Employee personal applications remain in the separate Staff Portal.</p></div><div className="identity-card"><span>YOUR ROLE</span><strong>{profile?.role||"Loading..."}</strong></div></section>{msg&&<div className="success-message action-feedback">{msg}</div>}{err&&<div className="error-message action-feedback">{err}</div>}
+ return <div className="page"><style>{`
+.signature-declaration-control label,
+.signature-declaration-control select,
+.signature-delivery-state {
+  color: var(--text, #17372b);
+  font-size: 12px;
+}
+.signature-declaration-control select {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--border, #526c61);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--surface, #ffffff);
+}
+.signature-declaration-control select:focus-visible {
+  outline: 2px solid var(--focus, #176b45);
+  outline-offset: 2px;
+}
+.signature-delivery-state {
+  display: inline-block;
+  font-weight: 700;
+  padding: 8px 10px;
+  border: 1px solid var(--border, #526c61);
+  border-radius: 6px;
+}
+`}</style><section className="welcome-panel"><div><span className="eyebrow">CONTROLLED AUTHORISATION & APPROVAL WORKFLOW</span><h1>Authorisation & Approval</h1><p>Central authorisation and approval workspace for IRPA organisational applications, operational requests and decisions. Employee personal applications remain in the separate Staff Portal.</p></div><div className="identity-card"><span>YOUR ROLE</span><strong>{profile?.role||"Loading..."}</strong></div></section>{msg&&<div className="success-message action-feedback">{msg}</div>}{err&&<div className="error-message action-feedback">{err}</div>}
  <GovernanceFieldPalette onAddField={addAuthorizationField} context="Authorisation & Approval" compact/>
 <section className="panel"><div className="panel-header"><div><span className="eyebrow">ORGANISATIONAL WORKFLOW BOUNDARY</span><h2>Central organisational request channel</h2><p className="panel-description">Use this portal for procurement, finance, institutional HR, IT, programme and field operations, grants, communications, records and other organisational requests. Staff personal applications are excluded and remain in the Staff Portal: {STAFF_SELF_SERVICE_EXCLUSIONS.join("; ")}.</p></div></div></section><section className="panel"><div className="panel-header"><div><span className="eyebrow">GOVERNANCE REQUEST STANDARD</span><h2>Request Classification & Control</h2><p className="panel-description">Every request must identify the action sought, governing authority, decision authority, risk, compliance position and required supporting evidence before submission.</p></div></div></section><section className="panel"><div className="panel-header"><div><h2>New Authorisation Request</h2><p className="panel-description">The authenticated user becomes the requester automatically. Approval cannot be performed by the requester. Link the authorisation to the operational record it enables.</p></div></div><form onSubmit={submit}><div className="form-grid">
 <Field label="Title / Subject" name="title" value={form.title} onChange={change} required/>
