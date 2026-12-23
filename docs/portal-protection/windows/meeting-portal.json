@@ -3,10 +3,10 @@
   "portal": "Meeting Portal",
   "status": "open",
   "openedAt": "2026-12-23T18:48:24Z",
-  "lastActivityAt": "2026-12-23T18:48:24Z",
+  "lastActivityAt": "2026-12-23T18:49:28Z",
   "inactivityCloseHours": 72,
   "emergency": false,
-  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285. The 72-hour repair window opened 2026-12-21T10:57:45.416Z and expires 2026-12-24T10:57:45.416Z. This helper is used by the Signature Portal; no Meeting Portal workflow, authority, data, signing or runtime behavior is changed. Meeting Portal lock tests remain mandatory.\\nOwner authorization (23 December 2026): repair the Meeting Portal through opening its protection window. Exact scope is the authenticated daily-attendance owner-first handoff: both existing owner redirect paths pass ownerSigningToken to GatewaySigningPortal using gatewayToken. Preserve external guest emailSignToken and all signer, token, session, signature, document, archive, audit and delivery semantics. Add the paired static regression in tests/meeting-daily-attendance-email-signing.test.mjs. No Firestore rules, indexes, Gateway/Worker, credentials, auth roles, or other application behavior changes.",
+  "reason": "Owner-authorised shared controlled-archive inbox and PDF review presentation change; separately validated by each owning portal's existing lock tests. No portal authority or archive data policy changes.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\nOwner-approved narrow shared-file scope addition for owner-controlled personal signing-portal deletion: src/firebase/signaturePlatform.js. The owner renewal command is recorded at https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1476#issuecomment-7909755285. The 72-hour repair window opened 2026-12-21T10:57:45.416Z and expires 2026-12-24T10:57:45.416Z. This helper is used by the Signature Portal; no Meeting Portal workflow, authority, data, signing or runtime behavior is changed. Meeting Portal lock tests remain mandatory.\nOwner authorization (23 December 2026): repair the Meeting Portal through opening its protection window. Exact scope is the authenticated daily-attendance owner-first handoff: both existing owner redirect paths pass ownerSigningToken to GatewaySigningPortal using gatewayToken. Preserve external guest emailSignToken and all signer, token, session, signature, document, archive, audit and delivery semantics. Add the paired static regression in tests/meeting-daily-attendance-email-signing.test.mjs. No Firestore rules, indexes, Gateway/Worker, credentials, auth roles, or other application behavior changes.",
   "scope": [
     ".github/workflows/meeting-portal-fixture-browser.yml",
     "docs/portal-protection/records/meeting-portal.json",
@@ -61,7 +61,8 @@
     "src/components/DonorFunderRelations.jsx",
     "src/firebase/signaturePlatform.js",
     "src/firebase/meetingAttendanceSigning.js",
-    "tests/meeting-daily-attendance-email-signing.test.mjs"
+    "tests/meeting-daily-attendance-email-signing.test.mjs",
+    "tests/fixtures/meeting-portal-fixture.jsx"
   ],
   "activityLog": [
     {
@@ -244,6 +245,11 @@
       "at": "2026-12-23T18:48:24Z",
       "action": "opened",
       "description": "Owner-authorized 72-hour Meeting Portal repair window for PR #1574. Owner authorization (23 December 2026): repair the Meeting Portal through opening its protection window. Exact scope is the authenticated daily-attendance owner-first handoff: both existing owner redirect paths pass ownerSigningToken to GatewaySigningPortal using gatewayToken. Preserve external guest emailSignToken and all signer, token, session, signature, document, archive, audit and delivery semantics. Add the paired static regression in tests/meeting-daily-attendance-email-signing.test.mjs. No Firestore rules, indexes, Gateway/Worker, credentials, auth roles, or other application behavior changes. Window closes at 2026-12-26T18:48:24Z."
+    },
+    {
+      "at": "2026-12-23T18:49:28Z",
+      "action": "repair",
+      "description": "Added paired Meeting Portal isolated browser regression and TEST-only fixture probe for the authenticated owner Gateway query. No production fixture, application behavior, rules or shared guard changed."
     }
   ],
   "baseline": {
