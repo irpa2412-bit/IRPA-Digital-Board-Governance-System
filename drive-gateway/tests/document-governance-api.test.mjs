@@ -10,6 +10,7 @@ function fixture() {
     if(b.key==="__index__"){if(b.op==="add")index.add(b.recordKey);if(b.op==="list")return Response.json({keys:[...index]});return Response.json({ok:true});}
     if(b.op==="create"){if(records.has(b.key))return Response.json({error:"exists"}, {status:409});records.set(b.key,{...b.value,_v:1});return Response.json({ok:true});}
     if(b.op==="get")return Response.json({value:records.get(b.key)||null});
+    if(b.op==="update"){const current=records.get(b.key);if(!current)return Response.json({error:"missing"}, {status:404});records.set(b.key,{...current,...b.patch,_v:(current._v||1)+1});return Response.json({ok:true});}
     return Response.json({ok:true});
   }})};
   records.set("documentRequestRights/employee-1",{rights:{PAYMENT_VOUCHER:true},_v:1});
@@ -30,12 +31,26 @@ function fixture() {
     getInstitutionalProfileForUser:async()=>null,getFirestoreDocumentsByEmail:async()=>[],
     json:(body,status)=>Response.json(body,{status}),corsHeaders:()=>({}),
   };
-  return {route:createDocumentGovernanceRouter(deps),env:{ESIGN_DO:binding},records};
+  return {route:createDocumentGovernanceRouter(deps),env:{ESIGN_DO:binding},records,index};
 }
 test("request creation checks employee profile rights and persists request plus audit",async()=>{
   const f=fixture();const response=await f.route(new Request("https://gateway/api/document-governance/requests",{method:"POST",headers:{"content-type":"application/json","x-irpa-access-session":"test-session"},body:JSON.stringify({documentType:"PAYMENT_VOUCHER",authorisingOfficerUid:"director-1",details:{purpose:"test"}})}),f.env);
-  assert.equal(response.status,201);const body=await response.json();assert.equal(body.request.status,"ASSIGNED");assert.equal(body.request.assigneeUid,"director-1");assert.equal(body.request.audit[0].action,"REQUESTED");
+  assert.equal(response.status,201);const body=await response.json();assert.equal(body.request.status,"ASSIGNED");assert.equal(body.request.assigneeUid,"director-1");assert.equal(body.request.ownerUid,"employee-1");assert.equal(body.request.progressStage,"AWAITING_AUTHORISATION");assert.equal(body.request.pendingWithUid,"director-1");assert.equal(body.request.audit[0].action,"REQUESTED");
   assert.ok(f.records.has("documentGovernanceRequests/"+body.request.id));assert.ok(f.records.has("documentGovernanceAudit/"+body.request.audit[0].id));
+  f.records.set("documentGovernanceRequests/foreign-request",{id:"foreign-request",requesterUid:"other-employee",ownerUid:"other-employee",status:"ASSIGNED",_v:1});
+  f.index.add("documentGovernanceRequests/foreign-request");
+  const listed=await f.route(new Request("https://gateway/api/document-governance/my-requests",{headers:{"x-irpa-access-session":"test-session"}}),f.env);
+  const result=await listed.json();
+  assert.equal(listed.status,200);
+  assert.deepEqual(result.requests.map(item=>item.id),[body.request.id]);
+  assert.equal(result.requests[0].ownerUid,"employee-1");
+  assert.equal(result.requests[0].progressStage,"AWAITING_AUTHORISATION");
+  const timeline=await f.route(new Request("https://gateway/api/document-governance/requests/"+encodeURIComponent(body.request.id)+"/timeline",{headers:{"x-irpa-access-session":"test-session"}}),f.env);
+  const timelineBody=await timeline.json();
+  assert.equal(timeline.status,200);
+  assert.equal(timelineBody.request.ownerUid,"employee-1");
+  assert.equal(timelineBody.request.progressStage,"AWAITING_AUTHORISATION");
+  assert.ok(timelineBody.request.audit.length>=2);
 });
 test("my tasks returns only requests assigned to the authenticated user",async()=>{
   const f=fixture();const response=await f.route(new Request("https://gateway/api/document-governance/my-tasks",{headers:{"x-irpa-access-session":"test-session"}}),f.env);assert.equal(response.status,200);assert.deepEqual((await response.json()).tasks,[]);

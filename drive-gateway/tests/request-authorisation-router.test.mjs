@@ -30,13 +30,19 @@ function fixture({ authorityRole = "Programme Officer" } = {}) {
     { uid: "dio-1", appointmentTitle: "Director Internal Oversight", authorityRole: "Director Internal Oversight", seniorityRank: 2, email: "dio@example.invalid", active: true },
     { uid: "dir-2", appointmentTitle: "Director Operations", authorityRole: "Director Operations", seniorityRank: 3, email: "dir@example.invalid", active: true }
   ];
+  const resolverCalls = [];
+  const eligibilityCalls = [];
   const deps = {
     createStore: () => store,
     authenticateFirebaseRequest: async () => ({ user_id: authorityRole === "Executive Director" ? "ed-1" : "requester-1", email: "requester@example.invalid" }),
     readAccessAuthoritySession: async () => ({ authorityRole }),
     verifyAuthority: async () => ({ verified: true }),
-    resolveApprovers: async ({ requesterId }) => candidates.filter(item => item.uid !== requesterId),
-    assertApproverEligible: async ({ approverId, requesterId }) => {
+    resolveApprovers: async ({ requesterId, portal, docType }) => {
+      resolverCalls.push({ requesterId, portal, docType });
+      return candidates.filter(item => item.uid !== requesterId);
+    },
+    assertApproverEligible: async ({ approverId, requesterId, portal, docType }) => {
+      eligibilityCalls.push({ approverId, requesterId, portal, docType });
       const item = candidates.find(candidate => candidate.uid === approverId && candidate.uid !== requesterId);
       if (!item) throw Object.assign(new Error("ineligible"), { status: 403, code: "APPROVER_NOT_ELIGIBLE" });
       return item;
@@ -44,7 +50,7 @@ function fixture({ authorityRole = "Programme Officer" } = {}) {
     sendNotification: async () => true,
     clock: () => Date.parse("2026-12-23T08:00:00.000Z")
   };
-  return { route: createRequestAuthorisationRouter(deps), store, records, audits, documentRequests };
+  return { route: createRequestAuthorisationRouter(deps), store, records, audits, documentRequests, resolverCalls, eligibilityCalls };
 }
 const call = (route, path, method = "GET", body = {}) => route(new Request("https://gateway" + path, {
   method,
@@ -62,9 +68,26 @@ test("request creation persists a tracking record and append-only request audit"
   const body = await response.json();
   assert.equal(body.request.status, "PENDING_AUTHORISATION");
   assert.equal(body.request.assigneeUid, "ed-1");
+  assert.equal(body.request.resolverPortal, "FINANCE");
+  assert.equal(body.request.resolverDocType, "REQUEST");
+  assert.deepEqual(f.resolverCalls[0], { requesterId: "requester-1", portal: "FINANCE", docType: "REQUEST" });
   assert.equal(f.records.size, 1);
   assert.equal(f.audits.size, 1);
   assert.equal(body.request.audit[0].action, "REQUESTED");
+});
+
+test("authoriser lookup uses category and registered document portal scopes", async () => {
+  const f = fixture();
+  await call(f.route, "/api/requests-authorisation/authorisers?tier=2&category=Finance");
+  await call(f.route, "/api/requests-authorisation/authorisers?tier=2&category=Procurement");
+  await call(f.route, "/api/requests-authorisation/authorisers?tier=2&category=Governance");
+  await call(f.route, "/api/requests-authorisation/authorisers?tier=1&category=Finance&documentType=PAYMENT_VOUCHER");
+  assert.deepEqual(f.resolverCalls.map(({ portal, docType }) => ({ portal, docType })), [
+    { portal: "FINANCE", docType: "REQUEST" },
+    { portal: "PROCUREMENT", docType: "REQUEST" },
+    { portal: "DOCUMENTS", docType: "REQUEST" },
+    { portal: "FINANCE", docType: "PAYMENT_VOUCHER" }
+  ]);
 });
 
 test("requester and assigned-authoriser lists are independently scoped", async () => {
@@ -88,17 +111,22 @@ test("assigned officer approval revalidates Employee Register eligibility and re
     authorisingOfficerUid: "ed-1"
   });
   const id = (await create.json()).request.id;
+  const approvalScopes = [];
   const assignedRoute = createRequestAuthorisationRouter({
     createStore: () => f.store,
     authenticateFirebaseRequest: async () => ({ user_id: "ed-1" }),
     readAccessAuthoritySession: async () => ({ authorityRole: "Executive Director" }),
     verifyAuthority: async () => ({ verified: true }),
-    assertApproverEligible: async () => ({ appointmentTitle: "Executive Director", ruleVersion: "IRPA-EMPLOYEE-APPROVER-V1" }),
+    assertApproverEligible: async scope => {
+      approvalScopes.push({ portal: scope.portal, docType: scope.docType, requesterId: scope.requesterId, approverId: scope.approverId });
+      return { appointmentTitle: "Executive Director", ruleVersion: "IRPA-EMPLOYEE-APPROVER-V1" };
+    },
     clock: () => Date.parse("2026-12-23T08:00:00.000Z")
   });
   const approved = await call(assignedRoute, "/api/requests-authorisation/requests/" + id + "/approve", "POST", {});
   assert.equal(approved.status, 200);
   assert.equal((await approved.json()).request.status, "APPROVED");
+  assert.deepEqual(approvalScopes[0], { approverId: "ed-1", requesterId: "requester-1", portal: "DOCUMENTS", docType: "REQUEST" });
   assert.equal(f.audits.size, 2);
 });
 
@@ -129,6 +157,8 @@ test("Executive Director requests route to the next eligible director, never sel
   assert.equal(response.status, 201);
   const body = await response.json();
   assert.equal(body.request.assigneeUid, "dio-1");
+  assert.equal(body.request.resolverPortal, "FINANCE");
+  assert.deepEqual(f.resolverCalls[0], { requesterId: "ed-1", portal: "FINANCE", docType: "REQUEST" });
   assert.notEqual(body.request.assigneeUid, "ed-1");
 });
 
