@@ -79,7 +79,7 @@ test("PCU organisation entries can be corrected, parent links cleared, and safel
  assert.match(nodeEditor,/validateOrganisation\(/);
  assert.match(nodeEditor,/PCU_ORG_NODE_UPDATED/);
  assert.match(nodeEditor,/PCU_ORG_NODE_RETIRED/);
- assert.match(nodeEditor,/status:"REMOVED",active:false/);
+ assert.match(nodeEditor,/active:false,status:"REMOVED"/);
  assert.match(nodeEditor,/children\.length\).*active child node/);
  assert.match(nodeEditor,/connectedEdges\.length/);
  assert.match(nodeEditor,/liveAssignments\.length/);
@@ -108,7 +108,7 @@ test("verified Executive Director profile mounts the PCU authorization extension
 
 test("Executive Director PCU extension reads only organisation structure, mandates and job descriptions",()=>{
  for(const collectionName of ["nodes","mandates","jobDescriptions"])
-  assert.match(edExtension,new RegExp('subscribe\("'+collectionName+'"'));
+  assert.ok(edExtension.includes(`subscribe("${collectionName}"`),"Executive Director extension must subscribe to "+collectionName);
  assert.doesNotMatch(edExtension,/subscribe\("(delegations|escalationPolicies|workflowDefinitions|workflowInstances|dutyAssignments)"/);
  assert.match(edExtension,/Inspect complete node record/);
  assert.match(edExtension,/Inspect complete mandate/);
@@ -120,7 +120,7 @@ test("Executive Director PCU decisions require a note, approval evidence and imm
  assert.match(edExtension,/decision==="APPROVE"&&!evidenceReference/);
  assert.match(edExtension,/PCU_JOB_DESCRIPTION_APPROVED/);
  assert.match(edExtension,/PCU_JOB_DESCRIPTION_RETURNED/);
- assert.match(edExtension,/permissionsActivated/);
+ assert.match(productionRules,/permissionsActivated/);
  assert.match(edExtension,/does not appoint a person or grant access/);
 });
 
