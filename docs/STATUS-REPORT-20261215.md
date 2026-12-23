@@ -51,7 +51,7 @@ The current `src/documents/irpaDocumentTypes.mjs` defines all 13 document types,
 | GRN (Goods/Services Received Note) | Procurement Portal | Procurement authority |
 | Delivery Note | Procurement Portal | Procurement authority |
 | Payment Voucher | Finance Portfolio | Finance authority |
-| Donor Invoice / Fund Request | Finance Portfolio | Finance authority |
+| INVOICE | Finance Portfolio | Finance authority |
 | Cash Receipt | Finance Portfolio | Finance authority |
 | Invoice | Finance Portfolio | Finance authority |
 | Expense Claim / Travel Authorisation | Finance Portfolio | Finance authority |
@@ -83,7 +83,7 @@ Status definitions:
 | GRN | Procurement Portal; procurement authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real issuance acceptance; placeholder artwork |
 | Delivery Note | Procurement Portal; procurement authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real issuance acceptance; placeholder artwork |
 | Payment Voucher | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
-| Donor Invoice / Fund Request | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
+| INVOICE | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
 | Cash Receipt | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
 | Invoice | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
 | Expense Claim / Travel Authorisation | Finance Portfolio; finance authority. Actual menu visibility NOT VERIFIED. | NOT VERIFIED | NOT VERIFIED in production | Registration configured; actual row NOT VERIFIED | QR and void NOT VERIFIED; authenticated live response NOT VERIFIED | Placeholder asset | **PARTIAL** — no real finance issuance acceptance; placeholder artwork |
@@ -299,3 +299,9 @@ Therefore the real-portal ED stamping capability is **PARTIAL**, not certified O
 2. **ED electronic stamp:** PARTIAL. The production fixture canary passes, and the previous cleanup 403 is fixed for that canary path. The real ED portal session and normal issued-document integration remain unverified/incomplete. The versioned module is currently enabled in production, contrary to the OFF statement in PR #1212.
 
 **No claim is made that a real ED or Board Secretary signed in, that a real user's menu was observed, or that all 13 documents were issued and verified.**
+## Go-live CI status — 22 December 2026
+
+- Owner's repository-only go-live instruction authorises the full required CI run for PR #1467; the PR has been moved from draft to ready-for-review solely to enable review and required checks.
+- Current branch head before this documentation update: `d2567547452f3bd6b8cc60b423a1ddda0029c2ee`.
+- External delivery and reminder flags remain OFF. This documentation update does not authorise merge, deployment, production login or authenticated production testing.
+- Acceptance remains gated on source-PDF integrity, one-time signer submission, token expiry/revocation/resend, append-only audit, Drive archive references, email dry-run, full Gateway tests and frontend build.
