@@ -456,7 +456,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const submit=event=>{
   event.preventDefault();
   if(pendingIssue){setError("Complete the pending PDF archive before issuing another document.");return;}
-  if(requiresSignatureDeclaration){try{validateSignaturePrerequisiteDeclaration(signatureDeclaration)}catch(declarationError){setError(declarationError.message);return;}}\n  if(canRequestExternalSignature&&deliveryMode==="external"&&(!externalAssigneeName.trim()||!/^[^@ ]+@[^@ ]+\\.[^@ ]+$/.test(externalAssigneeEmail.trim()))){setError("External signature requires the assignee full name and a valid email address.");return;}
+  if(requiresSignatureDeclaration){try{validateSignaturePrerequisiteDeclaration(signatureDeclaration)}catch(declarationError){setError(declarationError.message);return;}}
+  if(canRequestExternalSignature&&deliveryMode==="external"&&(!externalAssigneeName.trim()||!/^[^@ ]+@[^@ ]+\\.[^@ ]+$/.test(externalAssigneeEmail.trim()))){setError("External signature requires the assignee full name and a valid email address.");return;}
 
   if(type==="CASH_RECEIPT"){
    for(const key of ["payer","amount","paymentMethod","sourceReference"]){
@@ -523,7 +524,8 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   }
  };
  const initiatorReviewFields=[
-  {label:"Document form",value:spec?.label||type},\n  ...(requiresSignatureDeclaration?[{label:"Completion / signature route",value:signatureDeclaration.type},...(isExternalSignatureDeclaration(signatureDeclaration.type)?[{label:"External signer name",value:signatureDeclaration.externalSignerName},{label:"External signer role",value:signatureDeclaration.externalSignerRole},{label:"External signer email",value:signatureDeclaration.externalSignerEmail}]:[])]:[]),
+  {label:"Document form",value:spec?.label||type},
+  ...(requiresSignatureDeclaration?[{label:"Completion / signature route",value:signatureDeclaration.type},...(isExternalSignatureDeclaration(signatureDeclaration.type)?[{label:"External signer name",value:signatureDeclaration.externalSignerName},{label:"External signer role",value:signatureDeclaration.externalSignerRole},{label:"External signer email",value:signatureDeclaration.externalSignerEmail}]:[])]:[]),
   ...(spec?.fields||[]).map(key=>({name:key,label:fieldLabel(key),value:values[key]??""})),
   ...(requiresAuthorisation?[
    {label:"Authorising officer",value:authorisers.find(item=>item.uid===authorisingOfficerUid)?.displayName||authorisingOfficerUid||"Not selected"},
