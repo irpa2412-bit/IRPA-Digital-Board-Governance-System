@@ -108,6 +108,17 @@ const PORTAL_LAYOUT_CSS = `/* Authorization & Approvals: contain every panel and
 }
 .authorization-approvals-portal .authorization-workspace-pane-content { min-width:0; padding:12px; }
 .authorization-approvals-portal .authorization-workspace-pane-content > * { min-width:0; max-width:100%; }
+ feat/authorization-pane-collapse-expand-20261219
+.organizational-workspace-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:16px; width:100%; min-width:0; }
+.organizational-workspace-card { grid-column:span 3; min-width:0; padding:16px; border:1px solid var(--irpa-readable-border,#cbd9d2); border-radius:12px; background:var(--irpa-readable-surface,#fff); }
+.organizational-workspace-card h3 { margin:0 0 8px; overflow-wrap:anywhere; }
+.organizational-workspace-card p,.organizational-workspace-card li { overflow-wrap:anywhere; }
+.organizational-workspace-card ul { margin:8px 0 0; padding-left:18px; }
+.workspace-layout-note { margin:14px 0 0; font-size:13px; color:var(--irpa-readable-muted,#526579); }
+@media (max-width:1100px) { .organizational-workspace-grid { grid-template-columns:repeat(8,minmax(0,1fr)); } .organizational-workspace-card { grid-column:span 4; } }
+@media (max-width:700px) { .organizational-workspace-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } .organizational-workspace-card { grid-column:1/-1; } }
+
+main
 `;
 export default function AuthorizationApprovals({profile,employee,isAdmin=false,financePortalAccess=false}){
  const[doc,setDoc]=useState(null);
@@ -119,11 +130,18 @@ export default function AuthorizationApprovals({profile,employee,isAdmin=false,f
  </section>;
  return <main className="authorization-approvals-portal" aria-label="Authorization & Approvals portal" data-testid="authorization-approvals-pane">
   <style>{PORTAL_LAYOUT_CSS}</style>
+ feat/authorization-pane-collapse-expand-20261219
+  {pane("application-directory","Organisational application workspaces",<section className="panel organizational-application-directory" aria-label="Organizational applications using central authorization"><div className="panel-header"><div><span className="eyebrow">CENTRAL ORGANISATIONAL REQUEST CHANNEL</span><p className="panel-description">Requests and approvals for these operational areas are governed through this portal. The source applications retain their operational records and execution functions; the authorization decision and audit trail are centralised here. Employee personal applications remain separate: {STAFF_SELF_SERVICE_EXCLUSIONS.join("; ")}.</p></div></div><div className="organizational-workspace-grid">{ORGANIZATIONAL_APPLICATIONS.map(item=><article className="organizational-workspace-card" key={item.id}><h3>{item.label}</h3><p>{item.modules.join(" · ")}</p><ul>{item.categories.map(category=><li key={category}>{category}</li>)}</ul></article>)}</div><p className="workspace-layout-note">Workspace layout standard: fluid 12 / 8 / 4-column responsive grid; minimum card width {ORGANIZATIONAL_WORKSPACE_LAYOUT.minCardWidthPx}px; content width capped at {ORGANIZATIONAL_WORKSPACE_LAYOUT.maxContentWidthPx}px; {ORGANIZATIONAL_WORKSPACE_LAYOUT.minimumControlHeightPx}px minimum control height; tables may scroll within their own region without widening the page.</p></section>)}
+
+ main
   {pane("authorization-inbox","My authorization inbox",<ApprovalPortalDashboard/>)}
   {pane("finance-approvals","Finance approval tasks",<FinancePortfolio profile={profile} employee={employee} isAdmin={isAdmin} view="approvals"/>)}
   {pane("procurement-approvals","Procurement approval tasks",<ProcurementPortal profile={profile} view="approvals"/>)}
   {pane("supporting-documents","Authorization supporting documents",<><ControlledDocumentUpload purpose="Authorization Supporting Document" onUploaded={setDoc}/>{doc&&<div className="success-message action-feedback">Supporting document ready and linked to the next authorization request: <strong>{doc.reference||doc.title}</strong>. Signature routing is available only after an authorization record reaches the appropriate approved state.</div>}</>)}
   {pane("new-request","Submit an organisational authorization request",<AuthorizationWorkflow supportingDocument={doc}/>)}
+ feat/authorization-pane-collapse-expand-20261219
+
   {pane("form-template-authorisation","Form template authorisation for execution",<FormTemplateAuthorisationPanel/>)}
+ main
  </main>;
 }
