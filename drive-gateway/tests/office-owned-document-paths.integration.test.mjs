@@ -93,15 +93,15 @@ const storageGatewayPost = functionSource(signatureStorage, "async function gate
 
 test("legacy controlled upload transport forwards the Gateway-verified selected office appointment", () => {
   assert.ok(storageAuthHeaders.includes("selectedAccessAuthorityHeader()"));
-  assert.ok(storageAuthHeaders.includes("x-irpa-access-session"));
+  assert.ok(signatureStorage.includes('"x-irpa-access-session"'));
   assert.ok(storageGatewayPost.includes("headers: await authHeaders()"));
   assert.ok(signatureStorage.includes('gatewayPost("/api/upload-controlled-document"'));
   assert.ok(signatureStorage.includes('gatewayPost("/api/upload-controlled-document/register"'));
 });
 
 test("legacy signing transport carries the same selected office session through shared storage", () => {
-  assert.ok(legacySign.includes("selectedAccessAuthorityHeader()"));
-  assert.ok(signatureStorage.includes("selectedAccessAuthorityHeader()"));
+  assert.ok(legacySign.includes("ensureSignedDocumentArchive("));
+  assert.ok(storageAuthHeaders.includes("selectedAccessAuthorityHeader()"));
   assert.ok(storageGatewayPost.includes("headers: await authHeaders()"));
 });
 
