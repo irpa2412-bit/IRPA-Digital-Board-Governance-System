@@ -797,6 +797,10 @@ export function createDocumentLifecycleRouter(deps) {
         const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,documentId},"FINAL_ARCHIVED");
         return deps.json({ok:true,documentId,status:"FINAL_ARCHIVE",archivePath:document.archivePath,archiveFolderId:document.archiveFolderId,alreadyArchived:true,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
       }
+      if(["PENDING_SIGNATURE","POST_SIGNATURE"].includes(String(target).toUpperCase())&&clean(document.status).toUpperCase()===String(target).toUpperCase()){
+        const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,documentId},String(target).toUpperCase());
+        return deps.json({ok:true,documentId,status:document.status,alreadyAtStage:true,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
+      }
       const transition=canTransition(identity,document,target);
       if(!transition.allowed)return deps.json({ok:false,error:transition.reason},403,deps.corsHeaders(request));
       const accessToken=await deps.getDriveAccessToken(env);
