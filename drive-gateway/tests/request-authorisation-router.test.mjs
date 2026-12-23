@@ -124,7 +124,7 @@ test("rejection requires a reason and does not mutate the request", async () => 
 test("Executive Director requests route to the next eligible director, never self or Board Secretary", async () => {
   const f = fixture({ authorityRole: "Executive Director" });
   const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
-    category: "Governance", requestType: "Institutional request", title: "ED request", tier: 1
+    category: "Governance", requestType: "Institutional request", title: "ED request", tier: 2
   });
   assert.equal(response.status, 201);
   const body = await response.json();
@@ -146,18 +146,17 @@ test("approved document request is mirrored for the existing issue-and-archive l
   const f = fixture();
   const fields = {
     date: "2026-12-23",
-    deliveryNoteNumber: "DN-001",
-    purchaseOrderReference: "PO-001",
-    supplier: "Supplier A",
-    items: "Rangeland equipment",
-    deliveredBy: "Supplier representative",
-    receivedBy: "Store officer",
-    condition: "Good",
-    inspection: "Accepted"
+    donor: "TRIAL Donor",
+    project: "TRIAL Rangeland restoration",
+    periodStart: "2026-01-01",
+    periodEnd: "2026-12-31",
+    currency: "TZS",
+    preparedBy: "TRIAL Programme Officer",
+    approvedBy: "Executive Director"
   };
   const created = await call(f.route, "/api/requests-authorisation/requests", "POST", {
-    category: "Procurement", requestType: "Delivery Note", title: "Issue delivery note",
-    tier: 2, authorisingOfficerUid: "ed-1", documentType: "DELIVERY_NOTE", documentFields: fields
+    category: "Finance", requestType: "Donor Financial Report", title: "Issue donor financial report",
+    tier: 2, authorisingOfficerUid: "ed-1", documentType: "DONOR_FINANCIAL_REPORT", documentFields: fields
   });
   assert.equal(created.status, 201);
   const id = (await created.json()).request.id;
@@ -173,7 +172,7 @@ test("approved document request is mirrored for the existing issue-and-archive l
   assert.equal(approved.status, 200);
   const mirror = await f.store.get("documentGovernanceRequests", id);
   assert.equal(mirror.status, "APPROVED");
-  assert.equal(mirror.type, "DELIVERY_NOTE");
+  assert.equal(mirror.type, "DONOR_FINANCIAL_REPORT");
   assert.deepEqual(mirror.details, fields);
   assert.equal(mirror.requesterUid, "requester-1");
   assert.equal(mirror.assigneeUid, "ed-1");
@@ -184,18 +183,17 @@ test("request destination closes only after verifying the issued document belong
   const f = fixture();
   const fields = {
     date: "2026-12-23",
-    deliveryNoteNumber: "DN-002",
-    purchaseOrderReference: "PO-002",
-    supplier: "Supplier B",
-    items: "Water troughs",
-    deliveredBy: "Supplier representative",
-    receivedBy: "Store officer",
-    condition: "Good",
-    inspection: "Accepted"
+    donor: "TRIAL Donor",
+    project: "TRIAL Rangeland restoration",
+    periodStart: "2026-01-01",
+    periodEnd: "2026-12-31",
+    currency: "TZS",
+    preparedBy: "TRIAL Programme Officer",
+    approvedBy: "Executive Director"
   };
   const created = await call(f.route, "/api/requests-authorisation/requests", "POST", {
-    category: "Procurement", requestType: "Delivery Note", title: "Issue delivery note",
-    tier: 2, authorisingOfficerUid: "ed-1", documentType: "DELIVERY_NOTE", documentFields: fields
+    category: "Finance", requestType: "Donor Financial Report", title: "Issue donor financial report",
+    tier: 2, authorisingOfficerUid: "ed-1", documentType: "DONOR_FINANCIAL_REPORT", documentFields: fields
   });
   const id = (await created.json()).request.id;
   const approver = createRequestAuthorisationRouter({
@@ -212,20 +210,32 @@ test("request destination closes only after verifying the issued document belong
     readAccessAuthoritySession: async () => ({ authorityRole: "Programme Officer" }),
     verifyAuthority: async () => ({ verified: true }),
     getIssuedDocument: async () => ({
-      ownerUid: "requester-1", documentType: "DELIVERY_NOTE",
-      reference: "IRPA-DN-2026-000001", issuanceStatus: "ISSUED", status: "WORKING", fileId: "drive-file-1", archiveFolderId: "archive-folder-1", pdfAttachedAt: "2026-12-23T09:00:00.000Z"
+      ownerUid: "requester-1", documentType: "DONOR_FINANCIAL_REPORT",
+      reference: "IRPA-DFRPT-2026-000001", issuanceStatus: "ISSUED", status: "WORKING", fileId: "drive-file-1", archiveFolderId: "archive-folder-1", pdfAttachedAt: "2026-12-23T09:00:00.000Z"
     }),
     sendNotification: async () => true,
     clock: () => Date.parse("2026-12-23T09:00:00.000Z")
   });
   const response = await call(requester, "/api/requests-authorisation/requests/" + id + "/destination", "POST", {
-    documentId: "issued-document-1", reference: "IRPA-DN-2026-000001"
+    documentId: "issued-document-1", reference: "IRPA-DFRPT-2026-000001"
   });
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.request.status, "ISSUED");
   assert.equal(body.request.destinationDocumentId, "issued-document-1");
   assert.equal(body.notificationSent, true);
+});
+
+
+test("client cannot downgrade a Tier 1 document to Tier 3", async () => {
+  const f = fixture();
+  const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Finance", requestType: "Payment Voucher", title: "Attempted tier downgrade",
+    tier: 3, documentType: "PAYMENT_VOUCHER"
+  });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, "REQUEST_TIER_MISMATCH");
+  assert.equal(f.records.size, 0);
 });
 
 test("Tier 3 document request creates a no-authorisation destination mirror", async () => {

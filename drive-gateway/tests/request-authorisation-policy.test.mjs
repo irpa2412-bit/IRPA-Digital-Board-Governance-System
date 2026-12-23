@@ -21,11 +21,14 @@ test("Tier 1 and Tier 2 require ED-office authorisation; Tier 3 does not",()=>{
  assert.throws(()=>requiresExecutiveDirectorAuthorisation(4),{code:"INVALID_REQUEST_TIER"});
 });
 
-test("ED-originated requests route to the next senior eligible Director, never the requester or Board Secretary",()=>{
+test("ED-originated requests route only to the DIO, with a valid delegated substitute as fallback",()=>{
  const selected=resolveSecondMostSeniorDirector(officers,"ed");
  assert.equal(selected.uid,"dio");
  assert.notEqual(selected.uid,"ed");
  assert.notEqual(selected.uid,"bs");
+ const delegated={uid:"dio-delegate",appointmentTitle:"Programme Officer",authorityRole:"ED Delegate",delegated:true,delegationId:"DIO-DELEGATION-1",seniorityRank:4};
+ assert.equal(resolveSecondMostSeniorDirector([officers[2],delegated],"ed").uid,"dio-delegate");
+ assert.equal(resolveSecondMostSeniorDirector([officers[2]],"ed"),null);
 });
 
 test("authoriser selection rejects self-selection, unavailable officers and Board Secretary",()=>{

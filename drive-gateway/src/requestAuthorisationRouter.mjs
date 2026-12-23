@@ -1,5 +1,5 @@
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
-import { IRPA_DOCUMENT_TYPES, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, documentGovernanceTier } from "../../src/documents/irpaDocumentTypes.mjs";
 import {
   buildRequestTrackingRecord,
   resolveSecondMostSeniorDirector,
@@ -62,7 +62,7 @@ async function candidatesFor(actor, env, deps) {
   const resolver = deps.resolveApprovers || employeeRegisterResolveApprovers;
   const resolverDeps = deps.resolverDeps || deps;
   const candidates = await resolver({
-    portal: "DOCUMENTS",
+    portal: isEd(actor.authorityRole) ? "FINANCE" : "DOCUMENTS",
     docType: "REQUEST",
     requesterId: actor.uid,
     deps: resolverDeps,
@@ -141,14 +141,22 @@ export function createRequestAuthorisationRouter(deps = {}) {
         const category = textField(body.category, 100);
         const requestType = textField(body.requestType, 100);
         const title = textField(body.title, 180);
-        const tier = Number(body.tier);
-        if (!category || !requestType || !title || ![1, 2, 3].includes(tier)) {
-          fail(422, "REQUEST_FIELDS_REQUIRED", "Category, request type, title and a valid tier (1–3) are required.");
+        if (!category || !requestType || !title) {
+          fail(422, "REQUEST_FIELDS_REQUIRED", "Category, request type and title are required.");
         }
         const documentType = clean(body.documentType).toUpperCase().replace(/[^A-Z0-9_]/g, "");
         const documentSpec = documentType ? IRPA_DOCUMENT_TYPES[documentType] : null;
         if (documentType && (!documentSpec || documentType === "DOCUMENT_REGISTER" || documentSpec.registration === false || IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(documentType))) {
           fail(422, "REQUEST_DOCUMENT_TYPE_INVALID", "Select an issuable IRPA document type.");
+        }
+        // The tier is server-owned. Document requests inherit the authoritative
+        // document-governance tier; organisational requests default to Tier 2.
+        // A client cannot downgrade a Tier 1/2 form to the Tier 3 no-ED path.
+        const configuredTier = documentType ? documentGovernanceTier(documentType) : "tier2";
+        if (!configuredTier) fail(422, "REQUEST_TIER_UNREGISTERED", "This form has no registered authorisation tier.");
+        const tier = Number(String(configuredTier).replace("tier", ""));
+        if (body.tier !== undefined && Number(body.tier) !== tier) {
+          fail(409, "REQUEST_TIER_MISMATCH", "The submitted tier does not match the server-registered form tier.");
         }
         const documentFields = documentType ? safeDetails(body.documentFields) : {};
         if (documentType) {
@@ -158,7 +166,7 @@ export function createRequestAuthorisationRouter(deps = {}) {
             }
           }
         }
-        const selectedCandidates = await candidatesFor(actor, env, deps);
+        const selectedCandidates = tier === 3 ? [] : await candidatesFor(actor, env, deps);
         let selected = null;
         if (tier !== 3) {
           if (isEd(actor.authorityRole)) {
@@ -354,7 +362,7 @@ export function createRequestAuthorisationRouter(deps = {}) {
         }
         const eligibility = deps.assertApproverEligible || employeeRegisterAssertApproverEligible;
         const approval = await eligibility({
-          portal: "DOCUMENTS",
+          portal: isEd(record.requesterAuthorityRole) ? "FINANCE" : "DOCUMENTS",
           docType: "REQUEST",
           requesterId: record.requesterUid,
           approverId: actor.uid,
