@@ -1,7 +1,7 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
 import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentDirectIssueAllowed, documentReadRolesForType, purchaseOrderReleaseAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
-import { assertDocumentIssueAllowed, markDocumentRequestIssued, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
+import { assertDocumentIssueAllowed, markDocumentRequestIssued, markDocumentRequestPdfArchived, markDocumentRequestFinalArchived, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
 import { canInitiate } from "./employeeRegisterApproverResolver.mjs";
 import { createDocumentsStorageManagerRouter } from "./documentsStorageManager.mjs";
 
@@ -183,6 +183,36 @@ async function commitDocumentAndAudit(deps,env,claims,documentId,patch,event,det
   if(typeof deps.commitDocumentAndAudit!=="function")throw new Error("Atomic document and audit commit is not configured.");
   const adminToken = await requireFirestoreAdminToken(deps, env);
   return deps.commitDocumentAndAudit(env,cleanId(documentId),adminToken,firestoreFields(patch),Object.keys(patch),firestoreFields(auditRecord),{createOnly:Boolean(options.createOnly)});
+}
+
+async function syncDocumentGovernanceArchive(deps,env,claims,identity,document,stage) {
+  const requestId=cleanId(document?.authorisationRequestId);
+  if(!requestId)return null;
+  const store=createCloudflareGovernanceStore(env);
+  const record=await store.get("documentGovernanceRequests",requestId);
+  if(!record)throw Object.assign(new Error("The document archive is saved, but its owner authorization tracking record could not be found."),{status:409,code:"DOCUMENT_REQUEST_TRACKING_NOT_FOUND"});
+  const ownerUid=clean(record.ownerUid||record.requesterUid);
+  if(!ownerUid||ownerUid!==clean(document.ownerUid)||clean(record.documentId)!==clean(document.documentId))
+    throw Object.assign(new Error("The document and owner authorization tracking record do not match."),{status:403,code:"DOCUMENT_REQUEST_OWNER_MISMATCH"});
+  const actor={uid:clean(claims.user_id),authorityRole:clean(identity?.authorityRole||identity?.role||identity?.actorType)};
+  const next=stage==="FINAL_ARCHIVED"
+    ?markDocumentRequestFinalArchived(record,{actor,document})
+    :markDocumentRequestPdfArchived(record,{actor,document});
+  if(next!==record){
+    const {id,_v,...patch}=next;
+    await store.update("documentGovernanceRequests",id,patch,{ifVersion:Number(record._v||1)});
+  }
+  const latestEvent=next.audit?.at(-1);
+  if(latestEvent&&(latestEvent.action==="PDF_ARCHIVED"||latestEvent.action==="FINAL_ARCHIVED")){
+    const collection=record.testRunId?"documentGovernanceCanaryAudit":"documentGovernanceAudit";
+    try{
+      await store.create(collection,latestEvent.id,{...latestEvent,recordOrigin:record.testRunId?"TRIAL":"PRODUCTION",testRunId:record.testRunId||null});
+    }catch(error){
+      const existing=await store.get(collection,latestEvent.id);
+      if(!existing)throw error;
+    }
+  }
+  return next;
 }
 
 async function listIssuedRegisterRecords(deps,env) {
