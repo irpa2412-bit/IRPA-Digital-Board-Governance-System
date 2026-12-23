@@ -159,3 +159,62 @@ test("quota incident disables non-essential scheduled Firestore consumers", () =
   assert.match(legacyGateway, /skip-legacy-gateway-deploy/);
   assert.match(gateway, /production data canary skipped/i);
 });
+test("Gateway Cron triggers are explicitly cleared while external reminders are disabled", () => {
+  const config = readWorkflow("drive-gateway/wrangler.toml");
+  assert.match(config, /EXTERNAL_FORM_REMINDERS_ENABLED = "false"/);
+  assert.match(config, /^\[triggers\]\s*$/m);
+  assert.match(config, /^\s*crons\s*=\s*\[\s*\]\s*$/m);
+  assert.doesNotMatch(config, /0 6 \* \* \*/);
+});
+test("Gateway deployment verifies exact live commit and reports the active Worker version", () => {
+  const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
+  assert.match(source, /health\.commit\s*!==\s*process\.env\.GIT_SHA/);
+  assert.match(source, /workerVersionId:version/);
+  assert.match(source, /activePercentage:100/);
+  const rollbackStart = source.indexOf("      - name: Roll back by promoting the captured Worker version");
+  const rollbackEnd = source.indexOf("      - name: Failure summary", rollbackStart);
+  const rollback = source.slice(rollbackStart, rollbackEnd);
+  assert.ok(rollbackStart >= 0 && rollbackEnd > rollbackStart);
+  assert.match(rollback, /workers\/scripts\/irpa-google-drive-gateway\/deployments/);
+  assert.match(rollback, /PREVIOUS_VERSION/);
+  assert.doesNotMatch(rollback, /wrangler deploy/);
+});
+test("Gateway production deployment reports its active Worker version after exact-commit health verification", () => {
+  const source = readWorkflow(".github/workflows/cloudflare-production-gateway.yml");
+  assert.match(source, /h\.commit\s*!==\s*process\.env\.GIT_SHA/);
+  assert.match(source, /workerVersionId:active\[0\]\.version_id/);
+});
+
+test("Gateway rollback only reports success after the captured 100% Worker version is restored", () => {
+  const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
+  assert.match(source, /const activeVersions = \(deployment\?\.versions \|\| \[\]\)\.filter\(/);
+  assert.match(source, /activeVersions\.length !== 1/);
+  assert.match(source, /Number\(version\?\.percentage\) === 100/);
+  const rollbackStart = source.indexOf("      - name: Roll back by promoting the captured Worker version");
+  const rollbackEnd = source.indexOf("      - name: Failure summary", rollbackStart);
+  const rollback = source.slice(rollbackStart, rollbackEnd);
+  assert.ok(rollbackStart >= 0 && rollbackEnd > rollbackStart);
+  assert.match(rollback, /restored=false/);
+  assert.match(rollback, /if \[\[ "\$restored" != "true" \]\]/);
+  assert.match(rollback, /active\.length===1&&active\[0\]\.version_id===process\.env\.PREVIOUS_VERSION/);
+  assert.match(rollback, /did not reach a verified 100% deployment/);
+  assert.doesNotMatch(rollback, /workers\/triggered_by/);
+});
+
+test("production Gateway health gates require an explicit production environment", () => {
+  const noSecretSync = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
+  const productionGateway = readWorkflow(".github/workflows/cloudflare-production-gateway.yml");
+
+  assert.ok(noSecretSync.includes('h.environment !== "production"'));
+  assert.ok(noSecretSync.includes('health.environment !== "production"'));
+  assert.ok(noSecretSync.includes('h.environment === "production"'));
+  assert.ok(!noSecretSync.includes('h.environment === "staging"'));
+  assert.ok(!noSecretSync.includes('h.environment !== "staging"'));
+  assert.ok(!noSecretSync.includes('health.environment === "staging"'));
+  assert.ok(!noSecretSync.includes('health.environment !== "staging"'));
+
+  assert.ok(productionGateway.includes('health.environment === "production"'));
+  assert.ok(productionGateway.includes('h.environment!=="production"'));
+  assert.ok(!productionGateway.includes('health.environment !== "staging"'));
+  assert.ok(!productionGateway.includes('h.environment==="staging"'));
+});
