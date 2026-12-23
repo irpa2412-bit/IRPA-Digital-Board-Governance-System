@@ -2221,7 +2221,8 @@ async function actualDataAccessRoute(request, env) {
   }
 }
 
-async function resolveSignatureOfficeContext(request,env,claims,adminToken){
+async function resolveSignatureOfficeContext(request,env,claims,officeStoreToken=null){
+  const mappingAccessToken=officeStoreToken||await getFirestoreAdminAccessToken(env);
   const uid=String(claims?.user_id||"").trim();
   const sessionId=String(request.headers.get("x-irpa-access-session")||"").trim();
   const session=await readAccessAuthoritySession(env,uid,sessionId);
@@ -2232,17 +2233,17 @@ async function resolveSignatureOfficeContext(request,env,claims,adminToken){
   const sourceCollection=String(verification.authoritySourceCollection||"");
   const sourceRecordId=String(verification.authoritySourceRecordId||"");
   const getMapping=async key=>{
-    const raw=await getFirestoreDocument(env,"accessProfileIdentities/"+key,adminToken);
+    const raw=await getFirestoreDocument(env,"accessProfileIdentities/"+key,mappingAccessToken);
     return raw?firestoreDocumentToPlain(raw):null;
   };
   const createMapping=async(key,value)=>{
     const url="https://firestore.googleapis.com/v1/projects/"+getFirebaseProjectId(env)+"/databases/(default)/documents/accessProfileIdentities?documentId="+encodeURIComponent(key);
-    const response=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+adminToken,"Content-Type":"application/json"},body:JSON.stringify({fields:signatureDraftFirestoreValue(value).mapValue.fields})});
+    const response=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+mappingAccessToken,"Content-Type":"application/json"},body:JSON.stringify({fields:signatureDraftFirestoreValue(value).mapValue.fields})});
     if(response.status===409)throw Object.assign(new Error("The office profile mapping already exists."),{code:"ALREADY_EXISTS"});
     if(!response.ok)throw Object.assign(new Error("The office profile mapping could not be persisted."),{status:503,code:"OFFICE_PROFILE_MAPPING_WRITE_FAILED"});
   };
   const officeProfileId=await resolveOfficeProfileId({sourceCollection,sourceRecordId,getMapping,createMapping});
-  const folderRaw=await getFirestoreDocument(env,"profileDriveFolders/"+officeProfileId,adminToken);
+  const folderRaw=await getFirestoreDocument(env,"profileDriveFolders/"+officeProfileId,mappingAccessToken);
   const folder=folderRaw?firestoreDocumentToPlain(folderRaw):null;
   const ownerProfileFolderId=String(folder?.driveFolderId||"").trim();
   if(!ownerProfileFolderId)throw Object.assign(new Error("The selected office profile folder must be provisioned through the profile archive before office-owned signing is enabled."),{status:409,code:"OFFICE_PROFILE_FOLDER_NOT_PROVISIONED"});
@@ -2863,8 +2864,7 @@ async function uploadControlledDocument(request, env) {
   let officeContext=null;
   if(selectedSessionId){
     if(!officeDocumentAttributionEnabled(env))return json({ok:false,code:"OFFICE_OWNERSHIP_DISABLED",error:"Office-owned document upload is not enabled; no administrator or personal-profile fallback was used."},409,corsHeaders(request));
-    const adminToken=await getFirestoreAdminAccessToken(env);
-    officeContext=await resolveSignatureOfficeContext(request,env,claims,adminToken);
+    officeContext=await resolveSignatureOfficeContext(request,env,claims);
   }
   const data = await request.json();
   const fileName = cleanName(data.fileName || "IRPA-governance-document.pdf");
