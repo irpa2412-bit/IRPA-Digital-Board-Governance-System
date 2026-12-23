@@ -472,3 +472,16 @@ test("typed signer address takes precedence over a registered profile address wi
   assert.match(addSigner[1],/uid:registered\.uid,identityType:"account"[\s\S]*?email:recipientEmail/);
   assert.doesNotMatch(addSigner[1],/email:registeredEmail/);
 });
+
+
+test("meeting attendance owner tokens use the authenticated Gateway signing route", () => {
+  const source = fs.readFileSync(new URL("../src/firebase/meetingAttendanceSigning.js", import.meta.url), "utf8");
+  const resume = source.match(/export async function resumeDailyAttendanceSigning\\([\\s\\S]*?\\n\\}/);
+  const dispatch = source.match(/export async function dispatchDailyAttendanceSigning\\([\\s\\S]*?\\n\\}/);
+  assert.ok(resume, "the existing attendance resume pathway must remain present");
+  assert.ok(dispatch, "the existing attendance dispatch pathway must remain present");
+  assert.match(resume[0], /window\\.location\\.assign\\("\\/?\\?gatewayToken="/);
+  assert.match(dispatch[0], /window\\.location\\.assign\\("\\/?\\?gatewayToken="/);
+  assert.doesNotMatch(resume[0], /emailSignToken/);
+  assert.doesNotMatch(dispatch[0], /emailSignToken/);
+});
