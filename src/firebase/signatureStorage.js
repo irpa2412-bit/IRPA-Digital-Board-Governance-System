@@ -16,9 +16,12 @@ function requireGateway() {
 async function authHeaders() {
   if (!auth.currentUser) throw new Error("Authentication is required.");
   const token = await getIdToken(auth.currentUser);
+  let accessAuthoritySessionId = "";
+  try { accessAuthoritySessionId = String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId") || "").trim(); } catch {}
   return {
     Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json"
+    "Content-Type": "application/json",
+    ...(accessAuthoritySessionId ? {"x-irpa-access-session": accessAuthoritySessionId} : {})
   };
 }
 
