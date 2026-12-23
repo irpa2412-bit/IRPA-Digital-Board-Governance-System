@@ -119,6 +119,7 @@ test("authorization request completes only after the document reaches 05-Final A
  r=decideDocumentRequest(r,{actor:ed,decision:"APPROVED",clock});
  r=markDocumentRequestIssued(r,{actor:requester,documentId:"doc-1",reference:"IRPA-PV-2026-000001",clock});
  const working={documentId:"doc-1",ownerUid:requester.uid,issuanceStatus:"ISSUED",fileId:"pdf-1",fileName:"IRPA-PV-2026-000001.pdf",archiveFolderId:"folder-working",archivePath:"Document Lifecycle/01-Working Documents/IRPA-DOC-doc-1",sha256:"b".repeat(64),archiveFileWebViewLink:"https://drive.example/pdf-1"};
+ assert.throws(()=>markDocumentRequestFinalArchived(r,{actor:ed,document:{...working,status:"FINAL_ARCHIVE",finalArchiveStatus:"ARCHIVED",finalArchiveFileId:"final-pdf-1"},clock}),{code:"DOCUMENT_REQUEST_PDF_ARCHIVE_REQUIRED"});
  r=markDocumentRequestPdfArchived(r,{actor:requester,document:working,clock});
  const finalArchive={...working,status:"FINAL_ARCHIVE",finalArchiveStatus:"ARCHIVED",finalArchiveFileId:"final-pdf-1",finalArchiveFileWebViewLink:"https://drive.example/final-pdf-1",archiveFolderId:"folder-final",archivePath:"Document Lifecycle/05-Final Archive/IRPA-DOC-doc-1",finalArchivedAt:"2026-12-02T12:00:00.000Z"};
  assert.throws(()=>markDocumentRequestFinalArchived(r,{actor:ed,document:{...finalArchive,finalArchiveFileId:""},clock}),{code:"DOCUMENT_FINAL_ARCHIVE_NOT_VERIFIED"});
