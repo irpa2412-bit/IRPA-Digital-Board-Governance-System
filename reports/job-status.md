@@ -71,3 +71,30 @@ If the owner wants this specific guard proof operation to proceed, provide writt
 - No changes to `src/pages/EmployeePayments.jsx` or protected files outside a valid repair window.
 - External delivery and reminder flags remain OFF.
 - No production data or live Drive mutation.
+
+
+---
+
+## Daily update — 23 December 2026 (current main refresh)
+
+**Main:** `710f0e598eb5fb905b2fde6cd5bfe870de582802` — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/710f0e598eb5fb905b2fde6cd5bfe870de582802
+
+| Work | Status | Head / merge SHA | Evidence / next action |
+|---|---|---|---|
+| #1467 external form delivery | MERGED | `337c490ad1f19e9735b4e16302e165590da1f8eb` | PR head `6db6fa5aae19f0e7d21499328c9290a4de165aad`; 39 success, 16 conditional skips, 0 failures/pending; acceptance #51246189812 and register #51246190891 passed. Flags remain OFF. |
+| #1543 request policy | MERGED | `d0a92b9d246f98bddf6c78fc7833450f8c443bc6` | Policy only; no general Gateway/UI/destination acceptance. |
+| #1546 folder/form authorisation | MERGED | `d4508e6d0496b382bae13a027a5142713d094a6e` | Dedicated suite 10/10; full PR workflow set 42 success, 16 conditional skips, 0 failures/pending. |
+| #1545 assurance correction | MERGED | `710f0e598eb5fb905b2fde6cd5bfe870de582802` | Consolidated register #51251662956: 56 suites, 56 pass, 0 fail. |
+| #1547 requests Gateway | OPEN | `a37c428008c2814c6e5b91337ded435a5b9dccf5` | CI in progress; no merge/deploy. |
+| #1548 requests UI | OPEN | `8517ae558db4bc2aad1d53331bc58c89e045ccd0` | CI in progress; depends on #1547 API availability. |
+| Requests destination | NOT ACCEPTED | branch `feat/requests-authorisation-destination-20261223` | Must connect approved request to existing document issuance, My Documents and register paths; not yet a PR. |
+| Current-main register | PASS | main `710f0e598eb5fb905b2fde6cd5bfe870de582802` | Run #51250721781: 56 suites pass, 0 fail, register count 0. |
+| Gateway production deployment | BLOCKED | run #51250721725 | Cloudflare cron trigger limit `10072`; out-of-scope account capacity/settings required. |
+| Google Drive Gateway deployment | BLOCKED | run #51250721853 | Missing bundler dependencies: pdf-lib, jszip, fast-xml-parser, jose, unpdf. Repair repository dependency/build context. |
+
+### Preserved controls
+- Both external delivery and reminder flags remain OFF.
+- No production login, authenticated production E2E, or live request/Drive mutation.
+- No changes to GitHub settings, branch protection, secrets, accounts, or external service settings.
+- No check or guard weakened, skipped or bypassed.
+- Deadline remains 30 December 2026; if destination integration or required checks remain blocked by 28 December, record the exact blocker and cut breadth first.
