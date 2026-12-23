@@ -186,11 +186,6 @@ test("completed invitations cannot be replayed while the separately issued signe
  assert.equal(x.archived.length,1);
  assert.equal(x.notified.length,1);
 });
- d53/l2-external-signature-contracts
-
- fix/external-form-sign-token-validation-20261222
-
-
 test("external signer must accept the declaration before a signature can be archived",async()=>{
  const x=setup({type:"DELIVERY_NOTE"});
  const created=await x.call("/external-forms/deliveries",{method:"POST",body:{documentId:"doc-001",documentType:"DELIVERY_NOTE",assigneeName:"Assigned Receiver",assigneeEmail:"receiver@example.org"}});
@@ -207,5 +202,4 @@ test("external signer must accept the declaration before a signature can be arch
  assert.equal(accepted.status,200);
  assert.equal(x.archived.length,1);
 });
- feat/external-form-delivery-20261221
  feat/external-form-delivery-20261221
