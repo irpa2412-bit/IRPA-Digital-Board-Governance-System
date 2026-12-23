@@ -156,7 +156,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       // Board-reporting Director of Internal Oversight. An ED delegate is a
       // fallback only when no active, current DIO appointment exists.
       if (activeInternalOversightDirectorExists) {
-        if (!isInternalOversightDirector(row)) continue;
+        if (!isInternalOversightDirector(row) || !hasCurrentRoleAssignment(row,appointmentTitle,now)) continue;
       } else if (!delegation) continue;
     } else if (financePortal && !isExecutiveDirector && !delegation) continue;
     if (!financePortal && !isExecutiveDirector && !scopedOperationalTitle && !delegation) continue;
