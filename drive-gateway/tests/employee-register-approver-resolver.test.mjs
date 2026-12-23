@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {resolveApprovers,assertApproverEligible,APPROVER_RULE_VERSION} from "../src/employeeRegisterApproverResolver.mjs";
 const NOW=new Date("2026-12-17T10:00:00Z");
-const row=(uid,role,extra={})=>({uid,name:uid,status:"Active",position:role,appointmentStartDate:"2025-01-01",...extra});
+const row=(uid,role,extra={})=>({uid,name:uid,status:"Active",position:role,appointmentStartDate:"2025-01-01",assignedRoleEntries:role==="Executive Director"||role==="Board Secretary"?[]:[{assignmentId:"assignment-"+uid,assignmentType:"SECRETARIAT_ADMINISTRATIVE_ROLE",roleId:role.toLowerCase().replace(/[^a-z0-9]+/g,"-"),roleTitle:role,status:"ACTIVE",effectiveFrom:"2025-01-01",reviewBy:"2027-01-01"}],...extra});
 function fixture(rows){
  const deps={
   getFirestoreAdminAccessToken:async()=>"mock-token",
