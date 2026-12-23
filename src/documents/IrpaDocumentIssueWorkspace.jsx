@@ -133,7 +133,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [authorisingOfficerUid,setAuthorisingOfficerUid]=useState("");
  const [governanceRequest,setGovernanceRequest]=useState(null);
  const [governanceBusy,setGovernanceBusy]=useState(false);
- const governanceFieldsLocked=requiresAuthorisation&&Boolean(governanceRequest&&governanceRequest.status!=="REJECTED");
+ const governanceFieldsLocked=Boolean(governanceRequest&&governanceRequest.status!=="REJECTED");
 
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
  const [values,setValues]=useState(()=>initialFields(spec||{fields:[]}));
@@ -438,7 +438,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
     }
    }
   }
-  if(requiresAuthorisation){
+  if(requiresAuthorisation||governanceRequest){
    if(!governanceRequest||governanceRequest.status==="REJECTED"){
     if(!authorisingOfficerUid){setError("Select the authorising officer before submitting this document for approval.");return;}
    }else if(governanceRequest.status!=="APPROVED"){
