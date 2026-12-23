@@ -23,6 +23,7 @@ function fixture({ authorityRole = "Programme Officer" } = {}) {
     async list(collection) { return [...(collection === "requestAuthorisationRequests" ? records : audits).values()]; }
   };
   const candidates = [
+    { uid: "ed-1", appointmentTitle: "Executive Director", authorityRole: "Executive Director", seniorityRank: 1, email: "ed@example.invalid", active: true },
     { uid: "dio-1", appointmentTitle: "Director Internal Oversight", authorityRole: "Director Internal Oversight", seniorityRank: 2, email: "dio@example.invalid", active: true },
     { uid: "dir-2", appointmentTitle: "Director Operations", authorityRole: "Director Operations", seniorityRank: 3, email: "dir@example.invalid", active: true }
   ];
@@ -52,12 +53,12 @@ test("request creation persists a tracking record and append-only request audit"
   const f = fixture();
   const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
     category: "Finance", requestType: "Funding request", title: "Request approval", tier: 2,
-    authorisingOfficerUid: "dio-1", details: { purpose: "Field work" }
+    authorisingOfficerUid: "ed-1", details: { purpose: "Field work" }
   });
   assert.equal(response.status, 201);
   const body = await response.json();
   assert.equal(body.request.status, "PENDING_AUTHORISATION");
-  assert.equal(body.request.assigneeUid, "dio-1");
+  assert.equal(body.request.assigneeUid, "ed-1");
   assert.equal(f.records.size, 1);
   assert.equal(f.audits.size, 1);
   assert.equal(body.request.audit[0].action, "REQUESTED");
@@ -86,10 +87,10 @@ test("assigned officer approval revalidates Employee Register eligibility and re
   const id = (await create.json()).request.id;
   const assignedRoute = createRequestAuthorisationRouter({
     createStore: () => f.store,
-    authenticateFirebaseRequest: async () => ({ user_id: "dio-1" }),
+    authenticateFirebaseRequest: async () => ({ user_id: "ed-1" }),
     readAccessAuthoritySession: async () => ({ authorityRole: "Director Internal Oversight" }),
     verifyAuthority: async () => ({ verified: true }),
-    assertApproverEligible: async () => ({ appointmentTitle: "Director Internal Oversight", ruleVersion: "IRPA-EMPLOYEE-APPROVER-V1" }),
+    assertApproverEligible: async () => ({ appointmentTitle: "Executive Director", ruleVersion: "IRPA-EMPLOYEE-APPROVER-V1" }),
     clock: () => Date.parse("2026-12-23T08:00:00.000Z")
   });
   const approved = await call(assignedRoute, "/api/requests-authorisation/requests/" + id + "/approve", "POST", {});
@@ -107,10 +108,10 @@ test("rejection requires a reason and does not mutate the request", async () => 
   const id = (await create.json()).request.id;
   const reject = createRequestAuthorisationRouter({
     createStore: () => f.store,
-    authenticateFirebaseRequest: async () => ({ user_id: "dio-1" }),
+    authenticateFirebaseRequest: async () => ({ user_id: "ed-1" }),
     readAccessAuthoritySession: async () => ({ authorityRole: "Director Internal Oversight" }),
     verifyAuthority: async () => ({ verified: true }),
-    assertApproverEligible: async () => ({ appointmentTitle: "Director Internal Oversight" })
+    assertApproverEligible: async () => ({ appointmentTitle: "Executive Director" })
   });
   const response = await call(reject, "/api/requests-authorisation/requests/" + id + "/reject", "POST", {});
   assert.equal(response.status, 422);
