@@ -26,3 +26,16 @@ test("request workspace exposes requester list, assigned inbox, history and deci
     assert.ok(source.includes(label), "missing request workspace section " + label);
   }
 });
+
+test("controlled document uploader is located inside the request forms workspace", async () => {
+  const workspace = await read("src/authorization/GeneralRequestsWorkspace.jsx");
+  const portal = await read("src/pages/AuthorizationApprovals.jsx");
+  assert.match(workspace, /ControlledDocumentUpload/);
+  assert.match(workspace, /Authorization Request Supporting Document/);
+  assert.match(workspace, /supportingDocument: \{ documentId: supportingDocument\.id, reference: supportingDocument\.reference \}/);
+  assert.match(workspace, /onSupportingDocumentUploaded\?\.\(document\)/);
+  assert.match(portal, /GeneralRequestsWorkspace onSupportingDocumentUploaded=\{setDoc\}/);
+  assert.match(portal, /AuthorizationWorkflow supportingDocument=\{doc\}/);
+  assert.doesNotMatch(portal, /Authorization supporting documents/);
+  assert.doesNotMatch(portal, /ControlledDocumentUpload/);
+});
