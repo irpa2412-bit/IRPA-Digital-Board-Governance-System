@@ -37,6 +37,11 @@ test("unspecified source language is never silently treated as English", () => {
   assert.match(translation, /<option value="">Select the document source language<\/option>/);
 });
 
+test("Documents Portal uses its isolated lifecycle components rather than shared portal components", () => {
+  assert.match(lifecycle, /import DocumentReader from "\.\.\/documents\/LifecycleDocumentReader"/);
+  assert.match(lifecycle, /import DocumentTranslationWorkspace from "\.\.\/documents\/DocumentTranslationWorkspace"/);
+});
+
 test("My Documents reader uses the authenticated document-lifecycle download route", () => {
   assert.match(reader, /import\{downloadLifecycleDocument\}from"\.\.\/firebase\/documentLifecycle"/);
   assert.match(reader, /lifecycleDocument\?await downloadLifecycleDocument\(documentId,doc\.fileId\)/);
