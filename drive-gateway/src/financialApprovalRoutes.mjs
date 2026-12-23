@@ -61,6 +61,7 @@ export function createFinancialApprovalRouter(deps) {
       const resolverReadCache=new Map();
       const financeResolverDeps={
         ...resolverDeps,
+        getFirestoreAdminAccessToken:async()=>token,
         getFirestoreDocumentsByField:(...args)=>{
           const cacheKey=JSON.stringify([args[1],args[2],args[3],args[5]??100]);
           if(!resolverReadCache.has(cacheKey))resolverReadCache.set(cacheKey,getFirestoreDocumentsByField(...args));
