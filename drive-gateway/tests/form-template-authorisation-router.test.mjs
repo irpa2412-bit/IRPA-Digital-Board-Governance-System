@@ -127,3 +127,82 @@ test("an authorised form can be marked redundant without deleting its record",as
  assert.equal(h.rows.size,1);
  assert.equal(h.audits.size,2);
 });
+
+
+test("one folder authorisation covers every child form and blocks duplicate form-level approval",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock",IRPA_APP_URL:"https://irpa-digital-board-governance.web.app"};
+ const catalog=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ const folder=catalog.folders.find(item=>item.group==="STAFF");
+ assert.ok(folder);
+ assert.ok(folder.formCount>1);
+ const approved=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FOLDER",folderGroup:folder.group,templateFingerprint:folder.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(approved.status,201);
+ assert.equal((await read(approved)).record.formCount,folder.formCount);
+ const after=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ const children=after.forms.filter(item=>item.group==="STAFF");
+ assert.equal(children.length,folder.formCount);
+ assert.ok(children.every(item=>item.status==="AUTHORISED"&&item.authorisationScope==="FOLDER"));
+ const child=children[0];
+ const duplicate=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FORM",formId:child.id,templateFingerprint:child.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(duplicate.status,409);
+ assert.equal((await read(duplicate)).code,"FORM_SCOPE_COVERED_BY_FOLDER");
+ assert.equal(h.rows.size,1);
+ assert.equal(h.audits.size,1);
+});
+
+test("one individual form authorisation covers its fields but does not authorise sibling forms",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const catalog=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ const form=catalog.forms.find(item=>item.group==="STAFF");
+ const sibling=catalog.forms.find(item=>item.group==="STAFF"&&item.id!==form.id);
+ assert.ok(form&&sibling);
+ const approved=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FORM",formId:form.id,templateFingerprint:form.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(approved.status,201);
+ const after=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ const selected=after.forms.find(item=>item.id===form.id);
+ const other=after.forms.find(item=>item.id===sibling.id);
+ assert.equal(selected.status,"AUTHORISED");
+ assert.equal(selected.authorisationScope,"FORM");
+ assert.equal(other.status,"UNAUTHORISED");
+ assert.equal(other.authorisationScope,null);
+ assert.equal(after.folders.find(item=>item.group==="STAFF").status,"UNAUTHORISED");
+});
+
+test("folder authorisation supersedes prior child approvals and remains the single effective scope",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const catalog=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ const form=catalog.forms.find(item=>item.group==="DOCUMENTS");
+ const folder=catalog.folders.find(item=>item.group==="DOCUMENTS");
+ const formApproval=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FORM",formId:form.id,templateFingerprint:form.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(formApproval.status,201);
+ const folderApproval=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FOLDER",folderGroup:folder.group,templateFingerprint:folder.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(folderApproval.status,201);
+ const after=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ const selected=after.forms.find(item=>item.id===form.id);
+ assert.equal(selected.status,"AUTHORISED");
+ assert.equal(selected.authorisationScope,"FOLDER");
+ const storedChild=[...h.rows.values()].find(row=>row.scopeType!=="FOLDER"&&row.formId===form.id);
+ assert.equal(storedChild.status,"SUPERSEDED");
+});
+
+
+test("retiring a folder authorisation reopens individual child-form review without reviving stale approvals",async()=>{
+ const h=makeHarness(),env={FIREBASE_PROJECT_ID:"mock"};
+ const catalog=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ const folder=catalog.folders.find(item=>item.group==="STAFF");
+ const child=catalog.forms.find(item=>item.group==="STAFF");
+ const firstIndividual=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FORM",formId:child.id,templateFingerprint:child.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(firstIndividual.status,201);
+ const folderApproval=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FOLDER",folderGroup:folder.group,templateFingerprint:folder.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(folderApproval.status,201);
+ const retired=await h.route(request("POST",{action:"REDUNDANT",scopeType:"FOLDER",folderGroup:folder.group}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(retired.status,200);
+ const afterRetire=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ const reopened=afterRetire.forms.find(item=>item.id===child.id);
+ assert.equal(reopened.status,"REVIEW_REQUIRED");
+ const individual=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FORM",formId:child.id,templateFingerprint:child.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(individual.status,201);
+ const afterIndividual=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
+ assert.equal(afterIndividual.forms.find(item=>item.id===child.id).authorisationScope,"FORM");
+ assert.equal(afterIndividual.forms.find(item=>item.id!==child.id&&item.group==="STAFF").status,"REVIEW_REQUIRED");
+});

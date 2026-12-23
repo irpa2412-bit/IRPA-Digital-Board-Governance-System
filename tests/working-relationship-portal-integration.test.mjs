@@ -104,3 +104,11 @@ test("GIS Mapping is an independently protected owner of only its approved contr
  }
  assert.deepEqual(portalRegister.portals["GIS Mapping"].lockTests,["tests/gis-mapping-portal.test.mjs","tests/gis-plot-extractor.test.mjs","tests/gis-plot-extractor-files.test.mjs","tests/gis-workspace-integration.test.mjs"]);
 });
+
+
+test("Signature Portal repair amendment preserves inherited shared dependency coverage",()=>{
+ const signatureRecord=JSON.parse(read("../docs/portal-protection/records/signature-portal.json"));
+ for(const path of sharedDependencies){
+  assert.ok(signatureRecord.activeAmendment?.files?.includes(path),`Signature Portal repair amendment omits inherited shared dependency: ${path}`);
+ }
+});

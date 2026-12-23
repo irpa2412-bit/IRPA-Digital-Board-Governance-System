@@ -43,8 +43,22 @@ export function createGatewaySigningAuthorityVerifier({
         for(const row of await getRows(collectionName,"email",email))add(row,collectionName,uid,true);
       }
     }
+    const currentAppointmentMatches=record=>{
+      const rows=Array.isArray(record?.appointments)?record.appointments:[];
+      const current=record?.currentAppointment&&typeof record.currentAppointment==="object"
+        ?record.currentAppointment
+        :rows.find(item=>item?.current===true)||rows.find(item=>item?.current!==false)||null;
+      if(!current)return gatewayAuthorityCandidates(record).includes(input);
+      const title=current.title||current.position||current.designation||current.institutionalDesignation||"";
+      const start=current.effectiveFrom||current.startDate||record.appointmentStartDate||record.startDate;
+      const end=current.effectiveTo||current.endDate||record.appointmentEndDate||record.endDate;
+      const startAt=start?Date.parse(String(start)):null,endAt=end?Date.parse(String(end)):null,now=Date.now();
+      return normalizeGatewayAuthority(title)===input&&current.current!==false&&
+        (startAt===null||Number.isFinite(startAt)&&startAt<=now)&&
+        (endAt===null||Number.isFinite(endAt)&&endAt>=now);
+    };
     const hasEligibleRequestedAuthority=()=>records.some(record=>
-      isCurrentSigningAuthorityRecord(record,uid)&&gatewayAuthorityCandidates(record).includes(input)
+      isCurrentSigningAuthorityRecord(record,uid)&&currentAppointmentMatches(record)
     );
 
     // Some ED identities are represented by an active Administrator profile
@@ -63,10 +77,64 @@ export function createGatewaySigningAuthorityVerifier({
       }
     }
 
+    let delegationContext=null;
+    if(!hasEligibleRequestedAuthority()&&input===normalizeGatewayAuthority("Executive Director")){
+      const actorRecord=records.find(record=>record.sourceCollection==="employees"&&String(record.uid||"")===uid&&isCurrentSigningAuthorityRecord(record,uid));
+      if(actorRecord){
+        const grantRows=await getRows("approverDelegations","employeeUid",uid);
+        const now=Date.now();
+        const dateValue=value=>{
+          if(!value)return null;
+          if(typeof value==="object"&&Number.isFinite(Number(value.seconds)))return Number(value.seconds)*1000;
+          const parsed=Date.parse(String(value));
+          return Number.isFinite(parsed)?parsed:null;
+        };
+        const validGrants=grantRows.map(raw=>({
+          id:String(raw?.name||"").split("/").pop(),
+          ...(firestoreDocumentToPlain(raw)||{})
+        })).filter(grant=>{
+          const status=String(grant.status||"").toUpperCase();
+          const portal=String(grant.portal||"BOTH").toUpperCase();
+          const types=Array.isArray(grant.docTypes)?grant.docTypes.map(value=>String(value).toUpperCase()):["*"];
+          const start=dateValue(grant.effectiveFrom);
+          const end=dateValue(grant.effectiveTo);
+          return String(grant.employeeUid||"")===uid&&
+            String(grant.grantType||"APPROVER").toUpperCase()==="APPROVER"&&
+            ["ACTIVE","APPROVED"].includes(status)&&
+            grant.revoked!==true&&!grant.revokedAt&&!grant.endedAt&&!grant.revokedByUid&&
+            ["DOCUMENTS","BOTH","SIGNATURE"].includes(portal)&&
+            types.length>0&&
+            start!==null&&start<=now&&(end===null||end>=now)&&Boolean(String(grant.edUid||"").trim());
+        });
+        const candidates=[];
+        for(const grant of validGrants){
+          const edUid=String(grant.edUid||"").trim();
+          const edRows=await getRows("employees","uid",edUid);
+          const raw=edRows.length===1?edRows[0]:edRows.length===0?await getFirestoreDocument(env,"employees/"+edUid,adminToken):null;
+          if(!raw?.fields)continue;
+          add(raw,"employees",edUid,false);
+          const officeRecord=records.find(record=>record.sourceCollection==="employees"&&record.id===String(raw.name||"").split("/").pop());
+          if(!officeRecord||!isCurrentSigningAuthorityRecord(officeRecord,edUid)||!currentAppointmentMatches(officeRecord))continue;
+          const appointment=officeRecord.currentAppointment&&typeof officeRecord.currentAppointment==="object"
+            ?officeRecord.currentAppointment
+            :Array.isArray(officeRecord.appointments)
+              ?officeRecord.appointments.find(item=>item?.current===true)||officeRecord.appointments.find(item=>item?.current!==false)||officeRecord
+              :officeRecord;
+          const title=appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||officeRecord.role||officeRecord.position||"";
+          const start=dateValue(appointment.effectiveFrom||appointment.startDate||officeRecord.appointmentStartDate||officeRecord.startDate);
+          const end=dateValue(appointment.effectiveTo||appointment.endDate||officeRecord.appointmentEndDate||officeRecord.endDate);
+          if(normalizeGatewayAuthority(title)!==input||appointment.current===false||(start!==null&&start>now)||(end!==null&&end<now))continue;
+          candidates.push({grant,officeRecord,actorRecord});
+        }
+        if(candidates.length===1)delegationContext=candidates[0];
+        else if(candidates.length>1)throw Object.assign(new Error("More than one active delegation resolves to the selected office; attribution is ambiguous."),{status:409,code:"OFFICE_DELEGATION_AMBIGUOUS"});
+      }
+    }
+
     const uniqueRecords=[...new Map(records.map(record=>[record.sourceCollection+":"+record.id,record])).values()];
     const candidates=record=>gatewayAuthorityCandidates(record);
     const active=record=>isCurrentSigningAuthorityRecord(record,uid);
-    const match=uniqueRecords.find(record=>active(record)&&candidates(record).includes(input));
+    const match=delegationContext?.officeRecord||uniqueRecords.find(record=>active(record)&&currentAppointmentMatches(record));
     if(!match){
       const inactive=uniqueRecords.find(record=>!active(record));
       const activeRecord=uniqueRecords.find(record=>active(record));
@@ -78,14 +146,31 @@ export function createGatewaySigningAuthorityVerifier({
       throw Object.assign(new Error("SYSTEM VERIFICATION FAILED: "+reason+" (collection: "+(detailRecord?.sourceCollection||"members/employees")+"; record ID: "+(detailRecord?.id||"none")+"; role fields present: "+(roleFields||"none") + ")."),{status:403});
     }
     const linkedToAdministrator=match.sourceCollection==="employees"&&[match.administratorUid,match.adminUid,match.linkedAdministratorUid].some(value=>String(value||"")===uid);
+    const delegated=Boolean(delegationContext&&delegationContext.officeRecord.id===match.id);
+    const authorityRole=String(resolveGatewayAuthorityLabel(match,input)||match.role||match.boardPosition||match.designation||match.jobTitle||match.position||match.title||manualAuthorityIdentification).trim();
+    const appointment=match.currentAppointment&&typeof match.currentAppointment==="object"?match.currentAppointment:Array.isArray(match.appointments)?match.appointments.find(item=>item?.current===true)||match.appointments.find(item=>item?.current!==false)||match:match;
+    const authorityAppointmentTitle=String(appointment.title||appointment.position||appointment.designation||appointment.institutionalDesignation||match.jobTitle||match.position||match.title||authorityRole).trim();
+    const authorityDisplayName=String(match.displayName||match.fullName||match.name||[match.firstName,match.middleName,match.lastName].filter(Boolean).join(" ")||"").trim();
+    const capacity=delegated?"delegate":"holder";
+    const accessRecord=delegated?delegationContext.actorRecord:match;
     return{
       verified:true,
-      authorityRole:String(resolveGatewayAuthorityLabel(match,input)||match.role||match.boardPosition||match.designation||match.jobTitle||match.position||match.title||manualAuthorityIdentification).trim(),
+      current:true,
+      authorityRole,
       authorityDepartment:String(match.department||"").trim(),
       authorityUnit:String(match.unit||match.unitName||"").trim(),
       authoritySourceCollection:match.sourceCollection,
       authoritySourceRecordId:match.id,
-      verificationMethod:linkedToAdministrator?"Active Administrator-to-Employee Register Link":"Authenticated Gateway Member/Employee Register Match"
+      authorityDisplayName,
+      authorityAppointmentTitle,
+      authorityCapacity:capacity,
+      authorityDelegationVerified:delegated,
+      authorityDelegationId:delegated?String(delegationContext.grant.id||""):null,
+      authorityDelegationScope:delegated?{portal:delegationContext.grant.portal||"BOTH",docTypes:Array.isArray(delegationContext.grant.docTypes)?delegationContext.grant.docTypes:["*"],effectiveFrom:delegationContext.grant.effectiveFrom||null,effectiveTo:delegationContext.grant.effectiveTo||null}:null,
+      authorityActorSourceRecordId:delegated?delegationContext.actorRecord.id:match.id,
+      readableConfidentialityLevels:Array.isArray(accessRecord.readableConfidentialityLevels)?accessRecord.readableConfidentialityLevels:["L1"],
+      designatedL3:accessRecord.designatedL3===true,
+      verificationMethod:delegated?"Active scoped office delegation":linkedToAdministrator?"Active Administrator-to-Employee Register Link":"Authenticated Gateway Member/Employee Register Match"
     };
   };
 }
