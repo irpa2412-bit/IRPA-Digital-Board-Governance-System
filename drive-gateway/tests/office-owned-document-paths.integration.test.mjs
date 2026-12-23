@@ -5,7 +5,6 @@ import { resolveDocumentOfficeAttribution } from "../src/documentOfficeAttributi
 
 const gateway = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const signaturePlatform = readFileSync(new URL("../../src/firebase/signaturePlatform.js", import.meta.url), "utf8");
-const signatureStorage = readFileSync(new URL("../../src/firebase/signatureStorage.js", import.meta.url), "utf8");
 
 const fixture = Object.freeze({
   actorUid: crypto.randomUUID(),
@@ -54,6 +53,7 @@ test("controlled upload and document registration use the selected verified appo
   assert.match(uploadRoute, /resolveSignatureOfficeContext\(request,\s*env,\s*claims,\s*adminToken\)/);
   assert.match(uploadRoute, /ownerProfileId/);
   assert.match(uploadRoute, /ownerProfileFolderId/);
+  assert.match(uploadRoute, /const rootId = officeContext \? officeContext\.ownerProfileFolderId/);
   assert.match(registerRoute, /resolveSignatureOfficeContext\(request,\s*env,\s*claims,\s*adminToken\)/);
   assert.match(registerRoute, /ownerProfileId/);
   assert.match(registerRoute, /ownerProfileFolderId/);
@@ -67,6 +67,7 @@ test("legacy client signing archives under the verified office while retaining t
 
   assert.match(legacySign, /ownerProfileId/);
   assert.match(legacySign, /ownerProfileFolderId/);
+  assert.match(gateway, /const rootId = officeContext \? officeContext\.ownerProfileFolderId/);
   assert.match(legacySign, /signerUid:\s*u\.uid/);
   assert.match(legacySign, /ensureSignedDocumentArchive\(/);
   assert.match(legacySign, /ownerProfileFolderId/);
