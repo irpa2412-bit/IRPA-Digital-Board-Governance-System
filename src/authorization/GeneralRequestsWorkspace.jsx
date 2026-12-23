@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { getIdToken } from "firebase/auth";
 import { auth } from "../firebase/config";
 import { getGoogleDriveGatewayUrl, getTrialGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
+import { IRPA_DOCUMENT_TYPES } from "../documents/irpaDocumentTypes.mjs";
 
 const CATEGORIES = ["Governance", "Administration", "Finance", "Procurement", "Programme", "Operations", "Human Resources", "Information Technology"];
 const clean = value => String(value ?? "").trim();
@@ -32,6 +33,10 @@ async function api(path, method = "GET", body) {
   return data;
 }
 const dateLabel = value => value ? new Date(value).toLocaleString() : "—";
+const documentEntries = Object.entries(IRPA_DOCUMENT_TYPES).filter(([key, spec]) =>
+  key !== "DOCUMENT_REGISTER" && spec.registration !== false && Array.isArray(spec.fields) && spec.fields.length
+);
+const fieldLabel = value => String(value).replace(/([A-Z])/g, " $1").replace(/^./, letter => letter.toUpperCase());
 
 export default function GeneralRequestsWorkspace() {
   const [category, setCategory] = useState("Administration");
@@ -40,6 +45,8 @@ export default function GeneralRequestsWorkspace() {
   const [tier, setTier] = useState("2");
   const [authoriserUid, setAuthoriserUid] = useState("");
   const [details, setDetails] = useState("");
+  const [documentType, setDocumentType] = useState("");
+  const [documentFields, setDocumentFields] = useState({});
   const [authorisers, setAuthorisers] = useState([]);
   const [mine, setMine] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -49,6 +56,7 @@ export default function GeneralRequestsWorkspace() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [activeAuthority, setActiveAuthority] = useState("");
+  const selectedDocumentSpec = documentType ? IRPA_DOCUMENT_TYPES[documentType] : null;
 
   const refresh = useCallback(async () => {
     const [own, assigned] = await Promise.all([
@@ -89,10 +97,11 @@ export default function GeneralRequestsWorkspace() {
       const result = await api("requests", "POST", {
         category, requestType, title, tier: Number(tier),
         ...(Number(tier) === 3 || activeAuthority === "Executive Director" ? {} : { authorisingOfficerUid: authoriserUid }),
+        ...(documentType ? { documentType, documentFields } : {}),
         details: details ? { description: details } : {}
       });
       setMessage("Request submitted. Tracking reference: " + result.request.id + ".");
-      setRequestType(""); setTitle(""); setDetails(""); setHistory(null);
+      setRequestType(""); setTitle(""); setDetails(""); setDocumentType(""); setDocumentFields({}); setHistory(null);
       await refresh();
     } catch (reason) { setError(reason?.message || "Request submission failed."); }
     finally { setBusy(false); }
@@ -155,7 +164,16 @@ export default function GeneralRequestsWorkspace() {
           <label>Request title<input required maxLength={180} value={title} onChange={event => setTitle(event.target.value)} placeholder="Short request title"/></label>
           <label>Authorisation tier<select value={tier} onChange={event => setTier(event.target.value)}><option value="1">Tier 1 — high control</option><option value="2">Tier 2 — standard authorisation</option><option value="3">Tier 3 — direct destination</option></select></label>
           {Number(tier) !== 3 && activeAuthority !== "Executive Director" && <label>Authorising officer<select required value={authoriserUid} onChange={event => setAuthoriserUid(event.target.value)}>{authorisers.map(item => <option key={item.uid} value={item.uid}>{item.displayName} — {item.appointmentTitle}</option>)}</select></label>}
+          <label>Document to issue after approval<select value={documentType} onChange={event => { setDocumentType(event.target.value); setDocumentFields({}); }}><option value="">No document output</option>{documentEntries.map(([key, spec]) => <option key={key} value={key}>{spec.label || key}</option>)}</select></label>
         </div>
+        {selectedDocumentSpec && <div className="request-panel" style={{marginTop:12}}>
+          <h4>Document details — {selectedDocumentSpec.label || documentType}</h4>
+          <div className="request-grid">{selectedDocumentSpec.fields.map(field => <label key={field}>{fieldLabel(field)}
+            {/(items|description|purpose|inspection|condition|address|period|milestone)/i.test(field)
+              ? <textarea required value={documentFields[field] || ""} onChange={event => setDocumentFields(current => ({ ...current, [field]: event.target.value }))}/>
+              : <input required type={field.toLowerCase().includes("date") ? "date" : /amount|quantity|rate|tax/i.test(field) ? "number" : "text"} value={documentFields[field] || ""} onChange={event => setDocumentFields(current => ({ ...current, [field]: event.target.value }))}/>}
+          </label>)}</div>
+        </div>}
         <label style={{marginTop:12}}>Request details<textarea value={details} onChange={event => setDetails(event.target.value)} maxLength={4000} placeholder="Describe the request and its purpose."/></label>
         <div className="request-actions" style={{marginTop:12}}><button type="submit" disabled={busy || (Number(tier) !== 3 && activeAuthority !== "Executive Director" && !authoriserUid)}>{busy ? "Processing…" : "Submit request"}</button><button type="button" disabled={busy} onClick={() => refresh().catch(reason => setError(reason.message))}>Refresh requests</button></div>
       </form>
@@ -177,7 +195,7 @@ export default function GeneralRequestsWorkspace() {
       {mine.length === 0 ? <p>No requests submitted by this authority.</p> : mine.map(request => <article className="request-row" key={request.id}>
         <strong>{request.title}</strong>
         <div className="request-meta"><span>{request.category} · {request.requestType}</span><span>Status: {request.status}</span><span>Reference: {request.id}</span><span>Submitted: {dateLabel(request.submittedAt)}</span></div>
-        <div className="request-actions"><button type="button" disabled={busy} onClick={() => showHistory(request.id)}>View history</button>{request.status === "PENDING_AUTHORISATION" && authorisers.length > 0 && <button type="button" disabled={busy} onClick={() => assign(request)}>Assign selected authoriser</button>}</div>
+        <div className="request-actions"><button type="button" disabled={busy} onClick={() => showHistory(request.id)}>View history</button>{request.status === "PENDING_AUTHORISATION" && authorisers.length > 0 && <button type="button" disabled={busy} onClick={() => assign(request)}>Assign selected authoriser</button>}{request.status === "APPROVED" && request.documentType && <button type="button" disabled={busy} onClick={() => { const target = new URL(window.location.href); target.searchParams.set("documentGovernanceRequest", request.id); target.hash = "/documents/" + request.documentType.toLowerCase().replaceAll("_", "-"); window.location.assign(target.toString()); }}>Issue authorised document</button>}</div>
       </article>)}
     </div>
     {history && <div className="request-panel" aria-live="polite">
