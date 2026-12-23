@@ -113,6 +113,25 @@ export function createRequestAuthorisationRouter(deps = {}) {
       const body = request.method === "GET" ? {} : await request.json().catch(() => ({}));
       const now = () => new Date(typeof deps.clock === "function" ? deps.clock() : Date.now()).toISOString();
 
+      if (pathname === "/api/requests-authorisation/authorisers" && request.method === "GET") {
+        const tier = Number(url.searchParams.get("tier") || 2);
+        if (![1, 2, 3].includes(tier)) fail(400, "INVALID_REQUEST_TIER", "Request tier must be 1, 2 or 3.");
+        if (tier === 3) return json(200, { ok: true, required: false, authorisers: [] });
+        const eligible = await candidatesFor(actor, env, deps);
+        const authorisers = isEd(actor.authorityRole)
+          ? [resolveSecondMostSeniorDirector(eligible, actor.uid)].filter(Boolean)
+          : eligible;
+        return json(200, { ok: true, required: true, authorisers: authorisers.map(item => ({
+          uid: item.uid,
+          displayName: item.displayName || item.name || item.uid,
+          appointmentTitle: item.appointmentTitle || item.authorityRole,
+          seniorityRank: item.seniorityRank,
+          email: item.email || "",
+          ruleVersion: item.ruleVersion || "IRPA-EMPLOYEE-APPROVER-V1",
+          delegationId: item.delegationId || null
+        })) });
+      }
+
       if (pathname === "/api/requests-authorisation/requests" && request.method === "POST") {
         const category = textField(body.category, 100);
         const requestType = textField(body.requestType, 100);
