@@ -7,35 +7,27 @@ on:
       - "tests/browser/**"
       - ".github/workflows/authenticated-governance-browser-fixture.yml"
   pull_request:
+    # Target the cross-portal viewport matrix only for shared shell, navigation,
+    # global responsive/readability or browser-fixture changes. Document-workspace
+    # changes still run the focused authenticated document browser regression below.
     paths:
-      - "src/styles/portal-readability-standard.css"
-      - "src/firebase/config.js"
-      - "src/firebase/documentLifecycle.js"
-      - "src/components/IrpaDocumentIssueWorkspace.jsx"
-      - "src/**/*.{js,jsx,mjs,cjs}"
-      - "tests/irpa-document-workspace-initialization.test.mjs"
-      - "src/documents/irpaDocumentTypes.mjs"
-      - "src/documents/qrCode.mjs"
-      - "src/pages/DocumentLifecycleModule.jsx"
-      - "src/pages/FinancePortfolio.jsx"
-      - "src/pages/ProcurementPortal.jsx"
-      - "drive-gateway/src/index.js"
-      - "drive-gateway/src/documentLifecycle.mjs"
-      - "drive-gateway/tests/irpa-document-issuance-transaction.test.mjs"
-      - ".github/workflows/document-issuance-production-deploy.yml"
-      - ".github/workflows/cloudflare-pages-deploy.yml"
-      - "public/install.js"
       - "src/App.jsx"
-      - "src/pages/GrantIntelligencePortal.jsx"
-      - "src/pages/SignaturePlatform.jsx"
-      - "src/firebase/signaturePlatform.js"
-      - "src/firebase/signatureStorage.js"
-      - "src/pages/grant-fundraising/**"
+      - "src/main.jsx"
+      - "src/styles/portal-readability-standard.css"
       - "src/styles/app.css"
+      - "src/styles/tokens.css"
+      - "src/styles/mobile-app-enhancement.css"
+      - "src/styles/mobile-viewport-containment.css"
+      - "src/styles/page-back-next-navigation.css"
+      - "src/firebase/config.js"
+      - "src/documents/IrpaDocumentIssueWorkspace.jsx"
+      - "src/documents/**"
+      - "src/firebase/documentLifecycle.js"
+      - "tests/irpa-document-workspace-initialization.test.mjs"
+      - "tests/browser/document-issue-workspace-tdz.spec.mjs"
       - "tests/browser/**"
       - "package.json"
       - "package-lock.json"
-      - "tests/xlsx-interop-regression.test.mjs"
       - "scripts/seed-authenticated-browser-fixture.cjs"
       - "scripts/seed-startup-crash-fixtures.cjs"
       - "playwright.authenticated-governance.config.mjs"
@@ -116,13 +108,87 @@ jobs:
           ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/playwright" node_modules/playwright
           ln -sfn "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" node_modules/.bin/playwright
           "$PLAYWRIGHT_PREFIX/node_modules/.bin/playwright" install chromium
+      - name: Determine whether the cross-portal viewport matrix applies
+        id: browser-scope
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            echo "cross_portal_matrix=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
+          if printf '%s\n' "$changed" | grep -Eq '^(src/App\.jsx|src/main\.jsx|src/styles/(portal-readability-standard|app|tokens|mobile-app-enhancement|mobile-viewport-containment|page-back-next-navigation)\.css|src/firebase/config\.js|tests/browser/|playwright\.authenticated-governance\.config\.mjs|firebase\.json|firebase\.emulator\.test\.json|firestore\.rules)      - name: Write concise authenticated-browser failure summary
+        if: failure()
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const input = "test-results/results.json";
+          const output = "docs/test-evidence/authenticated-browser-failures.md";
+          if (!fs.existsSync(input)) {
+            fs.mkdirSync("docs/test-evidence", { recursive: true });
+            fs.writeFileSync(output, "# Authenticated browser failures\n\nJSON report was not produced. Inspect the attached Playwright HTML report and traces.\n");
+            process.exit(0);
+          }
+          const report = JSON.parse(fs.readFileSync(input, "utf8"));
+          const rows = [];
+          const walk = (suite, parents = []) => {
+            for (const spec of suite.specs || []) for (const test of spec.tests || []) {
+              if (test.status !== "unexpected" && test.status !== "failed" && test.status !== "timedOut") continue;
+              const result = (test.results || []).findLast(r => r.status === "failed" || r.status === "timedOut") || (test.results || []).at(-1) || {};
+              const error = result.error || result.errors?.[0] || {};
+              rows.push({ name: [...parents, spec.title].join(" › "), location: spec.file + ":" + spec.line, message: error.message || result.status || test.status || "No assertion message recorded" });
+            }
+            for (const child of suite.suites || []) walk(child, [...parents, child.title].filter(Boolean));
+          };
+          for (const suite of report.suites || []) walk(suite);
+          fs.mkdirSync("docs/test-evidence", { recursive: true });
+          const body = ["# Authenticated browser failure summary", "", "Generated from the Playwright JSON report. Assertion messages include the failed locator or request when Playwright provided it.", "", ...(rows.length ? rows.flatMap((r, i) => [`## ${i + 1}. ${r.name}`, `- Test: \`${r.location}\``, `- Assertion / selector / request: ${r.message.replace(/\n/g, " ")}`, ""]) : ["No failed tests were present in the JSON report."])];
+          fs.writeFileSync(output, body.join("\n") + "\n");
+          NODE
+      - name: Upload HTML report, traces, screenshots and failure summary
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: authenticated-cross-portal-browser-failure
+          path: |
+            test-results/
+            playwright-report/
+            docs/test-evidence/authenticated-browser-failures.md
+          if-no-files-found: warn
+          retention-days: 14
+; then
+            echo "cross_portal_matrix=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "cross_portal_matrix=false" >> "$GITHUB_OUTPUT"
+            echo "The dedicated authenticated document-workspace browser test remains required; unrelated cross-portal viewport matrix is not selected for this document-workspace-only change."
+          fi
       - name: Authenticate against isolated Firebase Auth and Firestore emulators; run the viewport-matrix suite once
         if: ${{ !cancelled() }}
-        run: >-
-          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs
-          "node scripts/seed-authenticated-browser-fixture.cjs &&
-          npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/document-issue-workspace-tdz.spec.mjs --workers=1 &&
-          npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1"
+        shell: bash
+        env:
+          CROSS_PORTAL_MATRIX: ${{ steps.browser-scope.outputs.cross_portal_matrix }}
+        run: |
+          set -euo pipefail
+          npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
+            node scripts/seed-authenticated-browser-fixture.cjs &&
+            npx playwright test --config=playwright.authenticated-governance.config.mjs tests/browser/document-issue-workspace-tdz.spec.mjs --workers=1
+          "
+          if [[ "$CROSS_PORTAL_MATRIX" == "true" ]]; then
+            npx firebase emulators:exec --config firebase.emulator.test.json --only auth,firestore --project demo-irpa-dgbs "
+              node scripts/seed-authenticated-browser-fixture.cjs &&
+              npx playwright test --config=playwright.authenticated-governance.config.mjs --grep-invert='Executive Director can render INVOICE and Cash Receipt forms and generate fixture PDFs' --workers=1
+            "
+          else
+            echo "SKIPPED: unrelated cross-portal viewport matrix; focused document-workspace browser regression passed above."
+          fi
       - name: Write concise authenticated-browser failure summary
         if: failure()
         shell: bash

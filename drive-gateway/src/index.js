@@ -148,6 +148,8 @@ import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes
 import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
 import { createStaffFormWorkflowRouter } from "./staffFormWorkflowRouter.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
+import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
+import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 
 function getFirebaseProjectId(env) {
   const projectId = String(env?.FIREBASE_PROJECT_ID || "").trim();
@@ -177,6 +179,96 @@ const approverAuthorisationRouter = createApproverAuthorisationRouter({authentic
 const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
+const externalFormsRouter = createExternalFormsRouter({
+  authenticateFirebaseRequest,
+  verifyExternalFormInitiator: async (request, env, claims) => {
+    const uid = String(claims.user_id || claims.uid || "");
+    const sessionId = String(request.headers.get("x-irpa-access-session") || "").trim();
+    const session = await readAccessAuthoritySession(env, uid, sessionId);
+    if (!session) throw Object.assign(new Error("Select your access authority first."), { status: 403, code: "ACCESS_AUTHORITY_REQUIRED" });
+    if (session.authorityRole === "Board Secretary") throw Object.assign(new Error("Board Secretary authority cannot initiate external signature deliveries."), { status: 403, code: "BOARD_SECRETARY_CANNOT_INITIATE_EXTERNAL_DELIVERY" });
+    return session;
+  },
+  getDocument: async (env, documentId) => {
+    const token = await getFirestoreAdminAccessToken(env);
+    const raw = await getFirestoreDocument(env, "documents/" + encodeURIComponent(documentId), token);
+    return raw ? firestoreDocumentToPlain(raw) : null;
+  },
+  loadDocumentPdf: async (env, record) => {
+    const fileId = String(record.sourceFileId || "");
+    if (!fileId) throw Object.assign(new Error("The issued document has no archived source PDF."), { status: 409 });
+    const accessToken = await getDriveAccessToken(env);
+    const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(fileId) + "?alt=media", {
+      headers: { Authorization: "Bearer " + accessToken }
+    });
+    if (!response.ok) throw Object.assign(new Error("Unable to retrieve the issued source PDF from Drive."), { status: 502 });
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length < 8 || bytes.length > 10 * 1024 * 1024 || new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-") {
+      throw Object.assign(new Error("The archived source document is not a valid PDF within the 10 MB limit."), { status: 409 });
+    }
+    return bytes;
+  },
+  verifyExecutiveDirector: async (request, env, claims) => {
+    const user = { uid: String(claims.user_id || claims.uid || ""), email: String(claims.email || ""), token: claims.token };
+    const sessionId = String(request.headers.get("x-irpa-access-session") || "").trim();
+    await requireSessionAuthority({ env, user, expectedRole: "Executive Director", sessionId });
+    await verifyGatewaySigningAuthority(env, user, "Executive Director");
+  },
+  smtpSend: (env, message) => smtpSend(env, message),
+  archiveSignedPdf: async (env, record) => {
+    const firestoreToken = await getFirestoreAdminAccessToken(env);
+    const raw = await getFirestoreDocument(env, "documents/" + encodeURIComponent(record.documentId), firestoreToken);
+    const source = firestoreDocumentToPlain(raw) || {};
+    let parents = source.archiveFolderId ? [String(source.archiveFolderId)] : [];
+    const driveToken = await getDriveAccessToken(env);
+    if (!parents.length && record.sourceFileId) {
+      const sourceMeta = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(record.sourceFileId) + "?fields=parents", {
+        headers: { Authorization: "Bearer " + driveToken }
+      });
+      if (sourceMeta.ok) parents = (await sourceMeta.json()).parents || [];
+    }
+    if (!parents.length) throw new Error("The issued document archive folder could not be resolved.");
+    const boundary = "irpa-external-signed-" + crypto.randomUUID();
+    const displayType = ["INVOICE", "DONOR_INVOICE", "DONOR_INVOICE_FUND_REQUEST"].includes(record.documentType) ? "INVOICE" : record.documentType;
+    const metadata = { name: "IRPA-" + displayType + "-" + String(record.documentReference || record.documentId).replace(/[^A-Za-z0-9._-]/g, "-") + "-SIGNED.pdf", mimeType: "application/pdf", parents };
+    const pdfBytes = Uint8Array.from(atob(record.signedPdfBase64), char => char.charCodeAt(0));
+    const prefix = new TextEncoder().encode("--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(metadata) + "\r\n--" + boundary + "\r\nContent-Type: application/pdf\r\n\r\n");
+    const suffix = new TextEncoder().encode("\r\n--" + boundary + "--");
+    const body = new Uint8Array(prefix.length + pdfBytes.length + suffix.length);
+    body.set(prefix); body.set(pdfBytes, prefix.length); body.set(suffix, prefix.length + pdfBytes.length);
+    const uploaded = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink", {
+      method: "POST", headers: { Authorization: "Bearer " + driveToken, "Content-Type": "multipart/related; boundary=" + boundary }, body
+    });
+    if (!uploaded.ok) throw new Error("Google Drive could not archive the signed external PDF.");
+    const file = await uploaded.json();
+    if (!file.id) throw new Error("Google Drive did not return an archived signed PDF ID.");
+    await updateFirestoreDocument(env, "documents/" + encodeURIComponent(record.documentId), firestoreToken, {
+      externalSignatureDeliveryId: { stringValue: record.id },
+      externalSignatureStatus: { stringValue: "SIGNED" },
+      externalSignedPdfFileId: { stringValue: file.id },
+      externalSignedPdfWebViewLink: { stringValue: String(file.webViewLink || "") },
+      externalSignedPdfSha256: { stringValue: record.signedPdfHash },
+      externalSignedAt: { stringValue: record.signedAt }
+    });
+    return { fileId: file.id, webViewLink: file.webViewLink || null };
+  },
+  getArchivedSignedPdf: async (env, record) => {
+    if (!record.signedPdfFileId) return null;
+    const driveToken = await getDriveAccessToken(env);
+    const response = await fetch("https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(record.signedPdfFileId) + "?alt=media", {
+      headers: { Authorization: "Bearer " + driveToken }
+    });
+    if (!response.ok) return null;
+    return new Uint8Array(await response.arrayBuffer());
+  },
+  notifyInitiator: async (env, record) => {
+    if (!record.initiatorEmail) return;
+    const displayType = ["INVOICE", "DONOR_INVOICE", "DONOR_INVOICE_FUND_REQUEST"].includes(record.documentType) ? "INVOICE" : record.documentType;
+    await smtpSend(env, { to: record.initiatorEmail, subject: "IRPA external signature completed: " + displayType,
+      text: "The external signature for " + displayType + " has been completed. Delivery reference: " + record.id + ".",
+      html: "<p>The external signature for " + displayType + " has been completed.</p><p>Delivery reference: " + record.id + ".</p>" });
+  }
+});
 
 const documentGovernanceRouter = createDocumentGovernanceRouter({
   authenticateFirebaseRequest,
@@ -1001,7 +1093,8 @@ export default {
           documentPathwayV2CanaryCount: documentPathwayFlags(env).canaryCount,
           documentPathwayV2Mode: documentPathwayFlags(env).mode,
           documentIssuanceModuleEnabled: env.DOCUMENT_ISSUANCE_MODULE_ENABLED === "true",
-          documentGovernanceEnforced: env.DOCUMENT_GOVERNANCE_ENFORCED === "true"
+          documentGovernanceEnforced: env.DOCUMENT_GOVERNANCE_ENFORCED === "true",
+          externalFormDeliveryEnabled: env.EXTERNAL_FORM_DELIVERY_ENABLED === "true"
         };
         if (env.IRPA_ENVIRONMENT === "staging") {
           health.environment = "staging";
@@ -1022,6 +1115,9 @@ export default {
 
       // Normalize trailing slashes so portal upload/archive actions cannot be blocked by URL formatting.
       const pathname = url.pathname.replace(/\/+$/, "") || "/";
+      const externalFormsResponse = await externalFormsRouter(request, env, pathname);
+      if (externalFormsResponse) return new Response(externalFormsResponse.body, { status: externalFormsResponse.status, headers: { ...corsHeaders(request), ...Object.fromEntries(externalFormsResponse.headers) } });
+
       const accountBackupResponse = await accountBackupRouter(request, env, pathname);
       if (accountBackupResponse) return accountBackupResponse;
       const gisUnitResponse = await gisUnitRouter(request, env, pathname);
@@ -1494,6 +1590,9 @@ export default {
         ...(error?.googleMessage ? {googleMessage:error.googleMessage} : {})
       }, Number(error?.status || 0) || (isAuthError ? 401 : 500), corsHeaders(request));
     }
+  },
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(runExternalFormReminders(env, (targetEnv, message) => smtpSend(targetEnv, message)));
   }
 };
 
@@ -4927,7 +5026,7 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
   if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(specId)||!Number.isInteger(year)||year<2000||year>9999)throw new Error("Invalid IRPA document type or year.");
   const code={PROCUREMENT_REQUEST:"PRQ",REQUEST_FOR_QUOTATION:"RFQ",PURCHASE_ORDER:"PO",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DELIVERY_NOTE:"DN",PAYMENT_VOUCHER:"PV",DONOR_INVOICE_FUND_REQUEST:"DFR",DONOR_INVOICE:"INV",CASH_RECEIPT:"CR",INVOICE:"INV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",PETTY_CASH_IMPREST_VOUCHER:"PCV",DONOR_FINANCIAL_REPORT:"DFRPT",DOCUMENT_REGISTER:"REG"}[specId];
   if(!code)throw new Error("Unsupported IRPA document type.");
-  // Supplier and donor invoices share the public IRPA-INV reference namespace.
+  // Applicable invoice records share the public IRPA-INV reference namespace.
   // Keep the legacy supplier counter document ID so existing sequence history is preserved.
   const counterId=code==="INV"?"IRPA-INVOICE-"+year:"IRPA-"+specId+"-"+year;
   const counterName=`projects/${project}/databases/(default)/documents/documentSequences/${counterId}`;
@@ -5235,4 +5334,4 @@ function corsHeaders(request) {
   };
 }
 
-export { EsignRecordDurableObject };
+export { EsignRecordDurableObject, ExternalFormDeliveryDurableObject };
