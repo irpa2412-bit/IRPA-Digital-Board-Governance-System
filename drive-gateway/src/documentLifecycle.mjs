@@ -787,6 +787,10 @@ export function createDocumentLifecycleRouter(deps) {
       const document=await getPlainDocument(deps,env,claims,documentId);
       if(!document)return deps.json({ok:false,error:"Document registry record was not found."},404,deps.corsHeaders(request));
       if(String(target).toUpperCase()==="SIGNED")return deps.json({ok:false,error:"The SIGNED stage can only be set by canonical Gateway signature completion."},409,deps.corsHeaders(request));
+      if(String(target).toUpperCase()==="FINAL_ARCHIVE"&&clean(document.status)==="FINAL_ARCHIVE"&&clean(document.finalArchiveStatus)==="ARCHIVED"&&clean(document.finalArchiveFileId)){
+        const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,document,"FINAL_ARCHIVED");
+        return deps.json({ok:true,documentId,status:"FINAL_ARCHIVE",archivePath:document.archivePath,archiveFolderId:document.archiveFolderId,alreadyArchived:true,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
+      }
       const transition=canTransition(identity,document,target);
       if(!transition.allowed)return deps.json({ok:false,error:transition.reason},403,deps.corsHeaders(request));
       const accessToken=await deps.getDriveAccessToken(env);
@@ -808,6 +812,9 @@ export function createDocumentLifecycleRouter(deps) {
         }
       }
       const createdStageFiles=[patch.signedArchiveFileId,patch.finalArchiveFileId].filter(Boolean);
+      if(target==="FINAL_ARCHIVE"&&patch.finalArchiveFileId){
+        patch.finalArchiveFileWebViewLink="https://drive.google.com/file/d/"+encodeURIComponent(patch.finalArchiveFileId)+"/view";
+      }
       try {
         await commitDocumentAndAudit(deps,env,claims,documentId,patch,"TRANSITIONED",{from:document.status,to:target});
       } catch(error) {
@@ -831,7 +838,11 @@ export function createDocumentLifecycleRouter(deps) {
         if(failureAuditStatus==="FAILED")throw new Error("Document transition failed and storage rollback succeeded; failure audit could not be persisted: "+(error?.message||String(error)));
         throw error;
       }
-      return deps.json({ok:true,documentId,status:target,archivePath:archive.archivePath,archiveFolderId:archive.folderId,...patch},200,deps.corsHeaders(request));
+      const transitionedDocument={...document,...patch};
+      const tracking=target==="FINAL_ARCHIVE"
+        ?await syncDocumentGovernanceArchive(deps,env,claims,identity,transitionedDocument,"FINAL_ARCHIVED")
+        :null;
+      return deps.json({ok:true,documentId,status:target,archivePath:archive.archivePath,archiveFolderId:archive.folderId,...patch,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/signature-complete"&&method==="POST"){
