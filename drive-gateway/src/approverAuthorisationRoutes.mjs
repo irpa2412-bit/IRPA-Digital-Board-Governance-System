@@ -1,4 +1,4 @@
-import { resolveApprovers, APPROVER_RULE_VERSION, INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS } from "./employeeRegisterApproverResolver.mjs";
+import { resolveApprovers, APPROVER_RULE_VERSION, INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS, hasCurrentRoleAssignment } from "./employeeRegisterApproverResolver.mjs";
 import { IRPA_DOCUMENT_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
 import { FORM_TEMPLATE_APPROVAL_SCOPE } from "../../src/authorization/formExecutionRegistry.mjs";
 const FINANCE_APPROVAL_DOC_TYPES=Object.freeze(["FINANCE_JOURNAL","PAYMENT_VOUCHER","EXPENSE_CLAIM","DONOR_FUNDER_CHANGE","REPORTING_DEADLINE_EXCEPTION","FINANCE_BUDGET","FUND_RELEASE","ACCOUNTING_CONTROL_CHANGE","CASH_RECEIPT"]);
@@ -13,15 +13,16 @@ const current=r=>{const rows=Array.isArray(r?.appointments)?r.appointments:[],cu
 const ed=r=>active(r)&&current(r)&&norm(title(r))==="executivedirector";
 const FINANCE_DELEGATE_TITLES=new Set(["financeofficer","financeassistant","financeaccountant","accountant","accountsofficer","financemanager","directorfinanceadministration","directoroffinanceadministration","directorinternaloversight","directorofinternaloversight","internaloversightdirector"]);
 const isFinanceScope=types=>Array.isArray(types)&&types.length>0&&types.every(type=>FINANCE_APPROVAL_DOC_TYPES.includes(String(type).toUpperCase()));
-const eligible=(r,scopeDocTypes=null,scopePortal=null)=>{
+const eligible=(r,scopeDocTypes=null,scopePortal=null,now=new Date())=>{
  const role=norm(title(r));
  const isDirector=role!=="boardsecretary"&&role.includes("director");
  const financeRole=FINANCE_DELEGATE_TITLES.has(role);
  const financeGrant=financeRole&&(!scopePortal||["FINANCE","BOTH"].includes(String(scopePortal).toUpperCase()))&&(!scopeDocTypes||isFinanceScope(scopeDocTypes));
- return active(r)&&current(r)&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&role!=="boardsecretary"&&(isDirector||financeGrant);
+ const roleAssigned=role==="executivedirector"||hasCurrentRoleAssignment(r,title(r),now);
+ return active(r)&&current(r)&&roleAssigned&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&role!=="boardsecretary"&&(isDirector||financeGrant);
 };
-// Initiation grants are independent of approval eligibility and approval-only flags.
-const eligibleInitiator=r=>active(r)&&current(r)&&norm(title(r))!=="boardsecretary";
+// Initiation is separate from approval; non-ED initiation requires an active assigned Secretariat role.
+const eligibleInitiator=r=>{const role=norm(title(r));return active(r)&&current(r)&&role!=="boardsecretary"&&(role==="executivedirector"||hasCurrentRoleAssignment(r,title(r)));};
 const safeId=v=>String(v||"").replace(/[^A-Za-z0-9_-]/g,"");
 const fs=v=>v===null||v===undefined?{nullValue:null}:v instanceof Date?{timestampValue:v.toISOString()}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(fs)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fs(x)]))}}:{stringValue:String(v)};
 const plain=doc=>Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue??v.timestampValue??(v.arrayValue?.values||[]).map(x=>x.stringValue??x.booleanValue??x.integerValue)??v]));
