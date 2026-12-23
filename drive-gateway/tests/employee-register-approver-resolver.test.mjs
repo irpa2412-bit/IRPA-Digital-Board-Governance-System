@@ -16,6 +16,21 @@ async function resolve(rows,opts={}){
  const defaultDelegations=edUid?rows.filter(r=>String(r.position||"").toLowerCase().includes("director")&&String(r.position||"").toLowerCase()!=="executive director").map(r=>({employeeUid:r.uid,edUid,status:"ACTIVE",portal:"BOTH",docTypes:["*"],appointmentTitle:r.position,effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01",allowPurchaseOrder:true})):[];
  return resolveApprovers({portal:opts.portal||"DOCUMENTS",docType:opts.docType||"PAYMENT_VOUCHER",requesterId:opts.requesterId||"requester",deps:fixture(rows),now:NOW,context:opts.context||{},delegations:opts.delegations??defaultDelegations});
 }
+test("non-ED approver requires an active matching Secretariat role assignment",async()=>{
+  const ed=row("ed","Executive Director");
+  const unassigned=row("unassigned","Director Internal Oversight",{assignedRoleEntries:[]});
+  const expired=row("expired-assignment","Director Finance & Administration",{assignedRoleEntries:[{assignmentId:"expired",assignmentType:"SECRETARIAT_ADMINISTRATIVE_ROLE",roleTitle:"Director Finance & Administration",status:"ACTIVE",effectiveFrom:"2025-01-01",reviewBy:"2026-01-01"}]});
+  const result=await resolve([ed,unassigned,expired],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",delegations:[{id:"grant-1",employeeUid:"unassigned",edUid:"ed",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"},{id:"grant-2",employeeUid:"expired-assignment",edUid:"ed",status:"ACTIVE",portal:"FINANCE",docTypes:["*"],effectiveFrom:"2025-01-01",effectiveTo:"2027-01-01"}]});
+  assert.equal(result.some(x=>x.uid==="unassigned"),false);
+  assert.equal(result.some(x=>x.uid==="expired-assignment"),false);
+  assert.equal(result.some(x=>x.uid==="ed"),true);
+ });
+ test("ED-originated Finance request requires the Director of Internal Oversight role assignment",async()=>{
+  const ed=row("ed","Executive Director");
+  const dio=row("dio","Director Internal Oversight",{assignedRoleEntries:[]});
+  const result=await resolve([ed,dio],{portal:"FINANCE",docType:"PAYMENT_VOUCHER",requesterId:"ed",delegations:[]});
+  assert.deepEqual(result,[]);
+ });
 test("active director and Executive Director are eligible from Employee Register",async()=>{
  const result=await resolve([row("dir","Director Internal Oversight"),row("ed","Executive Director")]);
  assert.deepEqual(result.map(x=>x.uid),["dir","ed"]);
