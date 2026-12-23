@@ -202,4 +202,3 @@ test("external signer must accept the declaration before a signature can be arch
  assert.equal(accepted.status,200);
  assert.equal(x.archived.length,1);
 });
- feat/external-form-delivery-20261221
