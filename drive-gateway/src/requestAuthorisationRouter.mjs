@@ -14,6 +14,21 @@ const clean = value => String(value ?? "").trim();
 const roleKey = value => clean(value).toLowerCase().replace(/[^a-z0-9]/g, "");
 const isEd = value => roleKey(value) === "executivedirector";
 const isBoardSecretary = value => roleKey(value) === "boardsecretary";
+
+function requestResolverScope({ authorityRole, category, documentType }) {
+  const type = clean(documentType).toUpperCase().replace(/[^A-Z0-9_]/g, "") || "REQUEST";
+  const spec = type === "REQUEST" ? null : IRPA_DOCUMENT_TYPES[type];
+  const categoryKey = roleKey(category);
+  const departmentKey = roleKey(spec?.department);
+  let portal = "DOCUMENTS";
+  if (departmentKey.includes("finance") || categoryKey === "finance" || categoryKey.startsWith("finance")) portal = "FINANCE";
+  else if (departmentKey.includes("procurement") || categoryKey === "procurement" || categoryKey.startsWith("procurement")) portal = "PROCUREMENT";
+  // ED-originated requests use the shared FINANCE resolver because that is the
+  // resolver's DIO-first route. It is intentionally independent of the
+  // request's operational destination portal.
+  if (isEd(authorityRole)) portal = "FINANCE";
+  return { portal, docType: type };
+}
 const json = (status, body) => new Response(JSON.stringify(body), {
   status,
   headers: { "content-type": "application/json", "cache-control": "no-store" }
@@ -58,12 +73,12 @@ async function actorFor(request, env, deps) {
   return { uid, authorityRole, claims };
 }
 
-async function candidatesFor(actor, env, deps) {
+async function candidatesFor(actor, env, deps, scope = requestResolverScope(actor)) {
   const resolver = deps.resolveApprovers || employeeRegisterResolveApprovers;
   const resolverDeps = deps.resolverDeps || deps;
   const candidates = await resolver({
-    portal: isEd(actor.authorityRole) ? "FINANCE" : "DOCUMENTS",
-    docType: "REQUEST",
+    portal: scope.portal,
+    docType: scope.docType,
     requesterId: actor.uid,
     deps: resolverDeps,
     env,
@@ -121,8 +136,14 @@ export function createRequestAuthorisationRouter(deps = {}) {
       if (pathname === "/api/requests-authorisation/authorisers" && request.method === "GET") {
         const tier = Number(url.searchParams.get("tier") || 2);
         if (![1, 2, 3].includes(tier)) fail(400, "INVALID_REQUEST_TIER", "Request tier must be 1, 2 or 3.");
-        if (tier === 3) return json(200, { ok: true, required: false, authorisers: [] });
-        const eligible = await candidatesFor(actor, env, deps);
+        const category = textField(url.searchParams.get("category"), 100) || "General Organizational Request";
+        const documentType = clean(url.searchParams.get("documentType")).toUpperCase().replace(/[^A-Z0-9_]/g, "");
+        if (documentType && (!IRPA_DOCUMENT_TYPES[documentType] || documentType === "DOCUMENT_REGISTER" || IRPA_DOCUMENT_TYPES[documentType].registration === false || IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(documentType))) {
+          fail(422, "REQUEST_DOCUMENT_TYPE_INVALID", "Select an issuable IRPA document type.");
+        }
+        const resolverScope = requestResolverScope({ authorityRole: actor.authorityRole, category, documentType });
+        if (tier === 3) return json(200, { ok: true, required: false, resolverPortal: resolverScope.portal, resolverDocType: resolverScope.docType, authorisers: [] });
+        const eligible = await candidatesFor({ ...actor, category, documentType }, env, deps, resolverScope);
         const authorisers = isEd(actor.authorityRole)
           ? [resolveSecondMostSeniorDirector(eligible, actor.uid)].filter(Boolean)
           : eligible;
@@ -166,7 +187,8 @@ export function createRequestAuthorisationRouter(deps = {}) {
             }
           }
         }
-        const selectedCandidates = tier === 3 ? [] : await candidatesFor(actor, env, deps);
+        const resolverScope = requestResolverScope({ authorityRole: actor.authorityRole, category, documentType });
+        const selectedCandidates = tier === 3 ? [] : await candidatesFor({ ...actor, category, documentType }, env, deps, resolverScope);
         let selected = null;
         if (tier !== 3) {
           if (isEd(actor.authorityRole)) {
@@ -200,6 +222,8 @@ export function createRequestAuthorisationRouter(deps = {}) {
           details: safeDetails(body.details),
           documentType: documentType || null,
           documentFields: documentType ? documentFields : null,
+          resolverPortal: resolverScope.portal,
+          resolverDocType: resolverScope.docType,
           requesterAuthorityRole: actor.authorityRole,
           requesterEmail: clean(actor.claims.email),
           assigneeUid: selected?.uid || null,
@@ -322,7 +346,16 @@ export function createRequestAuthorisationRouter(deps = {}) {
           fail(403, "REQUEST_ASSIGNMENT_FORBIDDEN", "Only the requester or Executive Director may assign an authoriser.");
         }
         if (record.status !== "PENDING_AUTHORISATION") fail(409, "REQUEST_NOT_ASSIGNABLE", "This request is not awaiting authorisation.");
-        const eligibleCandidates = await candidatesFor({ uid: record.requesterUid, authorityRole: record.requesterAuthorityRole }, env, deps);
+        const resolverScope = {
+          portal: record.resolverPortal || requestResolverScope(record).portal,
+          docType: record.resolverDocType || requestResolverScope(record).docType
+        };
+        const eligibleCandidates = await candidatesFor({
+          uid: record.requesterUid,
+          authorityRole: record.requesterAuthorityRole,
+          category: record.category,
+          documentType: record.documentType
+        }, env, deps, resolverScope);
         const selected = validateSelectedAuthoriser({
           selectedUid: body.authorisingOfficerUid,
           requesterUid: record.requesterUid,
@@ -361,9 +394,13 @@ export function createRequestAuthorisationRouter(deps = {}) {
           fail(403, "REQUEST_ASSIGNEE_REQUIRED", "Only the currently assigned authorising officer may decide this request.");
         }
         const eligibility = deps.assertApproverEligible || employeeRegisterAssertApproverEligible;
+        const resolverScope = {
+          portal: record.resolverPortal || requestResolverScope(record).portal,
+          docType: record.resolverDocType || requestResolverScope(record).docType
+        };
         const approval = await eligibility({
-          portal: isEd(record.requesterAuthorityRole) ? "FINANCE" : "DOCUMENTS",
-          docType: "REQUEST",
+          portal: resolverScope.portal,
+          docType: resolverScope.docType,
           requesterId: record.requesterUid,
           approverId: actor.uid,
           deps: deps.resolverDeps || deps,
