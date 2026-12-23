@@ -110,7 +110,6 @@ draft/renew-communication-and-media-portal-20261208
 
 - 2026-12-18T06:19:54.123Z — Signature Portal — RENEW Signature Portal I am authorizing the extension of 72 more hours for PR #1369 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1369#issuecomment-7832176351 — expires 2026-12-21T06:19:54.123Z
 
- fix/owner-signing-session-route-20261221
 - 2026-12-21T09:56:03.451Z — Meeting Portal — RENEW Meeting Portal Owner-authorized renewal for the owner-first signing-session routing repair. Preserve meeting workflows and all signing, identity, invitation, PDF, certificate, hash, archive, Firestore and deployment protections; no unrelated Meeting Portal changes. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1473#issuecomment-7908307948 — expires 2026-12-24T09:56:03.451Z
 
 - 2026-12-21T09:56:22.172Z — Signature Portal — RENEW Signature Portal Owner-authorized renewal for the owner-first and assigned-signer Gateway signing-session entry repair. Acceptance includes active Signature Profile holders opening their authenticated Gateway, loading their assigned document and profile, confirming their saved specimen, completing assigned fields and finalizing in configured order. Preserve ordinary external email-link signers and all signing, identity, invitation, PDF, certificate, hash, archive, Firestore and deployment protections; no unrelated Signature Portal changes. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1473#issuecomment-7908308703 — expires 2026-12-24T09:56:22.172Z
@@ -122,4 +121,3 @@ draft/renew-communication-and-media-portal-20261208
 
 - 2026-12-21: Renewal branch refreshed against main after PR #1478 retired-staging assertion repairs merged. No portal isolation guard, workflow protection, or deployment control was changed.
 - 2026-12-21T18:51:40.734Z — Members and Employees Portal — RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1494 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559 — expires 2026-12-24T18:51:40.734Z
- main
