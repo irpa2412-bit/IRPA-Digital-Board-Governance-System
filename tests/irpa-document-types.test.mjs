@@ -1,14 +1,18 @@
+import {readFileSync,readdirSync} from "node:fs";
+import {join} from "node:path";
 // CI rerun after manual-only meeting verification regression correction.
 // CI coverage refresh for ED invoice and cash-receipt issue permissions.
 import test from "node:test";
 import assert from "node:assert/strict";
-import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,IRPA_CASH_RECEIPT_ISSUER_ROLES,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed} from "../src/documents/irpaDocumentTypes.mjs";
+import {IRPA_DOCUMENT_TYPES,IRPA_WORKFLOWS,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA_BANK_PARTICULARS,IRPA_CASH_RECEIPT_ISSUER_ROLES,formatDocumentReference,amountInWords,documentPortalFor,documentIssueAllowed,documentAuthorizedRolesForType,documentReadRolesForType,purchaseOrderReleaseAllowed,documentGovernanceTier} from "../src/documents/irpaDocumentTypes.mjs";
 test("fourteen document types have valid type-specific codes and portal assignments",()=>{
  assert.equal(Object.keys(IRPA_DOCUMENT_TYPES).length,14);
  assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.code,"INV");
- assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.label,"Grant Funding Invoice");
+ assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.label,"INVOICE");
  assert.deepEqual(IRPA_DOCUMENT_TYPES.INVOICE.fields,["date","funder","funderAddress","grantReference","fundingAgreementDate","project","fundingPeriod","fundingMilestone","amount","currency","paymentDueDate"]);
  assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE.code,"INV");
+ assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE.label,"INVOICE");
+ assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE_FUND_REQUEST.label,"INVOICE");
  assert.notEqual(IRPA_DOCUMENT_TYPES.INVOICE,IRPA_DOCUMENT_TYPES.DONOR_INVOICE);
  for(const [type,spec] of Object.entries(IRPA_DOCUMENT_TYPES)){assert.ok(spec.label);assert.ok(spec.fields.length);assert.ok(spec.portal);assert.equal(documentPortalFor(type),spec.portal);}
 });
@@ -128,4 +132,31 @@ test("Executive Director can issue Invoice and Cash Receipt while Board Secretar
   assert.equal(documentIssueAllowed(ed,{authorityRole:"Executive Director"},type),true,"ED must see and issue "+type);
   assert.equal(documentIssueAllowed(boardSecretary,{authorityRole:"Board Secretary"},type),false,"Board Secretary must remain read-only for "+type);
  }
+});
+
+
+test("all frontend-visible invoice labels use the canonical INVOICE name",()=>{
+ const forbidden=[["Donor","Invoice"].join(" "),["Fund","Request"].join(" "),["Grant","Funding","Invoice"].join(" ")];
+ const files=[];
+ const walk=directory=>{for(const entry of readdirSync(directory,{withFileTypes:true})){const path=join(directory,entry.name);if(entry.isDirectory())walk(path);else if(/\.(?:mjs|js|jsx|ts|tsx)$/.test(entry.name))files.push(path);}};
+ walk("src");
+ walk("drive-gateway/src");
+ for(const path of files){const source=readFileSync(path,"utf8");for(const phrase of forbidden)assert.equal(source.toLowerCase().includes(phrase.toLowerCase()),false, path+" still contains a legacy invoice label");}
+ assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.label,"INVOICE");
+ assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE.label,"INVOICE");
+ assert.equal(IRPA_DOCUMENT_TYPES.DONOR_INVOICE_FUND_REQUEST.label,"INVOICE");
+});
+
+test("INVOICE display-only alias preserves internal key, Tier 2 and existing request statuses",()=>{
+ const before=[
+  {documentType:"INVOICE",internalTypeKey:"INVOICE",tier:2,status:"PENDING",requestId:"invoice-pending-fixture"},
+  {documentType:"INVOICE",internalTypeKey:"INVOICE",tier:2,status:"APPROVED",requestId:"invoice-approved-fixture"}
+ ];
+ const after=before.map(request=>({...request,displayLabel:IRPA_DOCUMENT_TYPES[request.internalTypeKey].label}));
+ assert.equal(documentGovernanceTier("INVOICE"),"tier2");
+ assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.code,"INV");
+ assert.equal(formatDocumentReference("INVOICE",2026,1),"IRPA-INV-2026-000001");
+ assert.deepEqual(after.map(({documentType,internalTypeKey,tier,status,requestId})=>({documentType,internalTypeKey,tier,status,requestId})),before);
+ assert.deepEqual(after.map(item=>item.displayLabel),["INVOICE","INVOICE"]);
+ assert.equal(IRPA_DOCUMENT_TYPES.INVOICE.issueScope,"FINANCE_DIRECTORS");
 });
