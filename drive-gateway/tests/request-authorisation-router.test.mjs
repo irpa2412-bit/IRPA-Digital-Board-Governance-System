@@ -71,7 +71,7 @@ test("requester and assigned-authoriser lists are independently scoped", async (
   const f = fixture();
   const create = await call(f.route, "/api/requests-authorisation/requests", "POST", {
     category: "Governance", requestType: "Board paper", title: "Review request", tier: 2,
-    authorisingOfficerUid: "dio-1"
+    authorisingOfficerUid: "ed-1"
   });
   const id = (await create.json()).request.id;
   const mine = await call(f.route, "/api/requests-authorisation/requests/mine");
@@ -85,13 +85,13 @@ test("assigned officer approval revalidates Employee Register eligibility and re
   const f = fixture();
   const create = await call(f.route, "/api/requests-authorisation/requests", "POST", {
     category: "Administration", requestType: "Resource request", title: "Vehicle request", tier: 2,
-    authorisingOfficerUid: "dio-1"
+    authorisingOfficerUid: "ed-1"
   });
   const id = (await create.json()).request.id;
   const assignedRoute = createRequestAuthorisationRouter({
     createStore: () => f.store,
     authenticateFirebaseRequest: async () => ({ user_id: "ed-1" }),
-    readAccessAuthoritySession: async () => ({ authorityRole: "Director Internal Oversight" }),
+    readAccessAuthoritySession: async () => ({ authorityRole: "Executive Director" }),
     verifyAuthority: async () => ({ verified: true }),
     assertApproverEligible: async () => ({ appointmentTitle: "Executive Director", ruleVersion: "IRPA-EMPLOYEE-APPROVER-V1" }),
     clock: () => Date.parse("2026-12-23T08:00:00.000Z")
@@ -106,13 +106,13 @@ test("rejection requires a reason and does not mutate the request", async () => 
   const f = fixture();
   const create = await call(f.route, "/api/requests-authorisation/requests", "POST", {
     category: "Procurement", requestType: "Supplier request", title: "Supplier onboarding", tier: 2,
-    authorisingOfficerUid: "dio-1"
+    authorisingOfficerUid: "ed-1"
   });
   const id = (await create.json()).request.id;
   const reject = createRequestAuthorisationRouter({
     createStore: () => f.store,
     authenticateFirebaseRequest: async () => ({ user_id: "ed-1" }),
-    readAccessAuthoritySession: async () => ({ authorityRole: "Director Internal Oversight" }),
+    readAccessAuthoritySession: async () => ({ authorityRole: "Executive Director" }),
     verifyAuthority: async () => ({ verified: true }),
     assertApproverEligible: async () => ({ appointmentTitle: "Executive Director" })
   });
@@ -136,7 +136,7 @@ test("Board Secretary cannot initiate or decide operational requests", async () 
   const f = fixture({ authorityRole: "Board Secretary" });
   const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
     category: "Governance", requestType: "Institutional request", title: "Restricted request", tier: 1,
-    authorisingOfficerUid: "dio-1"
+    authorisingOfficerUid: "ed-1"
   });
   assert.equal(response.status, 403);
   assert.equal((await response.json()).code, "BOARD_SECRETARY_READ_ONLY");
