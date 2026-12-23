@@ -397,7 +397,10 @@ export function createDocumentLifecycleRouter(deps) {
       // verified access-authority session. Apply upload-format/classification
       // controls without manufacturing Finance/Procurement roles for the caller.
       const policy=canUpload(identity,{classification,documentType:"Administrative",archiveCategory:"Administrative Documents",contentType:"application/pdf"});
-      if(!policy.allowed){const code=policy.code||"DOCUMENT_ISSUE_FORBIDDEN";return deps.json({ok:false,error:code+": "+profileLabel+" profile "+identity.uid+": "+policy.reason,code},403,deps.corsHeaders(request));}
+      // A matching, owner-scoped approved request authorises only the PDF
+      // archival step for that exact document; it does not grant general upload
+      // rights or access to other document categories.
+      if(!policy.allowed&&!governanceRequest){const code=policy.code||"DOCUMENT_ISSUE_FORBIDDEN";return deps.json({ok:false,error:code+": "+profileLabel+" profile "+identity.uid+": "+policy.reason,code},403,deps.corsHeaders(request));}
       if(typeof deps.issueIrpaDocument!=="function")return deps.json({ok:false,error:"Atomic IRPA document issuance is not configured."},503,deps.corsHeaders(request));
       fields.currency=currency;
       fields.classification=classification;
