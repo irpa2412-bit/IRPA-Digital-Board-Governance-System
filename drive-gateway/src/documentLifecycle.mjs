@@ -1,7 +1,7 @@
 import { canUpload, canRead, canTransition, resolveIdentity, buildDocumentRecord, DOCUMENT_FORMAT_REQUIREMENTS } from "./documentPolicy.mjs";
 import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_OTHER_INCOME_CATEGORIES, IRPA_CASH_RECEIPT_ISSUER_ROLES, IRPA_CASH_RECEIPT_RECONCILER_ROLES, documentAuthorityAllows, documentIssueAllowed, documentDirectIssueAllowed, documentReadRolesForType, purchaseOrderReleaseAllowed } from "../../src/documents/irpaDocumentTypes.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
-import { assertDocumentIssueAllowed, markDocumentRequestIssued, markDocumentRequestPdfArchived, markDocumentRequestFinalArchived, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
+import { assertDocumentIssueAllowed, markDocumentRequestIssued, markDocumentRequestPdfArchived, markDocumentRequestLifecycleProgress, markDocumentRequestFinalArchived, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
 import { canInitiate } from "./employeeRegisterApproverResolver.mjs";
 import { createDocumentsStorageManagerRouter } from "./documentsStorageManager.mjs";
 
@@ -201,7 +201,9 @@ async function syncDocumentGovernanceArchive(deps,env,claims,identity,document,s
   }
   const next=stage==="FINAL_ARCHIVED"
     ?markDocumentRequestFinalArchived(prepared,{actor,document})
-    :markDocumentRequestPdfArchived(prepared,{actor,document});
+    :stage==="PDF_ARCHIVED"
+      ?markDocumentRequestPdfArchived(prepared,{actor,document})
+      :markDocumentRequestLifecycleProgress(prepared,{actor,document});
   if(next!==record){
     const {id,_v,...patch}=next;
     await store.update("documentGovernanceRequests",id,patch,{ifVersion:Number(record._v||1)});
