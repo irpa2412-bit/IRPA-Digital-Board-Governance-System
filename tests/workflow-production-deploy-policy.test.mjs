@@ -218,3 +218,27 @@ test("production Gateway health gates require an explicit production environment
   assert.ok(!productionGateway.includes('health.environment !== "staging"'));
   assert.ok(!productionGateway.includes('h.environment==="staging"'));
 });
+
+test("legacy production Gateway deployment preserves the disabled Document Pathway release state", () => {
+  const source = readWorkflow(".github/workflows/cloudflare-production-gateway.yml");
+  for (const required of [
+    '--keep-vars',
+    '--var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:false"',
+    '--var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:false"',
+    '--var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"'
+  ]) assert.ok(source.includes(required), "legacy Gateway deployment must preserve " + required);
+  const healthStart = source.indexOf("- name: Verify production gateway health");
+  const versionStart = source.indexOf("- name: Verify and report active Gateway Worker version", healthStart);
+  const health = source.slice(healthStart, versionStart);
+  for (const required of [
+    "health.documentPathwayV2Enabled === false",
+    'health.documentPathwayV2Mode === "disabled"',
+    "health.documentPathwayV2CanaryCount === 0",
+    "health.documentIssuanceModuleEnabled === true",
+    "health.documentGovernanceEnforced === false"
+  ]) assert.ok(health.includes(required), "legacy Gateway health must verify " + required);
+  const versionCheck = source.slice(versionStart);
+  assert.ok(versionCheck.includes("h.documentPathwayV2Enabled!==false"));
+  assert.ok(versionCheck.includes('h.documentPathwayV2Mode!=="disabled"'));
+  assert.ok(versionCheck.includes("h.documentPathwayV2CanaryCount!==0"));
+});
