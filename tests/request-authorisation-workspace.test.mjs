@@ -15,6 +15,8 @@ test("request workspace exposes requester list, assigned inbox, history and deci
   for (const endpoint of ["requests/mine", "requests/assigned", "authorisers?tier=", "/timeline", "/approve", "/reject", "/assign"]) {
     assert.ok(source.includes(endpoint), "missing request workflow endpoint " + endpoint);
   }
+  assert.ok(source.includes("documentType") && source.includes("documentFields"), "document output fields must be captured before authorisation");
+  assert.ok(source.includes("Issue authorised document"), "approved document request must link to the existing issuance workflow");
   for (const label of ["Submit a request", "Assigned authorisation inbox", "My requests", "Request history"]) {
     assert.ok(source.includes(label), "missing request workspace section " + label);
   }
