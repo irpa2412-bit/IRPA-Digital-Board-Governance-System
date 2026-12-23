@@ -5,22 +5,25 @@ import { createRequestAuthorisationRouter } from "../src/requestAuthorisationRou
 function fixture({ authorityRole = "Programme Officer" } = {}) {
   const records = new Map();
   const audits = new Map();
+  const documentRequests = new Map();
+  const targetFor = collection => collection === "requestAuthorisationRequests" ? records
+    : collection === "requestAuthorisationAudit" ? audits : documentRequests;
   const store = {
-    async get(collection, id) { return (collection === "requestAuthorisationRequests" ? records : audits).get(id) || null; },
+    async get(collection, id) { return targetFor(collection).get(id) || null; },
     async create(collection, id, value) {
-      const target = collection === "requestAuthorisationRequests" ? records : audits;
+      const target = targetFor(collection);
       if (target.has(id)) throw Object.assign(new Error("exists"), { status: 409 });
       target.set(id, { ...value, _v: 1 });
       return value;
     },
     async update(collection, id, patch, options = {}) {
-      const target = collection === "requestAuthorisationRequests" ? records : audits;
+      const target = targetFor(collection);
       const current = target.get(id);
       if (!current || (options.ifVersion && current._v !== options.ifVersion)) throw Object.assign(new Error("conflict"), { status: 409 });
       target.set(id, { ...current, ...patch, _v: current._v + 1 });
       return { ok: true };
     },
-    async list(collection) { return [...(collection === "requestAuthorisationRequests" ? records : audits).values()]; }
+    async list(collection) { return [...targetFor(collection).values()]; }
   };
   const candidates = [
     { uid: "ed-1", appointmentTitle: "Executive Director", authorityRole: "Executive Director", seniorityRank: 1, email: "ed@example.invalid", active: true },
@@ -41,7 +44,7 @@ function fixture({ authorityRole = "Programme Officer" } = {}) {
     sendNotification: async () => true,
     clock: () => Date.parse("2026-12-23T08:00:00.000Z")
   };
-  return { route: createRequestAuthorisationRouter(deps), store, records, audits };
+  return { route: createRequestAuthorisationRouter(deps), store, records, audits, documentRequests };
 }
 const call = (route, path, method = "GET", body = {}) => route(new Request("https://gateway" + path, {
   method,
@@ -137,4 +140,88 @@ test("Board Secretary cannot initiate or decide operational requests", async () 
   });
   assert.equal(response.status, 403);
   assert.equal((await response.json()).code, "BOARD_SECRETARY_READ_ONLY");
+});
+
+test("approved document request is mirrored for the existing issue-and-archive lifecycle", async () => {
+  const f = fixture();
+  const fields = {
+    date: "2026-12-23",
+    deliveryNoteNumber: "DN-001",
+    purchaseOrderReference: "PO-001",
+    supplier: "Supplier A",
+    items: "Rangeland equipment",
+    deliveredBy: "Supplier representative",
+    receivedBy: "Store officer",
+    condition: "Good",
+    inspection: "Accepted"
+  };
+  const created = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Procurement", requestType: "Delivery Note", title: "Issue delivery note",
+    tier: 2, authorisingOfficerUid: "ed-1", documentType: "DELIVERY_NOTE", documentFields: fields
+  });
+  assert.equal(created.status, 201);
+  const id = (await created.json()).request.id;
+  const approver = createRequestAuthorisationRouter({
+    createStore: () => f.store,
+    authenticateFirebaseRequest: async () => ({ user_id: "ed-1" }),
+    readAccessAuthoritySession: async () => ({ authorityRole: "Executive Director" }),
+    verifyAuthority: async () => ({ verified: true }),
+    assertApproverEligible: async () => ({ appointmentTitle: "Executive Director", ruleVersion: "IRPA-EMPLOYEE-APPROVER-V1" }),
+    clock: () => Date.parse("2026-12-23T08:00:00.000Z")
+  });
+  const approved = await call(approver, "/api/requests-authorisation/requests/" + id + "/approve", "POST", {});
+  assert.equal(approved.status, 200);
+  const mirror = await f.store.get("documentGovernanceRequests", id);
+  assert.equal(mirror.status, "APPROVED");
+  assert.equal(mirror.type, "DELIVERY_NOTE");
+  assert.deepEqual(mirror.details, fields);
+  assert.equal(mirror.requesterUid, "requester-1");
+});
+
+test("request destination closes only after verifying the issued document belongs to the requester", async () => {
+  const f = fixture();
+  const fields = {
+    date: "2026-12-23",
+    deliveryNoteNumber: "DN-002",
+    purchaseOrderReference: "PO-002",
+    supplier: "Supplier B",
+    items: "Water troughs",
+    deliveredBy: "Supplier representative",
+    receivedBy: "Store officer",
+    condition: "Good",
+    inspection: "Accepted"
+  };
+  const created = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Procurement", requestType: "Delivery Note", title: "Issue delivery note",
+    tier: 2, authorisingOfficerUid: "ed-1", documentType: "DELIVERY_NOTE", documentFields: fields
+  });
+  const id = (await created.json()).request.id;
+  const approver = createRequestAuthorisationRouter({
+    createStore: () => f.store,
+    authenticateFirebaseRequest: async () => ({ user_id: "ed-1" }),
+    readAccessAuthoritySession: async () => ({ authorityRole: "Executive Director" }),
+    verifyAuthority: async () => ({ verified: true }),
+    assertApproverEligible: async () => ({ appointmentTitle: "Executive Director", ruleVersion: "IRPA-EMPLOYEE-APPROVER-V1" })
+  });
+  await call(approver, "/api/requests-authorisation/requests/" + id + "/approve", "POST", {});
+  const requester = createRequestAuthorisationRouter({
+    createStore: () => f.store,
+    authenticateFirebaseRequest: async () => ({ user_id: "requester-1", email: "requester@example.invalid" }),
+    readAccessAuthoritySession: async () => ({ authorityRole: "Programme Officer" }),
+    verifyAuthority: async () => ({ verified: true }),
+    getIssuedDocument: async () => ({
+      ownerUid: "requester-1", documentType: "DELIVERY_NOTE",
+      reference: "IRPA-DN-2026-000001", issuanceStatus: "ISSUED", status: "WORKING"
+    }),
+    sendNotification: async () => true,
+    clock: () => Date.parse("2026-12-23T09:00:00.000Z")
+  });
+  const response = await call(requester, "/api/requests-authorisation/requests/" + id + "/destination", "POST", {
+    documentId: "issued-document-1", reference: "IRPA-DN-2026-000001"
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.request.status, "ISSUED");
+  assert.equal(body.request.destinationDocumentId, "issued-document-1");
+  assert.equal(body.notificationSent, true);
 });
