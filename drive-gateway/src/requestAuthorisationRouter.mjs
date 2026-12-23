@@ -1,5 +1,5 @@
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
-import { IRPA_DOCUMENT_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
 import {
   buildRequestTrackingRecord,
   resolveSecondMostSeniorDirector,
@@ -147,7 +147,7 @@ export function createRequestAuthorisationRouter(deps = {}) {
         }
         const documentType = clean(body.documentType).toUpperCase().replace(/[^A-Z0-9_]/g, "");
         const documentSpec = documentType ? IRPA_DOCUMENT_TYPES[documentType] : null;
-        if (documentType && (!documentSpec || documentType === "DOCUMENT_REGISTER" || documentSpec.registration === false)) {
+        if (documentType && (!documentSpec || documentType === "DOCUMENT_REGISTER" || documentSpec.registration === false || IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(documentType))) {
           fail(422, "REQUEST_DOCUMENT_TYPE_INVALID", "Select an issuable IRPA document type.");
         }
         const documentFields = documentType ? safeDetails(body.documentFields) : {};
@@ -370,10 +370,13 @@ export function createRequestAuthorisationRouter(deps = {}) {
               authorisingOfficerUid: actor.uid,
               authorisingOfficerRole: approval.appointmentTitle,
               authorisingOfficerName: clean(actor.claims.name || actor.claims.displayName),
+              assigneeUid: actor.uid,
+              assigneeRole: approval.appointmentTitle,
+              assigneeName: clean(actor.claims.name || actor.claims.displayName),
               authorisedAt: event.at,
+              decidedAt: event.at,
               createdAt: record.createdAt,
               updatedAt: event.at,
-              assigneeUid: record.requesterUid,
               audit: [...(record.audit || []), event]
             });
           } else if (existingDocumentRequest.requesterUid !== record.requesterUid ||
