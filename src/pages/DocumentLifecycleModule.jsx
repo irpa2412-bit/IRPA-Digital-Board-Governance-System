@@ -116,7 +116,7 @@ export default function DocumentLifecycleModule({profile,employee,admin=false,in
    </div>
   </div>
   <DocumentTranslationWorkspace profile={profile} employee={employee} admin={admin} currentUid={currentUid} documents={documents}/>
-  {reader&&selected&&<DocumentReader document={{...selected,id:selected.documentId}} onClose={()=>setReader(false)}/>}
+  {reader&&selected&&<DocumentReader document={{...selected,id:selected.documentId,documentId:selected.documentId}} lifecycleDocument onClose={()=>setReader(false)}/>}
   {signing&&selected&&<div className="panel" style={{marginTop:14}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}><div><span className="eyebrow">SIGNATURE WORKSPACE</span><h3 style={{margin:"5px 0"}}>{selected.title}</h3></div><button type="button" className="secondary-button" onClick={()=>setSigning(false)}>Close Signing Workspace</button></div><SignaturePlatform initialDocument={{...selected,id:selected.documentId}}/></div>}
  </section>;
 }
