@@ -18,7 +18,9 @@ async function resolve(rows,opts={}){
 }
 test("active director and Executive Director are eligible from Employee Register",async()=>{
  const result=await resolve([row("dir","Director Internal Oversight"),row("ed","Executive Director")]);
- assert.deepEqual(result.map(x=>x.uid),["dir","ed"]);
+ assert.deepEqual(result.map(x=>x.uid),["ed","dir"]);
+ assert.equal(result[0].isPrimaryAuthorizer,true);
+ assert.equal(result[1].isPrimaryAuthorizer,false);
  assert.ok(result.every(x=>x.ruleVersion===APPROVER_RULE_VERSION));
 });
 test("inactive employee and Board Secretary-only person are excluded",async()=>{
@@ -62,7 +64,8 @@ test("delegation scope restricts Purchase Order approver eligibility",async()=>{
 
  const purchaseOrder=await resolve([row("ed","Executive Director"),row("delegate","Director Human Resources")],{portal:"PROCUREMENT",docType:"PURCHASE_ORDER",delegations:[delegation]});assert.deepEqual(purchaseOrder.map(item=>item.uid),["ed"]);
  const invoice=await resolve([row("ed","Executive Director"),row("delegate","Director Human Resources")],{portal:"PROCUREMENT",docType:"INVOICE",delegations:[delegation]});
- assert.equal(invoice[0].uid,"delegate");
+ assert.equal(invoice[0].uid,"ed");
+ assert.ok(invoice.some(item=>item.uid==="delegate"));
 });
 test("Finance journal, payment, expense, donor/funder and budget delegates require exact document-type scope", async () => {
   const rows = [row("ed", "Executive Director"), row("delegate", "Director Human Resources")];

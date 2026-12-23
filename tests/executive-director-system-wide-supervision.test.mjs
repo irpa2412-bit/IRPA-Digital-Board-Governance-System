@@ -28,11 +28,23 @@ test("supervisory catalogue spans governance, finance, assurance, funding, IT an
   assert.ok(app.includes('"'+portal+'"'),portal);
 });
 
+ fix/ed-systemwide-authorization-routing-and-checks
+test("ED supervisory effect is declared after active portal state to prevent startup TDZ",async()=>{
+ const app=await read("src/App.jsx");
+ assert.ok(app.indexOf("const[active,setActive]=useState(")<app.indexOf("useEffect(()=>{if(supervisionViewTarget&&active!==supervisionViewTarget"));
+});
+
+test("Executive Director keeps direct access to all portal destinations alongside the oversight catalogue",async()=>{
+ const app=await read("src/App.jsx");
+ assert.match(app,/const navigationModules=modules;/);
+ assert.match(app,/selectedAuthority==="Executive Director"\?\[\.\.\.ED_SUPERVISORY_MODULES\]:\[\]/);
+
 test("Executive Director keeps direct navigation to Finance and other authorised portals alongside the oversight catalogue",async()=>{
  const app=await read("src/App.jsx");
  assert.match(app,/const navigationModules=modules;/);
  assert.match(app,/const FINANCE_ROLES=\[[^\]]*"Executive Director"[^\]]*\]/);
  assert.match(app,/const financePortalAccess=sessionAdministrator\|\|isFinancePortalMember\(authorityProfile,authorityEmployee\)\|\|financeInitiatorPortalAccess/);
+ main
 });
 
 test("opening a portal from the oversight catalogue is read-only and can return to the oversight register",async()=>{

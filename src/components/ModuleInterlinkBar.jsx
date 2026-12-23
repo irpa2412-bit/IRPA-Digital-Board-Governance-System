@@ -37,6 +37,7 @@ export default function ModuleInterlinkBar({active,onNavigate,admin=false,role="
   const[context,setContext]=useState(null),[feedback,setFeedback]=useState(""),[activeBranch,setActiveBranch]=useState("");
   const finance=admin||["Executive Director","Finance Personnel","Finance Manager","Accountant","Finance Officer"].includes(role);
   useEffect(()=>{const sync=()=>setContext(readWorkflowContext());sync();const handler=e=>setContext(e?.detail?.context||readWorkflowContext());window.addEventListener("irpa:navigate",handler);return()=>window.removeEventListener("irpa:navigate",handler)},[active]);
+  useEffect(()=>{const handler=e=>{if(e?.detail?.portal==="Documents"&&typeof e?.detail?.branch==="string")setActiveBranch(e.detail.branch)};window.addEventListener("irpa:portal-branch",handler);return()=>window.removeEventListener("irpa:portal-branch",handler)},[]);
   const go=(target,branch=null)=>{
     if(branch){setActiveBranch(branch);const openBranch=()=>window.dispatchEvent(new CustomEvent("irpa:portal-branch",{detail:{portal:target,branch}}));if(target!==active&&onNavigate){onNavigate(target);window.setTimeout(openBranch,180)}else openBranch();setFeedback(branch==="UPLOAD"?"Opening document upload…":"Opening "+branch.replaceAll("_"," ").toLowerCase()+"…");return}
     if(target===active){setFeedback(target+" is already open.");return}

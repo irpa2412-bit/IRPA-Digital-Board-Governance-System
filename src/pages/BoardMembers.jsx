@@ -18,7 +18,11 @@ function BoardSecretarySupervisionLink({records=[]}){
  const secretary=matches.length===1?matches[0]:null;
  return <section aria-label="Board Secretary supervisory profile" style={{margin:"12px 0",padding:14,border:"1px solid var(--border-color,#cbd5e1)",borderRadius:10,background:"var(--surface,#fff)",color:"var(--text-primary,#172033)"}}>
   <strong>Supervisory oversight</strong>
+ fix/ed-systemwide-authorization-routing-and-checks
+  <div style={{marginTop:6}}><strong>Supervised by:</strong> <button type="button" onClick={()=>setOpen(value=>!value)} aria-expanded={open} style={{border:"1px solid #1d4ed8",borderRadius:5,padding:"2px 7px",background:"#eff6ff",color:"#1e3a8a",textDecoration:"underline",cursor:"pointer",font:"inherit"}}>Board Secretary</button></div>
+
   <div style={{marginTop:6}}><strong>Supervised by:</strong> <button type="button" className="text-button board-secretary-supervision-link" onClick={()=>setOpen(value=>!value)} aria-expanded={open} style={{textDecoration:"underline",cursor:"pointer",font:"inherit"}}>Board Secretary</button></div>
+ main
   {open&&<div role="region" aria-label="Current Board Secretary Board Member Register profile" style={{marginTop:10}}>
    <strong>Board Secretary — Board Member Register profile</strong>
    {matches.length>1&&<p role="alert">More than one active Board Secretary appointment was returned. No arbitrary record has been selected.</p>}

@@ -250,10 +250,10 @@ test("authoriser choices are document-specific and request creation assigns and 
  const x=setup();
  const donorReportChoices=await x.call("/api/document-governance/authorisers?documentType=DONOR_FINANCIAL_REPORT","employee-1","Programme Officer");
  assert.equal(donorReportChoices.status,200);
- assert.deepEqual(donorReportChoices.body.authorisers.map(item=>item.uid),["director-1","ed-1","director-2"]);
+ assert.deepEqual(donorReportChoices.body.authorisers.map(item=>item.uid),["ed-1","director-1","director-2"]);
  const poChoices=await x.call("/api/document-governance/authorisers?documentType=PURCHASE_ORDER","employee-1","Programme Officer");
  assert.equal(poChoices.status,200);
- assert.deepEqual(poChoices.body.authorisers.map(item=>item.uid),["director-1","ed-1"]);
+ assert.deepEqual(poChoices.body.authorisers.map(item=>item.uid),["ed-1","director-1"]);
  await x.store.create("documentRequestRights","employee-1",{rights:{DONOR_FINANCIAL_REPORT:true,PURCHASE_ORDER:true}});
  const created=await x.call("/api/document-governance/requests","employee-1","Programme Officer","POST",{
   documentType:"DONOR_FINANCIAL_REPORT",authorisingOfficerUid:"director-2",details:{amount:"1250",currency:"TZS"}

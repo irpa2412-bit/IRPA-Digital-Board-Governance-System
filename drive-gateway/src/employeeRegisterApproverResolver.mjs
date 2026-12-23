@@ -152,12 +152,19 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
       uid:String(row.uid), displayName:String(row.fullName || row.name || row.displayName || row.email || row.uid),
       authorityRole:String(authority), appointmentTitle:appointment.title,
       email:String(row.emailAddress || row.email || ""),
+ fix/ed-systemwide-authorization-routing-and-checks
+      delegated:!!delegation, delegationId:delegation?.id || null,
+      isPrimaryAuthorizer:isExecutiveDirector,
+
       delegated:!!delegation, delegationId:delegation?.id || null, edUid:delegation?.edUid || null, delegationScope:delegation ? {portal:delegation.portal||"BOTH",docTypes:delegation.docTypes||["*"],effectiveFrom:delegation.effectiveFrom,effectiveTo:delegation.effectiveTo||null} : null,
+ main
       seniorityRank:Number.isSafeInteger(Number(row.seniorityRank || row.hierarchyRank || row.rank)) && Number(row.seniorityRank || row.hierarchyRank || row.rank) > 0 ? Number(row.seniorityRank || row.hierarchyRank || row.rank) : 9999,
       ruleVersion:APPROVER_RULE_VERSION, employeeRegisterId:String(row.id || row.uid)
     });
   }
-  return resolved.sort((a,b)=>a.seniorityRank-b.seniorityRank || a.displayName.localeCompare(b.displayName));
+  // Route cross-system management requests to the sitting ED first. Other eligible
+  // officers remain available for scoped delegation and portal-operational duties.
+  return resolved.sort((a,b)=>Number(b.isPrimaryAuthorizer)-Number(a.isPrimaryAuthorizer)||a.seniorityRank-b.seniorityRank||a.displayName.localeCompare(b.displayName));
 }
 export async function assertApproverEligible({ portal, docType, requesterId, approverId, deps, env, context, now }) {
   const candidates = await resolveApprovers({portal,docType,requesterId,deps,env,context,now});
