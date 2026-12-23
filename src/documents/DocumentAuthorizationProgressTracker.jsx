@@ -34,7 +34,7 @@ export default function DocumentAuthorizationProgressTracker({requests=[],loadin
       const rejected=stage==="REJECTED";
       const index=phaseIndex(stage);
       const status=String(request.status||"REQUESTED").toUpperCase();
-      const displayType=request.documentTitle||request.documentTypeLabel||request.type||"Document request";
+      const displayType=request.documentTitle||request.details?.documentTitle||request.documentTypeLabel||request.type||"Document request";
       const archiveHref=request.finalArchiveFileWebViewLink||request.archiveFileWebViewLink||(request.finalArchiveFileId?"https://drive.google.com/file/d/"+encodeURIComponent(request.finalArchiveFileId)+"/view":request.archiveFolderId?"https://drive.google.com/drive/folders/"+encodeURIComponent(request.archiveFolderId):"");
       const history=(Array.isArray(request.audit)?request.audit:[]).slice(-3).reverse();
       return <article key={request.id} className="auth-message" style={{marginTop:10}}>
@@ -51,7 +51,7 @@ export default function DocumentAuthorizationProgressTracker({requests=[],loadin
         <p><strong>Current progress:</strong> {request.progressLabel||label(stage)}</p>
         {!rejected&&<p><strong>Pending with:</strong> {request.pendingWithLabel||"Status not supplied"}{request.pendingWithRole?" · "+request.pendingWithRole:""}</p>}
         <p><strong>Last activity:</strong> {when(request.lastActivityAt||request.updatedAt||request.createdAt)}</p>
-        {request.archivePath&&<p><strong>Archive location:</strong> {request.archivePath}</p>}
+        {(request.finalArchivePath||request.archivePath)&&<p><strong>Archive location:</strong> {request.finalArchivePath||request.archivePath}</p>}
         {archiveHref&&<p><a href={archiveHref} target="_blank" rel="noreferrer">{status==="COMPLETED"?"Open final archived document":"Open archived document / folder"}</a></p>}
         {history.length>0&&<details><summary>Recent activity ({request.audit?.length||history.length})</summary><ol>{history.map((event,i)=><li key={event.id||i}>{label(event.action)} · {when(event.createdAt)}{event.actorUid?" · "+event.actorUid:""}</li>)}</ol></details>}
       </article>;
