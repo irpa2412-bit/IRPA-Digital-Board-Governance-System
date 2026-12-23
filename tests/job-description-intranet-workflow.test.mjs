@@ -16,6 +16,7 @@ test("Executive Director has a dedicated Roles Assignment administration route",
  assert.match(app,/Roles Assignment Portal/);
  assert.match(app,/active==="Roles Assignment"/);
  assert.match(app,/sessionAdministrator\|\|selectedAuthority==="Executive Director"/);
+ assert.match(app,/Roles Assignment is restricted to the Administrator and Executive Director/);
  assert.match(portal,/data-testid="roles-assignment-portal"/);
 });
 
