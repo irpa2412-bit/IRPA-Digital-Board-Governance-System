@@ -3,12 +3,25 @@ import React from "react";
 const phases=[
   {key:"REQUEST_SUBMITTED",label:"Dispatched"},
   {key:"AWAITING_AUTHORISATION",label:"Authorisation"},
-  {key:"AWAITING_DOCUMENT_ISSUE",label:"Document issue"},
-  {key:"PDF_ARCHIVE_PENDING",label:"PDF archive"},
-  {key:"DOCUMENT_ARCHIVED",label:"Lifecycle"},
-  {key:"FINAL_ARCHIVED",label:"Final archive"}
+  {key:"DOCUMENT_ISSUE",label:"Issue / PDF"},
+  {key:"READY_FOR_SIGNATURE",label:"Signature prep"},
+  {key:"AWAITING_SIGNATURES",label:"Signing"},
+  {key:"POST_SIGNATURE_PENDING",label:"Post-signature"},
+  {key:"FINAL_ARCHIVE_PENDING",label:"Final archive"},
+  {key:"FINAL_ARCHIVED",label:"Archived"}
 ];
-const phaseIndex=stage=>phases.findIndex(item=>item.key===stage);
+const phaseIndex=stage=>({
+  REQUEST_SUBMITTED:0,
+  AWAITING_AUTHORISATION:1,
+  AWAITING_DOCUMENT_ISSUE:2,
+  PDF_ARCHIVE_PENDING:2,
+  DOCUMENT_ARCHIVED:3,
+  READY_FOR_SIGNATURE:3,
+  AWAITING_SIGNATURES:4,
+  POST_SIGNATURE_PENDING:5,
+  FINAL_ARCHIVE_PENDING:6,
+  FINAL_ARCHIVED:7
+}[stage]??-1);
 const when=value=>{
   if(!value)return "—";
   const date=value?.seconds?new Date(Number(value.seconds)*1000):new Date(value);
@@ -42,7 +55,7 @@ export default function DocumentAuthorizationProgressTracker({requests=[],loadin
           <div><strong>{displayType}</strong><p style={{margin:"4px 0"}}>Request {request.id}</p>{request.reference&&<p style={{margin:"4px 0"}}>Document reference: {request.reference}</p>}</div>
           <span className="status-pill" aria-label={"Request status "+label(status)}>{label(status)}</span>
         </div>
-        {rejected?<p role="status"><strong>Progress:</strong> Rejected{request.decisionReason? " — "+request.decisionReason:""}</p>:<div aria-label="Request progress" style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(0,1fr))",gap:5,margin:"12px 0"}}>
+        {rejected?<p role="status"><strong>Progress:</strong> Rejected{request.decisionReason? " — "+request.decisionReason:""}</p>:<div aria-label="Request progress" style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(74px,1fr))",gap:5,margin:"12px 0"}}>
           {phases.map((item,phase)=>{const complete=phase<index;const current=phase===index;return <div key={item.key} style={{minWidth:0}}>
             <div aria-hidden="true" style={{height:6,borderRadius:8,background:complete?"var(--success-color, #287a52)":current?"var(--focus-ring, #64748b)":"var(--border-color, #cbd5e1)",outline:current?"2px solid var(--focus-ring, #64748b)":"none",outlineOffset:1}}/>
             <span style={{display:"block",fontSize:11,lineHeight:1.25,marginTop:6,fontWeight:current?700:400,overflowWrap:"anywhere"}}>{item.label}</span>
