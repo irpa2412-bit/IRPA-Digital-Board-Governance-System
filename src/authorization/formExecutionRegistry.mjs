@@ -113,3 +113,28 @@ export function formTemplateDocumentId(formId, templateFingerprint="") {
   const version=String(templateFingerprint||"").slice(0,24).toUpperCase();
   return "FORM-" + key + (version?"-"+version:"");
 }
+
+
+export const FORM_TEMPLATE_FOLDER_LABELS = Object.freeze({
+  DOCUMENTS: "Documents and Finance",
+  STAFF: "Staff and employment",
+  ORGANISATIONAL: "Other organisational forms"
+});
+
+export function formTemplateFolderFingerprintPayload(group, forms) {
+  const key=String(group||"").trim().toUpperCase();
+  return JSON.stringify({
+    scopeType:"FOLDER",
+    group:key,
+    label:FORM_TEMPLATE_FOLDER_LABELS[key]||key,
+    forms:forms.filter(form=>form.group===key)
+      .map(form=>formTemplateFingerprintPayload(form))
+      .sort()
+  });
+}
+
+export function formTemplateFolderDocumentId(group, fingerprint="") {
+  const key=String(group||"").trim().toUpperCase().replace(/[^A-Z0-9_-]/g,"-").slice(0,60);
+  const version=String(fingerprint||"").slice(0,24).toUpperCase();
+  return "FORM-FOLDER-"+key+(version?"-"+version:"");
+}
