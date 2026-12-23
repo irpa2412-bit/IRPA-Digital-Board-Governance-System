@@ -3,6 +3,7 @@ import assert from"node:assert/strict";
 import fs from"node:fs";
 const portal=fs.readFileSync("src/pages/RolesAssignmentPortal.jsx","utf8");
 const portalCss=fs.readFileSync("src/pages/RolesAssignmentPortal.css","utf8");
+const oldPage=fs.readFileSync("src/pages/JobDescriptionWorkflowPortal.jsx","utf8");
 const app=fs.readFileSync("src/App.jsx","utf8");
 const profile=fs.readFileSync("src/pages/AdministrativeProfiles.jsx","utf8");
 const authorizationPage=fs.readFileSync("src/pages/AuthorizationWorkflow.jsx","utf8");
@@ -11,14 +12,15 @@ const eligibility=fs.readFileSync("src/authorization/roleAssignmentEligibility.m
 const rules=fs.readFileSync("firestore.rules","utf8");
 const stagingRules=fs.readFileSync("firestore.staging.rules","utf8");
 
-test("Roles Assignment is a dedicated, Administrator/ED-controlled portal",()=>{
+test("Executive Director has a dedicated Roles Assignment administration route",()=>{
  assert.match(app,/Roles Assignment Portal/);
  assert.match(app,/active==="Roles Assignment"/);
  assert.match(app,/sessionAdministrator\|\|selectedAuthority==="Executive Director"/);
  assert.match(portal,/data-testid="roles-assignment-portal"/);
 });
 
-test("ED releases versioned job descriptions to the Administrator",()=>{
+test("Executive Director alone releases versioned job descriptions to the Administrator",()=>{
+ assert.match(portal,/if\(!isExecutiveDirector\|\|!uid\)return/);
  assert.match(portal,/RELEASED_TO_ADMINISTRATOR/);
  assert.match(portal,/releasedByCapacity:"Executive Director"/);
  assert.match(portal,/async function releaseRole/);
@@ -27,6 +29,7 @@ test("ED releases versioned job descriptions to the Administrator",()=>{
 });
 
 test("Administrator assigns only released Secretariat roles to active personnel",()=>{
+ assert.match(portal,/if\(!isAdmin\|\|!uid\)return/);
  assert.match(portal,/async function assignRole/);
  assert.match(portal,/assignmentType:"SECRETARIAT_ADMINISTRATIVE_ROLE"/);
  assert.match(portal,/assignedByCapacity:"Administrator"/);
@@ -36,13 +39,33 @@ test("Administrator assigns only released Secretariat roles to active personnel"
  assert.match(rules,/get\(\/databases\/\$\(database\)\/documents\/jobDescriptionReleases/);
 });
 
-test("Role assignment requires neither appointment references nor a Board resolution",()=>{
+test("Administrator cannot change the released job description and assignment preserves its snapshot",()=>{
+ assert.match(portal,/roleSnapshot:source\.roleSnapshot/);
+ assert.match(portal,/sourceReleaseVersion:source\.version/);
+ assert.match(portal,/The approved job description is read-only here/);
+ assert.match(rules,/get\(\/databases\/\$\(database\)\/documents\/jobDescriptionReleases/);
+ assert.match(rules,/roleSnapshot",null\)==request\.resource\.data\.get\("roleSnapshot",null\)/);
+});
+
+test("Secretariat assignment has no Board resolution, appointment or delegation prerequisite",()=>{
  assert.match(portal,/assignmentRequiresBoardResolution:false/);
  assert.doesNotMatch(portal,/appointmentReference|delegationReference|resolutionReference|boardResolutionReference/);
  assert.match(rules,/!request\.resource\.data\.keys\(\)\.hasAny\(\["appointmentReference","delegationReference","resolutionReference","boardResolutionReference"\]\)/);
 });
 
-test("Role assignments are separate from employment appointments and access claims",()=>{
+test("Reserved Board, ED and Administrator roles cannot be assigned",()=>{
+ assert.match(portal,/RESERVED_ROLE_IDS/);
+ assert.match(portal,/!RESERVED_ROLE_IDS\.has\(role\.id\)/);
+ assert.match(portal,/!RESERVED_ROLE_IDS\.has\(release\.roleId\)/);
+ assert.match(rules,/jobDescriptionReservedRole\(request\.resource\.data\.get\("roleId"/);
+});
+
+test("Administrator cannot self-assign a Secretariat role",()=>{
+ assert.match(portal,/person\.uid===uid/);
+ assert.match(rules,/request\.resource\.data\.get\("assignedToUid",""\)!=request\.auth\.uid/);
+});
+
+test("Assignment remains separate from employment appointment, approval powers and Firebase claims",()=>{
  assert.match(portal,/appointmentAuthority:"Executive Director"/);
  assert.match(portal,/permissionsActivated:false/);
  assert.match(portal,/grantedClaims:\[\]/);
@@ -50,14 +73,26 @@ test("Role assignments are separate from employment appointments and access clai
  assert.match(rules,/allow delete:if false/);
 });
 
-test("Personnel register receives the active assignment projection and history can be ended",()=>{
- assert.match(portal,/assignedRoleEntries:\[\.\.\.current,projection\]/);
+test("Delegate sees only assignment records linked to the authenticated UID",()=>{
+ assert.match(portal,/where\("assignedToUid","==",uid\)/);
+ assert.match(portal,/const activeMine=assignments\.filter\(item=>activeOn\(item\)\)/);
+ assert.match(portal,/My assigned roles/);
+});
+
+test("Ended assignments retain history and update the personnel-register projection",()=>{
  assert.match(portal,/status:"ENDED"/);
+ assert.match(portal,/endedByUid:uid/);
+ assert.match(portal,/assignedRoleEntries/);
+ assert.match(rules,/request\.resource\.data\.get\("status",""\)=="ENDED"/);
+});
+
+test("Administrative Profiles displays current assignments from the personnel register",()=>{
+ assert.match(profile,/assignedRoleEntries:Array\.isArray\(record\.assignedRoleEntries\)/);
  assert.match(profile,/Secretariat role assignments/);
  assert.match(profile,/assignedRoleEntries/);
 });
 
-test("Authorization reviewer eligibility is sourced from current role assignments",()=>{
+test("Authorization reviewer eligibility is sourced from active role assignments",()=>{
  assert.match(authorizationPage,/personOptions\(ROLES\.reviewer\)/);
  assert.match(authorizationPage,/reviewerRoleAssignmentId/);
  assert.match(authorizationPage,/current Secretariat role assignment/);
@@ -66,23 +101,38 @@ test("Authorization reviewer eligibility is sourced from current role assignment
  assert.match(eligibility,/getActiveRoleAssignmentEntries/);
 });
 
-test("Approval authority remains sourced from ED delegation, not administrative role assignment",()=>{
- assert.match(authorizationService,/api\/authorization\/approver-options/);
+test("Authorization rechecks exact reviewer and implementer assignments when they act",()=>{
+ assert.match(authorizationService,/reviewerAllowed=/);
+ assert.match(authorizationService,/r\.implementerRoleAssignmentId\?hasActiveAssignmentId/);
  assert.match(authorizationService,/approverDelegationId/);
- assert.match(authorizationService,/self-approval is prohibited/i);
 });
 
-test("Administrative Profiles and Authorization share the personnel register projection",()=>{
- assert.match(profile,/assignedRoleEntries:Array\.isArray\(record\.assignedRoleEntries\)/);
- assert.match(authorizationPage,/roleEntries:getActiveRoleAssignmentEntries/);
+test("Approver authority remains sourced from ED delegation, not Secretariat assignment",()=>{
+ assert.match(authorizationPage,/current ED delegation/);
+ assert.match(authorizationService,/api\/authorization\/approver-options/);
+ assert.match(authorizationService,/Self-approval is prohibited/i);
 });
 
-test("Production and staging rules contain matching role assignment controls",()=>{
+test("Role Descriptions reads current assigned roles and retains legacy profile fallback only for unmigrated records",()=>{
+ assert.match(oldPage,/export \{ default \} from "\.\/RolesAssignmentPortal"/);
+ const roleDescriptions=fs.readFileSync("src/pages/RoleJobDescriptionPortal.jsx","utf8");
+ assert.match(roleDescriptions,/getActiveRoleAssignmentEntries/);
+ assert.match(roleDescriptions,/assignmentRegisterPresent/);
+});
+
+test("The workflow stays intranet-only and has no email-dispatch dependency",()=>{
+ assert.match(portal,/from"firebase\/firestore"/);
+ assert.doesNotMatch(portal,/sendEmployeeRegistrationEmail|mailto:|sendEmail\(/);
+});
+
+test("Production and staging rules enforce the same release and assignment controls",()=>{
  for(const source of [rules,stagingRules]){
   assert.match(source,/match \/jobDescriptionReleases\/{roleId}/);
   assert.match(source,/match \/roleAssignments\/{assignmentId}/);
   assert.match(source,/assignmentRequiresBoardResolution/);
+  assert.match(source,/roleAssignmentTargetActive\(request\.resource\.data\)/);
   assert.match(source,/allow delete:if false/);
+  assert.match(source,/allow create,update,delete:if false/);
  }
 });
 
