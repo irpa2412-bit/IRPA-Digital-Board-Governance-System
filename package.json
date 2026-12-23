@@ -64,7 +64,8 @@
     "test:security-violation-baseline": "node --test tests/security-violation-baseline.test.mjs",
     "test:document-governance-authority": "node --test drive-gateway/tests/document-governance.test.mjs drive-gateway/tests/document-governance-routes.test.mjs drive-gateway/tests/document-lifecycle-router.test.mjs tests/irpa-document-types.test.mjs",
     "test:initiator-form-review": "node --test tests/initiator-form-review.test.mjs",
-    "test:form-template-authorisation": "node --test drive-gateway/tests/form-template-authorisation-router.test.mjs"
+    "test:form-template-authorisation": "node --test drive-gateway/tests/form-template-authorisation-router.test.mjs",
+    "test:selection-roller": "node --test tests/selection-roller.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",
