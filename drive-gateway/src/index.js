@@ -148,6 +148,9 @@ import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes
 import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
 import { createStaffFormWorkflowRouter } from "./staffFormWorkflowRouter.mjs";
 import { createFinancialApprovalRouter } from "./financialApprovalRoutes.mjs";
+import { createProfileArchiveRouter } from "./profileArchiveRouter.mjs";
+import { createProfileArchiveGatewayAdapters } from "./profileArchiveGatewayAdapters.mjs";
+
 import { createExternalFormsRouter, runExternalFormReminders } from "./externalForms/index.mjs";
 import { ExternalFormDeliveryDurableObject } from "./externalForms/durableObject.mjs";
 
@@ -179,6 +182,23 @@ const approverAuthorisationRouter = createApproverAuthorisationRouter({authentic
 const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders});
 const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
+const profileArchiveGatewayAdapters = createProfileArchiveGatewayAdapters({
+  getAdminToken:getFirestoreAdminAccessToken,
+  getDocument:getFirestoreDocument,
+  getDocumentsByField:getFirestoreDocumentsByField,
+  documentToPlain:firestoreDocumentToPlain,
+  getDriveToken:getDriveAccessToken,
+  driveFetch,
+  rootFolderName:getDriveRootFolderName
+});
+const profileArchiveRouter = createProfileArchiveRouter({
+  ...profileArchiveGatewayAdapters,
+  authenticateFirebaseRequest,
+  readAccessAuthoritySession,
+  json,
+  corsHeaders
+});
+
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
   verifyExternalFormInitiator: async (request, env, claims) => {
@@ -1139,6 +1159,8 @@ export default {
       if(authorizationOptionsResponse) return authorizationOptionsResponse;
       if(pathname === "/api/admin-profile/approver-authorisations" || pathname === "/api/my/initiator-portals") { const response = await approverAuthorisationRouter(request,env,pathname); if(response) return response; }
       if(pathname === "/api/admin-profile/form-template-authorisations") { const response = await formTemplateAuthorisationRouter(request,env,pathname); if(response) return response; }
+      const profileArchiveResponse = await profileArchiveRouter(request,env,pathname);
+      if(profileArchiveResponse) return profileArchiveResponse;
       if(pathname.startsWith("/api/staff-form-workflow")) { const response = await staffFormWorkflowRouter(request,env,pathname); if(response) return response; }
       if(pathname === "/api/finance/approval" || pathname === "/api/procurement/po/approval" || pathname === "/api/procurement/po/initiate" || pathname === "/api/procurement/po/approvers" || pathname === "/api/procurement/po/tasks" || pathname === "/api/finance/approval/tasks") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }
 
