@@ -41,7 +41,7 @@ test("Administrator assigns only released Secretariat roles to active personnel"
 
 test("Administrator cannot change the released job description and assignment preserves its snapshot",()=>{
  assert.match(portal,/roleSnapshot:source\.roleSnapshot/);
- assert.match(portal,/sourceReleaseVersion:source\.version/);
+ assert.match(portal,/sourceReleaseVersion:source\.version/);assert.match(portal,/sourceRecordId:person\.id/);
  assert.match(portal,/The approved job description is read-only here/);
  assert.match(rules,/get\(\/databases\/\$\(database\)\/documents\/jobDescriptionReleases/);
  assert.match(rules,/roleSnapshot",null\)==request\.resource\.data\.get\("roleSnapshot",null\)/);
