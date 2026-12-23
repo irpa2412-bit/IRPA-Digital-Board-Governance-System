@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,documentGovernanceTier} from "../../src/documents/irpaDocumentTypes.mjs";
-import {assertCashReceiptIssueAllowed,canAccessOfficialDocumentStamp,createDocumentRequest,employeeCanRequest,selectDocumentAuthoriser,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued,markDocumentRequestPdfArchived,markDocumentRequestFinalArchived,documentRequestProgress,documentGovernanceRequiredForIssue,WITHDRAWAL_DELAY_MS} from "../src/documentGovernance.mjs";
+import {assertCashReceiptIssueAllowed,canAccessOfficialDocumentStamp,createDocumentRequest,employeeCanRequest,selectDocumentAuthoriser,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued,markDocumentRequestPdfArchived,markDocumentRequestLifecycleProgress,markDocumentRequestFinalArchived,documentRequestProgress,documentGovernanceRequiredForIssue,WITHDRAWAL_DELAY_MS} from "../src/documentGovernance.mjs";
 const T=Date.parse("2026-12-01T00:00:00Z");const clock=()=>T;
 const requester={uid:"employee-1",role:"Employee"},ed={uid:"ed-1",authorityRole:"Executive Director",active:true,authorised:true,seniorityRank:1},director={uid:"director-2",authorityRole:"Director Livestock",active:true,authorised:true,seniorityRank:2},board={uid:"board-1",authorityRole:"Board Secretary",active:true,authorised:true};
 const profile={active:true,documentRequestRights:{PAYMENT_VOUCHER:true,GOODS_SERVICES_RECEIVED_NOTE:true,INVOICE:true,CASH_RECEIPT:true}};
@@ -132,4 +132,25 @@ test("authorization request completes only after the document reaches 05-Final A
  assert.equal(r.finalArchiveFileWebViewLink,"https://drive.example/final-pdf-1");
  assert.equal(r.finalArchivePath,finalArchive.archivePath);
  assert.equal(r.audit.at(-1).action,"FINAL_ARCHIVED");
+});
+
+
+test("owner tracker follows pending signature, completed signature and post-signature archive work",()=>{
+ let r=assignDocumentRequest(requested(),{actor:requester,assignee:ed,clock});
+ r=decideDocumentRequest(r,{actor:ed,decision:"APPROVED",clock});
+ r=markDocumentRequestIssued(r,{actor:requester,documentId:"doc-2",reference:"IRPA-PV-2026-000002",clock});
+ const issuedPdf={documentId:"doc-2",ownerUid:requester.uid,issuanceStatus:"ISSUED",fileId:"pdf-2",fileName:"IRPA-PV-2026-000002.pdf",archiveFolderId:"folder-2",archivePath:"Document Lifecycle/01-Working Documents/IRPA-DOC-doc-2",sha256:"c".repeat(64),status:"WORKING"};
+ r=markDocumentRequestPdfArchived(r,{actor:requester,document:issuedPdf,clock});
+ assert.equal(r.progressStage,"READY_FOR_SIGNATURE");
+ r=markDocumentRequestLifecycleProgress(r,{actor:requester,document:{...issuedPdf,status:"PENDING_SIGNATURE",signatureEnvelopeId:"env-2",pendingSignerUid:"signer-2",pendingSignerLabel:"Assigned Finance Director"},clock});
+ assert.equal(r.progressStage,"AWAITING_SIGNATURES");
+ assert.equal(r.pendingWithUid,"signer-2");
+ assert.equal(r.pendingWithLabel,"Assigned Finance Director");
+ r=markDocumentRequestLifecycleProgress(r,{actor:ed,document:{...issuedPdf,status:"SIGNED",signatureEnvelopeId:"env-2"},clock});
+ assert.equal(r.progressStage,"POST_SIGNATURE_PENDING");
+ assert.equal(r.pendingWithUid,requester.uid);
+ r=markDocumentRequestLifecycleProgress(r,{actor:requester,document:{...issuedPdf,status:"POST_SIGNATURE",signatureEnvelopeId:"env-2"},clock});
+ assert.equal(r.progressStage,"FINAL_ARCHIVE_PENDING");
+ assert.equal(r.pendingWithLabel,"Document owner — move the completed document to 05-Final Archive");
+ assert.deepEqual(r.audit.slice(-3).map(item=>item.action),["DOCUMENT_STAGE_UPDATED","DOCUMENT_STAGE_UPDATED","DOCUMENT_STAGE_UPDATED"]);
 });
