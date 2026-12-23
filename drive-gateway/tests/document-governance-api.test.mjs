@@ -44,6 +44,12 @@ test("request creation checks employee profile rights and persists an owner-link
   assert.deepEqual(result.requests.map(item=>item.id),[body.request.id]);
   assert.equal(result.requests[0].ownerUid,"employee-1");
   assert.equal(result.requests[0].progressStage,"AWAITING_AUTHORISATION");
+  const timeline=await f.route(new Request("https://gateway/api/document-governance/requests/"+encodeURIComponent(body.request.id)+"/timeline",{headers:{"x-irpa-access-session":"test-session"}}),f.env);
+  const timelineBody=await timeline.json();
+  assert.equal(timeline.status,200);
+  assert.equal(timelineBody.request.ownerUid,"employee-1");
+  assert.equal(timelineBody.request.progressStage,"AWAITING_AUTHORISATION");
+  assert.ok(timelineBody.request.audit.length>=2);
 });
 test("my tasks returns only requests assigned to the authenticated user",async()=>{
   const f=fixture();const response=await f.route(new Request("https://gateway/api/document-governance/my-tasks",{headers:{"x-irpa-access-session":"test-session"}}),f.env);assert.equal(response.status,200);assert.deepEqual((await response.json()).tasks,[]);
