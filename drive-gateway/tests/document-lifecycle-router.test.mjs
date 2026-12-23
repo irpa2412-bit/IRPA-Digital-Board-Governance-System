@@ -897,9 +897,10 @@ test("approved request document issuance writes requester-owned record to the Fi
     id:"request-emulator-1",type:"PAYMENT_VOUCHER",requesterUid:"emp-1",
     requesterRole:"Finance Officer",
     details:{
-      date:"2026-12-23",deliveryNoteNumber:"PV-EMU-1",purchaseOrderReference:"GRN-EMU-1",
-      supplier:"Supplier A",items:"Approved supplies",deliveredBy:"Supplier",
-      receivedBy:"Store officer",condition:"Good",inspection:"Accepted"
+      date:"2026-12-23",payee:"Supplier A",amount:"125000",currency:"TZS",
+      purpose:"Approved supplies",accountCode:"FIN-001",preparedBy:"Finance Officer",
+      approvedBy:"Executive Director",goodsReceivedNoteReference:"GRN-EMU-1",
+      supplierInvoiceReference:"INV-EMU-1"
     },
     status:"APPROVED",approvalStatus:"APPROVED",assigneeUid:"ed-1",
     assigneeName:"Executive Director",assigneeRole:"Executive Director",
@@ -940,16 +941,17 @@ test("approved request document issuance writes requester-owned record to the Fi
     assert.ok(response.ok,"Firestore emulator document create failed: "+response.status+" "+await response.text());
     state.issueInput=input;
     return {
-      documentId,reference:"IRPA-DN-2026-EMU-001",sequence:1,sequenceYear:2026,
+      documentId,reference:"IRPA-PV-2026-EMU-001",sequence:1,sequenceYear:2026,
       status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:"IRPA-REG",
       verificationToken:"b".repeat(40),issuedAt:"2026-12-23T08:30:00.000Z"
     };
   };
   const router=createDocumentLifecycleRouter(deps);
   const fields={
-    date:"2026-12-23",deliveryNoteNumber:"PV-EMU-1",purchaseOrderReference:"GRN-EMU-1",
-    supplier:"Supplier A",items:"Approved supplies",deliveredBy:"Supplier",
-    receivedBy:"Store officer",condition:"Good",inspection:"Accepted"
+    date:"2026-12-23",payee:"Supplier A",amount:"125000",currency:"TZS",
+    purpose:"Approved supplies",accountCode:"FIN-001",preparedBy:"Finance Officer",
+    approvedBy:"Executive Director",goodsReceivedNoteReference:"GRN-EMU-1",
+    supplierInvoiceReference:"INV-EMU-1"
   };
   try{
     const response=await router(req("/api/document-lifecycle/issue",{
