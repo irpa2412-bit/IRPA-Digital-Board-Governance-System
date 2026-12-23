@@ -78,7 +78,7 @@ test("My Documents fails closed for a selected office session instead of reverti
   assert.equal(attribution.ownerUid, fixture.administratorUid);
 
   assert.doesNotMatch(myDocuments, /body\?\.code!==["']OFFICE_OWNERSHIP_DISABLED["']/);
-  assert.match(myDocuments, /x-irpa-access-session/);
+  assert.match(myDocuments, /selectedAccessAuthorityHeader\(\)/);
   assert.match(myDocuments, /signerUid/);
   assert.match(gateway, /officeDocumentReadAllowed/);
 });
