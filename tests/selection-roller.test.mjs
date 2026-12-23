@@ -36,12 +36,15 @@ test("roller exposes selected and active pointers plus keyboard controls", async
   assert.match(component, /aria-selected=\{isSelected\}/);
   for (const key of ["ArrowDown", "ArrowUp", "Enter", "Escape", "Home", "End"]) assert.ok(component.includes(key));
   assert.ok(component.includes("scrollIntoView"));
+  assert.ok(component.includes("useId"));
 });
 
 test("roller dropdown is scrollable, touch-sized and prevents horizontal overflow", async () => {
   const css = await readFile(new URL("../src/selection/SelectionRoller.css", import.meta.url), "utf8");
   assert.match(css, /max-height:min\(65vh,360px\)/);
   assert.match(css, /overflow-y:auto/);
+  assert.match(css, /scroll-behavior:smooth/);
+  assert.match(css, /var\\(--irpa-readable-text/);
   assert.match(css, /overflow-x:hidden/);
   assert.match(css, /option--form\{padding-left:32px/);
   assert.match(css, /min-height:46px/);

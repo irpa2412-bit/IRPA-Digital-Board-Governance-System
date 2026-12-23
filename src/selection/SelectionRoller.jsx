@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { flattenSelectionOptions, getNextEnabledIndex, getSelectedOption } from "./selectionRoller.mjs";
 import "./SelectionRoller.css";
 
@@ -21,7 +21,8 @@ export default function SelectionRoller({
   const rootRef = useRef(null);
   const triggerRef = useRef(null);
   const listRef = useRef(null);
-  const listId = "irpa-selection-roller-list";
+  const instanceId = useId().replace(/:/g, "");
+  const listId = "irpa-selection-roller-list-" + instanceId;
 
   useEffect(() => {
     if (!open) return;
@@ -107,7 +108,7 @@ export default function SelectionRoller({
           className="irpa-selection-roller__list"
           role="listbox"
           aria-label={ariaLabel}
-          aria-activedescendant={activeIndex >= 0 ? "irpa-selection-option-" + activeIndex : undefined}
+          aria-activedescendant={activeIndex >= 0 ? instanceId + "-option-" + activeIndex : undefined}
           tabIndex={0}
           onKeyDown={handleKeyDown}
         >
@@ -119,7 +120,7 @@ export default function SelectionRoller({
               + (isActive ? " is-active" : "");
             return (
               <div
-                id={"irpa-selection-option-" + index}
+                id={instanceId + "-option-" + index}
                 key={option.kind + ":" + option.value}
                 role="option"
                 aria-selected={isSelected}
