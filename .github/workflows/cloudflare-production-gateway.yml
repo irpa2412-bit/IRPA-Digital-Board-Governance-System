@@ -142,7 +142,7 @@ jobs:
               const fs = require("node:fs");
               try {
                 const health = JSON.parse(fs.readFileSync("/tmp/health.json", "utf8"));
-                if (health.ok === true && health.environment !== "staging" && health.commit === process.env.GIT_SHA) process.exit(0);
+                if (health.ok === true && health.environment === "production" && health.commit === process.env.GIT_SHA) process.exit(0);
               } catch {}
               process.exit(1);
             '; then
@@ -176,7 +176,7 @@ jobs:
           const d=x.result?.deployments?.[0];
           const active=(d?.versions||[]).filter(v=>Number(v?.percentage)===100);
           if(x.success!==true||active.length!==1||!active[0]?.version_id) throw new Error("GATEWAY_ACTIVE_VERSION_NOT_UNAMBIGUOUS");
-          if(h.ok!==true||h.environment==="staging"||h.commit!==process.env.GIT_SHA) throw new Error("GATEWAY_LIVE_COMMIT_MISMATCH");
+          if(h.ok!==true||h.environment!=="production"||h.commit!==process.env.GIT_SHA) throw new Error("GATEWAY_LIVE_COMMIT_MISMATCH");
           console.log(JSON.stringify({commit:h.commit,workerVersionId:active[0].version_id,activePercentage:100}));
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,[
             "### Verified production Gateway",
