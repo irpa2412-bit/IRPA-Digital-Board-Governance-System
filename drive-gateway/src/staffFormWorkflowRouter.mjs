@@ -113,7 +113,8 @@ export function createStaffFormWorkflowRouter(deps){
    if(pathname==="/api/staff-form-workflow/requests"&&request.method==="POST"){
     const formType=clean(body.formType).toUpperCase();
     if(!FORM_TYPES.has(formType))fail(400,"INVALID_FORM_TYPE","Unsupported staff form.");
-    const signatureDeclaration=validateSignaturePrerequisiteDeclaration(body.signatureDeclaration);
+    const declarationEnabled=String(env.STAFF_FORM_SIGNATURE_DECLARATION_ENABLED||"").trim().toLowerCase()==="true";
+    const signatureDeclaration=declarationEnabled?validateSignaturePrerequisiteDeclaration(body.signatureDeclaration):null;
     const config=await get(env,who.token,"staffFormWorkflowConfigs",formType);
     if(!config?.stages?.length||(FINANCIAL_FORM_TYPES.has(formType)&&!config.financeAssigneeUid))fail(409,"WORKFLOW_NOT_CONFIGURED","This staff form has no approved authorisation route and required Finance handoff.");
     let routeStages=[...config.stages];
@@ -152,7 +153,8 @@ export function createStaffFormWorkflowRouter(deps){
     const id=resubmitMatch[1],record=await get(env,who.token,"staffFormWorkflowRequests",id);
     if(!record)fail(404,"REQUEST_NOT_FOUND","Staff form request not found.");
     if(record.requesterUid!==who.uid||record.status!=="RETURNED_TO_REQUESTER")fail(403,"RESUBMISSION_FORBIDDEN","Only the original requester may resubmit a returned request.");
-    const signatureDeclaration=validateSignaturePrerequisiteDeclaration(body.signatureDeclaration??record.signatureDeclaration);
+    const declarationEnabled=String(env.STAFF_FORM_SIGNATURE_DECLARATION_ENABLED||"").trim().toLowerCase()==="true";
+    const signatureDeclaration=declarationEnabled?validateSignaturePrerequisiteDeclaration(body.signatureDeclaration??record.signatureDeclaration):record.signatureDeclaration??null;
     const payload=validateFormPayload(record.formType,body.payload??record.payload);
     const config=await get(env,who.token,"staffFormWorkflowConfigs",record.formType);
     if(!config?.stages?.length||(FINANCIAL_FORM_TYPES.has(record.formType)&&!config.financeAssigneeUid))fail(409,"WORKFLOW_NOT_CONFIGURED","A valid independent approval route and required Finance handoff are required before resubmission.");
