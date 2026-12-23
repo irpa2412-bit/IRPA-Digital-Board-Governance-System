@@ -7,7 +7,10 @@ compatibility_date = "2026-09-29"
 workers_dev = true
 keep_vars = true
 
-# External form reminders remain disabled; no Worker Cron is scheduled until separately approved.
+# Explicitly clear the previously deployed Gateway Cron Trigger; external reminders remain disabled.
+
+[triggers]
+crons = []
 
 [vars]
 FIREBASE_PROJECT_ID = "irpa-digital-board-governance"
