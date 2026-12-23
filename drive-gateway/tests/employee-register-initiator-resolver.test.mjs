@@ -8,12 +8,12 @@ function deps(rows,grants=[]){return{
  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?rows.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):[],
  firestoreDocumentToPlain:x=>x.data
 };}
-test("non-ED initiator grant requires a matching active Secretariat role assignment",async()=>{
+test("active ED-issued initiator grant remains valid without a Secretariat role assignment",async()=>{
   const staff=employee("staff","Programme Officer",{assignedRoleEntries:[]});
   const grant={id:"g1",employeeUid:"staff",grantType:"INITIATOR",status:"ACTIVE",portal:"DOCUMENTS",docTypes:["GENERAL"],effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01"};
   const result=await canInitiate({portal:"DOCUMENTS",docType:"GENERAL",employeeId:"staff",deps:deps([staff],[grant]),now});
-  assert.equal(result.allowed,false);
-  assert.equal(result.reason,"CURRENT_ROLE_ASSIGNMENT_REQUIRED");
+  assert.equal(result.allowed,true);
+  assert.equal(result.grantId,"g1");
  });
 test("ordinary active employee with current appointment can initiate with active ED grant",async()=>{
  const rows=[employee("ordinary","Programme Officer")],grants=[{id:"g1",employeeUid:"ordinary",grantType:"INITIATOR",status:"ACTIVE",portal:"FINANCE",docTypes:["CASH_RECEIPT"],effectiveFrom:"2026-01-01",effectiveTo:"2027-01-01"}];
