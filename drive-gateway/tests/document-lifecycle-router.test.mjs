@@ -823,3 +823,63 @@ test("non-ED authority cannot create DOC-*-CANARY-* lifecycle upload fixtures",a
  assert.equal(response.status,403);
  assert.deepEqual(state.writes,[]);
 });
+
+
+test("matching approved request supplies issue authority and preserves owner-bound PDF archival", async () => {
+  const state={docs:{},writes:[],deletedFiles:[]};
+  const records=new Map();
+  const index=new Set();
+  records.set("documentGovernanceRequests/request-1",{
+    id:"request-1",type:"DELIVERY_NOTE",requesterUid:"emp-1",requesterRole:"Finance Officer",
+    details:{
+      date:"2026-12-23",deliveryNoteNumber:"DN-REQ-1",purchaseOrderReference:"PO-REQ-1",
+      supplier:"Supplier A",items:"Water troughs",deliveredBy:"Supplier representative",
+      receivedBy:"Store officer",condition:"Good",inspection:"Accepted"
+    },
+    status:"APPROVED",approvalStatus:"APPROVED",assigneeUid:"ed-1",
+    assigneeName:"Executive Director",assigneeRole:"Executive Director",
+    decidedAt:"2026-12-23T08:00:00.000Z",_v:1,audit:[]
+  });
+  const esignBinding={
+    idFromName:name=>name,
+    get:name=>({fetch:async(_url,init)=>{
+      const body=JSON.parse(init.body||"{}");
+      const key=body.key;
+      let result={ok:true};
+      let status=200;
+      if(key==="__index__"){
+        if(body.op==="add")index.add(body.recordKey);
+        else if(body.op==="remove")index.delete(body.recordKey);
+        else if(body.op==="list")result={keys:[...index]};
+      }else if(body.op==="get"){
+        result={value:records.get(key)||null};
+      }else if(body.op==="create"){
+        if(records.has(key)){status=409;result={error:"exists"};}
+        else{records.set(key,{...body.value,_v:1});index.add(key);}
+      }else if(body.op==="update"){
+        const current=records.get(key);
+        if(!current||(body.ifVersion&&current._v!==body.ifVersion)){status=409;result={error:"version conflict"};}
+        else records.set(key,{...current,...body.patch,_v:current._v+1});
+      }else if(body.op==="delete"){
+        records.delete(key);index.delete(key);
+      }
+      return new Response(JSON.stringify(result),{status,headers:{"content-type":"application/json"}});
+    }})
+  };
+  const router=createDocumentLifecycleRouter(makeDeps(state));
+  const fields={
+    date:"2026-12-23",deliveryNoteNumber:"DN-REQ-1",purchaseOrderReference:"PO-REQ-1",
+    supplier:"Supplier A",items:"Water troughs",deliveredBy:"Supplier representative",
+    receivedBy:"Store officer",condition:"Good",inspection:"Accepted"
+  };
+  const response=await router(req("/api/document-lifecycle/issue",{
+    documentType:"DELIVERY_NOTE",requestId:"request-1",fields
+  }),{...env,ESIGN_DO:esignBinding});
+  assert.equal(response.status,201,JSON.stringify(await response.clone().json()));
+  assert.equal(state.issueInput.type,"DELIVERY_NOTE");
+  assert.equal(state.issueInput.ownerUid,"emp-1");
+  assert.equal(state.issueInput.fields.authorisationRequestId,"request-1");
+  const stored=records.get("documentGovernanceRequests/request-1");
+  assert.equal(stored.status,"ISSUED");
+  assert.equal(stored.issuedDocumentId,"IRPA-TEST000000000000000000");
+});
