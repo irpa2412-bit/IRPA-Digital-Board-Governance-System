@@ -83,20 +83,14 @@ test("ED-originated request routes first to the highest-ranked independent direc
  assert.equal(result.data.request.routeSnapshot.edOriginIndependentApproval,true);
 });
 
-test("staff form Gateway requires the prerequisite declaration and validates the external signer before persistence",async()=>{
+test("staff form declaration is not required when the feature flag is OFF",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200);
  const payload={amount:100000,currency:"TZS",period:"December 2026",justification:"Test request",recoveryMonths:5,monthlyRecovery:20000};
  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload});
- assert.equal(result.response.status,422);
- assert.equal(result.data.code,"SIGNATURE_DECLARATION_REQUIRED");
- result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload,signatureDeclaration:{type:"Requires external signature",externalSignerName:"External Reviewer",externalSignerRole:"Project Partner"}});
- assert.equal(result.response.status,422);
- assert.equal(result.data.code,"EXTERNAL_SIGNER_DETAILS_REQUIRED");
- result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload,signatureDeclaration:{type:"Requires external signature",externalSignerName:"External Reviewer",externalSignerRole:"Project Partner",externalSignerEmail:"reviewer@example.org"}});
  assert.equal(result.response.status,201);
- assert.deepEqual(result.data.request.signatureDeclaration,{type:"Requires external signature",externalSignerName:"External Reviewer",externalSignerRole:"Project Partner",externalSignerEmail:"reviewer@example.org"});
+ assert.equal(result.data.request.signatureDeclaration,null);
 });
 
 test("returned external-signature request retains its declaration and validates corrected payload on resubmit",async()=>{
@@ -108,6 +102,8 @@ test("returned external-signature request retains its declaration and validates 
  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration,payload:originalPayload});
  assert.equal(result.response.status,201);
  const id=result.data.request.id;
+ const historicalDeclaration={type:"Requires external signature",externalSignerName:"Historical Signer",externalSignerRole:"Partner",externalSignerEmail:"historical@example.org"};
+ h.records.set(id,{...h.records.get(id),signatureDeclaration:historicalDeclaration});
  result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/review","POST",{});
  assert.equal(result.response.status,200);
  result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"RETURN",reason:"Please correct the justification."});
@@ -116,7 +112,7 @@ test("returned external-signature request retains its declaration and validates 
  const correctedPayload={...originalPayload,period:"January 2027",justification:"Corrected request after return"};
  result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/resubmit","POST",{payload:correctedPayload});
  assert.equal(result.response.status,200);
- assert.deepEqual(result.data.request.signatureDeclaration,signatureDeclaration);
+ assert.deepEqual(result.data.request.signatureDeclaration,historicalDeclaration);
  assert.deepEqual(result.data.request.payload,correctedPayload);
  assert.equal(result.data.request.status,"PENDING_APPROVAL");
  assert.equal(result.data.request.applicationStatus,"SUBMITTED");
