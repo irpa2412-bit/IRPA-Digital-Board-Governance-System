@@ -85,3 +85,28 @@ test("My Documents fails closed for a selected office session instead of reverti
   assert.match(myDocuments, /signerUid/);
   assert.match(gateway, /officeDocumentReadAllowed/);
 });
+
+
+const signatureStorage = readFileSync(new URL("../../src/firebase/signatureStorage.js", import.meta.url), "utf8");
+const storageAuthHeaders = functionSource(signatureStorage, "async function authHeaders()", "\\nasync function gatewayPost");
+const storageGatewayPost = functionSource(signatureStorage, "async function gatewayPost(", "\\nexport async function ");
+
+test("legacy controlled upload transport forwards the Gateway-verified selected office appointment", () => {
+  assert.match(storageAuthHeaders, /selectedAccessAuthorityHeader\\(\\)/);
+  assert.match(storageAuthHeaders, /x-irpa-access-session/);
+  assert.match(storageGatewayPost, /headers:\\s*await authHeaders\\(\\)/);
+  assert.match(signatureStorage, /gatewayPost\\(["']\\/api\\/upload-controlled-document["']/);
+  assert.match(signatureStorage, /gatewayPost\\(["']\\/api\\/upload-controlled-document\\/register["']/);
+});
+
+test("legacy signing transport carries the same selected office session through shared storage", () => {
+  assert.match(legacySign, /selectedAccessAuthorityHeader\\(\\)/);
+  assert.match(signatureStorage, /selectedAccessAuthorityHeader\\(\\)/);
+  assert.match(signatureStorage, /headers:\\s*await authHeaders\\(\\)/);
+});
+
+test("My Documents remains profile-scoped and fails closed without administrator identity fallback", () => {
+  assert.match(myDocuments, /selectedAccessAuthorityHeader\\(\\)/);
+  assert.match(myDocuments, /Personal-signer fallback is unavailable while an office authority is selected/);
+  assert.match(gateway, /if\\(!officeDocumentAttributionEnabled\\(env\\)\\)return json\\(\\{ok:false,code:"OFFICE_OWNERSHIP_DISABLED"/);
+});
