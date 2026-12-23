@@ -111,18 +111,22 @@ test("assigned officer approval revalidates Employee Register eligibility and re
     authorisingOfficerUid: "ed-1"
   });
   const id = (await create.json()).request.id;
+  const approvalScopes = [];
   const assignedRoute = createRequestAuthorisationRouter({
     createStore: () => f.store,
     authenticateFirebaseRequest: async () => ({ user_id: "ed-1" }),
     readAccessAuthoritySession: async () => ({ authorityRole: "Executive Director" }),
     verifyAuthority: async () => ({ verified: true }),
-    assertApproverEligible: async () => ({ appointmentTitle: "Executive Director", ruleVersion: "IRPA-EMPLOYEE-APPROVER-V1" }),
+    assertApproverEligible: async scope => {
+      approvalScopes.push({ portal: scope.portal, docType: scope.docType, requesterId: scope.requesterId, approverId: scope.approverId });
+      return { appointmentTitle: "Executive Director", ruleVersion: "IRPA-EMPLOYEE-APPROVER-V1" };
+    },
     clock: () => Date.parse("2026-12-23T08:00:00.000Z")
   });
   const approved = await call(assignedRoute, "/api/requests-authorisation/requests/" + id + "/approve", "POST", {});
   assert.equal(approved.status, 200);
   assert.equal((await approved.json()).request.status, "APPROVED");
-  assert.deepEqual(f.eligibilityCalls[0], { approverId: "ed-1", requesterId: "requester-1", portal: "DOCUMENTS", docType: "REQUEST" });
+  assert.deepEqual(approvalScopes[0], { approverId: "ed-1", requesterId: "requester-1", portal: "DOCUMENTS", docType: "REQUEST" });
   assert.equal(f.audits.size, 2);
 });
 
