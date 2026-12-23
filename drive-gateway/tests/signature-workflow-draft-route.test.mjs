@@ -34,7 +34,7 @@ test("an active employee without a member record may save their own signing draf
   assert.match(route,/getFirestoreDocumentsByEmail\(env, "employees", email, adminToken\)/);
   assert.match(route,/activeEmployee/);
   assert.match(route,/!activeAdmin && !activeMember && !activeEmployee/);
-  assert.match(route,/Only the source-document owner or an authorized administrator may create a signing draft/);
+  assert.match(route,/An active IRPA administrator, member or employee profile is required to save a signing draft/);
 });
 
 test("Worker reconciliation is single-document, read-only, and does not repair documents", () => {

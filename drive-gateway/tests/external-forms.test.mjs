@@ -207,7 +207,7 @@ test("external delivery fails closed when the canonical public URL is absent", a
   assert.equal(f.messages.length, 0);
 });
 
-test("Tier 2 delivery requires ED authorisation, sends a one-time link, signs, archives and downloads the PDF", async () => {
+test("Tier 2 delivery requires ED authorisation, sends a one-time link, signs, archives and downloads with the separate signed-copy token", async () => {
   const f = externalFormFixture();
   const createdResponse = await f.router(routeRequest("/external-forms/deliveries", "POST", {
     documentId: "rfq-123", documentType: "REQUEST_FOR_QUOTATION",
@@ -234,10 +234,15 @@ test("Tier 2 delivery requires ED authorisation, sends a one-time link, signs, a
     fullName: "External Signer", declarationAccepted: true, signatureDataUrl: png1x1
   }), f.env);
   assert.equal(submitted.status, 200);
-  assert.equal((await submitted.json()).status, "Signed");
+  const signedResult = await submitted.json();
+  assert.equal(signedResult.status, "Signed");
+  assert.match(signedResult.downloadUrl, /^\/external-forms\/download\//);
   assert.equal(f.archived.length, 1);
   assert.equal(f.notified.length, 1);
-  const download = await f.router(routeRequest("/external-forms/download/" + deliveryId + "/" + secret), f.env);
+  const replayedInvitationDownload = await f.router(routeRequest("/external-forms/download/" + deliveryId + "/" + secret), f.env);
+  assert.equal(replayedInvitationDownload.status, 410, "the completed invitation bearer cannot be reused as a signed-copy credential");
+  const signedCopyPath = new URL(signedResult.downloadUrl, "https://gateway.example").pathname;
+  const download = await f.router(routeRequest(signedCopyPath), f.env);
   assert.equal(download.status, 200);
   assert.equal(download.headers.get("content-type"), "application/pdf");
   const signedPdf = await PDFDocument.load(await download.arrayBuffer());

@@ -58,7 +58,7 @@ test("signer opens, draws, submits once, receives signed PDF and audit page, and
  const authorised=await x.call("/external-forms/deliveries/"+id+"/authorise",{method:"POST",session:"ed-session"});
  const sentLink=x.sent[0].text.match(/https:\/\/gateway\.test[^\s]+/)[0],parts=new URL(sentLink).pathname.split("/");
  const open=await x.call("/external-forms/open/"+parts[3]+"/"+parts[4]);assert.equal(open.status,200);assert.equal(open.body.delivery.documentType,"INVOICE");
- const page=await x.call("/external-forms/sign/"+parts[3]+"/"+parts[4]);assert.equal(page.status,200);assert.match(page.body,/canvas/);assert.match(page.body,/Undo/);assert.match(page.body,/Clear/);assert.match(page.body,/viewport/);
+ const page=await x.call("/external-forms/sign/"+parts[3]+"/"+parts[4]);assert.equal(page.status,200);assert.match(page.body,/canvas/);assert.match(page.body,/Undo/);assert.match(page.body,/Clear/);assert.match(page.body,/viewport/);assert.match(page.body,/id="declaration" type="checkbox" required/);
  const submit=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",body:{fullName:"External Signer",declarationAccepted:true,signatureDataUrl:png}});
  assert.equal(submit.status,200);assert.equal(submit.body.status,"Signed");assert.equal(x.archived.length,1);assert.equal(x.notified.length,1);const stored=[...x.binding.values.entries()].find(([key])=>key.startsWith("delivery:"))?.[1];assert.equal(stored.signedPdfFileId,"signed-drive-file");assert.equal(Object.hasOwn(stored,"signedPdfBase64"),false,"large PDF bytes must remain in Drive, not the Durable Object record");assert.deepEqual(stored.auditEvents.map(event=>event.action),["CREATED","ED_AUTHORISED","SENT","OPENED","SIGNED"]);assert.equal(stored.auditEvents.at(-1).previousHash,stored.auditEvents.at(-2).hash);assert.equal(stored.auditEvents.at(-1).signedPdfHash,stored.signedPdfHash);
  const invitationAfterCompletion=await x.call("/external-forms/open/"+parts[3]+"/"+parts[4]);assert.equal(invitationAfterCompletion.status,410,"signing bearer token expires as soon as signature completion commits");
@@ -186,3 +186,23 @@ test("completed invitations cannot be replayed while the separately issued signe
  assert.equal(x.archived.length,1);
  assert.equal(x.notified.length,1);
 });
+ fix/external-form-sign-token-validation-20261222
+
+
+test("external signer must accept the declaration before a signature can be archived",async()=>{
+ const x=setup({type:"DELIVERY_NOTE"});
+ const created=await x.call("/external-forms/deliveries",{method:"POST",body:{documentId:"doc-001",documentType:"DELIVERY_NOTE",assigneeName:"Assigned Receiver",assigneeEmail:"receiver@example.org"}});
+ assert.equal(created.status,201);
+ const link=new URL(x.sent[0].text.match(/https:\/\/gateway\.test[^\s]+/)[0]),parts=link.pathname.split("/");
+ const opened=await x.call("/external-forms/open/"+parts[3]+"/"+parts[4]);
+ assert.equal(opened.status,200);
+ const declined=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",body:{fullName:"Assigned Receiver",declarationAccepted:false,signatureDataUrl:png}});
+ assert.equal(declined.status,400);
+ assert.equal(declined.body.error,"Assigned full name, declaration and drawn signature are required.");
+ assert.equal(x.archived.length,0);
+ assert.equal(x.notified.length,0);
+ const accepted=await x.call("/external-forms/submit/"+parts[3]+"/"+parts[4],{method:"POST",body:{fullName:"Assigned Receiver",declarationAccepted:true,signatureDataUrl:png}});
+ assert.equal(accepted.status,200);
+ assert.equal(x.archived.length,1);
+});
+ feat/external-form-delivery-20261221

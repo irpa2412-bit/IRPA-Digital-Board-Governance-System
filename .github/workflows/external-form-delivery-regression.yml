@@ -1,6 +1,14 @@
 name: External Form Delivery and Invoice Regression
 
 on:
+  push:
+    branches: [feat/external-form-delivery-20261221]
+    paths:
+      - "src/documents/**"
+      - "src/**"
+      - "tests/irpa-document-types.test.mjs"
+      - "drive-gateway/**"
+      - ".github/workflows/external-form-delivery-regression.yml"
   pull_request:
     branches: [main]
     paths:
