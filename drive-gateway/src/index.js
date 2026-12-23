@@ -179,7 +179,7 @@ async function verifyCanonicalSignatureEnvelope(env,envelopeId){
 const approverAuthorisationRouter = createApproverAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 const formTemplateAuthorisationRouter = createFormTemplateAuthorisationRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,readAccessAuthoritySession,json,corsHeaders});
 const staffFormWorkflowRouter = createStaffFormWorkflowRouter({authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders});
-const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
+const financialApprovalRouter = createFinancialApprovalRouter({authenticateFirebaseRequest,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,getFirestoreDocumentsByFieldIn,firestoreDocumentToPlain,getFirestoreDocument,updateFirestoreDocument,json,corsHeaders});
 const externalFormsRouter = createExternalFormsRouter({
   authenticateFirebaseRequest,
   verifyExternalFormInitiator: async (request, env, claims) => {
@@ -4869,6 +4869,36 @@ async function getFirestoreDocumentsByField(env, collectionName, fieldName, valu
     const error = new Error("Unable to query the Firestore register.");
     error.status = response.status;
     error.code = "firestore-query-" + response.status;
+    throw error;
+  }
+  const rows = await response.json();
+  return rows.filter(row => row.document).map(row => row.document);
+}
+
+async function getFirestoreDocumentsByFieldIn(env, collectionName, fieldName, values, firebaseToken, limit = 500) {
+  const options = [...new Set((Array.isArray(values) ? values : []).map(value => String(value ?? "").trim()).filter(Boolean))];
+  if (!options.length) return [];
+  if (options.length > 30) throw new Error("Firestore IN queries support at most 30 values.");
+  const response = await fetch(
+    `https://firestore.googleapis.com/v1/projects/${getFirebaseProjectId(env)}/databases/(default)/documents:runQuery`,
+    {
+      method: "POST",
+      headers: { Authorization: `Bearer ${firebaseToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ structuredQuery: {
+        from: [{ collectionId: collectionName }],
+        where: { fieldFilter: {
+          field: { fieldPath: fieldName },
+          op: "IN",
+          value: { arrayValue: { values: options.map(value => ({ stringValue: value })) } }
+        } },
+        limit: Math.min(1000, Math.max(1, Number(limit) || 500))
+      }})
+    }
+  );
+  if (!response.ok) {
+    const error = new Error("Unable to query the Firestore register.");
+    error.status = response.status;
+    error.code = "firestore-query-in-" + response.status;
     throw error;
   }
   const rows = await response.json();

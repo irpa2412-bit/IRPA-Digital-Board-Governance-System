@@ -45,7 +45,6 @@ test("roller dropdown is scrollable, touch-sized and prevents horizontal overflo
   assert.match(css, /overflow-y:auto/);
   assert.match(css, /scroll-behavior:smooth/);
   assert.ok(css.includes("var(--irpa-readable-text"));
-
   assert.match(css, /var\(--irpa-readable-text/);
   assert.match(css, /overflow-x:hidden/);
   assert.match(css, /option--form\{padding-left:32px/);

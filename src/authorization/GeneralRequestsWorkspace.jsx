@@ -3,6 +3,7 @@ import { getIdToken } from "firebase/auth";
 import { auth } from "../firebase/config";
 import { getGoogleDriveGatewayUrl, getTrialGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
 import { IRPA_DOCUMENT_TYPES, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, documentGovernanceTier } from "../documents/irpaDocumentTypes.mjs";
+import ControlledDocumentUpload from "../components/ControlledDocumentUpload";
 
 const CATEGORIES = ["Governance", "Administration", "Finance", "Procurement", "Programme", "Operations", "Human Resources", "Information Technology"];
 const clean = value => String(value ?? "").trim();
@@ -38,7 +39,7 @@ const documentEntries = Object.entries(IRPA_DOCUMENT_TYPES).filter(([key, spec])
 );
 const fieldLabel = value => String(value).replace(/([A-Z])/g, " $1").replace(/^./, letter => letter.toUpperCase());
 
-export default function GeneralRequestsWorkspace() {
+export default function GeneralRequestsWorkspace({ onSupportingDocumentUploaded }) {
   const [category, setCategory] = useState("Administration");
   const [requestType, setRequestType] = useState("");
   const [title, setTitle] = useState("");
@@ -46,6 +47,7 @@ export default function GeneralRequestsWorkspace() {
   const [details, setDetails] = useState("");
   const [documentType, setDocumentType] = useState("");
   const [documentFields, setDocumentFields] = useState({});
+  const [supportingDocument, setSupportingDocument] = useState(null);
   const [authorisers, setAuthorisers] = useState([]);
   const [mine, setMine] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -102,10 +104,11 @@ export default function GeneralRequestsWorkspace() {
         category, requestType, title, tier: Number(tier),
         ...(Number(tier) === 3 || activeAuthority === "Executive Director" ? {} : { authorisingOfficerUid: authoriserUid }),
         ...(documentType ? { documentType, documentFields } : {}),
+        ...(supportingDocument ? { supportingDocument: { documentId: supportingDocument.id, reference: supportingDocument.reference } } : {}),
         details: details ? { description: details } : {}
       });
       setMessage("Request submitted. Tracking reference: " + result.request.id + ".");
-      setRequestType(""); setTitle(""); setDetails(""); setDocumentType(""); setDocumentFields({}); setHistory(null);
+      setRequestType(""); setTitle(""); setDetails(""); setDocumentType(""); setDocumentFields({}); setSupportingDocument(null); setHistory(null);
       await refresh();
     } catch (reason) { setError(reason?.message || "Request submission failed."); }
     finally { setBusy(false); }
@@ -181,6 +184,22 @@ export default function GeneralRequestsWorkspace() {
         <label style={{marginTop:12}}>Request details<textarea value={details} onChange={event => setDetails(event.target.value)} maxLength={4000} placeholder="Describe the request and its purpose."/></label>
         <div className="request-actions" style={{marginTop:12}}><button type="submit" disabled={busy || (Number(tier) !== 3 && activeAuthority !== "Executive Director" && !authoriserUid)}>{busy ? "Processing…" : "Submit request"}</button><button type="button" disabled={busy} onClick={() => refresh().catch(reason => setError(reason.message))}>Refresh requests</button></div>
       </form>
+      <div className="request-supporting-document" data-testid="request-supporting-document">
+        <ControlledDocumentUpload
+          purpose="Authorization Request Supporting Document"
+          compact
+          submitLabel="Upload Supporting Document"
+          onUploaded={document => {
+            setSupportingDocument(document);
+            onSupportingDocumentUploaded?.(document);
+          }}
+        />
+        {supportingDocument && <div className="request-attachment" role="status" style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,flexWrap:"wrap",marginTop:10}}>
+          <span><strong>Attached to this request:</strong> {supportingDocument.title || supportingDocument.fileName || "Supporting document"} · {supportingDocument.reference}</span>
+          <button type="button" onClick={() => setSupportingDocument(null)}>Remove attachment</button>
+        </div>}
+        <p className="request-meta">Uploads are registered in the controlled-document archive. The request stores a verified link to the uploaded record.</p>
+      </div>
     </div>
     {error && <p className="request-error" role="alert">{error}</p>}
     {message && <p className="request-success" role="status">{message}</p>}

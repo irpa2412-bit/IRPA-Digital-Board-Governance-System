@@ -1,7 +1,6 @@
 import React,{useState}from"react";
 import AuthorizationWorkflow from"./AuthorizationWorkflow";
 import ApprovalPortalDashboard from"./ApprovalPortalDashboard";
-import ControlledDocumentUpload from"../components/ControlledDocumentUpload";
 import FinancePortfolio from"./FinancePortfolio";
 import ProcurementPortal from"./ProcurementPortal";
 import FormTemplateAuthorisationPanel from"../authorization/FormTemplateAuthorisationPanel.jsx";
@@ -121,10 +120,9 @@ export default function AuthorizationApprovals({profile,employee,isAdmin=false,f
  return <main className="authorization-approvals-portal" aria-label="Authorization & Approvals portal" data-testid="authorization-approvals-pane">
   <style>{PORTAL_LAYOUT_CSS}</style>
   {pane("authorization-inbox","My authorization inbox",<ApprovalPortalDashboard/>)}
-  {pane("general-requests-authorisations","General requests and authorisations",<GeneralRequestsWorkspace/>)}
+  {pane("general-requests-authorisations","General requests and authorisations",<GeneralRequestsWorkspace onSupportingDocumentUploaded={setDoc}/>)}
   {pane("finance-approvals","Finance approval tasks",<FinancePortfolio profile={profile} employee={employee} isAdmin={isAdmin} view="approvals"/>)}
   {pane("procurement-approvals","Procurement approval tasks",<ProcurementPortal profile={profile} view="approvals"/>)}
-  {pane("supporting-documents","Authorization supporting documents",<><ControlledDocumentUpload purpose="Authorization Supporting Document" onUploaded={setDoc}/>{doc&&<div className="success-message action-feedback">Supporting document ready and linked to the next authorization request: <strong>{doc.reference||doc.title}</strong>. Signature routing is available only after an authorization record reaches the appropriate approved state.</div>}</>)}
   {pane("new-request","Submit an organisational authorization request",<AuthorizationWorkflow supportingDocument={doc}/>)}
   {pane("form-template-authorisation","Form template authorisation for execution",<FormTemplateAuthorisationPanel/>)}
  </main>;

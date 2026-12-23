@@ -11,9 +11,10 @@ test("large Authorization & Approvals workspaces expose independent collapse and
   assert.match(source, /collapsed\[id\]\?"EXPAND":"COLLAPSE"/);
   assert.match(source, /aria-expanded=\{!collapsed\[id\]\}/);
   assert.match(source, /!collapsed\[id\]&&<div className="authorization-workspace-pane-content"/);
-  for (const id of ["authorization-inbox","finance-approvals","procurement-approvals","supporting-documents","new-request"]) {
+  for (const id of ["authorization-inbox","general-requests-authorisations","finance-approvals","procurement-approvals","new-request","form-template-authorisation"]) {
     assert.match(source, new RegExp(`pane\\("${id}"`));
   }
+  assert.doesNotMatch(source, /pane\("supporting-documents"/, "supporting documents now live inside General Requests, not a separate portal pane");
 });
 
 test("shrink and width-resize controls are removed; panes remain full-width and responsive", () => {

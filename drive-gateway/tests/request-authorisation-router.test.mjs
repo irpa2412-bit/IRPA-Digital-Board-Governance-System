@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequestAuthorisationRouter } from "../src/requestAuthorisationRouter.mjs";
 
-function fixture({ authorityRole = "Programme Officer" } = {}) {
+function fixture({ authorityRole = "Programme Officer", supportingDocuments = {} } = {}) {
   const records = new Map();
   const audits = new Map();
   const documentRequests = new Map();
@@ -37,6 +37,12 @@ function fixture({ authorityRole = "Programme Officer" } = {}) {
     authenticateFirebaseRequest: async () => ({ user_id: authorityRole === "Executive Director" ? "ed-1" : "requester-1", email: "requester@example.invalid" }),
     readAccessAuthoritySession: async () => ({ authorityRole }),
     verifyAuthority: async () => ({ verified: true }),
+    getFirestoreAdminAccessToken: async () => "mock-token",
+    getFirestoreDocument: async (_env, path) => {
+      const id = decodeURIComponent(String(path).split("/").pop());
+      return supportingDocuments[id] || null;
+    },
+    firestoreDocumentToPlain: raw => raw,
     resolveApprovers: async ({ requesterId, portal, docType }) => {
       resolverCalls.push({ requesterId, portal, docType });
       return candidates.filter(item => item.uid !== requesterId);
@@ -286,4 +292,79 @@ test("Tier 3 document request creates a no-authorisation destination mirror", as
   assert.equal(mirror.status, "APPROVED");
   assert.equal(mirror.approvalStatus, "NOT_REQUIRED");
   assert.equal(mirror.type, "DELIVERY_NOTE");
+});
+
+test("request submission attaches only an already registered supporting document owned by the requester", async () => {
+  const controlledDocument = {
+    id: "controlled-doc-123",
+    uploadedByUid: "requester-1",
+    title: "Budget justification",
+    reference: "IRPA-ADM-2026-000041",
+    documentType: "Administrative",
+    fileName: "budget-justification.pdf",
+    fileId: "drive-file-123",
+    archiveFolderId: "archive-folder-123",
+    archivePath: "Administrative Documents/Internal/2026",
+    classification: "Internal",
+    recordOrigin: "TRIAL",
+    uploadedAt: "2026-12-23T08:30:00.000Z"
+  };
+  const f = fixture({ supportingDocuments: { "controlled-doc-123": controlledDocument } });
+  const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Finance",
+    requestType: "Budget justification",
+    title: "Approve field activity budget",
+    tier: 2,
+    authorisingOfficerUid: "ed-1",
+    supportingDocument: {
+      documentId: "controlled-doc-123",
+      reference: "IRPA-ADM-2026-000041",
+      fileId: "client-cannot-override-this"
+    }
+  });
+  assert.equal(response.status, 201);
+  const request = (await response.json()).request;
+  assert.deepEqual(request.supportingDocument, {
+    documentId: "controlled-doc-123",
+    reference: "IRPA-ADM-2026-000041",
+    title: "Budget justification",
+    documentType: "Administrative",
+    fileName: "budget-justification.pdf",
+    fileId: "drive-file-123",
+    archiveFolderId: "archive-folder-123",
+    archivePath: "Administrative Documents/Internal/2026",
+    classification: "Internal",
+    recordOrigin: "TRIAL",
+    uploadedByUid: "requester-1",
+    uploadedAt: "2026-12-23T08:30:00.000Z"
+  });
+  assert.equal(request.audit[0].supportingDocumentId, "controlled-doc-123");
+  assert.equal(request.audit[0].supportingDocumentReference, "IRPA-ADM-2026-000041");
+});
+
+test("request submission refuses a supporting document registered to a different profile", async () => {
+  const f = fixture({ supportingDocuments: {
+    "foreign-doc-123": {
+      id: "foreign-doc-123",
+      uploadedByUid: "another-employee",
+      reference: "IRPA-ADM-2026-000099",
+      fileId: "foreign-drive-file",
+      archiveFolderId: "foreign-archive"
+    }
+  } });
+  const response = await call(f.route, "/api/requests-authorisation/requests", "POST", {
+    category: "Administration",
+    requestType: "Policy request",
+    title: "Policy review",
+    tier: 2,
+    authorisingOfficerUid: "ed-1",
+    supportingDocument: {
+      documentId: "foreign-doc-123",
+      reference: "IRPA-ADM-2026-000099"
+    }
+  });
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).code, "SUPPORTING_DOCUMENT_OWNER_REQUIRED");
+  assert.equal(f.records.size, 0);
+  assert.equal(f.audits.size, 0);
 });
