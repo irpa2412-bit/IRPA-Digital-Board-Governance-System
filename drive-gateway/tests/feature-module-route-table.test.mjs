@@ -16,7 +16,8 @@ test("dispatcher preserves existing routes and registers Finance/Procurement and
   const current = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
   const added = [
     '      if(pathname === "/api/finance/approval" || pathname === "/api/procurement/po/approval" || pathname === "/api/procurement/po/initiate" || pathname === "/api/procurement/po/approvers" || pathname === "/api/procurement/po/tasks" || pathname === "/api/finance/approval/tasks") { const response = await financialApprovalRouter(request,env,pathname); if(response) return response; }',
-    '      if(pathname.startsWith("/api/staff-form-workflow")) { const response = await staffFormWorkflowRouter(request,env,pathname); if(response) return response; }'
+    '      if(pathname.startsWith("/api/staff-form-workflow")) { const response = await staffFormWorkflowRouter(request,env,pathname); if(response) return response; }',
+    '      if (pathname.startsWith("/api/requests-authorisation/")) {'
   ];
   const currentRoutes = routeLines(current);
   for (const route of added) assert.equal(currentRoutes.filter(line => line === route).length, 1);
