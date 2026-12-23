@@ -118,3 +118,25 @@ Authoriser/approver selection remains separate: the existing ED-issued Gateway d
 The implementation branch adds matching production/staging Firestore rule source for ED-only job-description release and Administrator-only assignment/end operations, including active identity/source validation, version matching, no client deletion and no permission activation. The app UI is scoped and responsive; no shared workflow stylesheet changes are required.
 
 This is source-level implementation only. No Firestore rules or indexes have been published, no Gateway deployment has been attempted, and no authenticated production test or production release has occurred. Merge and publication remain subject to required current-head checks and existing owner gates.
+
+## Appendix A — Superseded job-description proposals (historical record)
+
+The following sections are retained to preserve the history of prior workflow proposals. They are not the operative Secretariat role-assignment rules. Where they refer to ED selecting a named position-holder, appointment/delegation/resolution evidence as assignment prerequisites, delegate acknowledgement as a precondition, or the Administrator merely distributing a preselected assignment, they are superseded by sections 7–10 above.
+
+### Earlier job-description release proposal
+
+Required sequence: Executive Director reviews the complete catalogue; Executive Director releases the approved version to the Administrator; Administrator assigns each description to a verified current delegate; Administrator releases the assigned description to that delegate; acknowledgement and appointment/delegation evidence are recorded. The Administrator cannot rewrite descriptions, create appointments, expand delegations or grant Board-reserved powers. A released description or acknowledgement does not activate permissions by itself.
+
+### Intranet job-description workflow implementation (2026-11-15)
+
+The earlier intranet workflow used these states:
+- `RELEASED_TO_ADMINISTRATOR` — Executive Director releases a versioned JD snapshot.
+- `ASSIGNED_PENDING_DELEGATE_ACKNOWLEDGEMENT` — Administrator assigns an active Member/Employee identity and records appointment/engagement, delegation/resolution and date references.
+- `ACKNOWLEDGED_PENDING_ED_VERIFICATION` — the assigned delegate acknowledges within DBGS.
+- `VERIFIED_PENDING_SERVER_AUTHORIZATION` — Executive Director records the governing evidence reference reviewed.
+
+Those appointment/delegation/resolution prerequisites and the old distribution flow are replaced by the Roles Assignment portal and its current assignment records. The historical record remains for traceability; it does not create live assignments or permissions. No old `jobDescriptionWorkflows` records are rewritten by this PR.
+
+### Earlier governance correction proposal (2026-11-15)
+
+The earlier process treated the Executive Director as the person who selected the intended position-holder and the Administrator as a distributor of that ED-selected assignment, with appointment/engagement and written delegation/resolution references. That proposal is superseded for Secretariat administrative role assignment: the ED releases the approved job description, and the Administrator assigns the approved role to an active Secretariat delegate without a Board resolution or appointment/delegation reference. Employment appointment remains a separate ED employer action. Reserved Board and ED offices remain excluded from Secretariat assignment.
