@@ -476,12 +476,16 @@ test("typed signer address takes precedence over a registered profile address wi
 
 test("meeting attendance owner tokens use the authenticated Gateway signing route", () => {
   const source = fs.readFileSync(new URL("../src/firebase/meetingAttendanceSigning.js", import.meta.url), "utf8");
-  const resume = source.match(/export async function resumeDailyAttendanceSigning\\([\\s\\S]*?\\n\\}/);
-  const dispatch = source.match(/export async function dispatchDailyAttendanceSigning\\([\\s\\S]*?\\n\\}/);
-  assert.ok(resume, "the existing attendance resume pathway must remain present");
-  assert.ok(dispatch, "the existing attendance dispatch pathway must remain present");
-  assert.match(resume[0], /window\\.location\\.assign\\("\\/?\\?gatewayToken="/);
-  assert.match(dispatch[0], /window\\.location\\.assign\\("\\/?\\?gatewayToken="/);
-  assert.doesNotMatch(resume[0], /emailSignToken/);
-  assert.doesNotMatch(dispatch[0], /emailSignToken/);
+  const resumeStart = source.indexOf("export async function resumeDailyAttendanceSigning(");
+  const dispatchStart = source.indexOf("export async function dispatchDailyAttendanceSigning(");
+  assert.ok(resumeStart >= 0, "the existing attendance resume pathway must remain present");
+  assert.ok(dispatchStart > resumeStart, "the existing attendance dispatch pathway must remain present");
+  const resume = source.slice(resumeStart, dispatchStart);
+  const nextExport = source.indexOf("\\nexport async function", dispatchStart + 1);
+  const dispatch = source.slice(dispatchStart, nextExport < 0 ? source.length : nextExport);
+  const gatewayOwnerRedirect = 'window.location.assign("/?gatewayToken="+encodeURIComponent(started.ownerSigningToken))';
+  assert.ok(resume.includes(gatewayOwnerRedirect), "resuming attendance must send the authenticated owner token to GatewaySigningPortal");
+  assert.ok(dispatch.includes(gatewayOwnerRedirect), "initial attendance dispatch must send the authenticated owner token to GatewaySigningPortal");
+  assert.doesNotMatch(resume, /emailSignToken/);
+  assert.doesNotMatch(dispatch, /emailSignToken/);
 });
