@@ -271,6 +271,7 @@ export function createRequestAuthorisationRouter(deps = {}) {
             clean(issued.documentType) !== record.documentType ||
             clean(issued.reference) !== reference ||
             String(issued.issuanceStatus || "").toUpperCase() !== "ISSUED" ||
+            !clean(issued.fileId) || !clean(issued.archiveFolderId) || !clean(issued.pdfAttachedAt) ||
             ["VOID", "REVOKED", "CANCELLED"].includes(String(issued.status || "").toUpperCase())) {
           fail(409, "REQUEST_DESTINATION_DOCUMENT_NOT_VERIFIED", "The issued document is not verified as an active document owned by the requester.");
         }
