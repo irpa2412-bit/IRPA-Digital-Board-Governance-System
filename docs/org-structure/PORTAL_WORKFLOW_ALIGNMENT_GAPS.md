@@ -90,38 +90,31 @@ The owner-confirmed volunteer baseline includes the Director of International Ov
 
 IRPA confirms existing authorised bank accounts and signatories. The current bank mandate and supporting Board resolutions remain authoritative; the organisational matrix must not invent or alter account details, signatories, signing combinations or limits.
 
-## 7. Job-description release design
+## 7. Secretariat Roles Assignment Portal — corrected authority model
 
-Required sequence: Executive Director reviews the complete catalogue; Executive Director releases the approved version to the Administrator; Administrator assigns each description to a verified current delegate; Administrator releases the assigned description to that delegate; acknowledgement and appointment/delegation evidence are recorded. The Administrator cannot rewrite descriptions, create appointments, expand delegations or grant Board-reserved powers. A released description or acknowledgement does not activate permissions by itself.
+The prior job-description workflow design in this register is superseded. The Executive Director releases approved, versioned job descriptions to the Administrator. The Administrator assigns those released Secretariat roles to active Employees/delegates. There is no position-holder selection by the ED in this workflow and no Board resolution, appointment letter, delegation reference or resolution reference prerequisite for a Secretariat administrative assignment.
 
-**Runtime gap remains:** this repository change updates the constitutional/policy data model and documentation. It does not implement the authenticated Executive Director review queue, Administrator assignment/release UI, delegate acknowledgement workflow, immutable server-side transition enforcement or role-specific live access. Those require a separately tested runtime implementation. No Firestore rules or live personnel records are changed by this change.
+The Executive Director is the employer and remains responsible for employee employment appointments. A Secretariat administrative assignment does not create an employment relationship or appoint the person. The Administrator may not change the released role snapshot, duties, reporting line, authority boundaries or reserved powers.
 
+Implementation is represented by:
+- Roles Assignment Portal: ED release queue and Administrator assignment/ending queue.
+- jobDescriptionReleases: versioned job-description snapshots released by the ED.
+- roleAssignments: durable assignment records, actor and effective/review dates.
+- personnel-register assignedRoleEntries: active assignment projection used by Administrative Profiles and Authorization & Approvals.
+- reserved Board/ED/Administrator roles are excluded from ordinary Secretariat assignment.
 
-## 8. Intranet job-description workflow implementation (2026-11-15)
+## 8. Administrative Profile coordination
 
-A dedicated `Job Description Administration` portal has been added for the Executive Director and Administrator. The authenticated `Role Descriptions` portal now also exposes the assigned delegate's acknowledgement workflow.
+Administrative Profiles reads and displays the assignedRoleEntries projection from the same Employee/Member register record that stores the person's identity. It does not create employment appointments or alter assignment authority. Profile owners cannot change the assignment projection through self-service profile editing. Ended assignments remain in the assignment history and are not silently deleted.
 
-Implemented workflow states:
-- `RELEASED_TO_ADMINISTRATOR` — Executive Director releases a versioned JD snapshot.
-- `ASSIGNED_PENDING_DELEGATE_ACKNOWLEDGEMENT` — Administrator assigns an active Member/Employee identity and records appointment/engagement, delegation/resolution and date references.
-- `ACKNOWLEDGED_PENDING_ED_VERIFICATION` — the assigned delegate acknowledges within DBGS.
-- `VERIFIED_PENDING_SERVER_AUTHORIZATION` — Executive Director records the governing evidence reference reviewed.
+## 9. Authorization & Approvals coordination
 
-Firestore rules enforce actor-specific, ordered transitions; deny reserved Board/Executive Director/Administrator role assignment; prevent record deletion; and require the permission-activation flag to remain false. Existing server-side Firestore audit triggers record changes. No Cloud Function, external workflow SaaS or email delivery is added.
+The Roles Assignment Portal is the source of Secretariat role eligibility for Authorization & Approvals reviewer and implementer selection. Candidate lists use current, non-expired assignedRoleEntries and only the existing reviewed reviewer/implementer role whitelist. A new authorization request records the selected reviewer assignment ID and source register record. The reviewer transition rechecks that exact assignment, so an ended or expired assignment cannot act.
 
-**Important remaining boundary:** this workflow deliberately does not activate application permissions, update Firebase claims, alter member/employee role assignments, create administrator profiles, or confer signature/bank authority. A separately designed and tested server-side authorization release is still required before operational access can be granted from a verified appointment/delegation. The workflow is not yet deployed or live-verified.
+Authoriser/approver selection remains separate: the existing ED-issued Gateway delegation service remains authoritative for delegated approvers and initiators. Role assignment does not grant approver, financial, procurement, signature, bank, Firebase-claim or Administrator powers. Self-approval remains prohibited; the ED's direct approval authority and existing delegation controls are unchanged.
 
+## 10. Implementation and release boundary
 
-## 9. Governance correction — Executive Director assignment authority (2026-11-15)
+The implementation branch adds matching production/staging Firestore rule source for ED-only job-description release and Administrator-only assignment/end operations, including active identity/source validation, version matching, no client deletion and no permission activation. The app UI is scoped and responsive; no shared workflow stylesheet changes are required.
 
-The Administrator is **not** vested with authority to assign positions, determine responsibilities, appoint or select delegates, or amend job descriptions. The earlier draft implementation that exposed recipient selection and assignment fields to the Administrator has been superseded.
-
-The operative process is now:
-1. Executive Director selects the intended person, determines and approves the position and JD responsibilities/limits, and records appointment/engagement and written delegation/resolution references with effective/review dates.
-2. Administrator receives that exact approved instruction and distributes the versioned JD to the named person through DBGS. Administrator has no recipient-selection or content-edit permission.
-3. Named delegate acknowledges receipt in the intranet portal.
-4. Executive Director verifies the acknowledgement and evidence record.
-
-Firestore production and staging rules have been aligned to enforce this boundary: only the Executive Director can create the assignment instruction; the Administrator can only change the workflow state from `ED_APPROVED_PENDING_ADMIN_DISTRIBUTION` to `RELEASED_TO_DELEGATE` without changing the named recipient, JD snapshot or governing references; only the designated recipient can acknowledge; only the Executive Director can verify. Workflow permission activation remains false at every stage.
-
-The revised implementation is in the development branch and requires the full CI/security-rule/build review before merge. It has not been deployed or live-verified.
+This is source-level implementation only. No Firestore rules or indexes have been published, no Gateway deployment has been attempted, and no authenticated production test or production release has occurred. Merge and publication remain subject to required current-head checks and existing owner gates.
