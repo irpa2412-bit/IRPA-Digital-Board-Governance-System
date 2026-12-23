@@ -1,5 +1,5 @@
 const clean=value=>String(value??"").trim();
-const normalize=value=>clean(value).toUpperCase().replace(/\\s+/g,"");
+const normalize=value=>clean(value).toUpperCase().replace(/\s+/g,"");
 
 export function staffRegistrationNumbers(person={}){
  const entries=[
