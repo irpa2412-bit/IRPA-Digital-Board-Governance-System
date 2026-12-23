@@ -1250,6 +1250,7 @@ export default {
       if (pathname === "/api/signature-workflow/mutate" && request.method === "POST") return await mutateSignatureWorkflowEnvelopeRoute(request, env);
       if (pathname === "/api/system/diagnostics" && request.method === "GET") return await systemDiagnosticsRoute(request, env);
       if (pathname === "/api/system/actual-data-access" && (request.method === "GET" || request.method === "POST")) return await actualDataAccessRoute(request, env);
+      if (pathname === "/api/system/actual-data-access/diagnostic" && request.method === "GET") return await actualDataAccessDiagnosticRoute(request, env);
       if (pathname === "/api/members/reconcile-registered-identity-uids" && request.method === "POST") return await reconcileRegisteredIdentityUidsRoute(request, env);
       if (pathname === "/api/signature/authority" && request.method === "POST") return await updateSignerAuthorityRoute(request, env);
 
@@ -2186,6 +2187,35 @@ async function reconcileRegisteredIdentityUidsRoute(request, env) {
   } catch (error) {
     console.error("Registered identity UID reconciliation failed", { step, error: String(error?.message || error) });
     return json({ ok: false, step, error: String(error?.message || "Registered identity reconciliation failed.") }, Number(error?.status || 0) || 500, corsHeaders(request));
+  }
+}
+
+async function actualDataAccessDiagnosticRoute(request, env) {
+  let step = "Firebase authentication";
+  try {
+    if (request.method !== "GET") return json({ok:false,error:"Read-only diagnostic accepts GET only."},405,corsHeaders(request));
+    const claims = await authenticateFirebaseRequest(request, env);
+    step = "Read-only administrator authorization";
+    const token = await getFirestoreAdminAccessToken(env);
+    const profile = await getFirestoreDocument(env, "adminProfiles/" + claims.user_id, token);
+    const email = String(claims.email || "").trim().toLowerCase();
+    const adminAllowed = email === "irpa2412@gmail.com" || (profile?.fields?.active?.booleanValue === true && profile?.fields?.role?.stringValue === "Administrator");
+    if (!adminAllowed) return json({ok:false,step,error:"Only an active IRPA Administrator may read this owner diagnostic."},403,corsHeaders(request));
+    step = "Read actual-data setting";
+    const setting = await getFirestoreDocument(env, "systemSettings/actualDataAccess", token);
+    const fields = setting?.fields || {};
+    return json({
+      ok:true,
+      exists:Boolean(setting),
+      enabled:fields.enabled?.booleanValue===true,
+      status:fields.status?.stringValue || null,
+      finalTestsAttested:fields.finalTestsAttested?.booleanValue===true,
+      readOnly:true,
+      writesPerformed:false
+    },200,corsHeaders(request));
+  } catch (error) {
+    console.error("Actual-data diagnostic failed",{step,message:String(error?.message||error).slice(0,200)});
+    return json({ok:false,step,error:step+" failed: "+String(error?.message||error).slice(0,200)},Number(error?.status)||500,corsHeaders(request));
   }
 }
 
