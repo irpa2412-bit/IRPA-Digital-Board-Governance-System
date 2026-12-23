@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const translation = readFileSync(new URL("../../src/components/DocumentTranslationWorkspace.jsx", import.meta.url), "utf8");
-const reader = readFileSync(new URL("../../src/components/DocumentReader.jsx", import.meta.url), "utf8");
+const translation = readFileSync(new URL("../../src/documents/DocumentTranslationWorkspace.jsx", import.meta.url), "utf8");
+const reader = readFileSync(new URL("../../src/documents/LifecycleDocumentReader.jsx", import.meta.url), "utf8");
 const lifecycle = readFileSync(new URL("../../src/pages/DocumentLifecycleModule.jsx", import.meta.url), "utf8");
 
 test("translation output controls have declared loading state", () => {
