@@ -36,6 +36,16 @@ function makeHarness({actor=ed,sessionRole="Executive Director",staff=[ed,direct
 function decodeFields(fields){const out={};for(const[k,v]of Object.entries(fields||{})){if(v.stringValue!==undefined)out[k]=v.stringValue;else if(v.booleanValue!==undefined)out[k]=v.booleanValue;else if(v.integerValue!==undefined)out[k]=Number(v.integerValue);else if(v.arrayValue)out[k]=(v.arrayValue.values||[]).map(x=>x.stringValue);else if(v.mapValue)out[k]=decodeFields(v.mapValue.fields);}return out;}
 const request=(method,body=null)=>new Request("https://worker.test/api/admin-profile/approver-authorisations",{method,headers:{"content-type":"application/json","x-irpa-access-session":"session"},...(body?{body:JSON.stringify(body)}:{})});
 async function json(response){return response.json();}
+test("Administrator profile delegation picker rejects a role that has no active Roles Assignment record",async()=>{
+  const unassigned=employee("unassigned","Director Finance & Administration",{assignedRoleEntries:[]});
+  const h=makeHarness({staff:[ed,unassigned,bs]});
+  const env={FIREBASE_PROJECT_ID:"mock"};
+  const data=await json(await h.route(request("GET"),env,"/api/admin-profile/approver-authorisations"));
+  assert.equal(data.employees.some(x=>x.uid==="unassigned"),false);
+  const response=await h.route(request("POST",{employeeUid:"unassigned",portal:"FINANCE",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:today,effectiveTo:future}),env,"/api/admin-profile/approver-authorisations");
+  assert.equal(response.status,422);
+  assert.equal((await json(response)).code,"DELEGATE_NOT_ELIGIBLE");
+ });
 test("ED sees the section data and picker is Worker-provided; non-ED read/write are refused",async()=>{
  const h=makeHarness();const result=await json(await h.route(request("GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations"));
  assert.equal(result.ok,true);assert.deepEqual(result.employees.map(x=>x.uid),["dir-1","fin-1"]);assert.ok(result.ruleVersion===APPROVER_RULE_VERSION);
