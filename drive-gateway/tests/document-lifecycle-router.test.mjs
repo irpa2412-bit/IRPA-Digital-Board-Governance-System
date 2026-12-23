@@ -894,13 +894,12 @@ test("approved request document issuance writes requester-owned record to the Fi
   const records=new Map();
   const index=new Set();
   records.set("documentGovernanceRequests/request-emulator-1",{
-    id:"request-emulator-1",type:"PAYMENT_VOUCHER",requesterUid:"emp-1",
+    id:"request-emulator-1",type:"DONOR_FINANCIAL_REPORT",requesterUid:"emp-1",
     requesterRole:"Finance Officer",
     details:{
-      date:"2026-12-23",payee:"Supplier A",amount:"125000",currency:"TZS",
-      purpose:"Approved supplies",accountCode:"FIN-001",preparedBy:"Finance Officer",
-      approvedBy:"Executive Director",goodsReceivedNoteReference:"GRN-EMU-1",
-      supplierInvoiceReference:"INV-EMU-1"
+      date:"2026-12-23",donor:"Donor A",project:"Rangeland restoration",
+      periodStart:"2026-01-01",periodEnd:"2026-12-31",currency:"TZS",
+      preparedBy:"Finance Officer",approvedBy:"Executive Director"
     },
     status:"APPROVED",approvalStatus:"APPROVED",assigneeUid:"ed-1",
     assigneeName:"Executive Director",assigneeRole:"Executive Director",
@@ -941,21 +940,20 @@ test("approved request document issuance writes requester-owned record to the Fi
     assert.ok(response.ok,"Firestore emulator document create failed: "+response.status+" "+await response.text());
     state.issueInput=input;
     return {
-      documentId,reference:"IRPA-PV-2026-EMU-001",sequence:1,sequenceYear:2026,
+      documentId,reference:"IRPA-DFRPT-2026-EMU-001",sequence:1,sequenceYear:2026,
       status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:"IRPA-REG",
       verificationToken:"b".repeat(40),issuedAt:"2026-12-23T08:30:00.000Z"
     };
   };
   const router=createDocumentLifecycleRouter(deps);
   const fields={
-    date:"2026-12-23",payee:"Supplier A",amount:"125000",currency:"TZS",
-    purpose:"Approved supplies",accountCode:"FIN-001",preparedBy:"Finance Officer",
-    approvedBy:"Executive Director",goodsReceivedNoteReference:"GRN-EMU-1",
-    supplierInvoiceReference:"INV-EMU-1"
+    date:"2026-12-23",donor:"Donor A",project:"Rangeland restoration",
+    periodStart:"2026-01-01",periodEnd:"2026-12-31",currency:"TZS",
+    preparedBy:"Finance Officer",approvedBy:"Executive Director"
   };
   try{
     const response=await router(req("/api/document-lifecycle/issue",{
-      documentType:"PAYMENT_VOUCHER",requestId:"request-emulator-1",fields
+      documentType:"DONOR_FINANCIAL_REPORT",requestId:"request-emulator-1",fields
     }),{...env,ESIGN_DO:esignBinding});
     assert.equal(response.status,201,JSON.stringify(await response.clone().json()));
     assert.equal(state.issueInput.ownerUid,"emp-1");
@@ -964,7 +962,7 @@ test("approved request document issuance writes requester-owned record to the Fi
     assert.equal(storedResponse.status,200);
     const stored=await storedResponse.json();
     assert.equal(stored.fields.ownerUid.stringValue,"emp-1");
-    assert.equal(stored.fields.documentType.stringValue,"PAYMENT_VOUCHER");
+    assert.equal(stored.fields.documentType.stringValue,"DONOR_FINANCIAL_REPORT");
     assert.equal(stored.fields.authorisationRequestId.stringValue,"request-emulator-1");
   }finally{
     await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{method:"DELETE"});
