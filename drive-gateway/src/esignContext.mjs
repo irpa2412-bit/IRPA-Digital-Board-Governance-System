@@ -421,6 +421,20 @@ async function driveFolder(env, accessToken, path, driveFetchImpl) {
   return parent;
 }
 
+ d53/l0-signing-root-unblock
+async function findExistingFolder(env,token,name,parent,driveFetchImpl) {
+  const safeName=String(name||"").replace(/'/g,"\\'");
+  const safeParent=String(parent||"").replace(/'/g,"\\'");
+  const q=[`name='${safeName}'`, "mimeType='application/vnd.google-apps.folder'", "trashed=false", parent?`'${safeParent}' in parents`:"'root' in parents"].join(" and ");
+  const result=await driveFetchImpl(env,token,"/drive/v3/files?q="+encodeURIComponent(q)+"&spaces=drive&pageSize=10&fields=files(id)");
+  return result.files?.[0]?.id||null;
+}
+async function findFolder(env,token,name,parent,driveFetchImpl) {
+  const q=buildDriveFolderQuery(name,parent);
+  const x=await driveFetchImpl(env,token,"/drive/v3/files?q="+encodeURIComponent(q)+"&spaces=drive&pageSize=10&fields=files(id)");
+  if(x.files?.[0]?.id) return x.files[0].id;
+  return (await driveFetchImpl(env,token,"/drive/v3/files",{method:"POST",body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",...(parent?{parents:[parent]}:{})})})).id;
+
 async function findExistingFolder(env, token, name, parent, driveFetchImpl) {
   const safeName = String(name || "").replace(/'/g, "\\'");
   const safeParent = String(parent || "").replace(/'/g, "\\'");
@@ -441,6 +455,7 @@ async function findFolder(env, token, name, parent, driveFetchImpl) {
     method: "POST",
     body: JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",...(parent?{parents:[parent]}:{})})
   })).id;
+ fix/drive-archive-root-folder-depth-20261221
 }
 function driveStorage(env, helpers) {
   if(env.DRIVE_MOCK==="true") return mockStorage();
