@@ -288,7 +288,12 @@ const requestAuthorisationRouter = createRequestAuthorisationRouter({
   getFirestoreDocumentsByField,
   firestoreDocumentToPlain,
   resolverDeps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},
-  sendNotification: (env,message) => smtpSend(env,message)
+  sendNotification: (env,message) => smtpSend(env,message),
+  getIssuedDocument: async (env,documentId) => {
+    const token = await getFirestoreAdminAccessToken(env);
+    const raw = await getFirestoreDocument(env,"documents/"+encodeURIComponent(documentId),token);
+    return raw ? firestoreDocumentToPlain(raw) : null;
+  }
 });
 
 const documentGovernanceRouter = createDocumentGovernanceRouter({
