@@ -15,6 +15,22 @@ export const INSTITUTIONAL_APPROVER_DELEGATIONS = Object.freeze([
   // from a Board Secretary role or from a member/administrative profile.
 ]);
 const norm = value => String(value ?? "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+const DIO_ROLE_ALIASES = new Set(["directorinternaloversight","directorofinternaloversight","internaloversightdirector"]);
+const ROLE_TITLE_GROUPS = [DIO_ROLE_ALIASES];
+function roleTitleMatches(left,right){
+ const a=norm(left),b=norm(right);
+ return a===b||ROLE_TITLE_GROUPS.some(group=>group.has(a)&&group.has(b));
+}
+export function hasCurrentRoleAssignment(row, roleTitle, now=new Date()){
+ const entries=Array.isArray(row?.assignedRoleEntries)?row.assignedRoleEntries:[];
+ return entries.some(entry=>{
+  const from=date(entry?.effectiveFrom),to=endDate(entry?.reviewBy);
+  return entry?.assignmentType==="SECRETARIAT_ADMINISTRATIVE_ROLE"&&
+   String(entry?.status||"").toUpperCase()==="ACTIVE"&&
+   roleTitleMatches(entry?.roleTitle,roleTitle)&&
+   !!from&&from<=now&&(!entry?.reviewBy||(!!to&&to>=now));
+ });
+}
 const boardSecretary = value => norm(value) === "boardsecretary";
 const director = value => {
   const role = norm(value);
@@ -101,7 +117,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
   delegations = delegations.filter(item => item.edUid && currentExecutiveDirectorUids.includes(String(item.edUid)));
   const isInternalOversightDirector = row => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(appointmentOf(row).title));
   const requesterIsExecutiveDirector = rows.some(row => String(row.uid) === String(requesterId || "") && active(row) && appointmentOf(row).current && norm(appointmentOf(row).title) === "executivedirector");
-  const activeInternalOversightDirectorExists = rows.some(row => active(row) && appointmentOf(row).current && isInternalOversightDirector(row));
+  const activeInternalOversightDirectorExists = rows.some(row => active(row) && appointmentOf(row).current && isInternalOversightDirector(row) && hasCurrentRoleAssignment(row,appointmentOf(row).title,now));
   const resolved = [];
   for (const row of rows) {
     const appointment = appointmentOf(row);
@@ -110,6 +126,9 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     // employees retain every existing eligibility flag and restriction.
     if (!active(row) || (!isExecutiveDirector && (row.documentApprovalAvailable === false || row.approvalEligible === false))) continue;
     if (!appointment.current) continue;
+     // The ED retains direct employer authority; all other Secretariat approvers
+     // must hold the active role assignment recorded by Roles Assignment.
+     if (!isExecutiveDirector && !hasCurrentRoleAssignment(row,appointmentTitle,now)) continue;
     // A Board Secretary appointment is never an approval basis. If the same
     // person also holds ED, the ED appointment alone is considered.
     const appointmentTitle = appointment.title;
@@ -225,6 +244,8 @@ export async function canInitiate({ portal, docType, employeeId, deps, env = {},
   // The Executive Director may initiate on the strength of the current ED appointment.
   const hasEdAppointment = appointments.some(a => norm(a.title || a.position || a.designation || a.institutionalDesignation || employee.role || employee.position) === "executivedirector");
   if (hasEdAppointment) return {allowed:true,employeeUid:uid,grantId:null,appointmentTitle:"Executive Director",ruleVersion:INITIATOR_RULE_VERSION};
+  const currentTitle=appointments[0].title||appointments[0].position||appointments[0].designation||appointments[0].institutionalDesignation||employee.role||employee.position||"";
+  if (!hasCurrentRoleAssignment(employee,currentTitle,now)) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"CURRENT_ROLE_ASSIGNMENT_REQUIRED"};
   if (!Array.isArray(delegations)) {
     const stored = await deps.getFirestoreDocumentsByField(env,"approverDelegations","status","ACTIVE",token,500).catch(() => []);
     delegations = stored.map(deps.firestoreDocumentToPlain).filter(Boolean);
