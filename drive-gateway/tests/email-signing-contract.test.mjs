@@ -1,11 +1,12 @@
+import "./esign-context-drive-root-depth.test.mjs";
 import test from "node:test";
 import fs from "node:fs";
 import assert from "node:assert/strict";
 import {
   issueEmailSigningLink, inspectEmailSigningLink, createFreshSigningSession,
-  canResendEmailSigningLink, reserveEmailSigningResend, rollbackEmailSigningResend,
+  canResendEmailSigningLink, assertCanResendEmailSigningLink, reserveEmailSigningResend, rollbackEmailSigningResend,
   commitEmailSigningResend, updateEmailSignerContact, markEmailSignerSigned, maskEmailForConfirmation,
-  formatEmailLinkExpiryEAT, EMAIL_SIGNING_ALREADY_SIGNED, EMAIL_SIGNING_RESEND_STATUSES
+  formatEmailLinkExpiryEAT, EMAIL_SIGNING_ALREADY_SIGNED, EMAIL_SIGNING_RESEND_STATUSES, EMAIL_SIGNING_REBUILD_ENABLED
 } from "../src/emailSigning/index.mjs";
 import { inspectEmailSigningToken } from "../src/emailSigningLinks.mjs";
 import { resendAllUnsignedInvitations, resendInvitation, updateSignerContact, chainEvents } from "../src/signing.mjs";
@@ -13,6 +14,13 @@ import { sha256Hex } from "../src/util.mjs";
 
 const NOW = new Date("2026-11-20T17:00:00.000Z");
 const EXPIRY = "2026-11-27T17:00:00.000Z";
+
+test("the released email-link signing path is the reusable v2 lifecycle, not the legacy single-use token path",()=>{
+  assert.equal(EMAIL_SIGNING_REBUILD_ENABLED,true);
+  const signing=fs.readFileSync(new URL("../src/signing.mjs",import.meta.url),"utf8");
+  assert.match(signing,/emailSigningModule=EMAIL_SIGNING_REBUILD_ENABLED\?\"v2\":\"legacy\"/);
+  assert.match(signing,/emailSigningModule===\"v2\"\s*\?await issueEmailSigningLink/);
+});
 
 async function fixture() {
   const issued = await issueEmailSigningLink({
@@ -29,6 +37,16 @@ async function fixture() {
   };
   return { issued, envelope, signer };
 }
+
+test("reusable-link resend preserves sequential order while parallel envelopes allow any unsigned signer",()=>{
+  const first={id:"S1",order:1,status:"Pending"},later={id:"S2",order:2,status:"Pending"};
+  const sequential={id:"ENV-ORDER01",status:"Sent",signingMode:"Sequential",signers:[first,later]};
+  assert.equal(canResendEmailSigningLink(sequential,later),false);
+  assert.throws(()=>assertCanResendEmailSigningLink(sequential,later),/not yet at the current signing position/i);
+  assert.equal(canResendEmailSigningLink(sequential,first),true);
+  const parallel={...sequential,signingMode:"Parallel"};
+  assert.equal(canResendEmailSigningLink(parallel,later),true);
+});
 
 test("one forwarded invitation supports independent active sessions on multiple devices", async () => {
   const f = await fixture();
@@ -154,11 +172,11 @@ test("legacy single-use token state is rejected by the reusable-link contract", 
 });
 
 
-async function resendContext(signers,{failMail=false}={}){
+async function resendContext(signers,{failMail=false,signingMode="Sequential"}={}){
   const sent=[];
   let record={
     _v:1,id:"ENV-BULK01",createdBy:"owner-uid",status:"Sent",emailSigningModule:"v2",
-    signingMode:"Sequential",title:"Contract document",ownerName:"Owner",
+    signingMode,title:"Contract document",ownerName:"Owner",
     events:await chainEvents([],{type:"envelope.created",at:NOW.toISOString(),actor:"owner-uid"}),
     signers:signers.map((signer,index)=>({
       id:signer.id||"S"+(index+1),email:signer.email||"signer"+index+"@example.org",
@@ -186,13 +204,26 @@ async function resendContext(signers,{failMail=false}={}){
 
 test("bulk resend delivers a separate replacement link for every unsigned signer in all seven required states",async()=>{
   const statuses=["invited","opened","expired","replaced","revoked","send failed","signing interrupted"];
-  const f=await resendContext(statuses.map((status,index)=>({id:"S"+(index+1),email:"same@example.org",emailLinkStatus:status})).concat([{id:"S8",email:"signed@example.org",status:"Signed",emailLinkStatus:"used"}]));
+  const f=await resendContext(statuses.map((status,index)=>({id:"S"+(index+1),email:"same@example.org",emailLinkStatus:status})).concat([{id:"S8",email:"signed@example.org",status:"Signed",emailLinkStatus:"used"}]),{signingMode:"Parallel"});
   const result=await resendAllUnsignedInvitations(f.ctx,{uid:"owner-uid",email:"owner@example.org"},f.record.id);
   assert.equal(result.attempted,7);assert.equal(result.sent,7);assert.equal(result.failed,0);assert.equal(f.sent.length,7);
   assert.equal(new Set(f.sent.map(item=>item.link)).size,7,"same email in different signer positions gets independent links");
   const saved=await f.ctx.meta.get("envelopes",f.record.id);
   for(let index=0;index<7;index++)assert.equal(saved.signers[index].emailLinkStatus,"issued",statuses[index]);
   assert.equal(saved.signers[7].emailLinkStatus,"used");
+});
+
+test("sequential bulk resend cannot bypass the current signing position",async()=>{
+  const statuses=["invited","opened","expired","replaced","revoked","send failed","signing interrupted"];
+  const f=await resendContext(statuses.map((status,index)=>({id:"S"+(index+1),email:"same@example.org",emailLinkStatus:status})));
+  const result=await resendAllUnsignedInvitations(f.ctx,{uid:"owner-uid",email:"owner@example.org"},f.record.id);
+  assert.equal(result.attempted,7);
+  assert.equal(result.sent,1);
+  assert.equal(result.failed,6);
+  assert.equal(f.sent.length,1);
+  const saved=await f.ctx.meta.get("envelopes",f.record.id);
+  assert.equal(saved.signers[0].emailLinkStatus,"issued");
+  for(let index=1;index<7;index++)assert.equal(saved.signers[index].emailLinkStatus,statuses[index]);
 });
 
 test("actual resend is blocked after signer completion",async()=>{

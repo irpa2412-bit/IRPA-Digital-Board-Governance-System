@@ -1,0 +1,31 @@
+name: Initiator Form Review Modal Regression
+
+on:
+  push:
+    branches: [fix/initiator-form-review-modal-layer-20261222]
+    paths:
+      - "src/authorization/InitiatorFormReview.jsx"
+      - "tests/initiator-form-review-layer.test.mjs"
+      - ".github/workflows/initiator-form-review-modal-regression.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/authorization/InitiatorFormReview.jsx"
+      - "tests/initiator-form-review-layer.test.mjs"
+      - ".github/workflows/initiator-form-review-modal-regression.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  review-modal:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/initiator-form-review-layer.test.mjs
+      - run: npm run build

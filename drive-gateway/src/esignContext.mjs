@@ -377,27 +377,76 @@ export function getDriveRootFolderName(env) {
   }
   return name;
 }
+export const DEFAULT_MAX_DRIVE_FOLDER_DEPTH = 100;
+
+export function buildDriveFolderQuery(name, parentId = null) {
+  const safeName = String(name || "").replace(/'/g, "\\'");
+  const safeParent = String(parentId || "").replace(/'/g, "\\'");
+  return [
+    `name='${safeName}'`,
+    "mimeType='application/vnd.google-apps.folder'",
+    "trashed=false",
+    parentId ? `'${safeParent}' in parents` : "'root' in parents"
+  ].join(" and ");
+}
+
+export function assertDriveFolderPathDepth(path, maxDepth = DEFAULT_MAX_DRIVE_FOLDER_DEPTH) {
+  const limit = Number(maxDepth);
+  if (!Number.isInteger(limit) || limit < 1 || limit > DEFAULT_MAX_DRIVE_FOLDER_DEPTH) {
+    throw Object.assign(new Error("The configured Drive folder depth limit is invalid."), { code: "DRIVE_FOLDER_DEPTH_CONFIGURATION_INVALID" });
+  }
+  const segments = String(path || "").split("/").map(value => value.trim()).filter(Boolean);
+  const depth = 1 + segments.length; // Archive root is depth 1; each path segment adds one level.
+  if (depth > limit) {
+    throw Object.assign(new Error("The requested archive path exceeds the configured Drive folder depth limit."), {
+      code: "DRIVE_FOLDER_DEPTH_LIMIT",
+      depth,
+      maxDepth: limit
+    });
+  }
+  return depth;
+}
+
+function configuredDriveFolderDepth(env) {
+  const value = String(env?.DRIVE_MAX_FOLDER_DEPTH ?? "").trim();
+  return value ? Number(value) : DEFAULT_MAX_DRIVE_FOLDER_DEPTH;
+}
+
 async function driveFolder(env, accessToken, path, driveFetchImpl) {
-  let parent=await findFolder(env,accessToken,getDriveRootFolderName(env),null,driveFetchImpl);
-  for(const part of path.split("/").filter(Boolean)) parent=await findFolder(env,accessToken,part,parent,driveFetchImpl);
+  assertDriveFolderPathDepth(path, configuredDriveFolderDepth(env));
+  let parent = await findFolder(env, accessToken, getDriveRootFolderName(env), null, driveFetchImpl);
+  for (const part of String(path || "").split("/").map(value => value.trim()).filter(Boolean)) {
+    parent = await findFolder(env, accessToken, part, parent, driveFetchImpl);
+  }
   return parent;
 }
-async function findExistingFolder(env,token,name,parent,driveFetchImpl) {
-  const q=[`name='${name.replaceAll("'","\\\\'")}'`, "mimeType='application/vnd.google-apps.folder'", "trashed=false", parent?`'${parent}' in parents`:null].filter(Boolean).join(" and ");
-  const result=await driveFetchImpl(env,token,"/drive/v3/files?q="+encodeURIComponent(q)+"&spaces=drive&pageSize=10&fields=files(id)");
-  return result.files?.[0]?.id||null;
+
+async function findExistingFolder(env, token, name, parent, driveFetchImpl) {
+  const safeName = String(name || "").replace(/'/g, "\\'");
+  const safeParent = String(parent || "").replace(/'/g, "\\'");
+  const q = [
+    `name='${safeName}'`,
+    "mimeType='application/vnd.google-apps.folder'",
+    "trashed=false",
+    parent ? `'${safeParent}' in parents` : "'root' in parents"
+  ].join(" and ");
+  const result = await driveFetchImpl(env, token, "/drive/v3/files?q=" + encodeURIComponent(q) + "&spaces=drive&pageSize=10&fields=files(id)");
+  return result.files?.[0]?.id || null;
 }
-async function findFolder(env,token,name,parent,driveFetchImpl) {
-  const q=[`name='${name.replaceAll("'","\\'")}'`,"mimeType='application/vnd.google-apps.folder'","trashed=false",parent?`'${parent}' in parents`:null].filter(Boolean).join(" and ");
-  const x=await driveFetchImpl(env,token,"/drive/v3/files?q="+encodeURIComponent(q)+"&spaces=drive&pageSize=10&fields=files(id)");
-  if(x.files?.[0]?.id) return x.files[0].id;
-  return (await driveFetchImpl(env,token,"/drive/v3/files",{method:"POST",body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",...(parent?{parents:[parent]}:{})})})).id;
+async function findFolder(env, token, name, parent, driveFetchImpl) {
+  const q = buildDriveFolderQuery(name, parent);
+  const x = await driveFetchImpl(env, token, "/drive/v3/files?q=" + encodeURIComponent(q) + "&spaces=drive&pageSize=10&fields=files(id)");
+  if (x.files?.[0]?.id) return x.files[0].id;
+  return (await driveFetchImpl(env, token, "/drive/v3/files", {
+    method: "POST",
+    body: JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",...(parent?{parents:[parent]}:{})})
+  })).id;
 }
 function driveStorage(env, helpers) {
   if(env.DRIVE_MOCK==="true") return mockStorage();
   return {
-    async put({path,bytes,contentType,metadata}) {
-      const parts=path.split("/"); const name=parts.pop(); const token=await helpers.getDriveAccessToken(env); const folder=await driveFolder(env,token,parts.join("/"),helpers.driveFetch);
+    async put({path,parentFolderId,bytes,contentType,metadata}) {
+      const parts=String(path||"").split("/"); const name=parts.pop(); const token=await helpers.getDriveAccessToken(env); const folder=String(parentFolderId||"").trim()||await driveFolder(env,token,parts.join("/"),helpers.driveFetch);
       const idempotencyKey=String(metadata?.idempotencyKey||"");
       if(idempotencyKey){
         const escapedName=name.replace(/'/g,"\\'");

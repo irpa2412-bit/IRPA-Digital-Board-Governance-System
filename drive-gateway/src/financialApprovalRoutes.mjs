@@ -54,13 +54,35 @@ export function createFinancialApprovalRouter(deps) {
     }
     if(isFinanceTasks){
       const tasks=[],seen=new Set(),statuses=["Pending Approval","Pending","Under Review","Submitted for Approval"];
-      for(const collection of FINANCE_COLLECTIONS)for(const status of statuses){
-        const docs=await getFirestoreDocumentsByField(env,collection,"status",status,token,500);
-        for(const raw of docs){const record=firestoreDocumentToPlain(raw)||{},id=String(raw?.name||"").split("/").pop()||String(record.id||"");if(!id||seen.has(collection+"/"+id)||String(record.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL")continue;
+      // One Firestore IN query per register replaces four status queries per
+      // register. The resolver's Employee Register and delegation snapshots are
+      // memoized for this Worker invocation, while each record keeps its own
+      // separation-of-duties context and is independently evaluated.
+      const resolverReadCache=new Map();
+      const financeResolverDeps={
+        ...resolverDeps,
+        getFirestoreAdminAccessToken:async()=>token,
+        getFirestoreDocumentsByField:(...args)=>{
+          const cacheKey=JSON.stringify([args[1],args[2],args[3],args[5]??100]);
+          if(!resolverReadCache.has(cacheKey))resolverReadCache.set(cacheKey,getFirestoreDocumentsByField(...args));
+          return resolverReadCache.get(cacheKey);
+        }
+      };
+      const collections=[...FINANCE_COLLECTIONS];
+      const collectionResults=await Promise.all(collections.map(async collection=>{
+        const docs=typeof deps.getFirestoreDocumentsByFieldIn==="function"
+          ? await deps.getFirestoreDocumentsByFieldIn(env,collection,"status",statuses,token,500)
+          : (await Promise.all(statuses.map(status=>getFirestoreDocumentsByField(env,collection,"status",status,token,500)))).flat();
+        return [collection,docs];
+      }));
+      for(const [collection,docs] of collectionResults){
+        for(const raw of docs){
+          const record=firestoreDocumentToPlain(raw)||{};
+          const id=String(raw?.name||"").split("/").pop()||String(record.id||"");
+          if(!id||seen.has(collection+"/"+id)||String(record.recordOrigin||"PRODUCTION").toUpperCase()==="TRIAL")continue;
           const docType=clean(record.documentType||record.docType||(collection==="financeTransactions"&&/expense|claim/i.test(String(record.transactionType||record.type||record.category||""))?"EXPENSE_CLAIM":collection==="financeReports"?"DONOR_FINANCIAL_REPORT":collection==="financeJournalBatches"?"FINANCE_JOURNAL":collection==="financeBudgets"?"FINANCE_BUDGET":collection==="financeFunding"?"FUND_RELEASE":collection==="financeCommitments"?"FINANCE_COMMITMENT":collection==="financeGrants"||collection==="donorFunders"?"DONOR_FUNDER_CHANGE":collection==="grantReportingObligations"?"REPORTING_DEADLINE_EXCEPTION":collection==="financeChartOfAccounts"||collection==="financePeriods"||collection==="financeLedgerJournals"||collection==="financeLedgerEntries"?"ACCOUNTING_CONTROL_CHANGE":"PAYMENT_VOUCHER")).toUpperCase();
-          
           const initiatorUid=clean(record.initiatorUid||record.createdByUid||record.submittedByUid||record.requestedByUid||record.ownerUid);
-          const candidates=await resolveApprovers({portal:"FINANCE",docType,requesterId:initiatorUid,deps:resolverDeps,env,context:{initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[record.authorizedByUid].filter(Boolean)}});
+          const candidates=await resolveApprovers({portal:"FINANCE",docType,requesterId:initiatorUid,deps:financeResolverDeps,env,context:{initiatorUid,procurementInitiatorUid:record.sourceModule==="Procurement"?clean(record.poInitiatorUid||record.procurementInitiatorUid):"",poStageApproverUids:Array.isArray(record.poStageApproverUids)?record.poStageApproverUids:[record.authorizedByUid].filter(Boolean)}});
           if(candidates.some(x=>x.uid===uid)){seen.add(collection+"/"+id);tasks.push({...record,id,collection,docType,workerApprovalTask:true});}
         }
       }
