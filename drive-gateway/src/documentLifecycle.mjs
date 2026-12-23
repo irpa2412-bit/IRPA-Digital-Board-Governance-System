@@ -194,8 +194,7 @@ async function syncDocumentGovernanceArchive(deps,env,claims,identity,document,s
   const ownerUid=clean(record.ownerUid||record.requesterUid);
   if(!ownerUid||ownerUid!==clean(document.ownerUid)||clean(record.documentId)!==clean(document.documentId))
     throw Object.assign(new Error("The document and owner authorization tracking record do not match."),{status:403,code:"DOCUMENT_REQUEST_OWNER_MISMATCH"});
-  const actor={uid:clean(claims.user_id),authorityRole:clean(identity?.authorityRole||identity?.role||identity?.actorType)};
-  const priorAudit=Array.isArray(record.audit)?record.audit:[];
+  const actor={uid:clean(claims.user_id),authorityRole:clean(identity?.authorityRole||identity?.roles?.[0]||identity?.role||identity?.actorType)};
   let prepared=record;
   if(stage==="FINAL_ARCHIVED"&&record.status==="ISSUED"&&record.archiveStatus!=="PDF_ARCHIVED"&&record.archiveStatus!=="FINAL_ARCHIVED"){
     prepared=markDocumentRequestPdfArchived(record,{actor,document});
