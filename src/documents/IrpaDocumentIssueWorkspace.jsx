@@ -9,6 +9,7 @@ import {encodeQrMatrix} from "./qrCode.mjs";
 import InitiatorFormReview from "../authorization/InitiatorFormReview.jsx";
 import DocumentAuthorizationProgressTracker from "./DocumentAuthorizationProgressTracker.jsx";
 import {filterInitiatorDocumentEntries,mergeInitiatorDocumentEntries} from "./initiatorDocumentAccess.mjs";
+import { validateSignaturePrerequisiteDeclaration, isExternalSignatureDeclaration } from "../authorization/signaturePrerequisiteDeclaration.mjs";
 
 const mm=value=>value*72/25.4;
 async function loadLetterheadPng(){
@@ -148,6 +149,9 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [environmentDeclared,setEnvironmentDeclared]=useState(()=>{try{return ["TRIAL","ACTUAL"].includes(window.sessionStorage.getItem("irpaDataEnvironment"))}catch{return false}});
  const [externalDeliveryEnabled,setExternalDeliveryEnabled]=useState(false);
  const [deliveryMode,setDeliveryMode]=useState("internal");
+ const [signatureDeclaration,setSignatureDeclaration]=useState({type:"",externalSignerName:"",externalSignerRole:"",externalSignerEmail:""});
+ const signatureDeclarationTypes=new Set(["CONTRACT","MOU","AGREEMENT","DECLARATION","CONSULTANT_DECLARATION","PARTNER_DECLARATION"]);
+ const requiresSignatureDeclaration=signatureDeclarationTypes.has(type);
  const [externalAssigneeName,setExternalAssigneeName]=useState("");
  const [externalAssigneeEmail,setExternalAssigneeEmail]=useState("");
  const [externalDeliveryNote,setExternalDeliveryNote]=useState("");
@@ -452,6 +456,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const submit=event=>{
   event.preventDefault();
   if(pendingIssue){setError("Complete the pending PDF archive before issuing another document.");return;}
+  if(requiresSignatureDeclaration){try{validateSignaturePrerequisiteDeclaration(signatureDeclaration)}catch(declarationError){setError(declarationError.message);return;}}
   if(canRequestExternalSignature&&deliveryMode==="external"&&(!externalAssigneeName.trim()||!/^[^@ ]+@[^@ ]+\\.[^@ ]+$/.test(externalAssigneeEmail.trim()))){setError("External signature requires the assignee full name and a valid email address.");return;}
 
   if(type==="CASH_RECEIPT"){
@@ -480,7 +485,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
    const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
-   const fields={...values};
+   const fields={...values,...(requiresSignatureDeclaration?{signatureDeclaration:validateSignaturePrerequisiteDeclaration(signatureDeclaration)}:{})};
    if(type==="CASH_RECEIPT"){
     for(const key of ["payer","amount","paymentMethod","sourceReference"])if(!String(fields[key]||"").trim())throw new Error("Complete the required Cash Receipt field: "+fieldLabel(key)+".");
    }
@@ -520,10 +525,11 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  };
  const initiatorReviewFields=[
   {label:"Document form",value:spec?.label||type},
+  ...(requiresSignatureDeclaration?[{label:"Completion / signature route",value:signatureDeclaration.type},...(isExternalSignatureDeclaration(signatureDeclaration.type)?[{label:"External signer name",value:signatureDeclaration.externalSignerName},{label:"External signer role",value:signatureDeclaration.externalSignerRole},{label:"External signer email",value:signatureDeclaration.externalSignerEmail}]:[])]:[]),
   ...(spec?.fields||[]).map(key=>({name:key,label:fieldLabel(key),value:values[key]??""})),
   ...(requiresAuthorisation?[
    {label:"Authorising officer",value:authorisers.find(item=>item.uid===authorisingOfficerUid)?.displayName||authorisingOfficerUid||"Not selected"},
-   {label:"Authorisation status",value:governanceRequest?.status||"New request"}
+   {label:"Authorisation status",value:isExternalSignatureDeclaration(signatureDeclaration.type)&&governanceRequest?.status==="APPROVED"?"Awaiting external delivery activation":governanceRequest?.status||"New request"}
   ]:[])
  ];
 
@@ -590,7 +596,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
   <form onSubmit={submit}>
    <div className="form-field"><label>Document form</label><select value={type} disabled={busy||Boolean(pendingIssue)} onChange={event=>updateType(event.target.value)}>{availableEntries.map(([key,value])=><option key={key} value={key}>{value.label}</option>)}</select></div>
-   {canRequestExternalSignature&&<section className="auth-message" style={{marginTop:12}}>
+   {requiresSignatureDeclaration&&<section className="auth-message signature-declaration-control" style={{marginTop:12}}><strong>Required completion / signature declaration</strong><div className="form-field"><label htmlFor="document-signature-declaration">Completion / signature route <span aria-hidden="true">*</span></label><select id="document-signature-declaration" value={signatureDeclaration.type} required disabled={busy||Boolean(pendingIssue)} onChange={event=>setSignatureDeclaration({type:event.target.value,externalSignerName:"",externalSignerRole:"",externalSignerEmail:""})}><option value="">Select completion / signature route</option><option value="Internal completion">Internal completion</option><option value="Requires external signature">Requires external signature</option></select></div>{isExternalSignatureDeclaration(signatureDeclaration.type)&&<div className="form-grid"><div className="form-field"><label htmlFor="document-external-signer-name">External signer name</label><input id="document-external-signer-name" required value={signatureDeclaration.externalSignerName} onChange={event=>setSignatureDeclaration(old=>({...old,externalSignerName:event.target.value}))}/></div><div className="form-field"><label htmlFor="document-external-signer-role">External signer role</label><input id="document-external-signer-role" required value={signatureDeclaration.externalSignerRole} onChange={event=>setSignatureDeclaration(old=>({...old,externalSignerRole:event.target.value}))}/></div><div className="form-field"><label htmlFor="document-external-signer-email">External signer email</label><input id="document-external-signer-email" type="email" required value={signatureDeclaration.externalSignerEmail} onChange={event=>setSignatureDeclaration(old=>({...old,externalSignerEmail:event.target.value}))}/></div></div>}</section>}\n   {canRequestExternalSignature&&<section className="auth-message" style={{marginTop:12}}>
     <strong>Completion method</strong>
     <div className="form-grid" style={{marginTop:8}}>
      <label><input type="radio" name="external-delivery-mode" value="internal" checked={deliveryMode==="internal"} onChange={()=>setDeliveryMode("internal")}/> Internal completion</label>
