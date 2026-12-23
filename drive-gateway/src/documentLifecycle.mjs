@@ -499,7 +499,7 @@ export function createDocumentLifecycleRouter(deps) {
       if(clean(document.ownerUid)!==clean(identity.uid))return deps.json({ok:false,error:"Only the issuing owner may attach the generated PDF."},403,deps.corsHeaders(request));
       if(document.fileId){
         if(clean(document.issuanceStatus)==="ISSUED"&&clean(document.authorisationRequestId)&&clean(document.archiveFolderId)&&clean(document.archivePath)&&clean(document.sha256)){
-          const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,document,"PDF_ARCHIVED");
+          const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,documentId},"PDF_ARCHIVED");
           return deps.json({ok:true,documentId,fileId:document.fileId,sha256:document.sha256,fileName:document.fileName,status:document.status,issuanceStatus:document.issuanceStatus,alreadyAttached:true,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
         }
         return deps.json({ok:false,error:"A PDF is already attached to this issued record."},409,deps.corsHeaders(request));
@@ -529,7 +529,7 @@ export function createDocumentLifecycleRouter(deps) {
       const patch={fileId:uploaded.id,fileName:clean(document.reference)+".pdf",contentType:"application/pdf",fileSize:bytes.length,sha256:hash,archiveFolderId:archive.folderId,archivePath:archive.archivePath,archiveFileWebViewLink:uploaded.webViewLink||null,webViewLink:uploaded.webViewLink||null,fileUrl:"drive://"+uploaded.id,status:"WORKING",issuanceStatus:"ISSUED",pdfAttachedAt:nowIso(),updatedAt:nowIso()};
       if(workbookUpload)Object.assign(patch,{workbookFileId:workbookUpload.id,workbookFileName:clean(document.reference)+".xlsx",workbookContentType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",workbookFileSize:workbookBytes.length,workbookSha256:workbookHash,workbookWebViewLink:workbookUpload.webViewLink||null});
       await commitDocumentAndAudit(deps,env,claims,documentId,patch,"ISSUED_PDF_ATTACHED",{reference:document.reference,sha256:hash,fileId:uploaded.id,workbookFileId:workbookUpload?.id||null,workbookSha256:workbookHash});
-      const archivedDocument={...document,...patch};
+      const archivedDocument={...document,...patch,documentId};
       const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,archivedDocument,"PDF_ARCHIVED");
       return deps.json({ok:true,documentId,fileId:uploaded.id,sha256:hash,fileName:patch.fileName,status:"WORKING",issuanceStatus:"ISSUED",workbookFileId:workbookUpload?.id||null,workbookSha256:workbookHash,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
     }
@@ -788,7 +788,7 @@ export function createDocumentLifecycleRouter(deps) {
       if(!document)return deps.json({ok:false,error:"Document registry record was not found."},404,deps.corsHeaders(request));
       if(String(target).toUpperCase()==="SIGNED")return deps.json({ok:false,error:"The SIGNED stage can only be set by canonical Gateway signature completion."},409,deps.corsHeaders(request));
       if(String(target).toUpperCase()==="FINAL_ARCHIVE"&&clean(document.status)==="FINAL_ARCHIVE"&&clean(document.finalArchiveStatus)==="ARCHIVED"&&clean(document.finalArchiveFileId)){
-        const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,document,"FINAL_ARCHIVED");
+        const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,documentId},"FINAL_ARCHIVED");
         return deps.json({ok:true,documentId,status:"FINAL_ARCHIVE",archivePath:document.archivePath,archiveFolderId:document.archiveFolderId,alreadyArchived:true,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
       }
       const transition=canTransition(identity,document,target);
@@ -838,7 +838,7 @@ export function createDocumentLifecycleRouter(deps) {
         if(failureAuditStatus==="FAILED")throw new Error("Document transition failed and storage rollback succeeded; failure audit could not be persisted: "+(error?.message||String(error)));
         throw error;
       }
-      const transitionedDocument={...document,...patch};
+      const transitionedDocument={...document,...patch,documentId};
       const tracking=target==="FINAL_ARCHIVE"
         ?await syncDocumentGovernanceArchive(deps,env,claims,identity,transitionedDocument,"FINAL_ARCHIVED")
         :null;
