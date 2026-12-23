@@ -98,3 +98,26 @@ If the owner wants this specific guard proof operation to proceed, provide writt
 - No changes to GitHub settings, branch protection, secrets, accounts, or external service settings.
 - No check or guard weakened, skipped or bypassed.
 - Deadline remains 30 December 2026; if destination integration or required checks remain blocked by 28 December, record the exact blocker and cut breadth first.
+
+
+---
+
+## Daily update — 23 December 2026 (forms and selection-roller work)
+
+**Verified main head:** \`b9259ab76a39b6bef7556bb9e2e0484992740da8\` — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/b9259ab76a39b6bef7556bb9e2e0484992740da8
+
+| Work | Status | Current evidence / next action |
+|---|---|---|
+| #1547 request Gateway | FIX PASS PUSHED; CI RUNNING | \`f58334dcbe38316e0e2bcc3448a5c178aea58d4c\`; persists document type/fields and records the ED decision UID in the issuance mirror. |
+| #1548 request UI | OPEN — NOT READY | UI check \`IRPA Document Governance Stage 2 CI\` was cancelled; form declaration and initiator review still need integration. |
+| #1550 destination | FIX PASS PUSHED; CI RUNNING | \`485746bf54ebd503d0ec3d84771a5ffd071d2c66\`; test fixtures now provide the required linked PO and recorded ED decision evidence. |
+| Shared selection roller | IMPLEMENTATION BRANCH CREATED | New unregistered shared utility path \`src/selection/\` avoids touching protected \`src/components/\`; adoption still requires one portal PR at a time and portal-register updates. |
+| Forms inventory and delivery | IN PROGRESS | Existing staff/document/organisational workflows are being audited against the merged catalogue; catalogue entries are not treated as proof of operational delivery. |
+
+### Preserved controls
+- No production login or authenticated production E2E; use TRIAL fixtures and emulators only.
+- No Firestore rules, secrets, GitHub settings, branch protection, accounts or external service settings changed.
+- No check or guard weakened, skipped or bypassed.
+- External delivery flags remain OFF.
+- No production data or live Drive mutation.
+- Shared component adoption will not touch a protected portal file without its exact repair-window scope.
