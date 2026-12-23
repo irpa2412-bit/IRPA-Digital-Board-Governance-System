@@ -1,4 +1,5 @@
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
+import { IRPA_DOCUMENT_TYPES } from "../../src/documents/irpaDocumentTypes.mjs";
 import {
   buildRequestTrackingRecord,
   resolveSecondMostSeniorDirector,
@@ -144,6 +145,19 @@ export function createRequestAuthorisationRouter(deps = {}) {
         if (!category || !requestType || !title || ![1, 2, 3].includes(tier)) {
           fail(422, "REQUEST_FIELDS_REQUIRED", "Category, request type, title and a valid tier (1–3) are required.");
         }
+        const documentType = clean(body.documentType).toUpperCase().replace(/[^A-Z0-9_]/g, "");
+        const documentSpec = documentType ? IRPA_DOCUMENT_TYPES[documentType] : null;
+        if (documentType && (!documentSpec || documentType === "DOCUMENT_REGISTER" || documentSpec.registration === false)) {
+          fail(422, "REQUEST_DOCUMENT_TYPE_INVALID", "Select an issuable IRPA document type.");
+        }
+        const documentFields = documentType ? safeDetails(body.documentFields) : {};
+        if (documentType) {
+          for (const field of documentSpec.fields || []) {
+            if (documentFields[field] === undefined || documentFields[field] === null || String(documentFields[field]).trim() === "") {
+              fail(422, "REQUEST_DOCUMENT_FIELD_REQUIRED", "Required document field missing: " + field);
+            }
+          }
+        }
         const selectedCandidates = await candidatesFor(actor, env, deps);
         let selected = null;
         if (tier !== 3) {
@@ -216,12 +230,54 @@ export function createRequestAuthorisationRouter(deps = {}) {
         return json(200, { ok: true, tasks });
       }
 
-      const match = pathname.match(/^\/api\/requests-authorisation\/requests\/([A-Za-z0-9_-]{8,128})(?:\/(assign|approve|reject|timeline))?$/);
+      const match = pathname.match(/^\/api\/requests-authorisation\/requests\/([A-Za-z0-9_-]{8,128})(?:\/(assign|approve|reject|timeline|destination))?$/);
       if (!match || !requestIdOk(match[1])) return json(404, { ok: false, error: "Not found." });
       const id = match[1];
       const action = match[2] || "timeline";
       const record = await store.get("requestAuthorisationRequests", id);
       if (!record) fail(404, "REQUEST_NOT_FOUND", "The request was not found.");
+
+      if (action === "destination" && request.method === "POST") {
+        if (record.requesterUid !== actor.uid) fail(403, "REQUEST_DESTINATION_OWNER_REQUIRED", "Only the original requester may complete the document destination.");
+        if (record.status === "ISSUED" && record.destinationDocumentId) return json(200, { ok: true, request: record, idempotent: true });
+        if (record.status !== "APPROVED" || !record.documentType) fail(409, "REQUEST_NOT_READY_FOR_DESTINATION", "The request must be approved and linked to an issuable document type.");
+        const documentId = textField(body.documentId, 128);
+        const reference = textField(body.reference, 100);
+        if (!documentId || !reference || typeof deps.getIssuedDocument !== "function") {
+          fail(422, "REQUEST_DESTINATION_EVIDENCE_REQUIRED", "An issued document ID and reference are required.");
+        }
+        const issued = await deps.getIssuedDocument(env, documentId);
+        if (!issued || clean(issued.ownerUid) !== record.requesterUid ||
+            clean(issued.documentType) !== record.documentType ||
+            clean(issued.reference) !== reference ||
+            String(issued.issuanceStatus || "").toUpperCase() !== "ISSUED" ||
+            ["VOID", "REVOKED", "CANCELLED"].includes(String(issued.status || "").toUpperCase())) {
+          fail(409, "REQUEST_DESTINATION_DOCUMENT_NOT_VERIFIED", "The issued document is not verified as an active document owned by the requester.");
+        }
+        const event = {
+          id: id + "-" + ((record.audit?.length || 0) + 1),
+          requestId: id,
+          action: "DOCUMENT_ISSUED_AND_FILED",
+          actorUid: actor.uid,
+          actorAuthorityRole: actor.authorityRole,
+          documentId,
+          reference,
+          at: now(),
+          status: "ISSUED"
+        };
+        const next = await appendAudit(store, {
+          ...record,
+          status: "ISSUED",
+          destinationDocumentId: documentId,
+          destinationReference: reference,
+          destinationCompletedAt: event.at
+        }, event);
+        const email = await requesterEmail(record, env, deps);
+        const notificationSent = await notify(deps, env, email,
+          "IRPA authorised document issued: " + reference,
+          "Your approved request " + id + " has been issued and filed in My Documents and the controlled document register. Document reference: " + reference + ".");
+        return json(200, { ok: true, request: next, notificationSent });
+      }
 
       if (action === "timeline" && request.method === "GET") {
         if (record.requesterUid !== actor.uid && record.assigneeUid !== actor.uid && !isEd(actor.authorityRole)) {
@@ -298,6 +354,34 @@ export function createRequestAuthorisationRouter(deps = {}) {
           status
         };
         const next = await appendAudit(store, { ...record, status, approvalStatus: status, approvedByUid: action === "approve" ? actor.uid : null }, event);
+        if (action === "approve" && record.documentType) {
+          const existingDocumentRequest = await store.get("documentGovernanceRequests", id);
+          if (!existingDocumentRequest) {
+            await store.create("documentGovernanceRequests", id, {
+              id,
+              type: record.documentType,
+              requesterUid: record.requesterUid,
+              requesterRole: record.requesterAuthorityRole,
+              requesterEmail: record.requesterEmail || null,
+              tier: record.tier,
+              details: record.documentFields || {},
+              status: "APPROVED",
+              approvalStatus: "APPROVED",
+              authorisingOfficerUid: actor.uid,
+              authorisingOfficerRole: approval.appointmentTitle,
+              authorisingOfficerName: clean(actor.claims.name || actor.claims.displayName),
+              authorisedAt: event.at,
+              createdAt: record.createdAt,
+              updatedAt: event.at,
+              assigneeUid: record.requesterUid,
+              audit: [...(record.audit || []), event]
+            });
+          } else if (existingDocumentRequest.requesterUid !== record.requesterUid ||
+                     existingDocumentRequest.type !== record.documentType ||
+                     existingDocumentRequest.status !== "APPROVED") {
+            fail(409, "DOCUMENT_REQUEST_MIRROR_CONFLICT", "The approved document request could not be safely linked to its issuance record.");
+          }
+        }
         const email = await requesterEmail(record, env, deps);
         const notificationSent = await notify(deps, env, email, "IRPA request " + status.toLowerCase() + ": " + record.title,
           "Your request " + id + " has been " + status.toLowerCase() + (action === "reject" ? ". Reason: " + textField(body.reason, 2000) : ".") );
