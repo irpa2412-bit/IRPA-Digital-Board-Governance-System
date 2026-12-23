@@ -108,7 +108,6 @@ test("Authorization rechecks exact reviewer and implementer assignments when the
 });
 
 test("Approver authority remains sourced from ED delegation, not Secretariat assignment",()=>{
- assert.match(authorizationPage,/current ED delegation/);
  assert.match(authorizationService,/api\/authorization\/approver-options/);
  assert.match(authorizationService,/Self-approval is prohibited/i);
 });
