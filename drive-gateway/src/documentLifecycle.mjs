@@ -847,7 +847,9 @@ export function createDocumentLifecycleRouter(deps) {
       const transitionedDocument={...document,...patch,documentId};
       const tracking=target==="FINAL_ARCHIVE"
         ?await syncDocumentGovernanceArchive(deps,env,claims,identity,transitionedDocument,"FINAL_ARCHIVED")
-        :null;
+        :["PENDING_SIGNATURE","POST_SIGNATURE"].includes(target)
+          ?await syncDocumentGovernanceArchive(deps,env,claims,identity,transitionedDocument,target)
+          :null;
       return deps.json({ok:true,documentId,status:target,archivePath:archive.archivePath,archiveFolderId:archive.folderId,...patch,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
     }
 
@@ -856,6 +858,10 @@ export function createDocumentLifecycleRouter(deps) {
       if(!documentId||!envelopeId)return deps.json({ok:false,error:"Document ID and signature envelope ID are required."},400,deps.corsHeaders(request));
       const document=await getPlainDocument(deps,env,claims,documentId);if(!document)return deps.json({ok:false,error:"Document registry record was not found."},404,deps.corsHeaders(request));
       const access=canRead(identity,document);if(!access.allowed)return deps.json({ok:false,error:access.reason},403,deps.corsHeaders(request));
+      if(document.status==="SIGNED"&&clean(document.signatureEnvelopeId)===envelopeId){
+        const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,documentId},"SIGNED");
+        return deps.json({ok:true,documentId,status:"SIGNED",envelopeId,signedSourceFileId:document.signedSourceFileId||null,signatureAssurance:document.signatureAssurance,alreadyCompleted:true,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
+      }
       if(document.status!=="PENDING_SIGNATURE")return deps.json({ok:false,error:"The document is not awaiting signature."},409,deps.corsHeaders(request));
       const adminToken=await requireFirestoreAdminToken(deps,env);
       const firebaseEnvelopeRaw=await deps.getFirestoreDocument(env,"signatureEnvelopes/"+envelopeId,adminToken);
@@ -890,7 +896,8 @@ export function createDocumentLifecycleRouter(deps) {
       }
       await commitDocumentAndAudit(deps,env,claims,documentId,patch,"SIGNATURE_COMPLETED",{envelopeId,signatureAssurance});
       await deps.updateFirestoreDocument(env,"signatureEnvelopes/"+envelopeId,adminToken,firestoreFields({signatureAssurance}),["signatureAssurance"]);
-      return deps.json({ok:true,documentId,status:"SIGNED",envelopeId,signedSourceFileId:signedFileId||null,signatureAssurance},200,deps.corsHeaders(request));
+      const tracking=await syncDocumentGovernanceArchive(deps,env,claims,identity,{...document,...patch,documentId},"SIGNED");
+      return deps.json({ok:true,documentId,status:"SIGNED",envelopeId,signedSourceFileId:signedFileId||null,signatureAssurance,requestTracking:tracking?{id:tracking.id,status:tracking.status,archiveStatus:tracking.archiveStatus,progressStage:tracking.progressStage,progressLabel:tracking.progressLabel}:null},200,deps.corsHeaders(request));
     }
 
     if(pathname==="/api/document-lifecycle/share"&&method==="POST"){
