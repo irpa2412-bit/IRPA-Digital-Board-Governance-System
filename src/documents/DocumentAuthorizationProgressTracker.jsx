@@ -43,13 +43,13 @@ export default function DocumentAuthorizationProgressTracker({requests=[],loadin
           <span className="status-pill" aria-label={"Request status "+label(status)}>{label(status)}</span>
         </div>
         {rejected?<p role="status"><strong>Progress:</strong> Rejected{request.decisionReason? " — "+request.decisionReason:""}</p>:<div aria-label="Request progress" style={{display:"grid",gridTemplateColumns:"repeat(6,minmax(0,1fr))",gap:5,margin:"12px 0"}}>
-          {phases.map((item,phase)=>{const complete=phase<=index;const current=phase===index;return <div key={item.key} style={{minWidth:0}}>
-            <div aria-hidden="true" style={{height:6,borderRadius:8,background:complete?"var(--success-color, #287a52)":"var(--border-color, #cbd5e1)",outline:current?"2px solid var(--focus-ring, #64748b)":"none",outlineOffset:1}}/>
+          {phases.map((item,phase)=>{const complete=phase<index;const current=phase===index;return <div key={item.key} style={{minWidth:0}}>
+            <div aria-hidden="true" style={{height:6,borderRadius:8,background:complete?"var(--success-color, #287a52)":current?"var(--focus-ring, #64748b)":"var(--border-color, #cbd5e1)",outline:current?"2px solid var(--focus-ring, #64748b)":"none",outlineOffset:1}}/>
             <span style={{display:"block",fontSize:11,lineHeight:1.25,marginTop:6,fontWeight:current?700:400,overflowWrap:"anywhere"}}>{item.label}</span>
           </div>})}
         </div>}
         <p><strong>Current progress:</strong> {request.progressLabel||label(stage)}</p>
-        {!rejected&&<p><strong>Pending with:</strong> {request.pendingWithLabel||"Status not supplied"}{request.pendingWithRole?" · "+request.pendingWithRole:""}</p>}
+        {!rejected&&<p><strong>Pending with:</strong> {request.pendingWithLabel||"Status not supplied"}</p>}
         <p><strong>Last activity:</strong> {when(request.lastActivityAt||request.updatedAt||request.createdAt)}</p>
         {(request.finalArchivePath||request.archivePath)&&<p><strong>Archive location:</strong> {request.finalArchivePath||request.archivePath}</p>}
         {archiveHref&&<p><a href={archiveHref} target="_blank" rel="noreferrer">{status==="COMPLETED"?"Open final archived document":"Open archived document / folder"}</a></p>}
