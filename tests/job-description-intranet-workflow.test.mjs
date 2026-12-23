@@ -44,7 +44,7 @@ test("Administrator cannot change the released job description and assignment pr
  assert.match(portal,/sourceReleaseVersion:source\.version/);assert.match(portal,/sourceRecordId:person\.id/);
  assert.match(portal,/The approved job description is read-only here/);
  assert.match(rules,/get\(\/databases\/\$\(database\)\/documents\/jobDescriptionReleases/);
- assert.match(rules,/roleSnapshot",null\)==request\.resource\.data\.get\("roleSnapshot",null\)/);
+ assert.match(rules,/roleSnapshot",null\)==request\.resource\.data\.get\("roleSnapshot",null\)/);assert.match(rules,/get\("roleTitle",""\)==request\.resource\.data\.get\("roleTitle",""\)/);assert.match(stagingRules,/get\("roleTitle",""\)==request\.resource\.data\.get\("roleTitle",""\)/);
 });
 
 test("Secretariat assignment has no Board resolution, appointment or delegation prerequisite",()=>{
