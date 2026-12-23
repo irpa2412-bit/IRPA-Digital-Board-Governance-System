@@ -73,6 +73,7 @@ async function buildDailyAttendancePdf({meeting,date,records}){
  }
  return {bytes:await pdf.save(),fields,present};
 }
+// Authenticated meeting-host owner tokens use GatewaySigningPortal via gatewayToken; external guest email-link routing remains separate.
 export async function resumeDailyAttendanceSigning({meeting,date,dispatch}={}){
  const owner=auth.currentUser;
  if(!owner?.uid||!owner?.email)throw new Error("The meeting host must be signed in with an authenticated email account.");
