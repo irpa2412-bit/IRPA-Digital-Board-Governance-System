@@ -191,6 +191,8 @@ export function markDocumentRequestFinalArchived(record,{actor,document,clock=Da
   if(document?.status!=="FINAL_ARCHIVE"||document?.finalArchiveStatus!=="ARCHIVED"||!uid(document?.finalArchiveFileId)||!uid(document?.archiveFolderId)||!uid(document?.archivePath))
     throw Object.assign(new Error("The document has not reached the verified 05-Final Archive stage."),{status:409,code:"DOCUMENT_FINAL_ARCHIVE_NOT_VERIFIED"});
   if(record.status==="COMPLETED"&&record.archiveStatus==="FINAL_ARCHIVED")return record;
+  if(record.status!=="ISSUED"||record.archiveStatus!=="PDF_ARCHIVED")
+    throw Object.assign(new Error("The request must first have its issued PDF recorded before final archive completion."),{status:409,code:"DOCUMENT_REQUEST_PDF_ARCHIVE_REQUIRED"});
   const completedAt=document.finalArchivedAt||stamp(clock);
   const finalArchiveFileId=uid(document.finalArchiveFileId);
   const next={...record,ownerUid,status:"COMPLETED",archiveStatus:"FINAL_ARCHIVED",finalArchiveFileId,finalArchiveFileWebViewLink:uid(document.finalArchiveFileWebViewLink)||"https://drive.google.com/file/d/"+encodeURIComponent(finalArchiveFileId)+"/view",finalArchiveFolderId:uid(document.archiveFolderId),finalArchivePath:uid(document.archivePath),finalArchivedAt:completedAt,completedAt};
