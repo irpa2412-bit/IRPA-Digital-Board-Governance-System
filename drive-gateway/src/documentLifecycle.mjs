@@ -3,7 +3,11 @@ import { IRPA_DOCUMENT_TYPES, amountInWords, IRPA_REGISTRATION_NUMBER, IRPA_OTHE
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { assertDocumentIssueAllowed, markDocumentRequestIssued, documentGovernanceRequiredForIssue } from "./documentGovernance.mjs";
 import { canInitiate } from "./employeeRegisterApproverResolver.mjs";
+feat/profile-storage-manager-documents-20261221
+import { handleProfileStorageRequest } from "./profileStorageManagement.mjs";
+
 import { createDocumentsStorageManagerRouter } from "./documentsStorageManager.mjs";
+main
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const CLASSIFICATIONS = new Set(["Public","Internal","Confidential","Restricted"]);
@@ -273,6 +277,15 @@ export function createDocumentLifecycleRouter(deps) {
       }
     };
 
+
+    const profileStorageResponse=await handleProfileStorageRequest({
+      request,env,claims,identity,deps,
+      helpers:{
+        getPlainDocument,commitDocumentAndAudit,ensureLifecycleArchive,uploadToDrive,
+        sha256,bytesFromBase64,MAX_BYTES,createCloudflareGovernanceStore
+      }
+    });
+    if(profileStorageResponse)return profileStorageResponse;
 
     if(pathname==="/api/document-lifecycle/issue"&&method==="POST"){
       const data=await request.json();

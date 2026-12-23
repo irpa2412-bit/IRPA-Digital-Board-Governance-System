@@ -16,6 +16,24 @@ function resolveRecordOrigin(value){
  try{return window.sessionStorage.getItem("irpaDataEnvironment")==="TRIAL"?"TRIAL":"PRODUCTION"}catch{return "PRODUCTION"}
 }
 async function post(path,payload={}){if(!auth.currentUser)throw new Error("Authentication is required.");const token=await getIdToken(auth.currentUser);let accessSession="";try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}const response=await fetch(getGatewayUrl()+path,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(accessSession?{"x-irpa-access-session":accessSession}:{})},body:JSON.stringify(payload)});const data=await response.json().catch(()=>({}));if(!response.ok||data.ok===false)throw new Error(data.error||"Document lifecycle gateway request failed.");return data;}
+async function postProduction(path,payload={}){
+ if(!auth.currentUser)throw new Error("Authentication is required.");
+ const token=await getIdToken(auth.currentUser);let accessSession="";
+ try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+ const response=await fetch(getGoogleDriveGatewayUrl()+path,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",...(accessSession?{"x-irpa-access-session":accessSession}:{})},body:JSON.stringify(payload)});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||data.ok===false)throw new Error(data.error||"Profile storage gateway request failed.");
+ return data;
+}
+async function getProduction(path){
+ if(!auth.currentUser)throw new Error("Authentication is required.");
+ const token=await getIdToken(auth.currentUser);let accessSession="";
+ try{accessSession=String(window.sessionStorage.getItem("irpaAccessAuthoritySessionId")||"").trim()}catch{}
+ const response=await fetch(getGoogleDriveGatewayUrl()+path,{method:"GET",headers:{Authorization:"Bearer "+token,...(accessSession?{"x-irpa-access-session":accessSession}:{})},cache:"no-store"});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||data.ok===false)throw new Error(data.error||"Profile storage gateway request failed.");
+ return data;
+}
 function base64(bytes){let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,Math.min(i+0x8000,bytes.length)));return btoa(binary);}
 export async function listLifecycleDocuments(){return post("/api/document-lifecycle/list",{});}
 export async function getLifecycleDocument(documentId){return post("/api/document-lifecycle/get",{documentId});}
@@ -91,6 +109,28 @@ export async function getDocumentIssuanceModuleStatus(){
  return health.documentIssuanceModuleEnabled===true;
 }
 
+feat/profile-storage-manager-documents-20261221
+export async function getProfileStorageOverview(){return postProduction("/api/document-lifecycle/storage/overview",{});}
+export async function deleteProfileStorageFiles(items,reason){return postProduction("/api/document-lifecycle/storage/delete",{items,reason});}
+export async function requestProfileStorageDeletionAuthorization({documentId,fileId,fileName,sizeBytes,sha256,reason,recordOrigin}){
+ const result=await getProduction("/api/document-governance/authorisers?documentType=PROFILE_STORAGE_DELETION_AUTHORIZATION");
+ const authoriser=(result.authorisers||[]).find(person=>String(person.authorityRole||"").toLowerCase().replace(/[^a-z]/g,"")==="executivedirector");
+ if(!authoriser)throw new Error("No active Executive Director is available to authorise this storage deletion.");
+ const created=await postProduction("/api/document-governance/requests",{documentType:"PROFILE_STORAGE_DELETION_AUTHORIZATION",authorisingOfficerUid:authoriser.uid,
+  details:{documentId,fileId,fileName,sizeBytes,sha256:sha256||"",reason,recordOrigin:recordOrigin||"PRODUCTION"}});
+ const request=created.request||created;
+ await postProduction("/api/document-lifecycle/storage/link-request",{requestId:request.id,documentId,fileId,reason});
+ return {...created,requestId:request.id};
+}
+export async function linkProfileStorageDeletionRequest({requestId,documentId,fileId,reason}){
+ return postProduction("/api/document-lifecycle/storage/link-request",{requestId,documentId,fileId,reason});
+}
+export async function getProfileStorageDeletionRequest(requestId){return getProduction("/api/document-governance/requests/"+encodeURIComponent(requestId)+"/timeline");}
+export async function uploadProfileStorageAuthorizationDocument({requestId,documentId,fileId,reason,file}){
+ if(!file)throw new Error("Select the authorization PDF signed by the Director of Internal Oversight.");
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ return postProduction("/api/document-lifecycle/storage/authorization-upload",{requestId,documentId,fileId,reason,fileName:file.name,contentType:file.type||"application/pdf",base64:base64(bytes)});
+
 export async function getDocumentsStorageManagerStatus(){
  return getGovernance("/api/document-lifecycle/storage/status");
 }
@@ -102,4 +142,5 @@ export async function previewDocumentsStorageDeletion({items,reason,authorizatio
 }
 export async function deleteDocumentsStorageItems({items,reason,authorizationWorkflowId=""}={}){
  return post("/api/document-lifecycle/storage/delete",{items,reason,authorizationWorkflowId});
+main
 }
