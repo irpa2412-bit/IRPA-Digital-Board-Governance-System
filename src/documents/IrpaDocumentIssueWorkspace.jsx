@@ -7,6 +7,7 @@ import {IRPA_DOCUMENT_TYPES,amountInWords,IRPA_REGISTRATION_NUMBER,IRPA_TIN,IRPA
 import {issueIrpaDocument,attachIssuedIrpaDocumentPdf,approveIssuedIrpaDocument,voidIssuedIrpaDocument,listIssuedIrpaDocumentRegister,getDocumentIssuanceModuleStatus,uploadLifecycleDocument,downloadLifecycleDocument,listCashReceiptReconciliationQueue,reconcileCashReceipt,listDocumentAuthorisers,createDocumentAuthorisationRequest,getDocumentAuthorisationRequest,listDocumentAuthorisationTasks,listMyDocumentAuthorisationRequests,decideDocumentAuthorisationRequest,getExternalFormDeliveryStatus,createExternalFormDelivery,listExternalFormDeliveries,resendExternalFormDelivery,revokeExternalFormDelivery,listPendingExternalFormAuthorisations,authoriseExternalFormDelivery,sendExternalFormDelivery} from "../firebase/documentLifecycle";
 import {encodeQrMatrix} from "./qrCode.mjs";
 import InitiatorFormReview from "../authorization/InitiatorFormReview.jsx";
+import DocumentAuthorizationProgressTracker from "./DocumentAuthorizationProgressTracker.jsx";
 import {filterInitiatorDocumentEntries,mergeInitiatorDocumentEntries} from "./initiatorDocumentAccess.mjs";
 
 const mm=value=>value*72/25.4;
@@ -133,6 +134,9 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [authorisingOfficerUid,setAuthorisingOfficerUid]=useState("");
  const [governanceRequest,setGovernanceRequest]=useState(null);
  const [governanceBusy,setGovernanceBusy]=useState(false);
+ const [ownerAuthorizationRequests,setOwnerAuthorizationRequests]=useState([]);
+ const [ownerAuthorizationBusy,setOwnerAuthorizationBusy]=useState(false);
+ const [ownerAuthorizationError,setOwnerAuthorizationError]=useState("");
  const governanceFieldsLocked=requiresAuthorisation&&Boolean(governanceRequest&&governanceRequest.status!=="REJECTED");
 
  const spec=IRPA_DOCUMENT_TYPES[type]||availableEntries[0]?.[1];
@@ -256,6 +260,21 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const [cashReceiptQueueError,setCashReceiptQueueError]=useState("");
  const [cashReceiptActionBusy,setCashReceiptActionBusy]=useState("");
  const [cashReceiptNotes,setCashReceiptNotes]=useState({});
+ const refreshOwnerAuthorizationRequests=async()=>{
+  setOwnerAuthorizationBusy(true);setOwnerAuthorizationError("");
+  try{const result=await listMyDocumentAuthorisationRequests();setOwnerAuthorizationRequests(result.requests||[]);}
+  catch(err){setOwnerAuthorizationError(err?.message||"Your authorization request tracker could not be refreshed.");}
+  finally{setOwnerAuthorizationBusy(false);}
+ };
+ useEffect(()=>{
+  if(!moduleEnabled||!environmentDeclared)return;
+  let active=true;
+  setOwnerAuthorizationBusy(true);setOwnerAuthorizationError("");
+  listMyDocumentAuthorisationRequests().then(result=>{if(active)setOwnerAuthorizationRequests(result.requests||[]);})
+   .catch(err=>{if(active)setOwnerAuthorizationError(err?.message||"Your authorization request tracker could not be loaded.");})
+   .finally(()=>{if(active)setOwnerAuthorizationBusy(false);});
+  return()=>{active=false;};
+ },[moduleEnabled,environmentDeclared]);
  const [governanceTasks,setGovernanceTasks]=useState([]);
  const [,setGovernanceTasksLoaded]=useState(false);
  const [selectedGovernanceTaskId,setSelectedGovernanceTaskId]=useState("");
@@ -321,6 +340,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
    setIssued({...pending.result,status:attachment.issuanceStatus||"ISSUED",approvalStatus:"PENDING",fileId:attachment.fileId||null,workbookFileId:attachment.workbookFileId||null,reconciliationStatus:pending.result.reconciliationStatus||null});
    if(deliveryRecord){setExternalDelivery(deliveryRecord);setExternalDeliveries(old=>[deliveryRecord,...old.filter(item=>item.id!==deliveryRecord.id)]);}if(deliveryError)setError(deliveryError);
    setPendingIssue(null);
+   await refreshOwnerAuthorizationRequests();
    setMessage((pending.spec.department==="Finance"?"Issued "+pending.result.reference+"; matching Excel workbook and spreadsheet-layout PDF archived in the controlled Finance Documents register.":"Issued "+pending.result.reference+"; standard letterhead/QR PDF archived in the controlled document register.")+(deliveryRecord?" External signature delivery: "+deliveryRecord.status+".":""));
    return true;
   }catch(err){setError(err?.message||"PDF archival failed. The allocated reference remains pending; retry the archive step.");return false;}
@@ -441,6 +461,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
      try{
       const created=await createDocumentAuthorisationRequest({documentType:type,authorisingOfficerUid,details:{...fields,documentTitle:spec.label,creatorName:profile?.fullName||employee?.fullName||profile?.name||employee?.name||"",creatorAuthority:activeAuthority}});
       setGovernanceRequest(created.request);
+      await refreshOwnerAuthorizationRequests();
       setMessage("Authorisation request "+created.request.id+" sent to "+(authorisers.find(item=>item.uid===authorisingOfficerUid)?.displayName||"the selected officer")+". "+(created.notificationSent?"An email alert with the enquiry and review link was sent.":"The request is available in the officer’s in-app authorisation inbox; an email alert could not be confirmed.")+" The document has not yet been issued.");
       setReviewOpen(false);
       return;
@@ -529,7 +550,7 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
   </div>}
   {governanceTaskError&&<div className="error-message action-feedback" role="alert">{governanceTaskError}</div>}
  </section>:null;
- return <>{governanceTasksPanel}{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}>
+ return <><DocumentAuthorizationProgressTracker requests={ownerAuthorizationRequests} loading={ownerAuthorizationBusy} error={ownerAuthorizationError} onRefresh={refreshOwnerAuthorizationRequests}/>{governanceTasksPanel}{registerPanel}{canIssueDocuments&&<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">IRPA CONTROLLED DOCUMENT FORMS</span>
   <h3 style={{margin:"5px 0"}}>Issue an IRPA Document</h3>
   <p className="panel-description">Create a type-specific institutional record with a transactional sequence and public verification token.</p>
