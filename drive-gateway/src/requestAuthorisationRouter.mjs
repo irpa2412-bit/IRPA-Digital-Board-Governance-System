@@ -68,9 +68,13 @@ async function candidatesFor(actor, env, deps) {
     env,
     context: {}
   });
-  return Array.isArray(candidates) ? candidates.filter(item =>
-    clean(item?.uid) && clean(item.uid) !== actor.uid && !isBoardSecretary(item.appointmentTitle || item.authorityRole)
-  ) : [];
+  return Array.isArray(candidates) ? candidates.filter(item => {
+    if (!clean(item?.uid) || clean(item.uid) === actor.uid || isBoardSecretary(item.appointmentTitle || item.authorityRole)) return false;
+    // Tier 1/2 requests are authorised by the ED office: the current ED or an
+    // active, scoped ED delegate. ED-originated requests use the DIO/next
+    // eligible director succession route instead.
+    return isEd(actor.authorityRole) || isEd(item.authorityRole) || item.delegated === true;
+  }) : [];
 }
 
 async function appendAudit(store, record, event) {
