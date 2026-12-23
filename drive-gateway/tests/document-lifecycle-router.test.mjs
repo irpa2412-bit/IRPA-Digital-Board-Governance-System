@@ -894,11 +894,11 @@ test("approved request document issuance writes requester-owned record to the Fi
   const records=new Map();
   const index=new Set();
   records.set("documentGovernanceRequests/request-emulator-1",{
-    id:"request-emulator-1",type:"DELIVERY_NOTE",requesterUid:"emp-1",
+    id:"request-emulator-1",type:"PAYMENT_VOUCHER",requesterUid:"emp-1",
     requesterRole:"Finance Officer",
     details:{
-      date:"2026-12-23",deliveryNoteNumber:"DN-EMU-1",purchaseOrderReference:"PO-EMU-1",
-      supplier:"Emulator supplier",items:"Water troughs",deliveredBy:"Supplier",
+      date:"2026-12-23",deliveryNoteNumber:"PV-EMU-1",purchaseOrderReference:"GRN-EMU-1",
+      supplier:"Supplier A",items:"Approved supplies",deliveredBy:"Supplier",
       receivedBy:"Store officer",condition:"Good",inspection:"Accepted"
     },
     status:"APPROVED",approvalStatus:"APPROVED",assigneeUid:"ed-1",
@@ -947,13 +947,13 @@ test("approved request document issuance writes requester-owned record to the Fi
   };
   const router=createDocumentLifecycleRouter(deps);
   const fields={
-    date:"2026-12-23",deliveryNoteNumber:"DN-EMU-1",purchaseOrderReference:"PO-EMU-1",
-    supplier:"Emulator supplier",items:"Water troughs",deliveredBy:"Supplier",
+    date:"2026-12-23",deliveryNoteNumber:"PV-EMU-1",purchaseOrderReference:"GRN-EMU-1",
+    supplier:"Supplier A",items:"Approved supplies",deliveredBy:"Supplier",
     receivedBy:"Store officer",condition:"Good",inspection:"Accepted"
   };
   try{
     const response=await router(req("/api/document-lifecycle/issue",{
-      documentType:"DELIVERY_NOTE",requestId:"request-emulator-1",fields
+      documentType:"PAYMENT_VOUCHER",requestId:"request-emulator-1",fields
     }),{...env,ESIGN_DO:esignBinding});
     assert.equal(response.status,201,JSON.stringify(await response.clone().json()));
     assert.equal(state.issueInput.ownerUid,"emp-1");
@@ -962,7 +962,7 @@ test("approved request document issuance writes requester-owned record to the Fi
     assert.equal(storedResponse.status,200);
     const stored=await storedResponse.json();
     assert.equal(stored.fields.ownerUid.stringValue,"emp-1");
-    assert.equal(stored.fields.documentType.stringValue,"DELIVERY_NOTE");
+    assert.equal(stored.fields.documentType.stringValue,"PAYMENT_VOUCHER");
     assert.equal(stored.fields.authorisationRequestId.stringValue,"request-emulator-1");
   }finally{
     await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{method:"DELETE"});
