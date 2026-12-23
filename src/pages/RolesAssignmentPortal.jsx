@@ -36,7 +36,7 @@ export default function RolesAssignmentPortal({selectedAuthority,isAdmin=false,u
    setReleases(releaseSnap.docs.map(d=>({id:d.id,...d.data()})));
    setAssignments(assignmentSnap.docs.map(d=>({id:d.id,...d.data()})));
    if(identitySnaps){
-    const rows=[...identitySnaps[0].docs.map(d=>({id:d.id,sourceCollection:"employees",sourceKind:"Employee",...d.data()})),...identitySnaps[1].docs.map(d=>({id:d.id,sourceCollection:"members",sourceKind:"Member",...d.data()}))]
+    const rows=[...identitySnaps[1].docs.map(d=>({id:d.id,sourceCollection:"members",sourceKind:"Member",...d.data()})),...identitySnaps[0].docs.map(d=>({id:d.id,sourceCollection:"employees",sourceKind:"Employee",...d.data()}))]
      .filter(row=>activeRecord(row)&&clean(row.uid||row.firebaseAuthUid||row.authUid||row.id)&&!(row.boardMember===true||row.boardPosition||String(row.role||"").toLowerCase().includes("board")));
     const unique=new Map();
     for(const row of rows){const personUid=clean(row.uid||row.firebaseAuthUid||row.authUid||row.id);if(!unique.has(personUid))unique.set(personUid,{...row,uid:personUid})}
@@ -70,7 +70,7 @@ export default function RolesAssignmentPortal({selectedAuthority,isAdmin=false,u
  async function assignRole(release){
   if(!isAdmin||!uid)return;
   const personUid=clean(selectedPerson[release.roleId]),person=identities.find(row=>row.uid===personUid);
-  if(!person){setError("Select an active employee or Secretariat delegate.");return}
+  if(!person||person.uid===uid){setError("Select a different active employee or Secretariat delegate.");return}
   if(!effectiveFrom||(reviewBy&&reviewBy<effectiveFrom)){setError("Review/expiry date must be on or after the effective date.");return}
   if(assignmentFor(release.roleId,personUid)){setError("This person already has an active assignment for this role.");return}
   setBusy(true);setError("");setMessage("");
@@ -85,7 +85,7 @@ export default function RolesAssignmentPortal({selectedAuthority,isAdmin=false,u
     const current=Array.isArray(profile.assignedRoleEntries)?profile.assignedRoleEntries:[];
     if(current.some(entry=>entry.roleId===release.roleId&&activeOn(entry)))throw new Error("The employee register already contains an active assignment for this role.");
     const assignment={id:assignmentRef.id,roleId:source.roleId,roleTitle:source.roleTitle,roleSnapshot:source.roleSnapshot,sourceReleaseId:releaseRef.id,sourceReleaseVersion:source.version,assignedToUid:personUid,assignedToName:displayName(profile),assignedToEmail:clean(profile.email),subjectRecordId:person.id,sourceCollection:person.sourceCollection,assignmentType:"SECRETARIAT_ADMINISTRATIVE_ROLE",status:"ACTIVE",assignedByUid:uid,assignedByCapacity:"Administrator",effectiveFrom,reviewBy:reviewBy||"",createdAt:serverTimestamp(),updatedAt:serverTimestamp(),permissionsActivated:false,grantedClaims:[],recordOrigin:"ACTUAL"};
-    const projection={assignmentId:assignmentRef.id,roleId:source.roleId,roleTitle:source.roleTitle,roleSnapshot:source.roleSnapshot,assignmentType:assignment.assignmentType,status:"ACTIVE",effectiveFrom,reviewBy:reviewBy||"",assignedByUid:uid,permissionsActivated:false};
+    const projection={assignmentId:assignmentRef.id,roleId:source.roleId,roleTitle:source.roleTitle,roleSnapshot:source.roleSnapshot,assignmentType:assignment.assignmentType,status:"ACTIVE",effectiveFrom,reviewBy:reviewBy||"",assignedByUid:uid,sourceCollection:person.sourceCollection,sourceRecordId:person.id,permissionsActivated:false};
     tx.set(assignmentRef,assignment);
     tx.update(personRef,{assignedRoleEntries:[...current,projection],updatedAt:serverTimestamp(),roleAssignmentsUpdatedByUid:uid});
    });
