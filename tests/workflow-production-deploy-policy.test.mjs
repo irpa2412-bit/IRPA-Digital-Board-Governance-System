@@ -200,3 +200,17 @@ test("Gateway rollback only reports success after the captured 100% Worker versi
   assert.match(rollback, /did not reach a verified 100% deployment/);
   assert.doesNotMatch(rollback, /workers\/triggered_by/);
 });
+
+test("production Gateway health gates require an explicit production environment", () => {
+  const noSecretSync = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
+  const productionGateway = readWorkflow(".github/workflows/cloudflare-production-gateway.yml");
+
+  assert.match(noSecretSync, /h\\.environment !== "production"/);
+  assert.match(noSecretSync, /health\\.environment !== "production"/);
+  assert.match(noSecretSync, /h\\.environment === "production"/);
+  assert.doesNotMatch(noSecretSync, /\\b(?:h|health)\\.environment\\s*(?:===|!==)\\s*"staging"/);
+
+  assert.match(productionGateway, /health\\.environment === "production"/);
+  assert.match(productionGateway, /h\\.environment!=="production"/);
+  assert.doesNotMatch(productionGateway, /\\b(?:h|health)\\.environment\\s*(?:===|!==)\\s*"staging"/);
+});
