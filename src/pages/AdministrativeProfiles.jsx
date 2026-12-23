@@ -240,6 +240,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
        registrationNumber:clean(type==="EMPLOYEE"?record.employeeNumber:record.memberNumber),
        titleOccupation:clean(record.occupation||record.profession||record.title),
        institutionalDesignation:clean(type==="EMPLOYEE"?record.role:(record.boardPosition||record.role)),
+       assignedRoleEntries:Array.isArray(record.assignedRoleEntries)?record.assignedRoleEntries:[],
        department:clean(record.department),unit:clean(record.unit),appointmentDate:clean(record.appointmentDate||record.startDate),
        tenureStart:clean(record.termStart||record.startDate),tenureEnd:clean(record.termEnd),
        status:clean(record.status||record.employmentStatus||"Active"),nationality:clean(record.nationality),
@@ -254,7 +255,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
      if(storedUid&&storedUid!==subjectUid&&storedUid!==clean(record.id))throw new Error("This administrative profile is linked to a different registered UID. Automatic correction is blocked pending identity-conflict review.");
      if(storedUid!==subjectUid)await runArchiveStage("REGISTERED_UID_RECONCILIATION",()=>setDoc(refDoc,{subjectUid,uid:subjectUid,uidReconciledAt:serverTimestamp(),uidReconciliationSource:type==="BOARD_MEMBER"?"members":"employees"},{merge:true}));
      const latest=await runArchiveStage("PROFILE_READ_AFTER_RECONCILIATION",()=>getDoc(refDoc));
-     const value={id,...latest.data()};
+     const value={id,...latest.data(),assignedRoleEntries:Array.isArray(record.assignedRoleEntries)?record.assignedRoleEntries:[]};
      setSelectedProfile(value);
      setForm({...blank,...Object.fromEntries(Object.keys(blank).map(k=>[k,value[k]??base[k]??blank[k]]))});
      const ds=await runArchiveStage("ARCHIVE_INBOX_READ",()=>getDocs(query(collection(db,"administrativeProfileDocuments"),where("profileId","==",id))));
@@ -375,6 +376,7 @@ export default function AdministrativeProfiles({profile,employee,admin=false,sel
    </div>
    {selectedProfile&&<div className="auth-message" style={{marginTop:12}}><strong>{selectedProfile.recordType==="BOARD_MEMBER"?"BOARD MEMBER ARCHIVE":"EMPLOYEE HR ARCHIVE"}</strong><span style={{display:"block"}}>Registered Firebase UID: <strong>{selectedProfile.subjectUid||"UID NOT VERIFIED"}</strong></span><span style={{display:"block"}}>Records custodian: {selectedProfile.custodian}. Archive status: {selectedProfile.archiveStatus||"Not yet provisioned"}.</span></div>}
   </div>
+  {selectedProfile&&<section className="panel" aria-labelledby="profile-role-assignments-heading"><h2 id="profile-role-assignments-heading">Secretariat role assignments</h2><p className="panel-description">Current administrative assignments linked to this registered identity. This register is sourced from Roles Assignment Portal.</p>{(selectedProfile.assignedRoleEntries||[]).filter(entry=>entry.status==="ACTIVE"&&String(entry.effectiveFrom||"")<=new Date().toISOString().slice(0,10)&&(!String(entry.reviewBy||"")||String(entry.reviewBy)>=new Date().toISOString().slice(0,10))).length===0?<p>No current Secretariat role assignments.</p>:<div className="table-responsive"><table><thead><tr><th>Role</th><th>Effective from</th><th>Review / expiry</th><th>Assignment record</th></tr></thead><tbody>{(selectedProfile.assignedRoleEntries||[]).filter(entry=>entry.status==="ACTIVE"&&String(entry.effectiveFrom||"")<=new Date().toISOString().slice(0,10)&&(!String(entry.reviewBy||"")||String(entry.reviewBy)>=new Date().toISOString().slice(0,10))).map(entry=><tr key={entry.assignmentId}><td>{entry.roleTitle}</td><td>{entry.effectiveFrom||"—"}</td><td>{entry.reviewBy||"No expiry set"}</td><td>{entry.assignmentId}</td></tr>)}</tbody></table></div>}</section>}
   {selectedProfile&&<><div className="panel"><h2>Administrative particulars</h2><p className="panel-description">These fields belong to the administrative record layer only.</p>
    <form onSubmit={saveProfile}><div className="form-grid">
     {[[ "particulars","Particulars / Full legal name"],["physicalAddress","Physical address"],["postalAddress","Postal address"],["emailAddress","Contact email address"],["phone","Telephone / mobile"],["registrationNumber",selectedProfile.recordType==="EMPLOYEE"?"Employment number":"Board registration number"],["titleOccupation","Title / occupation"],["institutionalDesignation","Institutional designation / Board position"],["department","Department"],["unit","Unit"],["appointmentDate","Appointment date"],["tenureStart","Employment / tenure start"],["tenureEnd","Employment / tenure end"],["nationality","Nationality"]].map(([key,label])=><div className="form-field" key={key}><label>{label}</label><input value={form[key]||""} onChange={e=>setForm(old=>({...old,[key]:e.target.value}))}/></div>)}
