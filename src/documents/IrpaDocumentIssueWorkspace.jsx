@@ -471,7 +471,10 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
     approvedRequestId=governanceRequest.id;
    }
    const result=await issueIrpaDocument(type,fields,canaryDocumentId,approvedRequestId);
-   if(result.authorisation)setGovernanceRequest(old=>old?{...old,status:"ISSUED"}:old);
+   if(result.authorisation){
+    setGovernanceRequest(old=>old?{...old,status:"ISSUED"}:old);
+    await refreshOwnerAuthorizationRequests();
+   }
    const authorisationFields=result.authorisation?{authorisationStatus:result.authorisation.status,authorisationRequestId:result.authorisation.requestId,authorisingOfficerUid:result.authorisation.authorisingOfficerUid,authorisingOfficerName:result.authorisation.authorisingOfficerName,authorisingOfficerRole:result.authorisation.authorisingOfficerRole,authorisedAt:result.authorisation.authorisedAt}:{};
    const pending={result,spec,fields:{...fields,...authorisationFields},externalDelivery:canRequestExternalSignature&&deliveryMode==="external"?{assigneeName:externalAssigneeName.trim(),assigneeEmail:externalAssigneeEmail.trim(),note:externalDeliveryNote,closingDate:externalClosingDate}:null};
    setPendingIssue(pending);
