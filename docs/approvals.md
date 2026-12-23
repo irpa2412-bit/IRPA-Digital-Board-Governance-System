@@ -117,3 +117,5 @@ draft/renew-communication-and-media-portal-20261208
 
 - 2026-12-21: Renewal branch refreshed against main after PR #1478 retired-staging assertion repairs merged. No portal isolation guard, workflow protection, or deployment control was changed.
 - 2026-12-21T18:51:40.734Z — Members and Employees Portal — RENEW Members and Employees Portal I am authorizing the extension of 72 more hours for PR #1494 — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1494#issuecomment-7922984559 — expires 2026-12-24T18:51:40.734Z
+
+- 2026-12-23T15:33:13.731Z — GIS Mapping — RENEW GIS Mapping 72-hour renewal for PR #1571 validation of the shared application-shell integration; preserve the existing GIS-only shared-path scope, dedicated lock tests, baseline evidence requirements and prohibited-change boundaries. No GIS-specific runtime source, map data, GIS permissions, collections, Worker routes or GIS data changes are included. — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1571#issuecomment-7998426883 — expires 2026-12-26T15:33:13.731Z
