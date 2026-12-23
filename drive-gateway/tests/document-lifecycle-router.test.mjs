@@ -883,3 +883,88 @@ test("matching approved request supplies issue authority and preserves owner-bou
   assert.equal(stored.status,"ISSUED");
   assert.equal(stored.issuedDocumentId,"IRPA-TEST000000000000000000");
 });
+
+
+test("approved request document issuance writes requester-owned record to the Firestore emulator", {
+  skip: !process.env.FIRESTORE_EMULATOR_HOST
+}, async () => {
+  const host=process.env.FIRESTORE_EMULATOR_HOST;
+  const project=process.env.GCLOUD_PROJECT||"demo-irpa-requests";
+  const documentId="request-destination-"+crypto.randomUUID();
+  const records=new Map();
+  const index=new Set();
+  records.set("documentGovernanceRequests/request-emulator-1",{
+    id:"request-emulator-1",type:"DELIVERY_NOTE",requesterUid:"emp-1",
+    requesterRole:"Finance Officer",
+    details:{
+      date:"2026-12-23",deliveryNoteNumber:"DN-EMU-1",purchaseOrderReference:"PO-EMU-1",
+      supplier:"Emulator supplier",items:"Water troughs",deliveredBy:"Supplier",
+      receivedBy:"Store officer",condition:"Good",inspection:"Accepted"
+    },
+    status:"APPROVED",approvalStatus:"APPROVED",assigneeUid:"ed-1",
+    assigneeName:"Executive Director",assigneeRole:"Executive Director",
+    decidedAt:"2026-12-23T08:00:00.000Z",_v:1,audit:[]
+  });
+  const esignBinding={
+    idFromName:name=>name,
+    get:name=>({fetch:async(_url,init)=>{
+      const body=JSON.parse(init.body||"{}");
+      const key=body.key;let result={ok:true};let status=200;
+      if(key==="__index__"){
+        if(body.op==="add")index.add(body.recordKey);
+        else if(body.op==="remove")index.delete(body.recordKey);
+        else if(body.op==="list")result={keys:[...index]};
+      }else if(body.op==="get")result={value:records.get(key)||null};
+      else if(body.op==="create"){
+        if(records.has(key)){status=409;result={error:"exists"};}
+        else{records.set(key,{...body.value,_v:1});index.add(key);}
+      }else if(body.op==="update"){
+        const current=records.get(key);
+        if(!current||(body.ifVersion&&current._v!==body.ifVersion)){status=409;result={error:"version conflict"};}
+        else records.set(key,{...current,...body.patch,_v:current._v+1});
+      }
+      return new Response(JSON.stringify(result),{status,headers:{"content-type":"application/json"}});
+    }})
+  };
+  const state={docs:{},writes:[],deletedFiles:[]};
+  const deps=makeDeps(state);
+  deps.issueIrpaDocument=async(_env,input)=>{
+    const fields={};
+    for(const [key,value] of Object.entries(input.fields||{})){
+      if(value===null||value===undefined)continue;
+      fields[key]=typeof value==="number"?{doubleValue:value}:typeof value==="boolean"?{booleanValue:value}:{stringValue:String(value)};
+    }
+    const response=await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{
+      method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({fields})
+    });
+    assert.ok(response.ok,"Firestore emulator document create failed: "+response.status+" "+await response.text());
+    state.issueInput=input;
+    return {
+      documentId,reference:"IRPA-DN-2026-EMU-001",sequence:1,sequenceYear:2026,
+      status:"WORKING",issuanceStatus:"PENDING_PDF",registrationNumber:"IRPA-REG",
+      verificationToken:"b".repeat(40),issuedAt:"2026-12-23T08:30:00.000Z"
+    };
+  };
+  const router=createDocumentLifecycleRouter(deps);
+  const fields={
+    date:"2026-12-23",deliveryNoteNumber:"DN-EMU-1",purchaseOrderReference:"PO-EMU-1",
+    supplier:"Emulator supplier",items:"Water troughs",deliveredBy:"Supplier",
+    receivedBy:"Store officer",condition:"Good",inspection:"Accepted"
+  };
+  try{
+    const response=await router(req("/api/document-lifecycle/issue",{
+      documentType:"DELIVERY_NOTE",requestId:"request-emulator-1",fields
+    }),{...env,ESIGN_DO:esignBinding});
+    assert.equal(response.status,201,JSON.stringify(await response.clone().json()));
+    assert.equal(state.issueInput.ownerUid,"emp-1");
+    assert.equal(state.issueInput.fields.authorisationRequestId,"request-emulator-1");
+    const storedResponse=await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId);
+    assert.equal(storedResponse.status,200);
+    const stored=await storedResponse.json();
+    assert.equal(stored.fields.ownerUid.stringValue,"emp-1");
+    assert.equal(stored.fields.documentType.stringValue,"DELIVERY_NOTE");
+    assert.equal(stored.fields.authorisationRequestId.stringValue,"request-emulator-1");
+  }finally{
+    await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{method:"DELETE"});
+  }
+});
