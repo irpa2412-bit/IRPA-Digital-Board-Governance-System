@@ -935,7 +935,7 @@ test("approved request document issuance writes requester-owned record to the Fi
       fields[key]=typeof value==="number"?{doubleValue:value}:typeof value==="boolean"?{booleanValue:value}:{stringValue:String(value)};
     }
     const response=await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{
-      method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({fields})
+      method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({fields})
     });
     assert.ok(response.ok,"Firestore emulator document create failed: "+response.status+" "+await response.text());
     state.issueInput=input;
