@@ -213,7 +213,7 @@ test("request destination closes only after verifying the issued document belong
     verifyAuthority: async () => ({ verified: true }),
     getIssuedDocument: async () => ({
       ownerUid: "requester-1", documentType: "DELIVERY_NOTE",
-      reference: "IRPA-DN-2026-000001", issuanceStatus: "ISSUED", status: "WORKING"
+      reference: "IRPA-DN-2026-000001", issuanceStatus: "ISSUED", status: "WORKING", fileId: "drive-file-1", archiveFolderId: "archive-folder-1", pdfAttachedAt: "2026-12-23T09:00:00.000Z"
     }),
     sendNotification: async () => true,
     clock: () => Date.parse("2026-12-23T09:00:00.000Z")
