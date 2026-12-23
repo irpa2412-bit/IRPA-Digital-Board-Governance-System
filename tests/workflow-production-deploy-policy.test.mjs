@@ -184,3 +184,19 @@ test("Gateway production deployment reports its active Worker version after exac
   assert.match(source, /h\.commit\s*!==\s*process\.env\.GIT_SHA/);
   assert.match(source, /workerVersionId:active\[0\]\.version_id/);
 });
+
+test("Gateway rollback only reports success after the captured 100% Worker version is restored", () => {
+  const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
+  assert.match(source, /const activeVersions = \(deployment\?\.versions \|\| \[\]\)\.filter\(/);
+  assert.match(source, /activeVersions\.length !== 1/);
+  assert.match(source, /Number\(version\?\.percentage\) === 100/);
+  const rollbackStart = source.indexOf("      - name: Roll back by promoting the captured Worker version");
+  const rollbackEnd = source.indexOf("      - name: Failure summary", rollbackStart);
+  const rollback = source.slice(rollbackStart, rollbackEnd);
+  assert.ok(rollbackStart >= 0 && rollbackEnd > rollbackStart);
+  assert.match(rollback, /restored=false/);
+  assert.match(rollback, /if \[\[ "\$restored" != "true" \]\]/);
+  assert.match(rollback, /active\.length===1&&active\[0\]\.version_id===process\.env\.PREVIOUS_VERSION/);
+  assert.match(rollback, /did not reach a verified 100% deployment/);
+  assert.doesNotMatch(rollback, /workers\/triggered_by/);
+});
