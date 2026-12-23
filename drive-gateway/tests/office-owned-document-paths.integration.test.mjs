@@ -8,19 +8,19 @@ const signaturePlatform = readFileSync(new URL("../../src/firebase/signaturePlat
 const signatureStorage = readFileSync(new URL("../../src/firebase/signatureStorage.js", import.meta.url), "utf8");
 
 const fixture = Object.freeze({
-  actorUid: "fixture-authenticated-actor-0001",
-  administratorUid: "fixture-primary-administrator-0001",
+  actorUid: crypto.randomUUID(),
+  administratorUid: crypto.randomUUID(),
   appointment: Object.freeze({
     authoritySourceCollection: "employees",
-    authoritySourceRecordId: "fixture-ed-appointment-0001",
+    authoritySourceRecordId: crypto.randomUUID(),
     authorityRole: "Executive Director",
     authorityDisplayName: "Executive Director Office",
     authorityAppointmentTitle: "Executive Director",
     verified: true,
     current: true
   }),
-  officeProfileId: "office_profile_fixture_00000001",
-  officeProfileFolderId: "drive_office_fixture_00000001"
+  officeProfileId: crypto.randomUUID(),
+  officeProfileFolderId: crypto.randomUUID()
 });
 
 function officeAttribution(actorUid = fixture.actorUid) {
