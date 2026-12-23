@@ -38,3 +38,4 @@
 - D23–D25 are owner-directed V4.1 additions and do not supersede existing domain approval workflows or the one-approval-record invariant.
 - D1 governs the precedence of later owner instructions over adopted reviewer advice.
 - D1–D22 reproduce the owner-supplied wording dated 20 December 2026. D5a is v1.1 and explicitly supersedes D5; all other rows retain their supplied version and date. D23–D25 are v1.0 additions. The deciding office is recorded as Owner (D1) for each owner-supplied decision; no operational office was inferred as the decision maker.
+| D63 | 23 Dec 2026 | v1.0 | — | Owner (D63) | Production Firestore rules last published 20 Dec 2026 at 16:48 EAT; source comparison with main pending. Rollback is the immediately previous ruleset in Firebase Console history, not `2e97b587`. Do not edit, approve, publish or roll back rules. Operational actual-data access remains closed until final tests are complete and the owner separately decides to open it. |
