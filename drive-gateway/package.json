@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "deploy": "wrangler deploy",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:request-authorisation-firestore-emulator": "node --test --test-name-pattern=\"approved request document issuance writes requester-owned record to the Firestore emulator\" tests/document-lifecycle-router.test.mjs"
   },
   "devDependencies": {
     "wrangler": "^4.0.0",

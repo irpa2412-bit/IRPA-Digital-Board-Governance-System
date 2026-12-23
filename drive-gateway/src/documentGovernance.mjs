@@ -37,9 +37,67 @@ function event(record,actorUid,action,details,clock){
 function assertActor(actor){
   if(!uid(actor?.uid)||forbiddenRole(actor?.authorityRole||actor?.role))throw Object.assign(new Error("Board Secretary has read-only board-report access."),{status:403,code:"DOCUMENT_GOVERNANCE_FORBIDDEN"});
 }
+export function documentRequestProgress(record={}){
+  const status=String(record.status||"REQUESTED").toUpperCase();
+  const archiveStatus=String(record.archiveStatus||"").toUpperCase();
+  const lifecycleStage=String(record.documentLifecycleStage||"WORKING").toUpperCase();
+  const ownerUid=uid(record.ownerUid||record.requesterUid);
+  let progressStage="REQUEST_SUBMITTED",progressLabel="Request dispatched",pendingWithUid="",pendingWithLabel="Awaiting assignment to an authorised officer",pendingWithRole="";
+  if(status==="ASSIGNED"){
+    progressStage="AWAITING_AUTHORISATION";
+    pendingWithUid=uid(record.assigneeUid);
+    pendingWithRole=String(record.assigneeRole||"");
+    pendingWithLabel=[String(record.assigneeName||"").trim(),pendingWithRole].filter(Boolean).join(" — ")||"Assigned authorising officer";
+    progressLabel="Awaiting authorisation";
+  }else if(status==="APPROVED"){
+    progressStage="AWAITING_DOCUMENT_ISSUE";
+    pendingWithUid=ownerUid;
+    pendingWithLabel="Document owner — issue the authorised document";
+    progressLabel="Approved — awaiting document issue";
+  }else if(status==="ISSUED"&&archiveStatus!=="PDF_ARCHIVED"&&archiveStatus!=="FINAL_ARCHIVED"){
+    progressStage="PDF_ARCHIVE_PENDING";
+    pendingWithUid=ownerUid;
+    pendingWithLabel="Document owner — complete the issued PDF archive step";
+    progressLabel="Document issued — PDF archive pending";
+  }else if(status==="ISSUED"&&archiveStatus==="PDF_ARCHIVED"&&lifecycleStage==="WORKING"){
+    progressStage="READY_FOR_SIGNATURE";
+    pendingWithUid=ownerUid;
+    pendingWithLabel="Document owner — send the archived document to signature";
+    progressLabel="Issued PDF archived — ready for signature";
+  }else if(status==="ISSUED"&&archiveStatus==="PDF_ARCHIVED"&&lifecycleStage==="PENDING_SIGNATURE"){
+    progressStage="AWAITING_SIGNATURES";
+    pendingWithLabel=String(record.pendingSignerLabel||"Assigned signer(s) — signature pending");
+    pendingWithUid=uid(record.pendingSignerUid);
+    progressLabel="Awaiting assigned signer(s)";
+  }else if(status==="ISSUED"&&archiveStatus==="PDF_ARCHIVED"&&lifecycleStage==="SIGNED"){
+    progressStage="POST_SIGNATURE_PENDING";
+    pendingWithUid=ownerUid;
+    pendingWithLabel="Document owner — move the signed document to post-signature work";
+    progressLabel="Signature completed — awaiting post-signature work";
+  }else if(status==="ISSUED"&&archiveStatus==="PDF_ARCHIVED"&&lifecycleStage==="POST_SIGNATURE"){
+    progressStage="FINAL_ARCHIVE_PENDING";
+    pendingWithUid=ownerUid;
+    pendingWithLabel="Document owner — move the completed document to 05-Final Archive";
+    progressLabel="Post-signature work complete — awaiting final archive";
+  }else if(status==="COMPLETED"||archiveStatus==="FINAL_ARCHIVED"){
+    progressStage="FINAL_ARCHIVED";
+    pendingWithLabel="No pending action";
+    progressLabel="Completed — filed in 05-Final Archive";
+  }else if(status==="REJECTED"){
+    progressStage="REJECTED";
+    pendingWithLabel="No pending action";
+    progressLabel="Rejected";
+  }else{
+    progressStage="REQUEST_SUBMITTED";
+    pendingWithLabel=record.authorisingOffice?String(record.authorisingOffice):"Awaiting authorised officer assignment";
+    progressLabel="Request dispatched";
+  }
+  return {ownerUid,progressStage,progressLabel,pendingWithUid,pendingWithRole,pendingWithLabel,lastActivityAt:record.updatedAt||record.createdAt||null};
+}
 function append(record,actor,action,details,clock){
   const item=event(record,actor.uid,action,details,clock);
-  return {...record,audit:[...(record.audit||[]),item],updatedAt:item.createdAt};
+  const next={...record,audit:[...(record.audit||[]),item],updatedAt:item.createdAt,lastActivityAt:item.createdAt};
+  return {...next,...documentRequestProgress(next)};
 }
 export function documentGovernanceRequiredForIssue(env,type,initiatorAuthority={}){
   const tier=documentGovernanceTier(type);
@@ -53,8 +111,8 @@ export function employeeCanRequest(profile,type){
 export function createDocumentRequest({id,type,requester,profile,details={},clock=Date.now}){
   assertActor(requester);
   if(!id||!IRPA_DOCUMENT_GOVERNANCE_TIER_BY_TYPE[type]||IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(type)||!employeeCanRequest(profile,type))throw Object.assign(new Error("This employee is not authorised to request this document type."),{status:403,code:"DOCUMENT_REQUEST_FORBIDDEN"});
-  const createdAt=stamp(clock),record={id,type,tier:documentGovernanceTier(type),requesterUid:uid(requester.uid),requesterRole:requester.authorityRole||requester.role||"",details:structuredClone(details),status:"REQUESTED",assignments:[],audit:[],createdAt,updatedAt:createdAt};
-  return append(record,requester,"REQUESTED",{type,tier:record.tier},clock);
+  const createdAt=stamp(clock),record={id,type,tier:documentGovernanceTier(type),requesterUid:uid(requester.uid),ownerUid:uid(requester.uid),requesterRole:requester.authorityRole||requester.role||"",details:structuredClone(details),status:"REQUESTED",archiveStatus:"NOT_ARCHIVED",assignments:[],audit:[],createdAt,updatedAt:createdAt,lastActivityAt:createdAt};
+  return append(record,requester,"REQUESTED",{type,tier:record.tier,ownerUid:record.ownerUid},clock);
 }
 export function selectDocumentAuthoriser({requester,candidates=[]}){
   assertActor(requester);
@@ -127,5 +185,47 @@ export function assertDocumentIssueAllowed(type,request){
 }
 export function markDocumentRequestIssued(record,{actor,documentId,reference,clock=Date.now}){
   assertActor(actor);if(record.status!=="APPROVED")throw new Error("Only an approved request can be issued.");
-  return append({...record,status:"ISSUED",documentId,reference,issuedAt:stamp(clock)},actor,"ISSUED",{documentId,reference},clock);
+  const ownerUid=uid(record.ownerUid||record.requesterUid);
+  return append({...record,ownerUid,status:"ISSUED",archiveStatus:"PENDING_PDF_ARCHIVE",documentId,reference,issuedAt:stamp(clock)},actor,"ISSUED",{documentId,reference,archiveStatus:"PENDING_PDF_ARCHIVE"},clock);
 }
+export function markDocumentRequestPdfArchived(record,{actor,document,clock=Date.now}={}){
+  assertActor(actor);
+  if(record?.archiveStatus==="PDF_ARCHIVED"||record?.archiveStatus==="FINAL_ARCHIVED")return record;
+  const ownerUid=uid(record?.ownerUid||record?.requesterUid);
+  if(!record||record.status!=="ISSUED"||!ownerUid||ownerUid!==uid(document?.ownerUid)||ownerUid!==uid(record.documentOwnerUid||document?.ownerUid))
+    throw Object.assign(new Error("The issued document must belong to this authorization request's owner profile."),{status:403,code:"DOCUMENT_REQUEST_OWNER_MISMATCH"});
+  if(uid(record.documentId)!==uid(document?.documentId)||document?.issuanceStatus!=="ISSUED"||!uid(document?.fileId)||!uid(document?.archiveFolderId)||!uid(document?.archivePath)||!uid(document?.sha256))
+    throw Object.assign(new Error("A registered, integrity-checked issued PDF in its dedicated document archive is required."),{status:409,code:"DOCUMENT_REQUEST_ARCHIVE_NOT_VERIFIED"});
+  const next={...record,ownerUid,archiveStatus:"PDF_ARCHIVED",documentLifecycleStage:uid(document.status)||"WORKING",archiveFileId:uid(document.fileId),archiveFileName:uid(document.fileName),archiveFolderId:uid(document.archiveFolderId),archivePath:uid(document.archivePath),archiveFileWebViewLink:uid(document.archiveFileWebViewLink||document.webViewLink)||null,archiveSha256:uid(document.sha256),pdfArchivedAt:document.pdfAttachedAt||stamp(clock)};
+  return append(next,actor,"PDF_ARCHIVED",{documentId:document.documentId,reference:document.reference,archiveFolderId:next.archiveFolderId,archivePath:next.archivePath,fileId:next.archiveFileId,sha256:next.archiveSha256},clock);
+}
+export function markDocumentRequestLifecycleProgress(record,{actor,document,clock=Date.now}={}){
+  assertActor(actor);
+  const ownerUid=uid(record?.ownerUid||record?.requesterUid);
+  if(!record||record.status!=="ISSUED"||record.archiveStatus!=="PDF_ARCHIVED"||!ownerUid||ownerUid!==uid(document?.ownerUid)||uid(record.documentId)!==uid(document?.documentId))
+    throw Object.assign(new Error("Only the owner-linked issued document already stored in its dedicated archive can advance its lifecycle tracker."),{status:409,code:"DOCUMENT_REQUEST_ARCHIVE_NOT_VERIFIED"});
+  const stage=uid(document.status).toUpperCase();
+  if(!["PENDING_SIGNATURE","SIGNED","POST_SIGNATURE"].includes(stage))
+    throw Object.assign(new Error("The document lifecycle stage is not a trackable post-issue stage."),{status:409,code:"DOCUMENT_LIFECYCLE_STAGE_INVALID"});
+  if(uid(record.documentLifecycleStage).toUpperCase()===stage)return record;
+  const pendingSignerUid=uid(document.pendingSignerUid||document.currentSignerUid);
+  const pendingSignerLabel=uid(document.pendingSignerLabel||document.currentSignerName||document.currentSignerEmail||"Assigned signer(s) — signature pending");
+  const next={...record,documentLifecycleStage:stage,pendingSignerUid,pendingSignerLabel,signatureEnvelopeId:uid(document.signatureEnvelopeId)||record.signatureEnvelopeId||null,lifecycleArchiveFolderId:uid(document.archiveFolderId)||record.lifecycleArchiveFolderId||null,lifecycleArchivePath:uid(document.archivePath)||record.lifecycleArchivePath||null,lifecycleArchiveFileId:uid(document.signedArchiveFileId||document.fileId)||record.lifecycleArchiveFileId||null,lifecycleStageUpdatedAt:stamp(clock)};
+  return append(next,actor,"DOCUMENT_STAGE_UPDATED",{documentId:document.documentId,stage,signatureEnvelopeId:next.signatureEnvelopeId,pendingSignerUid:next.pendingSignerUid||null,pendingSignerLabel:next.pendingSignerLabel},clock);
+}
+export function markDocumentRequestFinalArchived(record,{actor,document,clock=Date.now}={}){
+  assertActor(actor);
+  const ownerUid=uid(record?.ownerUid||record?.requesterUid);
+  if(!record||!ownerUid||ownerUid!==uid(document?.ownerUid)||uid(record.documentId)!==uid(document?.documentId))
+    throw Object.assign(new Error("The final archive must remain linked to the original document owner's request."),{status:403,code:"DOCUMENT_REQUEST_OWNER_MISMATCH"});
+  if(document?.status!=="FINAL_ARCHIVE"||document?.finalArchiveStatus!=="ARCHIVED"||!uid(document?.finalArchiveFileId)||!uid(document?.archiveFolderId)||!uid(document?.archivePath))
+    throw Object.assign(new Error("The document has not reached the verified 05-Final Archive stage."),{status:409,code:"DOCUMENT_FINAL_ARCHIVE_NOT_VERIFIED"});
+  if(record.status==="COMPLETED"&&record.archiveStatus==="FINAL_ARCHIVED")return record;
+  if(record.status!=="ISSUED"||record.archiveStatus!=="PDF_ARCHIVED")
+    throw Object.assign(new Error("The request must first have its issued PDF recorded before final archive completion."),{status:409,code:"DOCUMENT_REQUEST_PDF_ARCHIVE_REQUIRED"});
+  const completedAt=document.finalArchivedAt||stamp(clock);
+  const finalArchiveFileId=uid(document.finalArchiveFileId);
+  const next={...record,ownerUid,status:"COMPLETED",archiveStatus:"FINAL_ARCHIVED",finalArchiveFileId,finalArchiveFileWebViewLink:uid(document.finalArchiveFileWebViewLink)||"https://drive.google.com/file/d/"+encodeURIComponent(finalArchiveFileId)+"/view",finalArchiveFolderId:uid(document.archiveFolderId),finalArchivePath:uid(document.archivePath),finalArchivedAt:completedAt,completedAt};
+  return append(next,actor,"FINAL_ARCHIVED",{documentId:document.documentId,reference:document.reference,archiveFolderId:next.finalArchiveFolderId,archivePath:next.finalArchivePath,fileId:next.finalArchiveFileId},clock);
+}
+

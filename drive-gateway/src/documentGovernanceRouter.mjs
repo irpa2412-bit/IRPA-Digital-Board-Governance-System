@@ -1,5 +1,5 @@
 import {createCloudflareGovernanceStore} from "./cloudflareGovernanceStore.mjs";
-import {createDocumentRequest,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued} from "./documentGovernance.mjs";
+import {createDocumentRequest,assignDocumentRequest,decideDocumentRequest,recordDocumentReminder,recordDocumentEmergencyAppeal,withdrawAndReassignDocumentRequest,assertDocumentIssueAllowed,markDocumentRequestIssued,documentRequestProgress} from "./documentGovernance.mjs";
 import {IRPA_DOCUMENT_GOVERNANCE_TIERS,IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES,documentGovernanceTier,documentDestinationPortalFor} from "../../src/documents/irpaDocumentTypes.mjs";
 import {resolveApprovers,assertApproverEligible,APPROVER_RULE_VERSION,canInitiate} from "./employeeRegisterApproverResolver.mjs";
 
@@ -218,7 +218,10 @@ export function createDocumentGovernanceRouter(deps){
    }
    if(pathname==="/api/document-governance/my-requests"&&request.method==="GET"){
     const records=await store.list("documentGovernanceRequests");
-    return json(200,{ok:true,requests:records.filter(r=>r.requesterUid===actor.uid)});
+    const requests=records.filter(record=>clean(record.ownerUid||record.requesterUid)===actor.uid)
+     .map(record=>({...record,...documentRequestProgress(record),ownerUid:clean(record.ownerUid||record.requesterUid)}))
+     .sort((left,right)=>String(right.createdAt||"").localeCompare(String(left.createdAt||"")));
+    return json(200,{ok:true,requests});
    }
    if(pathname==="/api/document-governance/board-reports"&&request.method==="GET"){
     if(!actor.boardReadOnly&&!edRole(actor.authorityRole))fail(403,"Board-level reports are restricted.","BOARD_REPORT_FORBIDDEN");
@@ -231,10 +234,10 @@ export function createDocumentGovernanceRouter(deps){
    const record=await store.get("documentGovernanceRequests",requestId);
    if(!record)fail(404,"Document request was not found.","REQUEST_NOT_FOUND");
    if(action==="timeline"&&request.method==="GET"){
-    if(actor.uid!==record.requesterUid&&actor.uid!==record.assigneeUid&&!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Request timeline is not available to this user.","TIMELINE_FORBIDDEN");
-    return json(200,{ok:true,request:{...record,audit:record.audit||[]}});
-   }
-   if(action==="assign"&&request.method==="POST"){
+     if(actor.uid!==clean(record.ownerUid||record.requesterUid)&&actor.uid!==record.requesterUid&&actor.uid!==record.assigneeUid&&!actor.claims.firebaseClaims?.admin&&!edRole(actor.authorityRole))fail(403,"Request timeline is not available to this user.","TIMELINE_FORBIDDEN");
+     return json(200,{ok:true,request:{...record,...documentRequestProgress(record),ownerUid:clean(record.ownerUid||record.requesterUid),audit:record.audit||[]}});
+    }
+    if(action==="assign"&&request.method==="POST"){
     const eligibleCandidates=await documentAuthoriserCandidates(record.type,env,deps,record.requesterUid);
     const candidate=eligibleCandidates.find(item=>item.uid===clean(body.assigneeUid));
     if(!candidate)fail(403,"The selected assignee is not an eligible authorising officer for this document type.","INVALID_ASSIGNEE");

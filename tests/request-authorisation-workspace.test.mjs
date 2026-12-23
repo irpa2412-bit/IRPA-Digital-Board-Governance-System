@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
+
+test("Authorization & Approvals mounts the general requests workspace as its own pane", async () => {
+  const portal = await read("src/pages/AuthorizationApprovals.jsx");
+  assert.match(portal, /GeneralRequestsWorkspace/);
+  assert.match(portal, /general-requests-authorisations/);
+});
+
+test("request workspace exposes requester list, assigned inbox, history and decisions", async () => {
+  const source = await read("src/authorization/GeneralRequestsWorkspace.jsx");
+  for (const endpoint of ["requests/mine", "requests/assigned", "authorisers?tier=", "/timeline", "/assign"]) {
+    assert.ok(source.includes(endpoint), "missing request workflow endpoint " + endpoint);
+  }
+  assert.ok(source.includes("documentType") && source.includes("documentFields"), "document output fields must be captured before authorisation");
+  assert.match(source, /&category=.+encodeURIComponent\(category\)/, "authoriser lookup must use the selected request category");
+  assert.match(source, /documentGovernanceTier\(documentType\)/, "document authorisation tier must come from the registered document type");
+  assert.match(source, /readOnly value=\{"Tier " \+ tier/, "users must not override the server-owned tier");
+  assert.ok(source.includes("Issue authorised document"), "approved document request must link to the existing issuance workflow");
+  assert.match(source, /decide\(task,"approve"\)/);
+  assert.match(source, /decide\(task,"reject"\)/);
+  for (const label of ["Submit a request", "Assigned authorisation inbox", "My requests", "Request history"]) {
+    assert.ok(source.includes(label), "missing request workspace section " + label);
+  }
+});
