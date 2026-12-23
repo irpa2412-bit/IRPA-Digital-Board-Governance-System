@@ -1765,7 +1765,7 @@ async function upload(request, env) {
   }
 
   const accessToken = await getDriveAccessToken(env);
-  const rootId = officeContext ? officeContext.ownerProfileFolderId : await findOrCreateFolder(env, accessToken, getDriveRootFolderName(env));
+  const rootId = await findOrCreateFolder(env, accessToken, getDriveRootFolderName(env));
   let purposeId;
   if (purpose === "Signature Profile" || purpose === "Signed Documents Archive" || purpose === "Documents Portal" || purpose === "Controlled Documents" || purpose === "Meeting Products" || purpose === "Communication Media" || purpose === "IRPA Personnel Archive") {
     const folderMeta = await driveFetch(env, accessToken, `/drive/v3/files/${encodeURIComponent(requestedFolderId)}?fields=id,name,mimeType,description,trashed`);
@@ -2841,7 +2841,7 @@ async function registerControlledDocumentRecord(request, env) {
   const requestedEnvironment = String(data.dataEnvironment||"TRIAL").toUpperCase();
   const recordOrigin = actualOpen && requestedEnvironment==="ACTUAL" && String(supplied.recordOrigin||"").toUpperCase()==="PRODUCTION" ? "PRODUCTION" : "TRIAL";
   const officeAttribution=officeContext?resolveDocumentOfficeAttribution({enabled:true,authenticatedUid:claims.user_id,selectedAuthority:officeContext.session.authorityRole,authorityVerification:officeContext.verification,officeProfileId:officeContext.officeProfileId}):null;
-  const record = {...supplied,...(officeAttribution?{ownerUid:officeAttribution.ownerUid,ownerProfileId:officeAttribution.ownerProfileId,profileId:officeAttribution.ownerProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId,ownerAuthorityRole:officeAttribution.ownerAuthorityRole,ownerAuthorityCapacity:officeAttribution.ownerAuthorityCapacity,ownerAuthorityDelegationId:officeAttribution.ownerAuthorityDelegationId||null,ownerAuthoritySourceCollection:officeAttribution.ownerAuthoritySourceCollection,ownerAuthoritySourceRecordId:officeAttribution.ownerAuthoritySourceRecordId,ownerAttributionRuleVersion:officeAttribution.ownerAttributionRuleVersion}:{}),recordOrigin,trialData:recordOrigin==="TRIAL",isTrial:recordOrigin==="TRIAL",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+  const record = {...supplied,...(officeAttribution?{ownerProfileId:officeAttribution.ownerProfileId,profileId:officeAttribution.ownerProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId,ownerAuthorityRole:officeAttribution.ownerAuthorityRole,ownerAuthorityCapacity:officeAttribution.ownerAuthorityCapacity,ownerAuthorityDelegationId:officeAttribution.ownerAuthorityDelegationId||null,ownerAuthoritySourceCollection:officeAttribution.ownerAuthoritySourceCollection,ownerAuthoritySourceRecordId:officeAttribution.ownerAuthoritySourceRecordId,ownerAttributionRuleVersion:officeAttribution.ownerAttributionRuleVersion}:{}),recordOrigin,trialData:recordOrigin==="TRIAL",isTrial:recordOrigin==="TRIAL",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
   const path = "documents/"+documentId;
   const existing = await getFirestoreDocument(env,path,adminToken);
   if (existing) return json({ok:false,error:"STEP Firestore documents record: this document ID is already registered."},409,corsHeaders(request));
@@ -2899,7 +2899,7 @@ async function uploadControlledDocument(request, env) {
   if (bytes.length !== fileSize) return json({ok:false,error:"Uploaded document size could not be verified."},400,corsHeaders(request));
 
   const accessToken = await getDriveAccessToken(env);
-  const rootId = await findOrCreateFolder(env, accessToken, getDriveRootFolderName(env));
+  const rootId = officeContext ? officeContext.ownerProfileFolderId : await findOrCreateFolder(env, accessToken, getDriveRootFolderName(env));
 
   const archiveRootId = await findOrCreateFolder(env, accessToken, "Document Archives", rootId, {
     irpaGovernanceArchive:true,
@@ -2926,7 +2926,7 @@ async function uploadControlledDocument(request, env) {
     documentReference:reference,
     archiveCategory,
     classification,
-    publicAccess:classification==="Public"
+    publicAccess:classification==="Public" && !officeContext
   });
   if (classification==="Public" && !officeContext) await ensureAnyoneReaderPermission(env,accessToken,categoryFolderId);
 
@@ -3895,7 +3895,7 @@ async function ensureSignedDocumentArchive(request, env) {
     documentReference:reference,
     archiveCategory,
     classification,
-    publicAccess:classification==="Public"
+    publicAccess:classification==="Public" && !officeContext
   });
   if (classification==="Public" && !officeContext) await ensureAnyoneReaderPermission(env,accessToken,folderId);
 
@@ -3937,16 +3937,16 @@ async function ensureSignedDocumentArchive(request, env) {
     classificationId,
     archiveCategory,
     classification,
-    archivePath:`IRPA Governance System/Signed Documents Archive/${archiveCategory}/${classification}/${folderName}`,
+    archivePath:`${officeContext?"Office Profile":"IRPA Governance System"}/Signed Documents Archive/${archiveCategory}/${classification}/${folderName}`,
     archiveUidLink:`https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}`,
     archiveCategoryUidLink:`https://drive.google.com/drive/folders/${encodeURIComponent(categoryId)}`,
-    archiveAccess:classification==="Public"?"Public":"Restricted",
+    archiveAccess:officeContext?"Restricted":classification==="Public"?"Public":"Restricted",
     ...(officeContext?{ownerProfileId:officeContext.officeProfileId,profileId:officeContext.officeProfileId,ownerProfileFolderId:officeContext.ownerProfileFolderId,ownerAuthorityRole:officeContext.verification.authorityRole,ownerAuthorityCapacity:officeContext.verification.authorityCapacity||"holder",ownerAuthorityDelegationId:officeContext.verification.authorityDelegationId||null}: {}),
     governanceArchive:governanceFolderId ? {
       rootId:governanceRootId,
       classificationId:governanceClassificationId,
       folderId:governanceFolderId,
-      archivePath:`IRPA Governance System/Board of Directors Governance Archive/${classification}/Signed Documents/${folderName}`,
+      archivePath:`${officeContext?"Office Profile":"IRPA Governance System"}/Board of Directors Governance Archive/${classification}/Signed Documents/${folderName}`,
       archiveUidLink:`https://drive.google.com/drive/folders/${encodeURIComponent(governanceFolderId)}`
     } : null
   },200,corsHeaders(request));
