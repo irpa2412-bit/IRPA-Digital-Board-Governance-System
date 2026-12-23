@@ -117,7 +117,7 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
   delegations = delegations.filter(item => item.edUid && currentExecutiveDirectorUids.includes(String(item.edUid)));
   const isInternalOversightDirector = row => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(appointmentOf(row).title));
   const requesterIsExecutiveDirector = rows.some(row => String(row.uid) === String(requesterId || "") && active(row) && appointmentOf(row).current && norm(appointmentOf(row).title) === "executivedirector");
-  const activeInternalOversightDirectorExists = rows.some(row => active(row) && appointmentOf(row).current && isInternalOversightDirector(row) && hasCurrentRoleAssignment(row,appointmentOf(row).title,now));
+  const activeInternalOversightDirectorExists = rows.some(row => active(row) && appointmentOf(row).current && isInternalOversightDirector(row));
   const resolved = [];
   for (const row of rows) {
     const appointment = appointmentOf(row);
@@ -126,14 +126,16 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     // employees retain every existing eligibility flag and restriction.
     if (!active(row) || (!isExecutiveDirector && (row.documentApprovalAvailable === false || row.approvalEligible === false))) continue;
     if (!appointment.current) continue;
-    // Resolve the title before role-assignment validation; the shared resolver
-    // is used by every Gateway approval route.
     const appointmentTitle = appointment.title;
-    // The ED retains direct employer authority; all other Secretariat approvers
-    // must hold the active role assignment recorded by Roles Assignment.
-    if (!isExecutiveDirector && !hasCurrentRoleAssignment(row,appointmentTitle,now)) continue;
-    // A Board Secretary appointment is never an approval basis. If the same
-    // person also holds ED, the ED appointment alone is considered.
+    // Board Secretary is never an approval basis, including through an ED grant.
+    // A dual ED/Board Secretary incumbent is evaluated only on the ED appointment.
+    if (boardSecretary(appointmentTitle)) continue;
+    const delegation = delegationFor(row,String(portal).toUpperCase(),docType,now,delegations);
+    const hasAssignedRole = hasCurrentRoleAssignment(row,appointmentTitle,now);
+    // Secretariat office-based eligibility requires a current assigned role.
+    // A separate, current ED-issued delegation remains an independent route for
+    // active employees; it must not be silently revoked by this role-assignment change.
+    if (!isExecutiveDirector && !hasAssignedRole && !delegation) continue;
     const higherOfficial = INSTITUTIONAL_HIGHER_OFFICIAL_APPOINTMENTS.find(item =>
       norm(item.appointmentTitle) === norm(appointmentTitle) && item.status === "APPROVED" &&
       date(item.effectiveFrom) && date(item.effectiveFrom) <= now &&
@@ -146,7 +148,6 @@ export async function resolveApprovers({ portal, docType, requesterId, deps, env
     const scopedOperationalTitle = isExecutiveDirector
       ? appointmentTitle
       : baseAppointmentTitle && (!roleScope || roleScope.includes(norm(baseAppointmentTitle))) ? baseAppointmentTitle : null;
-    const delegation = delegationFor(row,String(portal).toUpperCase(),docType,now,delegations);
     // ED authority is additive and remains independently eligible across every
     // management document type. Delegations never replace or narrow ED authority.
     const financePortal = String(portal).toUpperCase() === "FINANCE";
@@ -246,8 +247,9 @@ export async function canInitiate({ portal, docType, employeeId, deps, env = {},
   // The Executive Director may initiate on the strength of the current ED appointment.
   const hasEdAppointment = appointments.some(a => norm(a.title || a.position || a.designation || a.institutionalDesignation || employee.role || employee.position) === "executivedirector");
   if (hasEdAppointment) return {allowed:true,employeeUid:uid,grantId:null,appointmentTitle:"Executive Director",ruleVersion:INITIATOR_RULE_VERSION};
-  const currentTitle=appointments[0].title||appointments[0].position||appointments[0].designation||appointments[0].institutionalDesignation||employee.role||employee.position||"";
-  if (!hasCurrentRoleAssignment(employee,currentTitle,now)) return {allowed:false,employeeUid:uid,grantId:null,ruleVersion:INITIATOR_RULE_VERSION,reason:"CURRENT_ROLE_ASSIGNMENT_REQUIRED"};
+  // Initiator authority remains separate from Secretariat role assignment.
+  // Active personnel with a current appointment may initiate only when the
+  // existing ED-issued, dated, scoped INITIATOR grant is valid.
   if (!Array.isArray(delegations)) {
     const stored = await deps.getFirestoreDocumentsByField(env,"approverDelegations","status","ACTIVE",token,500).catch(() => []);
     delegations = stored.map(deps.firestoreDocumentToPlain).filter(Boolean);
