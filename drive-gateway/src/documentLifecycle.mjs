@@ -283,20 +283,24 @@ export function createDocumentLifecycleRouter(deps) {
       const destinationPortal=spec.destinationPortal||spec.portal;const portal=destinationPortal==="Documents Portal"?"DOCUMENTS":destinationPortal==="Procurement Portal"?"PROCUREMENT":"FINANCE";
       const legacyAuthority=type==="PURCHASE_ORDER"?purchaseOrderReleaseAllowed(identity,authoritySession):documentIssueAllowed(identity,authoritySession,type)&&(spec.initiationMode!=="PROCUREMENT_PORTAL_ONLY"||documentDirectIssueAllowed(identity,authoritySession,type));
       const initiatorAuthority=legacyAuthority?{allowed:false}:await canInitiate({portal,docType:type,employeeId:identity.uid,deps:{getFirestoreAdminAccessToken:deps.getFirestoreAdminAccessToken,getFirestoreDocumentsByField:deps.getFirestoreDocumentsByField,firestoreDocumentToPlain:deps.firestoreDocumentToPlain},env});
-      if(!legacyAuthority&&!initiatorAuthority.allowed){
-        return deps.json({ok:false,error:"DOCUMENT_ISSUE_FORBIDDEN: "+profileLabel+" profile "+identity.uid+" has no selected access authority, active issue authority, or ED-issued Initiator grant for "+type+".",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
+      let governanceRequest=null;
+      const suppliedRequestId=clean(data.requestId);
+      if(suppliedRequestId){
+        const governanceStore=createCloudflareGovernanceStore(env);
+        governanceRequest=await governanceStore.get("documentGovernanceRequests",suppliedRequestId);
+        if(!governanceRequest||governanceRequest.requesterUid!==identity.uid||governanceRequest.type!==type)
+          return deps.json({ok:false,error:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED: the approved request must belong to the active requester and match the selected document type.",code:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED"},403,deps.corsHeaders(request));
+        try{assertDocumentIssueAllowed(type,governanceRequest);}
+        catch(error){const code=error.code||"DOCUMENT_REQUEST_APPROVAL_REQUIRED";return deps.json({ok:false,error:code+": "+profileLabel+" profile "+identity.uid+": "+error.message,code},Number(error.status)||409,deps.corsHeaders(request));}
+      }
+      const approvedRequestAuthority=Boolean(governanceRequest&&String(governanceRequest.status||"").toUpperCase()==="APPROVED");
+      if(!legacyAuthority&&!initiatorAuthority.allowed&&!approvedRequestAuthority){
+        return deps.json({ok:false,error:"DOCUMENT_ISSUE_FORBIDDEN: "+profileLabel+" profile "+identity.uid+" has no selected access authority, active issue authority, ED-issued Initiator grant, or matching approved request for "+type+".",code:"DOCUMENT_ISSUE_FORBIDDEN"},403,deps.corsHeaders(request));
       }
       if(type==="DOCUMENT_REGISTER"||spec.registration===false)return deps.json({ok:false,error:"The Document Register is a read-only register, not an issuable document type.",code:"DOCUMENT_REGISTER_NOT_ISSUABLE"},400,deps.corsHeaders(request));
       if(type==="CASH_RECEIPT"&&initiatorAuthority.allowed)return deps.json({ok:false,error:"CASH_RECEIPT_DIRECTORATE_REQUIRED: Cash Receipts are direct-issue documents reserved to the Executive Director, Director of Finance and Administration, and Director of Internal Oversight; an Initiator grant cannot issue them.",code:"CASH_RECEIPT_DIRECTORATE_REQUIRED"},403,deps.corsHeaders(request));
-      let governanceRequest=null;
-      if(documentGovernanceRequiredForIssue(env,type,initiatorAuthority)){
-        const requestId=clean(data.requestId);
-        if(!requestId)return deps.json({ok:false,error:"DOCUMENT_REQUEST_APPROVAL_REQUIRED: "+profileLabel+" profile "+identity.uid+" must have an approved Tier 1 or Tier 2 request before issue.",code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},409,deps.corsHeaders(request));
-        const governanceStore=createCloudflareGovernanceStore(env);
-        governanceRequest=await governanceStore.get("documentGovernanceRequests",requestId);
-        if(!governanceRequest||governanceRequest.requesterUid!==identity.uid)return deps.json({ok:false,error:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED: "+profileLabel+" profile "+identity.uid+" may issue only its own approved request.",code:"DOCUMENT_REQUEST_OWNERSHIP_REQUIRED"},403,deps.corsHeaders(request));
-        try{assertDocumentIssueAllowed(type,governanceRequest);}catch(error){const code=error.code||"DOCUMENT_REQUEST_APPROVAL_REQUIRED";return deps.json({ok:false,error:code+": "+profileLabel+" profile "+identity.uid+": "+error.message,code},Number(error.status)||409,deps.corsHeaders(request));}
-      }
+      if(documentGovernanceRequiredForIssue(env,type,initiatorAuthority)&&!governanceRequest)
+        return deps.json({ok:false,error:"DOCUMENT_REQUEST_APPROVAL_REQUIRED: "+profileLabel+" profile "+identity.uid+" must have an approved Tier 1 or Tier 2 request before issue.",code:"DOCUMENT_REQUEST_APPROVAL_REQUIRED"},409,deps.corsHeaders(request));
 
       const input=data.fields&&typeof data.fields==="object"&&!Array.isArray(data.fields)?data.fields:{};
       const fixtureDocumentId=clean(data.canaryDocumentId);
