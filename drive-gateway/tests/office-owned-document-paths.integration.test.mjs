@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolveDocumentOfficeAttribution } from "../src/documentOfficeAttribution.mjs";
+
+const gateway = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+const signaturePlatform = readFileSync(new URL("../../src/firebase/signaturePlatform.js", import.meta.url), "utf8");
+const signatureStorage = readFileSync(new URL("../../src/firebase/signatureStorage.js", import.meta.url), "utf8");
+
+const fixture = Object.freeze({
+  actorUid: "fixture-authenticated-actor-0001",
+  administratorUid: "fixture-primary-administrator-0001",
+  appointment: Object.freeze({
+    authoritySourceCollection: "employees",
+    authoritySourceRecordId: "fixture-ed-appointment-0001",
+    authorityRole: "Executive Director",
+    authorityDisplayName: "Executive Director Office",
+    authorityAppointmentTitle: "Executive Director",
+    verified: true,
+    current: true
+  }),
+  officeProfileId: "office_profile_fixture_00000001",
+  officeProfileFolderId: "drive_office_fixture_00000001"
+});
+
+function officeAttribution(actorUid = fixture.actorUid) {
+  return resolveDocumentOfficeAttribution({
+    enabled: true,
+    authenticatedUid: actorUid,
+    selectedAuthority: fixture.appointment.authorityRole,
+    authorityVerification: fixture.appointment,
+    officeProfileId: fixture.officeProfileId
+  });
+}
+
+function functionSource(source, startMarker, endMarker) {
+  const start = source.indexOf(startMarker);
+  assert.notEqual(start, -1, `missing source marker: ${startMarker}`);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  return source.slice(start, end < 0 ? undefined : end);
+}
+
+const uploadRoute = functionSource(gateway, "async function uploadControlledDocument", "\nasync function ");
+const registerRoute = functionSource(gateway, "async function registerControlledDocumentRecord", "\nasync function ");
+const legacySign = functionSource(signaturePlatform, "export async function signEnvelope(", "\nexport async function ");
+const myDocuments = functionSource(signaturePlatform, "export async function getMySignedDocuments(", "\nasync function mySignatureCopyRequest");
+
+test("controlled upload and document registration use the selected verified appointment, not the login profile", () => {
+  const attribution = officeAttribution();
+  assert.equal(attribution.ownerProfileId, fixture.officeProfileId);
+  assert.equal(attribution.ownerUid, fixture.actorUid);
+  assert.notEqual(attribution.ownerProfileId, fixture.administratorUid);
+
+  assert.match(uploadRoute, /resolveSignatureOfficeContext\(request,\s*env,\s*claims,\s*adminToken\)/);
+  assert.match(uploadRoute, /ownerProfileId/);
+  assert.match(uploadRoute, /ownerProfileFolderId/);
+  assert.match(registerRoute, /resolveSignatureOfficeContext\(request,\s*env,\s*claims,\s*adminToken\)/);
+  assert.match(registerRoute, /ownerProfileId/);
+  assert.match(registerRoute, /ownerProfileFolderId/);
+  assert.match(signatureStorage, /irpaAccessAuthoritySessionId/);
+});
+
+test("legacy client signing archives under the verified office while retaining the authenticated signer as actor", () => {
+  const attribution = officeAttribution();
+  assert.equal(attribution.ownerProfileId, fixture.officeProfileId);
+  assert.equal(attribution.ownerUid, fixture.actorUid);
+
+  assert.match(legacySign, /ownerProfileId/);
+  assert.match(legacySign, /ownerProfileFolderId/);
+  assert.match(legacySign, /signerUid:\s*u\.uid/);
+  assert.match(legacySign, /ensureSignedDocumentArchive\(/);
+  assert.match(legacySign, /ownerProfileFolderId/);
+});
+
+test("My Documents fails closed for a selected office session instead of reverting to the login UID query", () => {
+  const attribution = officeAttribution(fixture.administratorUid);
+  assert.equal(attribution.ownerProfileId, fixture.officeProfileId);
+  assert.equal(attribution.ownerUid, fixture.administratorUid);
+
+  assert.doesNotMatch(myDocuments, /body\?\.code!==["']OFFICE_OWNERSHIP_DISABLED["']/);
+  assert.match(myDocuments, /x-irpa-access-session/);
+  assert.match(myDocuments, /signerUid/);
+  assert.match(gateway, /officeDocumentReadAllowed/);
+});
