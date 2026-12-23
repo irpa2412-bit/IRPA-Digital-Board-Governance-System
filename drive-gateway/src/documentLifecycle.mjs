@@ -195,20 +195,25 @@ async function syncDocumentGovernanceArchive(deps,env,claims,identity,document,s
   if(!ownerUid||ownerUid!==clean(document.ownerUid)||clean(record.documentId)!==clean(document.documentId))
     throw Object.assign(new Error("The document and owner authorization tracking record do not match."),{status:403,code:"DOCUMENT_REQUEST_OWNER_MISMATCH"});
   const actor={uid:clean(claims.user_id),authorityRole:clean(identity?.authorityRole||identity?.role||identity?.actorType)};
+  const priorAudit=Array.isArray(record.audit)?record.audit:[];
+  let prepared=record;
+  if(stage==="FINAL_ARCHIVED"&&record.status==="ISSUED"&&record.archiveStatus!=="PDF_ARCHIVED"&&record.archiveStatus!=="FINAL_ARCHIVED"){
+    prepared=markDocumentRequestPdfArchived(record,{actor,document});
+  }
   const next=stage==="FINAL_ARCHIVED"
-    ?markDocumentRequestFinalArchived(record,{actor,document})
-    :markDocumentRequestPdfArchived(record,{actor,document});
+    ?markDocumentRequestFinalArchived(prepared,{actor,document})
+    :markDocumentRequestPdfArchived(prepared,{actor,document});
   if(next!==record){
     const {id,_v,...patch}=next;
     await store.update("documentGovernanceRequests",id,patch,{ifVersion:Number(record._v||1)});
   }
-  const latestEvent=next.audit?.at(-1);
-  if(latestEvent&&(latestEvent.action==="PDF_ARCHIVED"||latestEvent.action==="FINAL_ARCHIVED")){
-    const collection=record.testRunId?"documentGovernanceCanaryAudit":"documentGovernanceAudit";
+  const collection=record.testRunId?"documentGovernanceCanaryAudit":"documentGovernanceAudit";
+  const auditEvents=Array.isArray(next.audit)?next.audit:[];
+  for(const item of auditEvents){
     try{
-      await store.create(collection,latestEvent.id,{...latestEvent,recordOrigin:record.testRunId?"TRIAL":"PRODUCTION",testRunId:record.testRunId||null});
+      await store.create(collection,item.id,{...item,recordOrigin:record.testRunId?"TRIAL":"PRODUCTION",testRunId:record.testRunId||null});
     }catch(error){
-      const existing=await store.get(collection,latestEvent.id);
+      const existing=await store.get(collection,item.id);
       if(!existing)throw error;
     }
   }
