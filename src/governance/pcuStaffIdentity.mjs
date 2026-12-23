@@ -3,11 +3,18 @@ const normalize=value=>clean(value).toUpperCase().replace(/\s+/g,"");
 
 export function staffRegistrationNumbers(person={}){
  const entries=[
-  {label:"Employee / staff number",value:person.employeeNumber||person.staffNumber||person.personnelNumber||person.admissionNumber||person.admissionNo},
-  {label:"Member / registration number",value:person.memberNumber||person.membershipNumber||person.membershipNo||person.registrationNumber}
- ];
+  ["Employee number",person.employeeNumber],
+  ["Staff number",person.staffNumber],
+  ["Personnel number",person.personnelNumber],
+  ["Admission number",person.admissionNumber],
+  ["Admission number",person.admissionNo],
+  ["Member number",person.memberNumber],
+  ["Membership number",person.membershipNumber],
+  ["Membership number",person.membershipNo],
+  ["Registration number",person.registrationNumber]
+ ].map(([label,value])=>({label,value:clean(value)}));
  const seen=new Set();
- return entries.filter(item=>{const key=normalize(item.value);if(!key||seen.has(key))return false;seen.add(key);return true;}).map(item=>({...item,value:clean(item.value)}));
+ return entries.filter(item=>{const key=normalize(item.value);if(!key||seen.has(key))return false;seen.add(key);return true;});
 }
 
 export function matchStaffByRegistrationNumber(staff=[],number){
