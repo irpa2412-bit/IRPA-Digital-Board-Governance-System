@@ -6,7 +6,7 @@ import {resolveApprovers,canInitiate,assertInitiatorEligible,assertApproverEligi
 const today=new Date().toISOString().slice(0,10);
 const future=new Date(Date.now()+86400000*30).toISOString().slice(0,10);
 const past="2025-01-01";
-const employee=(uid,position,extra={})=>({uid,fullName:uid,status:"Active",currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future},...extra});
+const employee=(uid,position,extra={})=>({uid,fullName:uid,status:"Active",currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future},assignedRoleEntries:position==="Executive Director"||position==="Board Secretary"?[]:[{assignmentId:"assignment-"+uid,assignmentType:"SECRETARIAT_ADMINISTRATIVE_ROLE",roleId:position.toLowerCase().replace(/[^a-z0-9]+/g,"-"),roleTitle:position,status:"ACTIVE",effectiveFrom:today,reviewBy:future}],...extra});
 const ed=employee("ed-1","Executive Director",{roles:["Executive Director","Board Secretary"]});
 const director=employee("dir-1","Director Finance & Administration");
 const inactive=employee("inactive","Director Livestock",{status:"Inactive"});
@@ -107,8 +107,8 @@ test("the Executive Director cannot grant approval authority to themself",async(
 });
 
 
-test("ED can grant Initiator authority to an ordinary active employee and the record is audited",async()=>{
- const h=makeHarness(),response=await h.route(request("POST",{employeeUid:"ordinary",grantType:"INITIATOR",portal:"FINANCE",docTypes:["CASH_RECEIPT","PAYMENT_VOUCHER"],effectiveFrom:today,effectiveTo:future}),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations");
+test("ED can grant Initiator authority to an ordinary active employee without a Secretariat assignment and the record is audited",async()=>{
+ const h=makeHarness({staff:[ed,director,inactive,bs,employee("ordinary","Programme Officer",{assignedRoleEntries:[]})]}),response=await h.route(request("POST",{employeeUid:"ordinary",grantType:"INITIATOR",portal:"FINANCE",docTypes:["CASH_RECEIPT","PAYMENT_VOUCHER"],effectiveFrom:today,effectiveTo:future}),{FIREBASE_PROJECT_ID:"mock"},"/api/admin-profile/approver-authorisations");
  const result=await json(response);assert.equal(response.status,201);assert.equal(result.record.grantType,"INITIATOR");assert.equal(result.record.employeeUid,"ordinary");
  const audit=[...h.audits.values()][0];assert.equal(audit.grantType,"INITIATOR");assert.equal(audit.initiatorUid,"ordinary");
 });
