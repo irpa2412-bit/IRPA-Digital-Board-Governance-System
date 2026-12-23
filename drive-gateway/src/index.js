@@ -144,6 +144,7 @@ import { createGisUnitRouter } from "./gisUnit.mjs";
 import { createStorageReference, createFirestoreDocumentMeta, createR2StorageAdapter } from "./storageReference.mjs";
 import { createCloudflareGovernanceStore } from "./cloudflareGovernanceStore.mjs";
 import { createDocumentGovernanceRouter, assertGovernanceIssue, markGovernanceIssued } from "./documentGovernanceRouter.mjs";
+import { createRequestAuthorisationRouter } from "./requestAuthorisationRouter.mjs";
 import { createApproverAuthorisationRouter } from "./approverAuthorisationRoutes.mjs";
 import { createFormTemplateAuthorisationRouter } from "./formTemplateAuthorisationRoutes.mjs";
 import { createStaffFormWorkflowRouter } from "./staffFormWorkflowRouter.mjs";
@@ -268,6 +269,26 @@ const externalFormsRouter = createExternalFormsRouter({
       text: "The external signature for " + displayType + " has been completed. Delivery reference: " + record.id + ".",
       html: "<p>The external signature for " + displayType + " has been completed.</p><p>Delivery reference: " + record.id + ".</p>" });
   }
+});
+
+const requestAuthorisationRouter = createRequestAuthorisationRouter({
+  authenticateFirebaseRequest,
+  readAccessAuthoritySession,
+  verifyAuthority: async (env,claims,authorityRole) => {
+    await verifyGatewaySigningAuthority(env,{
+      uid:String(claims?.user_id||claims?.uid||""),
+      email:String(claims?.email||""),
+      token:claims?.token,
+      firebaseClaims:claims?.firebaseClaims||{}
+    },authorityRole);
+    return {verified:true};
+  },
+  getFirestoreAdminAccessToken,
+  getFirestoreDocument,
+  getFirestoreDocumentsByField,
+  firestoreDocumentToPlain,
+  resolverDeps:{getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain},
+  sendNotification: (env,message) => smtpSend(env,message)
 });
 
 const documentGovernanceRouter = createDocumentGovernanceRouter({
@@ -1169,6 +1190,11 @@ export default {
       if (pathname.startsWith("/api/shared-documents/")) {
         const sharedDocumentResponse = await sharedDocumentPathwayRouter(request, env, pathname);
         if (sharedDocumentResponse) return sharedDocumentResponse;
+      }
+
+      if (pathname.startsWith("/api/requests-authorisation/")) {
+        const requestResponse = await requestAuthorisationRouter(request,env,pathname);
+        if (requestResponse) return new Response(requestResponse.body,{status:requestResponse.status,headers:{...corsHeaders(request),...Object.fromEntries(requestResponse.headers)}});
       }
 
       if (pathname.startsWith("/api/document-governance/")) {
