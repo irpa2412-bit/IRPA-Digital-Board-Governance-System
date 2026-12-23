@@ -210,7 +210,7 @@ export function markDocumentRequestLifecycleProgress(record,{actor,document,cloc
   if(uid(record.documentLifecycleStage).toUpperCase()===stage)return record;
   const pendingSignerUid=uid(document.pendingSignerUid||document.currentSignerUid);
   const pendingSignerLabel=uid(document.pendingSignerLabel||document.currentSignerName||document.currentSignerEmail||"Assigned signer(s) — signature pending");
-  const next={...record,documentLifecycleStage:stage,pendingSignerUid,pendingSignerLabel,signatureEnvelopeId:uid(document.signatureEnvelopeId)||record.signatureEnvelopeId||null,lifecycleStageUpdatedAt:stamp(clock)};
+  const next={...record,documentLifecycleStage:stage,pendingSignerUid,pendingSignerLabel,signatureEnvelopeId:uid(document.signatureEnvelopeId)||record.signatureEnvelopeId||null,lifecycleArchiveFolderId:uid(document.archiveFolderId)||record.lifecycleArchiveFolderId||null,lifecycleArchivePath:uid(document.archivePath)||record.lifecycleArchivePath||null,lifecycleArchiveFileId:uid(document.signedArchiveFileId||document.fileId)||record.lifecycleArchiveFileId||null,lifecycleStageUpdatedAt:stamp(clock)};
   return append(next,actor,"DOCUMENT_STAGE_UPDATED",{documentId:document.documentId,stage,signatureEnvelopeId:next.signatureEnvelopeId,pendingSignerUid:next.pendingSignerUid||null,pendingSignerLabel:next.pendingSignerLabel},clock);
 }
 export function markDocumentRequestFinalArchived(record,{actor,document,clock=Date.now}={}){
