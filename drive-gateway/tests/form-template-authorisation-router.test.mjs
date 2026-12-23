@@ -191,6 +191,8 @@ test("retiring a folder authorisation reopens individual child-form review witho
  const catalog=await read(await h.route(request("GET"),env,"/api/admin-profile/form-template-authorisations"));
  const folder=catalog.folders.find(item=>item.group==="STAFF");
  const child=catalog.forms.find(item=>item.group==="STAFF");
+ const firstIndividual=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FORM",formId:child.id,templateFingerprint:child.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
+ assert.equal(firstIndividual.status,201);
  const folderApproval=await h.route(request("POST",{action:"AUTHORISE",scopeType:"FOLDER",folderGroup:folder.group,templateFingerprint:folder.templateFingerprint,reviewConfirmed:true}),env,"/api/admin-profile/form-template-authorisations");
  assert.equal(folderApproval.status,201);
  const retired=await h.route(request("POST",{action:"REDUNDANT",scopeType:"FOLDER",folderGroup:folder.group}),env,"/api/admin-profile/form-template-authorisations");
