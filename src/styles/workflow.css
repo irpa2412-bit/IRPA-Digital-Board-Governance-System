@@ -52,31 +52,3 @@
   background: #ffffff;
   border-color: #718a80;
 }
-
-
-/* Central authorisation completion declaration: scoped, keyboard-visible and high-contrast. */
-.signature-declaration-control label,
-.signature-declaration-control select,
-.signature-delivery-state {
-  color: var(--text, #17372b);
-  font-size: 12px;
-}
-.signature-declaration-control select {
-  width: 100%;
-  min-height: 40px;
-  border: 1px solid var(--border, #526c61);
-  border-radius: 6px;
-  padding: 8px 10px;
-  background: var(--surface, #ffffff);
-}
-.signature-declaration-control select:focus-visible {
-  outline: 2px solid var(--focus, #176b45);
-  outline-offset: 2px;
-}
-.signature-delivery-state {
-  display: inline-block;
-  font-weight: 700;
-  padding: 8px 10px;
-  border: 1px solid var(--border, #526c61);
-  border-radius: 6px;
-}
