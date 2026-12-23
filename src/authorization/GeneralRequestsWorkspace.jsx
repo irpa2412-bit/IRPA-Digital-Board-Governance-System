@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { getIdToken } from "firebase/auth";
 import { auth } from "../firebase/config";
 import { getGoogleDriveGatewayUrl, getTrialGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
-import { IRPA_DOCUMENT_TYPES, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES } from "../documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES, documentGovernanceTier } from "../documents/irpaDocumentTypes.mjs";
 
 const CATEGORIES = ["Governance", "Administration", "Finance", "Procurement", "Programme", "Operations", "Human Resources", "Information Technology"];
 const clean = value => String(value ?? "").trim();
@@ -42,7 +42,6 @@ export default function GeneralRequestsWorkspace() {
   const [category, setCategory] = useState("Administration");
   const [requestType, setRequestType] = useState("");
   const [title, setTitle] = useState("");
-  const [tier, setTier] = useState("2");
   const [authoriserUid, setAuthoriserUid] = useState("");
   const [details, setDetails] = useState("");
   const [documentType, setDocumentType] = useState("");
@@ -57,6 +56,8 @@ export default function GeneralRequestsWorkspace() {
   const [message, setMessage] = useState("");
   const [activeAuthority, setActiveAuthority] = useState("");
   const selectedDocumentSpec = documentType ? IRPA_DOCUMENT_TYPES[documentType] : null;
+  const configuredTier = documentType ? documentGovernanceTier(documentType) : "tier2";
+  const tier = Number(String(configuredTier || "tier2").replace("tier", ""));
 
   const refresh = useCallback(async () => {
     const [own, assigned] = await Promise.all([
@@ -81,14 +82,17 @@ export default function GeneralRequestsWorkspace() {
 
   useEffect(() => {
     let active = true;
-    api("authorisers?tier=" + encodeURIComponent(tier)).then(result => {
+    const query = "authorisers?tier=" + encodeURIComponent(tier)
+      + "&category=" + encodeURIComponent(category)
+      + (documentType ? "&documentType=" + encodeURIComponent(documentType) : "");
+    api(query).then(result => {
       if (!active) return;
       const rows = result.authorisers || [];
       setAuthorisers(rows);
       setAuthoriserUid(current => rows.some(row => row.uid === current) ? current : (rows[0]?.uid || ""));
     }).catch(reason => { if (active) setError(reason?.message || "Eligible authorisers could not be loaded."); });
     return () => { active = false; };
-  }, [tier]);
+  }, [tier, category, documentType]);
 
   const submit = async event => {
     event.preventDefault();
@@ -162,7 +166,7 @@ export default function GeneralRequestsWorkspace() {
           <label>Category<select value={category} onChange={event => setCategory(event.target.value)}>{CATEGORIES.map(value => <option key={value}>{value}</option>)}</select></label>
           <label>Request type<input required maxLength={100} value={requestType} onChange={event => setRequestType(event.target.value)} placeholder="e.g. Resource request"/></label>
           <label>Request title<input required maxLength={180} value={title} onChange={event => setTitle(event.target.value)} placeholder="Short request title"/></label>
-          <label>Authorisation tier<select value={tier} onChange={event => setTier(event.target.value)}><option value="1">Tier 1 — high control</option><option value="2">Tier 2 — standard authorisation</option><option value="3">Tier 3 — direct destination</option></select></label>
+          <label>Authorisation tier<input readOnly value={"Tier " + tier + (documentType ? " — set by the document register" : " — default organisational request tier")}/></label>
           {Number(tier) !== 3 && activeAuthority !== "Executive Director" && <label>Authorising officer<select required value={authoriserUid} onChange={event => setAuthoriserUid(event.target.value)}>{authorisers.map(item => <option key={item.uid} value={item.uid}>{item.displayName} — {item.appointmentTitle}</option>)}</select></label>}
           <label>Document to issue after approval<select value={documentType} onChange={event => { setDocumentType(event.target.value); setDocumentFields({}); }}><option value="">No document output</option>{documentEntries.map(([key, spec]) => <option key={key} value={key}>{spec.label || key}</option>)}</select></label>
         </div>
