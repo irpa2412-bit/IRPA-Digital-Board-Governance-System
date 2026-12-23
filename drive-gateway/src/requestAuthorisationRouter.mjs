@@ -94,6 +94,48 @@ async function candidatesFor(actor, env, deps, scope = requestResolverScope(acto
   }) : [];
 }
 
+async function resolveSupportingDocument(value, actor, env, deps) {
+  if (!value) return null;
+  const documentId = textField(value.documentId || value.id, 128);
+  const suppliedReference = textField(value.reference, 100);
+  if (!documentId || !suppliedReference) {
+    fail(422, "SUPPORTING_DOCUMENT_REFERENCE_REQUIRED", "A registered supporting document ID and reference are required.");
+  }
+  if (typeof deps.getFirestoreDocument !== "function" ||
+      typeof deps.getFirestoreAdminAccessToken !== "function" ||
+      typeof deps.firestoreDocumentToPlain !== "function") {
+    fail(503, "SUPPORTING_DOCUMENT_LOOKUP_UNAVAILABLE", "The controlled-document register cannot verify the supporting document.");
+  }
+  const token = await deps.getFirestoreAdminAccessToken(env);
+  const raw = await deps.getFirestoreDocument(env, "documents/" + encodeURIComponent(documentId), token);
+  const registered = raw ? deps.firestoreDocumentToPlain(raw) : null;
+  if (!registered) fail(404, "SUPPORTING_DOCUMENT_NOT_FOUND", "The supporting document is not present in the controlled-document register.");
+  const ownerUid = clean(registered.uploadedByUid || registered.ownerUid || registered.initiatorUid);
+  if (ownerUid !== actor.uid) {
+    fail(403, "SUPPORTING_DOCUMENT_OWNER_REQUIRED", "Only a document uploaded and registered by the submitting profile may be attached to this request.");
+  }
+  const reference = clean(registered.reference || registered.documentReference);
+  const fileId = clean(registered.fileId || registered.archiveFileId);
+  const archiveFolderId = clean(registered.archiveFolderId);
+  if (!reference || reference !== suppliedReference || !fileId || !archiveFolderId) {
+    fail(409, "SUPPORTING_DOCUMENT_ARCHIVE_INCOMPLETE", "The supporting document reference, archive file or archive folder could not be verified.");
+  }
+  return {
+    documentId,
+    reference,
+    title: clean(registered.title || registered.fileName || "Supporting document"),
+    documentType: clean(registered.documentType || ""),
+    fileName: clean(registered.fileName || ""),
+    fileId,
+    archiveFolderId,
+    archivePath: clean(registered.archivePath || ""),
+    classification: clean(registered.classification || ""),
+    recordOrigin: clean(registered.recordOrigin || "PRODUCTION"),
+    uploadedByUid: ownerUid,
+    uploadedAt: clean(registered.uploadedAt || "")
+  };
+}
+
 async function appendAudit(store, record, event) {
   const audit = [...(Array.isArray(record.audit) ? record.audit : []), event];
   const previous = await store.get("requestAuthorisationRequests", record.id);
@@ -188,6 +230,7 @@ export function createRequestAuthorisationRouter(deps = {}) {
             }
           }
         }
+        const supportingDocument = await resolveSupportingDocument(body.supportingDocument, actor, env, deps);
         const resolverScope = requestResolverScope({ authorityRole: actor.authorityRole, category, documentType });
         const selectedCandidates = tier === 3 ? [] : await candidatesFor({ ...actor, category, documentType }, env, deps, resolverScope);
         let selected = null;
@@ -223,6 +266,7 @@ export function createRequestAuthorisationRouter(deps = {}) {
           details: safeDetails(body.details),
           documentType: documentType || null,
           documentFields: documentType ? documentFields : null,
+          supportingDocument,
           resolverPortal: resolverScope.portal,
           resolverDocType: resolverScope.docType,
           requesterAuthorityRole: actor.authorityRole,
@@ -238,7 +282,9 @@ export function createRequestAuthorisationRouter(deps = {}) {
             actorAuthorityRole: actor.authorityRole,
             at: submittedAt,
             status: tracking.status,
-            scope: "REQUEST"
+            scope: "REQUEST",
+            supportingDocumentId: supportingDocument?.documentId || null,
+            supportingDocumentReference: supportingDocument?.reference || null
           }],
           createdAt: submittedAt,
           updatedAt: submittedAt
