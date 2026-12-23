@@ -44,3 +44,30 @@ Updated: 2026-12-21
 A protection-guard dependency blocks the CI chain: GitHub rejected the existing candidate-proof tag push because the workflow token lacks (or GitHub could not verify) the `workflows` scope. This job did not and must not change GitHub settings, secrets, accounts, or protection controls.
 
 If the owner wants this specific guard proof operation to proceed, provide written, single-purpose authorization for **using an already-approved repository-scoped GitHub Actions/GitHub App credential with the minimum `workflows:write` capability solely to create the candidate-proof tag for the exact PR head SHA**. This does not authorize changing branch protection, repository settings, secrets, or accounts. Alternatively, the owner may resolve the existing token-scope issue outside this scoped job and instruct continuation.
+
+
+---
+
+## Daily update — 23 December 2026
+
+**Main:** `d0a92b9d246f98bddf6c78fc7833450f8c443bc6` — https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/commit/d0a92b9d246f98bddf6c78fc7833450f8c443bc6
+
+| PR / work | Status | Head / merge SHA | Direct URL | Blocker / next action |
+|---|---|---|---|---|
+| #1543 request-authorisation policy | MERGED — policy-only | `d0a92b9d246f98bddf6c78fc7833450f8c443bc6` | https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1543 | Operational request routes, tracking, UI and destination remain unverified. |
+| #1517 old request policy branch | OPEN — SUPERSEDED | `c9ae6136d4ed1da723ef497b49384e2230c908b4` | https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1517 | No repair/rebase/merge per owner; superseded comment: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1517#issuecomment-7979084541 |
+| #1467 external form delivery | OPEN — FULL CHECKS RUNNING | `6db6fa5aae19f0e7d21499328c9290a4de165aad` | https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1467 | Current main `d0a92b9` is merged into the PR branch (behind 0). Previous JSX parse error was repaired. Latest full check set: 4 success, 33 skipped, 14 in progress, 25 queued, 0 failures; dedicated acceptance #51246187596 queued. Flags remain OFF. |
+| Meeting media governance | STALE historical failures | current main script: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/blob/main/scripts/check-meeting-media-governance.mjs | historical run #51243533686: https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51243533686 | Old three deployment assertions are superseded by current-main retired-workflow checks; no main defect established. |
+| #1545 assurance correction | OPEN — checks running | `37b658a2b4ea39f40f744cbe0c226d7668da1b70` | https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1545 | Documentation-only evidence correction; merge only after all required checks pass. |
+| Gateway Worker | VERIFIED already live | `d0a92b9d246f98bddf6c78fc7833450f8c443bc6` | https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51245130742 | Production /health preflight observed main SHA; safe no-op, no duplicate deployment. |
+| Firebase Hosting | VERIFIED | `d0a92b9d246f98bddf6c78fc7833450f8c443bc6` | https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51245130652 | HTTP 200 and expected build identity confirmed. |
+| Cloudflare frontend health | HEALTH PASS; commit stamp NOT RECORDED | main-triggered run | https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51245130762 | Public health check passed; no commit-specific frontend stamp emitted in inspected log. |
+
+### Preserved controls
+
+- No production login or authenticated production E2E.
+- No Firestore rules, secrets, GitHub settings, branch protection, accounts or external service settings changed.
+- No check or guard weakened or skipped.
+- No changes to `src/pages/EmployeePayments.jsx` or protected files outside a valid repair window.
+- External delivery and reminder flags remain OFF.
+- No production data or live Drive mutation.
