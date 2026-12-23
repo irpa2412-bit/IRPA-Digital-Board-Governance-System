@@ -13,6 +13,7 @@ export default function PcuStaffUidCapture({label,number,onNumberChange,uid,onUi
     onUidChange(resolved?.uid||"");
    }} placeholder="Enter registered staff number" autoComplete="off"/>
   </label>
+  <label>Captured Firebase UID<input value={selected?.uid||""} readOnly placeholder="Resolved automatically from the staff number"/></label>
   {matches.length>1?<><small>More than one active record has this number. Select the correct person to capture the UID.</small>
    <select value={matches.some(person=>person.uid===uid)?uid:""} onChange={event=>onUidChange(event.target.value)}>
     <option value="">Select matching registered person</option>
