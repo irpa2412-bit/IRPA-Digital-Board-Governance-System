@@ -106,7 +106,7 @@ function runSuite(root, suite) {
   // Rules-unit tests must run inside an isolated Firestore emulator. Running each
   // discovered package script directly makes all initializeTestEnvironment hooks fail
   // before any authorization assertion is exercised.
-  const needsFirestore = ["test:finance-policy", "test:meeting-category", "test:security-rules"].includes(suite.name);
+  const needsFirestore = ["test:finance-policy", "test:meeting-category", "test:security-rules", "drive-gateway/test:request-authorisation-firestore-emulator"].includes(suite.name);
   if (needsFirestore) {
     const command = "npm --prefix " + JSON.stringify(packageDir) + " run " + suite.script + " --silent";
     r = spawnSync("npx", [

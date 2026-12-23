@@ -23,9 +23,9 @@ export function resolveSecondMostSeniorDirector(candidates, requesterUid) {
     .filter(candidate => {
       const uid = clean(candidate?.uid);
       const title = norm(candidate?.appointmentTitle || candidate?.authorityRole);
+      const dio = ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(title);
       return uid && uid !== requester &&
-        title.includes("director") &&
-        title !== "executivedirector" &&
+        (dio || candidate?.delegated === true) &&
         !boardSecretary(candidate) &&
         candidate?.active !== false &&
         candidate?.current !== false &&
@@ -33,7 +33,11 @@ export function resolveSecondMostSeniorDirector(candidates, requesterUid) {
         candidate?.documentApprovalAvailable !== false;
     })
     .sort((left,right) => rank(left)-rank(right));
-  return eligible[0] || null;
+  // The DIO is the ED's Board-reporting peer. An active, scoped ED delegate
+  // is a fallback only when the DIO is not present in the resolver result.
+  return eligible.find(candidate => ["directorinternaloversight","directorofinternaloversight","internaloversightdirector"].includes(norm(candidate?.appointmentTitle || candidate?.authorityRole)))
+    || eligible.find(candidate => candidate?.delegated === true)
+    || null;
 }
 
 export function validateSelectedAuthoriser({selectedUid, requesterUid, eligibleCandidates}) {
