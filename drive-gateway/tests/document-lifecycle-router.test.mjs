@@ -1,8 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url);
-const admin = require("../../functions/node_modules/firebase-admin");
 import { readFile } from "node:fs/promises";
 import { createDocumentLifecycleRouter, buildMultipartBody } from "../src/documentLifecycle.mjs";
 import { resolveActivatedIdentity } from "../src/identityResolver.mjs";
@@ -896,8 +893,6 @@ test("approved request document issuance writes requester-owned record to the Fi
   const host=process.env.FIRESTORE_EMULATOR_HOST;
   const project=process.env.GCLOUD_PROJECT||"demo-irpa-requests";
   const documentId="request-destination-"+crypto.randomUUID();
-  const app=admin.initializeApp({projectId:project},"request-destination-emulator-"+crypto.randomUUID());
-  const db=app.firestore();
   const records=new Map();
   const index=new Set();
   records.set("documentGovernanceRequests/request-emulator-1",{
@@ -937,10 +932,10 @@ test("approved request document issuance writes requester-owned record to the Fi
   const deps=makeDeps(state);
   deps.issueIrpaDocument=async(_env,input)=>{
     // The Worker issuance service uses its trusted server-side Firestore
-    // credential. The Admin SDK here mirrors that backend write against the
-    // emulator; Firestore rules remain independently covered by rules tests.
+    // credential. The emulator's owner token models that server-only write;
+    // rules remain independently covered by the dedicated Firestore rules tests.
     // Every created record is explicitly TRIAL and requester-owned.
-    const fields={
+    const values={
       ...(input.fields||{}),
       documentId,
       ownerUid:input.ownerUid,
@@ -963,7 +958,21 @@ test("approved request document issuance writes requester-owned record to the Fi
       trialData:true,
       isTrial:true
     };
-    await db.collection("documents").doc(documentId).create(fields);
+    const encode=value=>{
+      if(value===null)return {nullValue:null};
+      if(Array.isArray(value))return {arrayValue:{values:value.map(encode)}};
+      if(typeof value==="boolean")return {booleanValue:value};
+      if(typeof value==="number")return {doubleValue:value};
+      if(value&&typeof value==="object")return {mapValue:{fields:Object.fromEntries(Object.entries(value).map(([key,item])=>[key,encode(item)]))}};
+      return {stringValue:String(value)};
+    };
+    const fields=Object.fromEntries(Object.entries(values).map(([key,value])=>[key,encode(value)]));
+    const response=await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{
+      method:"PATCH",
+      headers:{"content-type":"application/json","Authorization":"Bearer owner"},
+      body:JSON.stringify({fields})
+    });
+    assert.ok(response.ok,"Firestore emulator server write failed: "+response.status+" "+await response.text());
     state.issueInput=input;
     return {
       documentId,reference:"IRPA-DFRPT-2026-EMU-001",sequence:1,sequenceYear:2026,
@@ -984,15 +993,13 @@ test("approved request document issuance writes requester-owned record to the Fi
     assert.equal(response.status,201,JSON.stringify(await response.clone().json()));
     assert.equal(state.issueInput.ownerUid,"emp-1");
     assert.equal(state.issueInput.fields.authorisationRequestId,"request-emulator-1");
-    const storedResponse=await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId);
+    const storedResponse=await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{headers:{"Authorization":"Bearer owner"}});
     assert.equal(storedResponse.status,200);
     const stored=await storedResponse.json();
     assert.equal(stored.fields.ownerUid.stringValue,"emp-1");
     assert.equal(stored.fields.documentType.stringValue,"DONOR_FINANCIAL_REPORT");
     assert.equal(stored.fields.authorisationRequestId.stringValue,"request-emulator-1");
   }finally{
-    await db.collection("documents").doc(documentId).delete().catch(()=>{});
-    await db.terminate();
-    await app.delete();
+    await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{method:"DELETE",headers:{"Authorization":"Bearer owner"}});
   }
 });
