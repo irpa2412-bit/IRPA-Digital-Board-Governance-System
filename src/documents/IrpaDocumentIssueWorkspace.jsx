@@ -401,7 +401,6 @@ export default function IrpaDocumentIssueWorkspace({portal,profile,employee,init
  const submit=event=>{
   event.preventDefault();
   if(pendingIssue){setError("Complete the pending PDF archive before issuing another document.");return;}
-feat/external-form-delivery-20261221
   if(canRequestExternalSignature&&deliveryMode==="external"&&(!externalAssigneeName.trim()||!/^[^@ ]+@[^@ ]+\\.[^@ ]+$/.test(externalAssigneeEmail.trim()))){setError("External signature requires the assignee full name and a valid email address.");return;}
 
   if(type==="CASH_RECEIPT"){
@@ -427,7 +426,6 @@ feat/external-form-delivery-20261221
   setReviewOpen(true);
  };
  const confirmSubmit=async()=>{
- main
   setBusy(true);setError("");setMessage("");setIssued(null);
   try{
    const canaryDocumentId=new URLSearchParams(window.location.search).get("canaryDocumentId")||undefined;
@@ -581,7 +579,6 @@ feat/external-form-delivery-20261221
   {pendingIssue&&<div className="auth-message" style={{marginTop:10}}><strong>PDF archive pending</strong><p>Reference: {pendingIssue.result.reference}. The number is reserved and the record is not marked issued until the PDF is archived.</p><button type="button" disabled={busy} onClick={()=>archivePending(pendingIssue)}>{busy?"Archiving…":"Retry PDF archive"}</button></div>}
   {issued&&<div className="auth-message" style={{marginTop:10}}><strong>Issued record</strong><p>Reference: {issued.reference}</p><p>Status: {issued.status}</p><p>Verification URL: {issued.verificationUrl}</p><p>Approval: {issued.approvalStatus||"PENDING"}</p>{issued.authorisation&&<><p>Authorising officer: {issued.authorisation.authorisingOfficerName} — {issued.authorisation.authorisingOfficerRole}</p><p>Authorised at: {issued.authorisation.authorisedAt?new Date(issued.authorisation.authorisedAt).toLocaleString("en-GB"):"Recorded"}</p></>}{issued.fileId&&<button type="button" disabled={busy} onClick={async()=>{setBusy(true);setError("");try{const pdf=await downloadLifecycleDocument(issued.documentId,issued.fileId);if(!pdf?.bytes?.length)throw new Error("The archived PDF is empty.");downloadIssuedPdf(pdf.bytes,issued.reference);}catch(err){setError(err?.message||"The archived PDF could not be downloaded.");}finally{setBusy(false);}}}>Download issued PDF</button>}{issued.workbookFileId&&<button type="button" disabled={busy} onClick={async()=>{setBusy(true);setError("");try{const workbook=await downloadLifecycleDocument(issued.documentId,issued.workbookFileId);if(!workbook?.bytes?.length)throw new Error("The archived Excel workbook is empty.");downloadIssuedWorkbook(workbook.bytes,issued.reference);}catch(err){setError(err?.message||"The archived Excel workbook could not be downloaded.");}finally{setBusy(false);}}}>Download archived Excel workbook</button>}{issued.status!=="VOID"&&<div className="form-actions"><button type="button" disabled={busy||issued.approvalStatus==="APPROVED"} onClick={approveIssued}>{busy?"Saving…":"Approve document"}</button><input aria-label="Reason for voiding document" value={voidReason} onChange={event=>setVoidReason(event.target.value)} placeholder="Reason required to void" /><button type="button" disabled={busy||!voidReason.trim()} onClick={voidIssued}>Void document</button></div>}</div>}
  </section>}
- feat/external-form-delivery-20261221
  {externalDeliveryEnabled&&environmentDeclared&&<section className="panel" style={{marginBottom:14}}>
   <span className="eyebrow">EXTERNAL FORM DELIVERY</span>
   <h3 style={{margin:"5px 0"}}>External signature tracker</h3>
@@ -604,5 +601,4 @@ feat/external-form-delivery-20261221
   onConfirm={confirmSubmit}
  />
 </>;
-main
 }
