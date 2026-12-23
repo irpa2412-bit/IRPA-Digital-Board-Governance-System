@@ -826,7 +826,9 @@ test("non-ED authority cannot create DOC-*-CANARY-* lifecycle upload fixtures",a
 
 
 test("matching approved request supplies issue authority and preserves owner-bound PDF archival", async () => {
-  const state={docs:{},writes:[],deletedFiles:[]};
+  const state={docs:{},writes:[],deletedFiles:[],linkedDocs:{
+    "PO-REQ-1":{documentId:"po-source-1",reference:"PO-REQ-1",documentType:"PURCHASE_ORDER",ownerUid:"emp-1",classification:"Internal",issuanceStatus:"ISSUED",status:"ISSUED",fileId:"po-file-1",archiveFolderId:"po-archive-1",pdfAttachedAt:"2026-12-23T07:00:00.000Z"}
+  }};
   const records=new Map();
   const index=new Set();
   records.set("documentGovernanceRequests/request-1",{
@@ -836,7 +838,7 @@ test("matching approved request supplies issue authority and preserves owner-bou
       supplier:"Supplier A",items:"Water troughs",deliveredBy:"Supplier representative",
       receivedBy:"Store officer",condition:"Good",inspection:"Accepted"
     },
-    status:"APPROVED",approvalStatus:"APPROVED",assigneeUid:"ed-1",
+    status:"APPROVED",approvalStatus:"APPROVED",assigneeUid:"ed-1",decisionByUid:"ed-1",
     assigneeName:"Executive Director",assigneeRole:"Executive Director",
     decidedAt:"2026-12-23T08:00:00.000Z",_v:1,audit:[]
   });
@@ -901,7 +903,7 @@ test("approved request document issuance writes requester-owned record to the Fi
       periodStart:"2026-01-01",periodEnd:"2026-12-31",currency:"TZS",
       preparedBy:"Finance Officer",approvedBy:"Executive Director"
     },
-    status:"APPROVED",approvalStatus:"APPROVED",assigneeUid:"ed-1",
+    status:"APPROVED",approvalStatus:"APPROVED",assigneeUid:"ed-1",decisionByUid:"ed-1",
     assigneeName:"Executive Director",assigneeRole:"Executive Director",
     decidedAt:"2026-12-23T08:00:00.000Z",_v:1,audit:[]
   });
