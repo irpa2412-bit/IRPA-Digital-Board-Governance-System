@@ -109,7 +109,7 @@ test("owner request stays pending until its issued PDF is registered in the dedi
  assert.equal(r.archiveStatus,"PDF_ARCHIVED");
  assert.equal(r.archiveFileId,"pdf-1");
  assert.equal(r.archiveFolderId,"folder-working");
- assert.equal(r.progressStage,"DOCUMENT_ARCHIVED");
+ assert.equal(r.progressStage,"READY_FOR_SIGNATURE");
  assert.equal(r.audit.at(-1).action,"PDF_ARCHIVED");
 });
 
