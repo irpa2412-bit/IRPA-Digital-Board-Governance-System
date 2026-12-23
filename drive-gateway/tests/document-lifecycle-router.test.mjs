@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const admin = require("../../functions/node_modules/firebase-admin");
 import { readFile } from "node:fs/promises";
 import { createDocumentLifecycleRouter, buildMultipartBody } from "../src/documentLifecycle.mjs";
 import { resolveActivatedIdentity } from "../src/identityResolver.mjs";
@@ -893,6 +896,8 @@ test("approved request document issuance writes requester-owned record to the Fi
   const host=process.env.FIRESTORE_EMULATOR_HOST;
   const project=process.env.GCLOUD_PROJECT||"demo-irpa-requests";
   const documentId="request-destination-"+crypto.randomUUID();
+  const app=admin.initializeApp({projectId:project},"request-destination-emulator-"+crypto.randomUUID());
+  const db=app.firestore();
   const records=new Map();
   const index=new Set();
   records.set("documentGovernanceRequests/request-emulator-1",{
@@ -931,15 +936,34 @@ test("approved request document issuance writes requester-owned record to the Fi
   const state={docs:{},writes:[],deletedFiles:[]};
   const deps=makeDeps(state);
   deps.issueIrpaDocument=async(_env,input)=>{
-    const fields={};
-    for(const [key,value] of Object.entries(input.fields||{})){
-      if(value===null||value===undefined)continue;
-      fields[key]=typeof value==="number"?{doubleValue:value}:typeof value==="boolean"?{booleanValue:value}:{stringValue:String(value)};
-    }
-    const response=await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{
-      method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({fields})
-    });
-    assert.ok(response.ok,"Firestore emulator document create failed: "+response.status+" "+await response.text());
+    // The Worker issuance service uses its trusted server-side Firestore
+    // credential. The Admin SDK here mirrors that backend write against the
+    // emulator; Firestore rules remain independently covered by rules tests.
+    // Every created record is explicitly TRIAL and requester-owned.
+    const fields={
+      ...(input.fields||{}),
+      documentId,
+      ownerUid:input.ownerUid,
+      uploadedByUid:input.ownerUid,
+      ownerType:"EMPLOYEE",
+      status:"WORKING",
+      authorizationStatus:"AUTHORIZED",
+      signatureStatus:"NOT_SENT",
+      postSignatureStatus:"NOT_STARTED",
+      finalArchiveStatus:"NOT_ARCHIVED",
+      fileId:"trial-file-"+documentId,
+      fileName:"trial-donor-financial-report.pdf",
+      sha256:"a".repeat(64),
+      authorizedUids:[input.ownerUid],
+      authorizedRoles:Array.isArray(input.fields?.authorizedRoles)?input.fields.authorizedRoles:[],
+      authorizedDepartments:[],
+      archiveCategory:"Finance Documents",
+      classification:"Internal",
+      recordOrigin:"TRIAL",
+      trialData:true,
+      isTrial:true
+    };
+    await db.collection("documents").doc(documentId).create(fields);
     state.issueInput=input;
     return {
       documentId,reference:"IRPA-DFRPT-2026-EMU-001",sequence:1,sequenceYear:2026,
@@ -967,6 +991,8 @@ test("approved request document issuance writes requester-owned record to the Fi
     assert.equal(stored.fields.documentType.stringValue,"DONOR_FINANCIAL_REPORT");
     assert.equal(stored.fields.authorisationRequestId.stringValue,"request-emulator-1");
   }finally{
-    await fetch("http://"+host+"/v1/projects/"+project+"/databases/(default)/documents/documents/"+documentId,{method:"DELETE"});
+    await db.collection("documents").doc(documentId).delete().catch(()=>{});
+    await db.terminate();
+    await app.delete();
   }
 });
