@@ -485,6 +485,7 @@ No production login (#839), console access, live Drive mutation, Firestore rules
 2. Complete #1467 and integrate the external-signature declaration before treating system-form external-signature acceptance as complete.
 3. Implement only the minimum required request/authorisation persistence and approval sequence; defer advanced succession breadth if it threatens priorities 1–2.
 4. Complete fixture-only owner/invitee signing lifecycle proof. Keep production login and authenticated production checks out of scope.
+5. **Owner-only decision after final tests:** review final-test evidence, then decide whether to **open actual data access**. This is not automatic; do not enable `systemSettings/actualDataAccess` before final tests or without the owner's separate decision.
 
 **Scope decisions:** pause TRIAL cleanup, archive-folder enhancements, storage-manager work, GIS and unrelated portal projects. Do not remove security controls, audit records, declaration validation, portal isolation or required checks.
 
@@ -665,3 +666,14 @@ Activation is **NOT AUTHORIZED** by this readiness note. No flag was changed and
 - [Gateway deployment #51250721725](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51250721725): Cloudflare rejected cron trigger update with account limit error `10072`; no account setting or capacity change was attempted.
 - [Google Drive Gateway deployment #51250721853](https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/actions/runs/51250721853): bundling could not resolve `pdf-lib`, `jszip`, `fast-xml-parser`, `jose` and `unpdf` in the deployment context. Repository build/dependency correction is outstanding.
 - No production login, production E2E, live request creation, live Drive mutation, Firestore rules change or flag activation was performed.
+
+
+### D63 — Production Firestore live-state and actual-data gate (23 December 2026)
+
+- Owner-confirmed Firebase Console history: production rules last published **20 December 2026 at 16:48 EAT**; earlier entries on 20 December and 19 December at 16:45 EAT; no publication between 25 November and 19 December. This is the authoritative live-publication timestamp for this record.
+- Content comparison between the live ruleset SOURCE and `main:firestore.rules` remains **PENDING**. Do not infer a match from the publication timestamp or current source file.
+- Rollback baseline is the immediately previous ruleset entry shown in Firebase Console publication history. `2e97b587` is not the rollback baseline.
+- No rules edit, approval, publication or rollback is authorised by D63.
+- The actual-data rules helper requires `systemSettings/actualDataAccess` to exist with `enabled: true`, `status: "OPEN"`, and `finalTestsAttested: true`. Create requires an open gate or a TRIAL-marked incoming record; update requires an open gate or both existing and replacement records to be TRIAL-marked; delete requires an open gate or a TRIAL-marked existing record.
+- Opening the gate is an owner-only decision after final tests. The 30 December work order includes that decision as item 5; it does not instruct anyone to set the flag.
+- `primaryAdmin()` still contains an exact email literal comparison in `firestore.rules` line 28. The D12 inventory records `firestore.rules` line 28 as an existing occurrence and deliberately omits the identity value from its report. This is an inventory match, not approval to remove or alter the literal.
