@@ -22,7 +22,7 @@ const eligible=(r,scopeDocTypes=null,scopePortal=null,now=new Date())=>{
  return active(r)&&current(r)&&roleAssigned&&r?.documentApprovalAvailable!==false&&r?.approvalEligible!==false&&role!=="boardsecretary"&&(isDirector||financeGrant);
 };
 // Initiation is separate from approval; non-ED initiation requires an active assigned Secretariat role.
-const eligibleInitiator=r=>{const role=norm(title(r));return active(r)&&current(r)&&role!=="boardsecretary"&&(role==="executivedirector"||hasCurrentRoleAssignment(r,title(r)));};
+const eligibleInitiator=r=>{const role=norm(title(r));return active(r)&&current(r)&&role!=="boardsecretary";};
 const safeId=v=>String(v||"").replace(/[^A-Za-z0-9_-]/g,"");
 const fs=v=>v===null||v===undefined?{nullValue:null}:v instanceof Date?{timestampValue:v.toISOString()}:typeof v==="boolean"?{booleanValue:v}:typeof v==="number"?{integerValue:String(v)}:Array.isArray(v)?{arrayValue:{values:v.map(fs)}}:typeof v==="object"?{mapValue:{fields:Object.fromEntries(Object.entries(v).map(([k,x])=>[k,fs(x)]))}}:{stringValue:String(v)};
 const plain=doc=>Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])=>[k,v.stringValue??v.booleanValue??v.integerValue??v.timestampValue??(v.arrayValue?.values||[]).map(x=>x.stringValue??x.booleanValue??x.integerValue)??v]));
