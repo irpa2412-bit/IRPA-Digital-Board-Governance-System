@@ -174,12 +174,12 @@ export function markDocumentRequestIssued(record,{actor,documentId,reference,clo
 }
 export function markDocumentRequestPdfArchived(record,{actor,document,clock=Date.now}={}){
   assertActor(actor);
+  if(record?.archiveStatus==="PDF_ARCHIVED"||record?.archiveStatus==="FINAL_ARCHIVED")return record;
   const ownerUid=uid(record?.ownerUid||record?.requesterUid);
   if(!record||record.status!=="ISSUED"||!ownerUid||ownerUid!==uid(document?.ownerUid)||ownerUid!==uid(record.documentOwnerUid||document?.ownerUid))
     throw Object.assign(new Error("The issued document must belong to this authorization request's owner profile."),{status:403,code:"DOCUMENT_REQUEST_OWNER_MISMATCH"});
   if(uid(record.documentId)!==uid(document?.documentId)||document?.issuanceStatus!=="ISSUED"||!uid(document?.fileId)||!uid(document?.archiveFolderId)||!uid(document?.archivePath)||!uid(document?.sha256))
     throw Object.assign(new Error("A registered, integrity-checked issued PDF in its dedicated document archive is required."),{status:409,code:"DOCUMENT_REQUEST_ARCHIVE_NOT_VERIFIED"});
-  if(record.archiveStatus==="PDF_ARCHIVED"||record.archiveStatus==="FINAL_ARCHIVED")return record;
   const next={...record,ownerUid,archiveStatus:"PDF_ARCHIVED",archiveFileId:uid(document.fileId),archiveFileName:uid(document.fileName),archiveFolderId:uid(document.archiveFolderId),archivePath:uid(document.archivePath),archiveFileWebViewLink:uid(document.archiveFileWebViewLink||document.webViewLink)||null,archiveSha256:uid(document.sha256),pdfArchivedAt:document.pdfAttachedAt||stamp(clock)};
   return append(next,actor,"PDF_ARCHIVED",{documentId:document.documentId,reference:document.reference,archiveFolderId:next.archiveFolderId,archivePath:next.archivePath,fileId:next.archiveFileId,sha256:next.archiveSha256},clock);
 }
