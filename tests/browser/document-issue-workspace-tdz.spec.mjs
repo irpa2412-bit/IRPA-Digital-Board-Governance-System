@@ -61,6 +61,13 @@ async function signInAsExecutiveDirector(page) {
   await expect(page.getByRole("heading", { name: "Issue an IRPA Document" })).toBeVisible({ timeout: 30000 });
 }
 
+
+async function assertReviewLayer(review) {
+  const zIndex = await review.evaluate(element => Number(getComputedStyle(element).zIndex));
+  expect(zIndex).toBeGreaterThan(13010);
+  await expect(review.locator('[data-irpa-no-collapse="true"]')).toBeVisible();
+}
+
 async function mockDocumentGateway(page) {
   const requests = new Map();
   let requestSequence = 0;
@@ -75,7 +82,7 @@ async function mockDocumentGateway(page) {
   }));
   await page.route("**/api/document-governance/authorisers*", route => route.fulfill({
     status: 200, contentType: "application/json",
-    body: JSON.stringify({ ok: true, authorisers: [{ uid: "director-1", name: "Director Internal Oversight", authorityRole: "Director of Internal Oversight" }] })
+    body: JSON.stringify({ ok: true, authorisers: [{ uid: "director-1", displayName: "Director Internal Oversight", name: "Director Internal Oversight", authorityRole: "Director of Internal Oversight", authorised: true, active: true, status: "Active" }] })
   }));
   await page.route("**/api/document-governance/my-requests", route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, requests: [...requests.values()] })
@@ -147,8 +154,11 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   // on the first data-entry attempt (not on portal selection).
   const form = page.locator("form");
   const documentTypeSelect = form.locator("select").first();
-  await page.getByRole("button", { name: "Expand Issue an IRPA Document" }).click();
+  const expandIssue = page.getByRole("button", { name: "Expand Issue an IRPA Document" });
+  if (await expandIssue.count()) await expandIssue.click();
+  await expect(page.getByRole("button", { name: "Collapse Issue an IRPA Document" })).toBeVisible();
   await expect(documentTypeSelect).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Issue an IRPA Document" })).toBeVisible();
   await documentTypeSelect.click();
   const fieldGate = page.locator("[data-irpa-field-gate]");
   await expect(fieldGate).toBeVisible({ timeout: 15000 });
@@ -157,6 +167,10 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await fieldGate.getByRole("button", { name: "Confirm environment and continue" }).click();
   await expect(fieldGate).toHaveCount(0);
 
+  const authoriserSelect = form.locator("#irpa-authorising-officer");
+  await expect(authoriserSelect.locator('option[value="director-1"]')).toBeAttached({ timeout: 15000 });
+  await authoriserSelect.selectOption("director-1");
+  await expect(authoriserSelect).toHaveValue("director-1");
   const field = label => form.locator(".form-field").filter({ hasText: label }).locator("input, select, textarea").first();
   await form.locator("select").first().selectOption("INVOICE");
   await expect(field("Agreed funding claim amount")).toBeVisible();
@@ -173,12 +187,22 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Currency").selectOption("USD");
   await field("Agreed Funding Tranche / Milestone").fill("Fixture milestone");
   await field("Payment Due Date").fill("2027-01-15");
-  await form.getByRole("button", { name: "Submit for authorisation" }).click();
+  await form.getByRole("button", { name: "Review complete form" }).click();
+  const review = page.getByRole("dialog", { name: "Complete form review" });
+  await expect(review).toBeVisible();
+  await assertReviewLayer(review);
+  await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeVisible();
+  await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeEnabled();
+  await expect(review.getByText("Fixture milestone", { exact: true })).toBeVisible();
+  await review.getByRole("button", { name: "Confirm and submit for authorisation" }).click();
   await expect(page.getByText(/ASSIGNED/)).toBeVisible();
   await form.getByRole("button", { name: "Refresh authorisation status" }).click();
   await expect(page.getByText("Authorisation status refreshed: APPROVED.", { exact: true })).toBeVisible();
+  await form.getByRole("button", { name: "Review complete form" }).click();
+  await expect(review).toBeVisible();
+  await assertReviewLayer(review);
   const invoiceDownload = page.waitForEvent("download");
-  await form.getByRole("button", { name: "Issue approved document" }).click();
+  await review.getByRole("button", { name: "Confirm and issue approved document" }).click();
   await invoiceDownload;
   await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
 
@@ -188,11 +212,17 @@ test("Executive Director can render INVOICE and Cash Receipt forms and generate 
   await field("Amount").fill("500");
   await field("Payment Method").fill("Bank transfer");
   await field("Source Reference").fill("FIXTURE-RECEIPT-001");
-  await expect(form.getByRole("button", { name: "Submit for authorisation" })).toHaveCount(0);
+  await expect(form.getByRole("button", { name: "Review complete form" })).toHaveCount(0);
   await expect(form.getByRole("button", { name: "Refresh authorisation status" })).toHaveCount(0);
-  await expect(form.getByRole("button", { name: "Issue document and generate PDF" })).toBeVisible();
+  await expect(form.getByRole("button", { name: "Review complete form" })).toBeVisible();
+  await form.getByRole("button", { name: "Review complete form" }).click();
+  await expect(review).toBeVisible();
+  await assertReviewLayer(review);
+  await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeVisible();
+  await expect(review.getByRole("button", { name: "Confirm and submit for authorisation" })).toBeEnabled();
+  await expect(review.getByText("Fixture Payer", { exact: true })).toBeVisible();
   const receiptDownload = page.waitForEvent("download");
-  await form.getByRole("button", { name: "Issue document and generate PDF" }).click();
+  await review.getByRole("button", { name: "Confirm and issue document" }).click();
   await receiptDownload;
   await expect(page.getByText(/matching Excel workbook and spreadsheet-layout PDF archived/i)).toBeVisible({ timeout: 30000 });
   expect(cashReceiptApprovalAttempts).toBe(0);
