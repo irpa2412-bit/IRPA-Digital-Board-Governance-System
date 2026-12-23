@@ -938,6 +938,7 @@ test("approved request document issuance writes requester-owned record to the Fi
     const values={
       ...(input.fields||{}),
       documentId,
+      documentType:input.type,
       ownerUid:input.ownerUid,
       uploadedByUid:input.ownerUid,
       ownerType:"EMPLOYEE",
