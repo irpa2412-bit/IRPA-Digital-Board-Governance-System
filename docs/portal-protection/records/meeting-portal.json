@@ -6,7 +6,7 @@
     "affectedPortals": [
       "Meeting Portal"
     ],
-    "reason": "Owner-authorised shared-file PDF.js worker bootstrap repair for Signature Portal. Meeting Portal independently validates the shared file as a co-owner; no Meeting Portal runtime behavior, authorization, data, routes or governance is changed. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.",
+    "reason": "Owner-authorised shared-file PDF.js worker bootstrap repair for Signature Portal. Meeting Portal independently validates the shared file as a co-owner; no Meeting Portal runtime behavior, authorization, data, routes or governance is changed. Owner-authorised shared controlled archive inbox presentation change; this portal independently validates the shared component while preserving its own authority and archive policies.\nOwner instruction on 2026-12-19: “CONTINUE PR #1396 TO RELEASE.” This authorizes the Finance approval-pathway change across the shared Firestore rules and Finance UI components listed here; non-Finance portal workflows, data, roles and signing behavior remain unchanged.\\nOwner authorization (23 December 2026): repair the Meeting Portal through opening its protection window. Exact scope is the authenticated daily-attendance owner-first handoff: both existing owner redirect paths pass ownerSigningToken to GatewaySigningPortal using gatewayToken. Preserve external guest emailSignToken and all signer, token, session, signature, document, archive, audit and delivery semantics. Add the paired static regression in tests/meeting-daily-attendance-email-signing.test.mjs. No Firestore rules, indexes, Gateway/Worker, credentials, auth roles, or other application behavior changes.",
     "files": [
       ".github/workflows/meeting-portal-fixture-browser.yml",
       "docs/portal-protection/records/meeting-portal.json",
@@ -55,9 +55,11 @@
       "src/components/DocumentRetrievalAccessPoint.jsx",
       "src/components/FinanceAccountingEngine.jsx",
       "src/components/FinanceDonorControlCockpit.jsx",
-      "src/components/DonorFunderRelations.jsx"
+      "src/components/DonorFunderRelations.jsx",
+      "src/firebase/meetingAttendanceSigning.js",
+      "tests/meeting-daily-attendance-email-signing.test.mjs"
     ],
-    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The Signature Portal PDF.js worker bootstrap is bundled inline to eliminate a separate hashed worker-asset fetch. Meeting Portal remains unchanged and its registered lock tests continue to run. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
+    "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The Signature Portal PDF.js worker bootstrap is bundled inline to eliminate a separate hashed worker-asset fetch. Meeting Portal remains unchanged and its registered lock tests continue to run. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.\\nOwner authorization (23 December 2026): repair the Meeting Portal through opening its protection window. Exact scope is the authenticated daily-attendance owner-first handoff: both existing owner redirect paths pass ownerSigningToken to GatewaySigningPortal using gatewayToken. Preserve external guest emailSignToken and all signer, token, session, signature, document, archive, audit and delivery semantics. Add the paired static regression in tests/meeting-daily-attendance-email-signing.test.mjs. No Firestore rules, indexes, Gateway/Worker, credentials, auth roles, or other application behavior changes.",
     "prohibitedChanges": [
       "Do not create portal-wide meeting leadership roles.",
       "Do not allow Meeting Administrator to chair, vote, establish quorum, approve resolutions or approve minutes by virtue of that role.",
@@ -82,7 +84,9 @@
       "Do not alter portal-specific workflows, roles, signing, invitations, meetings, GIS, or data behavior.",
       "Do not broaden Finance access beyond authorized Finance/ED/DIO roles or grant Board Secretary approval authority.",
       "Do not permit direct client Finance approval transitions; all Finance decisions must use the audited Worker.",
-      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls."
+      "Do not weaken this portal's lock tests, authentication, retention, audit, or deployment controls.",
+      "Do not change Firestore rules, indexes, credentials, secrets, Worker/Gateway code, deployment configuration, auth roles or other portal scope.",
+      "Do not change application behavior beyond routing the two authenticated daily-attendance owner-first redirects through gatewayToken; preserve external guest emailSignToken and all existing signing semantics."
     ],
     "lockTests": [
       "tests/meeting-portal-protection.test.mjs",
@@ -90,9 +94,16 @@
     ]
   },
   "repairWindow": {
-    "openedAt": "2026-11-21T20:23:03Z",
-    "lastActivityAt": "2026-11-23T20:04:00Z",
-    "emergency": false
+    "openedAt": "2026-12-23T18:48:24Z",
+    "lastActivityAt": "2026-12-23T18:48:24Z",
+    "expiresAt": "2026-12-26T18:48:24Z",
+    "durationHours": 72,
+    "emergency": false,
+    "pullRequest": 1574,
+    "scope": [
+      "src/firebase/meetingAttendanceSigning.js",
+      "tests/meeting-daily-attendance-email-signing.test.mjs"
+    ]
   },
   "baseline": {
     "commit": "bc7104b4d2f57de9f61543d779e9b93ab9a47ab2",
@@ -247,6 +258,19 @@
       "command": "renew",
       "reason": "narrow shared client helper scope for owner-controlled personal signing-portal deletion; no Meeting Portal runtime behavior change; preserve existing Meeting Portal lock tests.",
       "prNumber": null
+    },
+    {
+      "at": "2026-12-23T18:48:24Z",
+      "expiresAt": "2026-12-26T18:48:24Z",
+      "actor": "irpa2412-bit",
+      "quotedApproval": "YOU ARE AUTHORIZED TO REPAIR THE MEETING PORTAL THROUGH OPENING THE PROTECTION WINDOW.",
+      "command": "open",
+      "reason": "Authenticated daily-attendance owner-first Gateway handoff only; preserve all existing controls and signing semantics.",
+      "prNumber": 1574,
+      "files": [
+        "src/firebase/meetingAttendanceSigning.js",
+        "tests/meeting-daily-attendance-email-signing.test.mjs"
+      ]
     }
   ],
   "attendanceCallableAudit": {
