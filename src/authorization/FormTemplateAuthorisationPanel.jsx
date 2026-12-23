@@ -120,14 +120,14 @@ export default function FormTemplateAuthorisationPanel(){
    .form-authorisation-category-main,.form-authorisation-form-branch{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;border:0;border-radius:0;padding:11px 12px;background:transparent;color:inherit;cursor:pointer}
    .form-authorisation-category-main{background:var(--irpa-readable-muted,#f2f6f3);border-bottom:1px solid var(--irpa-readable-border,#d7e0da)}
    .form-authorisation-category-main>span:first-child{display:grid;gap:3px}
-   .form-authorisation-category-main small,.form-authorisation-form-branch small{font-size:11px;color:var(--text-secondary,#52645c)}
+   .form-authorisation-category-main small,.form-authorisation-form-branch small{font-size:12px;color:var(--text-secondary,#52645c)}
    .form-authorisation-category-main.is-selected,.form-authorisation-form-branch.is-selected{outline:2px solid var(--irpa-accent,#24533f);outline-offset:-2px;background:var(--irpa-selected-surface,#e8f1eb)}
    .form-authorisation-branches{padding:3px 8px 7px 16px}
    .form-authorisation-form-branch{justify-content:flex-start;gap:9px;min-height:39px;border-bottom:1px solid var(--irpa-readable-border,#edf1ee)}
    .form-authorisation-form-branch:last-child{border-bottom:0}
    .form-authorisation-branch-mark{color:var(--text-secondary,#65756c);font-weight:800}
    .form-authorisation-branch-label{flex:1}
-   .form-authorisation-status{font-size:10px;font-weight:750;white-space:nowrap;color:var(--text-secondary,#52645c)}
+   .form-authorisation-status{font-size:12px;font-weight:750;white-space:nowrap;color:var(--text-secondary,#52645c)}
    @media(max-width:600px){.form-authorisation-category-main,.form-authorisation-form-branch{align-items:flex-start;flex-wrap:wrap}.form-authorisation-status,.form-authorisation-form-branch small{margin-left:24px;white-space:normal}}
   `}</style>
  </section>;
