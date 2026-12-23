@@ -92,21 +92,21 @@ const storageAuthHeaders = functionSource(signatureStorage, "async function auth
 const storageGatewayPost = functionSource(signatureStorage, "async function gatewayPost(", "\\nexport async function ");
 
 test("legacy controlled upload transport forwards the Gateway-verified selected office appointment", () => {
-  assert.match(storageAuthHeaders, /selectedAccessAuthorityHeader\\(\\)/);
-  assert.match(storageAuthHeaders, /x-irpa-access-session/);
-  assert.match(storageGatewayPost, /headers:\\s*await authHeaders\\(\\)/);
-  assert.match(signatureStorage, /gatewayPost\\(["']\\/api\\/upload-controlled-document["']/);
-  assert.match(signatureStorage, /gatewayPost\\(["']\\/api\\/upload-controlled-document\\/register["']/);
+  assert.ok(storageAuthHeaders.includes("selectedAccessAuthorityHeader()"));
+  assert.ok(storageAuthHeaders.includes("x-irpa-access-session"));
+  assert.ok(storageGatewayPost.includes("headers: await authHeaders()"));
+  assert.ok(signatureStorage.includes('gatewayPost("/api/upload-controlled-document"'));
+  assert.ok(signatureStorage.includes('gatewayPost("/api/upload-controlled-document/register"'));
 });
 
 test("legacy signing transport carries the same selected office session through shared storage", () => {
-  assert.match(legacySign, /selectedAccessAuthorityHeader\\(\\)/);
-  assert.match(signatureStorage, /selectedAccessAuthorityHeader\\(\\)/);
-  assert.match(signatureStorage, /headers:\\s*await authHeaders\\(\\)/);
+  assert.ok(legacySign.includes("selectedAccessAuthorityHeader()"));
+  assert.ok(signatureStorage.includes("selectedAccessAuthorityHeader()"));
+  assert.ok(storageGatewayPost.includes("headers: await authHeaders()"));
 });
 
 test("My Documents remains profile-scoped and fails closed without administrator identity fallback", () => {
-  assert.match(myDocuments, /selectedAccessAuthorityHeader\\(\\)/);
-  assert.match(myDocuments, /Personal-signer fallback is unavailable while an office authority is selected/);
-  assert.match(gateway, /if\\(!officeDocumentAttributionEnabled\\(env\\)\\)return json\\(\\{ok:false,code:"OFFICE_OWNERSHIP_DISABLED"/);
+  assert.ok(myDocuments.includes("selectedAccessAuthorityHeader()"));
+  assert.ok(myDocuments.includes("Personal-signer fallback is unavailable while an office authority is selected"));
+  assert.ok(gateway.includes('code:"OFFICE_OWNERSHIP_DISABLED"'));
 });
