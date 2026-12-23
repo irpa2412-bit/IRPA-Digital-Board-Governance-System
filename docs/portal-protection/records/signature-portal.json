@@ -431,7 +431,6 @@
       "prNumber": null
     },
     {
- fix/owner-signing-session-route-20261221
       "at": "2026-12-21T09:56:22.172Z",
       "expiresAt": "2026-12-24T09:56:22.172Z",
       "actor": "irpa2412-bit",
@@ -447,7 +446,6 @@
       "commentUrl": "https://github.com/irpa2412-bit/IRPA-Digital-Board-Governance-System/pull/1477#issuecomment-7909755916",
       "command": "renew",
       "reason": "narrow shared client helper scope for owner-controlled personal signing-portal deletion; preserve all existing signing and archive invariants and Signature Portal lock tests.",
- main
       "prNumber": null
     }
   ],
