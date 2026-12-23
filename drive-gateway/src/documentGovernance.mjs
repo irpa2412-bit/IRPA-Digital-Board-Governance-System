@@ -99,11 +99,6 @@ function append(record,actor,action,details,clock){
   const next={...record,audit:[...(record.audit||[]),item],updatedAt:item.createdAt,lastActivityAt:item.createdAt};
   return {...next,...documentRequestProgress(next)};
 }
-function append(record,actor,action,details,clock){
-  const item=event(record,actor.uid,action,details,clock);
-  const next={...record,audit:[...(record.audit||[]),item],updatedAt:item.createdAt,lastActivityAt:item.createdAt};
-  return {...next,...documentRequestProgress(next)};
-}
 export function documentGovernanceRequiredForIssue(env,type,initiatorAuthority={}){
   const tier=documentGovernanceTier(type);
   return (String(env?.DOCUMENT_GOVERNANCE_ENFORCED||"").toLowerCase()==="true"||initiatorAuthority?.allowed===true)
