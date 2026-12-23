@@ -31,6 +31,12 @@ test("translation refuses empty provider output and gives chunk progress feedbac
   assert.match(translation, /selected\.processingError&&<div className="error-message action-feedback"/);
 });
 
+test("unspecified source language is never silently treated as English", () => {
+  assert.match(translation, /\{"AUTO":"","other":""/);
+  assert.match(translation, /if\(!sourceLanguage\)throw new Error\("Select the document source language/);
+  assert.match(translation, /<option value="">Select the document source language<\/option>/);
+});
+
 test("My Documents reader uses the authenticated document-lifecycle download route", () => {
   assert.match(reader, /import\{downloadLifecycleDocument\}from"\.\.\/firebase\/documentLifecycle"/);
   assert.match(reader, /lifecycleDocument\?await downloadLifecycleDocument\(documentId,doc\.fileId\)/);
