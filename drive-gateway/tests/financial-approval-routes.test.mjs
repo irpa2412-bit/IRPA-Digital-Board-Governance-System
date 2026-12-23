@@ -4,11 +4,12 @@ import {createFinancialApprovalRouter} from "../src/financialApprovalRoutes.mjs"
 const today="2026-01-01",future="2027-12-31";
 const employee=(uid,position)=>({uid,status:"Active",fullName:uid,currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future}});
 function harness({actor="approver",employees=[],grants=[],record={},path="financeTransactions",collections={}}={}){
- const writes=[],audits=[];
+ const writes=[],audits=[],queryCalls=[];
  const deps={
   authenticateFirebaseRequest:async()=>({user_id:actor,email:actor+"@irpa.or.tz"}),
   getFirestoreAdminAccessToken:async()=>"mock-token",
-  getFirestoreDocumentsByField:async(_env,collection,field,value)=>collection==="employees"?employees.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):((collections[collection]||[]).filter(x=>x[field]===value).map(data=>({data,name:"projects/mock/databases/(default)/documents/"+collection+"/"+data.id}))),
+  getFirestoreDocumentsByField:async(_env,collection,field,value)=>{queryCalls.push({kind:"equal",collection,field,value});return collection==="employees"?employees.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):((collections[collection]||[]).filter(x=>x[field]===value).map(data=>({data,name:"projects/mock/databases/(default)/documents/"+collection+"/"+data.id})));},
+  getFirestoreDocumentsByFieldIn:async(_env,collection,field,values)=>{queryCalls.push({kind:"in",collection,field,values});return (collections[collection]||[]).filter(item=>values.includes(item[field])).map(data=>({data,name:"projects/mock/databases/(default)/documents/"+collection+"/"+data.id}));},
   firestoreDocumentToPlain:x=>x?.data||x,
   getFirestoreDocument:async(_env,p)=>p===path+"/record"?{data:record,updateTime:"record-update"}:p==="procurementRequests/record"?{data:record,updateTime:"record-update"}:null,
   updateFirestoreDocument:async(_env,p,_token,fields)=>{writes.push({path:p,fields});return{}},
@@ -16,7 +17,7 @@ function harness({actor="approver",employees=[],grants=[],record={},path="financ
   corsHeaders:()=>({}),
   fetchFn:async(url,options={})=>{audits.push({url,body:options.body});if(String(url).includes(":beginTransaction"))return{ok:true,json:async()=>({transaction:"mock-tx"})};if(String(url).includes(":batchGet"))return{ok:true,json:async()=>[{found:{fields:{poNumber:{integerValue:"7"}},updateTime:"counter-update"}}]};return{ok:true,json:async()=>({})}}
  };
- return {route:createFinancialApprovalRouter(deps),writes,audits};
+ return {route:createFinancialApprovalRouter(deps),writes,audits,queryCalls};
 }
 const req=(path,body,method="POST")=>new Request("https://worker.test"+path,{method,headers:{"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
 const approverGrant={id:"grant-a",employeeUid:"approver",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:today,effectiveTo:future};
@@ -284,4 +285,28 @@ test("Purchase Order self-approval, expired/revoked delegates and Board Secretar
   const response=await h.route(req("/api/procurement/po/approval",{requestId:"record"}),{FIREBASE_PROJECT_ID:"mock"},"/api/procurement/po/approval");
   assert.equal(response.status,403,"Purchase Order approval must refuse "+actor);
  }
+});
+
+test("Finance approval inbox batches status reads and reuses Employee Register snapshots within one Worker invocation",async()=>{
+ const pendingOne={id:"finance-task-1",status:"Pending Approval",initiatorUid:"requester-one",createdByUid:"requester-one",amount:100};
+ const pendingTwo={id:"finance-task-2",status:"Under Review",initiatorUid:"requester-two",createdByUid:"requester-two",amount:200};
+ const h=harness({
+  actor:"approver",
+  employees:[employee("ed","Executive Director"),employee("approver","Finance Officer")],
+  grants:[approverGrant],
+  collections:{financeTransactions:[pendingOne,pendingTwo]}
+ });
+ const response=await h.route(req("/api/finance/approval/tasks",null,"GET"),{FIREBASE_PROJECT_ID:"mock"},"/api/finance/approval/tasks");
+ const result=await response.json();
+ assert.equal(response.status,200);
+ assert.deepEqual(result.tasks.map(item=>item.id).sort(),["finance-task-1","finance-task-2"]);
+ const registerReads=h.queryCalls.filter(call=>call.kind==="in");
+ assert.equal(registerReads.length,16,"one status-IN query per Finance register");
+ assert.equal(new Set(registerReads.map(call=>call.collection)).size,16,"each Finance register is queried once");
+ assert.ok(registerReads.every(call=>call.field==="status"&&call.values.length===4),"the one query includes all four awaiting statuses");
+ const authorityReads=h.queryCalls.filter(call=>call.kind==="equal");
+ assert.equal(authorityReads.length,5,"Employee Register and delegation snapshots are read once per Worker invocation");
+ assert.equal(authorityReads.filter(call=>call.collection==="employees").length,3);
+ assert.equal(authorityReads.filter(call=>call.collection==="approverDelegations").length,2);
+ assert.ok(h.queryCalls.length<=21,"inbox read stays within the Worker subrequest budget");
 });
