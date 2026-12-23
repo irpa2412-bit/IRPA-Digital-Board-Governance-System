@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { getIdToken } from "firebase/auth";
 import { auth } from "../firebase/config";
 import { getGoogleDriveGatewayUrl, getTrialGoogleDriveGatewayUrl } from "../firebase/gatewayUrl";
-import { IRPA_DOCUMENT_TYPES } from "../documents/irpaDocumentTypes.mjs";
+import { IRPA_DOCUMENT_TYPES, IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES } from "../documents/irpaDocumentTypes.mjs";
 
 const CATEGORIES = ["Governance", "Administration", "Finance", "Procurement", "Programme", "Operations", "Human Resources", "Information Technology"];
 const clean = value => String(value ?? "").trim();
@@ -34,7 +34,7 @@ async function api(path, method = "GET", body) {
 }
 const dateLabel = value => value ? new Date(value).toLocaleString() : "—";
 const documentEntries = Object.entries(IRPA_DOCUMENT_TYPES).filter(([key, spec]) =>
-  key !== "DOCUMENT_REGISTER" && spec.registration !== false && Array.isArray(spec.fields) && spec.fields.length
+  key !== "DOCUMENT_REGISTER" && !IRPA_DOCUMENT_GOVERNANCE_DIRECT_ISSUE_TYPES.includes(key) && spec.registration !== false && Array.isArray(spec.fields) && spec.fields.length
 );
 const fieldLabel = value => String(value).replace(/([A-Z])/g, " $1").replace(/^./, letter => letter.toUpperCase());
 
