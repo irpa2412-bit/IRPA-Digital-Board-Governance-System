@@ -4,10 +4,10 @@ import {createFinancialApprovalRouter} from "../src/financialApprovalRoutes.mjs"
 const today="2026-01-01",future="2027-12-31";
 const employee=(uid,position)=>({uid,status:"Active",fullName:uid,currentAppointment:{title:position,effectiveFrom:today,effectiveTo:future}});
 function harness({actor="approver",employees=[],grants=[],record={},path="financeTransactions",collections={}}={}){
- const writes=[],audits=[],queryCalls=[];
+ const writes=[],audits=[],queryCalls=[];let adminTokenCalls=0;
  const deps={
   authenticateFirebaseRequest:async()=>({user_id:actor,email:actor+"@irpa.or.tz"}),
-  getFirestoreAdminAccessToken:async()=>"mock-token",
+  getFirestoreAdminAccessToken:async()=>{adminTokenCalls+=1;return "mock-token";},
   getFirestoreDocumentsByField:async(_env,collection,field,value)=>{queryCalls.push({kind:"equal",collection,field,value});return collection==="employees"?employees.filter(x=>x[field]===value).map(data=>({data})):collection==="approverDelegations"?grants.filter(x=>x[field]===value).map(data=>({data})):((collections[collection]||[]).filter(x=>x[field]===value).map(data=>({data,name:"projects/mock/databases/(default)/documents/"+collection+"/"+data.id})));},
   getFirestoreDocumentsByFieldIn:async(_env,collection,field,values)=>{queryCalls.push({kind:"in",collection,field,values});return (collections[collection]||[]).filter(item=>values.includes(item[field])).map(data=>({data,name:"projects/mock/databases/(default)/documents/"+collection+"/"+data.id}));},
   firestoreDocumentToPlain:x=>x?.data||x,
@@ -17,7 +17,7 @@ function harness({actor="approver",employees=[],grants=[],record={},path="financ
   corsHeaders:()=>({}),
   fetchFn:async(url,options={})=>{audits.push({url,body:options.body});if(String(url).includes(":beginTransaction"))return{ok:true,json:async()=>({transaction:"mock-tx"})};if(String(url).includes(":batchGet"))return{ok:true,json:async()=>[{found:{fields:{poNumber:{integerValue:"7"}},updateTime:"counter-update"}}]};return{ok:true,json:async()=>({})}}
  };
- return {route:createFinancialApprovalRouter(deps),writes,audits,queryCalls};
+ return {route:createFinancialApprovalRouter(deps),writes,audits,queryCalls,get adminTokenCalls(){return adminTokenCalls;}};
 }
 const req=(path,body,method="POST")=>new Request("https://worker.test"+path,{method,headers:{"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
 const approverGrant={id:"grant-a",employeeUid:"approver",edUid:"ed",grantType:"APPROVER",status:"ACTIVE",portal:"FINANCE",docTypes:["PAYMENT_VOUCHER"],effectiveFrom:today,effectiveTo:future};
@@ -309,4 +309,5 @@ test("Finance approval inbox batches status reads and reuses Employee Register s
  assert.equal(authorityReads.filter(call=>call.collection==="employees").length,3);
  assert.equal(authorityReads.filter(call=>call.collection==="approverDelegations").length,2);
  assert.ok(h.queryCalls.length<=21,"inbox read stays within the Worker subrequest budget");
+ assert.equal(h.adminTokenCalls,1,"one Firestore admin token is acquired and reused across all record resolutions");
 });
