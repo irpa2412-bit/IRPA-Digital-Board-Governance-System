@@ -95,3 +95,42 @@ test("PCU verification register exposes every saved mandate and job description 
  assert.match(manager,/recordSearch/);
  assert.doesNotMatch(manager,/mandates\.slice\(0,30\)|descriptions\.slice\(0,30\)/);
 });
+
+const edExtension=fs.readFileSync("src/pages/PcuExecutiveAuthorizationExtension.jsx","utf8");
+const administrativeProfiles=fs.readFileSync("src/pages/AdministrativeProfiles.jsx","utf8");
+
+test("verified Executive Director profile mounts the PCU authorization extension",()=>{
+ assert.match(administrativeProfiles,/import PcuExecutiveAuthorizationExtension from "\.\/PcuExecutiveAuthorizationExtension"/);
+ assert.match(administrativeProfiles,/isExecutive&&stampSessionVerified&&<PcuExecutiveAuthorizationExtension/);
+ assert.match(edExtension,/if\(!isExecutive\|\|!verified\)return null/);
+ assert.match(edExtension,/PCU operating-model review and authorisation/);
+});
+
+test("Executive Director PCU extension reads only organisation structure, mandates and job descriptions",()=>{
+ for(const collectionName of ["nodes","mandates","jobDescriptions"])
+  assert.match(edExtension,new RegExp('subscribe\("'+collectionName+'"'));
+ assert.doesNotMatch(edExtension,/subscribe\("(delegations|escalationPolicies|workflowDefinitions|workflowInstances|dutyAssignments)"/);
+ assert.match(edExtension,/Inspect complete node record/);
+ assert.match(edExtension,/Inspect complete mandate/);
+ assert.match(edExtension,/Inspect complete job description/);
+});
+
+test("Executive Director PCU decisions require a note, approval evidence and immutable audit entry",()=>{
+ assert.match(edExtension,/if\(!note\)/);
+ assert.match(edExtension,/decision==="APPROVE"&&!evidenceReference/);
+ assert.match(edExtension,/PCU_JOB_DESCRIPTION_APPROVED/);
+ assert.match(edExtension,/PCU_JOB_DESCRIPTION_RETURNED/);
+ assert.match(edExtension,/permissionsActivated/);
+ assert.match(edExtension,/does not appoint a person or grant access/);
+});
+
+test("production and staging rules scope ED PCU reads and job-description review writes",()=>{
+ for(const rules of [productionRules,stagingRules]){
+  assert.match(rules,/collectionName in \["nodes","mandates","jobDescriptions"\]&&jobDescriptionExecutiveDirector\(\)/);
+  assert.match(rules,/jobDescriptionExecutiveDirector\(\)&&tenantId=="irpa"&&collectionName=="jobDescriptions"/);
+  assert.match(rules,/actualUpdateAllowed\(\)/);
+  assert.match(rules,/affectedKeys\(\)\.hasOnly\(\["status","executiveDirectorReview","updatedAt"\]\)/);
+  assert.match(rules,/PCU_JOB_DESCRIPTION_APPROVED","PCU_JOB_DESCRIPTION_RETURNED"/);
+  assert.match(rules,/allow delete:if false/);
+ }
+});
