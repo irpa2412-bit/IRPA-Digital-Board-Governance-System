@@ -406,12 +406,14 @@ export function createDocumentLifecycleRouter(deps) {
       fields.classification=classification;
       fields.authorizedRoles=documentReadRolesForType(type);
       if(governanceRequest){
-        fields.authorisationStatus="APPROVED";
+        fields.authorisationStatus=governanceRequest.approvalStatus==="NOT_REQUIRED"?"NOT_REQUIRED":"APPROVED";
         fields.authorisationRequestId=governanceRequest.id;
-        fields.authorisingOfficerUid=governanceRequest.assigneeUid;
-        fields.authorisingOfficerName=governanceRequest.assigneeName||governanceRequest.assigneeUid;
-        fields.authorisingOfficerRole=governanceRequest.assigneeRole;
-        fields.authorisedAt=governanceRequest.decidedAt;
+        if(governanceRequest.approvalStatus!=="NOT_REQUIRED"){
+          fields.authorisingOfficerUid=governanceRequest.assigneeUid;
+          fields.authorisingOfficerName=governanceRequest.assigneeName||governanceRequest.assigneeUid;
+          fields.authorisingOfficerRole=governanceRequest.assigneeRole;
+          fields.authorisedAt=governanceRequest.decidedAt;
+        }
       }
       if(words)fields.amountInWords=words;
       const issued=await deps.issueIrpaDocument(env,{type,year:new Date().getUTCFullYear(),fields:{...fields,title:spec.label,classification,archiveCategory,ownerUid:identity.uid},ownerUid:identity.uid,ownerEmail:identity.email,department:identity.department,portal:spec.destinationPortal||spec.portal,registrationNumber:spec.registration?IRPA_REGISTRATION_NUMBER:null,fixtureDocumentId:fixtureDocumentId||undefined});
