@@ -36,7 +36,9 @@ test("staff-form implementation keeps self-approval, profile, stage and finance 
  assert.match(source,/AWAITING_EXTERNAL_DELIVERY/);
  assert.match(source,/nextRequiredStage/);
  assert.match(source,/EMERGENCY_LOAN_TERMS_REQUIRED/);
- assert.match(source,/FUNDS_CONFIRMATION_FIELDS_REQUIRED/);
+ assert.match(source,/FINANCE_FIELDS_APPLICANT_FORBIDDEN/);
+  assert.match(source,/MAX_FIELDS_PER_OFFICER=3/);
+  assert.match(source,/fieldNames/);
 });
 
 test("all three requested staff forms are registered and route stages are not role-count hardcoded",async()=>{
@@ -77,7 +79,7 @@ test("staff leave forms do not require Finance handoff and Funds Availability is
  assert.match(source,/RETURN_DATE_REQUIRED/);
  assert.match(payments,/Amount to be confirmed/);
  assert.match(payments,/form.requestedAmount/);
- assert.match(source,/FUNDS_CONFIRMATION_FIELDS_REQUIRED/);
+ assert.match(source,/FINANCE_FIELDS_APPLICANT_FORBIDDEN/);
  assert.match(registry,/"Funds Availability Confirmation"/);
  assert.match(registry,/"availableBalance"/);
  assert.match(payments,/InitiatorFormReview/);
