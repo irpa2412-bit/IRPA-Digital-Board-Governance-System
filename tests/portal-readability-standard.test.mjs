@@ -5,6 +5,7 @@ import fs from "node:fs";
 const css = fs.readFileSync(new URL("../src/styles/portal-readability-standard.css", import.meta.url), "utf8");
 const tokens = fs.readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
 const entry = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+const bootstrap = fs.readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
 
 function luminance(hex) {
   const rgb = hex.slice(1).match(/../g).map(v => parseInt(v, 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -40,7 +41,9 @@ test("primary, muted, form, placeholder and action colour pairs meet WCAG AA", (
     ["#17364d", "#ffffff"],
     ["#586d7b", "#ffffff"],
     ["#ffffff", "#075b9b"],
-    ["#203e53", "#e7eff5"]
+    ["#203e53", "#e7eff5"],
+    ["#123d2c", "#ffffff"],
+    ["#ffffff", "#155b3b"]
   ];
   for (const [foreground, background] of pairs) {
     assert.ok(contrast(foreground, background) >= 4.5, `${foreground} on ${background} must be at least 4.5:1`);
