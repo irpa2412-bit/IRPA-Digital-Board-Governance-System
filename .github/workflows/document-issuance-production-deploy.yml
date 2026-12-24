@@ -1,27 +1,291 @@
-name: Retired Documents deployment path — validation only
+name: Deploy IRPA Documents Feature to Production (Narrow)
 
 on:
-  workflow_call:
+  push:
+    branches: [main]
+    paths:
+      - "docs/probe/document-issuance/deploy-trigger.json"
 
 permissions:
   contents: read
 
+concurrency:
+  # This workflow deploys the same frontend Worker as cloudflare-pages-deploy.yml.
+  # Share its lock so the two production deploy pipelines cannot overwrite each
+  # other's static asset manifest or publish mixed Worker/asset versions.
+  group: irpa-cloudflare-frontend-worker
+  cancel-in-progress: false
+
 jobs:
-  validate-only:
-    name: Gateway validation only (no deployment authority)
+  deploy:
+    if: false # retired: canonical Gateway workflow owns production deployment
+    environment: production
     runs-on: ubuntu-latest
+    timeout-minutes: 35
     steps:
-      - name: Checkout
+      - name: Checkout exact authorized commit
         uses: actions/checkout@v4
-      - name: Setup Node.js 22
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: "22"
           cache: npm
-          cache-dependency-path: drive-gateway/package-lock.json
-      - name: Install locked Gateway dependencies
+          cache-dependency-path: |
+            package-lock.json
+            drive-gateway/package-lock.json
+
+      - name: Validate one-time deployment authorization and unchanged data controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require("node:fs");
+          const p = JSON.parse(fs.readFileSync("docs/probe/document-issuance/deploy-trigger.json", "utf8"));
+          const expected = {
+            authorizationMarker: "IRPA-DOCUMENT-ISSUANCE-DEPLOY-ONCE",
+            deploymentWorkflow: ".github/workflows/document-issuance-production-deploy.yml",
+            preserveLiveDocumentPathwayFlags: true,
+            documentIssuanceModuleEnabled: true,
+            documentGovernanceEnforced: true,
+            secretSync: false,
+            secretValuesPrintedOrModified: false,
+            firestoreRulesDeployment: false,
+            productionDataMutation: false,
+            gatewayAndFrontendRollbackRequired: true
+          };
+          for (const [key, value] of Object.entries(expected)) {
+            if (p[key] !== value) throw new Error("DOCUMENT_ISSUANCE_DEPLOY_AUTH_INVALID_" + key);
+          }
+          console.log("Narrow Documents deployment authorization verified; only the Documents issuance module is enabled; no rules, business data or secret values are changed.");
+          NODE
+
+      - name: Install and test Gateway
         working-directory: drive-gateway
+        run: |
+          set -euo pipefail
+          npm ci
+          npm test
+
+      - name: Verify live Gateway state and capture previous deployment versions
+        id: previous
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" "https://api.cloudflare.com/client/v4/user/tokens/verify" >/tmp/cf-token.json
+          node -e 'const x=require("/tmp/cf-token.json");if(!x.success)process.exit(1);'
+          curl --fail --silent --show-error --max-time 20 https://irpa-google-drive-gateway.irpa-governance.workers.dev/health >/tmp/gateway-before.json
+          curl --fail --silent --show-error --max-time 20 "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/?__irpa_before=$GITHUB_SHA" >/tmp/frontend-before.html
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments" >/tmp/gateway-deployments-before.json
+          curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/irpa-digital-board-governance-frontend/deployments" >/tmp/frontend-deployments-before.json
+          node <<'NODE'
+          const fs=require("node:fs");
+          const h=JSON.parse(fs.readFileSync("/tmp/gateway-before.json","utf8"));
+          if(h.ok!==true||h.environment==="staging"||!h.commit)throw new Error("PRODUCTION_GATEWAY_HEALTH_INVALID");
+          if(typeof h.documentIssuanceModuleEnabled!=="boolean")throw new Error("LIVE_DOCUMENT_ISSUANCE_MODULE_STATE_UNREADABLE");
+          if(typeof h.documentGovernanceEnforced!=="boolean")throw new Error("LIVE_DOCUMENT_GOVERNANCE_STATE_UNREADABLE");
+          if(typeof h.documentPathwayV2Enabled!=="boolean"||!["disabled","all-users"].includes(String(h.documentPathwayV2Mode))||Number(h.documentPathwayV2CanaryCount)!==0)throw new Error("LIVE_DOCUMENT_PATHWAY_FLAGS_NOT_SAFE_TO_PRESERVE");
+          if(h.documentPathwayV2Enabled!==(h.documentPathwayV2Mode==="all-users"))throw new Error("LIVE_DOCUMENT_PATHWAY_FLAG_MODE_MISMATCH");
+          const gw=JSON.parse(fs.readFileSync("/tmp/gateway-deployments-before.json","utf8"));
+          const fe=JSON.parse(fs.readFileSync("/tmp/frontend-deployments-before.json","utf8"));
+          const current=(x)=>x.result?.deployments?.[0]?.versions?.find(v=>Number(v.percentage)===100)?.version_id;
+          const gatewayVersion=current(gw),frontendVersion=current(fe);
+          if(!gw.success||!fe.success||!gatewayVersion||!frontendVersion)throw new Error("PREVIOUS_PRODUCTION_WORKER_VERSIONS_NOT_VERIFIED");
+          const html=fs.readFileSync("/tmp/frontend-before.html","utf8");
+          const frontendBuild=html.match(/<meta\s+name=["']irpa-build-version["']\s+content=["']([^"']+)["']/i)?.[1];
+          if(!frontendBuild)throw new Error("PREVIOUS_FRONTEND_BUILD_STAMP_NOT_VERIFIED");
+          const v2=String(h.documentPathwayV2Enabled),allUsers=String(h.documentPathwayV2Mode==="all-users");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT,[
+            "gateway_version="+gatewayVersion,
+            "frontend_version="+frontendVersion,
+            "frontend_build="+frontendBuild,
+            "gateway_v2="+v2,
+            "gateway_all_users="+allUsers,
+            "gateway_canary_count=0",
+            "gateway_governance_enforced="+String(h.documentGovernanceEnforced),
+            ""
+          ].join("\n"));
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,[
+            "### Production baseline captured",
+            "- Gateway commit: "+h.commit,
+            "- Gateway Worker version: "+gatewayVersion,
+            "- Frontend build stamp: "+frontendBuild,
+            "- Frontend Worker version: "+frontendVersion,
+            "- Existing Documents V2 state preserved: "+v2+" / "+h.documentPathwayV2Mode+" / canary 0",
+            ""
+          ].join("\n"));
+          console.log(JSON.stringify({gatewayCommit:h.commit,gatewayVersion,frontendBuild,frontendVersion,documentPathwayV2Enabled:h.documentPathwayV2Enabled,documentPathwayV2Mode:h.documentPathwayV2Mode,canaryCount:0}));
+          NODE
+
+      - name: Install locked frontend dependencies
         run: npm ci
-      - name: Run complete Gateway test suite
+
+      - name: Build frontend against the verified live Gateway state
+        env:
+          VITE_BUILD_COMMIT: ${{ github.sha }}
+          VITE_DOCUMENT_PATHWAY_V2_DOCUMENTS: ${{ steps.previous.outputs.gateway_v2 }}
+          VITE_FIREBASE_VAPID_KEY: ${{ secrets.VITE_FIREBASE_VAPID_KEY }}
+          VITE_GOOGLE_DRIVE_GATEWAY_URL: ${{ secrets.VITE_GOOGLE_DRIVE_GATEWAY_URL }}
+          VITE_GATEWAY_ORIGIN: ${{ secrets.VITE_GATEWAY_ORIGIN || 'https://irpa-google-drive-gateway.irpa-governance.workers.dev' }}
+          VITE_GOOGLE_WEATHER_API_KEY: ${{ secrets.VITE_GOOGLE_WEATHER_API_KEY }}
+          VITE_GRANT_CRAWLER_WORKER_URL: https://irpa-grant-crawler-production.irpa-governance.workers.dev
+          VITE_GRANT_ASSISTANT_WORKER_URL: https://irpa-dbgs-grant-crawler.irpa-governance.workers.dev
+        run: |
+          set -euo pipefail
+          VITE_BUILD_TIME="$(date -u +'%Y-%m-%dT%H:%M:%SZ')" npm run build
+          test -s dist/index.html
+          grep -Fq "content=\"$GITHUB_SHA\"" dist/index.html
+          test -d dist/assets
+          npm run check:production-readability
+          npm run verify:production-readability
+
+      - name: Upload immutable frontend artifact for production browser verification
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-frontend-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Deploy Gateway Worker with Documents issuance enabled; preserve all unrelated flags
+        id: gateway
         working-directory: drive-gateway
-        run: npm test
+        env:
+          GIT_SHA: ${{ github.sha }}
+          V2: ${{ steps.previous.outputs.gateway_v2 }}
+          ALL_USERS: ${{ steps.previous.outputs.gateway_all_users }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          npx wrangler deploy --config wrangler.toml --name irpa-google-drive-gateway --keep-vars \
+            --var "GIT_SHA:$GIT_SHA" \
+            --var "DOCUMENT_ISSUANCE_MODULE_ENABLED:true" \
+            --var "DOCUMENT_GOVERNANCE_ENFORCED:true" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_DOCUMENTS:$V2" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_ALL_USERS:$ALL_USERS" \
+            --var "IRPA_DOCUMENT_PATHWAY_V2_CANARY_UIDS:"
+
+      - name: Verify Gateway health and preserved release flags
+        env:
+          GIT_SHA: ${{ github.sha }}
+          V2: ${{ steps.previous.outputs.gateway_v2 }}
+          ALL_USERS: ${{ steps.previous.outputs.gateway_all_users }}
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS+180))
+          while ((SECONDS<deadline)); do
+            status="$(curl --silent --show-error --max-time 10 -o /tmp/gateway-after.json -w '%{http_code}' https://irpa-google-drive-gateway.irpa-governance.workers.dev/health || true)"
+            if [[ "$status" == "200" ]] && node <<'NODE'
+          const h=require("/tmp/gateway-after.json");
+          if(h.ok===true&&h.environment!=="staging"&&h.commit===process.env.GIT_SHA&&h.documentIssuanceModuleEnabled===true&&h.documentGovernanceEnforced===true&&String(h.documentPathwayV2Enabled)===process.env.V2&&String(h.documentPathwayV2Mode==="all-users")===process.env.ALL_USERS&&Number(h.documentPathwayV2CanaryCount)===0)process.exit(0);
+          process.exit(1);
+          NODE
+            then
+              echo "Gateway health and unchanged release flags verified."
+              break
+            fi
+            sleep 5
+          done
+          test -s /tmp/gateway-after.json
+          node -e 'const h=require("/tmp/gateway-after.json");if(h.commit!==process.env.GIT_SHA||h.environment==="staging"||h.documentIssuanceModuleEnabled!==true||h.documentGovernanceEnforced!==true)process.exit(1);'
+          if ((SECONDS>=deadline)); then echo "Gateway health verification timed out." >&2; exit 1; fi
+
+      - name: Deploy frontend Worker
+        id: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler deploy --keep-vars --config wrangler.jsonc
+
+      - name: Verify frontend build stamp, static assets and health
+        env:
+          GIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          deadline=$((SECONDS+240))
+          while ((SECONDS<deadline)); do
+            status="$(curl --silent --show-error --max-time 15 -o /tmp/frontend-after.html -w '%{http_code}' "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/?__irpa_verify=$GITHUB_SHA" || true)"
+            if [[ "$status" == "200" ]] && node <<'NODE'
+          const fs=require("node:fs"),html=fs.readFileSync("/tmp/frontend-after.html","utf8");
+          const build=html.match(/<meta\s+name=["']irpa-build-version["']\s+content=["']([^"']+)["']/i)?.[1];
+          if(build===process.env.GIT_SHA)process.exit(0);
+          process.exit(1);
+          NODE
+            then break; fi
+            sleep 5
+          done
+          node <<'NODE'
+          const fs=require("node:fs"),html=fs.readFileSync("/tmp/frontend-after.html","utf8");
+          const build=html.match(/<meta\s+name=["']irpa-build-version["']\s+content=["']([^"']+)["']/i)?.[1];
+          if(build!==process.env.GIT_SHA)throw new Error("LIVE_FRONTEND_BUILD_STAMP_MISMATCH");
+          NODE
+          curl --fail --silent --show-error --max-time 20 "https://irpa-digital-board-governance-frontend.irpa-governance.workers.dev/__irpa_health?__irpa_verify=$GITHUB_SHA" >/tmp/frontend-health-after.json
+          node <<'NODE'
+          const h=require("/tmp/frontend-health-after.json");
+          if(h.ok!==true||h.service!=="IRPA-DBGS frontend static assets")throw new Error("LIVE_FRONTEND_HEALTH_INVALID");
+          console.log(JSON.stringify({frontendBuild:process.env.GIT_SHA,health:h}));
+          NODE
+          curl --fail --silent --show-error --max-time 20 "https://irpa-google-drive-gateway.irpa-governance.workers.dev/health" >/tmp/gateway-final-health.json
+
+      - name: Record deployed Worker version identifiers
+        if: success()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GIT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in irpa-google-drive-gateway irpa-digital-board-governance-frontend; do
+            curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$script/deployments" >"/tmp/$script-after.json"
+          done
+          node <<'NODE'
+          const fs=require("node:fs");
+          const gateway=JSON.parse(fs.readFileSync("/tmp/irpa-google-drive-gateway-after.json","utf8"));
+          const frontend=JSON.parse(fs.readFileSync("/tmp/irpa-digital-board-governance-frontend-after.json","utf8"));
+          const current=x=>x.result?.deployments?.[0]?.versions?.find(v=>Number(v.percentage)===100)?.version_id;
+          const gatewayVersion=current(gateway),frontendVersion=current(frontend);
+          if(!gateway.success||!frontend.success||!gatewayVersion||!frontendVersion)throw new Error("DEPLOYED_WORKER_VERSION_IDS_NOT_VERIFIED");
+          const summary=[
+            "### Documents production deployment verified",
+            "- Commit / web build stamp: "+process.env.GIT_SHA,
+            "- Gateway Worker version ID: "+gatewayVersion,
+            "- Frontend Worker version ID: "+frontendVersion,
+            "- Gateway health: HTTP 200; commit matched",
+            "- Frontend health: HTTP 200; build stamp matched",
+            "- Document pathway flags: preserved from pre-deploy live health",
+            "- Documents issuance module: enabled",
+            "- Conditional document authorisation enforcement: enabled",
+            "- Firestore rules / production data / secrets: unchanged",
+            ""
+          ].join("\n");
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary);
+          console.log(JSON.stringify({commit:process.env.GIT_SHA,gatewayVersion,frontendVersion}));
+          NODE
+
+      - name: Roll back both Workers if any post-deployment gate fails
+        if: failure() && steps.previous.outputs.gateway_version != '' && steps.previous.outputs.frontend_version != '' && (steps.gateway.outcome != 'skipped' || steps.frontend.outcome != 'skipped')
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIOUS_GATEWAY_VERSION: ${{ steps.previous.outputs.gateway_version }}
+          PREVIOUS_FRONTEND_VERSION: ${{ steps.previous.outputs.frontend_version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for item in "irpa-google-drive-gateway:$PREVIOUS_GATEWAY_VERSION" "irpa-digital-board-governance-frontend:$PREVIOUS_FRONTEND_VERSION"; do
+            script="${item%%:*}"; version="${item#*:}"
+            payload="$(node -e 'process.stdout.write(JSON.stringify({strategy:"percentage",versions:[{version_id:process.argv[1],percentage:100}],annotations:{"workers/message":"Rollback after failed IRPA Documents release gate"}}))' "$version")"
+            curl --fail --silent --show-error -X POST "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/$script/deployments" -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json" --data "$payload" >"/tmp/$script-rollback.json"
+            node -e 'const x=require(process.argv[1]);if(!x.success)process.exit(1);' "/tmp/$script-rollback.json"
+          done
+          echo "Rollback requests for both previous Worker versions accepted; verify the corresponding deployment records before treating rollback as complete."
