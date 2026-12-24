@@ -213,7 +213,7 @@ export function createStaffFormWorkflowRouter(deps){
      const next={...record,signatureDeclaration,externalSignatureDeliveryStatus:isExternalSignatureDeclaration(signatureDeclaration.type)?"AWAITING_EXTERNAL_DELIVERY":"NOT_REQUIRED",payload,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:firstStageIndex+1,assignedUid:routeStages[firstStageIndex].assigneeUid,routeSnapshot:{version:config.version,stages:routeStages,edOriginIndependentApproval:norm(currentTitle(who.profile))==="executivedirector",financeAssigneeUid:config.financeAssigneeUid,financeAssigneeName:config.financeAssigneeName},authorisingOffice:finalAuthoriser?.authorisingOffice||"",authorisingOfficerUid:finalAuthoriser?.authorisingOfficerUid||"",authorisingOfficerName:finalAuthoriser?.assigneeName||"",updatedAt:now,audit:[...(record.audit||[]),event],returnReason:null,financeStatus:"NOT_READY"};
     await put(env,who.token,"staffFormWorkflowRequests",id,next);await auditEvent(env,who.token,id,event);return json({ok:true,request:next},200,headers);
    }
-   const stageFieldsMatch=pathname.match(/^\\/api\\/staff-form-workflow\\/requests\\/([A-Za-z0-9_-]+)\\/fields$/);
+   const stageFieldsMatch=pathname.match(/^\/api\/staff-form-workflow\/requests\/([A-Za-z0-9_-]+)\/fields$/);
    if(stageFieldsMatch&&request.method==="POST"){
     const id=stageFieldsMatch[1],record=await get(env,who.token,"staffFormWorkflowRequests",id);
     if(!record)fail(404,"REQUEST_NOT_FOUND","Staff form request not found.");
@@ -252,7 +252,7 @@ export function createStaffFormWorkflowRouter(deps){
         patch[key]=number;
       }else if(field.type==="date"){
         const value=String(raw).trim(),parsed=date(value);
-        if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)||!parsed||parsed.toISOString().slice(0,10)!==value)
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!parsed||parsed.toISOString().slice(0,10)!==value)
           fail(422,"INVALID_STAGE_FIELD_VALUE","The field "+field.label+" must be a valid date in YYYY-MM-DD format.");
         patch[key]=value;
       }else if(field.type==="select"){
@@ -261,7 +261,7 @@ export function createStaffFormWorkflowRouter(deps){
         patch[key]=value;
       }else{
         if(typeof raw!=="string"&&typeof raw!=="number")fail(422,"INVALID_STAGE_FIELD_VALUE","The field "+field.label+" must be text.");
-        const value=String(raw).replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g,"").trim();
+        const value=String(raw).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g,"").trim();
         if(value.length>5000)fail(422,"STAGE_FIELD_TOO_LONG","The field "+field.label+" exceeds the 5,000 character limit.");
         patch[key]=value;
       }
