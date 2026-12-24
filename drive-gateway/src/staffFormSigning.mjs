@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import { createEnvelope } from "./signing.mjs";
 import { SIGNATURE_FIELD_COORDINATE_SPACE } from "../../src/utils/signatureFieldCoordinates.mjs";
+import { buildExecutableFormCatalog } from "../../src/authorization/formExecutionRegistry.mjs";
 
 const clean = value => String(value ?? "").trim();
 const safeText = value => String(value ?? "").normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f]+/g," ").replace(/[\r\n\t]+/g," ").trim();
@@ -99,6 +100,19 @@ export async function buildStaffApplicationSigningPdf(record, signers) {
     signerPage.drawText("Email: " + safeText(signer.email), {x:42,y:670,size:10,font:regular});
     signerPage.drawText("Document: " + safeText(record.formType + " / " + record.id), {x:42,y:638,size:9,font:regular});
     signerPage.drawText("The Gateway signing page records your electronic signature, declarations, timestamp and cryptographic evidence.", {x:42,y:602,size:9,font:regular,maxWidth:500});
+    const formFields=buildExecutableFormCatalog().find(form=>form.group==="STAFF"&&form.workflowType===record.formType)?.fields||[];
+    const assignedFields=(signer.authorisedFields||[]).map(name=>formFields.find(field=>field.name===name)).filter(field=>field&&field.fieldOwner!=="FINANCE");
+    if(assignedFields.length>3)throw new Error("A staff authorising officer may receive no more than three stage-owned fields.");
+    for(let fieldIndex=0;fieldIndex<assignedFields.length;fieldIndex++){
+      const field=assignedFields[fieldIndex],fieldY=470-fieldIndex*112,fieldHeight=34;
+      const gatewayType=field.type==="number"?"Number":field.type==="date"?"Date":field.type==="textarea"?"Remarks":"Text";
+      const placeholder=field.type==="select"?(field.label+" — options: "+(field.options||[]).join(", ")):field.label;
+      signerPage.drawText(field.label+" *",{x:54,y:fieldY+fieldHeight+7,size:9,font:bold,color:rgb(0.16,0.2,0.18)});
+      signerPage.drawRectangle({x:54,y:fieldY,width:470,height:fieldHeight,borderWidth:1,borderColor:rgb(0.35,0.4,0.37)});
+      signerPage.drawText("Complete this assigned field in the Gateway",{x:64,y:fieldY+12,size:8,font:regular,color:rgb(0.4,0.43,0.4)});
+      const topFraction=(841.89-fieldY-fieldHeight)/841.89;
+      signatureFields.push({fieldId:"staff-field-"+(signer.stageSequence||index)+"-"+field.name,type:gatewayType,page:signaturePageStart+index,x:54/595.28,y:topFraction,width:470/595.28,height:fieldHeight/841.89,coordinateSpace:SIGNATURE_FIELD_COORDINATE_SPACE,signerId:"S"+(index+1),required:true,placeholder});
+    }
     signerPage.drawRectangle({x:54,y:112,width:470,height:108,borderWidth:1,borderColor:rgb(0.35,0.4,0.37)});
     signerPage.drawText("Electronic signature field", {x:68,y:198,size:9,font:regular,color:rgb(0.35,0.4,0.37)});
     signatureFields.push({
