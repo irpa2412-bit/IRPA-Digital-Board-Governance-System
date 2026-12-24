@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createStaffFormWorkflowRouter} from "../src/staffFormWorkflowRouter.mjs";
+import {buildExecutableFormCatalog} from "../../src/authorization/formExecutionRegistry.mjs";
 const now=new Date(),today=now.toISOString().slice(0,10);
 const profiles=[
  {uid:"ed-1",fullName:"Executive Director",status:"Active",currentAppointment:{title:"Executive Director",effectiveFrom:"2025-01-01"}},
@@ -50,6 +51,23 @@ function harness(){
  });
  return {route,records,audit,setActor(uid){actorUid=uid;}};
 }
+
+const STAFF_WORKFLOW_TYPES=[...new Set(buildExecutableFormCatalog().filter(form=>form.group==="STAFF").map(form=>form.workflowType||form.formKey))];
+const FINANCIAL_TYPES=new Set(["SALARY_REQUEST","SALARY_ADVANCE_REQUEST","ALLOWANCE_REQUEST","PER_DIEM_REQUEST","REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM","EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST","OTHER_EMPLOYEE_PAYMENT","FUNDS_AVAILABILITY_CONFIRMATION"]);
+function validStaffPayload(formType){
+ const payload={amount:100,currency:"TZS",period:"December 2026",justification:"TRIAL form-path verification"};
+ if(formType==="LEAVE_APPLICATION"||formType==="LEAVE_EXTENSION_REQUEST")Object.assign(payload,{leaveType:"Annual leave",leaveStartDate:"2026-12-28",leaveEndDate:"2026-12-30",workingDays:3,handoverOfficer:"TRIAL Handover Officer"});
+ if(["LEAVE_CANCELLATION_REQUEST","LEAVE_EXTENSION_REQUEST","RETURN_FROM_LEAVE_NOTICE"].includes(formType))payload.leaveReference="TRIAL-LEAVE-001";
+ if(formType==="RETURN_FROM_LEAVE_NOTICE")payload.returnDate="2026-12-31";
+ if(formType==="FUNDS_AVAILABILITY_CONFIRMATION")Object.assign(payload,{requestedAmount:100,programme:"TRIAL Programme",budgetLine:"TRIAL-001",fundingSource:"TRIAL Funding",availableBalance:250,confirmationBasis:"TRIAL ledger reference",availabilityNotes:"TRIAL Finance verification"});
+ if(["EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST","SALARY_ADVANCE_REQUEST"].includes(formType))Object.assign(payload,{urgencyJustification:"TRIAL urgency",recoveryMonths:2,monthlyRecovery:50});
+ if(formType==="SPECIAL_LOAN_REQUEST")Object.assign(payload,{loanPurpose:"TRIAL purpose",loanTerms:"TRIAL repayment terms"});
+ if(formType==="ALLOWANCE_REQUEST")Object.assign(payload,{allowanceType:"Field",paymentCategory:"TRIAL entitlement"});
+ if(formType==="PER_DIEM_REQUEST")Object.assign(payload,{dutyStation:"TRIAL station",travelDates:"2026-12-28 to 2026-12-30"});
+ if(["REIMBURSEMENT_REQUEST","TRAVEL_EXPENSE_CLAIM"].includes(formType))Object.assign(payload,{expenseCategory:"TRIAL expense",expenseDate:"2026-12-24",receiptReference:"TRIAL-RECEIPT-001"});
+ if(formType==="OTHER_EMPLOYEE_PAYMENT")Object.assign(payload,{paymentCategory:"TRIAL other payment",payee:"TRIAL beneficiary"});
+ return payload;
+}
 const env={FIREBASE_PROJECT_ID:"test"};
 async function call(h,uid,path,method="GET",body){
  h.setActor(uid);const response=await h.route(new Request("https://gateway.test"+path,{method,headers:{"content-type":"application/json","x-irpa-access-session":"test"},...(body?{body:JSON.stringify(body)}:{})}),env,path);
@@ -81,6 +99,24 @@ test("ED-originated request routes first to the highest-ranked independent direc
  assert.equal(result.response.status,201);
  assert.equal(result.data.request.assignedUid,"director-senior");
  assert.equal(result.data.request.routeSnapshot.edOriginIndependentApproval,true);
+});
+
+
+test("all 14 distinct registered staff form workflows require the Gateway declaration",async()=>{
+ const h=harness();
+ assert.equal(STAFF_WORKFLOW_TYPES.length,14,"Special Leave is an alias of LEAVE_APPLICATION, not a fifteenth workflow type");
+ for(const formType of STAFF_WORKFLOW_TYPES){
+  const config=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"TRIAL independent approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:FINANCIAL_TYPES.has(formType)?"finance-1":""});
+  assert.equal(config.response.status,200,formType+" route configuration: "+JSON.stringify(config.data));
+  const payload=validStaffPayload(formType);
+  let result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload});
+  assert.equal(result.response.status,422,formType+" must reject a missing declaration");
+  assert.equal(result.data.code,"SIGNATURE_DECLARATION_REQUIRED",formType+" missing declaration reason");
+  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload,signatureDeclaration:{type:"Internal completion"}});
+  assert.equal(result.response.status,201,formType+" TRIAL submission: "+JSON.stringify(result.data));
+  assert.equal(result.data.request.signatureDeclaration.type,"Internal completion");
+  assert.equal(result.data.request.externalSignatureDeliveryStatus,"NOT_REQUIRED");
+ }
 });
 
 test("staff form declaration is mandatory when delivery flags are OFF",async()=>{
