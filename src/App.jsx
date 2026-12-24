@@ -265,7 +265,9 @@ function memberModules(p,e,selectedAuthority){
   const authorityEmployee=e?{...e,roles:[selected],role:selected}:null;
   const department=String(authorityProfile?.department||authorityEmployee?.department||ROLE_DEPARTMENT[selected]||"").trim();
   const departmental=DEPARTMENTAL_MODULES[department]||[];
-  m.push(...departmental);\n  // DIO receives Finance as a supervisory read-only workspace; server rules remain authoritative.\n  if(["Executive Director","Director Internal Oversight","Internal Oversight Director"].includes(selected))m.push("Finance Portfolio");
+  m.push(...departmental);
+  // DIO receives Finance as a supervisory read-only workspace; server rules remain authoritative.
+  if(["Executive Director","Director Internal Oversight","Internal Oversight Director"].includes(selected))m.push("Finance Portfolio");
   // IT is a departmental extension, not a replacement for the common member gateway.
   if(IT_ROLES.includes(selected))m.push(...IT_OPERATIONS_MODULES);
   if(GIS_MAPPING_ROLES.includes(selected)||["GIS Unit","Geographic Information Systems"].includes(department)||["GIS & Remote Sensing Unit","GPS Field Data Unit","Spatial Data Management Unit"].includes(authorityProfile?.unit||authorityEmployee?.unit))m.push("GIS Mapping");
