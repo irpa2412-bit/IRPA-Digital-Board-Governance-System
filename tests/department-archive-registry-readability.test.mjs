@@ -18,7 +18,7 @@ function contrast(foreground, background) {
 test("Department and Archive Register ribbon styles are scoped to their own portal", () => {
   assert.match(component, /import "\.\/DepartmentArchiveRegistry\.css"/);
   assert.match(css, /\.page\.department-archive-registry/);
-  const toggleSelectors = [...css.matchAll(/([^{}]+)\\{[^{}]*\\}/g)]
+  const toggleSelectors = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)]
     .map(([, selector]) => selector.trim())
     .filter(selector => selector.includes(".irpa-workspace-pane-collapse-toggle"));
   assert.ok(toggleSelectors.length > 0, "Portal-specific toggle rules must exist.");
