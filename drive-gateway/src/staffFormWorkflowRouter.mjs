@@ -200,7 +200,6 @@ export function createStaffFormWorkflowRouter(deps){
     if(!record)fail(404,"REQUEST_NOT_FOUND","Staff form request not found.");
     if(action==="decision"){
      if(record.status!=="PENDING_APPROVAL"||record.assignedUid!==who.uid)fail(403,"NOT_CURRENT_ASSIGNEE","Only the current assigned approver may decide this stage.");
-     if(record.applicationStatus!=="UNDER_REVIEW")fail(409,"REVIEW_NOT_STARTED","The assigned approver must start review before recording a decision.");
      if(record.requesterUid===who.uid)fail(403,"SELF_APPROVAL_FORBIDDEN","A requester cannot approve or review their own request.");
      const stage=record.routeSnapshot?.stages?.[Number(record.currentStage)-1];
      if(!stage||stage.assigneeUid!==who.uid||String(stage.authorisingOfficerUid||stage.assigneeUid)!==who.uid)fail(409,"STAGE_MISMATCH","The request is not assigned to this approval office and officer.");
