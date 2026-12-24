@@ -1,0 +1,32 @@
+/* Policies Portal: focused institutional contrast and register hierarchy. */
+.policies-strategic-plan-portal{--policy-ink:#17372f;--policy-muted:#425f57;--policy-green:#155b45;--policy-canvas:#e9efec;--policy-card:#f8faf9;--policy-border:#8da69c;color:var(--policy-ink)}
+.policies-strategic-plan-portal>.panel{background:var(--policy-card);border:1px solid var(--policy-border);border-radius:13px;box-shadow:0 2px 8px rgba(16,67,50,.07)}
+.policies-strategic-plan-portal .eyebrow{color:var(--policy-green);font-weight:800;letter-spacing:.075em}
+.policies-strategic-plan-portal h2,.policies-strategic-plan-portal h3,.policies-strategic-plan-portal label{color:var(--policy-ink)}
+.policies-strategic-plan-portal .panel-description,.policies-strategic-plan-portal .policy-register-heading-copy p{color:var(--policy-muted);line-height:1.55}
+.policies-strategic-plan-portal input,.policies-strategic-plan-portal select{color:#17372f;background:#fff;border:1px solid #718d81}
+.policy-register-shell{margin:0 0 14px;padding:0;overflow:hidden;border:1px solid #829d91;border-radius:14px;background:var(--policy-canvas);box-shadow:0 3px 12px rgba(16,67,50,.09)}
+.policy-register-heading{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px 22px;background:linear-gradient(115deg,#e1ebe5 0%,#f4f7f5 72%);border-bottom:1px solid #a5b9af}
+.policy-register-heading-copy{min-width:0}
+.policy-register-kicker{display:block;margin-bottom:5px;color:#155b45;font-size:11px;font-weight:850;letter-spacing:.1em}
+.policy-register-heading h3{margin:0 0 5px;color:#143d30;font-size:20px;line-height:1.25}
+.policy-register-heading-copy p{margin:0;max-width:680px;color:#425f57;font-size:14px}
+.policy-register-summary{flex:0 0 auto;min-width:112px;padding:10px 14px;border:1px solid #759486;border-radius:11px;background:#fff;text-align:center}
+.policy-register-summary strong{display:block;color:#124b38;font-size:25px;line-height:1.1;font-variant-numeric:tabular-nums}
+.policy-register-summary strong span{color:#557268;font-size:17px}
+.policy-register-summary small{display:block;margin-top:4px;color:#425f57;font-size:12px;font-weight:700}
+.policy-register-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 20px;background:#f7faf8}
+.policy-register-controls>span{color:#35584c;font-size:13px;line-height:1.45}
+.policy-register-toggle{flex:0 0 auto;min-height:42px;padding:9px 15px;border:1px solid #155b45;border-radius:8px;background:#155b45;color:#fff;font-size:12px;font-weight:850;letter-spacing:.035em}
+.policy-register-toggle:hover{background:#104332}
+.policy-register-toggle:focus-visible,.policy-retrieve-button:focus-visible{outline:3px solid #9b6a08;outline-offset:3px}
+.policy-register-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:10px;padding:14px;background:#e9efec}
+.policy-register-card{min-width:0;padding:14px;border:1px solid #91a99e;border-left:4px solid #39765f;border-radius:10px;background:#fff;color:#17372f;box-shadow:0 1px 3px rgba(16,67,50,.06)}
+.policy-register-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.policy-register-card-top strong{flex:1 1 auto;color:#17372f;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.policy-register-card-top>span{flex:0 0 auto;padding:4px 7px;border-radius:5px;font-size:10px;font-weight:850;letter-spacing:.025em;white-space:nowrap}
+.policy-status-uploaded{background:#dcefe4;color:#145638;border:1px solid #78a88a}
+.policy-status-missing{background:#f7e9d9;color:#704313;border:1px solid #c99b64}
+.policy-register-meta{margin-top:9px;color:#425f57;font-size:12px;line-height:1.55}
+.policy-retrieve-button{margin-top:10px;background:#edf4f0!important;color:#164b38!important;border:1px solid #6f9382!important}
+@media(max-width:600px){.policy-register-heading{align-items:flex-start;padding:16px;gap:12px}.policy-register-heading h3{font-size:18px}.policy-register-summary{min-width:88px;padding:8px}.policy-register-controls{align-items:flex-start;flex-direction:column;padding:12px 15px}.policy-register-toggle{width:100%}.policy-register-grid{grid-template-columns:1fr;padding:10px}.policy-register-card{padding:12px}}
