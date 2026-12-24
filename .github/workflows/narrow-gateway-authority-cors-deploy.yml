@@ -1,162 +1,27 @@
-name: Narrow IRPA Gateway authority-session CORS deployment
+name: Retired narrow Gateway deployment — validation only
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "drive-gateway/src/index.js"
-      - ".github/workflows/narrow-gateway-authority-cors-deploy.yml"
-  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
-concurrency:
-  group: cloudflare-production-gateway
-  cancel-in-progress: false
-
 jobs:
-  deploy:
-    if: ${{ github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[IRPA-AUTHORITY-CORS-DEPLOY-ONCE]') }}
+  validate-only:
+    name: Gateway validation only (no deployment authority)
     runs-on: ubuntu-latest
-    environment: production
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: drive-gateway
     steps:
-      - name: Checkout exact merged revision
+      - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-
-      - name: Set up Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: 22
           cache: npm
           cache-dependency-path: drive-gateway/package-lock.json
-
       - name: Install locked Gateway dependencies
+        working-directory: drive-gateway
         run: npm ci
-
       - name: Run complete Gateway test suite
+        working-directory: drive-gateway
         run: npm test
-
-      - name: Verify production baseline before changing traffic
-        id: previous
-        env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          EXPECTED_ACTIVE_VERSION: bdd69638-803c-43f8-8e17-f8167322774f
-          EXPECTED_COMMIT: 8163d7a818a24f0e19bc26f91cf31cbe7cd3fe4b
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "$CF_API_TOKEN"
-          test -n "$CF_ACCOUNT_ID"
-          url="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments"
-          curl --fail --silent --show-error -H "Authorization: Bearer $CF_API_TOKEN" "$url" > /tmp/deployments-before.json
-          curl --fail --silent --show-error --max-time 15 https://irpa-google-drive-gateway.irpa-governance.workers.dev/health > /tmp/health-before.json
-          node <<'NODE'
-          const fs = require("node:fs");
-          const deployments = JSON.parse(fs.readFileSync("/tmp/deployments-before.json", "utf8"));
-          const health = JSON.parse(fs.readFileSync("/tmp/health-before.json", "utf8"));
-          const active = deployments?.result?.deployments?.[0]?.versions?.filter(v => Number(v.percentage) === 100) || [];
-          if (deployments.success !== true || active.length !== 1 || active[0].version_id !== process.env.EXPECTED_ACTIVE_VERSION) {
-            throw new Error("PRODUCTION_WORKER_BASELINE_MISMATCH; deployment was not attempted.");
-          }
-          if (health.ok !== true || health.environment !== "production" || health.commit !== process.env.EXPECTED_COMMIT ||
-              health.documentPathwayV2Enabled !== true || health.documentPathwayV2Mode !== "all-users" ||
-              health.documentPathwayV2CanaryCount !== 0) {
-            throw new Error("PRODUCTION_HEALTH_BASELINE_MISMATCH; deployment was not attempted.");
-          }
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, "version_id=" + active[0].version_id + "\ncommit=" + health.commit + "\n");
-          console.log(JSON.stringify({ preflight: "PASS", activeWorkerVersion: active[0].version_id, commit: health.commit }));
-          NODE
-
-      - name: Deploy only the Gateway source correction
-        id: deploy
-        env:
-          GIT_SHA: ${{ github.sha }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          test -n "$CLOUDFLARE_API_TOKEN"
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
-          npx wrangler deploy --config wrangler.toml --env="" --name irpa-google-drive-gateway --keep-vars --var "GIT_SHA:$GIT_SHA"
-
-      - name: Verify production Worker version and Gateway health
-        env:
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          GIT_SHA: ${{ github.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          url="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments"
-          deadline=$((SECONDS + 180))
-          verified=0
-          while (( SECONDS < deadline )); do
-            curl --fail --silent --show-error -H "Authorization: Bearer $CF_API_TOKEN" "$url" > /tmp/deployments-after.json
-            curl --silent --show-error --max-time 15 https://irpa-google-drive-gateway.irpa-governance.workers.dev/health > /tmp/health-after.json || true
-            if node <<'NODE'
-          const fs = require("node:fs");
-          let deployments, health;
-          try {
-            deployments = JSON.parse(fs.readFileSync("/tmp/deployments-after.json", "utf8"));
-            health = JSON.parse(fs.readFileSync("/tmp/health-after.json", "utf8"));
-          } catch { process.exit(1); }
-          const active = deployments?.result?.deployments?.[0]?.versions?.filter(v => Number(v.percentage) === 100) || [];
-          if (deployments.success === true && active.length === 1 && health.ok === true &&
-              health.environment === "production" && health.commit === process.env.GIT_SHA &&
-              health.documentPathwayV2Enabled === true && health.documentPathwayV2Mode === "all-users" &&
-              health.documentPathwayV2CanaryCount === 0) {
-            console.log(JSON.stringify({ deployment: "VERIFIED", activeWorkerVersion: active[0].version_id, commit: health.commit }));
-            process.exit(0);
-          }
-          process.exit(1);
-          NODE
-            then verified=1; break; fi
-            sleep 5
-          done
-          test "$verified" = "1"
-
-      - name: Restore previous Worker if post-deployment verification fails
-        if: failure() && steps.deploy.outcome == 'success' && steps.previous.outputs.version_id != ''
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          PREVIOUS_VERSION: ${{ steps.previous.outputs.version_id }}
-          PREVIOUS_COMMIT: ${{ steps.previous.outputs.commit }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          npx wrangler rollback "$PREVIOUS_VERSION" --config wrangler.toml --env="" --name irpa-google-drive-gateway --message "Automatic safety rollback after failed authority-session CORS deployment verification"
-          url="https://api.cloudflare.com/client/v4/accounts/$CF_ACCOUNT_ID/workers/scripts/irpa-google-drive-gateway/deployments"
-          deadline=$((SECONDS + 180))
-          restored=0
-          while (( SECONDS < deadline )); do
-            curl --fail --silent --show-error -H "Authorization: Bearer $CF_API_TOKEN" "$url" > /tmp/deployments-rollback.json
-            curl --silent --show-error --max-time 15 https://irpa-google-drive-gateway.irpa-governance.workers.dev/health > /tmp/rollback-health.json || true
-            if node <<'NODE'
-          const fs = require("node:fs");
-          try {
-            const deployments = JSON.parse(fs.readFileSync("/tmp/deployments-rollback.json", "utf8"));
-            const health = JSON.parse(fs.readFileSync("/tmp/rollback-health.json", "utf8"));
-            const active = deployments?.result?.deployments?.[0]?.versions?.filter(v => Number(v.percentage) === 100) || [];
-            if (deployments.success === true && active.length === 1 &&
-                active[0].version_id === process.env.PREVIOUS_VERSION &&
-                health.ok === true && health.environment === "production" &&
-                health.commit === process.env.PREVIOUS_COMMIT) process.exit(0);
-          } catch {}
-          process.exit(1);
-          NODE
-            then restored=1; break; fi
-            sleep 5
-          done
-          test "$restored" = "1"
-          echo "Previous production Worker version and health restored."
