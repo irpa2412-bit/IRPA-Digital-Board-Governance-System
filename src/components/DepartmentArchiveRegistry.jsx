@@ -1,4 +1,5 @@
 import React,{useCallback,useEffect,useMemo,useState}from"react";
+import "./DepartmentArchiveRegistry.css";
 import{addDoc,collection,getDocs,doc,updateDoc,serverTimestamp}from"firebase/firestore";
 import{auth,db}from"../firebase/config";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
