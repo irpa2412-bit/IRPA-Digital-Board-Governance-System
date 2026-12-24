@@ -217,21 +217,6 @@ html body #root .app-shell .content-area :where(.status,.badge,.pill,[data-statu
   font-weight: 750;
 }
 
-/* No content panel is collapsed by the shared workspace shell. All labels and
-   all section content remain in the document and visible by default. */
-html body #root .app-shell .active-portal-content :where(.panel,.module-panel,.welcome-panel,section) {
-  max-height: none;
-}
-html body #root .app-shell .active-portal-content .irpa-workspace-pane-collapse-bar {
-  display: none !important;
-}
-html body #root .app-shell .active-portal-content .irpa-workspace-pane-collapsed > :not(.irpa-workspace-pane-collapse-bar) {
-  display: revert !important;
-  height: auto !important;
-  max-height: none !important;
-  overflow: visible !important;
-  visibility: visible !important;
-}
 @media (max-width: 760px) {
   html body #root .app-shell .main-area > .content-area {
     padding: 12px !important;
