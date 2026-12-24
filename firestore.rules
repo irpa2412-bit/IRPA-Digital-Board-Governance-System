@@ -95,8 +95,6 @@ service cloud.firestore {
   // Finance approval decisions are server-authoritative. Direct client status transitions are denied;
   // the authenticated Worker rechecks the ED appointment/delegation, SoD and audit before Admin SDK writes.
   function financeApprovalOfficer(){return false;}
-  function financeJournalApprovalOfficer(){return false;}
-  function financeJournalApprovalTransition(){return false;}
   function financeOversight(){return anyInstitutionalRole(["Executive Director","Director Internal Oversight","Internal Oversight Officer"]);}
   function financePortfolioViewer(){return !admin()&&(financeRoleClaim(["Executive Director","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director of Finance & Administration","DFA","Finance Manager","Finance Officer","Accountant","Director Internal Oversight","Internal Oversight Director","Internal Oversight Officer"])||financePersonnel()||anyInstitutionalRole(["Executive Director","Director Finance & Administration","Director Finance and Administration","Director of Finance and Administration","Director of Finance & Administration","DFA","Finance Manager","Finance Officer","Accountant","Director Internal Oversight","Internal Oversight Director","Internal Oversight Officer"]));}
   function trialFinanceRead(data){return admin()&&data.get("recordOrigin","")=="TRIAL";}
