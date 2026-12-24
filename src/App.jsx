@@ -876,11 +876,14 @@ const TOGGLE_CLASS = "irpa-workspace-pane-collapse-toggle";
 const paneOriginalInertState = new WeakMap();
 const KEEP_VISIBLE_CLASS = "irpa-workspace-pane-keep-visible";
 const KEEP_VISIBLE_CONTENT_SELECTOR = [
+  ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
+  ".portal-information", ".portal-information-label", ".portal-info",
+  ".portal-context", ".portal-summary", ".portal-description",
+  ".portal-identity", ".portal-metadata", ".portal-overview", ".portal-label",
   ".stat-card", ".identity-card", ".workflow-stage", ".record-details",
   ".portal-info-card", ".portal-information-card", ".portal-context-card",
   ".portal-summary-card", ".portal-identity-card", ".portal-metadata-card",
-  ".portal-information-label", ".portal-label", "[data-irpa-portal-info]",
-  "[data-irpa-keep-visible]",
+  "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
 ].join(",");
 const NEVER_COLLAPSE_PANE_SELECTOR = [
   ".welcome-panel", ".page-header", ".portal-header", ".portal-intro",
