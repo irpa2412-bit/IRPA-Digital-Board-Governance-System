@@ -4,6 +4,7 @@ import fs from "node:fs";
 
 const css = fs.readFileSync(new URL("../src/styles/portal-readability-standard.css", import.meta.url), "utf8");
 const departmentArchiveCss = fs.readFileSync(new URL("../src/components/DepartmentArchiveRegistry.css", import.meta.url), "utf8");
+const component = fs.readFileSync(new URL("../src/components/DepartmentArchiveRegistry.jsx", import.meta.url), "utf8");
 const tokens = fs.readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
 const bootstrap = fs.readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
 const entry = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
