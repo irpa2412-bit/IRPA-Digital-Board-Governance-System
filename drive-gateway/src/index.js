@@ -232,7 +232,7 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
     getFirestoreDocumentsByField(env,"employees","uid",String(actorUid||""),token,5)
   ]);
   const signerProfile=(signerRows||[]).map(firestoreDocumentToPlain).find(profile=>String(profile?.uid||"")===signerUid);
-  const actorProfile=(actorRows||[]).map(firestoreDocumentToPlain).find(profile=>String(profile?.uid||"")===String(actorUid||""));
+  const actorProfile=request.actorProfile||(actorRows||[]).map(firestoreDocumentToPlain).find(profile=>String(profile?.uid||"")===String(actorUid||""));
   const signerEmail=String(signerProfile?.email||signerProfile?.emailAddress||"").trim().toLowerCase();
   const signerName=String(signerProfile?.fullName||signerProfile?.name||finalStage?.assigneeName||"").trim();
   const actorEmail=String(actorProfile?.email||actorProfile?.emailAddress||"").trim().toLowerCase();
