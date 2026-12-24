@@ -18,7 +18,14 @@ function contrast(foreground, background) {
 test("Department and Archive Register ribbon styles are scoped to their own portal", () => {
   assert.match(component, /import "\.\/DepartmentArchiveRegistry\.css"/);
   assert.match(css, /\.page\.department-archive-registry/);
-  assert.doesNotMatch(css, /\.app-shell[^{}]*\.irpa-workspace-pane-collapse-toggle\s*\{/);
+  const toggleSelectors = [...css.matchAll(/([^{}]+)\\{[^{}]*\\}/g)]
+    .map(([, selector]) => selector.trim())
+    .filter(selector => selector.includes(".irpa-workspace-pane-collapse-toggle"));
+  assert.ok(toggleSelectors.length > 0, "Portal-specific toggle rules must exist.");
+  assert.ok(toggleSelectors.every(selector => selector.includes(".page.department-archive-registry")),
+    "Every toggle rule must remain scoped to the Department and Archive Registry.");
+  assert.ok(toggleSelectors.every(selector => selector.startsWith("#root .app-shell .content-area .page.department-archive-registry")),
+    "Toggle selectors must outrank the shared workspace-pane defaults.");
 });
 
 test("register eyebrow and heading labels use explicit high-contrast readable typography", () => {
