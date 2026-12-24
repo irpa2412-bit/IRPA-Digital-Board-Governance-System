@@ -215,41 +215,6 @@
       "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
       "drive-gateway/tests/staff-form-workflow-router.test.mjs",
       "tests/system-forms-d49-contract.test.mjs"
-    ],
-    "additionalAmendments": [
-      {
-        "id": "STAFF-SIGNATURE-DECLARATION-2026-12-24",
-        "createdAt": "2026-12-24T05:43:55Z",
-        "affectedPortals": [
-          "Members and Employees Portal"
-        ],
-        "reason": "Owner-authorised 72-hour repair: enforce the mandatory Internal completion / Requires external signature declaration on all registered staff forms through the shared Gateway. Verify awaiting external delivery, return and cancellation lifecycle behavior with TRIAL data. Keep external-delivery flags OFF; no Firestore rules or rules deployment.",
-        "files": [
-          "drive-gateway/src/staffFormWorkflowRouter.mjs",
-          "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
-          "drive-gateway/tests/staff-form-workflow-router.test.mjs",
-          "tests/system-forms-d49-contract.test.mjs",
-          "docs/portal-protection/records/members-and-employees-portal.json",
-          "docs/portal-protection/windows/members-and-employees-portal.json",
-          "src/pages/EmployeePayments.jsx"
-        ],
-        "expectedEffect": "Every registered staff form submission and resubmission is validated by the Gateway regardless of the legacy UI flag. Requests requiring external signature remain explicitly AWAITING_EXTERNAL_DELIVERY and cannot be marked completed without verified signature completion. Requesters can cancel pending external-signature requests; authorised approvers can return/reject them through the existing route. No request is falsely marked sent or signed while external delivery remains disabled.",
-        "prohibitedChanges": [
-          "Do not change Firestore rules or indexes or deploy them.",
-          "Do not enable EXTERNAL_FORM_DELIVERY_ENABLED, reminders, or any external-delivery flag.",
-          "Do not weaken approval routes, actor attribution, authority checks, self-approval prevention, or audit history.",
-          "Do not add browser-side direct writes for staff workflow transitions.",
-          "Do not change the 37 organisational workflows or their migration implementation.",
-          "Do not perform production E2E, real signer delivery, or production data mutation."
-        ],
-        "lockTests": [
-          "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
-          "drive-gateway/tests/staff-form-workflow-router.test.mjs",
-          "tests/system-forms-d49-contract.test.mjs",
-          "tests/org-structure-authority.test.mjs",
-          "tests/job-description-intranet-workflow.test.mjs"
-        ]
-      }
     ]
   },
   "amendmentHistory": [
