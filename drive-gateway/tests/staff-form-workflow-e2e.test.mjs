@@ -116,6 +116,11 @@ test("all 14 distinct registered staff form workflows require the Gateway declar
   assert.equal(result.response.status,201,formType+" TRIAL submission: "+JSON.stringify(result.data));
   assert.equal(result.data.request.signatureDeclaration.type,"Internal completion");
   assert.equal(result.data.request.externalSignatureDeliveryStatus,"NOT_REQUIRED");
+  const externalDeclaration={type:"Requires external signature",externalSignerName:"TRIAL External Signer",externalSignerRole:"TRIAL Partner",externalSignerEmail:"trial.signer@example.invalid"};
+  result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,payload,signatureDeclaration:externalDeclaration});
+  assert.equal(result.response.status,201,formType+" external-signature TRIAL submission: "+JSON.stringify(result.data));
+  assert.deepEqual(result.data.request.signatureDeclaration,externalDeclaration);
+  assert.equal(result.data.request.externalSignatureDeliveryStatus,"AWAITING_EXTERNAL_DELIVERY");
  }
 });
 
