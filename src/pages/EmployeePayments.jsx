@@ -3,6 +3,7 @@ import{auth}from"../firebase/config";
 import{getGoogleDriveGatewayUrl}from"../firebase/gatewayUrl";
 import InitiatorFormReview from "../authorization/InitiatorFormReview.jsx";
 import {SIGNATURE_DECLARATION_OPTIONS,isExternalSignatureDeclaration} from "../authorization/signaturePrerequisiteDeclaration.mjs";
+import {buildExecutableFormCatalog} from "../authorization/formExecutionRegistry.mjs";
 
 const FORMS=[
  {value:"SALARY_REQUEST",label:"Salary / Payroll Payment"},
