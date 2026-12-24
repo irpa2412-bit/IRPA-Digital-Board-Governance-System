@@ -166,18 +166,22 @@ test("Gateway Cron triggers are explicitly cleared while external reminders are 
   assert.match(config, /^\s*crons\s*=\s*\[\s*\]\s*$/m);
   assert.doesNotMatch(config, /0 6 \* \* \*/);
 });
-test("Gateway deployment verifies exact live commit and reports the active Worker version", () => {
-  const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
-  assert.match(source, /health\.commit\s*!==\s*process\.env\.GIT_SHA/);
-  assert.match(source, /workerVersionId:version/);
-  assert.match(source, /activePercentage:100/);
-  const rollbackStart = source.indexOf("      - name: Roll back by promoting the captured Worker version");
-  const rollbackEnd = source.indexOf("      - name: Failure summary", rollbackStart);
-  const rollback = source.slice(rollbackStart, rollbackEnd);
-  assert.ok(rollbackStart >= 0 && rollbackEnd > rollbackStart);
-  assert.match(rollback, /workers\/scripts\/irpa-google-drive-gateway\/deployments/);
-  assert.match(rollback, /PREVIOUS_VERSION/);
-  assert.doesNotMatch(rollback, /wrangler deploy/);
+test("Gateway deployment verifier enforces the exact commit and exact active Worker version at 100%", () => {
+  const workflow = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
+  const verifier = readWorkflow("drive-gateway/scripts/verify-gateway-deployment.mjs");
+  const verifyStart = workflow.indexOf("- name: Verify and record active Gateway version and exact live commit");
+  const rollbackStart = workflow.indexOf("- name: Roll back by promoting the captured Worker version", verifyStart);
+  const verifyStep = workflow.slice(verifyStart, rollbackStart);
+
+  assert.ok(verifyStart >= 0 && rollbackStart > verifyStart, "final Gateway verification step must remain present");
+  assert.match(verifyStep, /EXPECTED_WORKER_COMMIT:\s*\$\{\{\s*github\.sha\s*\}\}/);
+  assert.match(verifyStep, /EXPECTED_WORKER_VERSION_ID:\s*\$\{\{\s*steps\.deploy\.outputs\.version_id\s*\}\}/);
+  assert.match(verifyStep, /node scripts\/verify-gateway-deployment\.mjs/);
+  assert.match(verifier, /health\.commit !== expectedCommit/);
+  assert.match(verifier, /snapshot\.activeVersionCount !== 1/);
+  assert.match(verifier, /snapshot\.activePercentage !== 100/);
+  assert.match(verifier, /snapshot\.activeVersionId !== expectedVersionId/);
+  assert.match(verifier, /before\.activeVersionId !== after\.activeVersionId/);
 });
 test("Gateway production deployment reports its active Worker version after exact-commit health verification", () => {
   const source = readWorkflow(".github/workflows/cloudflare-production-gateway.yml");
@@ -185,19 +189,23 @@ test("Gateway production deployment reports its active Worker version after exac
   assert.match(source, /workerVersionId:active\[0\]\.version_id/);
 });
 
-test("Gateway rollback only reports success after the captured 100% Worker version is restored", () => {
+test("Gateway rollback reports success only after the previous 100% Worker version and its exact health commit are verified", () => {
   const source = readWorkflow(".github/workflows/cloudflare-production-gateway-no-secret-sync.yml");
-  assert.match(source, /const activeVersions = \(deployment\?\.versions \|\| \[\]\)\.filter\(/);
-  assert.match(source, /activeVersions\.length !== 1/);
-  assert.match(source, /Number\(version\?\.percentage\) === 100/);
   const rollbackStart = source.indexOf("      - name: Roll back by promoting the captured Worker version");
   const rollbackEnd = source.indexOf("      - name: Failure summary", rollbackStart);
   const rollback = source.slice(rollbackStart, rollbackEnd);
-  assert.ok(rollbackStart >= 0 && rollbackEnd > rollbackStart);
-  assert.match(rollback, /restored=false/);
+
+  assert.ok(rollbackStart >= 0 && rollbackEnd > rollbackStart, "Gateway rollback step must remain present");
+  assert.match(rollback, /PREVIOUS_VERSION:/);
+  assert.match(rollback, /PREVIOUS_COMMIT:/);
+  assert.ok(rollback.includes("active.length===1&&Number(active[0]?.percentage)===100&&active[0].version_id===process.env.PREVIOUS_VERSION"), "rollback must verify exactly one active Worker version at 100%");
   assert.match(rollback, /if \[\[ "\$restored" != "true" \]\]/);
-  assert.match(rollback, /active\.length===1&&active\[0\]\.version_id===process\.env\.PREVIOUS_VERSION/);
-  assert.match(rollback, /did not reach a verified 100% deployment/);
+  assert.match(rollback, /h\.commit!==process\.env\.PREVIOUS_COMMIT/);
+  assert.match(rollback, /workerVersionId:process\.env\.PREVIOUS_VERSION,commit:h\.commit/);
+  assert.ok(
+    rollback.indexOf('console.log(JSON.stringify({rollback:"VERIFIED"') < rollback.indexOf("PASS: previous Gateway version restored"),
+    "rollback success output must follow the health and exact-commit verification"
+  );
   assert.doesNotMatch(rollback, /workers\/triggered_by/);
 });
 
