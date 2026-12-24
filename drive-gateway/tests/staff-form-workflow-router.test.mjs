@@ -108,11 +108,14 @@ test("staff applications expose seven ordered lifecycle states and review is a s
 });
 
 
-test("approver decisions require the explicit audited Under Review transition",async()=>{
+test("pre-authorisation review is optional and approval decisions remain Gateway-authorised",async()=>{
  const source=await readFile(new URL("../src/staffFormWorkflowRouter.mjs",import.meta.url),"utf8");
  const ui=await readFile(new URL("../../src/pages/EmployeePayments.jsx",import.meta.url),"utf8");
- assert.match(source,/REVIEW_NOT_STARTED/);
- assert.match(source,/record\.applicationStatus!=="UNDER_REVIEW"/);
+ assert.doesNotMatch(source,/REVIEW_NOT_STARTED/);
+ assert.doesNotMatch(source,/record\.applicationStatus!=="UNDER_REVIEW"/);
+ assert.match(source,/NOT_CURRENT_ASSIGNEE/);
+ assert.match(source,/SELF_APPROVAL_FORBIDDEN/);
  assert.match(ui,/startReview\(r\)/);
- assert.match(ui,/applicationStatus!=="UNDER_REVIEW"/);
+ assert.match(ui,/onClick=\{\(\)=>decide\(r,"APPROVE"\)\}/);
+ assert.match(ui,/onClick=\{\(\)=>decide\(r,"RETURN"\)\}/);
 });
