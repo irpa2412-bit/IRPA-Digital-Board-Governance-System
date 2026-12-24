@@ -115,7 +115,7 @@ No helper in this table has been removed in the implementation PR. The protected
 
 ## 64-entry priority-form catalogue — current write path
 
-The merged #1546 executable registry resolves to 14 STAFF entries, 13 registered DOCUMENTS entries, and 37 ORGANISATIONAL categories (64 total). The non-issuable Document Register is excluded.
+The #1546 priority catalogue is 64 distinct execution workflows: 14 STAFF workflow types, 13 registered DOCUMENTS types, and 37 ORGANISATIONAL categories. The current executable UI registry has 15 STAFF template records because “Special Leave Form” is a preset alias of “Staff Leave Application” (both execute as `LEAVE_APPLICATION`); deduplicating that alias yields the 14 staff workflow types. The non-issuable Document Register is excluded.
 
 | # | Catalogue entry | Current writer | Current write target / route | Next migration |
 |---:|---|---|---|---|
@@ -123,7 +123,7 @@ The merged #1546 executable registry resolves to 14 STAFF entries, 13 registered
 | 2 | Salary Advance Request | Gateway | `staffFormWorkflowRequests via POST /api/staff-form-workflow/requests` | Declaration repair / already Gateway |
 | 3 | Special Loan Request | Gateway | `staffFormWorkflowRequests via POST /api/staff-form-workflow/requests` | Declaration repair / already Gateway |
 | 4 | Staff Leave Application | Gateway | `staffFormWorkflowRequests via POST /api/staff-form-workflow/requests` | Declaration repair / already Gateway |
-| 5 | Special Leave Form (LEAVE_APPLICATION alias) | Gateway | `staffFormWorkflowRequests via POST /api/staff-form-workflow/requests` | Declaration repair / already Gateway |
+| 5 | Funds Availability Confirmation | Gateway | `staffFormWorkflowRequests via POST /api/staff-form-workflow/requests` | Declaration repair / already Gateway |
 | 6 | Leave Extension Request | Gateway | `staffFormWorkflowRequests via POST /api/staff-form-workflow/requests` | Declaration repair / already Gateway |
 | 7 | Leave Cancellation Request | Gateway | `staffFormWorkflowRequests via POST /api/staff-form-workflow/requests` | Declaration repair / already Gateway |
 | 8 | Return from Leave / Resumption Notice | Gateway | `staffFormWorkflowRequests via POST /api/staff-form-workflow/requests` | Declaration repair / already Gateway |
@@ -183,6 +183,8 @@ The merged #1546 executable registry resolves to 14 STAFF entries, 13 registered
 | 62 | Records / Document Authorization | Browser direct | `workflowActions` and `audit` via Firestore client `createAuthorizationWorkflow` / `transitionAuthorization` | **Next migration batch** — move create, review, decision and audit through shared Gateway authorization |
 | 63 | General Organizational Request | Browser direct | `workflowActions` and `audit` via Firestore client `createAuthorizationWorkflow` / `transitionAuthorization` | **Next migration batch** — move create, review, decision and audit through shared Gateway authorization |
 | 64 | Emergency / Exception | Browser direct | `workflowActions` and `audit` via Firestore client `createAuthorizationWorkflow` / `transitionAuthorization` | **Next migration batch** — move create, review, decision and audit through shared Gateway authorization |
+
+**Staff alias reconciliation:** “Special Leave Form” remains a visible preset template, but it is not a separate workflow type or an additional catalogue execution entry; it maps to `LEAVE_APPLICATION`. “Funds Availability Confirmation” is one of the 14 distinct staff workflows and is included above. The same label also appears as an organisational request category, with a separate workflow path.
 
 **Finding:** all 37 organisational catalogue entries currently share a browser-direct Firestore workflow implementation; the UI calls `createAuthorizationWorkflow` and `transitionAuthorization` from `src/firebase/authorizationWorkflow.js`, which writes `workflowActions` and `audit` using the Firebase client SDK / transaction. The Gateway currently supplies approver options but does not own these writes. This is the first migration batch after the staff declaration repair. The 14 staff entries already write through the staff-form Gateway router. The 13 registered document entries call the shared document-lifecycle Gateway issue route. Supporting file uploads and ancillary Finance/Procurement register actions must be inventoried as separate write operations, not assumed to be covered by the form submit route.
 
