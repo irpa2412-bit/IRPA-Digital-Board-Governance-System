@@ -880,7 +880,6 @@ const KEEP_VISIBLE_CONTENT_SELECTOR = [
   ".portal-information", ".portal-information-label", ".portal-info",
   ".portal-context", ".portal-summary", ".portal-description",
   ".portal-identity", ".portal-metadata", ".portal-overview", ".portal-label",
-  ".stat-card", ".identity-card", ".workflow-stage", ".record-details",
   ".portal-info-card", ".portal-information-card", ".portal-context-card",
   ".portal-summary-card", ".portal-identity-card", ".portal-metadata-card",
   "[data-irpa-portal-info]", "[data-irpa-keep-visible]",
