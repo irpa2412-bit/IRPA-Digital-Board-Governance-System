@@ -27,6 +27,21 @@ jobs:
         with:
           node-version: 22
 
+      - name: Enforce production Firestore rules source-size ceiling
+        shell: bash
+        run: |
+          set -euo pipefail
+          rules_bytes="$(wc -c < firestore.rules | tr -d ' ')"
+          rules_sha256="$(sha256sum firestore.rules | awk '{print $1}')"
+          echo "FIRESTORE_RULES_SOURCE_BYTES=$rules_bytes"
+          echo "FIRESTORE_RULES_SHA256=$rules_sha256"
+          # Keep source comfortably below the 256,000-byte production ceiling.
+          if (( rules_bytes > 245000 )); then
+            echo "::error::Firestore rules source is $rules_bytes bytes; maximum permitted release size is 245000 bytes."
+            exit 1
+          fi
+          echo "- Firestore rules source: $rules_bytes / 245000 bytes (SHA-256: $rules_sha256)." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Authenticate to the production Firebase project
         uses: google-github-actions/auth@v2
         with:
@@ -120,9 +135,24 @@ jobs:
             echo "::error::Existing Firestore release $release_name has no rulesetName; response body: $current_release. Refusing to publish without a rollback baseline."
             exit 1
           fi
-          # Persist the rollback baseline before creating or publishing the candidate ruleset.
+          # Verify the rollback baseline is an existing, readable ruleset with source
+          # before creating or publishing the candidate. A release name alone is not enough.
+          previous_ruleset_id="$(basename "$previous_ruleset")"
+          previous_ruleset_body="$(rules_api_request GET "$api/projects/irpa-digital-board-governance/rulesets/$previous_ruleset_id")"
+          if ! jq -e --arg name "$previous_ruleset" '
+            .name == $name
+            and (.createTime | type == "string" and length > 0)
+            and ([.source.files[]? | select(.name == "firestore.rules" and (.content | type == "string" and length > 0))] | length == 1)
+          ' <<< "$previous_ruleset_body" >/dev/null; then
+            echo "::error::Existing Firestore rollback ruleset $previous_ruleset is not readable or has no non-empty firestore.rules source. Refusing publication."
+            exit 1
+          fi
+          previous_ruleset_created_at="$(jq -r '.createTime' <<< "$previous_ruleset_body")"
           echo "previous_ruleset=$previous_ruleset" >> "$GITHUB_OUTPUT"
+          echo "previous_ruleset_created_at=$previous_ruleset_created_at" >> "$GITHUB_OUTPUT"
           echo "PREVIOUS_FIRESTORE_RULESET=$previous_ruleset"
+          echo "VERIFIED_ROLLBACK_BASELINE=$previous_ruleset"
+          echo "- Verified rollback baseline: $previous_ruleset (created $previous_ruleset_created_at; source readable)." >> "$GITHUB_STEP_SUMMARY"
 
           # Keep the large rules document out of the process argument list.
           # Passing the JSON body as a shell argument can exceed Linux ARG_MAX.
@@ -187,6 +217,14 @@ jobs:
             'authorizationTransitionAllowed()||procurementDeliveryAcknowledgementAllowed())&&actualUpdateAllowed()'
             'match /notificationTokens/{uid}/tokens/{tokenId}'
             'allow read, create, update, delete: if signedIn() && request.auth.uid == uid;'
+            'function jobDescriptionExecutiveDirector()'
+            'match /pcuTenants/{tenantId}'
+            'collectionName in ["nodes","mandates","jobDescriptions"]&&jobDescriptionExecutiveDirector()'
+            '"PCU_JOB_DESCRIPTION_APPROVED","PCU_JOB_DESCRIPTION_RETURNED"'
+            'request.resource.data.get("executiveDirectorReview",{}).get("actorUid","")==request.auth.uid'
+            'request.resource.data.get("executiveDirectorReview",{}).get("actorCapacity","")=="Executive Director"'
+            'request.resource.data.get("executiveDirectorReview",{}).get("note","").size()>0'
+            'request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status","executiveDirectorReview","updatedAt"])'
           )
           for required_rule in "${required_rules[@]}"; do
             if ! grep -Fq "$required_rule" <<< "$ruleset_source"; then
@@ -242,6 +280,6 @@ jobs:
             echo "- Live ruleset ID (read back): ${{ steps.rules.outputs.ruleset }}"
             echo "- Previous ruleset ID (rollback baseline): ${{ steps.publish.outputs.previous_ruleset }}"
             echo "- Ruleset created at: ${{ steps.rules.outputs.created_at }}"
-            echo "- Read-back verified procurementDeliveryAcknowledgementAllowed, the workflowActions update rule, and the notificationTokens block."
+            echo "- Read-back verified procurementDeliveryAcknowledgementAllowed, workflowActions, notificationTokens, and the PCU Executive Director read, decision-update, and audit-event rules."
             echo "- Rules and indexes only; no Cloud Functions deployment was attempted."
           } >> "$GITHUB_STEP_SUMMARY"
