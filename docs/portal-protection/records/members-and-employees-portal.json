@@ -24,7 +24,9 @@
       "drive-gateway/src/staffFormWorkflowRouter.mjs",
       "drive-gateway/tests/staff-form-workflow-e2e.test.mjs",
       "drive-gateway/tests/staff-form-workflow-router.test.mjs",
-      "tests/system-forms-d49-contract.test.mjs"
+      "tests/system-forms-d49-contract.test.mjs",
+      "docs/portal-protection/records/members-and-employees-portal.json",
+      "docs/portal-protection/windows/members-and-employees-portal.json"
     ],
     "expectedEffect": "Apply the shared semantic contrast-token corrections and explicit sign-in labels across the shared application shell. The contrast audit fixture is enabled only in its dedicated workflow build. Portal-specific authority, permissions, data and workflows remain unchanged. The pre-existing shared readability stylesheet remains enabled for the seven registered portal owners to improve foreground/background contrast, control readability and focus visibility. The controlled archive retrieval interface also presents in-progress and completed inboxes, pagination and secure inline PDF review. Existing server-side authorization, classification, ownership and SHA-256 checks remain authoritative.\nFinance initiators can create Finance drafts with authenticated attribution. Approval decisions use the audited Worker, which validates ED or current in-scope unrevoked ED delegation and blocks self-approval. Direct client approval transitions remain denied; non-Finance portal behavior is unchanged.",
     "prohibitedChanges": [
