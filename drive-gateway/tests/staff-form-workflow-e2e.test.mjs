@@ -242,10 +242,12 @@ test("stage-owned fields are deferred from applicant entry and editable only by 
   {stageName:"Final authorisation",assigneeUid:"director-junior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType],fieldNames:["monthlyRecovery"]}
  ],financeAssigneeUid:"finance-1"});
  assert.equal(result.response.status,200);
- result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100000,currency:"TZS",recoveryMonths:5,monthlyRecovery:20000}});
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100000,currency:"TZS",recoveryMonths:5}});
  assert.equal(result.response.status,201,JSON.stringify(result.data));
  const id=result.data.request.id;
  assert.equal(result.data.request.payload.period,undefined);
+ assert.equal(result.data.request.payload.justification,undefined);
+ assert.equal(result.data.request.payload.monthlyRecovery,undefined);
  result=await call(h,"requester-1","/api/staff-form-workflow/requests/"+id+"/fields","POST",{fields:{period:"Blocked"}});
  assert.equal(result.response.status,403);
  result=await call(h,"director-junior","/api/staff-form-workflow/requests/"+id+"/fields","POST",{fields:{period:"Blocked"}});
@@ -256,13 +258,27 @@ test("stage-owned fields are deferred from applicant entry and editable only by 
  assert.equal(result.data.request.payload.justification,"Updated by the assigned stage");
  assert.equal(result.data.request.audit.at(-1).event,"STAGE_FIELDS_UPDATED");
  assert.deepEqual(result.data.updatedFields,["period","justification"]);
- result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/fields","POST",{fields:{monthlyRecovery:15000}});
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/fields","POST",{fields:{monthlyRecovery:20000}});
  assert.equal(result.response.status,403);
  result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
  assert.equal(result.response.status,200);
  assert.equal(result.data.request.status,"PENDING_APPROVAL");
  assert.equal(result.data.request.assignedUid,"director-junior");
+ result=await call(h,"director-junior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
+ assert.equal(result.response.status,409);
+ assert.equal(result.data.code,"STAGE_FIELDS_REQUIRED");
+ result=await call(h,"director-senior","/api/staff-form-workflow/requests/"+id+"/fields","POST",{fields:{monthlyRecovery:20000}});
+ assert.equal(result.response.status,403);
+ result=await call(h,"director-junior","/api/staff-form-workflow/requests/"+id+"/fields","POST",{fields:{monthlyRecovery:20000}});
+ assert.equal(result.response.status,200,JSON.stringify(result.data));
+ assert.equal(result.data.request.payload.monthlyRecovery,20000);
+ assert.equal(result.data.request.stageFieldUpdates.at(-1).actorUid,"director-junior");
+ result=await call(h,"director-junior","/api/staff-form-workflow/requests/"+id+"/decision","POST",{decision:"APPROVE"});
+ assert.equal(result.response.status,200);
+ assert.equal(result.data.request.status,"FINANCE_PENDING");
+ assert.equal(result.data.request.assignedUid,"finance-1");
 });
+
 test("same active employee may hold multiple route stages but no more than three assigned fields",async()=>{
  const h=harness(),formType="SALARY_ADVANCE_REQUEST";
  const base={stageName:"Review",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]};
