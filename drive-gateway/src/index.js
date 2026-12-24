@@ -5110,7 +5110,7 @@ export async function issueIrpaDocumentTransaction(env,{type,year,fields,ownerUi
   const project=getProjectId(env),token=await getAdminToken(env);
   const specId=String(type||"").replace(/[^A-Z0-9_]/g,"");
   if(!/^[A-Z][A-Z0-9_]{1,63}$/.test(specId)||!Number.isInteger(year)||year<2000||year>9999)throw new Error("Invalid IRPA document type or year.");
-  const code={PROCUREMENT_REQUEST:"PRQ",REQUEST_FOR_QUOTATION:"RFQ",PURCHASE_ORDER:"PO",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DELIVERY_NOTE:"DN",PAYMENT_VOUCHER:"PV",DONOR_INVOICE_FUND_REQUEST:"DFR",DONOR_INVOICE:"INV",CASH_RECEIPT:"CR",INVOICE:"INV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",PETTY_CASH_IMPREST_VOUCHER:"PCV",DONOR_FINANCIAL_REPORT:"DFRPT",DOCUMENT_REGISTER:"REG"}[specId];
+  const code={PROCUREMENT_REQUEST:"PRQ",REQUEST_FOR_QUOTATION:"RFQ",PURCHASE_ORDER:"PO",GOODS_SERVICES_RECEIVED_NOTE:"GRN",DELIVERY_NOTE:"DN",PAYMENT_VOUCHER:"PV",DONOR_INVOICE_FUND_REQUEST:"DFR",DONOR_INVOICE:"INV",CASH_RECEIPT:"CR",INVOICE:"INV",EXPENSE_CLAIM_TRAVEL_AUTHORISATION:"ETA",PETTY_CASH_IMPREST_VOUCHER:"PCV",DONOR_FINANCIAL_REPORT:"DFRPT",STAFF_APPLICATION:"STAFF",DOCUMENT_REGISTER:"REG"}[specId];
   if(!code)throw new Error("Unsupported IRPA document type.");
   // Applicable invoice records share the public IRPA-INV reference namespace.
   // Keep the legacy supplier counter document ID so existing sequence history is preserved.

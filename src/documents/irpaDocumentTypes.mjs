@@ -12,12 +12,13 @@ export const IRPA_DOCUMENT_TYPES = Object.freeze({
   EXPENSE_CLAIM_TRAVEL_AUTHORISATION:{label:"Expense Claim / Travel Authorisation",code:"ETA",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","claimant","destination","purpose","amount","currency","travelDates","approvedBy"],registration:true},
   PETTY_CASH_IMPREST_VOUCHER:{label:"Petty Cash Imprest Voucher",code:"PCV",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","custodian","amount","currency","purpose","retirementDate","approvedBy"],registration:true},
   DONOR_FINANCIAL_REPORT:{label:"Donor Financial Report",code:"DFRPT",portal:"Finance Portfolio",department:"Finance",issueScope:"FINANCE",fields:["date","donor","project","periodStart","periodEnd","currency","preparedBy","approvedBy"],registration:true},
-  DOCUMENT_REGISTER:{label:"Document Register",code:"REG",portal:"Documents Portal",department:"Administration",issueScope:"GOVERNANCE",fields:["date","title","documentType","classification","custodian"],registration:false}
+  DOCUMENT_REGISTER:{label:"Document Register",code:"REG",portal:"Documents Portal",department:"Administration",issueScope:"GOVERNANCE",fields:["date","title","documentType","classification","custodian"],registration:false},
+  STAFF_APPLICATION:{label:"Staff Application",code:"STAFF",portal:"Employees Portal",department:"Administration",issueScope:"CENTRAL_AUTHORIZATION_ONLY",fields:["date","title","formType","staffFormRequestId","requesterName","employeeNumber","applicationPayload","authorisingOffice","authorisingOfficerUid","signatureEnvelopeId","signatureHash","signatureCompletedAt","signatureEvidenceIds","myDocumentsEntryId"],registration:true}
 });
 
 export const IRPA_DOCUMENT_GOVERNANCE_TIERS=Object.freeze({
   tier1:Object.freeze(["PAYMENT_VOUCHER","PURCHASE_ORDER","EXPENSE_CLAIM_TRAVEL_AUTHORISATION","PETTY_CASH_IMPREST_VOUCHER","PROCUREMENT_REQUEST"]),
-  tier2:Object.freeze(["DONOR_FINANCIAL_REPORT","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","REQUEST_FOR_QUOTATION","INVOICE","CASH_RECEIPT"]),
+  tier2:Object.freeze(["DONOR_FINANCIAL_REPORT","DONOR_INVOICE_FUND_REQUEST","DONOR_INVOICE","REQUEST_FOR_QUOTATION","INVOICE","CASH_RECEIPT","STAFF_APPLICATION"]),
   tier3:Object.freeze(["GOODS_SERVICES_RECEIVED_NOTE","DELIVERY_NOTE"]),
   readOnly:Object.freeze(["DOCUMENT_REGISTER"])
 });

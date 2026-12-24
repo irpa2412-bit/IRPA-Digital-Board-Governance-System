@@ -155,6 +155,93 @@ async function sha256(bytes) {
   return Array.from(new Uint8Array(hash)).map(b=>b.toString(16).padStart(2,"0")).join("");
 }
 
+export async function issueSignedStaffApplicationDocument(deps,env,{requestRecord,envelope,completion,bytes,myDocumentsEntry}={}) {
+  if(env?.DOCUMENT_ISSUANCE_MODULE_ENABLED!=="true")throw Object.assign(new Error("The IRPA document issuance module is disabled."),{status:503,code:"DOCUMENT_ISSUANCE_MODULE_DISABLED"});
+  const ownerUid=clean(requestRecord?.requesterUid),ownerEmail=clean(requestRecord?.requesterEmail).toLowerCase();
+  const requestId=clean(requestRecord?.id);
+  if(!ownerUid||!ownerEmail||!requestId||!envelope?.id||!completion?.finalHash||!completion?.primaryStorageId)
+    throw Object.assign(new Error("Staff application issuance context is incomplete."),{status:409,code:"STAFF_APPLICATION_ISSUANCE_CONTEXT_INVALID"});
+  if(!(bytes instanceof Uint8Array)||bytes.length<8||bytes.length>MAX_BYTES||new TextDecoder().decode(bytes.slice(0,5))!=="%PDF-")
+    throw Object.assign(new Error("The completed staff application PDF is invalid or exceeds the document limit."),{status:422,code:"STAFF_APPLICATION_PDF_INVALID"});
+  const hash=await sha256(bytes);
+  if(hash!==completion.finalHash)throw Object.assign(new Error("The completed staff application PDF hash does not match the Gateway completion record."),{status:409,code:"STAFF_APPLICATION_HASH_MISMATCH"});
+  if(!myDocumentsEntry?.id||!myDocumentsEntry?.path)throw Object.assign(new Error("The requester My Documents copy must be confirmed before document issuance."),{status:409,code:"STAFF_MY_DOCUMENTS_COPY_REQUIRED"});
+  if(typeof deps.getFirestoreAdminAccessToken!=="function"||typeof deps.issueIrpaDocument!=="function"||typeof deps.getDriveAccessToken!=="function"||typeof deps.findOrCreateFolder!=="function"||typeof deps.driveFetch!=="function"||typeof deps.commitDocumentAndAudit!=="function")
+    throw Object.assign(new Error("The staff application document lifecycle adapter is incomplete."),{status:503,code:"STAFF_APPLICATION_ISSUER_UNAVAILABLE"});
+
+  const token=await deps.getFirestoreAdminAccessToken(env);
+  const existingRows=await deps.getFirestoreDocumentsByField?.(env,"documents","staffFormRequestId",requestId,token,5).catch(()=>[])||[];
+  let existing=(existingRows||[]).map(deps.firestoreDocumentToPlain).find(item=>item?.staffFormRequestId===requestId)||null;
+  if(existing?.issuanceStatus==="ISSUED"&&existing.fileId&&existing.sha256===hash&&existing.archiveFolderId){
+    return {...existing,documentId:existing.documentId||existing.id,issuanceStatus:"ISSUED",archiveFolderId:existing.archiveFolderId};
+  }
+
+  let issued=existing;
+  if(!issued){
+    const year=new Date(completion.completedAt||Date.now()).getUTCFullYear();
+    const finalAuthoriser=(requestRecord.routeSnapshot?.stages||[]).filter(stage=>stage.mandatory!==false).at(-1)||{};
+    const fields={
+      date:String(completion.completedAt||new Date().toISOString()).slice(0,10),
+      title:"IRPA Staff Application — "+clean(requestRecord.formType),
+      formType:clean(requestRecord.formType),
+      staffFormRequestId:requestId,
+      requesterUid:ownerUid,
+      requesterName:clean(requestRecord.requesterName),
+      employeeNumber:clean(requestRecord.employeeNumber)||null,
+      applicationPayload:requestRecord.payload||{},
+      authorisingOffice:clean(requestRecord.authorisingOffice),
+      authorisingOfficerUid:clean(finalAuthoriser.assigneeUid||requestRecord.authorisingOfficerUid),
+      authorisingOfficerName:clean(finalAuthoriser.assigneeName||requestRecord.authorisingOfficerName),
+      authorisationStatus:"APPROVED",
+      approvalStatus:"APPROVED",
+      approvedAt:completion.completedAt,
+      signatureEnvelopeId:envelope.id,
+      signatureHash:hash,
+      signatureCompletedAt:completion.completedAt,
+      signatureSignerCount:Array.isArray(envelope.signers)?envelope.signers.length:0,
+      signatureEvidenceIds:completion.cryptographicEvidenceIds||[],
+      myDocumentsEntryId:myDocumentsEntry.id,
+      myDocumentsPath:myDocumentsEntry.path,
+      classification:"Confidential",
+      archiveCategory:"Administrative Documents"
+    };
+    issued=await deps.issueIrpaDocument(env,{
+      type:"STAFF_APPLICATION",year,fields,ownerUid,ownerEmail,department:"Administration",
+      portal:"EMPLOYEES",registrationNumber:IRPA_REGISTRATION_NUMBER
+    });
+  }
+
+  const documentId=clean(issued.documentId||issued.id);
+  if(!documentId||!clean(issued.reference))throw Object.assign(new Error("Atomic staff application issuance did not return a document reference."),{status:503,code:"STAFF_APPLICATION_REGISTER_FAILED"});
+  const accessToken=await deps.getDriveAccessToken(env);
+  const category="Administrative Documents",classification="Confidential";
+  const archive=await ensureLifecycleArchive(deps,env,accessToken,{
+    category,classification,stage:"SIGNED",documentId,title:"IRPA Staff Application — "+clean(requestRecord.formType),reference:issued.reference
+  });
+  const uploaded=await uploadToDrive(deps,env,accessToken,{
+    folderId:archive.folderId,fileName:clean(issued.reference)+".pdf",contentType:"application/pdf",bytes,
+    description:{irpaGovernance:true,irpaDocumentLifecycle:true,irpaIssuedDocument:true,staffApplication:true,staffFormRequestId:requestId,signatureEnvelopeId:envelope.id,documentId,reference:issued.reference,documentType:"STAFF_APPLICATION",stage:"SIGNED",ownerUid,classification,archiveCategory:category,sha256:hash}
+  });
+  const patch={
+    fileId:uploaded.id,fileName:clean(issued.reference)+".pdf",contentType:"application/pdf",fileSize:bytes.length,
+    sha256:hash,archiveFolderId:archive.folderId,archivePath:archive.archivePath,
+    archiveFileWebViewLink:uploaded.webViewLink||null,webViewLink:uploaded.webViewLink||null,fileUrl:"drive://"+uploaded.id,
+    status:"WORKING",issuanceStatus:"ISSUED",pdfAttachedAt:nowIso(),signatureEnvelopeId:envelope.id,
+    signatureHash:hash,staffFormRequestId:requestId,myDocumentsEntryId:myDocumentsEntry.id,myDocumentsPath:myDocumentsEntry.path,
+    authorisationStatus:"APPROVED",approvalStatus:"APPROVED",approvedAt:completion.completedAt,updatedAt:nowIso()
+  };
+  try{
+    await commitDocumentAndAudit(deps,env,{user_id:ownerUid,email:ownerEmail},documentId,patch,"ISSUED_PDF_ATTACHED",{
+      reference:issued.reference,documentType:"STAFF_APPLICATION",staffFormRequestId:requestId,
+      signatureEnvelopeId:envelope.id,sha256:hash,myDocumentsEntryId:myDocumentsEntry.id
+    });
+  }catch(error){
+    try{await deleteDriveFile(deps,env,accessToken,uploaded.id);}catch{}
+    throw error;
+  }
+  return {...issued,...patch,documentId,archiveFolderId:archive.folderId,issuanceStatus:"ISSUED",registerRecordId:documentId};
+}
+
 function fileIdFromUrl(value) {
   const v=clean(value);
   if(v.startsWith("drive://"))return cleanId(v.slice(8));
