@@ -1,5 +1,7 @@
 import { isExternalSignatureDeclaration, validateSignaturePrerequisiteDeclaration } from "../../src/authorization/signaturePrerequisiteDeclaration.mjs";
 import { buildExecutableFormCatalog } from "../../src/authorization/formExecutionRegistry.mjs";
+import { completeStaffFormAfterVerifiedSignature } from "./staffFormCompletionLifecycle.mjs";
+export async function runStaffFormVerifiedCompletion(args){return completeStaffFormAfterVerifiedSignature(args);}
 const clean=v=>String(v??"").trim();
 const norm=v=>clean(v).toLowerCase().replace(/[^a-z0-9]/g,"");
 const fail=(status,code,message)=>{throw Object.assign(new Error(message),{status,code});};
@@ -57,7 +59,7 @@ const encode=v=>v===null||v===undefined?{nullValue:null}:typeof v==="boolean"?{b
 const decode=doc=>{const value=v=>{if(!v)return undefined;if(Object.prototype.hasOwnProperty.call(v,"nullValue"))return null;if(Object.prototype.hasOwnProperty.call(v,"stringValue"))return v.stringValue;if(Object.prototype.hasOwnProperty.call(v,"booleanValue"))return v.booleanValue;if(Object.prototype.hasOwnProperty.call(v,"integerValue"))return Number(v.integerValue);if(Object.prototype.hasOwnProperty.call(v,"doubleValue"))return v.doubleValue;if(Object.prototype.hasOwnProperty.call(v,"timestampValue"))return v.timestampValue;if(v.arrayValue)return(v.arrayValue.values||[]).map(value);if(v.mapValue)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,value(x)]));return undefined;};return Object.fromEntries(Object.entries(doc?.fields||{}).map(([k,v])=>[k,value(v)]));};
 
 export function createStaffFormWorkflowRouter(deps){
- const {authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,json,corsHeaders,fetchFn=fetch}=deps;
+ const {authenticateFirebaseRequest,readAccessAuthoritySession,getFirestoreAdminAccessToken,getFirestoreDocumentsByField,firestoreDocumentToPlain,createStaffFormSignatureEnvelope,json,corsHeaders,fetchFn=fetch}=deps;
  async function actor(request,env){
   const claims=await authenticateFirebaseRequest(request,env),uid=clean(claims?.user_id);
   if(!uid)fail(401,"AUTH_REQUIRED","Authentication required.");
@@ -90,6 +92,18 @@ export function createStaffFormWorkflowRouter(deps){
   if(!response.ok)fail(response.status===409?409:503,"WORKFLOW_STORE_WRITE_FAILED","Unable to persist the staff-form workflow transition.");
  }
  async function auditEvent(env,token,requestId,event){const id=crypto.randomUUID();await put(env,token,"staffFormWorkflowAudit",id,{id,requestId,...event},true);}
+ async function startFinalSignature(env,token,record,actorUid){
+  if(isExternalSignatureDeclaration(record.signatureDeclaration?.type))return record;
+  if(record.signatureEnvelopeId)return record;
+  if(typeof createStaffFormSignatureEnvelope!=="function")fail(503,"STAFF_SIGNATURE_ENVELOPE_ADAPTER_UNAVAILABLE","The internal Signature Gateway envelope adapter is unavailable.");
+  const created=await createStaffFormSignatureEnvelope({env,request:record,actorUid});
+  if(!created?.envelopeId||!created?.externalReference)fail(503,"STAFF_SIGNATURE_ENVELOPE_CREATION_UNVERIFIED","The Signature Gateway did not confirm the staff-form envelope and durable request link.");
+  const now=new Date().toISOString(),event={event:"STAFF_SIGNATURE_ENVELOPE_CREATED",actorUid,envelopeId:created.envelopeId,externalReference:created.externalReference,at:now};
+  const next={...record,status:"SIGNATURE_PENDING",applicationStatus:"APPROVED",signatureEnvelopeId:created.envelopeId,signatureEnvelopeReference:created.externalReference,signatureStatus:"PENDING",signatureDispatchedAt:now,updatedAt:now,audit:[...(record.audit||[]),event]};
+  await put(env,token,"staffFormWorkflowRequests",record.id,next);
+  await auditEvent(env,token,record.id,event);
+  return next;
+ }
  async function staff(env,token){
   const groups=await Promise.all(["status","employmentStatus","registrationStatus"].map((field,i)=>getFirestoreDocumentsByField(env,"employees",field,i===2?"Activated":"Active",token,1000)));
   return [...new Map(groups.flat().map(firestoreDocumentToPlain).filter(p=>p?.uid&&isActive(p)&&appointmentCurrent(p)&&norm(currentTitle(p))!==BOARD).map(p=>[String(p.uid),p])).values()];
@@ -302,7 +316,8 @@ export function createStaffFormWorkflowRouter(deps){
      else {const followingIndex=nextRequiredStage(record.routeSnapshot.stages,Number(record.currentStage));if(followingIndex>=0){const following=record.routeSnapshot.stages[followingIndex];next={...next,status:"PENDING_APPROVAL",applicationStatus:"SUBMITTED",currentStage:followingIndex+1,assignedUid:following.assigneeUid};}else if(FINANCIAL_FORM_TYPES.has(record.formType))next={...next,status:"FINANCE_PENDING",applicationStatus:"APPROVED",currentStage:record.routeSnapshot.stages.length+1,assignedUid:record.routeSnapshot.financeAssigneeUid,financeStatus:"PENDING",allAuthorisationsCompleteAt:now};else next={...next,status:"APPROVED",applicationStatus:"APPROVED",assignedUid:null,financeStatus:"NOT_APPLICABLE",allAuthorisationsCompleteAt:now};}
      await put(env,who.token,"staffFormWorkflowRequests",id,next);
      await auditEvent(env,who.token,id,audit[audit.length-1]);
-     return json({ok:true,request:next},200,headers);
+     const delivered=decision==="COMPLETE"?await startFinalSignature(env,who.token,next,who.uid):next;
+     return json({ok:true,request:delivered},200,headers);
     }
     if(record.status!=="FINANCE_PENDING"||record.assignedUid!==who.uid||record.requesterUid===who.uid)fail(403,"FINANCE_HANDOFF_FORBIDDEN","Only the separately assigned Finance officer may process a fully authorised request.");
     if(who.uid===record.requesterUid||norm(currentTitle(who.profile))===BOARD||!/(finance|accountant)/i.test(currentTitle(who.profile)))fail(403,"FINANCE_PROFILE_REQUIRED","A current Finance/Accountancy appointment is required for payment processing.");
