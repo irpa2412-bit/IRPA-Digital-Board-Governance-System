@@ -136,6 +136,20 @@ export function createStaffFormWorkflowRouter(deps){
     const merged=[...new Map([...own,...assigned].map(x=>{const p=firestoreDocumentToPlain(x);const id=String(p?.id||x?.name?.split("/").pop()||p?.reference||p?.requestId||"");return [id,{...p,id}]})).values()].filter(x=>x.id);
     return json({ok:true,requests:merged},200,headers);
    }
+   const cancelMatch=pathname.match(/^\\/api\\/staff-form-workflow\\/requests\\/([A-Za-z0-9_-]+)\\/cancel$/);
+   if(cancelMatch&&request.method==="POST"){
+    const id=cancelMatch[1],record=await get(env,who.token,"staffFormWorkflowRequests",id);
+    if(!record)fail(404,"REQUEST_NOT_FOUND","Staff form request not found.");
+    if(record.requesterUid!==who.uid)fail(403,"CANCELLATION_FORBIDDEN","Only the original requester may cancel this staff-form request.");
+    if(record.externalSignatureDeliveryStatus==="SIGNED")fail(409,"EXTERNAL_SIGNATURE_ALREADY_COMPLETED","A verified external signature has already been recorded; this request cannot be cancelled.");
+    if(record.externalSignatureDeliveryStatus!=="AWAITING_EXTERNAL_DELIVERY"||record.externalDeliveryDispatchedAt||record.externalDeliveryId)fail(409,"EXTERNAL_DELIVERY_ALREADY_STARTED","This request is no longer awaiting initial external delivery; use the active signature lifecycle to return or revoke it.");
+    if(!["PENDING_APPROVAL","FINANCE_PENDING","RETURNED_TO_REQUESTER","APPROVED"].includes(record.status))fail(409,"REQUEST_NOT_CANCELLABLE","This request is not in a cancellable pre-delivery state.");
+    const reason=clean(body.reason);if(!reason)fail(422,"CANCELLATION_REASON_REQUIRED","A cancellation reason is required.");
+    const now=new Date().toISOString(),event={event:"CANCELLED",actorUid:who.uid,authorityRole:who.session.authorityRole,reason,at:now};
+    const next={...record,status:"CANCELLED",applicationStatus:"CANCELLED",externalSignatureDeliveryStatus:"CANCELLED",financeStatus:record.financeStatus==="NOT_APPLICABLE"?"NOT_APPLICABLE":"CANCELLED",assignedUid:null,cancelledAt:now,cancellationReason:reason,updatedAt:now,audit:[...(record.audit||[]),event]};
+    await put(env,who.token,"staffFormWorkflowRequests",id,next);await auditEvent(env,who.token,id,event);
+    return json({ok:true,request:next},200,headers);
+   }
    const reviewMatch=pathname.match(/^\/api\/staff-form-workflow\/requests\/([A-Za-z0-9_-]+)\/review$/);
    if(reviewMatch&&request.method==="POST"){
     const id=reviewMatch[1],record=await get(env,who.token,"staffFormWorkflowRequests",id);
@@ -193,7 +207,7 @@ export function createStaffFormWorkflowRouter(deps){
     if(record.status!=="FINANCE_PENDING"||record.assignedUid!==who.uid||record.requesterUid===who.uid)fail(403,"FINANCE_HANDOFF_FORBIDDEN","Only the separately assigned Finance officer may process a fully authorised request.");
     if(who.uid===record.requesterUid||norm(currentTitle(who.profile))===BOARD||!/(finance|accountant)/i.test(currentTitle(who.profile)))fail(403,"FINANCE_PROFILE_REQUIRED","A current Finance/Accountancy appointment is required for payment processing.");
     const transactionReference=clean(body.transactionReference),decision=clean(body.decision).toUpperCase(),reason=clean(body.reason);
-    if(decision==="COMPLETE"&&isExternalSignatureDeclaration(record.signatureDeclaration?.type)&&record.externalSignatureDeliveryStatus!=="SIGNED")fail(409,"EXTERNAL_SIGNATURE_PENDING","This request requires an external signature. It cannot be marked completed while external delivery/signature is pending.");
+    if(decision==="COMPLETE"&&isExternalSignatureDeclaration(record.signatureDeclaration?.type)&&record.externalSignatureDeliveryStatus!=="SIGNED")fail(409,"EXTERNAL_SIGNATURE_PENDING","This request requires a verified external signature before completion. The staff-form route cannot mark it signed while external delivery/signature remains pending.");
     if(decision==="COMPLETE"&&!transactionReference)fail(422,"PAYMENT_REFERENCE_REQUIRED","A bank/payment transaction reference is required to complete Finance processing.");
     if(!["COMPLETE","RETURN"].includes(decision)||decision==="RETURN"&&!reason)fail(422,"INVALID_FINANCE_DECISION","Finance must complete with a transaction reference or return with a reason.");
     const now=new Date().toISOString(),next={...record,status:decision==="COMPLETE"?"COMPLETED":"RETURNED_TO_REQUESTER",applicationStatus:decision==="COMPLETE"?"COMPLETED":"RETURNED",financeStatus:decision==="COMPLETE"?"COMPLETED":"RETURNED",paymentTransactionReference:decision==="COMPLETE"?transactionReference:null,financeReason:reason,updatedAt:now,assignedUid:null,audit:[...(record.audit||[]),{event:"FINANCE_"+decision,actorUid:who.uid,authorityRole:who.session.authorityRole,reason,transactionReference:decision==="COMPLETE"?transactionReference:null,at:now}]};
