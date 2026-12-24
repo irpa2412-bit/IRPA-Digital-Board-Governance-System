@@ -31,6 +31,7 @@ const executive = () => env.authenticatedContext("executive").firestore();
 const dio = () => env.authenticatedContext("dio").firestore();
 const outsider = () => env.authenticatedContext("outsider").firestore();
 const admin = () => env.authenticatedContext("admin-user", {admin:true}).firestore();
+const executiveAdmin = () => env.authenticatedContext("executive-admin", {admin:true,irpaRoles:["Executive Director"]}).firestore();
 
 test("Finance Department staff can read and create production finance records", async () => {
   await assertSucceeds(finance().doc("financeTransactions/live-record").get());
@@ -60,9 +61,21 @@ test("Director Internal Oversight has read-only access to the Finance portfolio 
   await assertFails(dio().doc("financeTransactions/new-record").set({recordOrigin:"PRODUCTION",status:"Draft",workflowStage:"Draft",amount:10}));
   await assertFails(dio().doc("staffPaymentRequests/legacy-payment").update({status:"Authorized"}));
   await assertFails(dio().doc("staffPaymentRequests/new-request").set({employeeUid:"dio",status:"Submitted",amount:10}));
+  await assertFails(dio().doc("staffPaymentRequests/legacy-payment").delete());
 });
 
 test("Executive Director retains Finance viewer access to legacy staff-payment records without write access", async () => {
   await assertSucceeds(executive().doc("staffPaymentRequests/legacy-payment").get());
   await assertFails(executive().doc("staffPaymentRequests/legacy-payment").update({status:"Authorized"}));
+});
+
+test("Executive Director who also holds administrator access retains legacy staff-payment read access only", async () => {
+  await assertSucceeds(executiveAdmin().doc("staffPaymentRequests/legacy-payment").get());
+  await assertFails(executiveAdmin().doc("staffPaymentRequests/legacy-payment").update({status:"Authorized"}));
+  await assertFails(executiveAdmin().doc("staffPaymentRequests/new-request").set({employeeUid:"executive-admin",status:"Submitted",amount:10}));
+});
+
+test("Administrator without Executive Director or Finance role gains no staff-payment access", async () => {
+  await assertFails(admin().doc("staffPaymentRequests/legacy-payment").get());
+  await assertFails(admin().doc("staffPaymentRequests/new-request").set({employeeUid:"admin-user",status:"Submitted",amount:10}));
 });
