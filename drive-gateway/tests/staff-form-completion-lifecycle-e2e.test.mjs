@@ -27,9 +27,9 @@ test("D49-F10–F12 executes verified signature, issuance, My Documents filing, 
  assert.equal(result.ok,true);
  assert.equal(result.request.status,"COMPLETED");
  assert.deepEqual(result.sequence,["SIGNATURE_VERIFIED","DOCUMENT_ISSUED","MY_DOCUMENTS_FILED","REQUESTER_NOTIFIED"]);
- assert.ok(events.indexOf("STAFF_SIGNATURE_VERIFIED")<events.indexOf("ISSUED"));
- assert.ok(events.indexOf("STAFF_APPLICATION_ISSUED")<events.indexOf("FILED"));
- assert.ok(events.indexOf("STAFF_APPLICATION_FILED_IN_MY_DOCUMENTS")<events.indexOf("NOTIFIED"));
+ assert.ok(f.events.indexOf("STAFF_SIGNATURE_VERIFIED")<f.events.indexOf("ISSUED"));
+ assert.ok(f.events.indexOf("STAFF_APPLICATION_ISSUED")<f.events.indexOf("FILED"));
+ assert.ok(f.events.indexOf("STAFF_APPLICATION_FILED_IN_MY_DOCUMENTS")<f.events.indexOf("NOTIFIED"));
  assert.equal(result.request.issuedDocument.sha256,hash);
  assert.equal(result.request.myDocumentsFiling.ownerProfileId,"TRIAL-PROFILE");
  assert.equal(result.request.requesterNotice.status,"SENT");
