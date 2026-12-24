@@ -219,7 +219,7 @@ async function renderStaffApplicationSignaturePdf(request){
   signaturePage.drawText("Final authorising office: "+request.authorisingOffice,{x:45,y:730,size:10,font:regular,color:ink});
   signaturePage.drawText("Authorising officer: "+request.authorisingOfficerName,{x:45,y:705,size:10,font:regular,color:ink});
   signaturePage.drawText("Signature must be completed through the IRPA Signature Gateway.",{x:45,y:650,size:10,font:regular,color:ink});
-  return new Uint8Array(await pdf.save());
+  return{bytes:new Uint8Array(await pdf.save()),signaturePage:pdf.getPageCount()};
 }
 async function createStaffFormSignatureEnvelope({env,request,actorUid}){
   const token=await getFirestoreAdminAccessToken(env);
@@ -243,7 +243,8 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
   if(!actorProfile||!actorActive||!actorEmail)throw Object.assign(new Error("The staff-form envelope creator no longer has a current active Employee Register identity and verified email."),{status:409,code:"STAFF_SIGNATURE_ACTOR_PROFILE_UNVERIFIED"});
   const externalReference="STAFFFORM-"+String(request.id).replace(/[^A-Za-z0-9_-]/g,"");
   const sourceDocumentId="STAFFSRC-"+String(request.id).replace(/[^A-Za-z0-9]/g,"").slice(0,20).toUpperCase();
-  const bytes=await renderStaffApplicationSignaturePdf(request);
+  const rendered=await renderStaffApplicationSignaturePdf(request);
+  const bytes=rendered.bytes;
   const digest=await hashCashReceiptBytes(bytes);
   const existingDraftRaw=await getFirestoreDocument(env,"signatureEnvelopes/"+externalReference,token);
   const existingDraft=existingDraftRaw?firestoreDocumentToPlain(existingDraftRaw):null;
@@ -275,7 +276,7 @@ async function createStaffFormSignatureEnvelope({env,request,actorUid}){
   const created=await createGatewayEnvelope(ctx,{uid:actorUid,email:actorEmail,name:actorName,isAdmin:false},{
     documentId:sourceDocumentId,title:source.title,classification:"Restricted",archives:["administrative-documents"],signingMode:"Sequential",
     externalReference,signers:[{identityType:"email-link",email:signerEmail,name:signerName,role:"Final Authorising Officer",order:1}],
-    fields:[{fieldId:"STAFF-FINAL-SIGNATURE",type:"Signature",page:2,x:15,y:25,width:35,height:10,signerId:"S1",required:true}]
+    fields:[{fieldId:"STAFF-FINAL-SIGNATURE",type:"Signature",page:rendered.signaturePage,x:15,y:25,width:35,height:10,signerId:"S1",required:true}]
   });
   const updatedDraft={...(existingDraft||{}),envelopeReference:externalReference,externalReference,documentId:sourceDocumentId,gatewayEnvelopeId:created.envelopeId,status:created.status||"Sent",signers:[{signerId:"S1",uid:null,identityType:"email-link",email:signerEmail,name:signerName,role:"Final Authorising Officer",status:"Pending"}],recordOrigin,requestId:request.id,updatedAt:new Date().toISOString()};
   await updateFirestoreDocument(env,"signatureEnvelopes/"+externalReference,token,signatureDraftFirestoreValue(updatedDraft).mapValue.fields,Object.keys(updatedDraft));
