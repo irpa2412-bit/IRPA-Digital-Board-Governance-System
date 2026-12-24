@@ -80,13 +80,17 @@ test("mobile horizontal containment does not create a competing scroll container
 const settingsSource = readFileSync(new URL("../src/pages/Settings.jsx", import.meta.url), "utf8");
 const riskWorkspaceSource = readFileSync(new URL("../src/pages/GovernanceWorkspaces.jsx", import.meta.url), "utf8");
 
-test("Windows and Android package downloads are the only distribution routes retained in Administrator Settings", () => {
+test("Windows, Android and iOS installation routes are retained in Administrator Settings without a fictitious native iOS package", () => {
   assert.ok(!source.includes('"Downloads":"Downloads Portal"'));
   assert.ok(!source.includes("function Downloads()"));
   assert.ok(!source.includes("function DownloadInstallPrompt"));
-  assert.ok(settingsSource.includes("Windows and Android Packages"));
+  assert.ok(settingsSource.includes("Application Installation"));
   assert.ok(settingsSource.includes("Download Windows installer (.exe)"));
   assert.ok(settingsSource.includes("Download Android APK"));
+  assert.ok(settingsSource.includes("iPhone and iPad · iOS web app"));
+  assert.ok(settingsSource.includes("https://irpa-digital-board-governance.web.app/"));
+  assert.ok(settingsSource.includes("Add to Home Screen"));
+  assert.ok(settingsSource.includes("No native iOS IPA is published."));
   assert.ok(settingsSource.includes("927c26dd712a13f409339ef063141af08ca89b8dd376dabfaddd6f202a80f8a8"));
   assert.ok(settingsSource.includes("0a24d9483cb37eaa2f9a442ec052868c0950e530d4201c91f91723304bac464a"));
   for (const retired of ["function installApplication()","function downloadDesktopShortcut()","Install / Add to PC","Download PC Shortcut (.url)","Download Source ZIP","/downloads/"]) {
