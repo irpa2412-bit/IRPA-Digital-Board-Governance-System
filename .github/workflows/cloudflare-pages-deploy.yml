@@ -13,7 +13,6 @@ on:
       - "vite.config.*"
       - "wrangler.jsonc"
       - "config/documents-pathway-release.json"
-      - ".github/workflows/cloudflare-pages-deploy.yml"
   workflow_dispatch:
 permissions:
   contents: read
