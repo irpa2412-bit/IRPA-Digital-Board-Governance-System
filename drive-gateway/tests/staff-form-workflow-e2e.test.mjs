@@ -59,7 +59,7 @@ function validStaffPayload(formType){
  if(formType==="LEAVE_APPLICATION"||formType==="LEAVE_EXTENSION_REQUEST")Object.assign(payload,{leaveType:"Annual leave",leaveStartDate:"2026-12-28",leaveEndDate:"2026-12-30",workingDays:3,handoverOfficer:"TRIAL Handover Officer"});
  if(["LEAVE_CANCELLATION_REQUEST","LEAVE_EXTENSION_REQUEST","RETURN_FROM_LEAVE_NOTICE"].includes(formType))payload.leaveReference="TRIAL-LEAVE-001";
  if(formType==="RETURN_FROM_LEAVE_NOTICE")payload.returnDate="2026-12-31";
- if(formType==="FUNDS_AVAILABILITY_CONFIRMATION")Object.assign(payload,{requestedAmount:100,programme:"TRIAL Programme",budgetLine:"TRIAL-001",fundingSource:"TRIAL Funding",availableBalance:250,confirmationBasis:"TRIAL ledger reference",availabilityNotes:"TRIAL Finance verification"});
+ if(formType==="FUNDS_AVAILABILITY_CONFIRMATION")Object.assign(payload,{requestedAmount:100});
  if(["EMERGENCY_LOAN_REQUEST","SPECIAL_LOAN_REQUEST","SALARY_ADVANCE_REQUEST"].includes(formType))Object.assign(payload,{urgencyJustification:"TRIAL urgency",recoveryMonths:2,monthlyRecovery:50});
  if(formType==="SPECIAL_LOAN_REQUEST")Object.assign(payload,{loanPurpose:"TRIAL purpose",loanTerms:"TRIAL repayment terms"});
  if(formType==="ALLOWANCE_REQUEST")Object.assign(payload,{allowanceType:"Field",paymentCategory:"TRIAL entitlement"});
@@ -233,4 +233,28 @@ test("returned external-signature request retains its declaration and validates 
  assert.equal(result.data.request.applicationStatus,"SUBMITTED");
  assert.equal(result.data.request.assignedUid,"director-senior");
  assert.ok(result.data.request.audit.some(event=>event.event==="RESUBMITTED"));
+});
+
+
+test("same active employee may hold multiple route stages but no more than three assigned fields",async()=>{
+ const h=harness(),formType="SALARY_ADVANCE_REQUEST";
+ const base={stageName:"Review",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]};
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{...base,fieldNames:["amount","currency"]},{...base,stageName:"Final authorisation",fieldNames:["period"]}],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,200,JSON.stringify(result.data));
+ assert.equal(result.data.config.stages[1].finalAuthorisingStage,true);
+ result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{...base,fieldNames:["amount","currency"]},{...base,stageName:"Final authorisation",fieldNames:["period","justification"]}],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,422);
+ assert.equal(result.data.code,"OFFICER_FIELD_LIMIT_EXCEEDED");
+});
+
+test("Finance-owned Funds Availability fields cannot be supplied by an applicant",async()=>{
+ const h=harness(),formType="FUNDS_AVAILABILITY_CONFIRMATION";
+ let result=await call(h,"ed-1","/api/staff-form-workflow/config","PUT",{formType,stages:[{stageName:"Approval",assigneeUid:"director-senior",decisionType:"AUTHORISE",mandatory:true,effectiveFrom:today,formTypes:[formType]}],financeAssigneeUid:"finance-1"});
+ assert.equal(result.response.status,200);
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100,currency:"TZS",period:"December 2026",justification:"TRIAL funds confirmation",programme:"Applicant supplied",budgetLine:"BAD",fundingSource:"BAD",availableBalance:100,confirmationBasis:"BAD",availabilityNotes:"BAD"}});
+ assert.equal(result.response.status,422);
+ assert.equal(result.data.code,"FINANCE_FIELDS_APPLICANT_FORBIDDEN");
+ result=await call(h,"requester-1","/api/staff-form-workflow/requests","POST",{formType,signatureDeclaration:{type:"Internal completion"},payload:{amount:100,currency:"TZS",period:"December 2026",justification:"TRIAL funds confirmation"}});
+ assert.equal(result.response.status,201);
+ assert.equal(result.data.request.payload.programme,undefined);
 });
